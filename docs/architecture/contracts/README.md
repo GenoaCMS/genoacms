@@ -51,7 +51,7 @@ flowchart LR
 | [`storage.md`](storage.md) | STOR | the ten storage methods, names and directories, conditional writes and versions, failures | conforming; every statement `unverified` |
 | [`conformance.md`](conformance.md) | CONF | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATA | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |
-| [`logging.md`](logging.md) | LOGS | writing durable structured log records, retention | **New**, no RFC yet |
+| [`logging.md`](logging.md) | LOGS | writing durable structured log records, retention | **New** (RFC-0051) |
 | secrets, language, deployment | — | not specified yet: `packages/contracts/src/<service>/` and `packages/internal` (language) are the only description | none |
 
 ### Decisions

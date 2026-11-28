@@ -8,7 +8,7 @@ verified: aeb70a03
 
 # The activity record
 
-**Everything in this document is New.** No RFC yet.
+**Everything in this document is New.** No RFC yet (except LOG-4, in RFC-0051).
 
 ## Design
 
@@ -470,4 +470,4 @@ stanza (`configuration.md` LDR-17).
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)

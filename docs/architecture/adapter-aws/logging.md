@@ -9,7 +9,7 @@ verified: e4f54de5
 
 Part of the [AWS adapter architecture](README.md). Markers, IDs and test references as defined there.
 
-**Everything in this document is New.** No RFC yet.
+**Everything in this document is New** (RFC-0051).
 
 ## Design
 
@@ -75,7 +75,7 @@ characters of letters, digits, '.', '-', '_', '/' and '#'`; a `retentionDays` th
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 ### Runtime
 
@@ -91,7 +91,7 @@ for member. Parsed back, a `payload` holding a signed envelope verifies as core 
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### CWL-3 · The stream
 
@@ -103,7 +103,7 @@ fails, the write rejects with that error, and the next write tries again with a 
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### CWL-4 · Retention
 
@@ -115,7 +115,7 @@ and the next write tries again. Without `retentionDays`, neither call is made.
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### CWL-5 · Writing
 
@@ -127,4 +127,4 @@ LOGS-3).
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)

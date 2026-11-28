@@ -9,7 +9,7 @@ verified: e4f54de5
 
 Part of the [GCP adapter architecture](README.md). Markers, IDs and test references as defined there.
 
-**Everything in this document is New.** No RFC yet.
+**Everything in this document is New** (RFC-0051).
 
 ## Design
 
@@ -74,7 +74,7 @@ digits, `_`, `-`, `.` and `/` yields `logName must be 1 to 512 characters of let
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 ### Runtime
 
@@ -86,7 +86,7 @@ One `Logging({ projectId, credentials? })` client of `@google-cloud/logging` per
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### CLG-3 · The log entry
 
@@ -106,7 +106,7 @@ VFY-1).
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### CLG-4 · Writing
 
@@ -116,4 +116,4 @@ VFY-1).
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)

@@ -9,7 +9,7 @@ verified: aeb70a03
 
 Part of the [service contracts](README.md). Markers, IDs and test references as defined there.
 
-**Everything in this document is New.** No RFC yet.
+**Everything in this document is New** (RFC-0051).
 
 ## Design
 
@@ -115,7 +115,7 @@ bound.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 ### Writing
 
@@ -129,7 +129,7 @@ past the call, or acknowledging before the provider has, is a breach of the cont
 
 - Test: none yet
 - Level: unit, contract, conformance
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 #### LOGS-3 · A failed write
 
@@ -138,7 +138,7 @@ provider's error, its message unchanged (`storage.md` STOR-15 is the same rule f
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0051)
 
 ### Options
 
@@ -153,4 +153,4 @@ retention, or cannot have one set, has no such option.
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0051)
