@@ -238,10 +238,11 @@ flowchart LR
 | :-- | :-- | :-- | :-- |
 | ACT-1 · What is recorded (new) | unit, e2e | AJ1a | [architecture/activity.md](architecture/activity.md) |
 | ACT-2 · Post-write recording in the service layer (new) | unit, e2e | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
-| ACT-3 · Sessions and MCP authentication (new) | unit, e2e | AJ2a, AJ2b, AJ2c | [architecture/activity.md](architecture/activity.md) |
+| ACT-3 · Sessions and MCP authentication (new) | unit, e2e | AJ2a, AJ2c | [architecture/activity.md](architecture/activity.md) |
 | ACT-4 · Denials (new) | unit, e2e | AJ1d | [architecture/activity.md](architecture/activity.md) |
 | ACT-5 · When the entry cannot be stored (new) | unit, e2e | AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
 | ACT-6 · The actor (new) | unit | AJ1a, AJ2b | [architecture/activity.md](architecture/activity.md) |
+| ACT-7 · Failed sign-ins and refused MCP tokens (new) | unit, e2e | AJ2b | [architecture/activity.md](architecture/activity.md) |
 | ADM-1 · Administration reads strictly and writes conditionally | integration | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-2 · Changing roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-3 · Changing accounts | unit | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -525,7 +526,7 @@ flowchart LR
 | LMB-15 · Entry and client address | integration, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LOG-1 · An entry (new) | unit | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
 | LOG-2 · The record the logging adapter receives (new) | unit | AJ1a | [architecture/activity.md](architecture/activity.md) |
-| LOG-3 · Writing and timeout (new) | unit, integration | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
+| LOG-3 · Writing and timeout (new) | unit, e2e | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
 | LOG-4 · The config (new) | unit | — | [architecture/activity.md](architecture/activity.md) |
 | LOGS-1 · The types that cross the contract (new) | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LOGS-2 · Writing a record (new) | unit, contract, conformance | AJ1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |

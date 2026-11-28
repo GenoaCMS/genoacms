@@ -146,7 +146,7 @@ sequenceDiagram
   C-->>U: a session
 ```
 
-**AJ2b. A sign-in fails.** ACT-3, ACT-6. The entry carries the client address, and the submitted
+**AJ2b. A sign-in fails.** ACT-7, ACT-6. The entry carries the client address, and the submitted
 email only when it fits basic email syntax and length (AU7). A sign-in refused by the limits before
 any provider is not recorded.
 
@@ -161,15 +161,16 @@ way.
 | AU2 | 2026-11-28: the record is kept by a **logging** provider, an adapter of the service kind `logging` that the operator chooses: a managed logging service, a queue, or another external store. Core keeps no entries itself. | LOG-2, LOG-4, `contracts/logging.md` |
 | AU3 | 2026-11-28: recording is post-write, awaited before responding, and fail-open. A change or sign-in is never blocked when the logging provider cannot be reached; failures are logged to stderr. Keeping operations available—and declared administrators able to sign in (`authorization.md` ZD9)—outweighs pre-write blocking. | ACT-2, ACT-5, LOG-3 |
 | AU4 | 2026-11-28: each entry is signed individually with the current subordinate key, with no hash chain between entries. Entry authenticity comes from ML-DSA-65 signatures; deletion resistance is the provider's responsibility (locked log buckets and append-only IAM permissions). | LOG-1 |
-| AU5 | 2026-11-27: besides changes, the record holds sign-ins, sign-outs, failed sign-ins, refused MCP tokens and permission denials; never reads. A sign-in or MCP token refused by rate limits before evaluation is not recorded. | ACT-3, ACT-4 |
+| AU5 | 2026-11-27: besides changes, the record holds sign-ins, sign-outs, failed sign-ins, refused MCP tokens and permission denials; never reads. A sign-in or MCP token refused by rate limits before evaluation is not recorded. | ACT-3, ACT-4, ACT-7 |
 | AU6 | 2026-11-27: an entry holds who, what, the target, when and the outcome, never the content or a diff of the change: the content is in the object and its history (`components.md` HIS-1). | LOG-1 |
-| AU7 | 2026-11-28: a failed sign-in's entry carries the client address, and records the submitted email only when it is at most 254 characters and matches basic email syntax, so accidentally pasted passwords never enter the audit log. | ACT-6 |
+| AU7 | 2026-11-28: a failed sign-in's entry carries the client address, and records the submitted email only when it is at most 254 characters and matches basic email syntax, so accidentally pasted passwords never enter the audit log. | ACT-7 |
 | AU8 | 2026-11-28: core does not read the activity record back, and the dashboard's client-side recent-items list stays separate. Operators inspect entries in their external logging service; in-CMS reading can be added later as an optional logging capability (`contracts/README.md` CD1) without changing the write contract or envelope format. | `contracts/logging.md` CU19 |
 | AU9 | 2026-11-27: how long entries are kept is the logging provider's. A logging adapter that can set its provider's retention takes it as an option; absent, the retention configured at the provider stands. Core prunes nothing. | `contracts/logging.md` LOGS-4 |
 | AU10 | 2026-11-27: `genoa rotate-root` and automatic subordinate key rotations are not recorded. The record is for principals of lesser authority. Those who deploy GenoaCMS are the developers who deploy the consuming apps and hold more authority in their organization; a root rotation makes them redeploy those apps, so it is already in their Git. An automatic rotation is the instance's own, and the request that triggered it has its own entry. Rotating and revoking on the key registry screen are recorded as changes of configuration. | ACT-1 |
 | AU11 | 2026-11-27: the record is optional. Without a logging provider nothing is recorded and every operation behaves as it would without this document; NF13, NF22 and TF1 then stay open on that instance. | ACT-1, LOG-4 |
 | AU12 | 2026-11-27: core signs every entry, whatever the logging provider, and a logging adapter only stores what it receives. A managed logging service is trusted to keep entries, not to vouch for who wrote them: on Google Cloud any workload of the project allowed to write logs can write to any log name. | LOG-1, LOG-2 |
 | AU13 | 2026-11-28: the first logging adapters are Google Cloud Logging, in `@genoacms/adapter-gcp/logging`, and AWS CloudWatch Logs, in `@genoacms/adapter-aws/logging`. | `contracts/logging.md` |
+| AU14 | 2026-11-28: an operation on a selection is recorded once for the whole selection, not once per item: one `succeeded` entry listing the items done and, when some failed, one `failed` entry listing those, with the first failure's code. One entry per item would cost a signature, a write and, with a stalled provider, a 3 s timeout per item, and would leave the array targets and their bound (AD3) without a use. | ACT-2 |
 
 **AD1. Recording happens post-write inside the service layer, awaited before responding.** ACT-2,
 LOG-3.
@@ -232,13 +233,13 @@ revocation entry itself is signed by the new key and remains verifiable.
 key is revoked, though an offline verifier can still distinguish a revoked `keyId` listed in the
 manifest from an unknown key or bad signature.
 
-**AD7. Anonymous entries rely on the sign-in and token limits.** ACT-3.
+**AD7. Anonymous entries rely on the sign-in and token limits.** ACT-7.
 *Why:* failed sign-ins and refused tokens are the evidence of an attempt to guess credentials, the
 case a forensic trail exists for.
 *Cost:* each costs a signature (5 to 15 ms of CPU) and a billed write at the provider, triggered by
 anyone who can reach the instance. The limits bound it: `contracts/authentication.md` AUTHN-8 to
-AUTHN-11 (RFC-0031) and `agent-access.md` MCP-3, all **New**. ACT-3's two anonymous rows are
-therefore implemented only with those limits or after them.
+AUTHN-11 (RFC-0031) and `agent-access.md` MCP-3, all **New**. ACT-7 is therefore implemented only
+with those limits or after them.
 
 ### Findings
 
@@ -297,7 +298,7 @@ an array.
 | `policy.update` | `{}` | `signing.md` POL-2, written from the security screen |
 | `key.rotate` | `{}` | KEY-3 |
 | `key.revoke` | `{ key }` | KEY-4 |
-| `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3 | |
+| `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3, ACT-7 | |
 | `permission.denied` | ACT-4 | |
 
 `items` are object names, and directory names ending in `/`. `account` and `agent` are subjects,
@@ -321,6 +322,16 @@ entry and awaits it (LOG-3):
 - when the operation fails with any error other than `PermissionDeniedError`: outcome `failed`, with
   `error` set to the failure's code (LOG-1), before rethrowing the failure.
 
+An operation on a selection, which a person starts from a list screen (`page.delete`, `document.delete`,
+`storage.upload`, `storage.move`, `storage.delete`), writes these entries for the whole selection
+instead of one per item (AU14):
+
+- one with outcome `succeeded`, whose array member lists the items done, written when any was;
+- one with outcome `failed`, whose array member lists the items that failed and whose `error` is the
+  code of the first failure, written when any failed.
+
+An item the operation never attempted, because it stopped at an earlier failure, is in neither.
+
 A `PermissionDeniedError` is recorded only as `permission.denied` (ACT-4), never as a failed change.
 For `key.revoke` of the current key (`signing.md` KEY-4), recording runs after rotation and
 revocation complete, so the entry is signed by the newly minted current key.
@@ -336,10 +347,8 @@ revocation complete, so the entry is signed by the newly minted current key.
 | Event | Entry | Recorded |
 | :-- | :-- | :-- |
 | a sign-in admits an identity (`contracts/authentication.md` AUTHN-5) | `session.sign-in`, outcome `succeeded`, target `{ provider }`, the provider's key | after the identity is admitted, awaited before returning the response; fail-open (ACT-5) |
-| a sign-in fails with `invalid-credentials` | `session.sign-in`, outcome `failed`, target `{}` | awaited; fail-open |
-| a sign-in fails with `too-many-attempts` or `sign-in-unavailable` | none | |
+| a sign-in fails | none (ACT-7) | |
 | a person signs out | `session.sign-out`, outcome `succeeded`, target `{}` | awaited; fail-open; the session ends either way |
-| `/mcp` refuses a token that matches no agent (`agent-access.md` MCP-2) | `mcp.token-refused`, outcome `failed`, target `{}` | awaited; fail-open; a request without `Authorization` and a request answered 429 (MCP-3) write nothing |
 
 - Test: none yet
 - Level: unit, e2e
@@ -381,14 +390,30 @@ type Actor =
 
 `AuthContext` carries optional `email` and `address`, populated at request entry and on `/mcp`
 (AD4). A person's subject and email are those of the session's access token. An agent's subject
-starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of a failed sign-in and of
-a refused MCP token. On a failed sign-in, `email` is included only when the submitted string is at
-most 254 characters and matches `^[^\s@]+@[^\s@]+\.[^\s@]+$`; otherwise `email` is omitted (AU7).
-`mcp.token-refused` omits `email`. `address` is the client address as `contracts/authentication.md`
-AUTHN-10 takes it, `unknown` when the hosting layer reports none.
+starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of the entries of ACT-7,
+which says when it carries `email`. `address` is the client address as
+`contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
 - Test: none yet
 - Level: unit
+- State: new (no RFC yet)
+
+#### ACT-7 · Failed sign-ins and refused MCP tokens
+
+**New.** Implemented only with the limits of AD7, or after them.
+
+| Event | Entry | Recorded |
+| :-- | :-- | :-- |
+| a sign-in fails with `invalid-credentials` | `session.sign-in`, outcome `failed`, target `{}` | awaited; fail-open (ACT-5) |
+| a sign-in fails with `too-many-attempts` or `sign-in-unavailable` | none | |
+| `/mcp` refuses a token that matches no agent (`agent-access.md` MCP-2) | `mcp.token-refused`, outcome `failed`, target `{}` | awaited; fail-open; a request without `Authorization` and a request answered 429 (MCP-3) write nothing |
+
+The actor of both is `anonymous` (ACT-6). On a failed sign-in, `email` is included only when the
+submitted string is at most 254 characters and matches `^[^\s@]+@[^\s@]+\.[^\s@]+$`; otherwise
+`email` is omitted (AU7). `mcp.token-refused` omits `email`.
+
+- Test: none yet
+- Level: unit, e2e
 - State: new (no RFC yet)
 
 ### The log
@@ -457,7 +482,7 @@ If signing or `logging.write` has not settled within 3,000 ms, core treats it as
 `activity/timeout` and handles it by ACT-5.
 
 - Test: none yet
-- Level: unit, integration
+- Level: unit, e2e
 - State: new (no RFC yet)
 
 #### LOG-4 · The config
