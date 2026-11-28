@@ -9,12 +9,42 @@ interface StoredObject {
   lastModified: Date
 }
 
-interface MemoryState { objects: Map<string, StoredObject>, directories: Set<string>, versions: number }
+interface MemoryState {
+  objects: Map<string, StoredObject>
+  directories: Set<string>
+  reads: Map<string, number>
+  holds: Map<string, () => Promise<void>>
+  versions: number
+}
 
-const state: MemoryState = ((globalThis as Parsed).__genoacmsMemoryStorage ??= { objects: new Map(), directories: new Set(), versions: 0 })
-const { objects, directories } = state
+const state: MemoryState = ((globalThis as Parsed).__genoacmsMemoryStorage ??= {
+  objects: new Map(),
+  directories: new Set(),
+  reads: new Map(),
+  holds: new Map(),
+  versions: 0
+})
+const { objects, directories, reads, holds } = state
 
 const keyOf = ({ bucket, name }: ObjectReference): string => `${bucket}/${name}`
+
+function recordRead (reference: ObjectReference): void {
+  const key = keyOf(reference)
+  reads.set(key, (reads.get(key) ?? 0) + 1)
+}
+
+async function passHold (reference: ObjectReference): Promise<void> {
+  const hold = holds.get(keyOf(reference))
+  if (hold === undefined) return
+  holds.delete(keyOf(reference))
+  await hold()
+}
+
+/** A read held open until it is released, and a promise that settles once the read has begun. */
+interface HeldRead {
+  begun: Promise<void>
+  release: () => void
+}
 
 function notFound (reference: ObjectReference): never {
   throw new ObjectNotFoundError(reference)
@@ -61,6 +91,8 @@ function list (reference: ObjectReference): DirectoryContents {
 /** The storage providers module, backed by memory, honoring `ifVersion` and `ifAbsent`. */
 const memoryProviders = {
   getObject: async (reference: ObjectReference) => {
+    recordRead(reference)
+    await passHold(reference)
     const stored = objects.get(keyOf(reference)) ?? notFound(reference)
     return { data: Readable.from([stored.text]), version: stored.version }
   },
@@ -99,6 +131,19 @@ const memory = {
   clear (): void {
     objects.clear()
     directories.clear()
+    reads.clear()
+    holds.clear()
+  },
+  reads (name: string): number {
+    return reads.get(`${memory.bucket}/${name}`) ?? 0
+  },
+  holdNextRead (name: string): HeldRead {
+    let begin!: () => void
+    let release!: () => void
+    const begun = new Promise<void>(resolve => { begin = resolve })
+    const released = new Promise<void>(resolve => { release = resolve })
+    holds.set(`${memory.bucket}/${name}`, async () => { begin(); await released })
+    return { begun, release }
   },
   names (): string[] {
     return [...objects.keys()].filter(key => key.startsWith(`${memory.bucket}/`)).map(key => key.slice(memory.bucket.length + 1))
@@ -128,3 +173,4 @@ const memory = {
 }
 
 export { memoryProviders, memory }
+export type { HeldRead }
