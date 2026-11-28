@@ -23,12 +23,13 @@ managers and AI agents. Changes made outside GenoaCMS, directly in the operator'
 its reach, and so is what the operator does with the CLI.
 
 After an operation finishes inside the service layer, core turns the event into an **entry**, signs
-it individually with the current subordinate key ([`signing.md`](signing.md)), and hands it to the
-**activity sink** the operator configures—an external adapter such as Google Cloud Logging or AWS
-CloudWatch Logs ([`contracts/activity.md`](contracts/activity.md)). Core keeps no entries itself,
-maintains no hash chains or queues, and does not read the record back: operators inspect and retain
-entries in their logging service, and any exported entry verifies offline against the root public
-key and key manifest (`signing.md` VFY-1). Without a sink nothing is recorded.
+it individually with the current subordinate key ([`signing.md`](signing.md)), and hands it as the
+payload of a `LogRecord` to the **logging** provider the operator configures—an external adapter
+such as Google Cloud Logging or AWS CloudWatch Logs ([`contracts/logging.md`](contracts/logging.md)).
+Core keeps no entries itself, maintains no hash chains or queues, and does not read the record back:
+operators inspect and retain entries in their logging service, and any exported entry verifies
+offline against the root public key and key manifest (`signing.md` VFY-1). Without a logging
+provider nothing is recorded.
 
 ```mermaid
 flowchart LR
@@ -36,15 +37,15 @@ flowchart LR
   sessions[Sign-in, sign-out, refused MCP tokens]
   denials[Permission denials]
   subgraph record [Activity record]
-    emit[Sign and append: ACT, LOG-1..3]
+    emit[Sign and write: ACT, LOG-1..3]
   end
   signing[Signing keys]
-  sink[("Activity sink (contracts/activity.md)")]
+  logging[("Logging adapter (contracts/logging.md)")]
   ops & sessions & denials --> emit
   emit -->|sign: LOG-1| signing
-  emit -->|append: SINK-2| sink
+  emit -->|write: LOGS-2| logging
   click signing "signing.md"
-  click sink "contracts/activity.md"
+  click logging "contracts/logging.md"
 ```
 
 The dashboard's client-side "recent activity" list (the last ten items the browser opened, kept in
@@ -81,14 +82,14 @@ sequenceDiagram
   participant O as Service operation
   participant B as Bucket or database
   participant R as Activity record
-  participant K as Activity sink
+  participant K as Logging adapter
   U->>O: a change, such as saving a page or creating a document
   O->>O: demand permissions and validate
   O->>B: make the change
   B-->>O: stored
   O->>R: record "succeeded" with final target (ACT-2)
   R->>R: sign entry with subordinate key (LOG-1)
-  R->>K: append record (SINK-2, LOG-3)
+  R->>K: write LogRecord (LOGS-2, LOG-3)
   K-->>R: stored
   O-->>U: the change's own answer
 ```
@@ -100,16 +101,16 @@ sequenceDiagram
   actor U as User or agent
   participant O as Service operation
   participant R as Activity record
-  participant K as Activity sink
+  participant K as Logging adapter
   U->>O: a change
   O->>O: demand permissions
   O->>O: the change fails, such as a stale version
   O->>R: record "failed" with the error's code (ACT-2)
-  R->>K: append record (LOG-3)
+  R->>K: write LogRecord (LOG-3)
   O-->>U: the change's own failure
 ```
 
-**AJ1c. The sink cannot store the entry.** ACT-5, LOG-3.
+**AJ1c. The logging adapter cannot store the entry.** ACT-5, LOG-3.
 
 ```mermaid
 sequenceDiagram
@@ -117,13 +118,13 @@ sequenceDiagram
   participant O as Service operation
   participant B as Bucket or database
   participant R as Activity record
-  participant K as Activity sink
+  participant K as Logging adapter
   U->>O: a change
   O->>B: make the change
   B-->>O: stored
   O->>R: record "succeeded"
-  R->>K: append record
-  K-->>R: rejected or timed out (SINK-3, LOG-3)
+  R->>K: write LogRecord
+  K-->>R: rejected or timed out (LOGS-3, LOG-3)
   R->>R: log [genoacms:activity] unrecorded (ACT-5)
   O-->>U: the change's own answer
 ```
@@ -137,11 +138,11 @@ sequenceDiagram
   actor U as User
   participant C as Core
   participant R as Activity record
-  participant K as Activity sink
+  participant K as Logging adapter
   U->>C: email and password
   C->>C: a provider admits the identity
   C->>R: record session.sign-in "succeeded" (ACT-3)
-  R->>K: append record (fail-open, ACT-5)
+  R->>K: write LogRecord (fail-open, ACT-5)
   C-->>U: a session
 ```
 
@@ -149,26 +150,26 @@ sequenceDiagram
 email only when it fits basic email syntax and length (AU7). A sign-in refused by the limits before
 any provider is not recorded.
 
-**AJ2c. A user signs out.** ACT-3. The entry is appended if it can be; the user is signed out
-either way.
+**AJ2c. A user signs out.** ACT-3. The entry is written if it can be; the user is signed out either
+way.
 
 ### Decisions
 
 | # | Decision | Where |
 | :-- | :-- | :-- |
 | AU1 | 2026-11-27: GenoaCMS records the changes made through it to pages and components, documents, storage, configuration, signing keys and access, so that an operator has forensic evidence of who did what and when (issue #32). Changes made directly in the operator's cloud are out of scope. This supersedes TU10 and fixes `components.md` NF13 and NF22 and `agent-access.md` TF1: a build's entry attributes the tree, and TRE-1 is unchanged. | ACT-1 |
-| AU2 | 2026-11-27: the record is kept by an activity sink, an adapter of a kind of its own that the operator chooses: a managed logging service, a queue, or another external store. Core keeps no entries itself. | LOG-2, LOG-4, `contracts/activity.md` |
-| AU3 | 2026-11-28: recording is post-write, awaited before responding, and fail-open. A change or sign-in is never blocked when the sink cannot be reached; failures are logged to stderr. Keeping operations available—and declared administrators able to sign in (`authorization.md` ZD9)—outweighs pre-write blocking. | ACT-2, ACT-5, LOG-3 |
+| AU2 | 2026-11-28: the record is kept by a **logging** provider, an adapter of the service kind `logging` that the operator chooses: a managed logging service, a queue, or another external store. Core keeps no entries itself. | LOG-2, LOG-4, `contracts/logging.md` |
+| AU3 | 2026-11-28: recording is post-write, awaited before responding, and fail-open. A change or sign-in is never blocked when the logging provider cannot be reached; failures are logged to stderr. Keeping operations available—and declared administrators able to sign in (`authorization.md` ZD9)—outweighs pre-write blocking. | ACT-2, ACT-5, LOG-3 |
 | AU4 | 2026-11-28: each entry is signed individually with the current subordinate key, with no hash chain between entries. Entry authenticity comes from ML-DSA-65 signatures; deletion resistance is the provider's responsibility (locked log buckets and append-only IAM permissions). | LOG-1 |
 | AU5 | 2026-11-27: besides changes, the record holds sign-ins, sign-outs, failed sign-ins, refused MCP tokens and permission denials; never reads. A sign-in or MCP token refused by rate limits before evaluation is not recorded. | ACT-3, ACT-4 |
 | AU6 | 2026-11-27: an entry holds who, what, the target, when and the outcome, never the content or a diff of the change: the content is in the object and its history (`components.md` HIS-1). | LOG-1 |
 | AU7 | 2026-11-28: a failed sign-in's entry carries the client address, and records the submitted email only when it is at most 254 characters and matches basic email syntax, so accidentally pasted passwords never enter the audit log. | ACT-6 |
-| AU8 | 2026-11-28: core does not read the activity record back, and the dashboard's client-side recent-items list stays separate. Operators inspect entries in their external logging service; in-CMS reading can be added later as an optional sink capability (`contracts/README.md` CD1) without changing the write contract or envelope format. | `contracts/activity.md` CU19 |
-| AU9 | 2026-11-27: how long entries are kept is the sink's. A sink adapter that can set its provider's retention takes it as an option; absent, the retention configured at the provider stands. Core prunes nothing. | `contracts/activity.md` SINK-4 |
+| AU8 | 2026-11-28: core does not read the activity record back, and the dashboard's client-side recent-items list stays separate. Operators inspect entries in their external logging service; in-CMS reading can be added later as an optional logging capability (`contracts/README.md` CD1) without changing the write contract or envelope format. | `contracts/logging.md` CU19 |
+| AU9 | 2026-11-27: how long entries are kept is the logging provider's. A logging adapter that can set its provider's retention takes it as an option; absent, the retention configured at the provider stands. Core prunes nothing. | `contracts/logging.md` LOGS-4 |
 | AU10 | 2026-11-27: `genoa rotate-root` and automatic subordinate key rotations are not recorded. The record is for principals of lesser authority. Those who deploy GenoaCMS are the developers who deploy the consuming apps and hold more authority in their organization; a root rotation makes them redeploy those apps, so it is already in their Git. An automatic rotation is the instance's own, and the request that triggered it has its own entry. Rotating and revoking on the key registry screen are recorded as changes of configuration. | ACT-1 |
-| AU11 | 2026-11-27: the record is optional. Without a sink nothing is recorded and every operation behaves as it would without this document; NF13, NF22 and TF1 then stay open on that instance. | ACT-1, LOG-4 |
-| AU12 | 2026-11-27: core signs every entry, whatever the sink, and a sink only stores what it receives. A managed logging service is trusted to keep entries, not to vouch for who wrote them: on Google Cloud any workload of the project allowed to write logs can write to any log name. | LOG-1, LOG-2 |
-| AU13 | 2026-11-28: the first sinks are Google Cloud Logging, in `@genoacms/adapter-gcp`, AWS CloudWatch Logs, in `@genoacms/adapter-aws`. | `contracts/activity.md` |
+| AU11 | 2026-11-27: the record is optional. Without a logging provider nothing is recorded and every operation behaves as it would without this document; NF13, NF22 and TF1 then stay open on that instance. | ACT-1, LOG-4 |
+| AU12 | 2026-11-27: core signs every entry, whatever the logging provider, and a logging adapter only stores what it receives. A managed logging service is trusted to keep entries, not to vouch for who wrote them: on Google Cloud any workload of the project allowed to write logs can write to any log name. | LOG-1, LOG-2 |
+| AU13 | 2026-11-28: the first logging adapters are Google Cloud Logging, in `@genoacms/adapter-gcp/logging`, and AWS CloudWatch Logs, in `@genoacms/adapter-aws/logging`. | `contracts/logging.md` |
 
 **AD1. Recording happens post-write inside the service layer, awaited before responding.** ACT-2,
 LOG-3.
@@ -176,30 +177,30 @@ LOG-3.
 service layer covers every caller in one place with no extra wrapper layer. Post-write recording
 emits one entry per operation with its real outcome (`succeeded` or `failed`) and final target IDs
 (such as `document.create`'s database-assigned ID), and lets `key.revoke` of the current key rotate
-first so the revocation entry is signed by the newly minted key. Awaiting `append` before responding
+first so the revocation entry is signed by the newly minted key. Awaiting `write` before responding
 is required on Cloud Run Functions and AWS Lambda, which freeze CPU as soon as the HTTP response
 completes.
 *Cost:* a process crash, OOM, or serverless timeout in the window between committing a write and
-finishing `sink.append` leaves the change unrecorded. Writes pay one ML-DSA-65 sign plus one sink
-round-trip; reads and page loads pay 0 ms.
+finishing `logging.write` leaves the change unrecorded. Writes pay one ML-DSA-65 sign plus one
+logging round-trip; reads and page loads pay 0 ms.
 
-**AD2. Stateless per-entry append with a short timeout; no chains and no batch queue.** LOG-1,
+**AD2. Stateless per-entry write with a short timeout; no chains and no batch queue.** LOG-1,
 LOG-3.
 *Why:* on serverless runtimes containers are short-lived and scale independently, and removing a
 whole chain or tail was already undetectable from the log alone. Dropping chains eliminates
 per-process mutable state, monotonic clock clamping, serialized flush queues, cross-page cursor
-stitching, and partial-batch failure handling. Bounding `append` with a 3-second timeout ensures a
-stalled sink degrades quickly to stderr instead of hanging CMS saves.
+stitching, and partial-batch failure handling. Bounding `write` with a 3-second timeout ensures a
+stalled logging provider degrades quickly to stderr instead of hanging CMS saves.
 *Cost:* deleting a single entry at the provider cannot be detected from the remaining entries alone;
 deletion protection relies on provider IAM (an append-only runtime identity) and locked log buckets.
-Each recorded event makes one call to the sink.
+Each recorded event makes one call to the logging adapter.
 
 **AD3. Array targets are bounded so every record fits under the 64 KiB contract ceiling.** LOG-1,
 LOG-2.
 *Why:* bulk operations (`storage.delete`, `storage.move`, `document.delete`, `page.delete`) may
 operate on thousands of items, which would exceed provider per-entry size limits (256 KiB on Cloud
-Logging and CloudWatch Logs). Capping array targets at 50 names of at most 512 bytes each, plus a count keeps every
-serialized `ActivityRecord` well under 64 KiB (`contracts/activity.md` SINK-2).
+Logging and CloudWatch Logs). Capping array targets at 50 names of at most 512 bytes each, plus a
+count, keeps every serialized `LogRecord` well under 64 KiB (`contracts/logging.md` LOGS-2).
 *Cost:* bulk operations over more than 50 items record the first 50 names and the total count rather
 than every name, and a name longer than 512 bytes is recorded cut.
 
@@ -213,9 +214,10 @@ them (such as unit tests) default `address` to `unknown`.
 **AD5. Signing activity entries avoids uncached per-call policy and secret reads.** LOG-1.
 *Why:* `getCurrentSigningKey()` today re-reads `.genoacms/security/policy.json`, verifies its root
 signature, reads `GENOACMS_SECURITY_POLICY_SEQUENCE`, fetches the subordinate seed from the secret
-store, and re-derives the ML-DSA-65 keypair on every call: three cloud round trips per signature, estimated
-at 200 to 500 ms, not measured. Caching immutable subordinate keys by `keyId` and throttling the due-rotation check keeps
-signing overhead to ~5–15 ms CPU per write (and speeds up existing signed writes too).
+store, and re-derives the ML-DSA-65 keypair on every call: three cloud round trips per signature,
+estimated at 200 to 500 ms, not measured. Caching immutable subordinate keys by `keyId` and
+throttling the due-rotation check keeps signing overhead to ~5–15 ms CPU per write (and speeds up
+existing signed writes too).
 *Cost:* automatic rotation triggers within the cache window after a key falls due rather than on the
 exact millisecond; explicit rotation and revocation on `/configuration/keys` still invalidate caches
 immediately. That changes what `signing.md` POL-1 says of `subordinateKeyRotationDays`, "when the
@@ -248,9 +250,10 @@ None.
 across containers. Later the same day it moved to external activity sinks with per-instance chains,
 an optional `ActivityReader`, an in-CMS `/activity` screen, dashboard integration, an MCP
 `list_activity` tool, and pre-write `failClosed` (`attempted`/`failed`) recording. On 2026-11-28 it
-was simplified to its current form: write-only external sinks, individually signed chainless
-entries, post-write awaited fail-open recording in the service layer, and client-side dashboard
-recent items kept separate (AU3, AU4, AU8, AD1, AD2).
+was simplified to write-only external adapters, individually signed chainless entries, post-write
+awaited fail-open recording in the service layer, and client-side dashboard recent items kept
+separate (AU3, AU4, AU8, AD1, AD2); the service contract was also generalized to the `logging`
+service kind (`contracts/logging.md`), keeping `SignedEnvelope` out of `@genoacms/contracts`.
 
 ### Verification
 
@@ -262,10 +265,10 @@ None.
 
 #### ACT-1 · What is recorded
 
-**New.** With a sink configured (LOG-4), each operation in this table appends an entry with its
-action and target, whether a person reaches it in the admin interface or an agent through `/mcp`.
-Names are as the operation receives them; a target member a table cell lists in brackets is an
-array.
+**New.** With a logging provider configured (LOG-4), each operation in this table writes an entry
+with its action and target, whether a person reaches it in the admin interface or an agent through
+`/mcp`. Names are as the operation receives them; a target member a table cell lists in brackets is
+an array.
 
 | Action | Target | Operations |
 | :-- | :-- | :-- |
@@ -298,10 +301,10 @@ array.
 | `permission.denied` | ACT-4 | |
 
 `items` are object names, and directory names ending in `/`. `account` and `agent` are subjects,
-`key` a key id. Nothing else appends an entry: not a read, a refresh of a session, an automatic
+`key` a key id. Nothing else writes an entry: not a read, a refresh of a session, an automatic
 rotation or issuance of a key, root rotation (`signing.md` REG-5), the creation of absent manifests
-or policy (`authorization.md` MAN-2, POL-1), or a quarantine (MAN-3). Without a sink, no operation
-appends anything and every operation behaves as it would without this document.
+or policy (`authorization.md` MAN-2, POL-1), or a quarantine (MAN-3). Without a logging provider,
+no operation writes anything and every operation behaves as it would without this document.
 
 - Test: none yet
 - Level: unit, e2e
@@ -310,7 +313,7 @@ appends anything and every operation behaves as it would without this document.
 #### ACT-2 · Post-write recording in the service layer
 
 **New.** An operation of ACT-1 whose action is not `session.*`, `mcp.*` or `permission.denied` is a
-**change**. The service function demands its permissions, runs the operation, and then appends one
+**change**. The service function demands its permissions, runs the operation, and then writes one
 entry and awaits it (LOG-3):
 
 - when the operation succeeds: outcome `succeeded`, with its target (including server-assigned IDs
@@ -336,7 +339,7 @@ revocation complete, so the entry is signed by the newly minted current key.
 | a sign-in fails with `invalid-credentials` | `session.sign-in`, outcome `failed`, target `{}` | awaited; fail-open |
 | a sign-in fails with `too-many-attempts` or `sign-in-unavailable` | none | |
 | a person signs out | `session.sign-out`, outcome `succeeded`, target `{}` | awaited; fail-open; the session ends either way |
-| `/mcp` refuses a token that matches no agent (`agent-access.md` MCP-2) | `mcp.token-refused`, outcome `failed`, target `{}` | awaited; fail-open; a request without `Authorization` and a request answered 429 (MCP-3) append nothing |
+| `/mcp` refuses a token that matches no agent (`agent-access.md` MCP-2) | `mcp.token-refused`, outcome `failed`, target `{}` | awaited; fail-open; a request without `Authorization` and a request answered 429 (MCP-3) write nothing |
 
 - Test: none yet
 - Level: unit, e2e
@@ -345,10 +348,10 @@ revocation complete, so the entry is signed by the newly minted current key.
 #### ACT-4 · Denials
 
 **New.** A `PermissionDeniedError` (`authorization.md` GRT-5) that ends a request or MCP tool call
-appends `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource` omitted
+writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource` omitted
 for an instance-scoped permission. Denials are recorded once at the request or MCP boundary, so
 denials on reads and changes are both captured without double-recording. A gate that hides an
-element (ENF-4) is not a denial. The append is awaited and fail-open, and the request is answered as
+element (ENF-4) is not a denial. The write is awaited and fail-open, and the request is answered as
 it would be without the record.
 
 - Test: none yet
@@ -357,7 +360,7 @@ it would be without the record.
 
 #### ACT-5 · When the entry cannot be stored
 
-**New.** Every append is fail-open (AU3). When signing fails, `sink.append` rejects, or the append
+**New.** Every write is fail-open (AU3). When signing fails, `logging.write` rejects, or the write
 exceeds its timeout (LOG-3), core logs `[genoacms:activity] unrecorded: <action>: <reason>` and the
 operation returns its own result or failure unchanged. No log line holds an email or a token.
 
@@ -417,30 +420,40 @@ Core bounds `target` before signing (AD3):
    is cut to its longest prefix of whole code points of at most 509 bytes, followed by `…`.
 2. Every array member `<name>` with more than 50 elements keeps its first 50, and the member
    `<name>Total` is added, the number of elements it had.
-3. While the `ActivityRecord` (LOG-2), serialized as JSON in UTF-8, exceeds 65,536 bytes, the last
-   element of the longest array member is removed; `<name>Total` is added when absent.
+3. While the `LogRecord` (LOG-2), serialized as JSON in UTF-8 with the signing algorithm's base64
+   signature length reserved (4,412 bytes for ML-DSA-65, `signing.md` ENV-3), exceeds 65,536 bytes,
+   the last element of the longest array member is removed; `<name>Total` is added when absent.
 
 - Test: none yet
 - Level: unit
 - State: new (no RFC yet)
 
-#### LOG-2 · The record a sink receives
+#### LOG-2 · The record the logging adapter receives
 
-**New.** Each entry reaches the sink as an `ActivityRecord` (`contracts/activity.md` SINK-1) whose
-`at` is the payload's `at`, whose `action` is the payload's `action`, whose `subject` is the
-payload's `actor.subject` (omitted for an `anonymous` actor), and whose `envelope` is the signed
-entry. An offline verifier checks an exported entry's `envelope` against the root public key and key
-manifest (`signing.md` VFY-1) and reads all authoritative fields from `envelope.payload`.
+**New.** Each signed entry reaches the logging adapter as a `LogRecord`
+(`contracts/logging.md` LOGS-1):
+
+| Field | Value |
+| :-- | :-- |
+| `at` | the entry payload's `at` |
+| `severity` | `'notice'` |
+| `category` | `'activity'` |
+| `labels` | `{ action: payload.action }`, plus `subject: payload.actor.subject` when the actor is not `anonymous` |
+| `payload` | the signed envelope (`signing.md` ENV-1) |
+
+An offline verifier checks an exported record's `payload` (the `SignedEnvelope`) against the root
+public key and key manifest (`signing.md` VFY-1) and reads all authoritative fields from the signed
+`ActivityEntry` inside it.
 
 - Test: none yet
 - Level: unit
 - State: new (no RFC yet)
 
-#### LOG-3 · Appending and timeout
+#### LOG-3 · Writing and timeout
 
-**New.** Core signs each entry and calls `sink.append(record)` (`contracts/activity.md` SINK-2)
+**New.** Core signs each entry and calls `logging.write(record)` (`contracts/logging.md` LOGS-2)
 directly, with no in-process queue or chain state, awaiting the result before the operation finishes.
-If signing or `sink.append` has not settled within 3,000 ms, core treats it as failed with
+If signing or `logging.write` has not settled within 3,000 ms, core treats it as failed with
 `activity/timeout` and handles it by ACT-5.
 
 - Test: none yet
@@ -449,10 +462,10 @@ If signing or `sink.append` has not settled within 3,000 ms, core treats it as f
 
 #### LOG-4 · The config
 
-**New.** `genoa.config` takes an optional stanza `activity?: { providers: Providers }`. When it is
+**New.** `genoa.config` takes an optional stanza `logging?: { providers: Providers }`. When it is
 absent, nothing is recorded (AU11). When it is present, `providers` has exactly one entry, whose
-adapter is of the kind `activity`, or the issue `config/activity-provider-count` at
-`activity.providers` reads `exactly one provider is allowed, found <n>`. The manifest carries the
+adapter is of the kind `logging`, or the issue `config/logging-provider-count` at
+`logging.providers` reads `exactly one provider is allowed, found <n>`. The manifest carries the
 stanza (`configuration.md` LDR-17).
 
 - Test: none yet

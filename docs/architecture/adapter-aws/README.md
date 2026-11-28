@@ -36,18 +36,20 @@ divergence was a finding, and RFC-0026 brought the code to the Specification.
 
 ```mermaid
 flowchart LR
-  core[GenoaCMS core] -->|service contracts| storage & database & secrets
+  core[GenoaCMS core] -->|service contracts| storage & database & secrets & logging
   operator[Operator] -->|genoa deploy| deploy
   subgraph aws ["@genoacms/adapter-aws"]
     storage[S3]
     database[DynamoDB]
     secrets[Secrets Manager]
+    logging[CloudWatch Logs]
     deploy[Deploy procedure]
   end
   deploy --> fn[Lambda and its function URL]
   click storage "storage.md"
   click database "database.md"
   click secrets "secrets.md"
+  click logging "logging.md"
   click deploy "deployment.md"
 ```
 
@@ -60,6 +62,7 @@ flowchart LR
 | [`database.md`](database.md) | DDB | DynamoDB |
 | [`secrets.md`](secrets.md) | ASM | Secrets Manager |
 | [`deployment.md`](deployment.md) | LMB | Lambda, its function URL, the deploy procedure |
+| [`logging.md`](logging.md) | CWL | CloudWatch Logs (**New**) |
 
 ### Decisions
 
@@ -91,7 +94,7 @@ differ from Google's.
 
 ### The package
 
-`@genoacms/adapter-aws` implements four GenoaCMS services on AWS. Each is a descriptor, which the build
+`@genoacms/adapter-aws` implements four GenoaCMS services on AWS, and logging. Each is a descriptor, which the build
 loads and which imports no SDK, and a runtime, which the host constructs per provider
 (`contracts/adapter-model.md` CD16, `host.md` DD3).
 
@@ -101,6 +104,7 @@ loads and which imports no SDK, and a runtime, which the host constructs per pro
 | `./database`, `./database/runtime` | DynamoDB | [`database.md`](database.md) |
 | `./secrets`, `./secrets/runtime` | Secrets Manager | [`secrets.md`](secrets.md) |
 | `./deployment` (descriptor and procedure; no runtime) | Lambda | [`deployment.md`](deployment.md) |
+| **New** `./logging`, `./logging/runtime` | CloudWatch Logs | [`logging.md`](logging.md) |
 
 What every service shares is specified once, in AWS-1 to AWS-4 at the end of this README.
 
@@ -125,6 +129,8 @@ What each identity needs.
 | Runtime | `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Scan` | every collection's table | [`database.md`](database.md) |
 | Runtime | `secretsmanager:GetSecretValue`, `DescribeSecret`, `PutSecretValue`, `CreateSecret`, `DeleteSecret` | the account's secrets, or the names core uses (`GENOACMS_*`) | core creates its signing seeds on first start ([`secrets.md`](secrets.md)) |
 | Runtime | `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` | the function's log group | Lambda's logging; the managed policy `AWSLambdaBasicExecutionRole` |
+| Runtime | **New** (WD9): `logs:CreateLogStream`, `logs:PutLogEvents` | the logging adapter's `logGroup` | logging ([`logging.md`](logging.md)) |
+| Runtime | **New** (WD10): `logs:DescribeLogGroups`, `logs:PutRetentionPolicy` | the logging adapter's `logGroup` | only with `retentionDays` |
 | Operator | `lambda:GetFunction`, `CreateFunction`, `UpdateFunctionCode`, `UpdateFunctionConfiguration`, `GetFunctionUrlConfig`, `CreateFunctionUrlConfig`, `AddPermission` | the function | [`deployment.md`](deployment.md) |
 | Operator | `lambda:GetLayerVersion` | the Lambda Web Adapter layer | the function uses it (WS1) |
 | Operator | `iam:PassRole` | the execution role | a function can only be given a role its deployer may pass |
@@ -184,6 +190,9 @@ Every `W` ID, where it lives, and its state.
 | WD6 | A secret scheduled for deletion is absent | current, RFC-0026 | [`secrets.md`](secrets.md) |
 | WD7 | The client address comes from the request context | current, RFC-0026 | [`deployment.md`](deployment.md) |
 | WD8 | The origin from headers unless set; set at build time | current, RFC-0043 | [`deployment.md`](deployment.md) |
+| WD9 | One log stream per process | new | [`logging.md`](logging.md) |
+| WD10 | `retentionDays` applied only to a log group that has none | new | [`logging.md`](logging.md) |
+| WD11 | An event CloudWatch accepts but discards is a failure | new | [`logging.md`](logging.md) |
 | WF1 | Three storage methods of the contract are missing | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF2 | `getObject` swallows every error | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF3 | SDK errors are replaced by the adapter's own messages | fixed, RFC-0026 | README |

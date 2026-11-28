@@ -32,7 +32,7 @@ is corrected to point here.
 
 ```mermaid
 flowchart LR
-  core[GenoaCMS core] -->|service contracts| storage & database & secrets & idp & fauth
+  core[GenoaCMS core] -->|service contracts| storage & database & secrets & idp & fauth & logging
   operator[Operator] -->|genoa deploy gcp| deploy
   subgraph gcp ["@genoacms/adapter-gcp"]
     storage[Cloud Storage]
@@ -40,6 +40,7 @@ flowchart LR
     secrets[Secret Manager]
     idp[Identity Platform]
     fauth[Firestore identity store]
+    logging[Cloud Logging]
     deploy[Deploy procedure]
   end
   adapter["SvelteKit adapter for Cloud Run functions"]
@@ -51,6 +52,7 @@ flowchart LR
   click secrets "secrets.md"
   click idp "authentication-identity-platform.md"
   click fauth "authentication-firestore.md"
+  click logging "logging.md"
   click deploy "deployment.md"
   click adapter "deployment.md"
 ```
@@ -66,6 +68,7 @@ flowchart LR
 | [`deployment.md`](deployment.md) | DEP, ADP | Cloud Run functions, the deploy procedure, the SvelteKit adapter |
 | [`authentication-identity-platform.md`](authentication-identity-platform.md) | AUTH | Identity Platform |
 | [`authentication-firestore.md`](authentication-firestore.md) | FAUTH | the Firestore identity store |
+| [`logging.md`](logging.md) | CLG | Cloud Logging (**New**) |
 
 ### Decisions
 
@@ -99,7 +102,7 @@ partial failure leaves behind (GF10).
 
 ### The package
 
-`@genoacms/adapter-gcp` implements four GenoaCMS services on Google Cloud, plus authentication, planned as two adapters. Each is a
+`@genoacms/adapter-gcp` implements four GenoaCMS services on Google Cloud, plus authentication, planned as two adapters, and logging. Each is a
 descriptor, which the build loads and which imports no SDK, and a runtime, which the host constructs
 per provider (`contracts/adapter-model.md` CD16, `host.md` DD3).
 
@@ -111,6 +114,7 @@ per provider (`contracts/adapter-model.md` CD16, `host.md` DD3).
 | `./deployment` (descriptor and procedure; no runtime) | Cloud Run functions (2nd gen) | [`deployment.md`](deployment.md) |
 | `./authentication/identity-platform`, `./authentication/identity-platform/runtime` | Identity Platform | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | **New** `./authentication/firestore`, `./authentication/firestore/runtime` | Firestore (native mode), its own database | [`authentication-firestore.md`](authentication-firestore.md) |
+| **New** `./logging`, `./logging/runtime` | Cloud Logging | [`logging.md`](logging.md) |
 
 What every service shares is specified once, in COM-1 to COM-4 at the end of this README.
 
@@ -149,6 +153,7 @@ nowhere, and the broad default compute service account hid them.
 | Runtime | list and destroy secret versions | the project's Secret Manager | superseded versions are destroyed (GD4). Without it, overwrites warn and versions accumulate. |
 | Runtime | sign users in and look them up (GD2): an IAM grant, or an API key for signing in (GS1a, GS1f) | Identity Platform | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | Runtime | **New** (GD9): read and write documents | the identity database (GD10) | [`authentication-firestore.md`](authentication-firestore.md) |
+| Runtime | **New** (GD12): `logging.logEntries.create`, `roles/logging.logWriter` | the project | logging ([`logging.md`](logging.md)); nothing more, so the runtime cannot delete or reroute entries |
 | Operator | create, get and update functions; generate upload URLs; wait on operations | the project and region | [`deployment.md`](deployment.md) |
 | Operator | act as the runtime service account (`iam.serviceAccounts.actAs`) | the runtime service account | a function can only be deployed to run as an account its deployer may use |
 
@@ -234,6 +239,9 @@ Every `G` ID, where it lives, and its state.
 | GD9 | Firestore identity store | new, after CD7 and CQ2 | [`authentication-firestore.md`](authentication-firestore.md) |
 | GD10 | Identities in their own Firestore database | new | [`authentication-firestore.md`](authentication-firestore.md) |
 | GD11 | Unique emails through a collection keyed by the email's hash | new | [`authentication-firestore.md`](authentication-firestore.md) |
+| GD12 | One log, one entry per record, `record.payload` as `jsonPayload` | new | [`logging.md`](logging.md) |
+| GD13 | The Cloud Logging adapter takes no `retentionDays` | new | [`logging.md`](logging.md) |
+| GD14 | Each write is one awaited `entries.write` | new | [`logging.md`](logging.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |

@@ -318,6 +318,10 @@ flowchart LR
 | CFG-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CFG-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CFG-4 · Authoring helpers | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CLG-1 · Descriptor (new) | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| CLG-2 · ADC without credentials (new) | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| CLG-3 · The log entry (new) | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| CLG-4 · Writing (new) | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
 | CLI-1 · Arguments | unit | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-2 · Commands and default modes | unit | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-3 · Project | unit | — | [architecture/cli.md](architecture/cli.md) |
@@ -367,6 +371,11 @@ flowchart LR
 | CONF-4 · The authentication suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
 | CONF-5 · The identity-store suite (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
 | CONF-6 · Each assertion fails against a mutant (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CWL-1 · Descriptor (new) | unit | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| CWL-2 · The log event (new) | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| CWL-3 · The stream (new) | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| CWL-4 · Retention (new) | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| CWL-5 · Writing (new) | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
 | DATA-1 · Collections, references and snapshots | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-2 · Values | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-3 · The key | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
@@ -466,6 +475,7 @@ flowchart LR
 | HST-6 · The config's data | unit | — | [architecture/host.md](architecture/host.md) |
 | HST-7 · Closing | unit | — | [architecture/host.md](architecture/host.md) |
 | HST-8 · The host ships inside the server bundle | unit | — | [architecture/host.md](architecture/host.md) |
+| HST-9 · The logging provider (new) | unit | — | [architecture/host.md](architecture/host.md) |
 | IDS-1 · Email normalization (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-2 · The identity record (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-3 · New subjects (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
@@ -514,9 +524,13 @@ flowchart LR
 | LMB-14 · Operator credentials | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-15 · Entry and client address | integration, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LOG-1 · An entry (new) | unit | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
-| LOG-2 · The record a sink receives (new) | unit | AJ1a | [architecture/activity.md](architecture/activity.md) |
-| LOG-3 · Appending and timeout (new) | unit, integration | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
+| LOG-2 · The record the logging adapter receives (new) | unit | AJ1a | [architecture/activity.md](architecture/activity.md) |
+| LOG-3 · Writing and timeout (new) | unit, integration | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
 | LOG-4 · The config (new) | unit | — | [architecture/activity.md](architecture/activity.md) |
+| LOGS-1 · The types that cross the contract (new) | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| LOGS-2 · Writing a record (new) | unit, contract, conformance | AJ1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| LOGS-3 · A failed write (new) | unit | AJ1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| LOGS-4 · Retention (new) | unit, contract | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LST-1 · The listing | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | LST-2 · The toolbar | e2e | OJ2a, OJ4a | [architecture/collections.md](architecture/collections.md) |
 | LST-3 · Selecting documents | e2e | OJ1b, OJ4a | [architecture/collections.md](architecture/collections.md) |
@@ -632,10 +646,6 @@ flowchart LR
 | SEC-10 · Claims do not clean up | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-11 · Deleting a secret | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SHL-1 · The page marks when it is interactive | e2e | VJ1a | [architecture/shell.md](architecture/shell.md) |
-| SINK-1 · The types that cross the contract (new) | unit | — | [architecture/contracts/activity.md](architecture/contracts/activity.md) |
-| SINK-2 · Appending (new) | unit, contract, conformance | AJ1a | [architecture/contracts/activity.md](architecture/contracts/activity.md) |
-| SINK-3 · A failed append (new) | unit, conformance | AJ1c | [architecture/contracts/activity.md](architecture/contracts/activity.md) |
-| SINK-4 · Retention (new) | unit, contract | — | [architecture/contracts/activity.md](architecture/contracts/activity.md) |
 | SRC-1 · A source definition | unit | — | [architecture/components.md](architecture/components.md) |
 | SRC-2 · Opening a component's source | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
 | SRC-3 · The signature preview | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
@@ -764,7 +774,7 @@ flowchart LR
   doc2["Agent access"]
   doc3["Collections"]
   doc4["Components and pages"]
-  doc5["Activity sink contract"]
+  doc5["Logging contract"]
   doc6["Storage in core"]
   doc1 ---|AJ1a, AJ1c| doc5
   doc2 ---|TJ2a, TJ3a| doc4
@@ -773,6 +783,6 @@ flowchart LR
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/collections.md"
   click doc4 "architecture/components.md"
-  click doc5 "architecture/contracts/activity.md"
+  click doc5 "architecture/contracts/logging.md"
   click doc6 "architecture/storage.md"
 ```

@@ -156,3 +156,16 @@ installed or has a project to read.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
+
+#### HST-9 · The logging provider
+
+**New.** `logging()` resolves to `undefined` when the config has no `logging` stanza
+(`activity.md` LOG-4). Otherwise it constructs the one provider of `logging.providers` once per
+host, as HST-2 and HST-3 construct a provider, with empty `resources`, and resolves to the
+`LoggingAdapter` its runtime creates (`contracts/logging.md` LOGS-1). When `logging.providers` has
+not exactly one provider, it fails with the `HostError` `logging/provider-count: exactly one logging
+provider is allowed, found <n>`.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
