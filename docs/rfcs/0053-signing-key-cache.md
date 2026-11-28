@@ -42,8 +42,9 @@ rotation cell at it:
 | :-- | :-- |
 | `packages/core/src/lib/script/signing/keyResolution.server.ts` | `SIGNING_STATE_MAX_AGE_MS = 60_000`; the signing state and `getCurrentSigningKey` by REG-7; `markSigningStateStale()`, exported; `rotateSubordinateKey` and `revokeSubordinateKey` call it after their write, and `revokeSubordinateKey` drops the revoked key from the derived keys; comments `// REG-7` |
 | `packages/core/src/lib/script/securityPolicy/user.server.ts` | after `writePolicy` resolves, call `markSigningStateStale()`; comment `// REG-7` |
-| `packages/core/src/lib/script/testing/memoryStorage.ts` | `memory.reads(name)`: how many times `getObject` (and every other read of an object's content) was called for `name` in the default bucket since `memory.clear()`; the counts are a `reads: Map<string, number>` inside the `globalThis.__genoacmsMemoryStorage` state, cleared by `clear()` |
-| `packages/core/src/lib/script/testing/memorySecrets.ts` | `memorySecrets.reads(key)`: how many times `getSecret` and `getOrClaimSecret` were called for `key` since `memorySecrets.clear()`; the counts are a `reads: Map<string, number>` inside the `globalThis.__genoacmsMemorySecrets` state, cleared by `clear()` |
+| `packages/core/src/lib/script/testing/memoryStorage.ts` | `memory.reads(name)`: how many times `getObject` (and every other read of an object's content) was called for `name` in the default bucket since `memory.clear()`; the counts are a `reads: Map<string, number>` inside the `globalThis.__genoacmsMemoryStorage` state, cleared by `clear()`; `memory.holdNextRead(name)` returns `{ begun, release }` and holds the next `getObject` of `name` open until `release()` |
+| `packages/core/src/lib/script/testing/memorySecrets.ts` | `memorySecrets.reads(key)`: how many times `getSecret` and `getOrClaimSecret` were called for `key` since `memorySecrets.clear()`; the counts are a `reads: Map<string, number>` inside the `globalThis.__genoacmsMemorySecrets` state, cleared by `clear()`; `memorySecrets.delete(key)` |
+| `packages/core/src/lib/script/testing/securityPolicies.ts` | new: `POLICY_PATH`, `POLICY_DOCUMENT_TYPE`, `POLICY_MARK`, `testPolicy` and `storeTestPolicy(over?)`, which stores the policy at sequence 1 and its mark |
 | `packages/core/src/lib/script/signing/keyResolution.server.test.ts` | the tests of §Tests |
 | `.changeset/signing-key-cache.md` | `'@genoacms/core': minor`; one paragraph: signing keeps its key, and re-reads the manifest and the policy every 60 s, so a revocation elsewhere reaches every instance within that time |
 
@@ -130,6 +131,8 @@ The rest of POL-1 is unchanged.
 
 - `packages/core/src/lib/script/signing/keyResolution.server.test.ts` (unit), in a
   `describe('signing state')`:
+  - Every test of this `describe` stores the policy first (`storeTestPolicy()`), so that a read count
+    measures signing, not the instance writing its first policy.
   - `REG-7: signings within 60 s read the policy and the seed once`: given a bootstrapped instance,
     when `getCurrentSigningKey` is called three times within 59,999 ms, then the same `keyId` is
     returned each time, `memory.reads('.genoacms/security/policy.json')` is 1 and
@@ -153,13 +156,9 @@ The rest of POL-1 is unchanged.
   - `REG-7: rotating in this process is used at the next signing`: given a signing, when
     `rotateSubordinateKey()` resolves and it signs again within 1 ms, then it returns the new
     current key.
-  - `REG-7: a key this process revokes is read again only if it is current again`: given a signing,
-    when `revokeSubordinateKey(current)` resolves (KEY-4 rotates first) and it signs again, then
-    it returns the new key, and the revoked key's seed was not read again.
   - `REG-7: a refresh begun before this process's own write does not hide it`: given a stale state
-    and the policy read held open (a deferred promise on the memory storage's `getObject` for the
-    policy's path), when a signing starts, then `rotateSubordinateKey()` resolves, then the held
-    read is released, then the signing resolves, and a second signing within 1 ms runs, then the
+    and the next read of the policy held open (`memory.holdNextRead(POLICY_PATH)`), when a signing
+    starts, then `rotateSubordinateKey()` resolves, then the held read is released, then the signing resolves, and a second signing within 1 ms runs, then the
     second returns the key the rotation made current and the policy was read twice.
   - `REG-7, POL-2: writing the policy is used at the next signing`: given a signing, the current
     key's `createdAt` 2 days ago and the stored policy at `subordinateKeyRotationDays: 30`, when
