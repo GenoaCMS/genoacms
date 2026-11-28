@@ -152,6 +152,7 @@ in YJ4a until the administrator saves.
 | YU1 | 2026-11-01: this document starts with the key registry screen only, so that the browser tests that check it carry statement IDs (RFC-0045). The rest of signing is specified later, in its own RFCs. | KEY-1 to KEY-4 |
 | YU2 | 2026-11-25: the key manifest lists the keys and each public key moves to a file of its own, fetched only by a verifier that needs it (YF5). The manifest binds each file by the full SHA-256 of its key. The new manifest is a new document type, `genoacms.keyRegistry.v2`, and nothing reads the old one: core refuses it (REG-6). Migrating stored documents is not part of GenoaCMS: the only deployments are the author's, migrated by a script of the author's own. A revoked key's file is deleted. A consumer MAY pass the secret mark of the manifest's sequence to the SDK, so the mark's name and format become part of the contract (YF6). The envelope's algorithm must be the one its key was registered with (YF2). RFC-0048. | YD4 to YD10; ENV-6, REG-1 to REG-6, VFY-1 to VFY-3 |
 | YU3 | 2026-11-25: the security policy carries a sequence with a secret mark of its own, like the manifest (YF3). A policy that cannot be trusted fails closed: sign-in keeps working with the strictest token lifetimes and grant cache, and everything else the policy governs refuses until an administrator rewrites the policy on the security screen (YF4, YF8). RFC-0049. | YD11, YD12; POL-1 to POL-4 |
+| YU4 | 2026-11-28: signing with the current key keeps the process's copy of the manifest and the policy for up to 60 s, and derives each subordinate key from its seed once per process, so that a signed write costs no secret-store or storage round trip while the copies are fresh. Up to 60 s, a process signs with the key current when it last read the manifest and notices a key fallen due that late; a rotation or revocation elsewhere reaches it within the same 60 s, where today it may never (YF10). Asked for by the activity record, which signs on every change (`activity.md` AD5). | YD13; REG-7, POL-1 |
 
 **YD1. One permission for seeing and for acting (KEY-1).** There is no read permission for the
 keys.
@@ -251,6 +252,16 @@ resolved on every request, nothing is published, and the current key does not ro
 Anyone who can write the storage can put an instance into this state, as they could already stop it
 by deleting its documents.
 
+**YD13. The copies signing uses last 60 s (REG-7).** Not until something invalidates them.
+*Why:* a copy kept until this process changes it never learns of a change made by another
+instance, which is how YF10 arises; re-reading on every signature costs a storage read, a root
+signature check and two secret reads (`activity.md` AD5). 60 s matches how long the resolver
+remembers a key shown to be absent (`keyResolver.ts`, `DEFAULT_MISS_TTL_MS`), and is far below
+the shortest rotation interval, a day (POL-1).
+*Cost:* for up to 60 s after another instance rotates, this one signs with the outgoing key, which
+still verifies (REG-3); after another instance revokes the key this one signs with, the signatures
+of those 60 s do not verify (VFY-1). A derived key stays in memory for the life of the process.
+
 ### Findings
 
 | # | Finding | State |
@@ -264,6 +275,7 @@ by deleting its documents.
 | YF7 | **Running core with its development config rotates and revokes the production instance's keys, and leaves the production instance a current key whose seed it does not have.** `packages/core/genoa.config/development.ts` and `test.ts` name the bucket `genoacms`, which `production.ts` serves, with `@genoacms/adapter-secrets-env` as the secrets store instead of Secret Manager. A key minted from the dev server is published to the production registry while its seed is written to the developer's `.genoacms/secrets.env`, so production cannot sign with it (`signing/current-key-unavailable`) until it rotates again, and the registry sequence's mark is kept twice, in the local file and in Secret Manager, each catching up on its own. The 55 keys of YF5 were made from 2026-08-16 to 2026-08-29, rotated and then revoked 2 to 3 seconds later, the pattern of the key screen's browser test. `test.ts` reaches no service under the unit tests (`docs/README.md`, *Test levels*). No statement is contradicted. Found 2026-11-25 tracing YF5. | open |
 | YF8 | *History.* **A failed read of the security policy runs the instance on the configured defaults and reports nothing.** `readStoredPolicy` treats every failure of `getInternalObjectStringVersioned` as an absent document and calls `createDefaultPolicy`, which writes with `ifAbsent`; when the document exists, the write's precondition fails, the error is swallowed, and `defaultPolicy()` is returned with no `degraded` reason and no warning. A storage outage, a permission error or a timeout therefore has the effect of YF4 without its notice. Found 2026-11-25 reading `policy.server.ts` for YU3. | fixed, RFC-0049 (`15f94f50`) |
 | YF9 | **A malformed policy mark leaves the policy damaged with no repair from the security screen.** Breaks POL-3: saving on `/configuration/security` is to end the damage. Cause: when `GENOACMS_SECURITY_POLICY_SEQUENCE` does not match REG-4's format, reading the policy is damaged with `policy-sequence/unreadable`, as POL-3 says, but `writePolicy` in `packages/core/src/lib/script/securityPolicy/policy.server.ts` reads the mark to compute the next sequence (POL-2) and refuses with the same error, so the screen reports it and writes nothing; only rewriting the secret by hand ends it. No statement says what a write does with a malformed mark. Found 2026-11-26 implementing RFC-0049. | open |
+| YF10 | **An instance whose current key is revoked by another instance fails every signed write until it restarts.** No statement is contradicted: none says how long a process keeps the manifest. Cause: `KeyResolver` in `packages/core/src/lib/script/signing/keyResolver.ts` keeps the manifest until this process rotates or revokes, or meets a `keyId` it does not know; `getCurrentSigningKey` in `keyResolution.server.ts` takes `current` from that copy, and revoking deletes the key's seed (REG-3), so `loadSubordinateKey` finds none and signing fails with `signing/current-key-unavailable`. Publishing, saving a page tree and every other signed write fail on that instance until it reads the manifest again. Found 2026-11-28 designing REG-7. | open: REG-7 |
 
 ### History
 
@@ -488,6 +500,30 @@ so the instance signs and verifies nothing until the manifest is migrated outsid
 - Test: `packages/core/src/lib/script/signing/registry.server.test.ts`
 - Level: unit
 
+#### REG-7 · Signing with the current key
+
+**New.** A process signs with the key its copy of the manifest names `current`. Before signing, it
+reads the manifest again, and the policy, when its copy of either is older than 60,000 ms or when
+the process itself has since rotated or revoked a key (REG-3) or written the policy (POL-2); it
+reads neither otherwise. A read that began before such a change of this process's own does not
+count as one after it. Concurrent signings that find a copy stale read it once.
+
+When the policy read is trusted and the current key's `createdAt` is more than
+`subordinateKeyRotationDays` days ago, the process rotates (REG-3) and signs with the new key. A
+failed rotation logs
+`[genoacms:signing] key <keyId> is past its rotation interval but rotating failed; continuing with it. Cause: <message>`
+and signs with the outgoing key. A damaged policy rotates nothing (POL-3), and neither does a
+policy that cannot be read.
+
+A process derives a subordinate key from its seed (`GENOACMS_SUBORDINATE_KEY_SEED_<keyId>`) once per
+`keyId`, concurrent signings included, and reads that seed again only for a key it has not
+derived or has revoked. A missing seed for the current key fails the signing with
+`signing/current-key-unavailable: the registry names <keyId> as current but its seed is not in the secret store`.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
 ### Verification by a consumer
 
 #### VFY-1 · Resolving a key
@@ -536,7 +572,7 @@ integer within its bounds except `fetchOrigins`:
 | Member | Bounds | Governs |
 | :-- | :-- | :-- |
 | `sequence` | at least 1 | POL-2 |
-| `subordinateKeyRotationDays` | 1 to 365 | when the current key rotates as it is used |
+| `subordinateKeyRotationDays` | 1 to 365 | when the current key rotates as it is used (REG-7) |
 | `accessTokenMinutes` | 1 to 1440 | the lifetime of an access token |
 | `grantCacheSeconds` | 0 to 300 | how long resolved grants are cached (`authorization.md` RES-4) |
 | `refreshTokenDays` | 1 to 365 | the lifetime of a session |

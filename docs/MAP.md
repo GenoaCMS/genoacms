@@ -626,6 +626,7 @@ flowchart LR
 | REG-4 · The sequence and its mark | unit | — | [architecture/signing.md](architecture/signing.md) |
 | REG-5 · What root rotation writes | unit | — | [architecture/signing.md](architecture/signing.md) |
 | REG-6 · A manifest of the earlier type | unit | — | [architecture/signing.md](architecture/signing.md) |
+| REG-7 · Signing with the current key (new) | unit | — | [architecture/signing.md](architecture/signing.md) |
 | RES-1 · Resolving a subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-3 · Every request is resolved | integration, e2e | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |

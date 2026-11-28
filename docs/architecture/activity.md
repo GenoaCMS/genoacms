@@ -221,8 +221,7 @@ throttling the due-rotation check keeps signing overhead to ~5–15 ms CPU per w
 existing signed writes too).
 *Cost:* automatic rotation triggers within the cache window after a key falls due rather than on the
 exact millisecond; explicit rotation and revocation on `/configuration/keys` still invalidate caches
-immediately. That changes what `signing.md` POL-1 says of `subordinateKeyRotationDays`, "when the
-current key rotates as it is used", so the RFC changes POL-1 and states the cache window there.
+immediately. `signing.md` REG-7 states the cache and its window (YU4).
 
 **AD6. Revoking a key invalidates verification of entries it signed earlier.** LOG-1.
 *Why:* GenoaCMS keeps one trust root and one key manifest (`signing.md` REG-1), where revocation is
