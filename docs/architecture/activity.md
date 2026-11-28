@@ -8,7 +8,7 @@ verified: aeb70a03
 
 # The activity record
 
-**Everything in this document is New.** No RFC yet (except LOG-4, in RFC-0051).
+**Everything in this document is New** (LOG-4 in RFC-0051; ACT-1 to ACT-6 and LOG-1 to LOG-3 in RFC-0052; ACT-7 has no RFC yet).
 
 ## Design
 
@@ -309,7 +309,7 @@ no operation writes anything and every operation behaves as it would without thi
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-2 · Post-write recording in the service layer
 
@@ -338,7 +338,7 @@ revocation complete, so the entry is signed by the newly minted current key.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-3 · Sessions and MCP authentication
 
@@ -352,7 +352,7 @@ revocation complete, so the entry is signed by the newly minted current key.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-4 · Denials
 
@@ -365,7 +365,7 @@ it would be without the record.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-5 · When the entry cannot be stored
 
@@ -375,7 +375,7 @@ operation returns its own result or failure unchanged. No log line holds an emai
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-6 · The actor
 
@@ -396,7 +396,7 @@ which says when it carries `email`. `address` is the client address as
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### ACT-7 · Failed sign-ins and refused MCP tokens
 
@@ -451,7 +451,7 @@ Core bounds `target` before signing (AD3):
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### LOG-2 · The record the logging adapter receives
 
@@ -472,7 +472,7 @@ public key and key manifest (`signing.md` VFY-1) and reads all authoritative fie
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### LOG-3 · Writing and timeout
 
@@ -483,7 +483,7 @@ If signing or `logging.write` has not settled within 3,000 ms, core treats it as
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0052)
 
 #### LOG-4 · The config
 

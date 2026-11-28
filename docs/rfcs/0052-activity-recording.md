@@ -1,0 +1,525 @@
+---
+type: rfc
+number: 52
+title: Core records activity through the logging contract
+status: draft
+commits: []
+audit: []
+depends: [51, 53]
+architecture: [architecture/activity.md, architecture/signing.md]
+changes: [ACT-1 added, ACT-2 added, ACT-3 added, ACT-4 added, ACT-5 added, ACT-6 added, LOG-1 added, LOG-2 added, LOG-3 added, ENV-1 compatible]
+commit-subject: "feat(core): record activity through the logging contract (RFC-0052)"
+---
+
+# RFC-0052: Core records activity through the logging contract
+
+## Summary
+
+GenoaCMS has no server-side record of who changed components, pages, documents, storage,
+configuration, signing keys or access, nor of sign-ins, sign-outs or permission denials
+(`components.md` NF13, NF22; `agent-access.md` TF1; issue #32). RFC-0051 delivered the write-only
+`logging` contract, the `logging` config stanza, `host.logging()`, and the Cloud Logging and
+CloudWatch Logs adapters. This RFC wires core to record activity through `host.logging()`,
+implementing `activity.md` ACT-1 to ACT-6 and LOG-1 to LOG-3. Failed sign-ins and refused MCP
+tokens (ACT-7) are not part of it: AD7 ties them to the sign-in and token limits
+(`contracts/authentication.md` AUTHN-8 to AUTHN-11 / RFC-0031, `agent-access.md` MCP-3). It
+depends on RFC-0053, whose signing key cache (`activity.md` AD5) keeps a recorded write from
+costing three secret-store round trips.
+
+1. **Signing type:** add `genoacms.activityEntry.v1` to `DOCUMENT_TYPES` in `signing/envelope.ts`
+   (ENV-1, LOG-1).
+2. **Actor attribution:** carry optional `email` and `address` on `AuthContext` without mutating
+   cached grant contexts, populated from the request in `hooks.server.ts` and `/mcp` (ACT-6, AD4).
+3. **Activity entry and emitter:** pure formatting, target bounding and `LogRecord` construction in
+   `activity/entry.ts` (ACT-6, LOG-1, LOG-2), and fail-open, 3,000 ms timeout-bounded signing and
+   `logging.write` in `activity/record.server.ts` (ACT-2, ACT-5, LOG-3).
+4. **Service-layer recording:** wrap every mutating `user.server.ts` / `agents/administration.server.ts`
+   operation with post-write `recordChange` / `recordResultChange` (ACT-1, ACT-2), add service
+   functions for the list screens' selections that record the whole selection with
+   `recordSelection` (ACT-2, AU14), record
+   sign-in and sign-out in `auth/auth.server.ts` (ACT-3), and record
+   `PermissionDeniedError` once at each request / MCP boundary (ACT-4).
+5. **Tests:** unit tests for pure logic, timeout/fail-open, every service action, sessions and
+   denials; end-to-end tests in `packages/core/e2e/activity.test.ts` covering AJ1a to AJ1d, AJ2a
+   and AJ2c against real Cloud Logging (with signature verification against the instance's published
+   key manifest) and a separate fail-open build.
+
+## Files
+
+**Modify or create only:**
+
+| File | Change |
+| :-- | :-- |
+| `packages/core/src/lib/script/signing/envelope.ts` | add `'genoacms.activityEntry.v1'` to `DOCUMENT_TYPES` (ENV-1, LOG-1) |
+| `packages/core/src/lib/script/signing/envelope.test.ts` | verify `genoacms.activityEntry.v1` is accepted by `sign` and `verify` |
+| `packages/core/src/lib/script/authorization/context.ts` | add optional `email?: string` and `address?: string` to `AuthContext`; export `withRequestIdentity` and `clientAddressOf` (AD4, ACT-6) |
+| `packages/core/src/lib/script/activity/entry.ts` | new: `ACTIVITY_ENTRY_TYPE`, `Actor`, `ActivityEntry`, `ActivityOutcome`, `ActivityTarget`, `buildActor`, `errorCodeOf`, `truncateUtf8`, `boundTarget`, `toLogRecord` (ACT-6, LOG-1, LOG-2) |
+| `packages/core/src/lib/script/activity/record.server.ts` | new: `ACTIVITY_TIMEOUT_MS = 3_000`, `SelectionOutcome`, `recordActivity`, `recordChange`, `recordResultChange`, `recordSelection`, `recordDenial` (ACT-2, ACT-4, ACT-5, LOG-3) |
+| `packages/core/src/lib/script/activity/entry.test.ts` | new, by §Tests |
+| `packages/core/src/lib/script/activity/record.server.test.ts` | new, by §Tests |
+| `packages/core/src/lib/script/activity/services.server.test.ts` | new: unit tests covering every ACT-1 service action (succeeded, failed, denied), the selections of ACT-2, and ACT-3 sign-in/sign-out |
+| `packages/core/src/lib/script/components/componentHeader/user.server.ts` | wrap `registerUserComponentHeader`, `updateUserComponentHeader`, `undoUserComponentHeader`, `redoUserComponentHeader`, `deleteUserComponentHeader` with `recordChange` |
+| `packages/core/src/lib/script/components/editor/user.server.ts` | wrap `createUserComponent`, `saveUserComponentBody`, `undoUserComponentBody`, `redoUserComponentBody`, `deleteUserComponent` with `recordChange` |
+| `packages/core/src/lib/script/components/publication/user.server.ts` | wrap `publishUserComponent` with `recordChange` |
+| `packages/core/src/lib/script/components/page/user.server.ts` | wrap `createUserPage`, `editUserNode`, `addUserChildNode`, `moveUserNode`, `removeUserNode`, `setUserValues`, `setUserPreviewURL`, `stepUserPage`, `generateUserReadablePageTree`, `deleteUserPage` with `recordChange`; new `deleteUserPages` |
+| `packages/core/src/lib/script/database/user.server.ts` | wrap `createUserDocument`, `updateUserDocument`, `deleteUserDocument` with `recordChange`; new `deleteUserDocuments` |
+| `packages/core/src/lib/script/storage/user.server.ts` | wrap `uploadUserObject`, `createUserDirectory`, `moveUserObject`, `moveUserDirectory`, `deleteUserObject`, `deleteUserDirectory` with `recordChange`; new `uploadUserObjects`, `moveUserItems`, `deleteUserItems` |
+| `packages/core/src/routes/(admin)/components/pages/+page.server.ts` | `deleteSelected` calls `deleteUserPages` and builds its `selection/partial` failure from the outcome |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts` | `deleteDocuments` calls `deleteUserDocuments` and rethrows `failed[0].error` when there is one |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` | the mock of `#lib/script/database/user.server.js` gives `deleteUserDocuments` in place of `deleteUserDocument`, resolving `{ done: ids, failed: [] }`; the test asserts the one call `deleteUserDocuments(ctx, collection, ids)` in place of one call per id. The response it asserts is unchanged |
+| `packages/core/src/lib/script/authorization/administration.server.ts` | pass `existed: boolean` as second argument to `upsertAccount`'s callback so `upsertUserAccount` distinguishes `account.create` from `account.update` |
+| `packages/core/src/lib/script/configuration/user.server.ts` | wrap `createUserRole`, `updateUserRole`, `deleteUserRole`, `upsertUserAccount`, `assignUserAccountRoles`, `removeUserAccount` with `recordResultChange` |
+| `packages/core/src/lib/script/agents/administration.server.ts` | wrap `createAgent`, `updateAgent`, `reissueAgentToken`, `revokeAgent` with `recordChange` |
+| `packages/core/src/lib/script/securityPolicy/user.server.ts` | wrap `updateUserSecurityPolicy` with `recordResultChange` |
+| `packages/core/src/lib/script/signing/user.server.ts` | wrap `rotateUserSubordinateKey`, `revokeUserSubordinateKey` with `recordResultChange` (running post-write so `key.revoke` of the current key signs with the newly rotated key) |
+| `packages/core/src/lib/script/auth/auth.server.ts` | `login(..., address: string)`, a required parameter, records `session.sign-in` `succeeded`; `logout(cookies, actor: Actor \| undefined)` records `session.sign-out` `succeeded` when `actor` is set (ACT-3) |
+| `packages/core/src/routes/login/+page.server.ts` | pass `clientAddressOf(event)` to `login` |
+| `packages/core/src/lib/script/auth/auth.server.test.ts` | pass `'127.0.0.1'` to every `login` call and `undefined` to every `logout` call; its mock of `#lib/script/host.server.js` gains `logging: async () => undefined`; no assertion changes |
+| `packages/core/src/lib/script/storage/user.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts` | their mocks of `#lib/script/host.server.js` gain `logging: async () => undefined`; no assertion changes |
+| `packages/core/src/routes/+page.server.ts` | pass actor `{ subject, email, address }` from `locals.auth` and `clientAddressOf(event)` to `logout` |
+| `packages/core/src/hooks.server.ts` | attach `email` and `address` via `withRequestIdentity`; export `handleError` recording unhandled `PermissionDeniedError` (ACT-4, ACT-6) |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.server.ts` | `uploadObject`, `move` and `delete` call `uploadUserObjects`, `moveUserItems` and `deleteUserItems` in place of `actInTurn` over single items; `await recordDenial(ctx, caught)` before returning `fail(403)` / `error(403)` on `PermissionDeniedError` (ACT-4) |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/listing.remote.ts` | `await recordDenial(ctx, caught)` before `error(403)` on `PermissionDeniedError` (ACT-4) |
+| `packages/core/src/lib/script/mcp/protocol.ts` | required fourth param `options: { onDenied: (ctx: AuthContext, error: PermissionDeniedError) => Promise<void> }` on `handleMessage`, awaited when a tool throws `PermissionDeniedError` |
+| `packages/core/src/lib/script/mcp/protocol.test.ts` | pass `{ onDenied: async () => {} }` to every existing `handleMessage` call; no assertion changes |
+| `packages/core/src/lib/script/testing/mcp.ts` | the helper takes an optional `onDenied`, default `async () => {}`, and passes `{ onDenied }` to `handleMessage` |
+| `packages/core/src/routes/mcp/+server.ts` | attach `address` via `withRequestIdentity` and pass `onDenied: recordDenial` to `handleMessage` (ACT-4, ACT-6) |
+| `packages/core/src/lib/script/testing/host.ts` | add `setLoggingAdapter(adapter)` / `clearLoggingAdapter()` to `withDeclarations` so unit tests can capture `LogRecord`s |
+| `packages/core/genoa.config/e2e.ts` | add `logging` stanza using `@genoacms/adapter-gcp/logging` with `projectId: process.env.GENOACMS_E2E_LOGGING_PROJECT ?? projectId` and `logName: process.env.GENOACMS_E2E_LOG_NAME ?? 'genoacms-e2e'` |
+| `packages/core/e2e/build.ts`, `packages/core/e2e/globalSetup.ts`, `packages/core/e2e/server.ts` | generate a per-run `logName`, provide it to E2E tests, and build a second throwaway artifact (`.genoacms/build-failing-logging`) pointing at an unwritable GCP project for AJ1c; remove it on teardown |
+| `packages/core/e2e/activity.test.ts` | new: E2E tests covering AJ1a, AJ1b, AJ1c, AJ1d, AJ2a, AJ2c |
+| `packages/core/package.json` | add `@google-cloud/logging` `^11` to `devDependencies` for `e2e/activity.test.ts` read-back |
+| `pnpm-lock.yaml` | updated lockfile for `@google-cloud/logging` in `@genoacms/core` devDependencies |
+| `.changeset/activity-recording.md` | `'@genoacms/core': minor`; one paragraph describing server-side signed activity recording |
+
+```ts
+// packages/core/src/lib/script/authorization/context.ts
+interface AuthContext {
+  subject: string
+  grants: Grant[]
+  fromDeclarationsOnly: boolean
+  email?: string
+  address?: string
+}
+function withRequestIdentity (
+  ctx: AuthContext,
+  identity: { email?: string, address?: string }
+): AuthContext
+function clientAddressOf (event: { getClientAddress?: () => string }): string
+
+// packages/core/src/lib/script/activity/entry.ts
+const ACTIVITY_ENTRY_TYPE = 'genoacms.activityEntry.v1' as const
+
+type Actor =
+  | { kind: 'person', subject: string, email: string, address: string }
+  | { kind: 'agent', subject: string, address: string }
+  | { kind: 'anonymous', email?: string, address: string }
+
+type ActivityOutcome = 'succeeded' | 'failed' | 'denied'
+type ActivityTarget = Record<string, string | string[] | number>
+
+interface ActivityEntry {
+  at: number
+  actor: Actor
+  action: string
+  target: ActivityTarget
+  outcome: ActivityOutcome
+  error?: string
+}
+
+function buildActor (ctx: AuthContext): Actor
+function errorCodeOf (error: unknown): string
+function truncateUtf8 (value: string, maxBytes?: number): string
+function boundTarget (
+  target: ActivityTarget,
+  meta: { at: number, actor: Actor, action: string, outcome: ActivityOutcome, error?: string, alg: AlgorithmName, keyId: string },
+  maxBytes?: number
+): ActivityTarget
+function toLogRecord (entry: ActivityEntry, envelope: SignedEnvelope): LogRecord
+
+// packages/core/src/lib/script/activity/record.server.ts
+const ACTIVITY_TIMEOUT_MS = 3_000
+
+async function recordActivity (
+  actor: Actor,
+  action: string,
+  target: ActivityTarget,
+  outcome: ActivityOutcome,
+  error?: string
+): Promise<void>
+
+async function recordChange<T> (
+  ctx: AuthContext,
+  action: string,
+  target: ActivityTarget | ((result: T) => ActivityTarget),
+  failedTarget: ActivityTarget,
+  fn: () => Promise<T>
+): Promise<T>
+
+async function recordResultChange<T extends { ok: true, value: unknown } | { ok: false, reason: string }> (
+  ctx: AuthContext,
+  action: string | ((result: T) => string),
+  target: ActivityTarget,
+  fn: () => Promise<T>
+): Promise<T>
+
+interface SelectionOutcome<T> {
+  done: T[]
+  failed: Array<{ item: T, error: unknown }>
+}
+
+async function recordSelection<T> (
+  ctx: AuthContext,
+  action: string,
+  target: (items: T[]) => ActivityTarget,
+  outcome: SelectionOutcome<T>
+): Promise<void>
+
+async function recordDenial (ctx: AuthContext, error: PermissionDeniedError): Promise<void>
+
+// packages/core/src/lib/script/components/page/user.server.ts
+async function deleteUserPages (ctx: AuthContext, names: string[]): Promise<SelectionOutcome<string>>
+
+// packages/core/src/lib/script/database/user.server.ts
+async function deleteUserDocuments (ctx: AuthContext, collection: DocumentRef['collection'], ids: string[]): Promise<SelectionOutcome<string>>
+
+// packages/core/src/lib/script/storage/user.server.ts
+async function uploadUserObjects (ctx: AuthContext, uploads: Array<{ reference: ObjectReference, data: ObjectPayload }>): Promise<BulkResult>
+async function moveUserItems (ctx: AuthContext, directory: string, moves: Array<{ reference: ObjectReference, destination: string }>, refuse: (move: { reference: ObjectReference, destination: string }) => Error | undefined): Promise<BulkResult>
+async function deleteUserItems (ctx: AuthContext, references: ObjectReference[]): Promise<BulkResult>
+```
+
+## Specification
+
+The added statements are as `activity.md` (ACT-1 to ACT-6, LOG-1 to LOG-3) gives them at this RFC's
+commit; their state becomes `new (RFC-0052)`. ACT-7 stays `new (no RFC yet)` (AD7).
+
+The changed statement, with the inserted text marked:
+
+### `architecture/signing.md`
+
+#### ENV-1 · The envelope (changed, compatible)
+
+`… `type` is the versioned type of the document, defined with the document, such as
+`genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`)<ins> or
+`genoacms.activityEntry.v1` (`activity.md`)</ins>. …`
+The rest of ENV-1 is unchanged.
+
+### Details for the implementer
+
+- **No mutation of cached `AuthContext`:** `getAuthContext(subject)` returns the object held in
+  `GrantCache`. `withRequestIdentity` MUST return a fresh shallow copy so concurrent requests for
+  the same subject from different addresses never overwrite each other's `address` or `email`.
+- **No work without a logging provider:** `recordActivity` calls `await host.logging()` first; when
+  it resolves `undefined`, it returns immediately without loading signing keys, signing, or logging
+  anything (AU11, ACT-1).
+- **Test mocks of the host:** a unit test that mocks `#lib/script/host.server.js` and reaches a
+  recording function gives `logging: async () => undefined`; `recordActivity` calls `host.logging()`
+  as the host declares it, with no optional call, so a mock without it shows as an
+  `[genoacms:activity] unrecorded:` line on stderr.
+- **Timeout hygiene (LOG-3):** `recordActivity` races the full sign-and-write promise against a
+  `setTimeout` of `ACTIVITY_TIMEOUT_MS` (3,000 ms) that rejects with `new Error('activity/timeout')`.
+  Clear the timer in `finally` and attach a no-op `.catch(() => {})` on the sign-and-write promise
+  so a late rejection after timeout never becomes an unhandled rejection in Node.
+- **Fail-open stderr format (ACT-5):** on any error (signing, `host.logging()`, `logging.write()`,
+  or timeout), call `console.error(\`[genoacms:activity] unrecorded: ${action}: ${message}\`)` and
+  resolve `undefined`. Never include any actor email, submitted password, or bearer token in the
+  stderr line.
+- **Target bounding (LOG-1, AD3):**
+  1. `truncateUtf8(value, 512)` iterates code points (`for (const cp of value)`), keeping the
+     longest prefix whose UTF-8 byte length is ≤ 509, and appends `'…'` (3 UTF-8 bytes) whenever
+     `Buffer.byteLength(value, 'utf8') > 512`.
+  2. Any array member `<name>` with `length > 50` keeps `arr.slice(0, 50)` and sets
+     `<name>Total = arr.length`.
+  3. Build a placeholder `LogRecord` whose `payload` is `{ alg, keyId, type: ACTIVITY_ENTRY_TYPE,
+     payload: candidateEntry, signature: 'A'.repeat(base64Length) }` where `base64Length =
+     Math.ceil(getAlgorithm(alg).lengths.signature / 3) * 4` (4,412 for ML-DSA-65). While
+     `recordBytes(placeholder) > MAX_RECORD_BYTES` and at least one array member is non-empty, pop
+     the last element of the longest array member and set `<name>Total` to its original length if
+     not already set.
+- **Service action mapping (ACT-1, ACT-2):**
+  - `component.register`: `registerUserComponentHeader` (`{ component: h.uid, name: h.name }` on
+    success, `{ name: creation.name }` on fail) and `createUserComponent` (`{ component: uid, name }`
+    on success, `{ name }` on fail). Do NOT also wrap `registerUserComponent` (it delegates to
+    those two).
+  - `component.delete`: `deleteUserComponentHeader` (`{ component: name }`) and `deleteUserComponent`
+    (`{ component: component.uid }`). Do NOT also wrap `deleteUserComponentByReference`.
+  - `component.header.save` / `component.undo` / `component.redo`: `updateUserComponentHeader`,
+    `undoUserComponentHeader` (`part: 'header'`), `redoUserComponentHeader` (`part: 'header'`).
+  - `component.source.save` / `component.undo` / `component.redo`: `saveUserComponentBody`,
+    `undoUserComponentBody` (`part: 'source'`), `redoUserComponentBody` (`part: 'source'`).
+  - `component.publish`: `publishUserComponent` (`{ component: order.componentId }`).
+  - `page.create`: `createUserPage` (`{ page: name }`).
+  - `page.edit`: `editUserNode` (`{ page: name, node: uidOf(sent) }`), `addUserChildNode`
+    (`{ page: name, node: applied.result.node }` on success, `{ page: name, node: order.parent }` on
+    fail), `moveUserNode` (`{ page: name, node: order.node }`), `removeUserNode`
+    (`{ page: name, node }`), `setUserValues` (`{ page: name, node }`).
+  - `page.preview-url`: `setUserPreviewURL` (`{ page: name }`).
+  - `page.undo` / `page.redo`: `stepUserPage` (`{ page: name }`). Do NOT also wrap
+    `revertUserPageEntry` (`stepUserPage` calls it internally).
+  - `page.build`: `generateUserReadablePageTree` (`{ page: page.name }`).
+  - `page.delete`: `deleteUserPage` (`{ pages: [name] }`).
+  - `document.create`: `createUserDocument` (`{ collection: reference.name, document: created.reference.id }`
+    on success, `{ collection: reference.name }` on fail).
+  - `document.update`: `updateUserDocument` (`{ collection: reference.collection.name, document: reference.id }`).
+  - `document.delete`: `deleteUserDocument` (`{ collection: reference.collection.name, documents: [reference.id] }`).
+  - `storage.upload`: `uploadUserObject` (`{ bucket: reference.bucket, items: [reference.name] }`).
+  - `storage.create-directory`: `createUserDirectory` (`{ bucket: reference.bucket, directory: reference.name }`).
+  - `storage.move`: `moveUserObject` and `moveUserDirectory` (`{ bucket: reference.bucket, items: [reference.name], destination: newPath }`).
+  - `storage.delete`: `deleteUserObject` and `deleteUserDirectory` (`{ bucket: reference.bucket, items: [reference.name] }`).
+  - `role.create` / `role.update` / `role.delete`: `createUserRole`, `updateUserRole`, `deleteUserRole` (`{ role }`).
+  - `account.create` / `account.update` / `account.delete`: `upsertUserAccount` (`account.create`
+    when subject was absent from stored users, `account.update` when it existed; `{ account: record.subject }`),
+    `assignUserAccountRoles` (`account.update`, `{ account: subject }`), `removeUserAccount`
+    (`account.delete`, `{ account: subject }`).
+  - `agent.create` / `agent.update` / `agent.token` / `agent.revoke`: `createAgent`, `updateAgent`,
+    `reissueAgentToken`, `revokeAgent` (`{ agent }`).
+  - `policy.update`: `updateUserSecurityPolicy` (`{}`).
+  - `key.rotate` / `key.revoke`: `rotateUserSubordinateKey` (`{}`), `revokeUserSubordinateKey` (`{ key: keyId }`).
+  - Selections from the list screens record as **Selections** below gives. The route unit tests
+    keep the responses they assert; only `collections/[collectionName]/page.server.test.ts`, which
+    mocks the service, changes the call it asserts (§Files).
+- **Selections (ACT-2, AU14):** each single-item function's body moves into a module-private
+  function (`deletePage`, `deleteDocument`, `uploadObject`, `moveItem`, `deleteItem`) that records
+  nothing; the exported single-item function is `recordChange` around it, and the selection function
+  runs it per item and then awaits `recordSelection` once. Each keeps the route's present order:
+  - `deleteUserPages`: in turn, stopping at the first failure, so the pages after it are in neither
+    list; the route builds `selection/partial: removed <done> of <total>; <message>` from
+    `done.length` and `failed[0].error` exactly as today.
+  - `deleteUserDocuments`: all at once with `Promise.allSettled`; the route rethrows
+    `failed[0].error` (in the order of `ids`) when there is one, as `Promise.all` surfaced the
+    first rejection.
+  - `uploadUserObjects`, `moveUserItems`, `deleteUserItems`: in turn, carrying on past a failure
+    and logging `storage/item-failed: <name>` as `actInTurn` does (BRW-14), returning the same
+    `BulkResult`. `moveUserItems` takes the route's below-itself check as `refuse`, so that a move
+    into itself fails as an item (`storage/below-itself`). The routes keep `requireUserWrites` /
+    `requireUserDeletes` before the call.
+  - Targets: `deleteUserPages` `{ pages }`, `deleteUserDocuments` `{ collection, documents }`,
+    `uploadUserObjects` and `deleteUserItems` `{ bucket, items }`, `moveUserItems`
+    `{ bucket, items, destination }` with `destination` the `directory` argument, the directory moved
+    into, never derived from `moves`.
+  - `recordSelection` writes the `succeeded` entry when `done` is non-empty, then the `failed`
+    entry when `failed` holds an item whose error is not a `PermissionDeniedError`, with `error`
+    `errorCodeOf` of the first such item. Items failed by a `PermissionDeniedError` are in neither
+    entry; the first of them is recorded with `recordDenial` (ACT-4), because a route that catches
+    it ends no request with it.
+  - MCP tools and single-item routes (rename, create directory) keep calling the single-item
+    functions, one entry each.
+- **No double-recording on denials (ACT-4):** `recordChange` and `recordResultChange` rethrow
+  `PermissionDeniedError` without calling `recordActivity`. Denials are recorded once at the four
+  request/MCP boundaries: `hooks.server.ts` `handleError`, storage `+page.server.ts`, storage
+  `listing.remote.ts`, and `/mcp` via `handleMessage`'s `onDenied` hook.
+- **E2E fail-open server (AJ1c):** `globalSetup.ts` first builds core with
+  `GENOACMS_E2E_LOGGING_PROJECT=genoacms-unwritable-e2e-000000` and renames `.genoacms/build` to
+  `.genoacms/build-failing-logging`, then runs the normal `buildCore()` with a unique
+  `GENOACMS_E2E_LOG_NAME=genoacms-e2e-<runId>` into `.genoacms/build`. `globalSetup.ts` provides
+  `logName` and `failingLoggingEntry` to tests and removes `.genoacms/build-failing-logging` in its
+  teardown callback.
+
+## Non-goals
+
+- Failed sign-ins and refused MCP tokens (`activity.md` ACT-7) and scenario `AJ2b`, with the
+  failed sign-in's email rule: AD7 ties them to RFC-0031 (`AUTHN-8` to `AUTHN-11`) and `MCP-3`.
+- Caching subordinate key derivation or throttling `governingPolicy()` due-rotation checks
+  (`activity.md` AD5, `signing.md` POL-1): RFC-0053.
+- Fixing `authorization.md` ZF6 (converting unhandled `PermissionDeniedError` from 500 to 403 on
+  non-storage routes): `handleError` records the denial without changing the HTTP status.
+- Selections over MCP: every MCP tool acts on one item, and keeps one entry per call.
+- Reading activity entries back in core, `/activity` UI, dashboard changes, MCP `list_activity`, or
+  changes to `@genoacms/sdk`.
+
+## Tests
+
+- `packages/core/src/lib/script/signing/envelope.test.ts` (unit) › `ENV-1, LOG-1: genoacms.activityEntry.v1 signs and verifies`:
+  given a payload and subordinate signing key, when signed as `genoacms.activityEntry.v1` and
+  verified under the key's public key, then `verify` returns `{ valid: true, payload }`.
+- `packages/core/src/lib/script/activity/entry.test.ts` (unit):
+  - `ACT-6: buildActor builds person and agent actors with fallback address`: given person and
+    `agent:` `AuthContext`s with and without `address`, then `kind`, `subject`, `email`, and
+    `address` (`'unknown'` when absent) match ACT-6, and `withRequestIdentity` does not mutate the
+    original context.
+  - `LOG-1: errorCodeOf extracts coded prefixes and falls back to error`: given
+    `'conflict/modified-since: details'`, `'permission-denied: …'`, `'Something broke'`, and
+    `'UPPER/case: x'`, then the results are `'conflict/modified-since'`, `'permission-denied'`,
+    `'error'`, and `'error'`.
+  - `LOG-1: boundTarget truncates strings at 512 UTF-8 bytes on whole code points`: given a string
+    of multi-byte emoji and `é` exceeding 512 UTF-8 bytes, then the result ends with `'…'`, has no
+    lone surrogate, and has UTF-8 byte length ≤ 512.
+  - `LOG-1: boundTarget caps arrays at 50 elements with <name>Total`: given `{ items: 75 names }`,
+    then `items` has length 50 and `itemsTotal` is 75.
+  - `LOG-1: boundTarget trims longest array until serialized LogRecord with reserved signature fits in 64 KiB`:
+    given 50 strings full of quotes/control characters whose JSON expansion exceeds 65,536 bytes
+    once the 4,412-byte ML-DSA-65 signature is reserved, then `boundTarget` drops trailing elements,
+    sets `<name>Total`, and the signed `LogRecord` satisfies `recordBytes(record) <= MAX_RECORD_BYTES`.
+  - `LOG-2: toLogRecord maps entry and signed envelope to LogRecord`: given a person entry and an
+    anonymous entry, then `at`, `severity: 'notice'`, `category: 'activity'`, `labels` (`action`,
+    plus `subject` only when non-anonymous) and `payload` (the `SignedEnvelope`) match LOG-2.
+- `packages/core/src/lib/script/activity/record.server.test.ts` (unit):
+  - `ACT-1, LOG-3: without a logging provider nothing is signed or written`: given `host.logging()`
+    resolving `undefined`, when `recordActivity` runs, then it resolves without calling
+    `getCurrentSigningKey`.
+  - `LOG-1, LOG-2, LOG-3: recordActivity signs with the current subordinate key and awaits write`:
+    given a configured memory logging adapter, when `recordActivity` runs, then one `LogRecord` is
+    written, `record.payload` verifies with `verify(..., 'genoacms.activityEntry.v1', publicKey)`,
+    and `recordActivity` resolves only after `write` resolves.
+  - `ACT-5, LOG-3: a failing write logs to stderr without throwing or leaking email/token`: given a
+    logging adapter whose `write` rejects, when `recordActivity` runs for a person actor, then it
+    resolves without throwing, stderr contains `[genoacms:activity] unrecorded: <action>: <reason>`,
+    and stderr contains neither the actor's email nor any token.
+  - `ACT-5, LOG-3: a write exceeding 3,000 ms times out cleanly without unhandled rejection`: given a
+    logging adapter whose `write` never resolves (and one that rejects after 4,000 ms), using fake
+    timers, when 3,000 ms elapse, then `recordActivity` resolves, logs `activity/timeout`, leaves no
+    dangling timers, and triggers no unhandled rejection.
+- `packages/core/src/lib/script/activity/services.server.test.ts` (unit):
+  - `ACT-1, ACT-2: every change operation records succeeded with its documented action and target`:
+    exercises every change action in ACT-1 (components, pages, documents including `document.create`
+    with assigned `document` id, storage, roles, accounts distinguishing `account.create` vs
+    `account.update`, agents, security policy, `key.rotate`, and `key.revoke` of the current key
+    verifying against the newly rotated key) against memory adapters and asserts each emitted
+    `LogRecord`'s `action`, `target`, `outcome: 'succeeded'`, and valid ML-DSA-65 signature.
+  - `ACT-2: a failed change records failed with its error code and rethrows`: given a stale version
+    conflict on a page edit, a locked `createUserRole` returning `{ ok: false, reason }`, and a
+    missing document update, then each emits `outcome: 'failed'` with the expected `error` code and
+    returns/throws its original failure.
+  - `ACT-2, ACT-4: a denied change records permission.denied once at the boundary, never as a failed change`:
+    given a principal without permission calling a service through `handleMessage` with `onDenied`,
+    then exactly one `permission.denied` record (`outcome: 'denied'`, `{ permission, resource? }`)
+    is emitted and no `<action>` `failed` record is emitted.
+  - `ACT-2: a selection done whole writes one succeeded entry`: given three pages deleted with
+    `deleteUserPages`, then exactly one `page.delete` record is written, `outcome: 'succeeded'`,
+    `target: { pages: [the three names] }`.
+  - `ACT-2: a partly failed selection writes one succeeded and one failed entry`: given four storage
+    items deleted with `deleteUserItems` where the second and fourth fail with
+    `storage/not-found: …`, then exactly two `storage.delete` records are written: `succeeded` with
+    `items` the first and third, and `failed` with `items` the second and fourth and
+    `error: 'storage/not-found'`; and the `BulkResult` is `{ done: 2, failed: [second, fourth] }`.
+  - `ACT-2: a selection that stops at a failure lists no item it never attempted`: given pages
+    `a`, `b`, `c` where deleting `b` fails, when `deleteUserPages` runs, then the `succeeded`
+    record lists `[a]`, the `failed` record lists `[b]`, and neither holds `c`.
+  - `ACT-2, ACT-4: an item denied in a selection is a denial, not a failure`: given a selection of
+    two documents where deleting the second throws `PermissionDeniedError`, when
+    `deleteUserDocuments` runs, then a `succeeded` record lists the first, one `permission.denied`
+    record is written, and no `failed` record is.
+  - `ACT-2, LOG-1: a selection of 75 items writes its first 50 names and the total`: given 75
+    storage items deleted, then one `succeeded` record has 50 `items` and `itemsTotal: 75`.
+  - `ACT-3: sign-in and sign-out record succeeded entries`: given a successful `login` and `logout`,
+    then `session.sign-in` (`{ provider }`) and `session.sign-out` (`{}`) are written with the
+    person actor and address.
+- `packages/core/e2e/activity.test.ts` (e2e, against built core and real Cloud Logging):
+  - `AJ2a, ACT-3: signing in records a verified session.sign-in entry`: given an administrator signing
+    in on `/login`, then Cloud Logging holds an entry under `logName` with
+    `labels.genoacms_category="activity"` and `labels.genoacms_action="session.sign-in"` whose
+    `jsonPayload` verifies against the instance's published key manifest (`VFY-1`).
+  - `AJ1a, ACT-1, ACT-2, ACT-6, LOG-1, LOG-2: changes by a person and by an agent record verified entries`:
+    given an administrator creating a document via the UI and an agent calling `create_component`
+    over `/mcp`, then Cloud Logging holds verified `document.create` (with `{ collection, document }`)
+    and `component.register` (`actor.kind: 'agent'`) entries matching the actors and targets.
+  - `AJ1b, ACT-2, LOG-1: a failed change records a verified failed entry`: given an agent calling
+    `update_document` on a missing document over `/mcp`, then the tool refuses with
+    `documents/not-found` and Cloud Logging holds a verified `document.update` entry with
+    `outcome: 'failed'` and `error: 'documents/not-found'`.
+  - `AJ1d, ACT-4: a denied operation records a verified permission.denied entry`: given a restricted
+    user hitting a forbidden storage action (403) and an agent calling a forbidden MCP tool, then
+    Cloud Logging holds verified `permission.denied` entries (one each, no duplicates).
+  - `AJ2c, ACT-3: signing out records a verified session.sign-out entry`: given the signed-in user
+    submitting logout, then the session ends and Cloud Logging holds a verified `session.sign-out`
+    entry.
+  - `AJ1c, ACT-5, LOG-3: a failing logging provider does not block sign-in or changes`: given the
+    second server build pointed at an unwritable GCP logging project, when an administrator signs in
+    and creates a document, then both succeed and server stderr contains
+    `[genoacms:activity] unrecorded:` with no email or token.
+
+## Steps
+
+1. **Baseline.** Run `pnpm --filter @genoacms/core test:unit`, `pnpm --filter @genoacms/core check`,
+   and `pnpm run docs:check`; record counts before starting. Confirm RFC-0051 and RFC-0053 are implemented.
+2. **Tests first.** In a session that has not seen an implementation, write every unit and E2E test
+   of §Tests marked `it.fails` (and `packages/core/src/lib/script/testing/host.ts` helper), and
+   commit: `test: core activity recording tests, expected to fail (RFC-0052)`.
+3. **Envelope & AuthContext.** Update `signing/envelope.ts` and `authorization/context.ts`. Remove
+   markers on `envelope.test.ts`.
+4. **Activity entry & emitter.** Implement `activity/entry.ts` and `activity/record.server.ts`.
+   Remove markers on `entry.test.ts` and `record.server.test.ts`.
+5. **Service layer, auth, and denial boundaries.** Wire all `user.server.ts` modules,
+   `agents/administration.server.ts`, `authorization/administration.server.ts`, `auth/auth.server.ts`,
+   `routes/login/+page.server.ts`, `routes/+page.server.ts`, `hooks.server.ts`, storage routes,
+   `mcp/protocol.ts`, and `routes/mcp/+server.ts`. Remove markers on `services.server.test.ts`.
+6. **E2E wiring.** Update `genoa.config/e2e.ts`, `e2e/build.ts`, `e2e/globalSetup.ts`,
+   `e2e/server.ts`, `packages/core/package.json` + `pnpm-lock.yaml`, and remove markers on
+   `e2e/activity.test.ts`.
+7. **Changeset & Verification.** Add `.changeset/activity-recording.md`, run §Verification, and
+   commit the code with the subject of this RFC. Then, in a documents commit, bring `activity.md`
+   ACT-1 to ACT-6 and LOG-1 to LOG-3 and `signing.md` ENV-1 to current with their `Test:` lines,
+   and set this RFC `status: auditing` with `commits`.
+8. **Audit.** Falsification audit of every statement this RFC adds or changes by an agent that did
+   not write the code; findings amend this RFC (WORKFLOW §8.2). Then `status: implemented` with
+   `audit`.
+
+## Verification
+
+```bash
+pnpm --filter @genoacms/core run check
+# 0 errors
+pnpm --filter @genoacms/core run lint
+# 0 errors
+pnpm --filter @genoacms/core run test:unit
+# all pass, including envelope.test.ts, entry.test.ts, record.server.test.ts, services.server.test.ts
+node scripts/test-level.mjs e2e
+# with GCP E2E credentials: all pass, including packages/core/e2e/activity.test.ts
+pnpm -r run build
+pnpm run docs:check
+# 0 error(s), 0 warning(s)
+```
+
+A falsification audit of each statement this RFC adds or changes (WORKFLOW §6.3), by an agent that
+did not write the code, recorded as a Verification entry and named in `audit`. Until it finds nothing
+open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLOW §8.2).
+
+## Critique
+
+**Pros**
+- Recording inside the permission-checked `user.server.ts` layer covers both admin screens and
+  `/mcp` uniformly in one place with zero wrapper layer and zero route/tool duplication.
+- Handling both throwing services (`recordChange`) and `{ ok, reason }` result-returning services
+  (`recordResultChange`) prevents configuration/policy/key refusals from being mislogged as
+  `succeeded`.
+- Leaving ACT-7 to its own RFC keeps anonymous traffic from costing signatures and billed writes
+  before RFC-0031 and MCP-3 bound it (AD7).
+- A selection costs at most two signatures and two writes, and at most two timeouts when the provider
+  stalls, whatever its size; its array targets and their bound (AD3) are used as designed.
+- Depending on RFC-0053, the release that lets operators turn the record on does not add secret
+  round trips to every write.
+- `withRequestIdentity` preserves `GrantCache` immutability so concurrent requests for one subject
+  never clobber each other's client address.
+- Building a separate throwaway artifact for AJ1c lets the E2E suite verify real Cloud Logging
+  fail-open behavior without mocking or touching the main E2E build.
+
+**Cons & trade-offs**
+- Five new service functions and a split of each single-item function into a recorded export and
+  an unrecorded private body, where per-item recording would have touched only the existing ones.
+- A selection's entries are written after the whole selection, so a request that dies midway (the
+  instance stopped) leaves the items it did unrecorded; per-item entries would have recorded them.
+- RFC-0052 cannot land before RFC-0053.
+- The e2e tests written first as expected failures (step 2) each wait out their 60 s read-back
+  before failing as expected, so the e2e run is minutes longer until step 6.
+- Adding a second `vite build` in `e2e/globalSetup.ts` adds ~10–15 s to the E2E suite startup.
+
+**Blindspots & missed edge cases**
+- `packages/core/src/routes/(admin)/storage/.../contents/+page.server.ts` calls `requireUserWrites`
+  and `requireUserDeletes` *before* the selection functions. When a selection is denied there,
+  `refusalOf` catches `PermissionDeniedError` and records one `permission.denied`. `recordDenial`
+  must be called in both `load` and `refusalOf` and in `listing.remote.ts`, or a storage denial
+  path is missed.
+- `deleteUserDocuments` changes `Promise.all` to `Promise.allSettled`: today the action rejects at
+  the first rejection while the other deletions run on; now it waits for all of them before
+  rethrowing. The response is the same, a little later.
+- In `upsertUserAccount`, if `upsertAccount` fails *before* reading `users.json` (e.g., locked by
+  configuration or `roles.json` unreadable), the callback never runs, so `created` defaults to
+  `true` (`account.create` `failed`) even if the subject already existed. That is an acceptable edge
+  case since the store could not be inspected.
+- In `routes/+page.server.ts`, if a user posts to `?/logout` with an expired/invalid cookie
+  (`locals.auth === undefined`), `logout` still clears the cookie and skips recording
+  `session.sign-out` because there is no verified actor.
+- In `record.server.ts`, `host.logging()` itself could throw (e.g. missing `secret()` credential
+  for the logging adapter); placing `host.logging()` inside the same `try/catch` and timeout ensures
+  even a misconfigured logging provider fails open cleanly without breaking CMS writes.
