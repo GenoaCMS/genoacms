@@ -46,6 +46,8 @@ rotation cell at it:
 | `packages/core/src/lib/script/testing/memorySecrets.ts` | `memorySecrets.reads(key)`: how many times `getSecret` and `getOrClaimSecret` were called for `key` since `memorySecrets.clear()`; the counts are a `reads: Map<string, number>` inside the `globalThis.__genoacmsMemorySecrets` state, cleared by `clear()`; `memorySecrets.delete(key)` |
 | `packages/core/src/lib/script/testing/securityPolicies.ts` | new: `POLICY_PATH`, `POLICY_DOCUMENT_TYPE`, `POLICY_MARK`, `testPolicy` and `storeTestPolicy(over?)`, which stores the policy at sequence 1 and its mark |
 | `packages/core/src/lib/script/signing/keyResolution.server.test.ts` | the tests of §Tests |
+| `packages/core/src/lib/script/signing/keyResolver.ts` | `invalidate()` also drops the manifest read in flight, and a read begun before an invalidation no longer fills the cache when it lands; comment-free, as the class is |
+| `packages/core/src/lib/script/signing/keyResolver.test.ts` | the `KeyResolver` test of §Tests |
 | `.changeset/signing-key-cache.md` | `'@genoacms/core': minor`; one paragraph: signing keeps its key, and re-reads the manifest and the policy every 60 s, so a revocation elsewhere reaches every instance within that time |
 
 ```ts
@@ -100,7 +102,17 @@ The rest of POL-1 is unchanged.
   `readAt = Date.now()`; a refresh overtaken by `markSigningStateStale()` commits nothing, so the
   caller's loop starts one at the new generation. It clears `refreshing` in `finally` when it is
   still its own. A rejection of the manifest read propagates as today and leaves `readAt` unset,
-  so the next signing tries again.
+  so the next signing tries again, unless the state was marked stale while it ran: a read
+  overtaken by this process's own write is discarded, its rejection with it, and the loop starts
+  one at the new generation (`registryUnlessSuperseded`). A manifest read that began before the
+  write answers with the old manifest, which the registry's rollback check refuses
+  (`registry-rollback`), so keeping its rejection would fail a signing that the write made
+  possible.
+- **`KeyResolver.invalidate()`** counts invalidations and drops `#inFlight`. A read begun before
+  an invalidation still answers the callers that were waiting on it, but writes `#cached` only
+  when no invalidation came in between, and a caller after the invalidation starts a read of its
+  own. Without this, a signing begun after this process's own rotation joined the read begun
+  before it (found in review, 2026-11-29).
 - **Rotation when due** keeps today's warning and fail-open handling (`currentRegistryAfterDueRotation`)
   unchanged, but reads `governing` from the state instead of calling `governingPolicy()`. A
   successful rotation goes through `rotateSubordinateKey`, which marks the state stale, so the next
@@ -123,7 +135,8 @@ The rest of POL-1 is unchanged.
 - Caching the root key, or `readRootSignedDocument` for other documents.
 - Changing `accessPolicy()`, sign-in's read of the policy, or the grant cache (`authorization.md`
   RES-4).
-- Changing how `KeyResolver` refreshes for verification (`keyResolver.ts`, an unknown `keyId`).
+- Changing how `KeyResolver` refreshes for verification (`keyResolver.ts`, an unknown `keyId`);
+  only `invalidate()` changes, as Details says.
 - Publishing a change to other instances; each finds it within 60 s.
 - Making the window configurable.
 
@@ -160,6 +173,16 @@ The rest of POL-1 is unchanged.
     and the next read of the policy held open (`memory.holdNextRead(POLICY_PATH)`), when a signing
     starts, then `rotateSubordinateKey()` resolves, then the held read is released, then the signing resolves, and a second signing within 1 ms runs, then the
     second returns the key the rotation made current and the policy was read twice.
+  - `REG-7: a manifest read begun before this process's own write does not hide it`: given the next
+    read of the manifest answering, once released, with the manifest stored when it began, when a
+    signing starts, `rotateSubordinateKey()` resolves, a second signing starts and the read is
+    released, then both signings return the key the rotation made current.
+- `packages/core/src/lib/script/signing/keyResolver.test.ts` (unit):
+  - `VFY-1: a manifest read begun before a revocation by this instance does not answer after it`:
+    given a load that first answers late with a manifest listing a key and then with one revoking
+    it, when a resolution starts, `invalidate()` is called, a second resolution starts and the late
+    load answers, then the first resolves the key, the second and a third find it unresolvable.
+- `packages/core/src/lib/script/signing/keyResolution.server.test.ts` (unit), continued:
   - `REG-7, POL-2: writing the policy is used at the next signing`: given a signing, the current
     key's `createdAt` 2 days ago and the stored policy at `subordinateKeyRotationDays: 30`, when
     `updateUserSecurityPolicy(principal(['config:security:manage']), …)` writes it with
