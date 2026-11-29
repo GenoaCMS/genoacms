@@ -41,6 +41,18 @@ export async function signIn (server: RunningServer, email: string, password: st
   return { outcome: 'failed', status: result.status, reason: reasonOf(result.data) }
 }
 
+/** Submits the logout form as the dashboard does. */
+export async function signOut (server: RunningServer, cookie: string): Promise<{ status: number, cookie: string | null | undefined }> {
+  const response = await fetch(`${server.origin}/?/logout`, {
+    method: 'POST',
+    headers: { origin: server.origin, accept: 'application/json', 'x-sveltekit-action': 'true', cookie: `${COOKIE_NAME}=${cookie}` },
+    body: new URLSearchParams(),
+    redirect: 'manual'
+  })
+  await response.arrayBuffer()
+  return { status: response.status, cookie: sessionCookieOf(response) }
+}
+
 /** Opens the login page with the cookie: a signed-in user is redirected to the dashboard. */
 export async function openLoginPage (server: RunningServer, cookie: string): Promise<PageAnswer> {
   const response = await fetch(`${server.origin}/login`, { headers: { cookie: `${COOKIE_NAME}=${cookie}` }, redirect: 'manual' })

@@ -1,5 +1,6 @@
 import type { Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordChange } from '#lib/script/activity/record.server.js'
 import type { ComponentHeader } from '../componentHeader/component/types'
 import type { ComponentPublicationOrder, PublishedComponent } from './types'
 
@@ -39,6 +40,12 @@ import type { ComponentCatalog } from './index'
  * the line to relax.
  */
 const publishUserComponent = async (
+  ctx: AuthContext,
+  order: ComponentPublicationOrder
+): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> =>
+  await recordChange(ctx, 'component.publish', { component: order.componentId }, { component: order.componentId }, async () => await publish(ctx, order))
+
+const publish = async (
   ctx: AuthContext,
   order: ComponentPublicationOrder
 ): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> => {

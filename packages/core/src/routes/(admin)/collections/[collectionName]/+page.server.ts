@@ -1,4 +1,4 @@
-import { getUserCollectionReference, getUserCollection, deleteUserDocument } from '#lib/script/database/user.server.js'
+import { getUserCollectionReference, getUserCollection, deleteUserDocuments } from '#lib/script/database/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { isString } from '#lib/script/utils.js'
 import { fail } from '@sveltejs/kit'
@@ -40,7 +40,8 @@ async function deleteDocuments ({ params, request, locals }: RequestEvent) {
   // Reading the collection needs read; removing each document needs delete. Both are checked.
   const collection = await getUserCollectionReference(ctx, params.collectionName)
 
-  await Promise.all(ids.map(id => deleteUserDocument(ctx, { collection, id })))
+  const { failed } = await deleteUserDocuments(ctx, collection, ids)
+  if (failed.length > 0) throw failed[0].error
 }
 
 export const actions = {

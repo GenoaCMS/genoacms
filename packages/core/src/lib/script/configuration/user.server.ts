@@ -1,5 +1,6 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordResultChange } from '#lib/script/activity/record.server.js'
 import type { Role } from '#lib/script/authorization/roles.js'
 import type { UserRecord } from '#lib/script/authorization/manifests.js'
 import type { AdministrationResult } from '#lib/script/authorization/administration.js'
@@ -171,23 +172,26 @@ const describeCollection = async (name: string): Promise<GrantableCollection> =>
   }
 }
 
-const createUserRole = async (ctx: AuthContext, role: Role): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:roles:manage')
-  if (isAdministrationLocked()) return LOCKED
-  return await createRole(role)
-}
+const createUserRole = async (ctx: AuthContext, role: Role): Promise<AdministrationResult<void>> =>
+  await recordResultChange(ctx, 'role.create', { role: role.name }, async () => {
+    requirePermission(ctx, 'config:roles:manage')
+    if (isAdministrationLocked()) return LOCKED
+    return await createRole(role)
+  })
 
-const updateUserRole = async (ctx: AuthContext, role: Role): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:roles:manage')
-  if (isAdministrationLocked()) return LOCKED
-  return await updateRole(role)
-}
+const updateUserRole = async (ctx: AuthContext, role: Role): Promise<AdministrationResult<void>> =>
+  await recordResultChange(ctx, 'role.update', { role: role.name }, async () => {
+    requirePermission(ctx, 'config:roles:manage')
+    if (isAdministrationLocked()) return LOCKED
+    return await updateRole(role)
+  })
 
-const deleteUserRole = async (ctx: AuthContext, name: string): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:roles:manage')
-  if (isAdministrationLocked()) return LOCKED
-  return await deleteRole(name)
-}
+const deleteUserRole = async (ctx: AuthContext, name: string): Promise<AdministrationResult<void>> =>
+  await recordResultChange(ctx, 'role.delete', { role: name }, async () => {
+    requirePermission(ctx, 'config:roles:manage')
+    if (isAdministrationLocked()) return LOCKED
+    return await deleteRole(name)
+  })
 
 /**
  * Creates or replaces an account. Changing its roles, against the stored account the write
@@ -197,10 +201,14 @@ const upsertUserAccount = async (
   ctx: AuthContext,
   record: UserRecord
 ): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:users:manage')
-  if (isAdministrationLocked()) return LOCKED
-  return await upsertAccount(record, changes => {
-    if (changes) requirePermission(ctx, 'config:roles:manage')
+  let existed = false
+  return await recordResultChange(ctx, () => existed ? 'account.update' : 'account.create', { account: record.subject }, async () => {
+    requirePermission(ctx, 'config:users:manage')
+    if (isAdministrationLocked()) return LOCKED
+    return await upsertAccount(record, (changes, wasStored) => {
+      existed = wasStored
+      if (changes) requirePermission(ctx, 'config:roles:manage')
+    })
   })
 }
 
@@ -215,21 +223,23 @@ const assignUserAccountRoles = async (
   ctx: AuthContext,
   subject: string,
   names: string[]
-): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:users:manage')
-  if (isAdministrationLocked()) return LOCKED
-  requirePermission(ctx, 'config:roles:manage')
-  return await assignAccountRoles(subject, names)
-}
+): Promise<AdministrationResult<void>> =>
+  await recordResultChange(ctx, 'account.update', { account: subject }, async () => {
+    requirePermission(ctx, 'config:users:manage')
+    if (isAdministrationLocked()) return LOCKED
+    requirePermission(ctx, 'config:roles:manage')
+    return await assignAccountRoles(subject, names)
+  })
 
 const removeUserAccount = async (
   ctx: AuthContext,
   subject: string
-): Promise<AdministrationResult<void>> => {
-  requirePermission(ctx, 'config:users:manage')
-  if (isAdministrationLocked()) return LOCKED
-  return await removeAccount(subject)
-}
+): Promise<AdministrationResult<void>> =>
+  await recordResultChange(ctx, 'account.delete', { account: subject }, async () => {
+    requirePermission(ctx, 'config:users:manage')
+    if (isAdministrationLocked()) return LOCKED
+    return await removeAccount(subject)
+  })
 
 export {
   listUserRolesAndAccounts,

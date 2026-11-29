@@ -266,6 +266,11 @@ const visible = (result: unknown[]): void => {
   if (result.length === 0) throw new PermissionDeniedError('subject', 'storage:bucket:read', BUCKET)
 }
 
+/** A selection reports a refused item rather than throwing; the matrix asks whether the first item was refused. */
+const firstFailureThrown = (outcome: { failed: Array<{ error: unknown }> }): void => {
+  if (outcome.failed.length > 0) throw outcome.failed[0].error
+}
+
 const operations: Record<string, (ctx: AuthContext) => unknown> = {
   // storage
   getUserBucketReferences: ctx => visible(storage.getUserBucketReferences(ctx)),
@@ -274,10 +279,13 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   processUserDirectoryContents: ctx =>
     storage.processUserDirectoryContents(ctx, BUCKET, { directories: [], files: [] }),
   uploadUserObject: ctx => storage.uploadUserObject(ctx, objectRef, 'data'),
+  uploadUserObjects: async ctx => { firstFailureThrown(await storage.uploadUserObjects(ctx, [{ reference: objectRef, data: 'data' }])) },
   createUserDirectory: ctx => storage.createUserDirectory(ctx, directoryRef),
   moveUserObject: ctx => storage.moveUserObject(ctx, objectRef, 'moved.jpg'),
+  moveUserItems: async ctx => { firstFailureThrown(await storage.moveUserItems(ctx, '', [{ reference: objectRef, destination: 'moved.jpg' }], () => undefined)) },
   moveUserDirectory: ctx => storage.moveUserDirectory(ctx, directoryRef, 'other/'),
   deleteUserObject: ctx => storage.deleteUserObject(ctx, objectRef),
+  deleteUserItems: async ctx => { firstFailureThrown(await storage.deleteUserItems(ctx, [objectRef])) },
   deleteUserDirectory: ctx => storage.deleteUserDirectory(ctx, directoryRef),
   requireUserWrites: ctx => storage.requireUserWrites(ctx, [objectRef]),
   requireUserDeletes: ctx => storage.requireUserDeletes(ctx, [objectRef]),
@@ -290,6 +298,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   createUserDocument: ctx => database.createUserDocument(ctx, collectionRef, {}),
   updateUserDocument: ctx => database.updateUserDocument(ctx, documentRef, {}),
   deleteUserDocument: ctx => database.deleteUserDocument(ctx, documentRef),
+  deleteUserDocuments: async ctx => { firstFailureThrown(await database.deleteUserDocuments(ctx, collectionRef as never, ['doc-1'])) },
 
   // dynamic components
   listUserComponents: ctx => editor.listUserComponents(ctx),
@@ -340,6 +349,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   revertUserPageEntry: ctx => pagesService.revertUserPageEntry(ctx, pageEntry, 'v1'),
   generateUserReadablePageTree: ctx => pagesService.generateUserReadablePageTree(ctx, pageEntry),
   deleteUserPage: ctx => pagesService.deleteUserPage(ctx, 'home'),
+  deleteUserPages: async ctx => { firstFailureThrown(await pagesService.deleteUserPages(ctx, ['home'])) },
 
   // configuration
   listUserRolesAndAccounts: ctx => configuration.listUserRolesAndAccounts(ctx),

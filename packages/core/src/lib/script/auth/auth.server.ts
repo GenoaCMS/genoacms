@@ -9,6 +9,8 @@ import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { getSessionKey } from '#lib/script/signing/rootKey.server.js'
 import { startSession, refreshSession, revokeSession } from './session.server'
 import { packSessionCookie, unpackSessionCookie, type SessionCookie } from './sessionCookie'
+import { recordActivity } from '#lib/script/activity/record.server.js'
+import type { Actor } from '#lib/script/activity/entry.js'
 
 const { cookieName } = host
 
@@ -64,7 +66,7 @@ class SignInError extends Error {
   }
 }
 
-async function login (email: string, password: string, cookies: Cookies) {
+async function login (email: string, password: string, cookies: Cookies, address: string) {
   const result = await signIn(email, password)
   if (result.outcome === 'failed') throw new SignInError(result.failure)
   // Valid credentials are not admission: the identity must also be a principal of this instance,
@@ -82,6 +84,8 @@ async function login (email: string, password: string, cookies: Cookies) {
     refreshToken: session.token,
     familyId: session.familyId
   }, session.expiresAt)
+  const actor: Actor = { kind: 'person', subject: result.identity.subject, email: result.identity.email, address }
+  await recordActivity(actor, 'session.sign-in', { provider: result.provider }, 'succeeded') // ACT-3
 }
 
 function writeSessionCookie (cookies: Cookies, session: SessionCookie, expiresAt: number): void {
@@ -166,12 +170,13 @@ async function authenticateRequest (cookies: Cookies): Promise<JWTPayload | unde
   return await verifiedPayload(cookies)
 }
 
-async function logout (cookies: Cookies) {
+async function logout (cookies: Cookies, actor: Actor | undefined) {
   const familyId = readSessionCookie(cookies)?.familyId
   // Ends the family in storage, not merely in the browser: clearing a cookie leaves a usable
   // refresh token in the hands of anyone who copied it.
   if (familyId !== undefined) await revokeSession(familyId)
   clearSession(cookies)
+  if (actor !== undefined) await recordActivity(actor, 'session.sign-out', {}, 'succeeded') // ACT-3
 }
 
 export {

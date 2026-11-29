@@ -230,3 +230,13 @@ describe('document types', () => {
     expect(isDocumentType(value)).toBe(false)
   })
 })
+
+describe('the activity entry', () => {
+  it('ENV-1, LOG-1: genoacms.activityEntry.v1 signs and verifies', () => {
+    const entry: JsonValue = { at: 1, actor: { kind: 'agent', subject: 'agent:a', address: 'unknown' }, action: 'page.build', target: { page: 'home' }, outcome: 'succeeded' }
+
+    const signed = sign('genoacms.activityEntry.v1', entry, key)
+
+    expect(verify(signed, 'genoacms.activityEntry.v1', verificationKey)).toEqual({ valid: true, payload: entry })
+  })
+})

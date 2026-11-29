@@ -2,8 +2,10 @@ import { building } from '$app/env'
 import { authenticateRequest } from '#lib/script/auth/auth.server.js'
 import { ensureInstanceInitialized } from '#lib/script/bootstrap.server.js'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
-import type { Cookies } from '@sveltejs/kit'
-import type { Handle } from '@sveltejs/kit/hooks'
+import { clientAddressOf, withRequestIdentity } from '#lib/script/authorization/context.js'
+import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import type { RequestEvent } from '@sveltejs/kit'
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import type { JWTPayload } from 'jose'
 
 // Once per process, before anything is served. Awaited at module scope rather than per request so
@@ -22,16 +24,27 @@ if (!building) await ensureInstanceInitialized()
  */
 const AGENT_ENDPOINT = '/mcp'
 
-async function attachPrincipal (locals: App.Locals, cookies: Cookies): Promise<void> {
-  const payload: JWTPayload | undefined = await authenticateRequest(cookies)
+const emailOf = (payload: JWTPayload): string | undefined => typeof payload.email === 'string' ? payload.email : undefined
+
+async function attachPrincipal (event: RequestEvent): Promise<void> {
+  const payload: JWTPayload | undefined = await authenticateRequest(event.cookies)
   if (payload === undefined) return
 
-  locals.user = payload
-  if (typeof payload.sub === 'string') locals.auth = await getAuthContext(payload.sub)
+  event.locals.user = payload
+  if (typeof payload.sub !== 'string') return
+  const context = await getAuthContext(payload.sub)
+  if (context === undefined) return
+  // ACT-6, AD4
+  event.locals.auth = withRequestIdentity(context, { email: emailOf(payload), address: clientAddressOf(event) })
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
   // MCP-2: cookies are ignored on /mcp, where an agent is admitted by its token alone.
-  if (event.url.pathname !== AGENT_ENDPOINT) await attachPrincipal(event.locals, event.cookies)
+  if (event.url.pathname !== AGENT_ENDPOINT) await attachPrincipal(event)
   return await resolve(event)
+}
+
+// ACT-4
+export const handleError: HandleServerError = async ({ error, event }) => {
+  await recordIfDenied(event.locals.auth, error)
 }

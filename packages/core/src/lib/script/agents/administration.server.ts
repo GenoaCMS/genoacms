@@ -1,6 +1,7 @@
 import { host } from '#lib/script/host.server.js'
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordChange } from '#lib/script/activity/record.server.js'
 import { forgetSubject } from '#lib/script/authorization/grants.server.js'
 import { loadAuthorizationSource } from '#lib/script/authorization/resolution.server.js'
 import type { Role } from '#lib/script/authorization/roles.js'
@@ -73,7 +74,7 @@ async function listAgents (ctx: AuthContext): Promise<AgentListing[]> {
 }
 
 /** AGT-3: a stored agent and its first token, which is returned once and never stored. */
-async function createAgent (
+async function create (
   ctx: AuthContext,
   input: { name: string, label: string, roles: string[] }
 ): Promise<{ subject: string, token: string }> {
@@ -92,7 +93,7 @@ async function createAgent (
 }
 
 /** AGT-3: the previous token stops working. */
-async function reissueAgentToken (ctx: AuthContext, subject: string): Promise<{ token: string }> {
+async function reissue (ctx: AuthContext, subject: string): Promise<{ token: string }> {
   requireAdministrator(ctx)
   const { agents, version } = await readStoredAgentsForAdministration()
   const stored = requireStored(subject, agents)
@@ -103,7 +104,7 @@ async function reissueAgentToken (ctx: AuthContext, subject: string): Promise<{ 
 }
 
 /** AGT-3, AGT-5 */
-async function updateAgent (ctx: AuthContext, subject: string, input: { label: string, roles: string[] }): Promise<void> {
+async function update (ctx: AuthContext, subject: string, input: { label: string, roles: string[] }): Promise<void> {
   requireAdministrator(ctx)
   const { agents, version } = await readStoredAgentsForAdministration()
   const stored = requireStored(subject, agents)
@@ -114,12 +115,32 @@ async function updateAgent (ctx: AuthContext, subject: string, input: { label: s
 }
 
 /** AGT-3, AGT-6 */
-async function revokeAgent (ctx: AuthContext, subject: string): Promise<void> {
+async function revoke (ctx: AuthContext, subject: string): Promise<void> {
   requireAdministrator(ctx)
   const { agents, version } = await readStoredAgentsForAdministration()
   requireStored(subject, agents)
   await writeStoredAgents(agents.filter(agent => agent.subject !== subject), version)
   await forgetSubject(subject)
+}
+
+async function createAgent (
+  ctx: AuthContext,
+  input: { name: string, label: string, roles: string[] }
+): Promise<{ subject: string, token: string }> {
+  const target = { agent: subjectOf(input.name) }
+  return await recordChange(ctx, 'agent.create', target, target, async () => await create(ctx, input))
+}
+
+async function reissueAgentToken (ctx: AuthContext, subject: string): Promise<{ token: string }> {
+  return await recordChange(ctx, 'agent.token', { agent: subject }, { agent: subject }, async () => await reissue(ctx, subject))
+}
+
+async function updateAgent (ctx: AuthContext, subject: string, input: { label: string, roles: string[] }): Promise<void> {
+  await recordChange(ctx, 'agent.update', { agent: subject }, { agent: subject }, async () => { await update(ctx, subject, input) })
+}
+
+async function revokeAgent (ctx: AuthContext, subject: string): Promise<void> {
+  await recordChange(ctx, 'agent.revoke', { agent: subject }, { agent: subject }, async () => { await revoke(ctx, subject) })
 }
 
 export { listAgents, createAgent, reissueAgentToken, updateAgent, revokeAgent }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
-import { createAuthContext, type AuthContext } from '#lib/script/authorization/context.js'
+import { createAuthContext, withRequestIdentity, clientAddressOf, type AuthContext } from '#lib/script/authorization/context.js'
+import { recordDenial } from '#lib/script/activity/record.server.js'
 import { agentForToken } from '#lib/script/agents/authenticate.server.js'
 import { handleMessage } from '#lib/script/mcp/protocol.js'
 import { toolRegistry } from '#lib/script/mcp/tools/registry.server.js'
@@ -45,7 +46,8 @@ async function parse (request: Request): Promise<{ message: unknown } | Response
 }
 
 // MCP-1, MCP-2
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async (event) => {
+  const { request } = event
   const token = tokenOf(request)
   if (token === undefined) return unauthorized()
   const subject = await subjectOf(token)
@@ -54,7 +56,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
   const parsed = await parse(request)
   if (parsed instanceof Response) return parsed
-  const response = await handleMessage(parsed.message, await contextOf(subject), toolRegistry)
+  const context = withRequestIdentity(await contextOf(subject), { address: clientAddressOf(event) }) // ACT-6
+  const response = await handleMessage(parsed.message, context, toolRegistry, { onDenied: recordDenial }) // ACT-4
   return response === undefined ? new Response(null, { status: 202 }) : Response.json(response)
 }
 

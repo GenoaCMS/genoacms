@@ -22,16 +22,52 @@ interface AuthContext {
    * operational alert needs to report.
    */
   fromDeclarationsOnly: boolean
+  /** The email of the session's access token; absent for an agent (activity.md ACT-6). */
+  email?: string
+  /** The client address of the request, as the hosting layer reports it (activity.md ACT-6). */
+  address?: string
+}
+
+/** Who sent a request, as `withRequestIdentity` attaches it. */
+interface RequestIdentity {
+  email?: string
+  address?: string
 }
 
 function createAuthContext (subject: string, grants: Grant[], fromDeclarationsOnly = false): AuthContext {
   return { subject, grants, fromDeclarationsOnly }
 }
 
+const definedMembers = (identity: RequestIdentity): RequestIdentity =>
+  Object.fromEntries(Object.entries(identity).filter(([, value]) => value !== undefined))
+
+/**
+ * A copy of `ctx` carrying the request's identity. `ctx` itself is never changed: it may be the one
+ * the grant cache holds for every request of its subject (activity.md AD4).
+ */
+function withRequestIdentity (ctx: AuthContext, identity: RequestIdentity): AuthContext {
+  return { ...ctx, ...definedMembers(identity) }
+}
+
+const UNKNOWN_ADDRESS = 'unknown'
+
+/** The request's client address, `unknown` when the hosting layer reports none (activity.md ACT-6). */
+function clientAddressOf (event: { getClientAddress?: () => string }): string {
+  try {
+    return event.getClientAddress?.() ?? UNKNOWN_ADDRESS
+  } catch {
+    return UNKNOWN_ADDRESS
+  }
+}
+
 export {
-  createAuthContext
+  createAuthContext,
+  withRequestIdentity,
+  clientAddressOf,
+  UNKNOWN_ADDRESS
 }
 
 export type {
-  AuthContext
+  AuthContext,
+  RequestIdentity
 }

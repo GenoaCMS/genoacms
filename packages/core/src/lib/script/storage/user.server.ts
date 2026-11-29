@@ -21,6 +21,9 @@ import {
   getSignedURL
 } from './storage.server'
 import { isDirectoryReference } from './browserPaths'
+import { recordChange, recordSelection } from '#lib/script/activity/record.server.js'
+import { eachInTurn, type SelectionOutcome } from '#lib/script/activity/selections.js'
+import type { ActivityTarget } from '#lib/script/activity/entry.js'
 
 // BD1, BD2, BD4, STS-2, STS-3, STS-5
 
@@ -73,17 +76,17 @@ const requireUserWrites = (ctx: AuthContext, references: ObjectReference[]): voi
 const requireUserDeletes = (ctx: AuthContext, references: ObjectReference[]): void =>
   requireChange(ctx, 'delete', ...references)
 
-const uploadUserObject = async (ctx: AuthContext, reference: ObjectReference, data: ObjectPayload, options?: UploadOptions) => {
+const upload = async (ctx: AuthContext, reference: ObjectReference, data: ObjectPayload, options?: UploadOptions) => {
   requireChange(ctx, 'write', reference)
   return await uploadObject(reference, data, options)
 }
 
-const moveUserObject = async (ctx: AuthContext, reference: ObjectReference, newPath: string) => {
+const moveFile = async (ctx: AuthContext, reference: ObjectReference, newPath: string) => {
   requireChange(ctx, 'write', reference, destinationOf(reference, newPath))
   return await moveObject(reference, newPath)
 }
 
-const deleteUserObject = async (ctx: AuthContext, reference: ObjectReference) => {
+const deleteFile = async (ctx: AuthContext, reference: ObjectReference) => {
   requireChange(ctx, 'delete', reference)
   return await deleteObject(reference)
 }
@@ -102,19 +105,107 @@ const getUserSignedURL = async (ctx: AuthContext, reference: ObjectReference): P
   return { url: await getSignedURL(reference, expiresAt), expiresAt }
 }
 
-const createUserDirectory = async (ctx: AuthContext, reference: ObjectReference) => {
-  requireChange(ctx, 'write', reference)
-  return await createDirectory(reference)
-}
-
-const moveUserDirectory = async (ctx: AuthContext, reference: ObjectReference, newPath: string) => {
+const moveFolder = async (ctx: AuthContext, reference: ObjectReference, newPath: string) => {
   requireChange(ctx, 'write', reference, destinationOf(reference, newPath))
   return await moveDirectory(reference, newPath)
 }
 
-const deleteUserDirectory = async (ctx: AuthContext, reference: ObjectReference) => {
+const deleteFolder = async (ctx: AuthContext, reference: ObjectReference) => {
   requireChange(ctx, 'delete', reference)
   return await deleteDirectory(reference)
+}
+
+const itemsTarget = (reference: ObjectReference) => ({ bucket: reference.bucket, items: [reference.name] })
+
+const uploadUserObject = async (ctx: AuthContext, reference: ObjectReference, data: ObjectPayload, options?: UploadOptions) =>
+  await recordChange(ctx, 'storage.upload', itemsTarget(reference), itemsTarget(reference), async () => await upload(ctx, reference, data, options))
+
+const moveTarget = (reference: ObjectReference, newPath: string) => ({ ...itemsTarget(reference), destination: newPath })
+
+const moveUserObject = async (ctx: AuthContext, reference: ObjectReference, newPath: string) =>
+  await recordChange(ctx, 'storage.move', moveTarget(reference, newPath), moveTarget(reference, newPath), async () => await moveFile(ctx, reference, newPath))
+
+const moveUserDirectory = async (ctx: AuthContext, reference: ObjectReference, newPath: string) =>
+  await recordChange(ctx, 'storage.move', moveTarget(reference, newPath), moveTarget(reference, newPath), async () => await moveFolder(ctx, reference, newPath))
+
+const deleteUserObject = async (ctx: AuthContext, reference: ObjectReference) =>
+  await recordChange(ctx, 'storage.delete', itemsTarget(reference), itemsTarget(reference), async () => await deleteFile(ctx, reference))
+
+const deleteUserDirectory = async (ctx: AuthContext, reference: ObjectReference) =>
+  await recordChange(ctx, 'storage.delete', itemsTarget(reference), itemsTarget(reference), async () => await deleteFolder(ctx, reference))
+
+const createUserDirectory = async (ctx: AuthContext, reference: ObjectReference) => {
+  const target = { bucket: reference.bucket, directory: reference.name }
+  return await recordChange(ctx, 'storage.create-directory', target, target, async () => {
+    requireChange(ctx, 'write', reference)
+    return await createDirectory(reference)
+  })
+}
+
+interface Upload { reference: ObjectReference, data: ObjectPayload }
+interface Move { reference: ObjectReference, destination: string }
+
+const moveItem = async (ctx: AuthContext, { reference, destination }: Move) =>
+  isDirectoryReference(reference.name) ? await moveFolder(ctx, reference, destination) : await moveFile(ctx, reference, destination)
+
+const deleteItem = async (ctx: AuthContext, reference: ObjectReference) =>
+  isDirectoryReference(reference.name) ? await deleteFolder(ctx, reference) : await deleteFile(ctx, reference)
+
+type ReferenceOf<T> = (item: T) => ObjectReference
+
+const bucketsOf = <T> (items: T[], referenceOf: ReferenceOf<T>): string[] =>
+  [...new Set(items.map(item => referenceOf(item).bucket))]
+
+const inBucket = <T> ({ done, failed }: SelectionOutcome<T>, bucket: string, referenceOf: ReferenceOf<T>): SelectionOutcome<T> => ({
+  done: done.filter(item => referenceOf(item).bucket === bucket),
+  failed: failed.filter(({ item }) => referenceOf(item).bucket === bucket)
+})
+
+/** Records a storage selection once per bucket it reached, in the order the buckets first appear (ACT-2, AU15). */
+async function recordPerBucket<T> (
+  ctx: AuthContext,
+  action: string,
+  items: T[],
+  referenceOf: ReferenceOf<T>,
+  outcome: SelectionOutcome<T>,
+  extra: ActivityTarget = {}
+): Promise<void> {
+  for (const bucket of bucketsOf(items, referenceOf)) {
+    const target = (selected: T[]): ActivityTarget => ({ bucket, items: selected.map(item => referenceOf(item).name), ...extra })
+    await recordSelection(ctx, action, target, inBucket(outcome, bucket, referenceOf))
+  }
+}
+
+const uploadReference = ({ reference }: Upload): ObjectReference => reference
+const moveReference = ({ reference }: Move): ObjectReference => reference
+const itself = (reference: ObjectReference): ObjectReference => reference
+
+/** Uploads in turn, carrying on past a failure, and records the selection per bucket (ACT-2, AU15). */
+const uploadUserObjects = async (ctx: AuthContext, uploads: Upload[]): Promise<SelectionOutcome<Upload>> => {
+  const outcome = await eachInTurn(uploads, async ({ reference, data }) => await upload(ctx, reference, data))
+  await recordPerBucket(ctx, 'storage.upload', uploads, uploadReference, outcome)
+  return outcome
+}
+
+/**
+ * Moves into `directory` in turn, carrying on past a failure, and records the selection. A move
+ * `refuse` answers with an error fails as an item (ACT-2).
+ */
+const moveUserItems = async (ctx: AuthContext, directory: string, moves: Move[], refuse: (move: Move) => Error | undefined): Promise<SelectionOutcome<Move>> => {
+  const outcome = await eachInTurn(moves, async move => {
+    const refusal = refuse(move)
+    if (refusal !== undefined) throw refusal
+    await moveItem(ctx, move)
+  })
+  await recordPerBucket(ctx, 'storage.move', moves, moveReference, outcome, { destination: directory })
+  return outcome
+}
+
+/** Deletes in turn, carrying on past a failure, and records the selection per bucket (ACT-2, AU15). */
+const deleteUserItems = async (ctx: AuthContext, references: ObjectReference[]): Promise<SelectionOutcome<ObjectReference>> => {
+  const outcome = await eachInTurn(references, async reference => await deleteItem(ctx, reference))
+  await recordPerBucket(ctx, 'storage.delete', references, itself, outcome)
+  return outcome
 }
 
 // STS-4
@@ -137,5 +228,8 @@ export {
   createUserDirectory,
   moveUserDirectory,
   deleteUserDirectory,
+  uploadUserObjects,
+  moveUserItems,
+  deleteUserItems,
   processUserDirectoryContents
 }

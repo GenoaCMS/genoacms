@@ -1,3 +1,5 @@
+import type { SelectionOutcome } from '#lib/script/activity/selections.js'
+
 type BulkVerb = 'uploaded' | 'moved' | 'deleted'
 
 interface BulkResult {
@@ -14,19 +16,10 @@ const isBulkResult = (data: unknown): data is BulkResult =>
   typeof (data as BulkResult).done === 'number' && Array.isArray((data as BulkResult).failed)
 
 // BRW-14
-async function actInTurn<T> (items: T[], nameOf: (item: T) => string, act: (item: T) => Promise<unknown>): Promise<BulkResult> {
-  const result: BulkResult = { done: 0, failed: [] }
-  for (const item of items) {
-    try {
-      await act(item)
-      result.done++
-    } catch (error) {
-      console.error(`storage/item-failed: ${nameOf(item)}`, error)
-      result.failed.push(nameOf(item))
-    }
-  }
-  return result
+function bulkResultOf<T> ({ done, failed }: SelectionOutcome<T>, nameOf: (item: T) => string): BulkResult {
+  for (const { item, error } of failed) console.error(`storage/item-failed: ${nameOf(item)}`, error)
+  return { done: done.length, failed: failed.map(({ item }) => nameOf(item)) }
 }
 
 export type { BulkVerb, BulkResult }
-export { bulkFailureMessage, isBulkResult, actInTurn }
+export { bulkFailureMessage, isBulkResult, bulkResultOf }

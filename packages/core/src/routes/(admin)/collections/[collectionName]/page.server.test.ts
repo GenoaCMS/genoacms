@@ -4,7 +4,7 @@ import type { Grant } from '#lib/script/authorization/grants.js'
 const service = vi.hoisted(() => ({
   getUserCollectionReference: vi.fn(),
   getUserCollection: vi.fn(),
-  deleteUserDocument: vi.fn()
+  deleteUserDocuments: vi.fn()
 }))
 
 vi.mock('#lib/script/database/user.server.js', () => service)
@@ -29,7 +29,7 @@ function submit (fields: Record<string, string>): Promise<unknown> {
 beforeEach(() => {
   vi.clearAllMocks()
   service.getUserCollectionReference.mockResolvedValue(articles)
-  service.deleteUserDocument.mockResolvedValue(undefined)
+  service.deleteUserDocuments.mockImplementation(async (_ctx, _collection, ids: string[]) => ({ done: ids, failed: [] }))
 })
 
 describe('deleting several documents', () => {
@@ -37,15 +37,14 @@ describe('deleting several documents', () => {
     await submit({ documents: JSON.stringify(['first', 7]) })
 
     expect(service.getUserCollectionReference).toHaveBeenCalledWith(auth, 'articles')
-    expect(service.deleteUserDocument.mock.calls).toEqual([
-      [auth, { collection: articles, id: 'first' }],
-      [auth, { collection: articles, id: '7' }]
+    expect(service.deleteUserDocuments.mock.calls).toEqual([
+      [auth, articles, ['first', '7']]
     ])
   })
 
   it('DOC-7: a missing documents field fails with 400 and missing-documents, deleting nothing', async () => {
     expect(await submit({})).toMatchObject({ status: 400, data: { reason: 'missing-documents' } })
-    expect(service.deleteUserDocument).not.toHaveBeenCalled()
+    expect(service.deleteUserDocuments).not.toHaveBeenCalled()
   })
 
   it('DOC-7: answers without redirecting', async () => {

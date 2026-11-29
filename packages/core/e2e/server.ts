@@ -26,15 +26,15 @@ function usersOf (providers: Providers): Record<string, string> {
   }
 }
 
-/** Serves the build with the given users; a provider left out has no credentials and fails to construct. */
-export async function startServer (providers: Providers): Promise<RunningServer> {
+/** Serves the build at `entry` with the given users; a provider left out has no credentials and fails to construct. */
+export async function startServer (providers: Providers, entry = SERVER_ENTRY): Promise<RunningServer> {
   const origin = inject('origin')
   const port = new URL(origin).port
   const environment = withoutVitest(process.env)
   delete environment.GENOACMS_E2E_PRIMARY_USERS
   delete environment.GENOACMS_E2E_SECONDARY_USERS
   const agentToken = environment.GENOACMS_E2E_AGENT_TOKEN ?? randomBytes(32).toString('base64url')
-  const child = spawn('node', [SERVER_ENTRY], { cwd: CORE, env: { ...environment, ...usersOf(providers), GENOACMS_E2E_AGENT_TOKEN: agentToken, PORT: port } })
+  const child = spawn('node', [entry], { cwd: CORE, env: { ...environment, ...usersOf(providers), GENOACMS_E2E_AGENT_TOKEN: agentToken, PORT: port } })
   let output = ''
   child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString() })
   child.stderr.on('data', (chunk: Buffer) => { output += chunk.toString() })

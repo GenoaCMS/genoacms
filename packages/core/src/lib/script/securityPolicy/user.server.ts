@@ -1,5 +1,6 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordResultChange } from '#lib/script/activity/record.server.js'
 import { isPreconditionFailed } from '@genoacms/contracts/storage'
 import { parseSecurityPolicy, policyBounds, type SecurityPolicy } from './policy'
 import { defaultPolicy, readStoredPolicy, writePolicy, type StoredPolicy } from './policy.server'
@@ -75,7 +76,7 @@ const readUserSecurityPolicy = async (
  * and quietly storing 365 would leave the instance behaving differently from the screen they are
  * looking at.
  */
-const updateUserSecurityPolicy = async (
+const writeUserSecurityPolicy = async (
   ctx: AuthContext,
   candidate: unknown,
   expectedVersion?: string
@@ -105,6 +106,13 @@ const updateUserSecurityPolicy = async (
 
   return { ok: true, value: parsed.policy }
 }
+
+const updateUserSecurityPolicy = async (
+  ctx: AuthContext,
+  candidate: unknown,
+  expectedVersion?: string
+): Promise<PolicyResult<SecurityPolicy>> =>
+  await recordResultChange(ctx, 'policy.update', {}, async () => await writeUserSecurityPolicy(ctx, candidate, expectedVersion))
 
 export { readUserSecurityPolicy, updateUserSecurityPolicy }
 export type { PolicyAdministrationView, PolicyResult }

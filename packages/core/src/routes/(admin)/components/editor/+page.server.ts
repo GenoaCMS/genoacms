@@ -6,6 +6,7 @@ import {
 } from '#lib/script/components/editor/user.server.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { recordIfDenied } from '#lib/script/activity/record.server.js'
 import { fail } from '@sveltejs/kit'
 
 export async function load ({ locals }) {
@@ -38,6 +39,7 @@ export const actions = {
       try {
         await deleteUserComponent(ctx, await getUserComponent(ctx, uid))
       } catch (error) {
+        await recordIfDenied(ctx, error) // ACT-4
         return fail(409, {
           reason: `selection/partial: removed ${index} of ${parsed.ids.length}; ${(error as Error).message}`
         })

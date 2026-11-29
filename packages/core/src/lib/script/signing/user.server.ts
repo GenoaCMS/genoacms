@@ -1,5 +1,6 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordResultChange } from '#lib/script/activity/record.server.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { rotationDueAt } from '#lib/script/securityPolicy/policy.js'
 import { getRegistry, rotateSubordinateKey, revokeSubordinateKey } from './keyResolution.server'
@@ -116,7 +117,7 @@ const rotationOf = async (createdAt: number): Promise<Pick<KeyAdministrationView
  * is not a daemon can make it. An administrator who has just shortened the interval, or who wants a
  * key of known age before a release, has no other way to bring one about.
  */
-const rotateUserSubordinateKey = async (
+const rotate = async (
   ctx: AuthContext
 ): Promise<KeyOperationResult<{ keyId: string }>> => {
   requirePermission(ctx, 'config:keys:manage')
@@ -141,7 +142,7 @@ const rotateUserSubordinateKey = async (
  * registry that says exactly what the first one did, spending a sequence number and a signature to
  * change nothing.
  */
-const revokeUserSubordinateKey = async (
+const revoke = async (
   ctx: AuthContext,
   keyId: string
 ): Promise<KeyOperationResult<void>> => {
@@ -159,6 +160,13 @@ const revokeUserSubordinateKey = async (
     return failure(error)
   }
 }
+
+const rotateUserSubordinateKey = async (ctx: AuthContext): Promise<KeyOperationResult<{ keyId: string }>> =>
+  await recordResultChange(ctx, 'key.rotate', {}, async () => await rotate(ctx))
+
+// ACT-2
+const revokeUserSubordinateKey = async (ctx: AuthContext, keyId: string): Promise<KeyOperationResult<void>> =>
+  await recordResultChange(ctx, 'key.revoke', { key: keyId }, async () => await revoke(ctx, keyId))
 
 export {
   listUserSigningKeys,

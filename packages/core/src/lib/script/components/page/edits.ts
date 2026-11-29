@@ -295,5 +295,5 @@ function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): Ed
   return { ok: true, contents: copy, ...outcome }
 }
 
-export { defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, checkValue, newNode, subtreeOf, PageEditError, throwRefusal }
+export { defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, checkValue, newNode, subtreeOf, PageEditError, throwRefusal }
 export type { EditResult, Refusal }

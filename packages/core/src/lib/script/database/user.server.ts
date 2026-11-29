@@ -6,6 +6,8 @@ import {
   writableDocument
 } from '#lib/script/authorization/fields.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordChange, recordSelection } from '#lib/script/activity/record.server.js'
+import { allAtOnce, type SelectionOutcome } from '#lib/script/activity/selections.js'
 import { WILDCARD } from '#lib/script/authorization/grants.js'
 import {
   getCollectionReferences,
@@ -134,7 +136,7 @@ const withoutKey = (reference: CollectionRef, data: Record<string, unknown>): Re
 const validateStored = (ctx: AuthContext, reference: CollectionRef, stored: Record<string, unknown>): void =>
   validateDocument(withoutRequiredKey(reference), withoutKey(reference, stored), readable(ctx, reference.name))
 
-const createUserDocument = async (
+const create = async (
   ctx: AuthContext,
   reference: CollectionRef,
   document: Parameters<typeof createDocument>[1]
@@ -162,7 +164,7 @@ const writeUpdate = async (reference: DocumentRef, document: Parameters<typeof u
   }
 }
 
-const updateUserDocument = async (
+const update = async (
   ctx: AuthContext,
   reference: DocumentRef,
   document: Parameters<typeof updateDocument>[1]
@@ -180,9 +182,37 @@ const updateUserDocument = async (
   return await writeUpdate(reference, writableDocument(document, fields) as typeof document)
 }
 
-const deleteUserDocument = async (ctx: AuthContext, reference: DocumentRef) => {
+const remove = async (ctx: AuthContext, reference: DocumentRef) => {
   requireDelete(ctx, reference.collection.name)
   return await deleteDocument(reference)
+}
+
+const createUserDocument = async (
+  ctx: AuthContext,
+  reference: CollectionRef,
+  document: Parameters<typeof createDocument>[1]
+) => await recordChange(ctx, 'document.create', created => ({ collection: reference.name, document: created.reference.id }), { collection: reference.name }, async () =>
+  await create(ctx, reference, document))
+
+const updateUserDocument = async (
+  ctx: AuthContext,
+  reference: DocumentRef,
+  document: Parameters<typeof updateDocument>[1]
+) => {
+  const target = { collection: reference.collection.name, document: reference.id }
+  return await recordChange(ctx, 'document.update', target, target, async () => await update(ctx, reference, document))
+}
+
+const deleteUserDocument = async (ctx: AuthContext, reference: DocumentRef) => {
+  const target = { collection: reference.collection.name, documents: [reference.id] }
+  return await recordChange(ctx, 'document.delete', target, target, async () => await remove(ctx, reference))
+}
+
+/** Deletes the documents all at once and records the selection (ACT-2). */
+const deleteUserDocuments = async (ctx: AuthContext, collection: DocumentRef['collection'], ids: string[]): Promise<SelectionOutcome<string>> => {
+  const outcome = await allAtOnce(ids, async id => await remove(ctx, { collection, id }))
+  await recordSelection(ctx, 'document.delete', documents => ({ collection: collection.name, documents }), outcome)
+  return outcome
 }
 
 export {
@@ -192,5 +222,6 @@ export {
   getUserDocument,
   createUserDocument,
   updateUserDocument,
-  deleteUserDocument
+  deleteUserDocument,
+  deleteUserDocuments
 }

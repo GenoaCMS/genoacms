@@ -1,12 +1,12 @@
 import {
   createUserDirectory,
-  deleteUserObject,
   listUserDirectory,
   processUserDirectoryContents,
-  uploadUserObject,
   moveUserObject,
-  deleteUserDirectory,
   moveUserDirectory,
+  uploadUserObjects,
+  moveUserItems,
+  deleteUserItems,
   requireUserWrites,
   requireUserDeletes,
   InternalReadOnlyError
@@ -20,7 +20,9 @@ import {
   lastLevelOf,
   isDirectoryReference
 } from '#lib/script/storage/browserPaths.js'
-import { actInTurn, type BulkResult } from '#lib/script/storage/bulkResult.js'
+import { bulkResultOf } from '#lib/script/storage/bulkResult.js'
+import type { SelectionOutcome } from '#lib/script/activity/selections.js'
+import { recordDenial } from '#lib/script/activity/record.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
@@ -39,33 +41,36 @@ const directoryOf = (path: string | undefined): string => directoryOfRoute(path 
 const backLinkOf = (bucket: string, directory: string): string =>
   directory === '' ? '/storage' : routeOfDirectory(bucket, parentOf(directory), delimiter)
 
-// BRW-16
-const refusalOf = (caught: unknown) => {
-  if (caught instanceof PermissionDeniedError) return fail(403, { reason: 'permission-denied' })
+// BRW-16, ACT-4
+const refusalOf = async (ctx: AuthContext, caught: unknown) => {
+  if (caught instanceof PermissionDeniedError) {
+    await recordDenial(ctx, caught)
+    return fail(403, { reason: 'permission-denied' })
+  }
   if (caught instanceof InternalReadOnlyError) return fail(403, { reason: 'internal-read-only' })
   throw caught
 }
 
-const refusingWith403 = async <T>(act: () => Promise<T>) => {
+const refusingWith403 = async <T>(ctx: AuthContext, act: () => Promise<T>) => {
   try {
     return await act()
   } catch (caught) {
-    return refusalOf(caught)
+    return await refusalOf(ctx, caught)
   }
 }
 
 // BRW-14
-const reported = (result: BulkResult) => result.failed.length === 0 ? undefined : fail(500, result)
+const reported = <T>(outcome: SelectionOutcome<T>, nameOf: (item: T) => string) => {
+  const result = bulkResultOf(outcome, nameOf)
+  return result.failed.length === 0 ? undefined : fail(500, result)
+}
+
+const referenceName = ({ reference }: { reference: ObjectReference }): string => reference.name
 
 const moveOne = async (ctx: AuthContext, reference: ObjectReference, destination: string) =>
   isDirectoryReference(reference.name)
     ? await moveUserDirectory(ctx, reference, destination)
     : await moveUserObject(ctx, reference, destination)
-
-const deleteOne = async (ctx: AuthContext, reference: ObjectReference) =>
-  isDirectoryReference(reference.name)
-    ? await deleteUserDirectory(ctx, reference)
-    : await deleteUserObject(ctx, reference)
 
 const isBelowItself = (reference: ObjectReference, directory: string): boolean =>
   isDirectoryReference(reference.name) && directory.startsWith(reference.name)
@@ -85,7 +90,10 @@ export const load = async ({ params, locals }) => {
       contents: await processUserDirectoryContents(ctx, bucketId, page)
     }
   } catch (caught) {
-    if (caught instanceof PermissionDeniedError) error(403, 'permission-denied')
+    if (caught instanceof PermissionDeniedError) {
+      await recordDenial(ctx, caught) // ACT-4
+      error(403, 'permission-denied')
+    }
     throw caught
   }
 }
@@ -98,7 +106,7 @@ export const actions = {
     if (!isString(name)) return fail(400, { reason: 'missing-directory-name' })
     if (!isAcceptedName(name, delimiter)) return fail(400, { reason: 'invalid-name' })
     const reference = { bucket: params.bucketId, name: `${directoryOf(params.path)}${name}/` }
-    return await refusingWith403(async () => { await createUserDirectory(ctx, reference) })
+    return await refusingWith403(ctx, async () => { await createUserDirectory(ctx, reference) })
   },
   // BRW-6, BRW-13, BRW-14
   uploadObject: async ({ params, request, locals }) => {
@@ -107,11 +115,10 @@ export const actions = {
     if (files.length === 0) return
     if (!files.every(file => isAcceptedName(file.name, delimiter))) return fail(400, { reason: 'invalid-name' })
     const directory = directoryOf(params.path)
-    const uploads = files.map(file => ({ file, reference: { bucket: params.bucketId, name: `${directory}${file.name}` } }))
-    return await refusingWith403(async () => {
+    const uploads = files.map(file => ({ reference: { bucket: params.bucketId, name: `${directory}${file.name}` }, data: readableStreamToReadable(file.stream()) }))
+    return await refusingWith403(ctx, async () => {
       requireUserWrites(ctx, uploads.map(upload => upload.reference))
-      return reported(await actInTurn(uploads, upload => upload.reference.name, async ({ file, reference }) =>
-        await uploadUserObject(ctx, reference, readableStreamToReadable(file.stream()))))
+      return reported(await uploadUserObjects(ctx, uploads), referenceName)
     })
   },
   // BRW-9, BRW-11, BRW-14
@@ -126,12 +133,10 @@ export const actions = {
       .filter(reference => reference.bucket === params.bucketId && parentOf(reference.name) !== directory)
       .map(reference => ({ reference, destination: `${directory}${lastLevelOf(reference.name)}` }))
     const allowed = moves.filter(({ reference }) => !isBelowItself(reference, directory))
-    return await refusingWith403(async () => {
+    return await refusingWith403(ctx, async () => {
       requireUserWrites(ctx, allowed.flatMap(({ reference, destination }) => [reference, { bucket: reference.bucket, name: destination }]))
-      return reported(await actInTurn(moves, move => move.reference.name, async ({ reference, destination }) => {
-        if (isBelowItself(reference, directory)) throw new Error(`storage/below-itself: ${reference.name}`)
-        await moveOne(ctx, reference, destination)
-      }))
+      return reported(await moveUserItems(ctx, directory, moves, ({ reference }) =>
+        isBelowItself(reference, directory) ? new Error(`storage/below-itself: ${reference.name}`) : undefined), referenceName)
     })
   },
   // BRW-8, BRW-13
@@ -148,7 +153,7 @@ export const actions = {
     const directory = directoryOf(params.path)
     const reference = { bucket: params.bucketId, name: `${directory}${name}` }
     const destination = `${directory}${newName}${isDirectory ? '/' : ''}`
-    return await refusingWith403(async () => { await moveOne(ctx, reference, destination) })
+    return await refusingWith403(ctx, async () => { await moveOne(ctx, reference, destination) })
   },
   // BRW-10, BRW-11, BRW-14
   delete: async ({ request, locals }) => {
@@ -157,9 +162,9 @@ export const actions = {
     if (value === null) return fail(400, { reason: 'missing-contents' })
     const contents = parseContents(value)
     if (contents === undefined) return fail(400, { reason: 'invalid-contents' })
-    return await refusingWith403(async () => {
+    return await refusingWith403(ctx, async () => {
       requireUserDeletes(ctx, contents)
-      return reported(await actInTurn(contents, reference => reference.name, async reference => { await deleteOne(ctx, reference) }))
+      return reported(await deleteUserItems(ctx, contents), ({ name }) => name)
     })
   }
 } satisfies Actions

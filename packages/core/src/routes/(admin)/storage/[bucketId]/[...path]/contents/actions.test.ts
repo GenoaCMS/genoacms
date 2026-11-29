@@ -18,7 +18,7 @@ vi.mock('#lib/script/storage/storage.server.js', () => ({
   getBucketReferences: () => [{ name: 'media' }],
   ...service
 }))
-vi.mock('#lib/script/host.server.js', () => ({ host: { defaultBucket: 'media', pathDelimiter: '|->' } }))
+vi.mock('#lib/script/host.server.js', () => ({ host: { defaultBucket: 'media', pathDelimiter: '|->', logging: async () => undefined } }))
 
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
 const { actions, load } = await import('./+page.server')

@@ -1,6 +1,7 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { requireNoPublishedDependents } from '../page/tree/dependents.server'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordChange } from '#lib/script/activity/record.server.js'
 import type { Component, ComponentDefinition, ComponentReference } from './types'
 import type { SignaturePreview } from '@genoacms/internal/languageAdapter'
 import { getComponentHeader } from '../componentHeader/io.server'
@@ -127,10 +128,11 @@ const getUserComponentDefinitionVersioned = async (
  * was that no such function existed. The CMS emits the entry function now, under a fixed name of
  * its own, so a component's name is a label a person reads and nothing else.
  */
-const createUserComponent = async (ctx: AuthContext, name: string): Promise<string> => {
-  requirePermission(ctx, 'components:register')
-  return await createComponent(name)
-}
+const createUserComponent = async (ctx: AuthContext, name: string): Promise<string> =>
+  await recordChange(ctx, 'component.register', uid => ({ component: uid, name }), { name }, async () => {
+    requirePermission(ctx, 'components:register')
+    return await createComponent(name)
+  })
 
 /**
  * Writes the draft, and records a step that can be undone.
@@ -145,10 +147,10 @@ const saveUserComponentBody = async (
   reference: ComponentReference,
   body: string,
   version: string
-): Promise<BodySaved> => {
+): Promise<BodySaved> => await recordChange(ctx, 'component.source.save', { component: reference }, { component: reference }, async () => {
   requirePermission(ctx, 'components:code')
   return await saveComponentBody(reference, body, version)
-}
+})
 
 /**
  * Steps the draft backwards or forwards.
@@ -160,19 +162,19 @@ const undoUserComponentBody = async (
   ctx: AuthContext,
   reference: ComponentReference,
   version: string
-): Promise<ComponentDefinition> => {
+): Promise<ComponentDefinition> => await recordChange(ctx, 'component.undo', { component: reference, part: 'source' }, { component: reference, part: 'source' }, async () => {
   requirePermission(ctx, 'components:code')
   return await undoComponentBody(reference, version)
-}
+})
 
 const redoUserComponentBody = async (
   ctx: AuthContext,
   reference: ComponentReference,
   version: string
-): Promise<ComponentDefinition> => {
+): Promise<ComponentDefinition> => await recordChange(ctx, 'component.redo', { component: reference, part: 'source' }, { component: reference, part: 'source' }, async () => {
   requirePermission(ctx, 'components:code')
   return await redoComponentBody(reference, version)
-}
+})
 
 /**
  * How far the history runs in each direction, which is what enables or disables the two controls.
@@ -197,9 +199,11 @@ const getUserComponentDefinitionDepth = async (
  * rule enforced at one of them is a rule the other three do not have.
  */
 const deleteUserComponent = async (ctx: AuthContext, component: Component): Promise<void> => {
-  requirePermission(ctx, 'components:register')
-  await requireNoPublishedDependents(component.uid)
-  await deleteComponent(component)
+  await recordChange(ctx, 'component.delete', { component: component.uid }, { component: component.uid }, async () => {
+    requirePermission(ctx, 'components:register')
+    await requireNoPublishedDependents(component.uid)
+    await deleteComponent(component)
+  })
 }
 
 export {

@@ -19,16 +19,24 @@ function freshSecretsFile (): string {
   return path
 }
 
-/** Builds core with `genoa.config/e2e.ts` into `.genoacms/build/`, with a secrets file of its own and the origin it is served at (build.md PF30). */
-export async function buildCore (): Promise<BuiltCore> {
-  const secretsFile = freshSecretsFile()
-  const origin = `http://localhost:${await freePort()}`
+/** A secrets file of its own and a free origin for one build (build.md PF30). */
+export async function freshInstance (): Promise<BuiltCore> {
+  return { secretsFile: freshSecretsFile(), origin: `http://localhost:${await freePort()}` }
+}
+
+/**
+ * Builds core with `genoa.config/e2e.ts` into `.genoacms/build/`, served at the instance's origin with its secrets file;
+ * `extra` adds variables the config reads at build time.
+ */
+export async function buildCore (instance?: BuiltCore, extra: Record<string, string> = {}): Promise<BuiltCore> {
+  const { secretsFile, origin } = instance ?? await freshInstance()
   const environment = {
     ...withoutVitest(process.env),
     GENOA_MODE: 'development',
     GENOA_CONFIG: join(CORE, 'genoa.config', 'e2e.ts'),
     GENOACMS_E2E_SECRETS: secretsFile,
-    GENOACMS_E2E_ORIGIN: origin
+    GENOACMS_E2E_ORIGIN: origin,
+    ...extra
   }
   const result = spawnSync('pnpm', ['exec', 'vite', 'build'], { cwd: CORE, env: environment, encoding: 'utf8' })
   if (result.status !== 0) throw new Error(`core's build failed:\n${result.stdout}\n${result.stderr}`)

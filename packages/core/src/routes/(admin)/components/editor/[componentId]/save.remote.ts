@@ -2,6 +2,7 @@ import type { Schema } from '@exodus/schemasafe'
 import { form, getRequestEvent } from '$app/server'
 import { saveUserComponentBody } from '#lib/script/components/editor/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { recordIfDenied } from '#lib/script/activity/record.server.js'
 import { validator } from '@exodus/schemasafe'
 import { formats } from '#lib/script/database/validators.js'
 
@@ -42,6 +43,7 @@ export const saveComponentRemote = form('unchecked', async (data: { uid: string,
     }
   } catch (e) {
     console.log(e)
+    await recordIfDenied(getRequestEvent().locals.auth, e) // ACT-4
     return { status: 'fail', text: e instanceof Error ? e.message : String(e) }
   }
 })

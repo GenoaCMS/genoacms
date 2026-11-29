@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { LogRecord } from '@genoacms/contracts/logging'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
+import type { AuthContext } from '#lib/script/authorization/context.js'
+import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
+import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
+import {
+  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage
+} from '#lib/script/testing/components.js'
+import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
+const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
+
+vi.mock('$app/server', () => ({
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
+  getRequestEvent: () => request
+}))
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
+vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
+  ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
+}))
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
+  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+}))
+
+const card = header('0b6f5a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Card', [attribute.string('9d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6', 'heading')])
+const source = header('1c7a6b3f-2d4e-4f60-9b0c-1d2e3f4a5b6c', 'Source', [attribute.string('2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b', 'heading')], 'dynamic')
+const reader: AuthContext = principal(['components:read'], 'u1')
+
+let records: LogRecord[] = []
+
+const selected = (name: string, uid: string): Record<string, string> =>
+  ({ ids: JSON.stringify([uid]), names: JSON.stringify([name]), confirmation: name })
+
+const denials = (): LogRecord[] => records.filter(record => record.labels?.action === 'permission.denied')
+
+const route = async (path: string): Promise<Parsed> => await importModule(`../../../routes/(admin)/${path}`)
+
+beforeEach(() => {
+  memory.clear()
+  memoryDatabase.clear()
+  clearDeclarations()
+  records = []
+  request.locals = { auth: reader }
+  setLoggingAdapter({ write: async (record) => { records.push(record) } })
+  storePublishedComponent(card)
+  storeComponent(source, 'return heading')
+  storePage(pageEntry('home', 'root', [node('root', card)]))
+})
+
+afterEach(() => {
+  clearLoggingAdapter()
+  vi.restoreAllMocks()
+})
+
+describe('denials a route answers itself', () => {
+  it('ACT-4: saving code without components:code answers as before and records the denial', async () => {
+    const { saveComponentRemote } = await route('components/editor/[componentId]/save.remote.ts')
+
+    const answer = await saveComponentRemote({ uid: source.uid, body: 'return 1', version: 'v' })
+
+    expect(answer).toMatchObject({ status: 'fail' })
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: publishing without components:modify answers as before and records the denial', async () => {
+    const { publishComponentRemote } = await route('components/registrar/[componentId]/publish.remote.ts')
+
+    const answer = await publishComponentRemote({ componentId: card.uid, note: 'n' })
+
+    expect(answer).toMatchObject({ status: 'fail' })
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: deleting selected code components without permission answers 409 and records the denial', async () => {
+    const { actions } = await route('components/editor/+page.server.ts')
+
+    const outcome = await runAction(actions, 'deleteSelected', selected(source.name, source.uid), { auth: reader, path: '/components/editor' })
+
+    expect(outcome.status).toBe(409)
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: deleting selected components without permission answers 409 and records the denial', async () => {
+    const { actions } = await route('components/registrar/+page.server.ts')
+
+    const outcome = await runAction(actions, 'deleteSelected', selected(card.name, card.uid), { auth: reader, path: '/components/registrar' })
+
+    expect(outcome.status).toBe(409)
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: opening a page without pages:read answers 404 and records the denial', async () => {
+    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+
+    const answer = await load({ params: { pageName: 'home' }, locals: { auth: reader }, depends: () => undefined }).catch((error: unknown) => error)
+
+    expect(answer).toMatchObject({ status: 404 })
+    expect(denials()).toHaveLength(1)
+  })
+})
+
+describe('denials that end a request', () => {
+  it('ACT-4: a denial a selection recorded is not recorded again when the request ends with it', async () => {
+    const remover = principal(['db:collection:read', 'db:collection:delete'], 'u1')
+    memoryDatabase.set('test', 'd1', { name: 'a' })
+    memoryDatabase.set('test', 'd2', { name: 'b' })
+    const remove = memoryDatabase.deleteDocument
+    vi.spyOn(memoryDatabase, 'deleteDocument').mockImplementation(async (reference: Parsed) => {
+      if (reference.id === 'd2') throw new PermissionDeniedError('u1', 'db:collection:delete', 'test')
+      return await remove(reference)
+    })
+    const { actions } = await route('collections/[collectionName]/+page.server.ts')
+    const { handleError } = await importModule('../../../hooks.server.ts')
+
+    const outcome = await runAction(actions, 'delete', { documents: JSON.stringify(['d1', 'd2']) }, { auth: remover, params: { collectionName: 'test' }, path: '/collections/test' })
+    await handleError({ error: outcome.thrown, event: { locals: { auth: remover } }, status: 500, message: 'Internal Error' })
+
+    expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(denials()).toHaveLength(1)
+  })
+})

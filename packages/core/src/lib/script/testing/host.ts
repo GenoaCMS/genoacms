@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { Parsed } from './requests'
 
 /** What a test declares in Tier 1 on top of `genoa.config/test.ts` (AGT-1). */
@@ -24,6 +25,18 @@ function clearDeclarations (): void {
   declared.assignments = {}
 }
 
+const logging: { adapter?: LoggingAdapter } = ((globalThis as Parsed).__genoacmsLogging ??= {})
+
+/** Makes `host.logging()` resolve `adapter`, for a test that reads what was recorded. */
+function setLoggingAdapter (adapter: LoggingAdapter): void {
+  logging.adapter = adapter
+}
+
+/** Makes `host.logging()` resolve `undefined` again: no logging provider. */
+function clearLoggingAdapter (): void {
+  delete logging.adapter
+}
+
 const AGENT_PATH = 'authentication.agents.'
 
 /** The real host of `genoa.config/test.ts`, with the declarations above merged in. */
@@ -31,6 +44,7 @@ function withDeclarations<H extends object> (host: H): H {
   return new Proxy(host, {
     get (target: Parsed, key) {
       if (key === 'agents') return declared.agents
+      if (key === 'logging') return async () => logging.adapter
       if (key === 'authorization') {
         const real = target.authorization
         return { ...real, roles: { ...real.roles, ...declared.roles }, assignments: { ...real.assignments, ...declared.assignments } }
@@ -56,4 +70,4 @@ function captureConsole (): string[] {
   return lines
 }
 
-export { declared, declareAgent, clearDeclarations, withDeclarations, captureConsole }
+export { declared, declareAgent, clearDeclarations, withDeclarations, captureConsole, setLoggingAdapter, clearLoggingAdapter }

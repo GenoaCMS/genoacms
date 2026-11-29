@@ -1,0 +1,328 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { LogRecord } from '@genoacms/contracts/logging'
+import { verify } from '#lib/script/signing/envelope.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
+import { withRequestIdentity, type AuthContext } from '#lib/script/authorization/context.js'
+import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
+import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
+import { testKeyResolution } from '#lib/script/testing/signingKeys.js'
+import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
+import {
+  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, headerPath, definitionPath, entryPath
+} from '#lib/script/testing/components.js'
+import { handle, useTool, callTool } from '#lib/script/testing/mcp.js'
+import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
+import { collections } from '../../../../genoa.config/collections'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+const lock = vi.hoisted(() => ({ locked: false }))
+
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
+vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
+  ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
+}))
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
+  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+}))
+vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/authorization/declared.server.js')>(),
+  isAdministrationLocked: () => lock.locked
+}))
+
+interface Entry {
+  actor: Parsed
+  action: string
+  target: Record<string, unknown>
+  outcome: string
+  error?: string
+}
+
+const EMAIL = 'editor@example.com'
+const ADDRESS = '203.0.113.7'
+const person: AuthContext = withRequestIdentity(principal(['*'], 'u1'), { email: EMAIL, address: ADDRESS })
+const agent = withRequestIdentity(principal(['*'], 'agent:site-builder'), { address: '198.51.100.1' })
+const bucket = memory.bucket
+
+const card = header('0b6f5a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Card', [attribute.string('9d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6', 'heading')])
+const source = header('1c7a6b3f-2d4e-4f60-9b0c-1d2e3f4a5b6c', 'Source', [attribute.string('2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b', 'heading')], 'dynamic')
+const section = header('3e9c8d5b-4f60-4182-8d2e-3f4a5b6c7d8e', 'Section', [attribute.components('4f0d9e6c-5071-4293-9e3f-4a5b6c7d8e9f', 'children')])
+const [HEADING] = card.attributeOrder
+const CHILDREN = section.attributeOrder[0]
+const testCollection = collections.find(collection => collection.name === 'test') as NonNullable<typeof collections[number]>
+
+const headerVersion = (uid: string): string => memory.versionOf(headerPath(uid)) as string
+const sourceVersion = (uid: string): string => memory.versionOf(definitionPath(uid)) as string
+const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+
+let records: LogRecord[] = []
+
+const verifiedEntry = async (record: LogRecord): Promise<Entry> => {
+  const resolved = await testKeyResolution.resolveVerificationKey((record.payload as { keyId: string }).keyId)
+  if (!resolved.ok) throw new Error(resolved.reason)
+  const result = verify<Parsed>(record.payload, 'genoacms.activityEntry.v1', resolved.key)
+  if (!result.valid) throw new Error(result.reason)
+  return result.payload
+}
+
+/** Runs `act` and returns the entries it recorded, each verified with its key. */
+async function entriesOf (act: () => Promise<unknown>): Promise<Entry[]> {
+  records = []
+  await act()
+  return await Promise.all(records.map(verifiedEntry))
+}
+
+/** Runs `act` and expects one `succeeded` entry of `action` on `target`. */
+async function expectSucceeded (act: () => Promise<unknown>, action: string, target: Record<string, unknown>): Promise<Entry> {
+  const entries = await entriesOf(act)
+  expect(entries.map(({ action, target, outcome }) => ({ action, target, outcome }))).toEqual([{ action, target, outcome: 'succeeded' }])
+  return entries[0]
+}
+
+const service = async (path: string): Promise<Parsed> => await importModule(path)
+const pagesService = async () => await service('#lib/script/components/page/user.server.js')
+const storageService = async () => await service('#lib/script/storage/user.server.js')
+const databaseService = async () => await service('#lib/script/database/user.server.js')
+const configurationService = async () => await service('#lib/script/configuration/user.server.js')
+const agentService = async () => await service('#lib/script/agents/administration.server.js')
+const headerService = async () => await service('#lib/script/components/componentHeader/user.server.js')
+const editorService = async () => await service('#lib/script/components/editor/user.server.js')
+const recordDenial = async () => (await service('#lib/script/activity/record.server.js')).recordDenial
+
+const failWhen = (method: 'deleteObject', fails: (name: string) => boolean, message: (name: string) => string): void => {
+  const original = memoryProviders[method]
+  vi.spyOn(memoryProviders, method).mockImplementation(async (reference: Parsed) => {
+    if (fails(reference.name)) throw new Error(message(reference.name))
+    return await original(reference)
+  })
+}
+
+const storeSimplePage = (name: string): void => { storePage(pageEntry(name, 'root', [node('root', card)])) }
+
+beforeEach(() => {
+  memory.clear()
+  memoryDatabase.clear()
+  clearDeclarations()
+  lock.locked = false
+  records = []
+  setLoggingAdapter({ write: async (record) => { records.push(record) } })
+  storePublishedComponent(card)
+  storePublishedComponent(section)
+  storeComponent(source, 'return heading')
+  storePage(pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
+})
+
+afterEach(() => {
+  clearLoggingAdapter()
+  vi.restoreAllMocks()
+})
+
+describe('changes', () => {
+  it('ACT-1, ACT-2: every change operation records succeeded with its documented action and target', async () => {
+    const components = await headerService()
+    const editor = await editorService()
+    const pages = await pagesService()
+    const storage = await storageService()
+    const database = await databaseService()
+    const configuration = await configurationService()
+    const agents = await agentService()
+
+    const hero = await expectSucceeded(async () => await useTool(agent, 'create_component', { name: 'Hero', type: 'prebuilt' }), 'component.register', { component: expect.any(String), name: 'Hero' })
+    expect(hero.actor).toEqual({ kind: 'agent', subject: 'agent:site-builder', address: '198.51.100.1' })
+    await expectSucceeded(async () => await editor.createUserComponent(person, 'Script'), 'component.register', { component: expect.any(String), name: 'Script' })
+    const read = await useTool(agent, 'get_component', { uid: card.uid })
+    await expectSucceeded(async () => await useTool(agent, 'update_component', { uid: card.uid, version: read.version, name: 'Card 2', attributes: read.attributes }), 'component.header.save', { component: card.uid })
+    await expectSucceeded(async () => await components.undoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.undo', { component: card.uid, part: 'header' })
+    await expectSucceeded(async () => await components.redoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.redo', { component: card.uid, part: 'header' })
+    await expectSucceeded(async () => await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + "!"' }), 'component.source.save', { component: source.uid })
+    await expectSucceeded(async () => await editor.undoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.undo', { component: source.uid, part: 'source' })
+    await expectSucceeded(async () => await editor.redoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.redo', { component: source.uid, part: 'source' })
+    await expectSucceeded(async () => await useTool(agent, 'publish_component', { uid: source.uid, note: 'by an agent' }), 'component.publish', { component: source.uid })
+    await expectSucceeded(async () => await useTool(agent, 'delete_component', { uid: hero.target.component }), 'component.delete', { component: hero.target.component })
+
+    await expectSucceeded(async () => await useTool(agent, 'create_page', { name: 'about', component: card.uid }), 'page.create', { page: 'about' })
+    const added = await expectSucceeded(async () => await useTool(agent, 'add_node', { page: 'home', version: pageVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid }), 'page.edit', { page: 'home', node: expect.any(String) })
+    const addedNode = added.target.node as string
+    await expectSucceeded(async () => await useTool(agent, 'set_values', { page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } }), 'page.edit', { page: 'home', node: 'c1' })
+    await expectSucceeded(async () => await useTool(agent, 'move_node', { page: 'home', version: pageVersion('home'), node: addedNode, parent: 'root', slot: CHILDREN, position: 0 }), 'page.edit', { page: 'home', node: addedNode })
+    await expectSucceeded(async () => await pages.editUserNode(person, 'home', pageVersion('home'), { uid: 'c1', data: { [HEADING]: { value: 'edited' } } }), 'page.edit', { page: 'home', node: 'c1' })
+    await expectSucceeded(async () => await useTool(agent, 'remove_node', { page: 'home', version: pageVersion('home'), node: addedNode }), 'page.edit', { page: 'home', node: addedNode })
+    await expectSucceeded(async () => await useTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url: 'https://example.com/home' }), 'page.preview-url', { page: 'home' })
+    await expectSucceeded(async () => await pages.stepUserPage(person, 'home', pageVersion('home'), 'undo'), 'page.undo', { page: 'home' })
+    await expectSucceeded(async () => await pages.stepUserPage(person, 'home', pageVersion('home'), 'redo'), 'page.redo', { page: 'home' })
+    await expectSucceeded(async () => await useTool(agent, 'build_page', { page: 'home' }), 'page.build', { page: 'home' })
+    await expectSucceeded(async () => await useTool(agent, 'delete_page', { page: 'about' }), 'page.delete', { pages: ['about'] })
+
+    const created = await expectSucceeded(async () => await database.createUserDocument(person, testCollection, { name: 'a', isA: true }), 'document.create', { collection: 'test', document: expect.any(String) })
+    expect(created.actor).toEqual({ kind: 'person', subject: 'u1', email: EMAIL, address: ADDRESS })
+    const id = created.target.document as string
+    expect(memoryDatabase.get('test', id)).toEqual({ name: 'a', isA: true })
+    await expectSucceeded(async () => await useTool(agent, 'update_document', { collection: 'test', id, data: { name: 'b' } }), 'document.update', { collection: 'test', document: id })
+    await expectSucceeded(async () => await useTool(agent, 'delete_document', { collection: 'test', id }), 'document.delete', { collection: 'test', documents: [id] })
+
+    await expectSucceeded(async () => await useTool(agent, 'upload_object', { bucket, name: 'a/1.txt', content: 'x' }), 'storage.upload', { bucket, items: ['a/1.txt'] })
+    await expectSucceeded(async () => await useTool(agent, 'create_directory', { bucket, path: 'd/' }), 'storage.create-directory', { bucket, directory: 'd/' })
+    await expectSucceeded(async () => await useTool(agent, 'move_object', { bucket, name: 'a/1.txt', destination: 'c/1.txt' }), 'storage.move', { bucket, items: ['a/1.txt'], destination: 'c/1.txt' })
+    await expectSucceeded(async () => await storage.moveUserDirectory(person, { bucket, name: 'd/' }, 'e/'), 'storage.move', { bucket, items: ['d/'], destination: 'e/' })
+    await expectSucceeded(async () => await useTool(agent, 'delete_object', { bucket, name: 'c/1.txt' }), 'storage.delete', { bucket, items: ['c/1.txt'] })
+    await expectSucceeded(async () => await storage.deleteUserDirectory(person, { bucket, name: 'e/' }), 'storage.delete', { bucket, items: ['e/'] })
+
+    const { writeRolesManifest, writeUsersManifest } = await service('#lib/script/authorization/manifests.server.js')
+    await writeRolesManifest([])
+    await writeUsersManifest([])
+    const role = { name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] }
+    await expectSucceeded(async () => await configuration.createUserRole(person, role), 'role.create', { role: 'Editor' })
+    await expectSucceeded(async () => await configuration.updateUserRole(person, { ...role, grants: [] }), 'role.update', { role: 'Editor' })
+    const account = { subject: 's-1', email: 's-1@example.com', roles: [] }
+    await expectSucceeded(async () => await configuration.upsertUserAccount(person, account), 'account.create', { account: 's-1' })
+    await expectSucceeded(async () => await configuration.upsertUserAccount(person, { ...account, email: 's-2@example.com' }), 'account.update', { account: 's-1' })
+    await expectSucceeded(async () => await configuration.assignUserAccountRoles(person, 's-1', ['Editor']), 'account.update', { account: 's-1' })
+    await expectSucceeded(async () => await configuration.removeUserAccount(person, 's-1'), 'account.delete', { account: 's-1' })
+    await expectSucceeded(async () => await configuration.deleteUserRole(person, 'Editor'), 'role.delete', { role: 'Editor' })
+
+    await expectSucceeded(async () => await agents.createAgent(person, { name: 'bot', label: 'Bot', roles: [] }), 'agent.create', { agent: 'agent:bot' })
+    await expectSucceeded(async () => await agents.updateAgent(person, 'agent:bot', { label: 'Robot', roles: [] }), 'agent.update', { agent: 'agent:bot' })
+    await expectSucceeded(async () => await agents.reissueAgentToken(person, 'agent:bot'), 'agent.token', { agent: 'agent:bot' })
+    await expectSucceeded(async () => await agents.revokeAgent(person, 'agent:bot'), 'agent.revoke', { agent: 'agent:bot' })
+  })
+
+  it('ACT-2: a failed change records failed with its error code and rethrows', async () => {
+    const pages = await pagesService()
+    const configuration = await configurationService()
+    const database = await databaseService()
+
+    const stale = pageVersion('home')
+    await pages.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'first' })
+    let conflict: unknown
+    const conflicted = await entriesOf(async () => { await pages.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'second' }).catch((error: unknown) => { conflict = error }) })
+    expect((conflict as Error).message).toMatch(/^conflict\/modified-since: /)
+    expect(conflicted).toMatchObject([{ action: 'page.edit', target: { page: 'home', node: 'c1' }, outcome: 'failed', error: 'conflict/modified-since' }])
+
+    lock.locked = true
+    let refused: Parsed
+    const locked = await entriesOf(async () => { refused = await configuration.createUserRole(person, { name: 'Editor', grants: [] }) })
+    expect(refused).toEqual({ ok: false, reason: 'administration/locked-by-configuration' })
+    expect(locked).toMatchObject([{ action: 'role.create', target: { role: 'Editor' }, outcome: 'failed', error: 'administration/locked-by-configuration' }])
+
+    const missing = await entriesOf(async () => {
+      await expect(database.updateUserDocument(person, { collection: testCollection, id: 'x' }, { name: 'b' })).rejects.toThrow('documents/not-found: test/x')
+    })
+    expect(missing).toMatchObject([{ action: 'document.update', target: { collection: 'test', document: 'x' }, outcome: 'failed', error: 'documents/not-found' }])
+  })
+
+  it('ACT-2, ACT-4: a denied change records permission.denied once at the boundary, never as a failed change', async () => {
+    const reader = withRequestIdentity(principal(['pages:read', 'components:read'], 'agent:reader'), { address: '198.51.100.1' })
+
+    const entries = await entriesOf(async () => {
+      const response = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_page', arguments: { name: 'about', component: card.uid } } }, reader, undefined, await recordDenial())
+      expect(response?.result.isError).toBe(true)
+    })
+
+    expect(entries).toEqual([{
+      at: expect.any(Number),
+      actor: { kind: 'agent', subject: 'agent:reader', address: '198.51.100.1' },
+      action: 'permission.denied',
+      target: { permission: 'pages:structure_edit' },
+      outcome: 'denied'
+    }])
+    expect(await callTool(reader, 'create_page', { name: 'about', component: card.uid })).toMatchObject({ isError: true })
+  })
+})
+
+describe('selections', () => {
+  it('ACT-2: a selection done whole writes one succeeded entry', async () => {
+    for (const name of ['a', 'b', 'c']) storeSimplePage(name)
+    const pages = await pagesService()
+
+    const entries = await entriesOf(async () => await pages.deleteUserPages(person, ['a', 'b', 'c']))
+
+    expect(entries).toMatchObject([{ action: 'page.delete', outcome: 'succeeded', target: { pages: ['a', 'b', 'c'] } }])
+  })
+
+  it('ACT-2: a partly failed selection writes one succeeded and one failed entry', async () => {
+    const names = ['1.txt', '2.txt', '3.txt', '4.txt']
+    for (const name of names) memory.set(name, 'x')
+    failWhen('deleteObject', name => name === '2.txt' || name === '4.txt', name => `storage/not-found: ${name}`)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const storage = await storageService()
+    const { bulkResultOf } = await importModule('#lib/script/storage/bulkResult.js')
+
+    let outcome: Parsed
+    const entries = await entriesOf(async () => { outcome = await storage.deleteUserItems(person, names.map(name => ({ bucket, name }))) })
+
+    expect(entries).toMatchObject([
+      { action: 'storage.delete', outcome: 'succeeded', target: { bucket, items: ['1.txt', '3.txt'] } },
+      { action: 'storage.delete', outcome: 'failed', target: { bucket, items: ['2.txt', '4.txt'] }, error: 'storage/not-found' }
+    ])
+    expect(bulkResultOf(outcome, ({ name }: { name: string }) => name)).toEqual({ done: 2, failed: ['2.txt', '4.txt'] })
+  })
+
+  it('ACT-2: a storage selection across buckets writes the entries of each bucket under its name', async () => {
+    const other = 'other-bucket'
+    memory.set('a.txt', 'x')
+    memory.set('c.txt', 'x')
+    await memoryProviders.uploadObject({ bucket: other, name: 'b.txt' }, 'x', {})
+    failWhen('deleteObject', name => name === 'c.txt', name => `storage/not-found: ${name}`)
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.deleteUserItems(person, [
+      { bucket, name: 'a.txt' }, { bucket: other, name: 'b.txt' }, { bucket, name: 'c.txt' }
+    ]))
+
+    expect(entries.map(({ action, target, outcome, error }) => ({ action, target, outcome, error }))).toEqual([
+      { action: 'storage.delete', outcome: 'succeeded', target: { bucket, items: ['a.txt'] }, error: undefined },
+      { action: 'storage.delete', outcome: 'failed', target: { bucket, items: ['c.txt'] }, error: 'storage/not-found' },
+      { action: 'storage.delete', outcome: 'succeeded', target: { bucket: other, items: ['b.txt'] }, error: undefined }
+    ])
+  })
+
+  it('ACT-2: a selection that stops at a failure lists no item it never attempted', async () => {
+    for (const name of ['a', 'b', 'c']) storeSimplePage(name)
+    failWhen('deleteObject', name => name === entryPath('b'), name => `storage/unavailable: ${name}`)
+    const pages = await pagesService()
+
+    const entries = await entriesOf(async () => await pages.deleteUserPages(person, ['a', 'b', 'c']))
+
+    expect(entries).toMatchObject([
+      { action: 'page.delete', outcome: 'succeeded', target: { pages: ['a'] } },
+      { action: 'page.delete', outcome: 'failed', target: { pages: ['b'] }, error: 'storage/unavailable' }
+    ])
+  })
+
+  it('ACT-2, ACT-4: an item denied in a selection is a denial, not a failure', async () => {
+    memoryDatabase.set('test', 'd1', { name: 'a' })
+    memoryDatabase.set('test', 'd2', { name: 'b' })
+    const remove = memoryDatabase.deleteDocument
+    vi.spyOn(memoryDatabase, 'deleteDocument').mockImplementation(async (reference: Parsed) => {
+      if (reference.id === 'd2') throw new PermissionDeniedError('u1', 'db:collection:delete', 'test')
+      return await remove(reference)
+    })
+    const database = await databaseService()
+
+    const entries = await entriesOf(async () => await database.deleteUserDocuments(person, testCollection, ['d1', 'd2']))
+
+    expect(entries).toMatchObject([
+      { action: 'document.delete', outcome: 'succeeded', target: { collection: 'test', documents: ['d1'] } },
+      { action: 'permission.denied', outcome: 'denied', target: { permission: 'db:collection:delete', resource: 'test' } }
+    ])
+  })
+
+  it('ACT-2, LOG-1: a selection of 75 items writes its first 50 names and the total', async () => {
+    const names = Array.from({ length: 75 }, (_, index) => `f/${index}.txt`)
+    for (const name of names) memory.set(name, 'x')
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.deleteUserItems(person, names.map(name => ({ bucket, name }))))
+
+    expect(entries).toHaveLength(1)
+    expect(entries[0].target).toEqual({ bucket, items: names.slice(0, 50), itemsTotal: 75 })
+  })
+})

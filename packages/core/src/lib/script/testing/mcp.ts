@@ -26,13 +26,18 @@ async function toolRegistry (): Promise<readonly Tool[]> {
   return (await importModule('#lib/script/mcp/tools/registry.server.js')).toolRegistry
 }
 
+type OnDenied = (ctx: AuthContext, error: Error) => Promise<void>
+
+const ignoreDenial: OnDenied = async () => {}
+
 /**
  * Hands one parsed JSON-RPC message to `mcp/protocol.ts` for a principal, with the real registry
- * unless one is given; `undefined` for a notification.
+ * unless one is given; `undefined` for a notification. `onDenied` is what the endpoint does with a
+ * refused permission, nothing unless given.
  */
-async function handle (message: unknown, context: AuthContext, registry?: readonly Tool[]): Promise<JsonRpcResponse | undefined> {
+async function handle (message: unknown, context: AuthContext, registry?: readonly Tool[], onDenied: OnDenied = ignoreDenial): Promise<JsonRpcResponse | undefined> {
   const { handleMessage } = await importModule('#lib/script/mcp/protocol.js')
-  return await handleMessage(message, context, registry ?? await toolRegistry())
+  return await handleMessage(message, context, registry ?? await toolRegistry(), { onDenied })
 }
 
 let nextId = 1

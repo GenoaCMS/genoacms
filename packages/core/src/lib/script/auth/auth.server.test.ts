@@ -20,7 +20,7 @@ import type { Cookies } from '@sveltejs/kit'
 const COOKIE_NAME = 'session'
 const SESSION_KEY = new Uint8Array(32).fill(7)
 
-vi.mock('#lib/script/host.server.js', () => ({ host: { get cookieName () { return COOKIE_NAME }, authenticationProviderKeys: ['a', 'b', 'c'] } }))
+vi.mock('#lib/script/host.server.js', () => ({ host: { get cookieName () { return COOKIE_NAME }, authenticationProviderKeys: ['a', 'b', 'c'], logging: async () => undefined } }))
 
 vi.mock('#lib/script/signing/rootKey.server.js', () => ({
   getSessionKey: async () => SESSION_KEY
@@ -129,7 +129,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
     const session = await sessionIn(jar)
     expect(session?.accessToken).toBeDefined()
@@ -142,7 +142,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
     // Hosts that forward only `__session` strip the rest; a second cookie would not arrive.
     expect([...jar.keys()]).toEqual([COOKIE_NAME])
@@ -153,7 +153,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    await expect(login(identity.email, 'wrong', cookies)).rejects.toThrow('invalid-credentials')
+    await expect(login(identity.email, 'wrong', cookies, '127.0.0.1')).rejects.toThrow('invalid-credentials')
     expect(jar.size).toBe(0)
   })
 
@@ -162,7 +162,7 @@ describe('login', () => {
     const { login, SignInError } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    const refusal = login(identity.email, 'password', cookies)
+    const refusal = login(identity.email, 'password', cookies, '127.0.0.1')
     await expect(refusal).rejects.toBeInstanceOf(SignInError)
     await expect(refusal).rejects.toMatchObject({ code: 'invalid-credentials' })
     expect(jar.size).toBe(0)
@@ -174,7 +174,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    await expect(login(identity.email, 'password', cookies)).rejects.toThrow()
+    await expect(login(identity.email, 'password', cookies, '127.0.0.1')).rejects.toThrow()
     expect(startedWith).toEqual([])
     expect(jar.size).toBe(0)
   })
@@ -191,15 +191,15 @@ describe('login', () => {
     }
     const { login } = await authModule()
 
-    await login(identity.email, PASSWORD, cookieJar().cookies)
+    await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1')
     for (const failure of ['invalid-credentials', 'too-many-attempts', 'sign-in-unavailable'] as const) {
       credentials.valid = false
       credentials.failure = failure
-      await login(identity.email, PASSWORD, cookieJar().cookies).catch(() => undefined)
+      await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1').catch(() => undefined)
     }
     credentials.valid = true
     principal.known = false
-    await login(identity.email, PASSWORD, cookieJar().cookies).catch(() => undefined)
+    await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1').catch(() => undefined)
     vi.restoreAllMocks()
 
     for (const line of lines) {
@@ -213,7 +213,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
 
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
     expect(startedWith).toEqual([[{ subject: identity.subject, email: ' Ada@Example.COM ' }, 'b']])
     expect(decodeJwt((await sessionIn(jar))?.accessToken as string).email).toBe(' Ada@Example.COM ')
@@ -223,7 +223,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies } = cookieJar()
 
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
     expect(askedAbout).toEqual([identity.subject])
   })
@@ -235,7 +235,7 @@ describe('login', () => {
       credentials.failure = failure
       const { cookies, jar } = cookieJar()
 
-      const refusal = login(identity.email, 'password', cookies)
+      const refusal = login(identity.email, 'password', cookies, '127.0.0.1')
       await expect(refusal).rejects.toBeInstanceOf(SignInError)
       await expect(refusal).rejects.toMatchObject({ code: failure, message: failure })
       expect(jar.size).toBe(0)
@@ -246,7 +246,7 @@ describe('login', () => {
     const { login } = await authModule()
     const { cookies } = cookieJar()
 
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
     expect(startedWith).toEqual([[identity, 'b']])
   })
@@ -429,9 +429,9 @@ describe('logout', () => {
   it('ends the family in storage and clears the cookie', async () => {
     const { login, logout } = await authModule()
     const { cookies, jar } = cookieJar()
-    await login(identity.email, 'password', cookies)
+    await login(identity.email, 'password', cookies, '127.0.0.1')
 
-    await logout(cookies)
+    await logout(cookies, undefined)
 
     // Clearing the cookie alone would leave a usable refresh token with anyone who copied it.
     expect(revoked).toEqual([started.familyId])
@@ -442,7 +442,7 @@ describe('logout', () => {
     const { logout } = await authModule()
     const { cookies } = cookieJar()
 
-    await expect(logout(cookies)).resolves.toBeUndefined()
+    await expect(logout(cookies, undefined)).resolves.toBeUndefined()
     expect(revoked).toEqual([])
   })
 })
@@ -456,7 +456,7 @@ describe('a damaged security policy', () => {
       const { login } = await authModule()
       const { cookies, jar } = cookieJar()
 
-      await login(identity.email, 'password', cookies)
+      await login(identity.email, 'password', cookies, '127.0.0.1')
 
       const { exp, iat } = decodeJwt((await sessionIn(jar))?.accessToken as string)
       expect(STRICTEST_ACCESS).toBeDefined()

@@ -25,7 +25,7 @@ const signed: Array<{ reference: { bucket: string, name: string }, expiresAt: Da
 
 let directoryContents: DirectoryContents = { directories: [], files: [] }
 
-vi.mock('#lib/script/host.server.js', () => ({ host: { defaultBucket: 'media' } }))
+vi.mock('#lib/script/host.server.js', () => ({ host: { defaultBucket: 'media', logging: async () => undefined } }))
 
 vi.mock('./storage.server', () => {
   const record = (name: string) => async (reference: { bucket: string, name: string }) => {

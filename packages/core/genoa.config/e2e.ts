@@ -1,9 +1,10 @@
 import {
   defineConfig, storageProvider, databaseProvider, authenticationProvider,
-  secretsProvider, deploymentTarget, env
+  secretsProvider, deploymentTarget, loggingProvider, env
 } from '@genoacms/config'
 import type {} from '@genoacms/adapter-gcp/storage'
 import type {} from '@genoacms/adapter-gcp/database'
+import type {} from '@genoacms/adapter-gcp/logging'
 import type {} from '@genoacms/adapter-secrets-env'
 import type {} from '@genoacms/authentication-adapter-array'
 import type {} from '@genoacms/adapter-node'
@@ -19,6 +20,8 @@ const BUILDER_PERMISSIONS: Permission[] = [
   'components:read', 'components:register', 'components:modify', 'components:code',
   'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'
 ]
+const loggingProjectId = process.env.GENOACMS_E2E_LOGGING_PROJECT ?? projectId
+const logName = process.env.GENOACMS_E2E_LOG_NAME ?? 'genoacms-e2e'
 const secretsPath = process.env.GENOACMS_E2E_SECRETS ?? '.genoacms/e2e-secrets.env'
 
 export default defineConfig({
@@ -44,6 +47,9 @@ export default defineConfig({
   database: {
     providers: { firestore: databaseProvider('@genoacms/adapter-gcp/database', { projectId, databaseId: '(default)' }) },
     databases: { firestore: { provider: 'firestore', collections } }
+  },
+  logging: {
+    providers: { cloudLogging: loggingProvider('@genoacms/adapter-gcp/logging', { projectId: loggingProjectId, logName }) }
   },
   languages,
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', { origin: process.env.GENOACMS_E2E_ORIGIN }) } },

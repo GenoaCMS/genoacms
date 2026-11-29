@@ -36,10 +36,13 @@ const matrixOperations = [
   'getUserSignedURL',
   'processUserDirectoryContents',
   'uploadUserObject',
+  'uploadUserObjects',
   'createUserDirectory',
   'moveUserObject',
+  'moveUserItems',
   'moveUserDirectory',
   'deleteUserObject',
+  'deleteUserItems',
   'deleteUserDirectory',
   'requireUserWrites',
   'requireUserDeletes',
@@ -51,6 +54,7 @@ const matrixOperations = [
   'createUserDocument',
   'updateUserDocument',
   'deleteUserDocument',
+  'deleteUserDocuments',
   // dynamic components
   'listUserComponents',
   'getUserComponent',
@@ -98,6 +102,7 @@ const matrixOperations = [
   'revertUserPageEntry',
   'generateUserReadablePageTree',
   'deleteUserPage',
+  'deleteUserPages',
   // configuration
   'listUserRolesAndAccounts',
   'listGrantableResources',
@@ -145,15 +150,15 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   StorageUploader: {
     grants: [bucketGrant('storage:bucket:write')],
     allowed: [
-      'getUserBucketReferences', 'uploadUserObject', 'createUserDirectory',
-      'moveUserObject', 'moveUserDirectory', 'requireUserWrites'
+      'getUserBucketReferences', 'uploadUserObject', 'uploadUserObjects', 'createUserDirectory',
+      'moveUserObject', 'moveUserItems', 'moveUserDirectory', 'requireUserWrites'
     ]
   },
   StorageContributor: {
     grants: [bucketGrant('storage:bucket:read'), bucketGrant('storage:bucket:write')],
     allowed: [
       'getUserBucketReferences', 'listUserDirectory', 'getUserSignedURL', 'processUserDirectoryContents',
-      'uploadUserObject', 'createUserDirectory', 'moveUserObject', 'moveUserDirectory', 'requireUserWrites'
+      'uploadUserObject', 'uploadUserObjects', 'createUserDirectory', 'moveUserObject', 'moveUserItems', 'moveUserDirectory', 'requireUserWrites'
     ]
   },
   StorageManager: {
@@ -164,8 +169,8 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     ],
     allowed: [
       'getUserBucketReferences', 'listUserDirectory', 'getUserSignedURL', 'processUserDirectoryContents',
-      'uploadUserObject', 'createUserDirectory', 'moveUserObject', 'moveUserDirectory',
-      'deleteUserObject', 'deleteUserDirectory', 'requireUserWrites', 'requireUserDeletes'
+      'uploadUserObject', 'uploadUserObjects', 'createUserDirectory', 'moveUserObject', 'moveUserItems', 'moveUserDirectory',
+      'deleteUserObject', 'deleteUserItems', 'deleteUserDirectory', 'requireUserWrites', 'requireUserDeletes'
     ]
   },
   DataReader: {
@@ -199,7 +204,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     allowed: [
       'getUserCollectionReferences', 'getUserCollectionReference',
       'getUserCollection', 'getUserDocument',
-      'createUserDocument', 'updateUserDocument', 'deleteUserDocument'
+      'createUserDocument', 'updateUserDocument', 'deleteUserDocument', 'deleteUserDocuments'
     ]
   },
   Copywriter: {
@@ -225,7 +230,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   /** Removes pages without being able to write one, which is what pages:delete exists to express. */
   PageRemover: {
     grants: [instanceGrant('pages:delete')],
-    allowed: ['deleteUserPage']
+    allowed: ['deleteUserPage', 'deleteUserPages']
   },
   Publisher: {
     grants: [

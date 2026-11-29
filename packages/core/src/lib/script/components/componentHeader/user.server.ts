@@ -1,5 +1,6 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { recordChange } from '#lib/script/activity/record.server.js'
 import type { ComponentHeader, ComponentHeaderCreation, ComponentHeaderReference } from './component/types'
 import { createComponentHeader } from './component.server'
 import {
@@ -89,11 +90,11 @@ const requirePrebuilt = async (reference: ComponentHeaderReference): Promise<Com
 const registerUserComponentHeader = async (
   ctx: AuthContext,
   creation: ComponentHeaderCreation
-): Promise<ComponentHeader> => {
+): Promise<ComponentHeader> => await recordChange(ctx, 'component.register', header => ({ component: header.uid, name: header.name }), { name: creation.name }, async () => {
   requirePermission(ctx, 'components:register')
   if (creation.type !== 'prebuilt') throw new NotAPrebuiltComponentError(creation.name)
   return await createComponentHeader(creation)
-}
+})
 
 /**
  * Every component in the registrar, of either kind.
@@ -149,10 +150,11 @@ const getUserComponentHeaderVersioned = async (
  * publication compiles against the new one. A body that referred to a parameter now gone stops
  * compiling — which is the author being told, at the moment they publish, what their edit cost.
  */
-const updateUserComponentHeader = async (ctx: AuthContext, header: ComponentHeader, version: string) => {
-  requirePermission(ctx, 'components:modify')
-  return await saveComponentHeader(header, version)
-}
+const updateUserComponentHeader = async (ctx: AuthContext, header: ComponentHeader, version: string) =>
+  await recordChange(ctx, 'component.header.save', { component: header.uid }, { component: header.uid }, async () => {
+    requirePermission(ctx, 'components:modify')
+    return await saveComponentHeader(header, version)
+  })
 
 /**
  * How far a component can be undone and redone.
@@ -174,15 +176,17 @@ const getUserComponentHeaderDepth = async (
  * Gated on `modify`, because both change what the component is. Undo is not a lesser action than an
  * edit — it *is* an edit, expressed as the reverse of one.
  */
-const undoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHeaderReference, version: string) => {
-  requirePermission(ctx, 'components:modify')
-  return await undoComponentHeader(reference, version)
-}
+const undoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHeaderReference, version: string) =>
+  await recordChange(ctx, 'component.undo', { component: reference, part: 'header' }, { component: reference, part: 'header' }, async () => {
+    requirePermission(ctx, 'components:modify')
+    return await undoComponentHeader(reference, version)
+  })
 
-const redoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHeaderReference, version: string) => {
-  requirePermission(ctx, 'components:modify')
-  return await redoComponentHeader(reference, version)
-}
+const redoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHeaderReference, version: string) =>
+  await recordChange(ctx, 'component.redo', { component: reference, part: 'header' }, { component: reference, part: 'header' }, async () => {
+    requirePermission(ctx, 'components:modify')
+    return await redoComponentHeader(reference, version)
+  })
 
 /**
  * Removes a component from the catalog.
@@ -224,7 +228,10 @@ const listUserPagesPinningComponent = async (
   return await listPagesPinning(reference)
 }
 
-const deleteUserComponentHeader = async (ctx: AuthContext, name: string) => {
+const deleteUserComponentHeader = async (ctx: AuthContext, name: string) =>
+  await recordChange(ctx, 'component.delete', { component: name }, { component: name }, async () => await deleteHeader(ctx, name))
+
+const deleteHeader = async (ctx: AuthContext, name: string): Promise<void> => {
   requirePermission(ctx, 'components:register')
   await requirePrebuilt(name)
   // Refused rather than warned about. The break was once accepted and using the CMS showed why that was

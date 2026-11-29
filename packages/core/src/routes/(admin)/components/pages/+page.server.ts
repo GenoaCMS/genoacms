@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types'
 import {
-  createUserPage, listUserPages, deleteUserPage
+  createUserPage, listUserPages, deleteUserPages
 } from '#lib/script/components/page/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { fail, redirect, type Actions } from '@sveltejs/kit'
@@ -46,14 +46,11 @@ export const actions = {
     const parsed = parseBulkDeletion(await request.formData())
     if (!parsed.ok) return fail(400, { reason: parsed.reason })
 
-    for (const [index, name] of parsed.ids.entries()) {
-      try {
-        await deleteUserPage(ctx, name)
-      } catch (error) {
-        return fail(409, {
-          reason: `selection/partial: removed ${index} of ${parsed.ids.length}; ${(error as Error).message}`
-        })
-      }
+    const { done, failed } = await deleteUserPages(ctx, parsed.ids)
+    if (failed.length > 0) {
+      return fail(409, {
+        reason: `selection/partial: removed ${done.length} of ${parsed.ids.length}; ${(failed[0].error as Error).message}`
+      })
     }
 
     return { success: true }
