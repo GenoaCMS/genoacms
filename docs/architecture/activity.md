@@ -3,12 +3,12 @@ type: architecture
 title: The activity record
 prefix: A
 codes: [ACT, LOG]
-verified: aeb70a03
+verified: 70476dcd
 ---
 
 # The activity record
 
-**Everything in this document is New** (LOG-4 in RFC-0051; ACT-1 to ACT-6 and LOG-1 to LOG-3 in RFC-0052; ACT-7 has no RFC yet).
+ACT-7 is **New** (no RFC yet). LOG-4 came with RFC-0051, and ACT-1 to ACT-6 and LOG-1 to LOG-3 with RFC-0052.
 
 ## Design
 
@@ -266,7 +266,7 @@ None.
 
 #### ACT-1 · What is recorded
 
-**New.** With a logging provider configured (LOG-4), each operation in this table writes an entry
+With a logging provider configured (LOG-4), each operation in this table writes an entry
 with its action and target, whether a person reaches it in the admin interface or an agent through
 `/mcp`. Names are as the operation receives them; a target member a table cell lists in brackets is
 an array.
@@ -307,13 +307,12 @@ rotation or issuance of a key, root rotation (`signing.md` REG-5), the creation 
 or policy (`authorization.md` MAN-2, POL-1), or a quarantine (MAN-3). Without a logging provider,
 no operation writes anything and every operation behaves as it would without this document.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### ACT-2 · Post-write recording in the service layer
 
-**New.** An operation of ACT-1 whose action is not `session.*`, `mcp.*` or `permission.denied` is a
+An operation of ACT-1 whose action is not `session.*`, `mcp.*` or `permission.denied` is a
 **change**. The service function demands its permissions, runs the operation, and then writes one
 entry and awaits it (LOG-3):
 
@@ -338,13 +337,10 @@ A `PermissionDeniedError` is recorded only as `permission.denied` (ACT-4), never
 For `key.revoke` of the current key (`signing.md` KEY-4), recording runs after rotation and
 revocation complete, so the entry is signed by the newly minted current key.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### ACT-3 · Sessions and MCP authentication
-
-**New.**
 
 | Event | Entry | Recorded |
 | :-- | :-- | :-- |
@@ -352,36 +348,33 @@ revocation complete, so the entry is signed by the newly minted current key.
 | a sign-in fails | none (ACT-7) | |
 | a person signs out | `session.sign-out`, outcome `succeeded`, target `{}` | awaited; fail-open; the session ends either way |
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/sessions.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### ACT-4 · Denials
 
-**New.** A `PermissionDeniedError` (`authorization.md` GRT-5) that ends a request or MCP tool call
+A `PermissionDeniedError` (`authorization.md` GRT-5) that ends a request or MCP tool call
 writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource` omitted
 for an instance-scoped permission. Denials are recorded once at the request or MCP boundary, so
 denials on reads and changes are both captured without double-recording. A gate that hides an
 element (ENF-4) is not a denial. The write is awaited and fail-open, and the request is answered as
 it would be without the record.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### ACT-5 · When the entry cannot be stored
 
-**New.** Every write is fail-open (AU3). When signing fails, `logging.write` rejects, or the write
+Every write is fail-open (AU3). When signing fails, `logging.write` rejects, or the write
 exceeds its timeout (LOG-3), core logs `[genoacms:activity] unrecorded: <action>: <reason>` and the
 operation returns its own result or failure unchanged. No log line holds an email or a token.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### ACT-6 · The actor
 
-**New.** An entry names who acted:
+An entry names who acted:
 
 ```ts
 type Actor =
@@ -396,9 +389,8 @@ starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of the 
 which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`
 - Level: unit
-- State: new (RFC-0052)
 
 #### ACT-7 · Failed sign-ins and refused MCP tokens
 
@@ -422,7 +414,7 @@ submitted string is at most 254 characters and matches `^[^\s@]+@[^\s@]+\.[^\s@]
 
 #### LOG-1 · An entry
 
-**New.** An entry is an envelope (`signing.md` ENV-1) of the type `genoacms.activityEntry.v1`,
+An entry is an envelope (`signing.md` ENV-1) of the type `genoacms.activityEntry.v1`,
 signed by the current subordinate key, whose payload has exactly these members, an optional one
 omitted when unset (ENV-2):
 
@@ -451,13 +443,12 @@ Core bounds `target` before signing (AD3):
    signature length reserved (4,412 bytes for ML-DSA-65, `signing.md` ENV-3), exceeds 65,536 bytes,
    the last element of the longest array member is removed; `<name>Total` is added when absent.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/signing/envelope.test.ts`
 - Level: unit
-- State: new (RFC-0052)
 
 #### LOG-2 · The record the logging adapter receives
 
-**New.** Each signed entry reaches the logging adapter as a `LogRecord`
+Each signed entry reaches the logging adapter as a `LogRecord`
 (`contracts/logging.md` LOGS-1):
 
 | Field | Value |
@@ -472,29 +463,26 @@ An offline verifier checks an exported record's `payload` (the `SignedEnvelope`)
 public key and key manifest (`signing.md` VFY-1) and reads all authoritative fields from the signed
 `ActivityEntry` inside it.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`
 - Level: unit
-- State: new (RFC-0052)
 
 #### LOG-3 · Writing and timeout
 
-**New.** Core signs each entry and calls `logging.write(record)` (`contracts/logging.md` LOGS-2)
+Core signs each entry and calls `logging.write(record)` (`contracts/logging.md` LOGS-2)
 directly, with no in-process queue or chain state, awaiting the result before the operation finishes.
 If signing or `logging.write` has not settled within 3,000 ms, core treats it as failed with
 `activity/timeout` and handles it by ACT-5.
 
-- Test: none yet
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0052)
 
 #### LOG-4 · The config
 
-**New.** `genoa.config` takes an optional stanza `logging?: { providers: Providers }`. When it is
+`genoa.config` takes an optional stanza `logging?: { providers: Providers }`. When it is
 absent, nothing is recorded (AU11). When it is present, `providers` has exactly one entry, whose
 adapter is of the kind `logging`, or the issue `config/logging-provider-count` at
 `logging.providers` reads `exactly one provider is allowed, found <n>`. The manifest carries the
 stanza (`configuration.md` LDR-17).
 
-- Test: none yet
+- Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
-- State: new (RFC-0051)

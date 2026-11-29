@@ -2,8 +2,8 @@
 type: rfc
 number: 53
 title: Signing keeps its key, and its copies of the manifest and the policy for 60 s
-status: draft
-commits: []
+status: auditing
+commits: [84d2e843, a6e5cbdf, d215483c]
 audit: []
 depends: [48, 49]
 architecture: [architecture/signing.md]

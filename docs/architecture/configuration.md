@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 prefix: K
 codes: [CFG, LDR]
-verified: d02c414d
+verified: ab0f3821
 ---
 
 # Configuration

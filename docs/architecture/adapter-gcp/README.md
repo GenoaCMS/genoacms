@@ -68,7 +68,7 @@ flowchart LR
 | [`deployment.md`](deployment.md) | DEP, ADP | Cloud Run functions, the deploy procedure, the SvelteKit adapter |
 | [`authentication-identity-platform.md`](authentication-identity-platform.md) | AUTH | Identity Platform |
 | [`authentication-firestore.md`](authentication-firestore.md) | FAUTH | the Firestore identity store |
-| [`logging.md`](logging.md) | CLG | Cloud Logging (**New**) |
+| [`logging.md`](logging.md) | CLG | Cloud Logging |
 
 ### Decisions
 
@@ -114,7 +114,7 @@ per provider (`contracts/adapter-model.md` CD16, `host.md` DD3).
 | `./deployment` (descriptor and procedure; no runtime) | Cloud Run functions (2nd gen) | [`deployment.md`](deployment.md) |
 | `./authentication/identity-platform`, `./authentication/identity-platform/runtime` | Identity Platform | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | **New** `./authentication/firestore`, `./authentication/firestore/runtime` | Firestore (native mode), its own database | [`authentication-firestore.md`](authentication-firestore.md) |
-| **New** `./logging`, `./logging/runtime` | Cloud Logging | [`logging.md`](logging.md) |
+| `./logging`, `./logging/runtime` | Cloud Logging | [`logging.md`](logging.md) |
 
 What every service shares is specified once, in COM-1 to COM-4 at the end of this README.
 
@@ -153,7 +153,7 @@ nowhere, and the broad default compute service account hid them.
 | Runtime | list and destroy secret versions | the project's Secret Manager | superseded versions are destroyed (GD4). Without it, overwrites warn and versions accumulate. |
 | Runtime | sign users in and look them up (GD2): an IAM grant, or an API key for signing in (GS1a, GS1f) | Identity Platform | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | Runtime | **New** (GD9): read and write documents | the identity database (GD10) | [`authentication-firestore.md`](authentication-firestore.md) |
-| Runtime | **New** (GD12): `logging.logEntries.create`, `roles/logging.logWriter` | the project | logging ([`logging.md`](logging.md)); nothing more, so the runtime cannot delete or reroute entries |
+| Runtime | GD12: `logging.logEntries.create`, `roles/logging.logWriter` | the project | logging ([`logging.md`](logging.md)); nothing more, so the runtime cannot delete or reroute entries |
 | Operator | create, get and update functions; generate upload URLs; wait on operations | the project and region | [`deployment.md`](deployment.md) |
 | Operator | act as the runtime service account (`iam.serviceAccounts.actAs`) | the runtime service account | a function can only be deployed to run as an account its deployer may use |
 
@@ -239,9 +239,9 @@ Every `G` ID, where it lives, and its state.
 | GD9 | Firestore identity store | new, after CD7 and CQ2 | [`authentication-firestore.md`](authentication-firestore.md) |
 | GD10 | Identities in their own Firestore database | new | [`authentication-firestore.md`](authentication-firestore.md) |
 | GD11 | Unique emails through a collection keyed by the email's hash | new | [`authentication-firestore.md`](authentication-firestore.md) |
-| GD12 | One log, one entry per record, `record.payload` as `jsonPayload` | new | [`logging.md`](logging.md) |
-| GD13 | The Cloud Logging adapter takes no `retentionDays` | new | [`logging.md`](logging.md) |
-| GD14 | Each write is one awaited `entries.write` | new | [`logging.md`](logging.md) |
+| GD12 | One log, one entry per record, `record.payload` as `jsonPayload` | current, RFC-0051 | [`logging.md`](logging.md) |
+| GD13 | The Cloud Logging adapter takes no `retentionDays` | current, RFC-0051 | [`logging.md`](logging.md) |
+| GD14 | Each write is one awaited `entries.write` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |

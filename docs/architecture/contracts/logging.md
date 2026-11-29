@@ -2,14 +2,12 @@
 type: architecture
 title: Logging contract
 codes: [LOGS]
-verified: aeb70a03
+verified: f4c991db
 ---
 
 # Logging contract
 
 Part of the [service contracts](README.md). Markers, IDs and test references as defined there.
-
-**Everything in this document is New** (RFC-0051).
 
 ## Design
 
@@ -86,7 +84,7 @@ None.
 
 #### LOGS-1 · The types that cross the contract
 
-**New.** `@genoacms/contracts/logging` exports:
+`@genoacms/contracts/logging` exports:
 
 ```ts
 type LogSeverity = 'debug' | 'info' | 'notice' | 'warning' | 'error'
@@ -113,44 +111,40 @@ an `AdapterDescriptor<'logging', O>` whose runtime creates a `LoggingAdapter`
 the caller's obligations; a record that breaks one is outside the contract, as is one over LOGS-2's
 bound.
 
-- Test: none yet
+- Test: `packages/contracts/src/logging/types.test-d.ts`
 - Level: unit
-- State: new (RFC-0051)
 
 ### Writing
 
 #### LOGS-2 · Writing a record
 
-**New.** `write` stores the record it receives, whose UTF-8 JSON encoding is at most 65,536 bytes
+`write` stores the record it receives, whose UTF-8 JSON encoding is at most 65,536 bytes
 (64 KiB). It resolves only once the provider has acknowledged the record durably; buffering a record
 past the call, or acknowledging before the provider has, is a breach of the contract. The record's
 `payload` is stored intact without modifying its fields or canonical values so a signed envelope in
 `payload` verifies offline against the root key and key manifest (`signing.md` VFY-1).
 
-- Test: none yet
+- Test: `packages/conformance/src/logging.js`, `packages/contracts/src/logging.test.js`
 - Level: unit, contract, conformance
-- State: new (RFC-0051)
 
 #### LOGS-3 · A failed write
 
-**New.** When the provider refuses or fails to store the record, `write` rejects with the
+When the provider refuses or fails to store the record, `write` rejects with the
 provider's error, its message unchanged (`storage.md` STOR-15 is the same rule for storage).
 
-- Test: none yet
+- Test: `packages/adapter-aws/src/logging/runtime.test.ts`, `packages/adapter-gcp/src/logging/runtime.test.ts`
 - Level: unit
-- State: new (RFC-0051)
 
 ### Options
 
 #### LOGS-4 · Retention
 
-**New.** A logging adapter whose provider can be without a retention, and can have one set, takes
+A logging adapter whose provider can be without a retention, and can have one set, takes
 the option `retentionDays?: number`; its descriptor's `validate` refuses a value the provider cannot
 hold, with the message its own document gives. Set, the adapter applies it where it stores records
 only when no retention is configured there, as its own document specifies, and never changes a
 retention that is; absent, the adapter changes no retention. An adapter whose provider always has a
 retention, or cannot have one set, has no such option.
 
-- Test: none yet
+- Test: `packages/adapter-aws/src/logging/descriptor.test.ts`, `packages/adapter-aws/src/logging/runtime.test.ts`, `packages/adapter-aws/test/contract/logging.test.ts`
 - Level: unit, contract
-- State: new (RFC-0051)

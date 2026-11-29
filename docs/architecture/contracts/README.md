@@ -51,7 +51,7 @@ flowchart LR
 | [`storage.md`](storage.md) | STOR | the ten storage methods, names and directories, conditional writes and versions, failures | conforming; every statement `unverified` |
 | [`conformance.md`](conformance.md) | CONF | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATA | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |
-| [`logging.md`](logging.md) | LOGS | writing durable structured log records, retention | **New** (RFC-0051) |
+| [`logging.md`](logging.md) | LOGS | writing durable structured log records, retention | current, RFC-0051 |
 | secrets, language, deployment | — | not specified yet: `packages/contracts/src/<service>/` and `packages/internal` (language) are the only description | none |
 
 ### Decisions
@@ -128,10 +128,10 @@ Every `C` ID, where it lives, and its state.
 | CD15 | The store assigns IDs | new | [`database.md`](database.md) |
 | CD16 | Adapters are a descriptor and a runtime | current | [`adapter-model.md`](adapter-model.md) |
 | CD17 | Adapter runtimes are loaded by bare specifier, not bundled | current | [`adapter-model.md`](adapter-model.md) |
-| CU19 | The logging contract is write-only (`write` only) | new | [`logging.md`](logging.md) |
-| CU20 | A logging adapter's retention option applies only where the provider has none | new | [`logging.md`](logging.md) |
-| CD18 | A log record carries `at`, `severity`, `category` and optional `labels` beside an opaque JSON `payload` | new | [`logging.md`](logging.md) |
-| CD19 | Records are written one at a time, bounded to 64 KiB | new | [`logging.md`](logging.md) |
+| CU19 | The logging contract is write-only (`write` only) | current, RFC-0051 | [`logging.md`](logging.md) |
+| CU20 | A logging adapter's retention option applies only where the provider has none | current, RFC-0051 | [`logging.md`](logging.md) |
+| CD18 | A log record carries `at`, `severity`, `category` and optional `labels` beside an opaque JSON `payload` | current, RFC-0051 | [`logging.md`](logging.md) |
+| CD19 | Records are written one at a time, bounded to 64 KiB | current, RFC-0051 | [`logging.md`](logging.md) |
 | CF51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF52 | `QueryParams` cannot be implemented as typed | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF53 | Who chooses an ID differs | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |

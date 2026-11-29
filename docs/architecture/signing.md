@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 15f94f50
+verified: 70476dcd
 ---
 
 # Signing in core
@@ -275,7 +275,7 @@ of those 60 s do not verify (VFY-1). A derived key stays in memory for the life 
 | YF7 | **Running core with its development config rotates and revokes the production instance's keys, and leaves the production instance a current key whose seed it does not have.** `packages/core/genoa.config/development.ts` and `test.ts` name the bucket `genoacms`, which `production.ts` serves, with `@genoacms/adapter-secrets-env` as the secrets store instead of Secret Manager. A key minted from the dev server is published to the production registry while its seed is written to the developer's `.genoacms/secrets.env`, so production cannot sign with it (`signing/current-key-unavailable`) until it rotates again, and the registry sequence's mark is kept twice, in the local file and in Secret Manager, each catching up on its own. The 55 keys of YF5 were made from 2026-08-16 to 2026-08-29, rotated and then revoked 2 to 3 seconds later, the pattern of the key screen's browser test. `test.ts` reaches no service under the unit tests (`docs/README.md`, *Test levels*). No statement is contradicted. Found 2026-11-25 tracing YF5. | open |
 | YF8 | *History.* **A failed read of the security policy runs the instance on the configured defaults and reports nothing.** `readStoredPolicy` treats every failure of `getInternalObjectStringVersioned` as an absent document and calls `createDefaultPolicy`, which writes with `ifAbsent`; when the document exists, the write's precondition fails, the error is swallowed, and `defaultPolicy()` is returned with no `degraded` reason and no warning. A storage outage, a permission error or a timeout therefore has the effect of YF4 without its notice. Found 2026-11-25 reading `policy.server.ts` for YU3. | fixed, RFC-0049 (`15f94f50`) |
 | YF9 | **A malformed policy mark leaves the policy damaged with no repair from the security screen.** Breaks POL-3: saving on `/configuration/security` is to end the damage. Cause: when `GENOACMS_SECURITY_POLICY_SEQUENCE` does not match REG-4's format, reading the policy is damaged with `policy-sequence/unreadable`, as POL-3 says, but `writePolicy` in `packages/core/src/lib/script/securityPolicy/policy.server.ts` reads the mark to compute the next sequence (POL-2) and refuses with the same error, so the screen reports it and writes nothing; only rewriting the secret by hand ends it. No statement says what a write does with a malformed mark. Found 2026-11-26 implementing RFC-0049. | open |
-| YF10 | **An instance whose current key is revoked by another instance fails every signed write until it restarts.** No statement is contradicted: none says how long a process keeps the manifest. Cause: `KeyResolver` in `packages/core/src/lib/script/signing/keyResolver.ts` keeps the manifest until this process rotates or revokes, or meets a `keyId` it does not know; `getCurrentSigningKey` in `keyResolution.server.ts` takes `current` from that copy, and revoking deletes the key's seed (REG-3), so `loadSubordinateKey` finds none and signing fails with `signing/current-key-unavailable`. Publishing, saving a page tree and every other signed write fail on that instance until it reads the manifest again. Found 2026-11-28 designing REG-7. | open: REG-7, RFC-0053 |
+| YF10 | *History.* **An instance whose current key is revoked by another instance fails every signed write until it restarts.** No statement is contradicted: none says how long a process keeps the manifest. Cause: `KeyResolver` in `packages/core/src/lib/script/signing/keyResolver.ts` keeps the manifest until this process rotates or revokes, or meets a `keyId` it does not know; `getCurrentSigningKey` in `keyResolution.server.ts` takes `current` from that copy, and revoking deletes the key's seed (REG-3), so `loadSubordinateKey` finds none and signing fails with `signing/current-key-unavailable`. Publishing, saving a page tree and every other signed write fail on that instance until it reads the manifest again. Found 2026-11-28 designing REG-7. | fixed, RFC-0053 (`d215483c`) |
 
 ### History
 
@@ -502,7 +502,7 @@ so the instance signs and verifies nothing until the manifest is migrated outsid
 
 #### REG-7 · Signing with the current key
 
-**New.** A process signs with the key its copy of the manifest names `current`. Before signing, it
+A process signs with the key its copy of the manifest names `current`. Before signing, it
 reads the manifest again, and the policy, when its copy of either is older than 60,000 ms or when
 the process itself has since rotated or revoked a key (REG-3) or written the policy (POL-2); it
 reads neither otherwise. A read that began before such a change of this process's own does not
@@ -520,9 +520,8 @@ A process derives a subordinate key from its seed (`GENOACMS_SUBORDINATE_KEY_SEE
 derived or has revoked. A missing seed for the current key fails the signing with
 `signing/current-key-unavailable: the registry names <keyId> as current but its seed is not in the secret store`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/signing/keyResolution.server.test.ts`
 - Level: unit
-- State: new (RFC-0053)
 
 ### Verification by a consumer
 

@@ -2,7 +2,7 @@
 type: architecture
 title: Conformance suites
 codes: [CONF]
-verified: 159aaffc
+verified: ab0f3821
 ---
 
 # Conformance suites

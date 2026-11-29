@@ -2,8 +2,8 @@
 type: rfc
 number: 51
 title: The logging contract, its config, and the Cloud Logging and CloudWatch Logs adapters
-status: draft
-commits: []
+status: auditing
+commits: [cc57858d, ab0f3821, f4c991db]
 audit: []
 depends: []
 architecture: [architecture/contracts/logging.md, architecture/activity.md, architecture/adapter-gcp/logging.md, architecture/adapter-aws/logging.md, architecture/host.md, architecture/configuration.md, architecture/contracts/adapter-model.md, architecture/contracts/conformance.md]
@@ -358,7 +358,7 @@ The rest of CONF-1 is unchanged.
     missing `logGroup` each give their reason.
   - `CWL-1: logGroup is checked`: given `'a b'` and 513 `a`s, then the `logGroup must be …` reason;
     given `'/genoacms/logging#1'`, then none.
-  - `CWL-1: retentionDays is one of the periods CloudWatch accepts`: given each of the 22 periods,
+  - `CWL-1, LOGS-4: retentionDays is one of the periods CloudWatch accepts`: given each of the 22 periods,
     then no reason; given 0, 2, 36500, 30.5 and `'30'`, then each gives the `retentionDays must be one
     of …` reason.
 - `packages/adapter-aws/src/logging/runtime.test.ts` (unit, the client's `send` mocked):
@@ -372,7 +372,7 @@ The rest of CONF-1 is unchanged.
   - `CWL-3: a failed stream creation is retried with a new name`: given `CreateLogStream` failing
     once, when two records are written, then the first write rejects with that error and the second
     creates a stream with another name and writes to it.
-  - `CWL-4: retention is set only on a group without one`: given `retentionDays: 30` and a group
+  - `CWL-4, LOGS-4: retention is set only on a group without one`: given `retentionDays: 30` and a group
     without `retentionInDays`, when two records are written, then `DescribeLogGroups` ran once and
     `PutRetentionPolicy` once, with 30; given a group with `retentionInDays: 7`, then no
     `PutRetentionPolicy`; given no `retentionDays`, then neither call.
@@ -392,7 +392,7 @@ The rest of CONF-1 is unchanged.
   - `CWL-2, CWL-3, CWL-5: a record is written to CloudWatch Logs and reads back`: given the runtime,
     when a record is written, then within 60 s `FilterLogEvents` on the group finds one event whose
     message parses to the record, in a stream whose name matches CWL-3.
-  - `CWL-4: retention is set on a group without one, and kept on a group with one`: given the run's
+  - `CWL-4, LOGS-4: retention is set on a group without one, and kept on a group with one`: given the run's
     group without retention and `retentionDays: 1`, when a record is written, then the group's
     `retentionInDays` is 1; given a second run group created with retention 3, then after a write it
     is still 3.

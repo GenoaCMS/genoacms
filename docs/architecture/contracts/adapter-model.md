@@ -2,7 +2,7 @@
 type: architecture
 title: The adapter model
 codes: [MOD]
-verified: f18f6205
+verified: ab0f3821
 ---
 
 # The adapter model

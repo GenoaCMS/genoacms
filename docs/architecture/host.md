@@ -3,7 +3,7 @@ type: architecture
 title: The host
 prefix: D
 codes: [HST]
-verified: f18f6205
+verified: ab0f3821
 ---
 
 # The host
@@ -159,13 +159,12 @@ installed or has a project to read.
 
 #### HST-9 · The logging provider
 
-**New.** `logging()` resolves to `undefined` when the config has no `logging` stanza
+`logging()` resolves to `undefined` when the config has no `logging` stanza
 (`activity.md` LOG-4). Otherwise it constructs the one provider of `logging.providers` once per
 host, as HST-2 and HST-3 construct a provider, with empty `resources`, and resolves to the
 `LoggingAdapter` its runtime creates (`contracts/logging.md` LOGS-1). When `logging.providers` has
 not exactly one provider, it fails with the `HostError` `logging/provider-count: exactly one logging
 provider is allowed, found <n>`.
 
-- Test: none yet
+- Test: `packages/config/src/host/host.test.ts`
 - Level: unit
-- State: new (RFC-0051)

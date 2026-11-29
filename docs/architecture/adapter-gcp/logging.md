@@ -2,14 +2,12 @@
 type: architecture
 title: "GCP logging: Cloud Logging"
 codes: [CLG]
-verified: e4f54de5
+verified: ab0f3821
 ---
 
 # GCP logging: Cloud Logging
 
 Part of the [GCP adapter architecture](README.md). Markers, IDs and test references as defined there.
-
-**Everything in this document is New** (RFC-0051).
 
 ## Design
 
@@ -70,16 +68,15 @@ None.
 
 #### CLG-1 · Descriptor
 
-**New.** Specifier `@genoacms/adapter-gcp/logging`, kind `logging`. Runtime specifier
+Specifier `@genoacms/adapter-gcp/logging`, kind `logging`. Runtime specifier
 `@genoacms/adapter-gcp/logging/runtime`. Options `projectId: string` (required),
 `credentials?: Secret<ServiceAccount>`, decoded as JSON, and `logName?: string`, `genoacms` when
 absent. Validation follows COM-2 and COM-3; a `logName` that is not 1 to 512 characters of letters,
 digits, `_`, `-`, `.` and `/` yields `logName must be 1 to 512 characters of letters, digits, '_',
 '-', '.' and '/'`. There is no `retentionDays` (GD13).
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/logging/descriptor.test.ts`, `packages/adapter-gcp/src/logging/runtime.test.ts`
 - Level: unit
-- State: new (RFC-0051)
 
 ### Runtime
 
@@ -87,15 +84,14 @@ One `Logging({ projectId, credentials? })` client of `@google-cloud/logging` per
 
 #### CLG-2 · ADC without credentials
 
-**New.** Without `credentials`, the client is constructed with `{ projectId }` only.
+Without `credentials`, the client is constructed with `{ projectId }` only.
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/logging/runtime.test.ts`
 - Level: unit
-- State: new (RFC-0051)
 
 #### CLG-3 · The log entry
 
-**New.** A `LogRecord` becomes one entry of the log `projects/<projectId>/logs/<logName>`, `logName`
+A `LogRecord` becomes one entry of the log `projects/<projectId>/logs/<logName>`, `logName`
 percent-encoded, with:
 
 | Field | Value |
@@ -109,16 +105,14 @@ percent-encoded, with:
 Read back, a `jsonPayload` holding a signed envelope verifies as core signed it (`signing.md`
 VFY-1).
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/logging/runtime.test.ts`, `packages/adapter-gcp/test/contract/logging.test.ts`
 - Level: unit, contract
-- State: new (RFC-0051)
 
 #### CLG-4 · Writing
 
-**New.** `write(record)` makes one `entries.write` call holding only the one entry of CLG-3,
+`write(record)` makes one `entries.write` call holding only the one entry of CLG-3,
 without `partialSuccess`, and resolves when the call resolves. When the call rejects,
 `write` rejects with its error, unchanged (`contracts/logging.md` LOGS-3).
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/logging/runtime.test.ts`, `packages/adapter-gcp/test/contract/logging.test.ts`
 - Level: unit, contract
-- State: new (RFC-0051)
