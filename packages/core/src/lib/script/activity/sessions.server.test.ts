@@ -94,7 +94,7 @@ describe('sessions', () => {
 
     logged.held = new Promise<void>(resolve => { release = resolve })
     settled = false
-    const signingOut = logout(cookies, { kind: 'person', subject: IDENTITY.subject, address: ADDRESS }).then(() => { settled = true })
+    const signingOut = logout(cookies, { kind: 'person', subject: IDENTITY.subject, email: IDENTITY.email, address: ADDRESS }).then(() => { settled = true })
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(settled).toBe(false)
     release()
