@@ -3,7 +3,9 @@ import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets, memorySecretsProviders } from '#lib/script/testing/memorySecrets.js'
 import {
   MANIFEST_PATH,
+  REGISTRY_SEQUENCE_SECRET,
   ROOT_SEED_SECRET,
+  keyFilePathOf,
   subordinateSeedSecret,
   testRootSeed,
   rootSigned
@@ -58,6 +60,24 @@ const failWritesOf = (path: string, message: string): void => {
     await write(reference, data, options)
   })
 }
+
+const failDeletesOf = (path: string, message: string): void => {
+  const remove = memoryProviders.deleteObject
+  vi.spyOn(memoryProviders, 'deleteObject').mockImplementation(async (reference) => {
+    if (reference.name === path) throw new Error(message)
+    await remove(reference)
+  })
+}
+
+const failSecretWritesOf = (key: string, message: string): void => {
+  const write = memorySecretsProviders.setSecret
+  vi.spyOn(memorySecretsProviders, 'setSecret').mockImplementation(async (name, value) => {
+    if (name === key) throw new Error(message)
+    return await write(name, value)
+  })
+}
+
+const storedSequence = (): number => (memory.json(MANIFEST_PATH) as { payload: { sequence: number } }).payload.sequence
 
 /** Answers the next read of `path` with what is stored now, once released. */
 const answerNextReadLate = (path: string): { begun: Promise<void>, release: () => void } => {
@@ -121,6 +141,7 @@ describe('signing state', () => {
   it('REG-7: signings within 60 s read the policy and the seed once', async () => {
     const bootstrapped = await bootstrapRegistry()
     const signing = await keyResolution()
+    const manifestReads = memory.reads(MANIFEST_PATH)
 
     const keys = []
     for (const at of [START, START + 30_000, JUST_BEFORE_STALE]) {
@@ -129,17 +150,22 @@ describe('signing state', () => {
     }
 
     expect(keys.map(key => key.keyId)).toEqual(Array(3).fill(bootstrapped.current))
+    expect(memory.reads(MANIFEST_PATH)).toBe(manifestReads + 1)
     expect(memory.reads(POLICY_PATH)).toBe(1)
     expect(seedReads(bootstrapped.current)).toBe(1)
   })
 
   it('REG-7: concurrent first signings read once', async () => {
+    await bootstrapRegistry()
+    vi.resetModules()
     const signing = await keyResolution()
+    const manifestReads = memory.reads(MANIFEST_PATH)
 
     const keys = await Promise.all(Array.from({ length: 5 }, async () => await signing.getCurrentSigningKey()))
 
     const keyId = keys[0].keyId
     expect(keys.map(key => key.keyId)).toEqual(Array(5).fill(keyId))
+    expect(memory.reads(MANIFEST_PATH)).toBe(manifestReads + 1)
     expect(memory.reads(POLICY_PATH)).toBe(1)
     expect(seedReads(keyId)).toBe(1)
   })
@@ -226,6 +252,7 @@ describe('signing state', () => {
     vi.resetModules()
     const signing = await keyResolution()
     const manifestRead = answerNextReadLate(MANIFEST_PATH)
+    const policyReads = memory.reads(POLICY_PATH)
 
     const firstSigning = signing.getCurrentSigningKey()
     await manifestRead.begun
@@ -237,6 +264,7 @@ describe('signing state', () => {
 
     expect(first.keyId).toBe(rotated.current)
     expect(second.keyId).toBe(rotated.current)
+    expect(memory.reads(POLICY_PATH)).toBe(policyReads + 1)
   })
 
   it('REG-7, POL-2: writing the policy is used at the next signing', async () => {
@@ -306,5 +334,130 @@ describe('signing state', () => {
 
     expect(restored.keyId).toBe(bootstrapped.current)
     expect(seedReads(bootstrapped.current)).toBe(2)
+  })
+
+  it('REG-7: revoking this process\'s current key is used at the next signing', async () => {
+    const signing = await keyResolution()
+    const first = await signing.getCurrentSigningKey()
+
+    const revoked = await signing.revokeSubordinateKey(first.keyId)
+    vi.setSystemTime(START + 1)
+    const next = await signing.getCurrentSigningKey()
+
+    expect(next.keyId).toBe(revoked.current)
+    expect(next.keyId).not.toBe(first.keyId)
+    expect((await signing.resolveVerificationKey(first.keyId)).ok).toBe(false)
+    expect(memory.reads(POLICY_PATH)).toBe(2)
+  })
+
+  it.fails('REG-7, YF12: a revocation that fails after writing the manifest is used at the next signing', async () => {
+    const signing = await keyResolution()
+    const first = await signing.getCurrentSigningKey()
+    failDeletesOf(keyFilePathOf(first.keyId), 'storage down')
+
+    await expect(signing.revokeSubordinateKey(first.keyId)).rejects.toThrow('storage down')
+    vi.setSystemTime(START + 1)
+    const next = await signing.getCurrentSigningKey()
+
+    expect(next.keyId).toBe(storedCurrentKeyId())
+    expect(next.keyId).not.toBe(first.keyId)
+    expect((await signing.resolveVerificationKey(first.keyId)).ok).toBe(false)
+  })
+
+  it.fails('REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing', async () => {
+    const signing = await keyResolution()
+    const first = await signing.getCurrentSigningKey()
+    failSecretWritesOf(REGISTRY_SEQUENCE_SECRET, 'secrets down')
+
+    await expect(signing.rotateSubordinateKey()).rejects.toThrow('secrets down')
+    vi.setSystemTime(START + 1)
+    const next = await signing.getCurrentSigningKey()
+
+    expect(storedCurrentKeyId()).not.toBe(first.keyId)
+    expect(next.keyId).toBe(storedCurrentKeyId())
+  })
+
+  it('REG-7: a key rotated when due is rotated once', async () => {
+    const bootstrapped = await bootstrapRegistry()
+    ageCurrentKey()
+    const sequence = storedSequence()
+    vi.resetModules()
+    const signing = await keyResolution()
+
+    const first = await signing.getCurrentSigningKey()
+    vi.setSystemTime(START + 1)
+    const second = await signing.getCurrentSigningKey()
+
+    expect(first.keyId).not.toBe(bootstrapped.current)
+    expect(second.keyId).toBe(first.keyId)
+    expect(storedSequence()).toBe(sequence + 1)
+  })
+
+  it('REG-7, POL-2: a policy written while a refresh is in flight is used by that signing', async () => {
+    const bootstrapped = await bootstrapRegistry()
+    setCurrentKeyCreatedAt(START - 2 * DAY_MS)
+    vi.resetModules()
+    const signing = await keyResolution()
+    const { updateUserSecurityPolicy } = await securityPolicyService()
+    const policyRead = memory.holdNextRead(POLICY_PATH)
+
+    const pending = signing.getCurrentSigningKey()
+    await policyRead.begun
+    const written = await updateUserSecurityPolicy(
+      principal(['config:security:manage']),
+      { ...testPolicy, subordinateKeyRotationDays: 1 },
+      memory.versionOf(POLICY_PATH)
+    )
+    policyRead.release()
+    const key = await pending
+
+    expect(written.ok).toBe(true)
+    expect(key.keyId).not.toBe(bootstrapped.current)
+  })
+
+  it('REG-7: concurrent signings after this process\'s own write read once', async () => {
+    await bootstrapRegistry()
+    vi.resetModules()
+    const signing = await keyResolution()
+    const policyReads = memory.reads(POLICY_PATH)
+    const firstRead = memory.holdNextRead(POLICY_PATH)
+
+    const a = signing.getCurrentSigningKey()
+    await firstRead.begun
+    await signing.rotateSubordinateKey()
+    const secondRead = memory.holdNextRead(POLICY_PATH)
+    const b = signing.getCurrentSigningKey()
+    await secondRead.begun
+    firstRead.release()
+    const c = signing.getCurrentSigningKey()
+    secondRead.release()
+    const keys = await Promise.all([a, b, c])
+
+    expect(keys[2].keyId).toBe(keys[1].keyId)
+    expect(memory.reads(POLICY_PATH)).toBe(policyReads + 2)
+  })
+
+  it('REG-7: a manifest that cannot be used fails the signing, and is read again at the next', async () => {
+    const bootstrapped = await bootstrapRegistry()
+    const manifest = memory.text(MANIFEST_PATH) as string
+    vi.resetModules()
+    const signing = await keyResolution()
+    memory.set(MANIFEST_PATH, 'not json')
+
+    await expect(signing.getCurrentSigningKey()).rejects.toThrow('registry/unusable: registry-not-json')
+    memory.set(MANIFEST_PATH, manifest)
+    vi.setSystemTime(START + 1)
+    const key = await signing.getCurrentSigningKey()
+
+    expect(key.keyId).toBe(bootstrapped.current)
+  })
+
+  it('REG-3, REG-7: the manifest this process reads right after its own rotation names the new key', async () => {
+    const signing = await keyResolution()
+    await signing.getCurrentSigningKey()
+
+    const rotated = await signing.rotateSubordinateKey()
+
+    expect((await signing.getRegistry()).current).toBe(rotated.current)
   })
 })

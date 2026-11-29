@@ -329,4 +329,24 @@ describe('the key files', () => {
     expect(await afterRevocation).toEqual(unresolvable(first.keyId))
     expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
   })
+
+  it('VFY-1: a read begun before an invalidation does not fill the cache after the read that replaced it', async () => {
+    let answerStale = (): void => {}
+    const stale = new Promise<KeyManifest>(resolve => { answerStale = () => { resolve(manifestOf(first, second)) } })
+    const load = vi.fn<ManifestLoader>()
+      .mockImplementationOnce(async () => await stale)
+      .mockImplementation(async () => revoking(manifestOf(first, second), first.keyId))
+    const resolver = resolverOf(load)
+
+    const beforeInvalidation = resolver.resolve(first.keyId)
+    resolver.invalidate()
+    const afterInvalidation = await resolver.resolve(first.keyId)
+    answerStale()
+    const late = await beforeInvalidation
+    const third = await resolver.resolve(first.keyId)
+
+    expect(late).toEqual(resolved(first))
+    expect(afterInvalidation).toEqual(unresolvable(first.keyId))
+    expect(third).toEqual(unresolvable(first.keyId))
+  })
 })
