@@ -311,4 +311,22 @@ describe('the key files', () => {
 
     expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
   })
+
+  it('VFY-1: a manifest read begun before a revocation by this instance does not answer after it', async () => {
+    let answerStale = (): void => {}
+    const stale = new Promise<KeyManifest>(resolve => { answerStale = () => { resolve(manifestOf(first, second)) } })
+    const load = vi.fn<ManifestLoader>()
+      .mockImplementationOnce(async () => await stale)
+      .mockImplementation(async () => revoking(manifestOf(first, second), first.keyId))
+    const resolver = resolverOf(load)
+
+    const beforeRevocation = resolver.resolve(first.keyId)
+    resolver.invalidate()
+    const afterRevocation = resolver.resolve(first.keyId)
+    answerStale()
+
+    expect(await beforeRevocation).toEqual(resolved(first))
+    expect(await afterRevocation).toEqual(unresolvable(first.keyId))
+    expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
+  })
 })

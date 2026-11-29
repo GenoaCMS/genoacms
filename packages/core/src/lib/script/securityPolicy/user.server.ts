@@ -3,6 +3,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 import { isPreconditionFailed } from '@genoacms/contracts/storage'
 import { parseSecurityPolicy, policyBounds, type SecurityPolicy } from './policy'
 import { defaultPolicy, readStoredPolicy, writePolicy, type StoredPolicy } from './policy.server'
+import { markSigningStateStale } from '#lib/script/signing/keyResolution.server.js'
 
 /**
  * Administering the security policy.
@@ -88,6 +89,8 @@ const updateUserSecurityPolicy = async (
     // POL-2
     const stored = await readStoredPolicy()
     await writePolicy(parsed.policy, { ...stored, version: expectedVersion })
+    // REG-7
+    markSigningStateStale()
   } catch (error) {
     // Someone else wrote between the read and this. Reporting it as a conflict is what lets the
     // screen reload rather than silently discarding whatever they changed.

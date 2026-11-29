@@ -18,7 +18,8 @@ const testKeyResolution = {
       : { ok: false, reason: `key-unresolvable: ${candidate} is unknown or revoked` },
   getRegistry: async () => { throw new Error('the test key resolution has no registry') },
   rotateSubordinateKey: async () => { throw new Error('the test key resolution does not rotate') },
-  revokeSubordinateKey: async () => { throw new Error('the test key resolution does not revoke') }
+  revokeSubordinateKey: async () => { throw new Error('the test key resolution does not revoke') },
+  markSigningStateStale: () => {}
 }
 
 /** The security policy every unit test of this directory reads. */

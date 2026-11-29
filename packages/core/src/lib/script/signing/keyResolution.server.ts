@@ -6,8 +6,8 @@ import {
   revokeSubordinateKey as revokeAndPublish
 } from './registry.server'
 import { loadSubordinateKey, toSigningKey } from './subordinateKey.server'
-import { currentKey, type KeyManifest } from './registry'
-import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
+import { currentKey, isRevoked, type KeyManifest } from './registry'
+import { governingPolicy, type GoverningPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { isRotationDue } from '#lib/script/securityPolicy/policy.js'
 import type { SigningKey } from './envelope'
 
@@ -32,6 +32,33 @@ async function resolveVerificationKey (keyId: string): Promise<KeyResolution> {
   return await resolver.resolve(keyId)
 }
 
+/** REG-7: how long signing keeps its copies of the manifest and the policy. */
+const SIGNING_STATE_MAX_AGE_MS = 60_000
+
+type PolicyCopy = GoverningPolicy | 'unreadable'
+
+interface SigningState {
+  readAt: number | undefined
+  governing: PolicyCopy | undefined
+  generation: number
+  refreshing: { generation: number, done: Promise<void> } | undefined
+  readonly derived: Map<string, Promise<SigningKey>>
+}
+
+const state: SigningState = {
+  readAt: undefined,
+  governing: undefined,
+  generation: 0,
+  refreshing: undefined,
+  derived: new Map()
+}
+
+/** REG-7: the next signing reads the manifest and the policy again. */
+function markSigningStateStale (): void {
+  state.generation++
+  state.readAt = undefined
+}
+
 /**
  * The key to sign new artifacts with.
  *
@@ -41,50 +68,63 @@ async function resolveVerificationKey (keyId: string): Promise<KeyResolution> {
  * right to distrust.
  */
 async function getCurrentSigningKey (): Promise<SigningKey> {
-  return await signingKeyOf(await currentRegistryAfterDueRotation())
+  while (isStale()) await refresh()
+  return await derivedKey(currentKey(await registryAfterDueRotation()).keyId)
 }
 
-async function signingKeyOf (registry: KeyManifest): Promise<SigningKey> {
-  const entry = currentKey(registry)
-  const key = await loadSubordinateKey(entry.keyId)
-  if (key === undefined) {
-    throw new Error(
-      `signing/current-key-unavailable: the registry names ${entry.keyId} as current but its seed ` +
-      'is not in the secret store'
-    )
+const isStale = (): boolean =>
+  state.readAt === undefined || Date.now() - state.readAt >= SIGNING_STATE_MAX_AGE_MS
+
+async function refresh (): Promise<void> {
+  if (state.refreshing?.generation !== state.generation) {
+    const generation = state.generation
+    const done = readCopies(generation).finally(() => {
+      if (state.refreshing?.done === done) state.refreshing = undefined
+    })
+    state.refreshing = { generation, done }
   }
-  return toSigningKey(key)
+  await state.refreshing.done
 }
 
-async function getRegistry (): Promise<KeyManifest> {
-  return await resolver.getRegistry()
+// REG-7
+async function readCopies (started: number): Promise<void> {
+  resolver.invalidate()
+  const registry = await registryUnlessSuperseded(started)
+  if (registry === undefined || state.generation !== started) return
+  const governing = await readGoverningPolicy()
+  if (state.generation !== started) return
+  forgetRevoked(registry)
+  state.governing = governing
+  state.readAt = Date.now()
 }
 
-/**
- * Rotates first when the current key has outlived the configured interval.
- *
- * GenoaCMS has no scheduler and does not run as a daemon, so the interval needs a trigger. Checking
- * as a key is about to be used is the one moment its age actually matters, and it costs a rotation
- * only on the signing operation that discovers the key is overdue.
- *
- * A failure to rotate is **not** allowed to stop signing. An instance that could not rotate but
- * could still sign is in a worse state if it refuses — a key slightly past its interval is a hygiene
- * matter, where refusing to sign stops the CMS working.
- */
-async function currentRegistryAfterDueRotation (): Promise<KeyManifest> {
+// REG-7
+async function registryUnlessSuperseded (started: number): Promise<KeyManifest | undefined> {
+  try {
+    return await resolver.getRegistry()
+  } catch (error) {
+    if (state.generation === started) throw error
+    return undefined
+  }
+}
+
+async function readGoverningPolicy (): Promise<PolicyCopy> {
+  try {
+    return await governingPolicy()
+  } catch {
+    return 'unreadable'
+  }
+}
+
+function forgetRevoked (registry: KeyManifest): void {
+  for (const entry of registry.keys.filter(isRevoked)) state.derived.delete(entry.keyId)
+}
+
+// REG-7, POL-3
+async function registryAfterDueRotation (): Promise<KeyManifest> {
   const registry = await resolver.getRegistry()
   const entry = currentKey(registry)
-
-  let governing
-  try {
-    governing = await governingPolicy()
-  } catch {
-    return registry
-  }
-  // POL-3
-  if (!governing.ok) return registry
-  if (!isRotationDue(governing.policy, entry.createdAt, Date.now())) return registry
-
+  if (!isDueByStoredPolicy(entry.createdAt)) return registry
   try {
     return await rotateSubordinateKey()
   } catch (error) {
@@ -96,10 +136,42 @@ async function currentRegistryAfterDueRotation (): Promise<KeyManifest> {
   }
 }
 
+function isDueByStoredPolicy (createdAt: number): boolean {
+  const governing = state.governing
+  if (governing === undefined || governing === 'unreadable' || !governing.ok) return false
+  return isRotationDue(governing.policy, createdAt, Date.now())
+}
+
+// REG-7
+async function derivedKey (keyId: string): Promise<SigningKey> {
+  const known = state.derived.get(keyId)
+  if (known !== undefined) return await known
+  const deriving = signingKeyOf(keyId)
+  state.derived.set(keyId, deriving)
+  deriving.catch(() => { if (state.derived.get(keyId) === deriving) state.derived.delete(keyId) })
+  return await deriving
+}
+
+async function signingKeyOf (keyId: string): Promise<SigningKey> {
+  const key = await loadSubordinateKey(keyId)
+  if (key === undefined) {
+    throw new Error(
+      `signing/current-key-unavailable: the registry names ${keyId} as current but its seed ` +
+      'is not in the secret store'
+    )
+  }
+  return toSigningKey(key)
+}
+
+async function getRegistry (): Promise<KeyManifest> {
+  return await resolver.getRegistry()
+}
+
 /** Rotates, then drops the cache so this instance sees its own new key without waiting. */
 async function rotateSubordinateKey (): Promise<KeyManifest> {
   const rotated = await rotateAndPublish()
   resolver.invalidate()
+  markSigningStateStale()
   return rotated
 }
 
@@ -114,10 +186,14 @@ async function rotateSubordinateKey (): Promise<KeyManifest> {
 async function revokeSubordinateKey (keyId: string): Promise<KeyManifest> {
   const revoked = await revokeAndPublish(keyId)
   resolver.invalidate()
+  state.derived.delete(keyId)
+  markSigningStateStale()
   return revoked
 }
 
 export {
+  SIGNING_STATE_MAX_AGE_MS,
+  markSigningStateStale,
   resolveVerificationKey,
   getCurrentSigningKey,
   getRegistry,

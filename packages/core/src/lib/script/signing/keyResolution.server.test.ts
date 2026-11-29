@@ -59,6 +59,25 @@ const failWritesOf = (path: string, message: string): void => {
   })
 }
 
+/** Answers the next read of `path` with what is stored now, once released. */
+const answerNextReadLate = (path: string): { begun: Promise<void>, release: () => void } => {
+  const read = memoryProviders.getObject
+  let begin = (): void => {}
+  let release = (): void => {}
+  const begun = new Promise<void>(resolve => { begin = resolve })
+  const released = new Promise<void>(resolve => { release = resolve })
+  let answered = false
+  vi.spyOn(memoryProviders, 'getObject').mockImplementation(async (reference) => {
+    if (reference.name !== path || answered) return await read(reference)
+    answered = true
+    const answer = await read(reference)
+    begin()
+    await released
+    return answer
+  })
+  return { begun, release }
+}
+
 let warn: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
@@ -99,7 +118,7 @@ describe('signing state', () => {
     storeTestPolicy()
   })
 
-  it.fails('REG-7: signings within 60 s read the policy and the seed once', async () => {
+  it('REG-7: signings within 60 s read the policy and the seed once', async () => {
     const bootstrapped = await bootstrapRegistry()
     const signing = await keyResolution()
 
@@ -114,7 +133,7 @@ describe('signing state', () => {
     expect(seedReads(bootstrapped.current)).toBe(1)
   })
 
-  it.fails('REG-7: concurrent first signings read once', async () => {
+  it('REG-7: concurrent first signings read once', async () => {
     const signing = await keyResolution()
 
     const keys = await Promise.all(Array.from({ length: 5 }, async () => await signing.getCurrentSigningKey()))
@@ -125,7 +144,7 @@ describe('signing state', () => {
     expect(seedReads(keyId)).toBe(1)
   })
 
-  it.fails('REG-7: after 60 s the manifest and the policy are read again', async () => {
+  it('REG-7: after 60 s the manifest and the policy are read again', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     const manifestReads = memory.reads(MANIFEST_PATH)
@@ -139,7 +158,7 @@ describe('signing state', () => {
     expect(seedReads(first.keyId)).toBe(1)
   })
 
-  it.fails('REG-7: a change to the stored manifest is seen after 60 s', async () => {
+  it('REG-7: a change to the stored manifest is seen after 60 s', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     ageCurrentKey()
@@ -156,7 +175,7 @@ describe('signing state', () => {
     expect(memory.text(MANIFEST_PATH)).not.toBe(aged)
   })
 
-  it.fails('REG-7, YF10: a key revoked by another instance is replaced within 60 s', async () => {
+  it('REG-7, YF10: a key revoked by another instance is replaced within 60 s', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     vi.resetModules()
@@ -200,6 +219,24 @@ describe('signing state', () => {
 
     expect(second.keyId).toBe(rotated.current)
     expect(memory.reads(POLICY_PATH)).toBe(2)
+  })
+
+  it('REG-7: a manifest read begun before this process\'s own write does not hide it', async () => {
+    await bootstrapRegistry()
+    vi.resetModules()
+    const signing = await keyResolution()
+    const manifestRead = answerNextReadLate(MANIFEST_PATH)
+
+    const firstSigning = signing.getCurrentSigningKey()
+    await manifestRead.begun
+    const rotated = await signing.rotateSubordinateKey()
+    const secondSigning = signing.getCurrentSigningKey()
+    manifestRead.release()
+    const first = await firstSigning
+    const second = await secondSigning
+
+    expect(first.keyId).toBe(rotated.current)
+    expect(second.keyId).toBe(rotated.current)
   })
 
   it('REG-7, POL-2: writing the policy is used at the next signing', async () => {

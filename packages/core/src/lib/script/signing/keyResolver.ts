@@ -62,6 +62,8 @@ class KeyResolver {
   readonly #refreshWindowMs: number
 
   #cached: KeyManifest | undefined
+  /** Counts invalidations, so a read begun before one does not fill the cache after it. */
+  #invalidations = 0
   /** Shared so concurrent misses cause one read, not one each. */
   #inFlight: Promise<KeyManifest> | undefined
   /** VFY-1 */
@@ -83,15 +85,17 @@ class KeyResolver {
 
   async #loadOnce (): Promise<KeyManifest> {
     if (this.#inFlight !== undefined) return await this.#inFlight
-    this.#inFlight = this.#load()
+    const invalidations = this.#invalidations
+    const loading: Promise<KeyManifest> = this.#load()
       .then((registry) => {
-        this.#cached = registry
+        if (this.#invalidations === invalidations) this.#cached = registry
         return registry
       })
       .finally(() => {
-        this.#inFlight = undefined
+        if (this.#inFlight === loading) this.#inFlight = undefined
       })
-    return await this.#inFlight
+    this.#inFlight = loading
+    return await loading
   }
 
   /** The registry as currently held, loading it if this is the first call. */
@@ -168,7 +172,9 @@ class KeyResolver {
 
   /** Drops the cache, so the next read reloads. Called after this instance writes the registry. */
   invalidate (): void {
+    this.#invalidations++
     this.#cached = undefined
+    this.#inFlight = undefined
     this.#misses.clear()
     this.#refreshes = []
   }
