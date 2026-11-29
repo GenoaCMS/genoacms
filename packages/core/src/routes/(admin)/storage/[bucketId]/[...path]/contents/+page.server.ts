@@ -132,9 +132,9 @@ export const actions = {
     const moves = contents
       .filter(reference => reference.bucket === params.bucketId && parentOf(reference.name) !== directory)
       .map(reference => ({ reference, destination: `${directory}${lastLevelOf(reference.name)}` }))
-    const allowed = moves.filter(({ reference }) => !isBelowItself(reference, directory))
     return await refusingWith403(ctx, async () => {
-      requireUserWrites(ctx, allowed.flatMap(({ reference, destination }) => [reference, { bucket: reference.bucket, name: destination }]))
+      // BRW-9, ACT-4
+      requireUserWrites(ctx, moves.flatMap(({ reference, destination }) => [reference, { bucket: reference.bucket, name: destination }]))
       return reported(await moveUserItems(ctx, directory, moves, ({ reference }) =>
         isBelowItself(reference, directory) ? new Error(`storage/below-itself: ${reference.name}`) : undefined), referenceName)
     })

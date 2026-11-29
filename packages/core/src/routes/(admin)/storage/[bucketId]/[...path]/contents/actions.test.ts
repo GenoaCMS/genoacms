@@ -137,7 +137,7 @@ describe('the storage browser actions', () => {
     expect(everyServiceCall()).toEqual([])
   })
 
-  it.fails('ACT-4, BRW-9: moving only items below themselves without write permission is denied', async () => {
+  it('ACT-4, BRW-9: moving only items below themselves without write permission is denied', async () => {
     const denied = await submit('move', { contents: contents('photos/d/') }, { path: '|->photos/|->d/|->x/', auth: reader })
     expect(denied).toMatchObject({ status: 403, data: { reason: 'permission-denied' } })
     expect(everyServiceCall()).toEqual([])
