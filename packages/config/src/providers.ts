@@ -4,6 +4,7 @@ import type {
   DatabaseAdapters,
   AuthenticationAdapters,
   SecretsAdapters,
+  LoggingAdapters,
   LanguageAdapters,
   DeploymentTargets
 } from '@genoacms/contracts'
@@ -31,6 +32,10 @@ function secretsProvider<S extends string> (adapter: S, options: OptionsOf<Secre
   return entry(adapter, options)
 }
 
+function loggingProvider<S extends string> (adapter: S, options: OptionsOf<LoggingAdapters, S>): ProviderEntry<S, OptionsOf<LoggingAdapters, S>> {
+  return entry(adapter, options)
+}
+
 function languageProvider<S extends string> (adapter: S, options: OptionsOf<LanguageAdapters, S>): ProviderEntry<S, OptionsOf<LanguageAdapters, S>> {
   return entry(adapter, options)
 }
@@ -39,4 +44,4 @@ function deploymentTarget<S extends string> (adapter: S, options: OptionsOf<Depl
   return entry(adapter, options)
 }
 
-export { storageProvider, databaseProvider, authenticationProvider, secretsProvider, languageProvider, deploymentTarget }
+export { storageProvider, databaseProvider, authenticationProvider, secretsProvider, loggingProvider, languageProvider, deploymentTarget }

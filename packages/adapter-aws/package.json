@@ -20,6 +20,7 @@
     "test:contract": "vitest run test"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.1144.0",
     "@aws-sdk/client-dynamodb": "^3.1144.0",
     "@aws-sdk/client-lambda": "^3.1144.0",
     "@aws-sdk/client-s3": "^3.1144.0",
@@ -68,6 +69,14 @@
     "./secrets/runtime": {
       "types": "./dist/secrets/runtime.d.ts",
       "import": "./dist/secrets/runtime.js"
+    },
+    "./logging": {
+      "types": "./dist/logging/descriptor.d.ts",
+      "import": "./dist/logging/descriptor.js"
+    },
+    "./logging/runtime": {
+      "types": "./dist/logging/runtime.d.ts",
+      "import": "./dist/logging/runtime.js"
     },
     "./deployment": {
       "types": "./dist/deployment/descriptor.d.ts",

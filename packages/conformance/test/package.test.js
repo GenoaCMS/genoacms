@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as conformance from '@genoacms/conformance'
 
-const SUITES = ['storage conformance', 'database conformance', 'authentication conformance']
+const SUITES = ['storage conformance', 'database conformance', 'authentication conformance', 'logging conformance']
 
 function registeredTests () {
   const directory = mkdtempSync(join(tmpdir(), 'genoacms-registration-'))
@@ -24,7 +24,7 @@ const suitesUnder = (tests, ancestors) => SUITES.filter(suite =>
 
 describe('the package', () => {
   it('CONF-1: exports one function per suite', () => {
-    expect(Object.keys(conformance).sort()).toEqual(['runAuthenticationConformance', 'runDatabaseConformance', 'runStorageConformance'])
+    expect(Object.keys(conformance).sort()).toEqual(['runAuthenticationConformance', 'runDatabaseConformance', 'runLoggingConformance', 'runStorageConformance'])
     for (const run of Object.values(conformance)) expect(run).toBeTypeOf('function')
   })
 

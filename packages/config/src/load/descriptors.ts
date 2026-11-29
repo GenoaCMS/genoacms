@@ -10,6 +10,7 @@ const SERVICES: ReadonlyArray<{ stanza: string, collection: string, kind: Adapte
   { stanza: 'database', collection: 'providers', kind: 'database' },
   { stanza: 'storage', collection: 'providers', kind: 'storage' },
   { stanza: 'secrets', collection: 'providers', kind: 'secrets' },
+  { stanza: 'logging', collection: 'providers', kind: 'logging' },
   { stanza: 'languages', collection: 'providers', kind: 'language' },
   { stanza: 'deployment', collection: 'targets', kind: 'deployment' }
 ]

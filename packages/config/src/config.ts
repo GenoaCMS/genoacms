@@ -129,6 +129,8 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
     /** Names this instance in a store several instances share: each key is stored as `<prefix>__<key>` (secrets.md REF-9). */
     prefix?: string
   }
+  /** Optional: without it nothing is recorded. Exactly one provider when present (activity.md LOG-4). */
+  logging?: { providers: Providers }
   /** Keyed by the language name a component records. */
   languages: { providers: LP }
   /** Optional: a config used only by the dev server needs no target. A build requires one. */

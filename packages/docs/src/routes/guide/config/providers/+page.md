@@ -16,6 +16,7 @@ Each service has a helper that builds a provider entry from an adapter's specifi
 | `databaseProvider(adapter, options)` | `database.providers` |
 | `authenticationProvider(adapter, options)` | `authentication.providers` |
 | `secretsProvider(adapter, options)` | `secrets.providers` |
+| `loggingProvider(adapter, options)` | `logging.providers` |
 | `languageProvider(adapter, options)` | `languages.providers` |
 | `deploymentTarget(adapter, options)` | `deployment.targets` |
 

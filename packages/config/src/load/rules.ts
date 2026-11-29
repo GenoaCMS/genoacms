@@ -160,6 +160,15 @@ function secretsProviderCount (ctx: RuleContext): ConfigIssue[] {
     `exactly one provider is allowed, found ${Object.keys(providers).length}`)]
 }
 
+// LOG-4
+function loggingProviderCount (ctx: RuleContext): ConfigIssue[] {
+  const logging = ctx.config.logging
+  if (logging === undefined) return []
+  const providers = isPlainObject(logging) && isPlainObject(logging.providers) ? Object.keys(logging.providers).length : 0
+  if (providers === 1) return []
+  return [issue('config/logging-provider-count', 'logging.providers', `exactly one provider is allowed, found ${providers}`)]
+}
+
 // LDR-10
 const SECRETS_PREFIX_MAX_LENGTH = 64
 
@@ -246,6 +255,7 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   bootstrapSecrets,
   invalidSecretKeys,
   secretsProviderCount,
+  loggingProviderCount,
   invalidSecretsPrefix,
   unknownProviders,
   unknownDefaultBucket,

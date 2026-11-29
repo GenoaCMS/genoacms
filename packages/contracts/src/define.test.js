@@ -4,6 +4,7 @@ import {
   defineDatabaseAdapter,
   defineAuthenticationAdapter,
   defineSecretsAdapter,
+  defineLoggingAdapter,
   defineLanguageAdapter,
   defineDeploymentTarget,
   defineRuntime,
@@ -15,6 +16,7 @@ const stamps = [
   [defineDatabaseAdapter, 'database'],
   [defineAuthenticationAdapter, 'authentication'],
   [defineSecretsAdapter, 'secrets'],
+  [defineLoggingAdapter, 'logging'],
   [defineLanguageAdapter, 'language'],
   [defineDeploymentTarget, 'deployment']
 ]

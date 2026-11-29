@@ -317,4 +317,17 @@ function memoryAuthentication (identities) {
   }
 }
 
-export { memoryStorage, memoryDatabase, memoryAuthentication }
+/**
+ * Keeps each record as JSON, as a provider stores it.
+ *
+ * @returns {{ adapter: import('@genoacms/contracts/logging').Adapter, readBack: (category: string) => Promise<object | undefined> }}
+ */
+function memoryLogging () {
+  const stored = []
+  return {
+    adapter: { write: async (record) => { stored.push(JSON.stringify(record)) } },
+    readBack: async (category) => stored.map(text => JSON.parse(text)).find(record => record.category === category)
+  }
+}
+
+export { memoryStorage, memoryDatabase, memoryAuthentication, memoryLogging }

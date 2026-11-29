@@ -3,10 +3,12 @@ import type { Adapter as StorageAdapter } from '@genoacms/contracts/storage'
 import type { Adapter as DatabaseAdapter, CollectionReference } from '@genoacms/contracts/database'
 import type { Adapter as AuthenticationAdapter } from '@genoacms/contracts/authentication'
 import type { Adapter as SecretsAdapter } from '@genoacms/contracts/secrets'
+import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { LanguageAdapter } from '@genoacms/internal/languageAdapter'
 import type { AuthorizationConfig, ProviderEntry, SecurityConfig } from '../config.js'
 import type { Manifest, RuntimeManifest } from '../manifest.js'
 import { HostError } from './errors.js'
+import { isPlainObject } from '../references.js'
 import { createSecretCache } from './secretCache.js'
 import { createConstructionCache } from './constructions.js'
 import { resolveOptions, type ResolveDeps } from './resolve.js'
@@ -33,6 +35,8 @@ interface Host {
   authentication: (provider: string) => Promise<AuthenticationAdapter>
   language: (language: string) => Promise<LanguageAdapter>
   secrets: () => Promise<SecretsAdapter>
+  /** HST-9: the one logging provider, or `undefined` without the `logging` stanza. */
+  logging: () => Promise<LoggingAdapter | undefined>
 
   storageForBucket: (bucket: string) => Promise<StorageAdapter>
   databaseForCollection: (collection: string) => Promise<DatabaseAdapter>
@@ -72,6 +76,12 @@ function languageNotConfigured (language: string, configured: string[]): HostErr
     ? `Configured languages: ${configured.join(', ')}.`
     : 'No language adapters are configured at all.'
   return new HostError('language/not-configured', `No language adapter is configured for '${language}'. ${available}`)
+}
+
+// HST-9
+function loggingProvidersOf (stanza: unknown): Record<string, ProviderEntry> {
+  if (!isPlainObject(stanza) || !isPlainObject(stanza.providers)) return {}
+  return stanza.providers as Record<string, ProviderEntry>
 }
 
 /**
@@ -134,6 +144,18 @@ function createHost (options: HostOptions): Host {
     })
   }
 
+  // HST-9
+  async function logging (): Promise<LoggingAdapter | undefined> {
+    if (config.logging === undefined) return undefined
+    const providers = loggingProvidersOf(config.logging)
+    return await constructions.getOrCreate('logging', async () => {
+      const names = Object.keys(providers)
+      if (names.length !== 1) throw new HostError('logging/provider-count', `exactly one logging provider is allowed, found ${names.length}`)
+      const [name] = names
+      return await instantiate<LoggingAdapter>(providers[name], `logging.providers.${name}`, name, [], deps)
+    })
+  }
+
   async function language (name: string): Promise<LanguageAdapter> {
     const configured = Object.keys(providersOf('languages'))
     if (!configured.includes(name)) throw languageNotConfigured(name, configured)
@@ -167,6 +189,7 @@ function createHost (options: HostOptions): Host {
     authentication: async provider => await construct<AuthenticationAdapter>('authentication', provider),
     language,
     secrets,
+    logging,
     storageForBucket,
     databaseForCollection,
     databaseNamed,

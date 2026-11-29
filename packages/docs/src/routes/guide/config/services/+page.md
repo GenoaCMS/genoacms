@@ -211,6 +211,77 @@ To provision the key yourself instead of letting it be generated — for a multi
 to keep the anchor under existing key management — write the seed to the secret store before first
 start. GenoaCMS generates one only when none is present.
 
+## Logging
+
+Where GenoaCMS writes durable records of what happened, starting with the activity record: who
+changed what, and when, signed so that an exported record can be verified offline.
+
+```ts
+logging?: {
+  providers: Record<string, LoggingProvider>   // exactly one
+}
+```
+
+```ts
+import { loggingProvider } from '@genoacms/config'
+
+logging: {
+  providers: {
+    cloud: loggingProvider('@genoacms/adapter-gcp/logging', { projectId: 'my-project' })
+  }
+}
+```
+
+:::caution[Exactly one provider]
+Only one logging provider may be configured; with two, the config does not load and reports
+`config/logging-provider-count`. Without the stanza, GenoaCMS records nothing.
+:::
+
+:::note[Not for console output]
+`logging` holds awaited, structured event records, each one written before the request that caused
+it completes. What GenoaCMS prints to stdout and stderr, warnings included, is not routed through it:
+your platform collects that as it does for any process.
+:::
+
+GenoaCMS never reads these records back, and never deletes them. How long they are kept is set on
+the provider's side.
+
+### Google Cloud Logging
+
+`@genoacms/adapter-gcp/logging` writes each record as one entry of one log in the project.
+
+| Option | Purpose |
+| :--- | :--- |
+| `projectId` | Required. The project that holds the log. |
+| `credentials` | A service account key, as `secret()`. Without it, Application Default Credentials. |
+| `logName` | The log's name, `genoacms` when absent: 1 to 512 letters, digits, `_`, `-`, `.` and `/`. |
+
+The record's `payload` becomes the entry's `jsonPayload`, its `category` the label
+`genoacms_category`, and each of its labels a label `genoacms_<key>`. Filter in the Logs Explorer
+with `labels.genoacms_category="activity"`, and route the log to a log bucket of your own for a
+retention or lock other than `_Default`'s. The runtime identity needs `roles/logging.logWriter`.
+
+### AWS CloudWatch Logs
+
+`@genoacms/adapter-aws/logging` writes each record as one log event, the record as JSON, in a log
+group you create. Each instance writes to a stream of its own, named `YYYY/MM/DD/<uuid>` by the day
+it started.
+
+| Option | Purpose |
+| :--- | :--- |
+| `region` | Required. |
+| `credentials` | `{ accessKeyId, secretAccessKey }`, as `secret()`. Without it, the SDK's default credential chain. |
+| `logGroup` | Required. The log group, which must exist: 1 to 512 letters, digits, `.`, `-`, `_`, `/` and `#`. |
+| `retentionDays` | Applied only to a log group without retention; one of the periods CloudWatch Logs accepts. |
+
+The runtime identity needs `logs:CreateLogStream` and `logs:PutLogEvents` on the group, and, when
+`retentionDays` is set, `logs:DescribeLogGroups` and `logs:PutRetentionPolicy`.
+
+:::warning[`retentionDays` can shorten a retention]
+A retention set on the group always wins: GenoaCMS sets one only on a group that has none. The
+permission it needs for that, though, would also let it shorten a retention set later. Leave
+`retentionDays` out and set the retention on the group yourself when that matters.
+:::
 
 ## Languages
 

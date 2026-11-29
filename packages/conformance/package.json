@@ -1,7 +1,7 @@
 {
   "name": "@genoacms/conformance",
   "version": "0.1.1",
-  "description": "Conformance suites every GenoaCMS storage, database and authentication adapter must pass",
+  "description": "Conformance suites every GenoaCMS storage, database, authentication and logging adapter must pass",
   "type": "module",
   "author": {
     "name": "Filip Holčík",

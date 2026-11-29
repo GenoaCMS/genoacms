@@ -2,7 +2,7 @@
  * Type-level tests, checked by `tsc` (`pnpm run check`). A line after `@ts-expect-error` must fail to
  * compile; if it ever compiles, `tsc` reports the directive as unused and the check fails.
  */
-import { defineConfig, storageProvider, secretsProvider, databaseProvider, authenticationProvider, languageProvider, deploymentTarget, secret, inline } from '@genoacms/config'
+import { defineConfig, storageProvider, secretsProvider, loggingProvider, databaseProvider, authenticationProvider, languageProvider, deploymentTarget, secret, inline } from '@genoacms/config'
 import type { Secret, BootstrapSecret } from '@genoacms/contracts'
 
 declare module '@genoacms/contracts' {
@@ -72,4 +72,21 @@ defineConfig({
   // @ts-expect-error
   secrets: { prefix: 1, providers: { store: secretsProvider('a/secrets', {}) } },
   storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
+})
+
+// Positive: a logging provider (activity.md LOG-4).
+defineConfig({
+  ...stanzas,
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' },
+  logging: { providers: { audit: loggingProvider('unregistered/logging', { projectId: 'p' }) } }
+})
+
+// Negative: providers that are not a record.
+defineConfig({
+  ...stanzas,
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' },
+  // @ts-expect-error
+  logging: { providers: 1 }
 })

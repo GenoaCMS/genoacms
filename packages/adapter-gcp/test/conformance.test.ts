@@ -1,8 +1,11 @@
 import { describe, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { runStorageConformance, runDatabaseConformance } from '@genoacms/conformance'
+import { runStorageConformance, runDatabaseConformance, runLoggingConformance } from '@genoacms/conformance'
 import storageRuntime from '../src/storage/runtime.js'
 import databaseRuntime from '../src/database/runtime.js'
+import loggingRuntime from '../src/logging/runtime.js'
+import { loggingLog } from './contract/gcp.js'
+import { cloudLoggingReadBack } from './contract/loggingReadBack.js'
 
 // GU2, GD6
 if (process.env.GENOACMS_TEST_GCP === '1') {
@@ -15,6 +18,8 @@ if (process.env.GENOACMS_TEST_GCP === '1') {
     collection: { name: 'genoacms-conformance', primaryKey: { key: 'id', schema: { type: 'string' } as any }, schema: { type: 'object' } as any },
     prefix: `conformance-${randomUUID()}`
   }) })
+  const logging = await loggingRuntime.create({ projectId, logName: loggingLog }, { name: 'conformance', resources: [] })
+  describe('Cloud Logging conformance', () => { runLoggingConformance(logging, { readBack: cloudLoggingReadBack(projectId, loggingLog) }) })
 } else {
   describe.skip('GCP conformance (set GENOACMS_TEST_GCP=1)', () => { it('runs against real GCP', () => {}) })
 }

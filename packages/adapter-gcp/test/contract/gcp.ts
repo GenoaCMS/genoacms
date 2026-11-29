@@ -11,3 +11,4 @@ export const functionName = `genoacms-contract-${runId}`
 export const secretKey = (name: string): string => `GENOACMS_CONTRACT_${runId}_${name}`
 
 export const GRPC_NOT_FOUND = 5
+export const loggingLog = `genoacms-contract-${runId}`

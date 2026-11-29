@@ -213,6 +213,47 @@ describe('loader rules', () => {
     expect(codesAt(await issuesOf(config))).toContain('config/secrets-provider-count secrets.providers')
   })
 
+  it('LOG-4: a config without the logging stanza loads', async () => {
+    const { root } = project({ config: configSource(baseConfig()) })
+    const manifest = await loadConfig({ root, mode: 'development' })
+    expect(Object.hasOwn(manifest.config, 'logging')).toBe(false)
+  })
+
+  it.each([
+    ['an empty stanza', {}, 0],
+    ['providers: null', { providers: null }, 0],
+    ['no provider', { providers: {} }, 0],
+    ['two providers', { providers: { a: { adapter: 'fake-logging', options: {} }, b: { adapter: 'fake-logging', options: {} } } }, 2]
+  ])('LOG-4: exactly one logging provider (%s)', async (_case, logging, found) => {
+    const config = { ...baseConfig(), logging }
+    const counts = (await issuesOf(config)).filter(issue => issue.code === 'config/logging-provider-count')
+    expect(counts).toEqual([expect.objectContaining({ path: 'logging.providers', message: `exactly one provider is allowed, found ${found}` })])
+  })
+
+  it('LOG-4, LDR-3: a logging provider must be a logging adapter', async () => {
+    const config = { ...baseConfig(), logging: { providers: { log: { adapter: 'fake-storage', options: { projectId: 'p' } } } } }
+    const issues = await issuesOf(config)
+    expect(issues).toContainEqual(expect.objectContaining({
+      code: 'config/kind-mismatch', path: 'logging.providers.log.adapter', message: 'fake-storage is a storage adapter, configured under logging'
+    }))
+  })
+
+  it('LDR-16: logging is a service kind', async () => {
+    const accepted = { ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logging', options: {} } } } }
+    expect(codesAt(await issuesOf(accepted))).toEqual([])
+    const refused = await issuesOf({ ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logger', options: {} } } } }, 'development', {
+      packages: { ...fakeAdapters(), 'fake-logger': adapterPackage("export default { kind: 'logger', runtime: 'fake-logger/runtime' }\n") }
+    })
+    expect(refused).toContainEqual(expect.objectContaining({ code: 'config/descriptor-invalid' }))
+    expect(refused.find(issue => issue.code === 'config/descriptor-invalid')?.message).toContain('kind "logger" is not a service kind')
+  })
+
+  it('LDR-17: the manifest records a logging adapter', async () => {
+    const { root } = project({ config: configSource({ ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logging', options: {} } } } }) })
+    const manifest = await loadConfig({ root, mode: 'development' })
+    expect(manifest.adapters['fake-logging']).toMatchObject({ kind: 'logging', runtime: 'fake-logging/runtime' })
+  })
+
   it('LDR-10: refuses references to providers and targets that do not exist', async () => {
     const config = baseConfig()
     config.storage.buckets.genoacms.provider = 'gcs-typo'

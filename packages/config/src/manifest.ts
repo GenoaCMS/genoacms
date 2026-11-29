@@ -1,7 +1,7 @@
 import type { SecretEncoding } from '@genoacms/contracts'
 import type { SerializedConfig } from './config.js'
 
-type AdapterKind = 'storage' | 'database' | 'authentication' | 'secrets' | 'language' | 'deployment'
+type AdapterKind = 'storage' | 'database' | 'authentication' | 'secrets' | 'logging' | 'language' | 'deployment'
 
 /** What the host needs about one adapter without loading its descriptor again. */
 interface AdapterRecord {

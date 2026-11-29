@@ -68,6 +68,7 @@ const databaseDescriptor = descriptorModule("{ kind: 'database', runtime: 'fake-
 const secretsDescriptor = descriptorModule("{ kind: 'secrets', runtime: 'fake-secrets/runtime', secretOptions: { credentials: 'json' } }")
 const devOnlySecretsDescriptor = descriptorModule("{ kind: 'secrets', runtime: 'fake-dev-secrets/runtime', developmentOnly: true }")
 const authDescriptor = descriptorModule("{ kind: 'authentication', runtime: 'fake-auth/runtime', secretOptions: { credentials: 'json' } }")
+const loggingDescriptor = descriptorModule("{ kind: 'logging', runtime: 'fake-logging/runtime', secretOptions: { credentials: 'json' } }")
 const languageDescriptor = descriptorModule("{ kind: 'language', runtime: 'fake-language/runtime' }")
 const deploymentDescriptor = descriptorModule(`{
   kind: 'deployment',
@@ -89,6 +90,7 @@ const fakeAdapters = (): Record<string, FakePackage> => ({
   'fake-secrets': adapterPackage(secretsDescriptor),
   'fake-dev-secrets': adapterPackage(devOnlySecretsDescriptor),
   'fake-auth': adapterPackage(authDescriptor),
+  'fake-logging': adapterPackage(loggingDescriptor),
   'fake-language': adapterPackage(languageDescriptor),
   'fake-deployment': adapterPackage(deploymentDescriptor)
 })

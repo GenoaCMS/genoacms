@@ -17,7 +17,8 @@ function manifest (): RuntimeManifest {
       'mem/database': record('database', 'mem/database/runtime'),
       'mem/auth': record('authentication', 'mem/auth/runtime', { token: 'string' }),
       'mem/secrets': record('secrets', 'mem/secrets/runtime', { credentials: 'json' }),
-      'mem/language': record('language', 'mem/language/runtime')
+      'mem/language': record('language', 'mem/language/runtime'),
+      'mem/logging': record('logging', 'mem/logging/runtime', { credentials: 'json' })
     },
     config: {
       authentication: {
@@ -65,6 +66,7 @@ function runtimes (secretValues: Record<string, string | undefined> = { SHARED_S
     'mem/database/runtime': echo('mem/database/runtime'),
     'mem/auth/runtime': echo('mem/auth/runtime'),
     'mem/language/runtime': echo('mem/language/runtime'),
+    'mem/logging/runtime': echo('mem/logging/runtime'),
     'mem/secrets/runtime': { create: () => ({ getSecret, setSecret: vi.fn(), deleteSecret: vi.fn(), setSecretIfAbsent: vi.fn() }) }
   }
   const load = vi.fn(async (specifier: string) => ({ default: modules[specifier] })) as unknown as RuntimeLoader & ReturnType<typeof vi.fn>
@@ -217,6 +219,58 @@ describe('the secrets prefix', () => {
     expect(error.code).toBe('secrets/missing')
     expect(error.message).toBe("secrets/missing: storage.providers.a.options.credentials points at 'DB', which the configured secret store does not hold. Set it before starting GenoaCMS.")
     expect(error.message).not.toContain('It is stored as')
+  })
+})
+
+describe('the logging provider', () => {
+  const withLogging = (providers: Record<string, unknown>): RuntimeManifest => {
+    const configured = manifest()
+    return { ...configured, config: { ...configured.config, logging: { providers } } as RuntimeManifest['config'] }
+  }
+
+  it('HST-9: logging() is undefined without the stanza', async () => {
+    const { load } = runtimes()
+    const host = createHost({ manifest: manifest(), load })
+    expect(await host.logging()).toBeUndefined()
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('HST-9: logging() constructs the one adapter once', async () => {
+    const { load, creates } = runtimes()
+    const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: {} } }), load })
+    const [first, second] = await Promise.all([host.logging(), host.logging()])
+    expect(first).toBe(second)
+    expect(creates.filter(create => create.specifier === 'mem/logging/runtime')).toEqual([
+      expect.objectContaining({ ctx: expect.objectContaining({ name: 'audit', resources: [] }) })
+    ])
+  })
+
+  it('HST-9: logging() refuses a provider count other than one', async () => {
+    const { load } = runtimes()
+    const two = { a: { adapter: 'mem/logging', options: {} }, b: { adapter: 'mem/logging', options: {} } }
+    const host = createHost({ manifest: withLogging(two), load })
+    await expect(host.logging()).rejects.toMatchObject({
+      name: 'HostError', message: 'logging/provider-count: exactly one logging provider is allowed, found 2'
+    })
+  })
+
+  it('HST-9: a logging stanza or providers that is not an object counts as no provider', async () => {
+    const { load } = runtimes()
+    const configured = manifest()
+    for (const logging of [null, 'audit', { providers: null }, { providers: 'audit' }, { providers: ['audit'] }]) {
+      const host = createHost({ manifest: { ...configured, config: { ...configured.config, logging } as unknown as RuntimeManifest['config'] }, load })
+      await expect(host.logging()).rejects.toMatchObject({
+        name: 'HostError', message: 'logging/provider-count: exactly one logging provider is allowed, found 0'
+      })
+    }
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it("HST-9: a logging provider's credentials resolve through the secrets store", async () => {
+    const { load, creates } = runtimes({ LOG_KEY: '{"client_email":"e"}' })
+    const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: { credentials: { $secret: 'LOG_KEY' } } } }), load })
+    await host.logging()
+    expect(creates.find(create => create.specifier === 'mem/logging/runtime')?.options).toEqual({ credentials: { client_email: 'e' } })
   })
 })
 

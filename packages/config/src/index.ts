@@ -1,5 +1,5 @@
 export { defineConfig } from './config.js'
-export { storageProvider, databaseProvider, authenticationProvider, secretsProvider, languageProvider, deploymentTarget } from './providers.js'
+export { storageProvider, databaseProvider, authenticationProvider, secretsProvider, loggingProvider, languageProvider, deploymentTarget } from './providers.js'
 export { secret, env, inline, isSecretRef, isEnvRef, isInlineRef, isReference } from './references.js'
 export type { Config, SerializedConfig, ProviderEntry, Providers, AuthorizationConfig, SecurityConfig } from './config.js'
 export type { Manifest, RuntimeManifest, AdapterRecord } from './manifest.js'

@@ -11,9 +11,10 @@ interface StorageAdapters {}
 interface DatabaseAdapters {}
 interface AuthenticationAdapters {}
 interface SecretsAdapters {}
+interface LoggingAdapters {}
 interface LanguageAdapters {}
 interface DeploymentTargets {}
 
 type OptionsOf<R, S extends string> = S extends keyof R ? R[S] : Record<string, unknown>
 
-export type { StorageAdapters, DatabaseAdapters, AuthenticationAdapters, SecretsAdapters, LanguageAdapters, DeploymentTargets, OptionsOf }
+export type { StorageAdapters, DatabaseAdapters, AuthenticationAdapters, SecretsAdapters, LoggingAdapters, LanguageAdapters, DeploymentTargets, OptionsOf }

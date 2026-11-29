@@ -43,6 +43,10 @@
       "types": "./src/secrets/index.d.ts",
       "import": "./src/secrets/index.js"
     },
+    "./logging": {
+      "types": "./src/logging/index.d.ts",
+      "import": "./src/logging/index.js"
+    },
     "./schemas": {
       "types": "./src/schemas.d.ts",
       "import": "./src/schemas.js"

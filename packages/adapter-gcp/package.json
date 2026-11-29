@@ -28,16 +28,18 @@
     "test:contract": "vitest run test/contract test/conformance.test.ts"
   },
   "dependencies": {
+    "@genoacms/contracts": "workspace:^",
+    "@genoacms/sveltekit-adapter-cloud-run-functions": "workspace:^",
     "@google-cloud/firestore": "^7.1.0",
     "@google-cloud/functions": "^3.4.0",
+    "@google-cloud/logging": "^11.4.0",
     "@google-cloud/secret-manager": "^7.0.0",
     "@google-cloud/storage": "^7.7.0",
     "archiver": "^7.0.0",
-    "@genoacms/contracts": "workspace:^",
-    "@genoacms/sveltekit-adapter-cloud-run-functions": "workspace:^",
     "google-auth-library": "^9.15.1"
   },
   "devDependencies": {
+    "@genoacms/conformance": "workspace:^",
     "@types/archiver": "^6.0.2",
     "@typescript-eslint/eslint-plugin": "^6.9.0",
     "eslint": "^8.52.0",
@@ -47,8 +49,7 @@
     "eslint-plugin-promise": "^6.1.1",
     "rimraf": "^5.0.5",
     "typescript": "^5.2.2",
-    "vitest": "^4.1.12",
-    "@genoacms/conformance": "workspace:^"
+    "vitest": "^4.1.12"
   },
   "files": [
     "dist"
@@ -85,6 +86,14 @@
     "./authentication/identity-platform/runtime": {
       "types": "./dist/authentication/identity-platform/runtime.d.ts",
       "import": "./dist/authentication/identity-platform/runtime.js"
+    },
+    "./logging": {
+      "types": "./dist/logging/descriptor.d.ts",
+      "import": "./dist/logging/descriptor.js"
+    },
+    "./logging/runtime": {
+      "types": "./dist/logging/runtime.d.ts",
+      "import": "./dist/logging/runtime.js"
     },
     "./deployment": {
       "types": "./dist/deployment/descriptor.d.ts",

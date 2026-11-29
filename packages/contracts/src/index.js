@@ -12,6 +12,7 @@ const defineStorageAdapter = stamp('storage')
 const defineDatabaseAdapter = stamp('database')
 const defineAuthenticationAdapter = stamp('authentication')
 const defineSecretsAdapter = stamp('secrets')
+const defineLoggingAdapter = stamp('logging')
 const defineLanguageAdapter = stamp('language')
 const defineDeploymentTarget = stamp('deployment')
 
@@ -27,6 +28,7 @@ export {
   defineDatabaseAdapter,
   defineAuthenticationAdapter,
   defineSecretsAdapter,
+  defineLoggingAdapter,
   defineLanguageAdapter,
   defineDeploymentTarget,
   defineRuntime,
