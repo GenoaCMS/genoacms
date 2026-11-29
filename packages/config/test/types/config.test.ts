@@ -8,6 +8,7 @@ import type { Secret, BootstrapSecret } from '@genoacms/contracts'
 declare module '@genoacms/contracts' {
   interface StorageAdapters { 'a/storage': { projectId: string, credentials?: Secret<{ k: string }> } }
   interface SecretsAdapters { 'a/secrets': { credentials?: BootstrapSecret<{ k: string }> } }
+  interface LoggingAdapters { 'a/logging': { projectId: string } }
 }
 
 const stanzas = {
@@ -90,3 +91,10 @@ defineConfig({
   // @ts-expect-error
   logging: { providers: 1 }
 })
+
+// CFG-4: a registered logging adapter takes its option type.
+loggingProvider('a/logging', { projectId: 'p' })
+// @ts-expect-error
+loggingProvider('a/logging', { projectId: 1 })
+// @ts-expect-error
+loggingProvider('a/logging', {})

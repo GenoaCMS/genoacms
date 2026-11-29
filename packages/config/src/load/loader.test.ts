@@ -220,6 +220,7 @@ describe('loader rules', () => {
   })
 
   it.each([
+    ['a stanza of null', null, 0],
     ['an empty stanza', {}, 0],
     ['providers: null', { providers: null }, 0],
     ['no provider', { providers: {} }, 0],
@@ -252,6 +253,13 @@ describe('loader rules', () => {
     const { root } = project({ config: configSource({ ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logging', options: {} } } } }) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect(manifest.adapters['fake-logging']).toMatchObject({ kind: 'logging', runtime: 'fake-logging/runtime' })
+  })
+
+  it('LOG-4, LDR-17: the manifest carries the logging stanza', async () => {
+    const providers = { log: { adapter: 'fake-logging', options: {} } }
+    const { root } = project({ config: configSource({ ...baseConfig(), logging: { providers } }) })
+    const manifest = await loadConfig({ root, mode: 'development' })
+    expect((manifest.config as { logging?: unknown }).logging).toEqual({ providers })
   })
 
   it('LDR-10: refuses references to providers and targets that do not exist', async () => {

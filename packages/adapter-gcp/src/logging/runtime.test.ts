@@ -24,6 +24,15 @@ const context = { name: 'audit', resources: [] }
 const writtenRequest = (call = 0): any => (writeLogEntries.mock.calls[call] as unknown[])[0]
 const structOf = (value: Record<string, unknown>): unknown => ({ fields: expect.objectContaining(Object.fromEntries(Object.keys(value).map(key => [key, expect.anything()]))) })
 
+const valueOf = (value: any): unknown => {
+  if ('structValue' in value) return objectOf(value.structValue)
+  if ('listValue' in value) return (value.listValue.values ?? []).map(valueOf)
+  if ('nullValue' in value) return null
+  return value.stringValue ?? value.numberValue ?? value.boolValue
+}
+const objectOf = (struct: any): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(struct.fields ?? {}).map(([key, value]) => [key, valueOf(value)]))
+
 afterEach(() => {
   vi.clearAllMocks()
   constructed.length = 0
@@ -33,7 +42,7 @@ describe('the Cloud Logging runtime', () => {
   it('CLG-2, COM-4: one client per provider, ADC without credentials', async () => {
     await runtime.create({ projectId: 'p' }, context)
     await runtime.create({ projectId: 'p', credentials: { client_email: 'e' } as any }, context)
-    expect(constructed).toEqual([{ projectId: 'p' }, { projectId: 'p', credentials: { client_email: 'e' } }])
+    expect(constructed).toStrictEqual([{ projectId: 'p' }, { projectId: 'p', credentials: { client_email: 'e' } }])
   })
 
   it('CLG-1: the default log name', async () => {
@@ -62,6 +71,21 @@ describe('the Cloud Logging runtime', () => {
     await logging.write({ ...record, at: -1 })
 
     expect(writtenRequest(0).entries[0].timestamp).toEqual({ seconds: -1, nanos: 999_000_000 })
+  })
+
+  it('CLG-3: each severity is written in uppercase', async () => {
+    const logging = await runtime.create({ projectId: 'p' }, context)
+    for (const severity of ['debug', 'info', 'notice', 'warning', 'error'] as const) await logging.write({ ...record, severity })
+
+    expect(writeLogEntries.mock.calls.map((_call, call) => writtenRequest(call).entries[0].severity))
+      .toEqual(['DEBUG', 'INFO', 'NOTICE', 'WARNING', 'ERROR'])
+  })
+
+  it('CLG-3: the payload is the entry\'s data, no more and no less', async () => {
+    const payload = { nested: { deep: { text: 'a' } }, list: [1, 'b', { c: true }], nothing: null, empty: {} }
+    await (await runtime.create({ projectId: 'p' }, context)).write({ ...record, payload })
+
+    expect(objectOf(writtenRequest().entries[0].jsonPayload)).toStrictEqual(payload)
   })
 
   it('CLG-3: a label cannot replace the category', async () => {

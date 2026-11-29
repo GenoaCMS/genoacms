@@ -1,3 +1,4 @@
+import { recordBytes } from '@genoacms/contracts/logging'
 import { memoryLogging } from '../memory.js'
 
 const READ_TIMEOUT_MS = 50
@@ -14,6 +15,13 @@ const withoutEmptyObjects = (value) => {
     .filter(([, member]) => !(member !== null && typeof member === 'object' && !Array.isArray(member) && Object.keys(member).length === 0))
     .map(([key, member]) => [key, withoutEmptyObjects(member)])
   return Object.fromEntries(kept)
+}
+
+const linesEscaped = (value) => {
+  if (typeof value === 'string') return value.replaceAll('\n', '\\n')
+  if (Array.isArray(value)) return value.map(linesEscaped)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, linesEscaped(member)]))
 }
 
 const numbersAsStrings = (value) => {
@@ -42,9 +50,21 @@ const MUTANTS = {
     tests: [READ_BACK, WHOLE],
     logging: () => storing(({ labels, ...rest }) => rest)
   },
-  'cuts records over 32 KiB': {
+  'cuts records over 65 535 bytes': {
     tests: [WHOLE],
-    logging: () => storing(record => JSON.stringify(record).length > 32_768 ? { ...record, payload: {} } : record)
+    logging: () => storing(record => recordBytes(record) > 65_535 ? { ...record, payload: {} } : record)
+  },
+  'stores another at': {
+    tests: [READ_BACK, WHOLE],
+    logging: () => storing(record => ({ ...record, at: record.at + 1 }))
+  },
+  'stores another severity': {
+    tests: [READ_BACK, WHOLE],
+    logging: () => storing(record => ({ ...record, severity: record.severity === 'error' ? 'warning' : 'error' }))
+  },
+  'escapes the line breaks of the payload': {
+    tests: [INTACT],
+    logging: () => storing(record => ({ ...record, payload: linesEscaped(record.payload) }))
   },
   'drops empty objects from the payload': {
     tests: [INTACT],

@@ -18,8 +18,12 @@ describe('the Cloud Logging descriptor', () => {
     expect(validate({ projectId: 'p', retentionDays: 30 })).toEqual(["unknown option 'retentionDays'"])
   })
 
+  it('CLG-1: credentials is accepted', () => {
+    expect(validate({ projectId: 'p', credentials: { client_email: 'e', private_key: 'k' } })).toEqual([])
+  })
+
   it('CLG-1: logName is checked', () => {
-    for (const logName of ['', 'a b', 'a'.repeat(513), 7]) expect(validate({ projectId: 'p', logName })).toEqual([LOG_NAME_REASON])
+    for (const logName of ['', 'a b', 'a#b', 'a'.repeat(513), 7]) expect(validate({ projectId: 'p', logName })).toEqual([LOG_NAME_REASON])
     expect(validate({ projectId: 'p', logName: 'genoacms/audit.prod-1_x' })).toEqual([])
     expect(validate({ projectId: 'p', logName: 'a'.repeat(512) })).toEqual([])
   })

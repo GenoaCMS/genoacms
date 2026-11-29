@@ -272,6 +272,39 @@ describe('the logging provider', () => {
     await host.logging()
     expect(creates.find(create => create.specifier === 'mem/logging/runtime')?.options).toEqual({ credentials: { client_email: 'e' } })
   })
+
+  it('HST-9, HST-2: a logging construction that rejects is tried again', async () => {
+    const { load, modules } = runtimes()
+    const create = modules['mem/logging/runtime'].create
+    let attempts = 0
+    modules['mem/logging/runtime'].create = (options, ctx) => {
+      attempts++
+      if (attempts === 1) throw new Error('transient')
+      return create(options, ctx)
+    }
+    const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: {} } }), load })
+    await expect(host.logging()).rejects.toThrow('transient')
+    await expect(host.logging()).resolves.toBeDefined()
+    expect(attempts).toBe(2)
+  })
+
+  it('HST-9, HST-7: close() discards the logging adapter', async () => {
+    const { load, creates } = runtimes()
+    const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: {} } }), load })
+    await host.logging()
+    await host.close()
+    await host.logging()
+    expect(creates.filter(create => create.specifier === 'mem/logging/runtime')).toHaveLength(2)
+  })
+
+  it('HST-9, HST-3: a failing logging option reports its path', async () => {
+    const { load } = runtimes({})
+    const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: { credentials: { $secret: 'LOG_KEY' } } } }), load })
+    await expect(host.logging()).rejects.toMatchObject({
+      code: 'secrets/missing',
+      message: expect.stringContaining('logging.providers.audit.options.credentials')
+    })
+  })
 })
 
 describe('routing and reads', () => {

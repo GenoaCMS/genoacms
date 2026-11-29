@@ -35,6 +35,13 @@ describe('define* stamps the service kind', () => {
   it.each(stamps)('MOD-5: %o overwrites a kind given in the input', (define, kind) => {
     expect(define({ runtime: 'x', kind: 'something-else' }).kind).toBe(kind)
   })
+
+  it.each(stamps)('MOD-5: %o leaves the descriptor it is given unchanged', (define) => {
+    const given = { runtime: 'x', kind: 'something-else' }
+    define(given)
+    expect(given).toStrictEqual({ runtime: 'x', kind: 'something-else' })
+    expect(Object.isFrozen(given)).toBe(false)
+  })
 })
 
 describe('identity helpers', () => {

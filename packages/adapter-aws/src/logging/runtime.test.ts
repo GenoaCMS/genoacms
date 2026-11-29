@@ -126,6 +126,45 @@ describe('the CloudWatch Logs runtime', () => {
     expect(inputs(PutLogEventsCommand)).toHaveLength(1)
   })
 
+  it('CWL-4: retention is set before the stream is created', async () => {
+    cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
+    await (await provider({ retentionDays: 30 })).write(record(1))
+
+    expect(cloudWatch.calls().map(call => (call.args[0] as object).constructor.name))
+      .toEqual(['DescribeLogGroupsCommand', 'PutRetentionPolicyCommand', 'CreateLogStreamCommand', 'PutLogEventsCommand'])
+  })
+
+  it('CWL-4: a failed PutRetentionPolicy rejects the write and is retried', async () => {
+    const failure = new Error('retention denied')
+    cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
+    cloudWatch.on(PutRetentionPolicyCommand).rejectsOnce(failure).resolves({})
+    const logging = await provider({ retentionDays: 30 })
+
+    await expect(logging.write(record(1))).rejects.toBe(failure)
+    expect(inputs(CreateLogStreamCommand)).toEqual([])
+    await logging.write(record(2))
+
+    expect(inputs(PutRetentionPolicyCommand)).toHaveLength(2)
+    expect(inputs(CreateLogStreamCommand)).toHaveLength(1)
+    expect(inputs(PutLogEventsCommand)).toHaveLength(1)
+  })
+
+  it('CWL-2: a record without labels has none in its message', async () => {
+    const { labels, ...unlabelled } = record(1)
+    await (await provider()).write(unlabelled)
+
+    expect(Object.keys(JSON.parse(inputs(PutLogEventsCommand)[0].logEvents[0].message))).not.toContain('labels')
+  })
+
+  it('CWL-1: the client takes the region and credentials', async () => {
+    const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
+    await (await provider({ region: 'us-west-2', credentials })).write(record(1))
+
+    const client = cloudWatch.call(0).thisValue as CloudWatchLogsClient
+    expect(await client.config.region()).toBe('us-west-2')
+    expect(await client.config.credentials()).toMatchObject(credentials)
+  })
+
   it('CWL-5: discarded events fail the write', async () => {
     cloudWatch.on(PutLogEventsCommand).resolves({ rejectedLogEventsInfo: { tooOldLogEventEndIndex: 0 } })
     await expect((await provider()).write(record(1))).rejects.toThrow('logging/rejected: {"tooOldLogEventEndIndex":0}')

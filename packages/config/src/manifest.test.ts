@@ -26,6 +26,13 @@ describe('toRuntimeManifest', () => {
     expect(toRuntimeManifest({ ...production, mode: 'production' }).source).toBeUndefined()
   })
 
+  it('LDR-19, LOG-4: the runtime manifest keeps the logging stanza', () => {
+    const logging = { providers: { log: { adapter: 'fake-logging', options: {} } } }
+    const input = manifest()
+    const runtime = toRuntimeManifest({ ...input, config: { ...input.config, logging } as Manifest['config'] })
+    expect((runtime.config as { logging?: unknown }).logging).toEqual(logging)
+  })
+
   it('LDR-19: does not mutate its input', () => {
     const input = manifest()
     const before = structuredClone(input)
