@@ -100,6 +100,9 @@ interface LogRecord {
 interface Adapter {
   readonly write: (record: LogRecord) => Promise<void>
 }
+
+declare const MAX_RECORD_BYTES: 65536
+declare function recordBytes (record: LogRecord): number   // UTF-8 length of JSON.stringify(record)
 ```
 
 `@genoacms/contracts` re-exports `Adapter` as `LoggingAdapter`. An adapter of the kind `logging` is

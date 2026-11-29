@@ -241,7 +241,7 @@ flowchart LR
 | ACT-3 · Sessions and MCP authentication | unit, e2e | AJ2a, AJ2c | [architecture/activity.md](architecture/activity.md) |
 | ACT-4 · Denials | unit, e2e | AJ1d | [architecture/activity.md](architecture/activity.md) |
 | ACT-5 · When the entry cannot be stored | unit, e2e | AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
-| ACT-6 · The actor | unit | AJ1a, AJ2b | [architecture/activity.md](architecture/activity.md) |
+| ACT-6 · The actor | unit, e2e | AJ1a, AJ2b | [architecture/activity.md](architecture/activity.md) |
 | ACT-7 · Failed sign-ins and refused MCP tokens (new) | unit, e2e | AJ2b | [architecture/activity.md](architecture/activity.md) |
 | ADM-1 · Administration reads strictly and writes conditionally | integration | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-2 · Changing roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -524,8 +524,8 @@ flowchart LR
 | LMB-13 · Function URL | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-14 · Operator credentials | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-15 · Entry and client address | integration, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LOG-1 · An entry | unit | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
-| LOG-2 · The record the logging adapter receives | unit | AJ1a | [architecture/activity.md](architecture/activity.md) |
+| LOG-1 · An entry | unit, e2e | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
+| LOG-2 · The record the logging adapter receives | unit, e2e | AJ1a | [architecture/activity.md](architecture/activity.md) |
 | LOG-3 · Writing and timeout | unit, e2e | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
 | LOG-4 · The config | unit | — | [architecture/activity.md](architecture/activity.md) |
 | LOGS-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |

@@ -112,6 +112,10 @@ declare function runDatabaseConformance (
   adapter: DatabaseAdapter,
   fixture: { collection: CollectionReference, testDocuments: [Document, Document] }
 ): void
+declare function runLoggingConformance (
+  adapter: LoggingAdapter,
+  fixture: { readBack: (category: string) => Promise<LogRecord | undefined>, readTimeoutMs?: number }
+): void
 ```
 
 - Test: `packages/conformance/test/package.test.js`

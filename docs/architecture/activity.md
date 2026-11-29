@@ -273,7 +273,7 @@ an array.
 
 | Action | Target | Operations |
 | :-- | :-- | :-- |
-| `component.register` | `{ component, name }` | `components.md` CMP-6, `agent-access.md` TOL-3 |
+| `component.register` | `{ component, name }` on `succeeded`; `{ name }` on `failed` | `components.md` CMP-6, `agent-access.md` TOL-3 |
 | `component.header.save` | `{ component }` | CMP-8, TOL-4 |
 | `component.source.save` | `{ component }` | SRC-4, TOL-5 |
 | `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | HIS-1 |
@@ -301,7 +301,10 @@ an array.
 | `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3, ACT-7 | |
 | `permission.denied` | ACT-4 | |
 
-`items` are object names, and directory names ending in `/`. `account` and `agent` are subjects,
+`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited;
+adding a child names the added node on `succeeded` and its parent on `failed`, and a target names no
+`node` when the edit has none. A `storage.move` `destination` is the new name of the item for a
+single item and the destination directory for a selection. `account` and `agent` are subjects,
 `key` a key id. Nothing else writes an entry: not a read, a refresh of a session, an automatic
 rotation or issuance of a key, root rotation (`signing.md` REG-5), the creation of absent manifests
 or policy (`authorization.md` MAN-2, POL-1), or a quarantine (MAN-3). Without a logging provider,
@@ -390,7 +393,7 @@ which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`
-- Level: unit
+- Level: unit, e2e
 
 #### ACT-7 · Failed sign-ins and refused MCP tokens
 
@@ -444,7 +447,7 @@ Core bounds `target` before signing (AD3):
    the last element of the longest array member is removed; `<name>Total` is added when absent.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/signing/envelope.test.ts`
-- Level: unit
+- Level: unit, e2e
 
 #### LOG-2 · The record the logging adapter receives
 
@@ -464,7 +467,7 @@ public key and key manifest (`signing.md` VFY-1) and reads all authoritative fie
 `ActivityEntry` inside it.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`
-- Level: unit
+- Level: unit, e2e
 
 #### LOG-3 · Writing and timeout
 

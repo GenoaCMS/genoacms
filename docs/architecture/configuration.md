@@ -227,6 +227,7 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
     pathDelimiter?: string            // segment separator in storage browser URLs; default '|->'
   }
   secrets: { providers: XP, prefix?: string }   // exactly one provider; prefix by REF-9
+  logging?: { providers: Providers }            // exactly one provider when present (activity.md LOG-4)
   languages: { providers: LP }        // keyed by the language name a component records
   deployment?: { targets: TP, default?: keyof TP & string }   // a build requires a target
   authorization: AuthorizationConfig
@@ -243,8 +244,8 @@ is an error, and so is a `deployment.default` naming no target.
 #### CFG-4 · Authoring helpers
 
 `defineConfig(config)` returns its argument. `storageProvider`, `databaseProvider`,
-`authenticationProvider`, `secretsProvider`, `languageProvider` and `deploymentTarget` each take an
-adapter specifier and its options and return `{ adapter, options }`. Each types the options by its
+`authenticationProvider`, `secretsProvider`, `loggingProvider`, `languageProvider` and
+`deploymentTarget` each take an adapter specifier and its options and return `{ adapter, options }`. Each types the options by its
 service's registry (CD16): a registered specifier takes its registered option type, a bare object
 in a `Secret` field is a type error, and `secretsProvider` refuses `secret()` in any field (REF-7).
 The helpers evaluate inside a config file.
@@ -431,7 +432,8 @@ no runtime module is loaded. A specifier that does not resolve or import gives
 `config/descriptor-not-found` at the first entry's `<path>.adapter`: `cannot load <specifier>: <first
 line of the error>`. A module whose default export is not a descriptor gives `config/descriptor-invalid`:
 `<specifier>: <reasons>`, a reason being `its default export is not a descriptor object`, `kind
-<kind as JSON> is not a service kind`, `a deployment descriptor needs svelteKitAdapter and procedure
+<kind as JSON> is not a service kind`, the service kinds being `storage`, `database`, `authentication`,
+`secrets`, `logging`, `language` and `deployment`, `a deployment descriptor needs svelteKitAdapter and procedure
 functions`, or `runtime must be a non-empty bare specifier`. The descriptor's package is the
 specifier's first segment, or first two for a scoped name, and its version is that of the nearest
 `package.json` above the resolved file that carries that name.
@@ -449,7 +451,7 @@ interface Manifest {
   readonly mode: 'development' | 'production'
   readonly config: SerializedConfig          // the evaluated config, references as their $… objects
   readonly adapters: Readonly<Record<string, {        // one record per distinct descriptor specifier
-    readonly kind: 'storage' | 'database' | 'authentication' | 'secrets' | 'language' | 'deployment'
+    readonly kind: 'storage' | 'database' | 'authentication' | 'secrets' | 'logging' | 'language' | 'deployment'
     readonly runtime?: string                          // absent for deployment descriptors
     readonly secretOptions: Readonly<Record<string, 'string' | 'json'>>   // {} when none
     readonly developmentOnly: boolean

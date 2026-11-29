@@ -191,7 +191,7 @@ An optional credential resolves to its type and stays optional.
 #### MOD-4 · Registries
 
 `StorageAdapters`, `DatabaseAdapters`, `AuthenticationAdapters`, `SecretsAdapters`,
-`LanguageAdapters` and `DeploymentTargets` are interfaces an adapter augments, mapping its descriptor
+`LoggingAdapters`, `LanguageAdapters` and `DeploymentTargets` are interfaces an adapter augments, mapping its descriptor
 specifier to its option type. `OptionsOf<R, S>` is `R[S]` for a registered specifier and
 `Record<string, unknown>` for any other, so an unregistered adapter configures unchecked.
 
@@ -203,9 +203,9 @@ specifier to its option type. `OptionsOf<R, S>` is `R[S]` for a registered speci
 #### MOD-5 · Stamping the kind
 
 `defineStorageAdapter`, `defineDatabaseAdapter`, `defineAuthenticationAdapter`,
-`defineSecretsAdapter`, `defineLanguageAdapter` and `defineDeploymentTarget` return a frozen copy of
-the descriptor they are given with `kind` set to `storage`, `database`, `authentication`, `secrets`,
-`language` or `deployment`, replacing any `kind` it had, every other property kept. `defineRuntime`
+`defineSecretsAdapter`, `defineLoggingAdapter`, `defineLanguageAdapter` and `defineDeploymentTarget`
+return a frozen copy of the descriptor they are given with `kind` set to `storage`, `database`,
+`authentication`, `secrets`, `logging`, `language` or `deployment`, replacing any `kind` it had, every other property kept. `defineRuntime`
 and `defineDeployProcedure` return their argument.
 
 - Test: `packages/contracts/src/define.test.js`

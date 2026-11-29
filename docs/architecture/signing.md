@@ -322,7 +322,8 @@ interface SignedEnvelope {
 ```
 
 `keyId` is not empty. `type` is the versioned type of the document, defined with the document, such
-as `genoacms.roles.v1` (`authorization.md`) or `genoacms.pageTree.v1` (`components.md`). `signature` is standard base64 (RFC 4648 §4) with
+as `genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`) or
+`genoacms.activityEntry.v1` (`activity.md`). `signature` is standard base64 (RFC 4648 §4) with
 padding, and is read strictly: a value that does not re-encode to the same string is not base64. An
 envelope is refused, before its signature is checked, when it is not an object
 (`envelope-not-an-object`), names another algorithm (`envelope-unknown-algorithm: <alg>`), has no
@@ -503,12 +504,12 @@ so the instance signs and verifies nothing until the manifest is migrated outsid
 #### REG-7 · Signing with the current key
 
 A process signs with the key its copy of the manifest names `current`. Before signing, it
-reads the manifest again, and the policy, when its copy of either is older than 60,000 ms or when
+reads the manifest again, and the policy, when its copy of either is at least 60,000 ms old or when
 the process itself has since rotated or revoked a key (REG-3) or written the policy (POL-2); it
 reads neither otherwise. A read that began before such a change of this process's own does not
 count as one after it. Concurrent signings that find a copy stale read it once.
 
-When the policy read is trusted and the current key's `createdAt` is more than
+When the policy read is trusted and the current key's `createdAt` is at least
 `subordinateKeyRotationDays` days ago, the process rotates (REG-3) and signs with the new key. A
 failed rotation logs
 `[genoacms:signing] key <keyId> is past its rotation interval but rotating failed; continuing with it. Cause: <message>`
