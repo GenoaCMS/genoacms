@@ -6,8 +6,8 @@ status: draft
 commits: []
 audit: []
 depends: []
-architecture: [architecture/contracts/logging.md, architecture/activity.md, architecture/adapter-gcp/logging.md, architecture/adapter-aws/logging.md, architecture/host.md, architecture/configuration.md, architecture/contracts/adapter-model.md]
-changes: [LOGS-1 added, LOGS-2 added, LOGS-3 added, LOGS-4 added, LOG-4 added, HST-9 added, CLG-1 added, CLG-2 added, CLG-3 added, CLG-4 added, CWL-1 added, CWL-2 added, CWL-3 added, CWL-4 added, CWL-5 added, CFG-3 compatible, CFG-4 compatible, LDR-16 compatible, LDR-17 compatible, MOD-4 compatible, MOD-5 compatible]
+architecture: [architecture/contracts/logging.md, architecture/activity.md, architecture/adapter-gcp/logging.md, architecture/adapter-aws/logging.md, architecture/host.md, architecture/configuration.md, architecture/contracts/adapter-model.md, architecture/contracts/conformance.md]
+changes: [LOGS-1 added, LOGS-2 added, LOGS-3 added, LOGS-4 added, LOG-4 added, HST-9 added, CLG-1 added, CLG-2 added, CLG-3 added, CLG-4 added, CWL-1 added, CWL-2 added, CWL-3 added, CWL-4 added, CWL-5 added, CFG-3 compatible, CFG-4 compatible, LDR-16 compatible, LDR-17 compatible, MOD-4 compatible, MOD-5 compatible, CONF-1 compatible]
 commit-subject: "feat(contracts): the logging contract, its config, and the Cloud Logging and CloudWatch Logs adapters (RFC-0051)"
 ---
 
@@ -32,7 +32,7 @@ record activity yet: that is RFC-0052.
 3. `@genoacms/conformance`: `runLoggingConformance`, which checks LOGS-2 against any logging adapter
    given a way to read a record back.
 4. `@genoacms/adapter-gcp/logging`: one Cloud Logging entry per record, `record.payload` directly in
-   `jsonPayload`, one awaited `entries.write` (CLG-1 to CLG-4). No `retentionDays`: a Cloud Logging
+   `jsonPayload`, one awaited `entries.write` without `partialSuccess` (CLG-1 to CLG-4). No `retentionDays`: a Cloud Logging
    bucket always has a retention (GD13).
 5. `@genoacms/adapter-aws/logging`: one CloudWatch Logs event per record, one stream per process
    with deduplicated cold-start initialization, `retentionDays` applied only to a log group without
@@ -62,14 +62,16 @@ record activity yet: that is RFC-0052.
 | `packages/config/src/load/loader.test.ts`, `packages/config/src/host/host.test.ts` | by §Tests |
 | `packages/conformance/src/logging.js` | new: `runLoggingConformance(adapter, fixture)` |
 | `packages/conformance/src/index.js`, `packages/conformance/src/index.d.ts` | export `runLoggingConformance` |
-| `packages/conformance/test/memory.js` | `memoryLoggingAdapter()` |
-| `packages/conformance/test/logging.test.js` | new: the suite against `memoryLoggingAdapter()`, and against each mutant |
+| `packages/conformance/test/memory.js` | `memoryLogging()`, returning `{ adapter, readBack }` over one store |
+| `packages/conformance/test/logging.test.js` | new: the suite against `memoryLogging()`, and against each mutant |
+| `packages/conformance/test/package.test.js`, `packages/conformance/test/registration/suites.registration.js` | the CONF-1 tests cover `runLoggingConformance` |
 | `packages/conformance/test/mutants/logging.js`, `packages/conformance/test/mutants/logging.mutant.js` | new, as `storage.js` and `storage.mutant.js` |
 | `packages/adapter-gcp/src/logging/descriptor.ts` | new, by CLG-1 |
 | `packages/adapter-gcp/src/logging/runtime.ts` | new, by CLG-2 to CLG-4 |
 | `packages/adapter-gcp/src/logging/descriptor.test.ts`, `packages/adapter-gcp/src/logging/runtime.test.ts` | new, by §Tests |
 | `packages/adapter-gcp/test/contract/logging.test.ts` | new, by §Tests |
 | `packages/adapter-gcp/test/conformance.test.ts` | runs `runLoggingConformance` against the runtime |
+| `packages/adapter-gcp/test/contract/loggingReadBack.ts` | new: `cloudLoggingReadBack(projectId, logName)`, the read-back of the contract and conformance tests |
 | `packages/adapter-gcp/test/contract/gcp.ts` | `export const loggingLog = \`genoacms-contract-${runId}\`` |
 | `packages/adapter-gcp/package.json` | exports `./logging`, `./logging/runtime`; dependency `@google-cloud/logging` `^11` |
 | `packages/adapter-aws/src/logging/descriptor.ts` | new, by CWL-1 |
@@ -77,9 +79,11 @@ record activity yet: that is RFC-0052.
 | `packages/adapter-aws/src/logging/descriptor.test.ts`, `packages/adapter-aws/src/logging/runtime.test.ts` | new, by §Tests |
 | `packages/adapter-aws/test/contract/logging.test.ts` | new, by §Tests |
 | `packages/adapter-aws/test/conformance.test.ts` | runs `runLoggingConformance` against the runtime |
+| `packages/adapter-aws/test/contract/loggingReadBack.ts` | new: `cloudWatchReadEvent(region, logGroup)` and `cloudWatchReadBack(region, logGroup)`, by `FilterLogEvents` |
 | `packages/adapter-aws/test/contract/aws.ts` | `export const loggingLogGroup = \`genoacms-contract-${runId}\``; `createRunLogGroup()`, `deleteRunLogGroup()` |
 | `packages/adapter-aws/package.json` | exports `./logging`, `./logging/runtime`; dependency `@aws-sdk/client-cloudwatch-logs`, the version of the other `@aws-sdk` clients |
 | `packages/docs/src/routes/guide/config/services/+page.md` | a section `## Logging`: the stanza, `loggingProvider`, exactly one provider, nothing recorded without it, the two adapters with their options and IAM |
+| `packages/docs/src/routes/guide/config/providers/+page.md` | the helpers table gains `loggingProvider` |
 | `pnpm-lock.yaml` | updated lockfile for `@google-cloud/logging` and `@aws-sdk/client-cloudwatch-logs` |
 | `.changeset/logging-contract.md` | `'@genoacms/contracts': minor`, `'@genoacms/config': minor`, `'@genoacms/conformance': minor`, `'@genoacms/adapter-gcp': minor`, `'@genoacms/adapter-aws': minor`; one paragraph each |
 
@@ -175,6 +179,24 @@ augments, … (unchanged).
 `storage`, `database`, `authentication`, `secrets`, <ins>`logging`, </ins>`language` or
 `deployment`, … (unchanged).
 
+### `architecture/contracts/conformance.md`
+
+#### CONF-1 · Calling a suite registers it (changed, compatible)
+
+```ts
+declare function runStorageConformance (adapter: StorageAdapter, fixture: { bucket: string }): void
+declare function runDatabaseConformance (
+  adapter: DatabaseAdapter,
+  fixture: { collection: CollectionReference, testDocuments: [Document, Document] }
+): void
+<ins>declare function runLoggingConformance (
+  adapter: LoggingAdapter,
+  fixture: { readBack: (category: string) => Promise<LogRecord | undefined>, readTimeoutMs?: number }
+): void</ins>
+```
+
+The rest of CONF-1 is unchanged.
+
 ### Details for the implementer
 
 - **`recordBytes`** is `Buffer.byteLength(JSON.stringify(record), 'utf8')`. It is in the contract so
@@ -191,13 +213,15 @@ augments, … (unchanged).
   using `constructions.getOrCreate('logging', …)` and `instantiate(entry,
   'logging.providers.<name>', name, [], deps)`. `deps` is the ordinary one: a logging adapter's
   `credentials` may use `secret()`.
-- **GCP runtime.** `const log = new Logging({ projectId, ...credentials }).log(logName ?? 'genoacms')`.
+- **GCP runtime.** `const logging = new Logging({ projectId, ...credentials })`; the request is
+  `{ logName: formatLogName(projectId, logName ?? 'genoacms'), resource: { type: 'global' } }`.
   `write(record)` builds `labels` from `genoacms_${key}: value` for each own entry of
   `record.labels` and then sets `genoacms_category: record.category` last (so a label named
   `category` cannot shadow it), and awaits
-  `log.write(log.entry({ resource: { type: 'global' }, timestamp: new Date(record.at), severity: record.severity.toUpperCase(), labels }, record.payload))`.
-  Never `LogSync`, never `log.write` with a batching option (GD14). The library percent-encodes the
-  log name (CLG-3).
+  `logging.loggingService.writeLogEntries({ ...request, entries: [new Entry({ timestamp: { seconds, nanos }, severity: record.severity.toUpperCase(), labels }, record.payload).toJSON()] })`,
+  the timestamp exact to the millisecond of `record.at`. Never `LogSync`, never `Log.write`, which
+  adds a diagnostic entry and sets `partialSuccess` (GD14). `formatLogName` percent-encodes the log
+  name (CLG-3).
 - **AWS runtime.** State per instance: `stream: string | undefined`, `initPromise: Promise<string> | undefined`.
   `ensureReady()`: if `stream` is set, return it; if `initPromise` is set, await it; otherwise set
   `initPromise` to run (1) when `retentionDays` is set, CWL-4, then (2) `CreateLogStream` with a new
@@ -262,14 +286,18 @@ augments, … (unchanged).
   - `HST-9: logging() refuses a provider count other than one`: given two logging providers in the
     manifest, when `logging()` is awaited, then it rejects with a `HostError` whose message is
     `logging/provider-count: exactly one logging provider is allowed, found 2`.
+  - `HST-9: a logging stanza or providers that is not an object counts as no provider`: given
+    `logging` set to `null`, a string, or `{ providers }` with `providers` `null`, a string or an
+    array, when `logging()` is awaited, then it rejects with a `HostError` whose message is
+    `logging/provider-count: exactly one logging provider is allowed, found 0`, and nothing loads.
   - `HST-9: a logging provider's credentials resolve through the secrets store`: given a logging
     provider whose `credentials` is `secret('LOG_KEY')` and a store holding it, when `logging()` is
     awaited, then `create` received the stored value, decoded as the descriptor declares.
 - `packages/config/test/types/config.test.ts` (unit, unverified: `tsc`) › `logging` with
   `loggingProvider(...)` compiles; `logging: { providers: 1 }` is a type error.
 - `packages/conformance/test/logging.test.js` (conformance):
-  - the suite against `memoryLoggingAdapter()` passes;
-  - `CD5: each logging suite assertion fails against a mutant`: given each mutant of
+  - the suite against `memoryLogging()` passes;
+  - `CONF-6: each logging assertion fails against its mutant`: given each mutant of
     `test/mutants/logging.js`, when the suite runs against it in a child Vitest, then the tests the
     mutant names fail and no other.
 - The suite's own cases, `packages/conformance/src/logging.js` (conformance, contract):
@@ -306,10 +334,12 @@ augments, … (unchanged).
     severity `NOTICE`, labels `{ genoacms_category: 'activity', genoacms_action: 'page.build',
     genoacms_subject: 'u1' }` and data deep-equal to `record.payload`; given a record without
     `labels`, then `labels` holds only `{ genoacms_category }`.
+  - `CLG-3: a time before 1970 keeps its nanoseconds within a second`: given `at: -1`, when
+    written, then the timestamp is `{ seconds: -1, nanos: 999_000_000 }`.
   - `CLG-4: one write per call, awaited`: given a `write` that resolves after a delay, when
-    `write(record)` is called, then it resolves only after `log.write` did, and `log.write` was
-    called once with one entry and no batching option.
-  - `CLG-4, LOGS-3: a failed write rejects with its error`: given `log.write` rejecting with an error,
+    `write(record)` is called, then it resolves only after `writeLogEntries` did, and `writeLogEntries` was
+    called once with one entry and no `partialSuccess`.
+  - `CLG-4, LOGS-3: a failed write rejects with its error`: given `writeLogEntries` rejecting with an error,
     when written, then `write` rejects with that same error object.
 - `packages/adapter-gcp/test/contract/logging.test.ts` (contract, `GENOACMS_TEST_GCP=1`):
   - `CLG-3, CLG-4: a record is written to Cloud Logging and reads back`: given the runtime on log

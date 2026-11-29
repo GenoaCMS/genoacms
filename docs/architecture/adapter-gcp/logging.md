@@ -43,7 +43,12 @@ default, which an operator may not expect.
 **GD14. Each `write` is one `entries.write` call, awaited.** CLG-4.
 *Why:* the contract resolves a write only once the provider has the record
 (`contracts/logging.md` LOGS-2). The client library's background batching (`LogSync`, or a `Log`
-with a batching option) acknowledges before the service does.
+with a batching option) acknowledges before the service does. `Log.write` does not batch, but in
+`@google-cloud/logging` 11 it adds an entry of its own, `diagnostic-instrumentation`, to the first
+write of each process, and sets `partialSuccess`, under which the service may store some entries of
+a call and drop others while the call succeeds. The runtime therefore calls the generated client's
+`writeLogEntries` itself, with entries the library's `Entry` serializes. Found 2026-11-29
+implementing RFC-0051.
 *Cost:* one API call per record, so the write quota of the project's Logging API bounds the
 instance's rate of logged events.
 
@@ -110,8 +115,8 @@ VFY-1).
 
 #### CLG-4 · Writing
 
-**New.** `write(record)` makes one `entries.write` call holding the one entry of CLG-3, through
-`Log.write` of a `Log` without batching, and resolves when the call resolves. When the call rejects,
+**New.** `write(record)` makes one `entries.write` call holding only the one entry of CLG-3,
+without `partialSuccess`, and resolves when the call resolves. When the call rejects,
 `write` rejects with its error, unchanged (`contracts/logging.md` LOGS-3).
 
 - Test: none yet
