@@ -149,9 +149,9 @@ Every `C` ID, where it lives, and its state.
 | CF65 | Values DATA-2 permits fail in a store | fixed, RFC-0042 (`eeabe194`) | [`database.md`](database.md) |
 | CF66 | The suite leaves orderings and paging paths unpinned | fixed, RFC-0042 (tests `1ca2c2eb`) | [`database.md`](database.md) |
 | CF67 | No release proves the adapter model's types | open | [`adapter-model.md`](adapter-model.md) |
-| CF68 | No test pins the logging types or that `defineLoggingAdapter` leaves its argument alone | open | [`logging.md`](logging.md) |
-| CF69 | The logging mutants miss `at`, `severity` and escaping, and do not pin 64 KiB | open | [`conformance.md`](conformance.md) |
-| CF70 | CONF-6 promises one failing test per mutant; mutants name several | open | [`conformance.md`](conformance.md) |
+| CF68 | No test pins the logging types or that `defineLoggingAdapter` leaves its argument alone | fixed, RFC-0051 | [`logging.md`](logging.md) |
+| CF69 | The logging mutants miss `at`, `severity` and escaping, and do not pin 64 KiB | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
+| CF70 | CONF-6 promises one failing test per mutant; mutants name several | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
 | CS8 | Falsification audit of the database contract | current | [`database.md`](database.md) |
 | CS9 | The adapter model's Specification from the types | current | [`adapter-model.md`](adapter-model.md) |
 | CS10 | Falsification audit of RFC-0051's statements | run 2026-11-29 at `6626c366`; CF68 to CF70 and findings in five other documents | [`logging.md`](logging.md) |

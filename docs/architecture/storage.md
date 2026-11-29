@@ -3,7 +3,7 @@ type: architecture
 title: Storage in core
 prefix: B
 codes: [STS, BRW]
-verified: 159aaffc
+verified: 0092680d
 ---
 
 # Storage in core
@@ -473,11 +473,12 @@ and takes the new name (BRW-13): a file `<directory><name>` moves to `<directory
 Move here moves each selected item of the bucket shown into the directory shown, under its own last
 level's name. An item whose parent is the directory shown, and an item of another bucket, are left
 where they are and are not counted. A directory moved into itself or below itself fails, as an item
-(BRW-14). The browser shows `Moving`, then `Moved`, empties the selection and reloads, or a failure
+(BRW-14). Before moving anything, it needs write permission on every item it counts and on that
+item's destination; without it, nothing moves and the request is denied. The browser shows `Moving`, then `Moved`, empties the selection and reloads, or a failure
 as BRW-14 and BRW-16 say.
 
 - Test: `packages/core/e2e/storage.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts`
-- Level: e2e
+- Level: unit, e2e
 
 #### BRW-10 · Deleting
 

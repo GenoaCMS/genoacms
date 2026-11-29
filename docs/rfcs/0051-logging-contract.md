@@ -3,7 +3,7 @@ type: rfc
 number: 51
 title: The logging contract, its config, and the Cloud Logging and CloudWatch Logs adapters
 status: auditing
-commits: [cc57858d, ab0f3821, f4c991db]
+commits: [cc57858d, ab0f3821, f4c991db, 065208d0]
 audit: []
 depends: []
 architecture: [architecture/contracts/logging.md, architecture/activity.md, architecture/adapter-gcp/logging.md, architecture/adapter-aws/logging.md, architecture/host.md, architecture/configuration.md, architecture/contracts/adapter-model.md, architecture/contracts/conformance.md]

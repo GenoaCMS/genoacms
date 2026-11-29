@@ -3,7 +3,7 @@ type: rfc
 number: 53
 title: Signing keeps its key, and its copies of the manifest and the policy for 60 s
 status: auditing
-commits: [84d2e843, a6e5cbdf, d215483c]
+commits: [84d2e843, a6e5cbdf, d215483c, 64aa40c6, e4513f5a, 3562472c]
 audit: []
 depends: [48, 49]
 architecture: [architecture/signing.md]
@@ -248,7 +248,7 @@ By the amendment (YF11, YF12), in `keyResolution.server.test.ts` (unit), `descri
   key the stored manifest names `current`, not the revoked one, and
   `resolveVerificationKey(<revoked keyId>)` is not `ok`.
 - `REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing`:
-  given a signing and writing the manifest's mark rejecting, when `rotateSubordinateKey()` rejects
+  given a signing and the next write of the manifest's mark rejecting, when `rotateSubordinateKey()` rejects
   and it signs again within 1 ms, then it returns the key the stored manifest names `current`.
 - `REG-7: a key rotated when due is rotated once`: given the current key due (`ageCurrentKey`)
   and a fresh module, when it signs twice within 1 ms, then both return the same key, not the aged

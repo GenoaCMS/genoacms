@@ -3,7 +3,7 @@ type: rfc
 number: 52
 title: Core records activity through the logging contract
 status: auditing
-commits: [f3b6f4c1, 70476dcd]
+commits: [f3b6f4c1, 70476dcd, 8f4582dc, 2ee1e330, 0092680d]
 audit: []
 depends: [51, 53]
 architecture: [architecture/activity.md, architecture/signing.md, architecture/storage.md]

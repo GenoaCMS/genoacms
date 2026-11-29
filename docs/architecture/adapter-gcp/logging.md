@@ -2,7 +2,7 @@
 type: architecture
 title: "GCP logging: Cloud Logging"
 codes: [CLG]
-verified: ab0f3821
+verified: 065208d0
 ---
 
 # GCP logging: Cloud Logging
@@ -54,8 +54,8 @@ instance's rate of logged events.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| GF41 | **A Cloud Logging adapter that writes every record as `NOTICE` passes every test, unit, contract and conformance.** Breaks nothing today, and leaves CLG-3's severity unchecked. Cause: every test writes `severity: 'notice'`. Also unchecked: `structOf` corrupting a payload value or adding a key passes the unit tests (the contract and conformance tests catch it); a `credentials` option and a `logName` with `#` in CLG-1; and CLG-2's `toEqual` accepts `{ projectId, credentials: undefined }` where `{ projectId }` is required. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CLG-1, CLG-2, CLG-3. | open |
-| GF42 | **CLG-3 says a signed envelope read back verifies, but no test of this adapter signs or verifies one.** Breaks CLG-3's last sentence as a tested claim. Cause: `test/contract/logging.test.ts` writes a payload shaped like an envelope and checks it reads back equal; verifying needs core's keys, which only `activity.md` LOG-2's e2e test has. The sentence follows from `jsonPayload` being kept member for member, which the contract test checks. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CLG-3. | open |
+| GF41 | **A Cloud Logging adapter that writes every record as `NOTICE` passes every test, unit, contract and conformance.** Breaks nothing today, and leaves CLG-3's severity unchecked. Cause: every test writes `severity: 'notice'`. Also unchecked: `structOf` corrupting a payload value or adding a key passes the unit tests (the contract and conformance tests catch it); a `credentials` option and a `logName` with `#` in CLG-1; and CLG-2's `toEqual` accepts `{ projectId, credentials: undefined }` where `{ projectId }` is required. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CLG-1, CLG-2, CLG-3. | fixed, RFC-0051 (`065208d0`) |
+| GF42 | **CLG-3 says a signed envelope read back verifies, but no test of this adapter signs or verifies one.** Breaks CLG-3's last sentence as a tested claim. Cause: `test/contract/logging.test.ts` writes a payload shaped like an envelope and checks it reads back equal; verifying needs core's keys, which only `activity.md` LOG-2's e2e test has. The sentence follows from `jsonPayload` being kept member for member, which the contract test checks. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CLG-3. | fixed, RFC-0051 (CLG-3 amended) |
 
 ### History
 
@@ -104,9 +104,6 @@ percent-encoded, with:
 | `severity` | `record.severity` in uppercase (`DEBUG`, `INFO`, `NOTICE`, `WARNING`, `ERROR`) |
 | `labels` | `genoacms_category`: `record.category`, plus `genoacms_<key>: <value>` for each own entry of `record.labels` when present |
 | `jsonPayload` | `record.payload`, member for member |
-
-Read back, a `jsonPayload` holding a signed envelope verifies as core signed it (`signing.md`
-VFY-1).
 
 - Test: `packages/adapter-gcp/src/logging/runtime.test.ts`, `packages/adapter-gcp/test/contract/logging.test.ts`
 - Level: unit, contract

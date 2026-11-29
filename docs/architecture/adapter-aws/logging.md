@@ -2,7 +2,7 @@
 type: architecture
 title: "AWS logging: CloudWatch Logs"
 codes: [CWL]
-verified: f4c991db
+verified: 065208d0
 ---
 
 # AWS logging: CloudWatch Logs
@@ -47,8 +47,8 @@ so only in `rejectedLogEventsInfo`. Resolving such a write would acknowledge a r
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| WF30 | **A CloudWatch Logs adapter that creates its stream before setting retention, or ignores a failed `PutRetentionPolicy`, passes every test.** Breaks nothing today, and leaves CWL-4 unchecked: retention is set before the stream is created, and a failure of either call rejects the write. Cause: `src/logging/runtime.test.ts` checks which calls are made, not their order, and fails only `DescribeLogGroups`; the contract test runs against a group that has retention. Also unchecked: an omitted `labels` written as `labels: {}` (CWL-2), and CWL-1's `credentials` option, a 512-character `logGroup`, `@` in a name, `retentionDays: null`, and the region and credentials the client is constructed with. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-1, CWL-2, CWL-4. | open |
-| WF31 | **CWL-2 says a signed envelope parsed back verifies, but no test of this adapter signs or verifies one.** As `adapter-gcp/logging.md` GF42, for `test/contract/logging.test.ts` of this adapter. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-2. | open |
+| WF30 | **A CloudWatch Logs adapter that creates its stream before setting retention, or ignores a failed `PutRetentionPolicy`, passes every test.** Breaks nothing today, and leaves CWL-4 unchecked: retention is set before the stream is created, and a failure of either call rejects the write. Cause: `src/logging/runtime.test.ts` checks which calls are made, not their order, and fails only `DescribeLogGroups`; the contract test runs against a group that has retention. Also unchecked: an omitted `labels` written as `labels: {}` (CWL-2), and CWL-1's `credentials` option, a 512-character `logGroup`, `@` in a name, `retentionDays: null`, and the region and credentials the client is constructed with. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-1, CWL-2, CWL-4. | fixed, RFC-0051 (`065208d0`) |
+| WF31 | **CWL-2 says a signed envelope parsed back verifies, but no test of this adapter signs or verifies one.** As `adapter-gcp/logging.md` GF42, for `test/contract/logging.test.ts` of this adapter. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-2. | fixed, RFC-0051 (CWL-2 amended) |
 
 ### History
 
@@ -86,8 +86,7 @@ is the operator's: the runtime never creates it.
 
 A `LogRecord` becomes one log event whose `timestamp` is the record's `at` and whose
 `message` is the record serialized as JSON, `{ at, severity, category, labels?, payload }`, member
-for member. Parsed back, a `payload` holding a signed envelope verifies as core signed it
-(`signing.md` VFY-1).
+for member.
 
 - Test: `packages/adapter-aws/src/logging/runtime.test.ts`, `packages/adapter-aws/test/contract/logging.test.ts`
 - Level: unit, contract

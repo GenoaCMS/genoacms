@@ -2,7 +2,7 @@
 type: architecture
 title: Conformance suites
 codes: [CONF]
-verified: ab0f3821
+verified: 065208d0
 ---
 
 # Conformance suites
@@ -69,8 +69,8 @@ it fails too; the suite reports the first failure.
 | CF37 | *History.* **The authentication suite refuses a throttled `getIdentity`.** The test `getIdentity returns null for an unknown subject` runs a property that expects `null`, and does not accept an error whose message starts with `authentication/throttled`; CONF-4 accepts one anywhere in a property. A rate-limited lookup fails the suite. The properties over `authenticate`, and the sequence, accept it. Found 2026-10-08 by CS5 (`authentication.md`). CONF-4. || fixed, RFC-0033 |
 | CF38 | **The authentication suite requires the same answer on every call.** The sequence property also compares each answer with the first answer to the same call, so a disabled identity answered `disabled` once and `credentials` later fails; CONF-4 allows either, "every time". Found 2026-10-08 by CS5 (`authentication.md`). CONF-4. | open |
 | CF39 | **The mutant test is titled CONF-4, whose text does not state it.** `CONF-4: each assertion fails against its mutant` runs the suite against 20 mutants of the in-memory adapter and expects exactly their tests to fail, which is CD5 and CONF-6 (new) for the authentication suite; RFC-0030 planned it under CONF-4. Found 2026-10-08 by CS5 (`authentication.md`). CONF-4. | open |
-| CF69 | **A logging adapter that stores a different `at` or `severity`, or rewrites escapes in text, has no mutant, and the mutant that cuts records does not pin the 64 KiB bound.** Breaks CONF-6: each assertion fails against a mutant. Cause: `packages/conformance/test/mutants/logging.js` has no mutant that alters `at`, `severity` or the escaping of text, and its record-cutting mutant cuts at 32 KiB, so a suite whose 64 KiB check stored 40 KiB would still kill it; cutting at 65,535 bytes pins the bound. `src/index.d.ts` is never type-checked, so CONF-1's signature of `runLoggingConformance` is checked by nothing. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CONF-1, CONF-6, `logging.md` LOGS-2. | open |
-| CF70 | **CONF-6 promises that exactly the test holding an assertion fails against its mutant, but the logging and database mutants each name the tests they fail, often several.** Breaks CONF-6 as written; the tests check something weaker and true. Cause: `logging.test.js` and `database.test.js` compare each mutant's failed tests with the list the mutant declares, and a mutant that breaks a shared step, such as reading back, fails every test that reads back. No test fails only `write resolves only once the record is stored`. Found 2026-11-29 implementing RFC-0051, and again by its audit (`logging.md` CS10). CONF-6. | open |
+| CF69 | **A logging adapter that stores a different `at` or `severity`, or rewrites escapes in text, has no mutant, and the mutant that cuts records does not pin the 64 KiB bound.** Breaks CONF-6: each assertion fails against a mutant. Cause: `packages/conformance/test/mutants/logging.js` has no mutant that alters `at`, `severity` or the escaping of text, and its record-cutting mutant cuts at 32 KiB, so a suite whose 64 KiB check stored 40 KiB would still kill it; cutting at 65,535 bytes pins the bound. `src/index.d.ts` is never type-checked, so CONF-1's signature of `runLoggingConformance` is checked by nothing. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CONF-1, CONF-6, `logging.md` LOGS-2. | fixed, RFC-0051 (`065208d0`) |
+| CF70 | **CONF-6 promises that exactly the test holding an assertion fails against its mutant, but the logging and database mutants each name the tests they fail, often several.** Breaks CONF-6 as written; the tests check something weaker and true. Cause: `logging.test.js` and `database.test.js` compare each mutant's failed tests with the list the mutant declares, and a mutant that breaks a shared step, such as reading back, fails every test that reads back. No test fails only `write resolves only once the record is stored`. Found 2026-11-29 implementing RFC-0051, and again by its audit (`logging.md` CS10). CONF-6. | fixed, RFC-0051 (CONF-6 amended) |
 | CF40 | *History.* **The mutant test can fail its run with an unhandled vitest timeout.** It runs 20 child Vitest runs with `spawnSync`, which blocks the worker for 30 s to 150 s. In 1 of 4 local runs, all 21 tests passed and the run exited 1 on an unhandled error from a vitest timer, after 147 s; CI fails the job on such an error. The full message was not captured. Found 2026-10-08 by CS5 (`authentication.md`). CONF-4. | fixed: each child run is asynchronous, so the worker no longer blocks, and runs only `authentication.mutant.js` |
 | CF41 | **The package's behavior that no statement covers, and a stale README.** The authentication suite requires an exact `Identity`, so an adapter returning other fields fails (a reading CS4 left open); `fast-check` is a runtime dependency of the published package; the package's README describes only the storage and database suites. Found 2026-10-08 by CS5 (`authentication.md`). CONF-1, CONF-4. | open |
 | CF43 | **The authentication suite ignores the answers to wrong passwords in its sequence, and tries no transforms** (CS6). An adapter that answers `disabled` to a wrong password after any `getIdentity`, one that accepts the reversed or doubled password, and one whose `getIdentity` matches an NFKC-equivalent or zero-width-prefixed subject all pass it. So does an adapter that throws `authentication/throttled` for every wrong input, a reading CS4 left open. Shown 2026-10-08 by CS6. CONF-4, AUTHN-2, AUTHN-4. || partly fixed, RFC-0033; open: the throttling reading |
@@ -230,9 +230,9 @@ Each test carries the IDs it checks (CD4).
 
 #### CONF-6 · Each assertion fails against a mutant
 
-The package's own tests run each suite against an adapter that violates exactly one of its
-assertions, once per assertion, and expect exactly the test holding that assertion to fail (CD5).
+The package's own tests run each suite against adapters that each violate one of its assertions,
+every assertion violated by at least one of them, and expect exactly the tests the adapter names
+to fail, the test holding that assertion among them (CD5).
 
-- Test: none yet
+- Test: `packages/conformance/test/database.test.js`, `packages/conformance/test/logging.test.js`
 - Level: conformance
-- State: new (no RFC yet)

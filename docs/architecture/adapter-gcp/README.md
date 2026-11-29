@@ -282,8 +282,8 @@ Every `G` ID, where it lives, and its state.
 | GF38 | Deleting a directory of more than one page never ends | fixed | [`storage.md`](storage.md) |
 | GF39 | A read right after an overwrite can return the previous value | open | [`secrets.md`](secrets.md) |
 | GF40 | The runtime default `nodejs22` is one CI no longer tests on | open; decided to raise, RFC to come | [`deployment.md`](deployment.md) |
-| GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | open | [`logging.md`](logging.md) |
-| GF42 | No test signs and verifies the envelope CLG-3 says reads back | open | [`logging.md`](logging.md) |
+| GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
+| GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GS2 | A failing build fails the deploy (live) | automated, RFC-0025 | [`deployment.md`](deployment.md) |
 | GS3 | Signed URLs work under the runtime identity | not run | [`storage.md`](storage.md) |

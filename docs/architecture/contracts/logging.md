@@ -2,7 +2,7 @@
 type: architecture
 title: Logging contract
 codes: [LOGS]
-verified: f4c991db
+verified: 065208d0
 ---
 
 # Logging contract
@@ -65,7 +65,7 @@ splitting.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| CF68 | **No test would notice the logging types losing `readonly`, `labels` accepting values other than strings, `at` becoming optional or `payload` accepting a non-object, nor `defineLoggingAdapter` changing the descriptor it is given.** Breaks nothing today, and leaves LOGS-1 and `adapter-model.md` MOD-5 unchecked where a consumer relies on them. Cause: `packages/contracts/src/logging/types.test-d.ts` checks only that a writer is an `Adapter` and that three malformed records are not `LogRecord`s; `define.test.js` checks the copy `defineLoggingAdapter` returns, not its argument afterwards, nor the kind in its type. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). LOGS-1, MOD-5. | open |
+| CF68 | **No test would notice the logging types losing `readonly`, `labels` accepting values other than strings, `at` becoming optional or `payload` accepting a non-object, nor `defineLoggingAdapter` changing the descriptor it is given.** Breaks nothing today, and leaves LOGS-1 and `adapter-model.md` MOD-5 unchecked where a consumer relies on them. Cause: `packages/contracts/src/logging/types.test-d.ts` checks only that a writer is an `Adapter` and that three malformed records are not `LogRecord`s; `define.test.js` checks the copy `defineLoggingAdapter` returns, not its argument afterwards, nor the kind in its type. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). LOGS-1, MOD-5. | fixed, RFC-0051 (`065208d0`) |
 
 ### History
 

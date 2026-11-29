@@ -307,7 +307,7 @@ flowchart LR
 | BRW-6 · Uploading | e2e | BJ2a | [architecture/storage.md](architecture/storage.md) |
 | BRW-7 · Creating a directory | e2e | BJ2b | [architecture/storage.md](architecture/storage.md) |
 | BRW-8 · Renaming | e2e | BJ2c | [architecture/storage.md](architecture/storage.md) |
-| BRW-9 · Moving here | e2e | BJ2d | [architecture/storage.md](architecture/storage.md) |
+| BRW-9 · Moving here | unit, e2e | BJ2d | [architecture/storage.md](architecture/storage.md) |
 | BRW-10 · Deleting | e2e | BJ2e | [architecture/storage.md](architecture/storage.md) |
 | BRW-11 · Malformed submissions | unit | — | [architecture/storage.md](architecture/storage.md) |
 | BRW-12 · The browser as a picker | e2e | BJ3a | [architecture/storage.md](architecture/storage.md) |
@@ -371,7 +371,7 @@ flowchart LR
 | CONF-3 · The database suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
 | CONF-4 · The authentication suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
 | CONF-5 · The identity-store suite (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-6 · Each assertion fails against a mutant (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONF-6 · Each assertion fails against a mutant | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
 | CWL-1 · Descriptor | unit | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
 | CWL-2 · The log event | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
 | CWL-3 · The stream | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
