@@ -34,6 +34,14 @@ rotation cell at it:
    so the next signing reads again at once.
 3. `memoryStorage.ts` and `memorySecrets.ts` record reads, so that the tests can count them.
 
+**Amended after its falsification audit** (`signing.md` YS1; YU5):
+- a rotation or a revocation by this process that fails after it began still marks the state
+  stale, so a revocation whose manifest was written but whose key file or seed was not deleted
+  takes effect at once (YF12);
+- REG-7 drops a clause no signing can observe (YU5);
+- tests for each change of this process's own, the retry, a failed manifest read and the
+  `KeyResolver` guard, which no test checked (YF11).
+
 ## Files
 
 **Modify or create only:**
@@ -48,6 +56,8 @@ rotation cell at it:
 | `packages/core/src/lib/script/signing/keyResolution.server.test.ts` | the tests of §Tests |
 | `packages/core/src/lib/script/signing/keyResolver.ts` | `invalidate()` also drops the manifest read in flight, and a read begun before an invalidation no longer fills the cache when it lands; comment-free, as the class is |
 | `packages/core/src/lib/script/signing/keyResolver.test.ts` | the `KeyResolver` test of §Tests |
+| `packages/core/src/lib/script/signing/keyResolution.server.ts`, by the amendment | `rotateSubordinateKey` and `revokeSubordinateKey` clear the resolver and mark the state stale in `finally`, so also when the write rejects (YF12) |
+| `packages/core/src/lib/script/signing/keyResolution.server.test.ts`, `keyResolver.test.ts`, by the amendment | the tests of §Tests, by the amendment |
 | `.changeset/signing-key-cache.md` | `'@genoacms/core': minor`; one paragraph: signing keeps its key, and re-reads the manifest and the policy every 60 s, so a revocation elsewhere reaches every instance within that time |
 
 ```ts
@@ -81,6 +91,21 @@ The changed statement, with the inserted text marked:
 
 `| subordinateKeyRotationDays | 1 to 365 | when the current key rotates as it is used<ins> (REG-7)</ins> |`
 The rest of POL-1 is unchanged.
+
+### Amended by the audit
+
+**REG-7**, by the amendment. The first paragraph becomes:
+
+> A process signs with the key its copy of the manifest names `current`. Before signing, it
+> reads the manifest again, and the policy, when its copy of either is at least 60,000 ms old or
+> when the process itself has since rotated or revoked a key (REG-3), or tried to and failed, or
+> written the policy (POL-2); it reads neither otherwise. A read that began before such a change of
+> this process's own does not count as one after it. Concurrent signings that find a copy stale
+> read it once.
+
+In the third paragraph, `reads that seed again only for a key it has not derived or has revoked`
+becomes `reads that seed again only for a key it has not derived`. The rest of REG-7 is unchanged
+as `e2491a58` left it.
 
 ### Details for the implementer
 
@@ -125,6 +150,11 @@ The rest of POL-1 is unchanged.
 - **`revokeSubordinateKey(keyId)`** deletes `derived.get(keyId)` and calls `markSigningStateStale()`
   after `revokeAndPublish` resolves; `rotateSubordinateKey()` calls `markSigningStateStale()`
   after `rotateAndPublish` resolves. Both still call `resolver.invalidate()`.
+- **A change that fails**, by the amendment: `rotateSubordinateKey` and `revokeSubordinateKey`
+  run `rotateAndPublish` and `revokeAndPublish` in `try` and, in `finally`, call
+  `resolver.invalidate()` and `markSigningStateStale()`, and `revokeSubordinateKey` also deletes
+  `derived.get(keyId)`. A rejection still propagates unchanged. A failure before any write costs
+  the next signing one read of the manifest and the policy.
 - **`resolveVerificationKey`** is unchanged. It shares the resolver, so a refresh for signing also
   refreshes the manifest it verifies with; this narrows, never widens, what verifies.
 - **Tests** reset the module with `vi.resetModules()` as the file does today and move the clock
@@ -200,6 +230,56 @@ The rest of POL-1 is unchanged.
   - the existing `POL-3: the current key does not rotate when due while the policy is damaged`,
     unchanged.
 
+By the amendment (YF11, YF12), in `keyResolution.server.test.ts` (unit), `describe('signing state')`:
+- `REG-7: signings within 60 s read the policy and the seed once` and `REG-7: concurrent first
+  signings read once` also assert that the signings read the manifest once:
+  `memory.reads(MANIFEST_PATH)` rose by 1 from before the first signing. The second now
+  bootstraps the manifest and resets the module first, so that bootstrapping's own reads are not
+  counted.
+- `REG-7: a manifest read begun before this process's own write does not hide it` also asserts
+  that the policy was read once during the test.
+- `REG-7: revoking this process's current key is used at the next signing`: given a signing, when
+  `revokeSubordinateKey(<its keyId>)` resolves and it signs again within 1 ms, then it returns the
+  key the returned manifest names `current`, `resolveVerificationKey(<revoked keyId>)` is not
+  `ok`, and the policy has been read twice.
+- `REG-7, YF12: a revocation that fails after writing the manifest is used at the next signing`:
+  given a signing and deleting the key file of its key rejecting (`failDeletesOf`), when
+  `revokeSubordinateKey(<its keyId>)` rejects and it signs again within 1 ms, then it returns the
+  key the stored manifest names `current`, not the revoked one, and
+  `resolveVerificationKey(<revoked keyId>)` is not `ok`.
+- `REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing`:
+  given a signing and writing the manifest's mark rejecting, when `rotateSubordinateKey()` rejects
+  and it signs again within 1 ms, then it returns the key the stored manifest names `current`.
+- `REG-7: a key rotated when due is rotated once`: given the current key due (`ageCurrentKey`)
+  and a fresh module, when it signs twice within 1 ms, then both return the same key, not the aged
+  one, and the stored manifest's `sequence` rose by exactly 1.
+- `REG-7, POL-2: a policy written while a refresh is in flight is used by that signing`: given
+  the current key's `createdAt` 2 days ago, the stored policy at `subordinateKeyRotationDays: 30`,
+  a fresh module and the next policy read held open, when a signing starts, its policy read
+  begins, `updateUserSecurityPolicy` writes `subordinateKeyRotationDays: 1` and the held read is
+  released, then that signing returns a key other than the aged one.
+- `REG-7: concurrent signings after this process's own write read once`: given a fresh module and
+  the next policy read held, when a signing A starts, its read begins, `rotateSubordinateKey()`
+  resolves, the next policy read is held again, a signing B starts and its read begins, A's read
+  is released and A resolves, a signing C starts and B's read is released, then B and C return
+  the same key and the policy was read twice during the test.
+- `REG-7: a manifest that cannot be used fails the signing, and is read again at the next`: given
+  a bootstrapped instance, a fresh module and the stored manifest replaced by `not json`, when it
+  signs, then it rejects with `registry/unusable: registry-not-json`; when the manifest is put back
+  and it signs again within 1 ms, then it resolves to the key the manifest names `current`. (A
+  manifest read that rejects is not used: `loadRegistry` reports it as absent, and bootstrapping
+  then reads the stored manifest again, so the signing does not fail.)
+- `REG-3, REG-7: the manifest this process reads right after its own rotation names the new key`:
+  given a signing, when `rotateSubordinateKey()` resolves, then `getRegistry()` returns a
+  manifest whose `current` is the rotated manifest's.
+
+In `keyResolver.test.ts` (unit), by the amendment:
+- `VFY-1: a read begun before an invalidation does not fill the cache after the read that
+  replaced it`: given a load that answers late with a manifest listing a key, when a resolution
+  starts, `invalidate()` is called, a second resolution starts, its load answers with a manifest
+  revoking the key and it settles, and only then the late load answers, then the first resolution
+  resolves the key, and a third finds it unresolvable.
+
 ## Steps
 
 1. **Baseline.** Run `pnpm --filter @genoacms/core test:unit`, `pnpm --filter @genoacms/core check`
@@ -214,7 +294,14 @@ The rest of POL-1 is unchanged.
    current with their `Test:` lines, set YF10 to `fixed, RFC-0053 (<hash>)`, and set this RFC
    `status: auditing` with `commits`.
 5. **Audit.** A falsification audit of REG-7 by an agent that did not write the code; findings
-   amend this RFC (WORKFLOW §8.2). Then `status: implemented` with `audit`.
+   amend this RFC (WORKFLOW §8.2). Then `status: implemented` with `audit` (done: `signing.md`
+   YS1).
+6. **Amendment.** The findings YF11 and YF12 and the decision YU5 in `signing.md`, then this
+   RFC, separately. Then the tests of §Tests by the amendment, written first; those that fail
+   before the fix (YF12) are marked `it.fails` (`test(core): RFC-0053's audit tests`). Then the
+   code by §Details (`fix(core): a failed rotation or revocation also refreshes this process's
+   signing state (RFC-0053)`). Then REG-7 by §Amended by the audit, YF11 and YF12 fixed, the
+   commits added to `commits`. The amended statement is audited again.
 
 ## Verification
 
@@ -255,6 +342,11 @@ a Verification entry and named in `audit`. Until it finds nothing open, this RFC
 - The tests need read counters added to two shared test helpers.
 
 **Blindspots & missed edge cases**
+- By the amendment, a change of this process's own that fails before writing anything still
+  costs the next signing a read of the manifest and the policy. A failure is rare enough that the
+  read is cheaper than deciding whether the write landed.
+- The audit's tests of the concurrent refreshes order promises by hand. They pin the order the
+  code takes today; a refactor that awaits differently may need them rewritten, not the code.
 - An instance whose manifest read fails at a refresh keeps failing to sign until a read succeeds,
   as today; it does not fall back to the copy it had. Signing with a copy whose freshness cannot
   be checked would extend the revoked-key window without bound.

@@ -7,7 +7,7 @@ commits: [cc57858d, ab0f3821, f4c991db]
 audit: []
 depends: []
 architecture: [architecture/contracts/logging.md, architecture/activity.md, architecture/adapter-gcp/logging.md, architecture/adapter-aws/logging.md, architecture/host.md, architecture/configuration.md, architecture/contracts/adapter-model.md, architecture/contracts/conformance.md]
-changes: [LOGS-1 added, LOGS-2 added, LOGS-3 added, LOGS-4 added, LOG-4 added, HST-9 added, CLG-1 added, CLG-2 added, CLG-3 added, CLG-4 added, CWL-1 added, CWL-2 added, CWL-3 added, CWL-4 added, CWL-5 added, CFG-3 compatible, CFG-4 compatible, LDR-16 compatible, LDR-17 compatible, MOD-4 compatible, MOD-5 compatible, CONF-1 compatible]
+changes: [LOGS-1 added, LOGS-2 added, LOGS-3 added, LOGS-4 added, LOG-4 added, HST-9 added, CLG-1 added, CLG-2 added, CLG-3 added, CLG-4 added, CWL-1 added, CWL-2 added, CWL-3 added, CWL-4 added, CWL-5 added, CFG-3 compatible, CFG-4 compatible, LDR-16 compatible, LDR-17 compatible, MOD-4 compatible, MOD-5 compatible, CONF-1 compatible, CONF-6 added]
 commit-subject: "feat(contracts): the logging contract, its config, and the Cloud Logging and CloudWatch Logs adapters (RFC-0051)"
 ---
 
@@ -38,12 +38,25 @@ record activity yet: that is RFC-0052.
    with deduplicated cold-start initialization, `retentionDays` applied only to a log group without
    retention (CWL-1 to CWL-5).
 
+**Amended after its falsification audit** (`contracts/logging.md` CS10):
+- CONF-6 states what the mutant tests check: each mutant fails exactly the tests it names, the test
+  holding its assertion among them (CF70), and the logging mutants cover `at`, `severity`,
+  escaping and the 64 KiB bound (CF69);
+- CLG-3 and CWL-2 stop claiming a verification no test of theirs runs; that a signed entry verifies
+  is `activity.md` LOG-2's, checked end to end (GF42, WF31);
+- tests for what no test checked: the logging types and `defineLoggingAdapter`'s argument (CF68),
+  `logging: null` and the manifest's `logging` (AF1), `host.logging()` failing, closed and
+  misconfigured (DF1), every severity and the options of the GCP adapter (GF41), and the order of
+  the AWS adapter's calls, a failed `PutRetentionPolicy`, omitted labels and its options (WF30).
+  No code changes.
+
 ## Files
 
 **Modify or create only:**
 
 | File | Change |
 | :-- | :-- |
+| the test files of §Tests by the amendment; `packages/conformance/vitest.config.js`, `tsconfig.test-d.json`, and `typescript` added to its `devDependencies` with `pnpm-lock.yaml`, by the amendment | the type test of CONF-1 and the tests of CS10's findings |
 | `packages/contracts/src/logging/index.d.ts` | new: `LogSeverity`, `LogRecord`, `Adapter`, `MAX_RECORD_BYTES`, `recordBytes` |
 | `packages/contracts/src/logging/index.js` | new: `MAX_RECORD_BYTES = 65_536`, `recordBytes(record)` |
 | `packages/contracts/src/logging/types.test-d.ts` | new, by §Tests |
@@ -197,6 +210,21 @@ declare function runDatabaseConformance (
 
 The rest of CONF-1 is unchanged.
 
+### Amended by the audit
+
+**CONF-6**, `added` (it was new with no RFC; this RFC's mutant tests carry it). It becomes:
+
+> The package's own tests run each suite against adapters that each violate one of its assertions,
+> every assertion violated by at least one of them, and expect exactly the tests the adapter names
+> to fail, the test holding that assertion among them (CD5).
+
+**CLG-3**, by the amendment. The sentence `Read back, a jsonPayload holding a signed envelope
+verifies as core signed it (signing.md VFY-1).` is removed; `jsonPayload` kept member for member
+is what the adapter promises, and `activity.md` LOG-2 verifies what core signed.
+
+**CWL-2**, by the amendment. The sentence `Parsed back, a payload holding a signed envelope verifies
+as core signed it (signing.md VFY-1).` is removed, for the same reason.
+
 ### Details for the implementer
 
 - **`recordBytes`** is `Buffer.byteLength(JSON.stringify(record), 'utf8')`. It is in the contract so
@@ -239,6 +267,9 @@ The rest of CONF-1 is unchanged.
   `readTimeoutMs` passes.
 
 ## Non-goals
+
+- By the amendment: verifying a signed envelope in an adapter's own tests. It needs core's keys,
+  which only the e2e tests have.
 
 - Recording activity, the `Actor`, the signed entry, the timeout, fail-open handling (`activity.md`
   ACT-1 to ACT-6, LOG-1 to LOG-3): RFC-0052.
@@ -400,6 +431,81 @@ The rest of CONF-1 is unchanged.
   against the runtime on `loggingLogGroup`, reading back with `FilterLogEvents` and the pattern
   `{ $.category = "<category>" }`.
 
+By the amendment (CS10). No test below needs a change of code; one that fails is a defect, and
+amends this RFC before anything else.
+- `packages/contracts/src/logging/types.test-d.ts` (unit) › `LOGS-1: the record's members are
+  read-only and typed`: given `LogRecord`, then each member is `readonly`; `labels` is
+  `Record<string, string> | undefined`; `payload` is `Record<string, unknown>`; a record without
+  `at`, with `labels: { a: 1 }` or with `payload: 'x'` does not compile.
+- `packages/contracts/src/logging/types.test-d.ts` (unit) › `MOD-4, MOD-5: defineLoggingAdapter is
+  typed by the logging registry`: given `defineLoggingAdapter`, then its return type's `kind` is
+  `'logging'`; given `LoggingAdapters` augmented with `'x/log': { a: string }`, then
+  `OptionsOf<LoggingAdapters, 'x/log'>` is `{ a: string }`.
+- `packages/contracts/src/define.test.js` (unit) › `MOD-5: %o leaves the descriptor it is given
+  unchanged`, for each stamp: given a descriptor object with `kind: 'something-else'`, when stamped,
+  then the object passed in still has that `kind`, is not frozen, and has the same keys.
+- `packages/config/src/load/loader.test.ts` (unit):
+  - `LOG-4: exactly one logging provider (a stanza of null)`, a case of the existing table: given
+    `logging: null`, when it loads, then
+    the one issue is `config/logging-provider-count` at `logging.providers`, `exactly one provider
+    is allowed, found 0`.
+  - `LOG-4, LDR-17: the manifest carries the logging stanza`: given one logging provider, when the
+    config loads, then `manifest.config.logging.providers` deep-equals the stanza's providers.
+- `packages/config/src/manifest.test.ts` (unit) › `LDR-19, LOG-4: the runtime manifest keeps the
+  logging stanza`: given a manifest with `config.logging`, when `toRuntimeManifest` runs, then the
+  result's `config.logging` deep-equals it.
+- `packages/config/src/host/host.test.ts` (unit):
+  - `HST-9, HST-2: a logging construction that rejects is tried again`: given a logging provider
+    whose `create` rejects once, when `logging()` is awaited twice, then the first rejects with
+    that error and the second resolves to the adapter, `create` having run twice.
+  - `HST-9, HST-7: close() discards the logging adapter`: given `logging()` resolved, when
+    `close()` resolves and `logging()` is awaited again, then `create` has run twice.
+  - `HST-9, HST-3: a failing logging option reports its path`: given a logging provider whose
+    `credentials` names a secret the store does not hold, when `logging()` is awaited, then it
+    rejects with `secrets/missing`, its message naming `logging.providers.<name>.options.credentials`.
+- `packages/config/test/types/config.test.ts` (unit, unverified: `tsc`) › `loggingProvider` with
+  a specifier registered in `LoggingAdapters` takes its option type; a wrong option is a type error.
+- `packages/conformance/test/mutants/logging.js`: the mutant `cuts records over 32 KiB` becomes
+  `cuts records over 65 535 bytes`, naming the same tests; new mutants `stores another at`,
+  `stores another severity` and `escapes the line breaks of the payload`, each naming the tests that
+  fail against it, so `CONF-6: each logging assertion fails against its mutant` covers them.
+- `packages/conformance/test/index.test-d.ts` (unit, a Vitest type test the package's new
+  `vitest.config.js` includes, with `tsconfig.test-d.json` and `typescript` as a dev dependency; in
+  `test/`, as `src/` is published) › `CONF-1: the suites' signatures`: given `runLoggingConformance`,
+  then it takes a `LoggingAdapter` and `{ readBack, readTimeoutMs? }` and returns `void`; a
+  fixture without `readBack` does not compile.
+- `packages/adapter-gcp/src/logging/runtime.test.ts` (unit):
+  - `CLG-3: each severity is written in uppercase`: given one record of each `LogSeverity`, when
+    each is written, then the entries' severities are `DEBUG`, `INFO`, `NOTICE`, `WARNING`,
+    `ERROR` in that order.
+  - `CLG-3: the payload is the entry's data, no more and no less`: given a payload with a nested
+    object, an array, `null` and an empty object, when written, then the entry's `jsonPayload`,
+    decoded from its `Struct`, `toStrictEqual`s the payload.
+  - `CLG-2, COM-4: one client per provider, ADC without credentials` uses `toStrictEqual`, so a
+    client created with `credentials: undefined` fails it.
+- `packages/adapter-gcp/src/logging/descriptor.test.ts` (unit):
+  - `CLG-1: credentials is accepted`: given `credentials` as a service account object, then no
+    reason.
+  - `CLG-1: logName is checked` also gives `'a#b'` the `logName must be …` reason.
+- `packages/adapter-aws/src/logging/runtime.test.ts` (unit):
+  - `CWL-4: retention is set before the stream is created`: given `retentionDays: 30` and a group
+    without retention, when a record is written, then the commands ran in the order
+    `DescribeLogGroups`, `PutRetentionPolicy`, `CreateLogStream`, `PutLogEvents`.
+  - `CWL-4: a failed PutRetentionPolicy rejects the write and is retried`: given
+    `PutRetentionPolicy` rejecting once, when two records are written, then the first write rejects
+    with that error and creates no stream, and the second sets retention, creates a stream and
+    writes.
+  - `CWL-2: a record without labels has none in its message`: given a record without `labels`,
+    when written, then the parsed message has no `labels` key.
+  - `CWL-1: the client takes the region and credentials`: given `credentials`, when the provider
+    is created, then the `CloudWatchLogsClient` was configured with that `region` and those
+    credentials.
+- `packages/adapter-aws/src/logging/descriptor.test.ts` (unit):
+  - `CWL-1: credentials is accepted`: given `credentials` with an access key, then no reason.
+  - `CWL-1: logGroup is checked` also gives `'a@b'` the reason, and 512 `a`s none.
+  - `CWL-1, LOGS-4: retentionDays is one of the periods CloudWatch accepts` also gives `null`
+    the reason.
+
 ## Steps
 
 1. **Baseline.** `pnpm -r test`, `pnpm --filter @genoacms/config test`, `pnpm run docs:check`:
@@ -429,7 +535,11 @@ The rest of CONF-1 is unchanged.
     LDR-16, LDR-17, MOD-4, MOD-5; set this RFC `status: auditing` with `commits`.
 11. **Audit.** A falsification audit of every statement this RFC adds or changes, by an agent that
     did not write the code; findings amend this RFC (WORKFLOW §8.2). Then `status: implemented` with
-    `audit`.
+    `audit` (done: `contracts/logging.md` CS10).
+12. **Amendment.** The findings of CS10 in their documents, then this RFC, separately. Then the
+    tests of §Tests by the amendment (`test: RFC-0051's audit tests`); none is expected to fail.
+    Then CONF-6, CLG-3 and CWL-2 by §Amended by the audit, the findings fixed, the commits added to
+    `commits`. The amended statements are audited again.
 
 ## Verification
 
@@ -485,6 +595,11 @@ open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLO
   update.
 
 **Blindspots & missed edge cases**
+- By the amendment, no adapter test shows that a signed envelope survives the provider; the e2e
+  test of LOG-2 does, for Cloud Logging only, and nothing does for CloudWatch Logs until an AWS e2e
+  run exists.
+- By the amendment, CONF-6 accepts a mutant that fails more tests than its assertion's, so it no
+  longer shows that each test checks one thing; CD4's IDs in titles carry that instead.
 - Cloud Logging stores `jsonPayload` as a protobuf `Struct`, where every number is a double. An
   integer above 2^53 in a signed payload would come back changed and fail verification. Core's
   activity entries hold only `at` and counts, far below it; the suite's 13-digit integer checks the

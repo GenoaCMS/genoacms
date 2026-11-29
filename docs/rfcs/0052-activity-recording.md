@@ -6,8 +6,8 @@ status: auditing
 commits: [f3b6f4c1, 70476dcd]
 audit: []
 depends: [51, 53]
-architecture: [architecture/activity.md, architecture/signing.md]
-changes: [ACT-1 added, ACT-2 added, ACT-3 added, ACT-4 added, ACT-5 added, ACT-6 added, LOG-1 added, LOG-2 added, LOG-3 added, ENV-1 compatible]
+architecture: [architecture/activity.md, architecture/signing.md, architecture/storage.md]
+changes: [ACT-1 added, ACT-2 added, ACT-3 added, ACT-4 added, ACT-5 added, ACT-6 added, LOG-1 added, LOG-2 added, LOG-3 added, ENV-1 compatible, BRW-9 compatible]
 commit-subject: "feat(core): record activity through the logging contract (RFC-0052)"
 ---
 
@@ -43,6 +43,17 @@ costing three secret-store round trips.
    denials; end-to-end tests in `packages/core/e2e/activity.test.ts` covering AJ1a to AJ1d, AJ2a
    and AJ2c against real Cloud Logging (with signature verification against the instance's published
    key manifest) and a separate fail-open build.
+
+**Amended after its falsification and scenario audit** (`activity.md` AS1; AU16, AU17):
+- ACT-4 says that each denial is recorded once, so a request meeting two records two (AF10, AU16);
+- moving a selection checks write permission on every counted item before refusing any, so a
+  person without it is denied (AF9, AU17; `storage.md` BRW-9);
+- the e2e harness verifies the key manifest's root signature, refuses a revoked key and keeps an
+  entry's metadata, and the scenario tests check what their scenarios record (AF8);
+- tests for what no test checked: denials ending a request in `handleError`, `load` and
+  `nextPage` (AF2), the wrappers and failed targets of ACT-1 and ACT-2 (AF3), the timeout and the
+  fail-open of signing (AF4), the edges of LOG-1's bounds (AF5), ACT-3's failed sign-in, awaiting
+  and address (AF6), and ACT-6's address and request identity (AF7).
 
 ## Files
 
@@ -221,7 +232,35 @@ The changed statement, with the inserted text marked:
 `genoacms.activityEntry.v1` (`activity.md`)</ins>. …`
 The rest of ENV-1 is unchanged.
 
+### Amended by the audit
+
+**ACT-4**, by the amendment. The first two sentences become:
+
+> Each `PermissionDeniedError` (`authorization.md` GRT-5) that a request or MCP tool call meets
+> writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource`
+> omitted for an instance-scoped permission, once however many boundaries it passes: a request that
+> meets two denials records two, and a selection records its first.
+
+The rest of ACT-4 is unchanged.
+
+### `architecture/storage.md`
+
+#### BRW-9 · Moving here (changed, compatible), by the amendment
+
+After `A directory moved into itself or below itself fails, as an item (BRW-14).`:
+<ins>`Before moving anything, it needs write permission on every item it counts and on that item's
+destination; without it, nothing moves and the request is denied.`</ins>
+The rest of BRW-9 is unchanged.
+
 ### Details for the implementer
+
+- **The move action**, by the amendment: in `routes/(admin)/storage/[bucketId]/[...path]/contents/+page.server.ts`,
+  `requireUserWrites` takes every move, `moves`, not `allowed`; `allowed` goes. The refusal of
+  an item below itself stays in `moveUserItems`'s `refuse`.
+- **The e2e harness**, by the amendment: `verifiedActivity` in `e2e/activityLog.ts` verifies the
+  stored manifest with the root key derived from the instance's root seed (read from the run's
+  secrets file, as `e2e/signing.ts` reads secrets), refuses a key whose entry has `revokedAt`,
+  and `readEntries` returns each entry's `labels`, `severity` and `timestamp` beside its data.
 
 - **No mutation of cached `AuthContext`:** `getAuthContext(subject)` returns the object held in
   `GrantCache`. `withRequestIdentity` MUST return a fresh shallow copy so concurrent requests for
@@ -488,6 +527,85 @@ The rest of ENV-1 is unchanged.
     and creates a document, then both succeed and server stderr contains
     `[genoacms:activity] unrecorded:` with no email or token.
 
+By the amendment (AS1):
+- `packages/core/src/lib/script/activity/denials.server.test.ts` (unit):
+  - `ACT-4: a denial that ends a request in handleError is recorded`: given a principal and a
+    `PermissionDeniedError` nothing recorded, when `handleError` runs with it, then one
+    `permission.denied` entry with that `permission` and `resource` is written.
+  - `ACT-4: a denial in the storage page's load is recorded once`: given a principal without
+    `storage:read` on the bucket, when the contents page's `load` rejects and `handleError` runs
+    with its error, then one entry is written.
+  - `ACT-4: a denial in nextPage is recorded once`: as above, for `listing.remote.ts`'s
+    `nextPage`.
+  - `ACT-4: a request that meets two denials records two`: given a principal with neither
+    `pages:read` nor `components:read`, when `/components/pages/<page>`'s layout `load` rejects
+    and `handleError` runs with its error, then two entries are written, one per permission.
+- `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts` (unit)
+  › `ACT-4, BRW-9: moving only items below themselves without write permission is denied`: given a
+  principal with `storage:read` only and a selection of one directory moved into itself, when
+  `move` runs, then it answers 403 with `permission-denied` and calls no storage service.
+  Expected to fail until the code changes.
+- `packages/core/src/lib/script/activity/services.server.test.ts` (unit):
+  - `ACT-1: deleting a component the user registered records component.delete`: given a component
+    registered through `registerUserComponentHeader`, when `deleteUserComponent` resolves, then one
+    `component.delete` entry with `{ component }` is written.
+  - `ACT-2: uploading a selection records storage.upload per bucket` and `ACT-2: moving a selection
+    records storage.move with its destination`: given two items, when `uploadUserObjects` and
+    `moveUserItems` resolve, then one `succeeded` entry each, with both items, and for the move
+    `destination` the directory.
+  - `ACT-1: a failed create records the target of a failure`: given each of `createUserDocument`,
+    `registerUserComponentHeader`, `createUserComponent` and `addUserChildNode` failing after its
+    permission check, then the `failed` entry's target is `{ collection }`, `{ name }`, `{ name }`
+    and `{ page, node: <parent> }`.
+  - `ACT-2: a selection with nothing done writes no succeeded entry`: given a selection whose every
+    item fails, then only a `failed` entry is written.
+  - `ACT-2: a selection's failed entry carries the first failure's code`: given two items failing
+    with `storage/unavailable` and then `storage/not-found`, then the `failed` entry's `error`
+    is `storage/unavailable`.
+  - `ACT-1: a read writes no entry`: given `getUserComponentHeader`, `listUserComponentCatalog`
+    and `openUserPageEntry` resolving, then no entry is written.
+- `packages/core/src/lib/script/activity/record.server.test.ts` (unit):
+  - `LOG-3: a write is given 3000 ms`: given `logging.write` resolving after 2,999 ms, then the
+    entry is recorded and nothing is logged; given 3,000 ms, then `[genoacms:activity] unrecorded:`
+    is logged.
+  - `LOG-3: a fast write leaves no timer`: given `logging.write` resolving at once, when
+    `recordActivity` resolves, then `vi.getTimerCount()` is 0.
+  - `ACT-5, LOG-3: signing that does not answer is cut at the timeout`: given
+    `getCurrentSigningKey` never resolving, when `recordActivity` runs, then it resolves after
+    3,000 ms and the unrecorded line is logged.
+  - `ACT-5: signing that rejects is logged, not thrown`: given `getCurrentSigningKey` rejecting,
+    then `recordActivity` resolves and the unrecorded line is logged.
+- `packages/core/src/lib/script/activity/entry.test.ts` (unit), at each edge of LOG-1:
+  - `LOG-1: error codes at the edge of the pattern`: `a/b` and `a-b/c` are kept; `foo/`, `a//b`,
+    `/a` and `A/b` become `error`.
+  - `LOG-1: a string of 512 bytes is kept, one of 513 is cut to 509 and …`.
+  - `LOG-1: an array of 50 elements is kept without a total, one of 51 keeps 50 and its total`.
+  - `LOG-1: an entry too large loses the last element of its longest array`: given two arrays, the
+    longer one loses its last elements, in order, and the shorter one none.
+- `packages/core/src/lib/script/activity/sessions.server.test.ts` (unit):
+  - `ACT-3: a failed sign-in writes no entry`: given wrong credentials, when `login` fails, then no
+    entry is written.
+  - `ACT-3: sign-in and sign-out wait for their entries`: given `logging.write` held open, when
+    `login` and then `logout` run, then neither resolves until its write is released.
+  - `ACT-3, ACT-6: the sign-in route records the client's address`: given the login action with
+    `getClientAddress()` answering `203.0.113.7`, then the entry's `actor.address` is
+    `203.0.113.7`.
+- `packages/core/src/lib/script/activity/entry.test.ts` (unit) › `ACT-6: the client address`:
+  `clientAddressOf` answers what `getClientAddress` answers, and `unknown` when it throws or
+  the event has none; `withRequestIdentity` leaves out a member that is `undefined`.
+- `packages/core/src/routes/mcp/server.test.ts` (unit) › `ACT-6: an MCP call records the request's
+  address`: given a tool call that records with `getClientAddress()` answering `203.0.113.7`, then
+  the entry's `actor.address` is `203.0.113.7`.
+- `packages/core/e2e/activity.test.ts` (e2e), by the amendment, with the harness of §Details:
+  `AJ1a`, `AJ2a` and `AJ2c` check that `actor.address` is an IP address, not `unknown`, and
+  that each entry's labels hold `genoacms_category: activity` and its action and its severity is
+  `NOTICE`; `AJ1d` checks the exact `permission` and `resource`; `AJ1c` checks that both the
+  sign-in and the change were reported unrecorded; `AJ2c` checks `target: {}`. And
+  `AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry`: given a
+  principal with `storage:bucket:read` only, when it opens `/collections/authors`, then the page
+  answers 403 and one verified `permission.denied` entry names `db:collection:read` on
+  `authors`.
+
 ## Steps
 
 1. **Baseline.** Run `pnpm --filter @genoacms/core test:unit`, `pnpm --filter @genoacms/core check`,
@@ -513,7 +631,13 @@ The rest of ENV-1 is unchanged.
    and set this RFC `status: auditing` with `commits`.
 8. **Audit.** Falsification audit of every statement this RFC adds or changes by an agent that did
    not write the code; findings amend this RFC (WORKFLOW §8.2). Then `status: implemented` with
-   `audit`.
+   `audit` (done: `activity.md` AS1).
+9. **Amendment.** The findings and decisions of AS1 in `activity.md`, then this RFC, separately.
+   Then the tests of §Tests by the amendment and the e2e harness (`test(core): RFC-0052's audit
+   tests`), the move test marked `it.fails`. Then the move action (`fix(core): moving a selection
+   checks every item's permission first (RFC-0052)`). Then ACT-4 and BRW-9 by §Amended by the
+   audit, AF2 to AF10 fixed, the commits added to `commits`. The amended statements are audited
+   again.
 
 ## Verification
 
@@ -566,6 +690,10 @@ open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLO
 - Adding a second `vite build` in `e2e/globalSetup.ts` adds ~10–15 s to the E2E suite startup.
 
 **Blindspots & missed edge cases**
+- By the amendment, a person who may write the items but not a destination below one of them is
+  now denied the whole move, where an item below itself used to fail alone.
+- By the amendment, the e2e harness derives the root key from the run's secrets file; a run whose
+  instance keeps its root seed elsewhere needs the harness changed.
 - `packages/core/src/routes/(admin)/storage/.../contents/+page.server.ts` calls `requireUserWrites`
   and `requireUserDeletes` *before* the selection functions. When a selection is denied there,
   `refusalOf` catches `PermissionDeniedError` and records one `permission.denied`. `recordDenial`
