@@ -354,7 +354,7 @@ describe('signing state', () => {
     expect(memory.reads(POLICY_PATH)).toBe(2)
   })
 
-  it.fails('REG-7, YF12: a revocation that fails after writing the manifest is used at the next signing', async () => {
+  it('REG-7, YF12: a revocation that fails after writing the manifest is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     failDeletesOf(keyFilePathOf(first.keyId), 'storage down')
@@ -368,7 +368,7 @@ describe('signing state', () => {
     expect((await signing.resolveVerificationKey(first.keyId)).ok).toBe(false)
   })
 
-  it.fails('REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing', async () => {
+  it('REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     failSecretWriteOnceOf(REGISTRY_SEQUENCE_SECRET, 'secrets down')

@@ -167,12 +167,19 @@ async function getRegistry (): Promise<KeyManifest> {
   return await resolver.getRegistry()
 }
 
-/** Rotates, then drops the cache so this instance sees its own new key without waiting. */
-async function rotateSubordinateKey (): Promise<KeyManifest> {
-  const rotated = await rotateAndPublish()
+// REG-7, YF12
+function forgetSigningState (): void {
   resolver.invalidate()
   markSigningStateStale()
-  return rotated
+}
+
+/** Rotates, then drops the cache so this instance sees its own new key without waiting. */
+async function rotateSubordinateKey (): Promise<KeyManifest> {
+  try {
+    return await rotateAndPublish()
+  } finally {
+    forgetSigningState()
+  }
 }
 
 /**
@@ -184,11 +191,12 @@ async function rotateSubordinateKey (): Promise<KeyManifest> {
  * has to bite in the process that performed it, not merely in the document it wrote.
  */
 async function revokeSubordinateKey (keyId: string): Promise<KeyManifest> {
-  const revoked = await revokeAndPublish(keyId)
-  resolver.invalidate()
-  state.derived.delete(keyId)
-  markSigningStateStale()
-  return revoked
+  try {
+    return await revokeAndPublish(keyId)
+  } finally {
+    state.derived.delete(keyId)
+    forgetSigningState()
+  }
 }
 
 export {
