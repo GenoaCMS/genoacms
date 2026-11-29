@@ -83,7 +83,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(streamsWritten()).toEqual([retried])
   })
 
-  it('CWL-4: retention is set only on a group without one', async () => {
+  it('CWL-4, LOGS-4: retention is set only on a group without one', async () => {
     cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
     const withoutRetention = await provider({ retentionDays: 30 })
     await withoutRetention.write(record(1))

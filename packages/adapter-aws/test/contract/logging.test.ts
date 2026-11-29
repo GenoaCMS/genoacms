@@ -55,7 +55,7 @@ describe.runIf(enabled)('CloudWatch Logs, against AWS', { timeout: INGESTION_MS 
     expect(stored?.logStreamName).toMatch(STREAM_NAME)
   })
 
-  it('CWL-4: retention is set on a group without one, and kept on a group with one', async () => {
+  it('CWL-4, LOGS-4: retention is set on a group without one, and kept on a group with one', async () => {
     const withoutRetention = await runtime.create({ region, logGroup: loggingLogGroup, retentionDays: 1 }, { name: 'contract', resources: [] })
     const withRetention = await runtime.create({ region, logGroup: retainedGroup, retentionDays: 1 }, { name: 'contract', resources: [] })
 

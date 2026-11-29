@@ -27,7 +27,7 @@ describe('the CloudWatch Logs logging descriptor', () => {
     expect(validate({ ...VALID, logGroup: '/genoacms/logging#1' })).toEqual([])
   })
 
-  it('CWL-1: retentionDays is one of the periods CloudWatch accepts', () => {
+  it('CWL-1, LOGS-4: retentionDays is one of the periods CloudWatch accepts', () => {
     for (const retentionDays of PERIODS) expect(validate({ ...VALID, retentionDays })).toEqual([])
     for (const retentionDays of [0, 2, 36500, 30.5, '30']) {
       expect(validate({ ...VALID, retentionDays })).toEqual([RETENTION_INVALID])
