@@ -108,4 +108,49 @@ describe('recording an entry', () => {
     ])
     expect(unhandled).not.toHaveBeenCalled()
   })
+
+  it('LOG-3: a write is given 3000 ms', async () => {
+    const lines = captureConsole()
+    vi.useFakeTimers()
+    for (const ms of [2_999, 3_000]) {
+      setLoggingAdapter({ write: async () => { await new Promise<void>(resolve => { setTimeout(resolve, ms) }) } })
+      const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+      await vi.advanceTimersByTimeAsync(3_000)
+      await recorded
+    }
+
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
+  })
+
+  it('LOG-3: a fast write leaves no timer', async () => {
+    vi.useFakeTimers()
+    setLoggingAdapter(recording().adapter)
+
+    await recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ACT-5, LOG-3: signing that does not answer is cut at the timeout', async () => {
+    const lines = captureConsole()
+    vi.useFakeTimers()
+    setLoggingAdapter(recording().adapter)
+    vi.mocked(keyResolution.getCurrentSigningKey).mockImplementationOnce(async () => await new Promise(() => {}))
+
+    const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    await expect(recorded).resolves.toBeUndefined()
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
+  })
+
+  it('ACT-5: signing that rejects is logged, not thrown', async () => {
+    const lines = captureConsole()
+    setLoggingAdapter(recording().adapter)
+    vi.mocked(keyResolution.getCurrentSigningKey).mockRejectedValueOnce(new Error('signing/current-key-unavailable: k'))
+
+    await expect(recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')).resolves.toBeUndefined()
+
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: signing/current-key-unavailable: k'])
+  })
 })

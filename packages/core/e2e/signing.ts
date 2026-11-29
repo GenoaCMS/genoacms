@@ -3,10 +3,10 @@ import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { isNotFound } from '@genoacms/contracts/storage'
 import secretsRuntime from '@genoacms/adapter-secrets-env/runtime'
 import { storedSecretName } from '@genoacms/config/host'
-import { getAlgorithm } from '../src/lib/script/signing/algorithms'
-import { sign, fromBase64, type SignedEnvelope } from '../src/lib/script/signing/envelope'
+import { getAlgorithm, ROOT_ALGORITHM } from '../src/lib/script/signing/algorithms'
+import { sign, fromBase64, type SignedEnvelope, type VerificationKey } from '../src/lib/script/signing/envelope'
 import { parseKeyManifest, currentKey } from '../src/lib/script/signing/registry'
-import { subordinateSeedSecret } from '../src/lib/script/signing/secretNames'
+import { subordinateSeedSecret, ROOT_SEED_SECRET } from '../src/lib/script/signing/secretNames'
 import type { JsonValue } from '../src/lib/script/signing/canonical'
 
 const projectId = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
@@ -41,12 +41,22 @@ export async function readKeyFile (keyId: string): Promise<{ keyId: string, alg:
   return await readStoredJSON(`.genoacms/keys/public/${keyId}.json`) as { keyId: string, alg: string, publicKey: string } | undefined
 }
 
-async function readSeed (keyId: string): Promise<Uint8Array> {
+async function readStoredSeed (name: string): Promise<Uint8Array> {
   const secrets = secretsRuntime.create({ path: inject('secretsFile') }, { name: 'e2e', resources: [], projectRoot: '/' })
-  const seed = await secrets.getSecret(storedSecretName('E2E', subordinateSeedSecret(keyId)))
+  const seed = await secrets.getSecret(storedSecretName('E2E', name))
   const bytes = seed === undefined ? undefined : fromBase64(seed)
-  if (bytes === undefined) throw new Error(`e2e/no-seed: the secrets file holds no seed for ${keyId}`)
+  if (bytes === undefined) throw new Error(`e2e/no-seed: the secrets file holds no ${name}`)
   return bytes
+}
+
+async function readSeed (keyId: string): Promise<Uint8Array> {
+  return await readStoredSeed(subordinateSeedSecret(keyId))
+}
+
+/** The root public key of the running instance, derived from its root seed in the run's secrets file (REG-1). */
+export async function readRootVerificationKey (): Promise<VerificationKey> {
+  const keypair = getAlgorithm(ROOT_ALGORITHM).generateKeypair(await readStoredSeed(ROOT_SEED_SECRET))
+  return { alg: ROOT_ALGORITHM, publicKey: keypair.publicKey }
 }
 
 /** Signs a definition with the running instance's current subordinate key, as core would (COL-7). */

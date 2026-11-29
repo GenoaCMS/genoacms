@@ -16,6 +16,7 @@ const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 
 vi.mock('$app/server', () => ({
   form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
+  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
   getRequestEvent: () => request
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
@@ -129,5 +130,52 @@ describe('denials that end a request', () => {
 
     expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
     expect(denials()).toHaveLength(1)
+  })
+})
+
+describe('denials that end a request in handleError', () => {
+  const nobody: AuthContext = principal([], 'u2')
+  const handleError = async (error: unknown, auth: AuthContext): Promise<void> => {
+    const hooks = await importModule('../../../hooks.server.ts')
+    await hooks.handleError({ error, event: { locals: { auth } }, status: 500, message: 'Internal Error' })
+  }
+
+  it('ACT-4: a denial that ends a request in handleError is recorded', async () => {
+    await handleError(new PermissionDeniedError('u2', 'db:collection:read', 'test'), nobody)
+
+    expect(denials()).toHaveLength(1)
+    expect(denials()[0].payload).toMatchObject({ payload: { target: { permission: 'db:collection:read', resource: 'test' }, outcome: 'denied' } })
+  })
+
+  it('ACT-4: a denial in the storage page\'s load is recorded once', async () => {
+    request.locals = { auth: nobody }
+    const { load } = await route('storage/[bucketId]/[...path]/contents/+page.server.ts')
+
+    const answer = await load({ params: { bucketId: 'genoacms', path: '' }, locals: { auth: nobody } }).catch((error: unknown) => error)
+    await handleError(answer, nobody)
+
+    expect(answer).toMatchObject({ status: 403 })
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: a denial in nextPage is recorded once', async () => {
+    request.locals = { auth: nobody }
+    const { nextPage } = await route('storage/[bucketId]/[...path]/contents/listing.remote.ts')
+
+    const answer = await nextPage({ bucket: 'genoacms', directory: '', pageToken: 't' }).catch((error: unknown) => error)
+    await handleError(answer, nobody)
+
+    expect(answer).toMatchObject({ status: 403 })
+    expect(denials()).toHaveLength(1)
+  })
+
+  it('ACT-4: a request that meets two denials records two', async () => {
+    request.locals = { auth: nobody }
+    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+
+    const answer = await load({ params: { pageName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
+    await handleError(answer, nobody)
+
+    expect(denials().map(record => (record.payload as Parsed).payload.target.permission).sort()).toEqual(['components:read', 'pages:read'])
   })
 })

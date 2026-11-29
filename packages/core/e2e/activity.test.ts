@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest'
 import { randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 import type { Page } from 'playwright'
 import { startServer, type RunningServer, type User } from './server'
 import { signIn, signOut } from './client'
 import { enabled, removeInstance } from './bucket'
 import { deleteDocuments } from './database'
 import { launchBrowser, closeBrowser, signedInSession, visit, type Session } from './browser'
-import { verifiedEntries, settledEntries, type ActivityPayload } from './activityLog'
+import { verifiedEntries, settledEntries, type ActivityEntry, type ActivityPayload } from './activityLog'
 
 const SETUP_TIMEOUT_MS = 300_000
 const TEST_TIMEOUT_MS = 240_000
@@ -27,6 +28,12 @@ const createdAuthors: string[] = []
 let nextId = 1
 
 const bySubject = (subject: string) => (payload: ActivityPayload): boolean => payload.actor.subject === subject
+
+function expectRecordedFromTheRequest (entry: ActivityEntry): void {
+  expect(isIP(entry.actor.address)).not.toBe(0)
+  expect(entry.labels).toMatchObject({ genoacms_category: 'activity', genoacms_action: entry.action })
+  expect(entry.severity).toBe('NOTICE')
+}
 
 async function callTool (name: string, args: unknown): Promise<{ isError: boolean, text: string, output: Record<string, unknown> }> {
   const response = await fetch(`${server.origin}/mcp`, {
@@ -94,6 +101,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
       target: { provider: 'primary' },
       outcome: 'succeeded'
     })
+    expectRecordedFromTheRequest(entry)
   })
 
   it('AJ1a, ACT-1, ACT-2, ACT-6, LOG-1, LOG-2: changes by a person and by an agent record verified entries', async () => {
@@ -109,7 +117,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
       target: { collection: 'authors', document },
       outcome: 'succeeded'
     })
-    expect(created.actor.address).not.toBe('')
+    expectRecordedFromTheRequest(created)
     const [registered] = await verifiedEntries('component.register', since, bySubject(AGENT))
     expect(registered).toMatchObject({
       actor: { kind: 'agent', subject: AGENT },
@@ -144,9 +152,21 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     const byDan = await settledEntries('permission.denied', since, bySubject(dan.subject))
     const byAgent = await settledEntries('permission.denied', since, bySubject(AGENT), 0)
     expect(byDan).toHaveLength(1)
-    expect(byDan[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied', target: { permission: expect.any(String) } })
+    expect(byDan[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied', target: { permission: 'storage:bucket:delete', resource: BUCKET } })
     expect(byAgent).toHaveLength(1)
-    expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: expect.any(String) } })
+    expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: 'db:collection:write', resource: 'test' } })
+  })
+
+  it('AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry', async () => {
+    const since = Date.now()
+
+    const answer = await danSession.page.goto(`${server.origin}/collections/authors`)
+
+    expect(answer?.status()).toBe(403)
+    const denied = await verifiedEntries('permission.denied', since, payload =>
+      bySubject(dan.subject)(payload) && payload.target.permission === 'db:collection:read' && payload.target.resource === 'authors')
+    expect(denied).toHaveLength(1)
+    expect(denied[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied' })
   })
 
   it('AJ2c, ACT-3: signing out records a verified session.sign-out entry', async () => {
@@ -159,6 +179,8 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expect(answer.cookie).toBeNull()
     const [entry] = await verifiedEntries('session.sign-out', since, bySubject(ada.subject))
     expect(entry).toMatchObject({ actor: { kind: 'person', subject: ada.subject, email: ada.email }, outcome: 'succeeded' })
+    expect(entry.target).toEqual({})
+    expectRecordedFromTheRequest(entry)
   })
 
   it('AJ1c, ACT-5, LOG-3: a failing logging provider does not block sign-in or changes', async () => {
@@ -173,7 +195,8 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
       expect(signedIn.outcome).toBe('signed-in')
       expect(document).not.toBe('')
       const output = failing.output()
-      expect(output).toContain(UNRECORDED)
+      expect(output).toContain(`${UNRECORDED} session.sign-in: `)
+      expect(output).toContain(`${UNRECORDED} document.create: `)
       expect(output).not.toContain(ada.email)
       expect(output).not.toContain(ada.password)
       expect(output).not.toContain(agentToken)

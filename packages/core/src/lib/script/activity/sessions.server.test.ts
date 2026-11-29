@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Cookies } from '@sveltejs/kit'
 import type { LogRecord } from '@genoacms/contracts/logging'
 import { verify } from '#lib/script/signing/envelope.js'
@@ -9,13 +9,13 @@ const COOKIE_NAME = 'session'
 const IDENTITY = { subject: 'subject-1', email: 'admin@example.com' }
 const ADDRESS = '203.0.113.7'
 
-const logged = vi.hoisted(() => ({ records: [] as LogRecord[] }))
+const logged = vi.hoisted(() => ({ records: [] as LogRecord[], held: undefined as Promise<void> | undefined, signIn: 'signed-in' as 'signed-in' | 'failed' }))
 
 vi.mock('#lib/script/host.server.js', () => ({
   host: {
     get cookieName () { return COOKIE_NAME },
     authenticationProviderKeys: ['array'],
-    logging: async () => ({ write: async (record: LogRecord) => { logged.records.push(record) } })
+    logging: async () => ({ write: async (record: LogRecord) => { await logged.held; logged.records.push(record) } })
   }
 }))
 vi.mock('#lib/script/signing/rootKey.server.js', () => ({ getSessionKey: async () => new Uint8Array(32).fill(7) }))
@@ -24,7 +24,9 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
   accessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: 30 })
 }))
 vi.mock('#lib/script/auth/providers.server.js', () => ({
-  signIn: async () => ({ outcome: 'signed-in', provider: 'array', identity: { subject: 'subject-1', email: 'admin@example.com' } }),
+  signIn: async () => logged.signIn === 'failed'
+    ? { outcome: 'failed', failure: 'invalid-credentials' }
+    : { outcome: 'signed-in', provider: 'array', identity: { subject: 'subject-1', email: 'admin@example.com' } },
   revalidate: async () => null
 }))
 vi.mock('#lib/script/authorization/resolution.server.js', () => ({ resolvePrincipal: async () => ({ known: true, warnings: [] }) }))
@@ -50,6 +52,12 @@ async function verifiedEntry (record: LogRecord): Promise<Parsed> {
 }
 
 describe('sessions', () => {
+  beforeEach(() => {
+    logged.records = []
+    logged.held = undefined
+    logged.signIn = 'signed-in'
+  })
+
   it('ACT-3: sign-in and sign-out record succeeded entries', async () => {
     const cookies = cookieJar()
     const actor = { kind: 'person', subject: IDENTITY.subject, email: IDENTITY.email, address: ADDRESS }
@@ -62,5 +70,45 @@ describe('sessions', () => {
       { at: expect.any(Number), actor, action: 'session.sign-in', target: { provider: 'array' }, outcome: 'succeeded' },
       { at: expect.any(Number), actor, action: 'session.sign-out', target: {}, outcome: 'succeeded' }
     ])
+  })
+
+  it('ACT-3: a failed sign-in writes no entry', async () => {
+    logged.signIn = 'failed'
+
+    await expect(login(IDENTITY.email, 'wrong', cookieJar(), ADDRESS)).rejects.toThrow()
+
+    expect(logged.records).toEqual([])
+  })
+
+  it('ACT-3: sign-in and sign-out wait for their entries', async () => {
+    let release!: () => void
+    logged.held = new Promise<void>(resolve => { release = resolve })
+    const cookies = cookieJar()
+    let settled = false
+
+    const signingIn = login(IDENTITY.email, 'password', cookies, ADDRESS).then(() => { settled = true })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(settled).toBe(false)
+    release()
+    await signingIn
+
+    logged.held = new Promise<void>(resolve => { release = resolve })
+    settled = false
+    const signingOut = logout(cookies, { kind: 'person', subject: IDENTITY.subject, address: ADDRESS }).then(() => { settled = true })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(settled).toBe(false)
+    release()
+    await signingOut
+  })
+
+  it('ACT-3, ACT-6: the sign-in route records the client\'s address', async () => {
+    const { actions } = await import('../../../routes/login/+page.server')
+    const body = new FormData()
+    body.set('username', IDENTITY.email)
+    body.set('password', 'password')
+
+    await actions.default({ request: new Request('http://localhost/login', { method: 'POST', body }), cookies: cookieJar(), getClientAddress: () => ADDRESS } as never).catch(() => undefined)
+
+    expect((await verifiedEntry(logged.records[0])).actor.address).toBe(ADDRESS)
   })
 })

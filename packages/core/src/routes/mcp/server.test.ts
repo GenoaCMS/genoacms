@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { declared, declareAgent, clearDeclarations, captureConsole } from '#lib/script/testing/host.js'
-import { callEndpoint } from '#lib/script/testing/mcp.js'
+import type { LogRecord } from '@genoacms/contracts/logging'
+import { declared, declareAgent, clearDeclarations, captureConsole, setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
+import { callEndpoint, endpointEvent } from '#lib/script/testing/mcp.js'
+import { importModule } from '#lib/script/testing/requests.js'
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
@@ -36,7 +38,10 @@ beforeEach(() => {
   declareAgent('agent:site-builder', TOKEN, ['Page builder'])
 })
 
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => {
+  clearLoggingAdapter()
+  vi.restoreAllMocks()
+})
 
 describe('the MCP endpoint', () => {
   it('MCP-2: no header, a wrong token and a cookie alone each answer 401 with WWW-Authenticate', async () => {
@@ -83,5 +88,16 @@ describe('the MCP endpoint', () => {
       expect(line).not.toContain(TOKEN)
       expect(line).not.toContain(WRONG)
     }
+  })
+
+  it('ACT-6: an MCP call records the request\'s address', async () => {
+    const records: LogRecord[] = []
+    setLoggingAdapter({ write: async (record) => { records.push(record) } })
+    const route = await importModule('/src/routes/mcp/+server')
+    const event = { ...endpointEvent({ token: TOKEN, body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'create_page', arguments: { name: 'about', component: 'x' } } } }), getClientAddress: () => '203.0.113.7' }
+
+    await route.POST(event)
+
+    expect(records.map(record => (record.payload as { payload: { actor: { address: string } } }).payload.actor.address)).toEqual(['203.0.113.7'])
   })
 })

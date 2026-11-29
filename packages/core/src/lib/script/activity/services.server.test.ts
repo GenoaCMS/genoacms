@@ -237,6 +237,49 @@ describe('changes', () => {
   })
 })
 
+describe('changes the audit found untested', () => {
+  it('ACT-1: deleting a component the user registered records component.delete', async () => {
+    const editor = await editorService()
+    const uid = await editor.createUserComponent(person, 'Script')
+    const component = await editor.getUserComponent(person, uid)
+
+    await expectSucceeded(async () => await editor.deleteUserComponent(person, component), 'component.delete', { component: uid })
+  })
+
+  it('ACT-1: a failed create records the target of a failure', async () => {
+    const components = await headerService()
+    const editor = await editorService()
+    const pages = await pagesService()
+    const database = await databaseService()
+    const failedOf = async (act: () => Promise<unknown>): Promise<Array<Pick<Entry, 'action' | 'target' | 'outcome'>>> =>
+      (await entriesOf(async () => await act().catch(() => undefined))).map(({ action, target, outcome }) => ({ action, target, outcome }))
+
+    expect(await failedOf(async () => await database.createUserDocument(person, testCollection, { name: 1 })))
+      .toEqual([{ action: 'document.create', target: { collection: 'test' }, outcome: 'failed' }])
+    expect(await failedOf(async () => await components.registerUserComponentHeader(person, { name: 'Dyn', type: 'dynamic', attributes: [] })))
+      .toEqual([{ action: 'component.register', target: { name: 'Dyn' }, outcome: 'failed' }])
+    vi.spyOn(memoryProviders, 'uploadObject').mockRejectedValueOnce(new Error('storage/unavailable: down'))
+    expect(await failedOf(async () => await editor.createUserComponent(person, 'Script')))
+      .toEqual([{ action: 'component.register', target: { name: 'Script' }, outcome: 'failed' }])
+    expect(await failedOf(async () => await pages.addUserChildNode(person, 'home', pageVersion('home'), { parent: 'root', slot: CHILDREN, componentUID: '5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' })))
+      .toEqual([{ action: 'page.edit', target: { page: 'home', node: 'root' }, outcome: 'failed' }])
+  })
+
+  it('ACT-1: a read writes no entry', async () => {
+    const components = await headerService()
+    const pages = await pagesService()
+    const { listUserComponentCatalog } = await service('#lib/script/components/publication/user.server.js')
+
+    const entries = await entriesOf(async () => {
+      await components.getUserComponentHeader(person, { uid: card.uid })
+      await listUserComponentCatalog(person)
+      await pages.openUserPageEntry(person, 'home')
+    })
+
+    expect(entries).toEqual([])
+  })
+})
+
 describe('selections', () => {
   it('ACT-2: a selection done whole writes one succeeded entry', async () => {
     for (const name of ['a', 'b', 'c']) storeSimplePage(name)
@@ -282,6 +325,50 @@ describe('selections', () => {
       { action: 'storage.delete', outcome: 'failed', target: { bucket, items: ['c.txt'] }, error: 'storage/not-found' },
       { action: 'storage.delete', outcome: 'succeeded', target: { bucket: other, items: ['b.txt'] }, error: undefined }
     ])
+  })
+
+  it('ACT-2: uploading a selection records storage.upload per bucket', async () => {
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.uploadUserObjects(person, [
+      { reference: { bucket, name: 'u/1.txt' }, data: 'x' }, { reference: { bucket, name: 'u/2.txt' }, data: 'y' }
+    ]))
+
+    expect(entries).toMatchObject([{ action: 'storage.upload', outcome: 'succeeded', target: { bucket, items: ['u/1.txt', 'u/2.txt'] } }])
+  })
+
+  it('ACT-2: moving a selection records storage.move with its destination', async () => {
+    memory.set('m/1.txt', 'x')
+    memory.set('m/2.txt', 'y')
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.moveUserItems(person, 'n/', [
+      { reference: { bucket, name: 'm/1.txt' }, destination: 'n/1.txt' }, { reference: { bucket, name: 'm/2.txt' }, destination: 'n/2.txt' }
+    ], () => undefined))
+
+    expect(entries).toMatchObject([{ action: 'storage.move', outcome: 'succeeded', target: { bucket, items: ['m/1.txt', 'm/2.txt'], destination: 'n/' } }])
+  })
+
+  it('ACT-2: a selection with nothing done writes no succeeded entry', async () => {
+    failWhen('deleteObject', () => true, name => `storage/not-found: ${name}`)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.deleteUserItems(person, [{ bucket, name: 'x.txt' }]))
+
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['failed'])
+  })
+
+  it('ACT-2: a selection\'s failed entry carries the first failure\'s code', async () => {
+    memory.set('f/1.txt', 'x')
+    memory.set('f/2.txt', 'y')
+    failWhen('deleteObject', () => true, name => name === 'f/1.txt' ? `storage/unavailable: ${name}` : `storage/not-found: ${name}`)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const storage = await storageService()
+
+    const entries = await entriesOf(async () => await storage.deleteUserItems(person, [{ bucket, name: 'f/1.txt' }, { bucket, name: 'f/2.txt' }]))
+
+    expect(entries).toMatchObject([{ outcome: 'failed', error: 'storage/unavailable' }])
   })
 
   it('ACT-2: a selection that stops at a failure lists no item it never attempted', async () => {

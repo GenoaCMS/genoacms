@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { MAX_RECORD_BYTES, recordBytes } from '@genoacms/contracts/logging'
-import { createAuthContext, withRequestIdentity } from '#lib/script/authorization/context.js'
+import { clientAddressOf, createAuthContext, withRequestIdentity } from '#lib/script/authorization/context.js'
 import { getAlgorithm, SUBORDINATE_ALGORITHM } from '#lib/script/signing/algorithms.js'
 import { sign } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -35,6 +35,13 @@ describe('the actor', () => {
     expect(cached).toEqual(createAuthContext('u1', []))
     expect(attached).not.toBe(cached)
   })
+
+  it('ACT-6: the client address', () => {
+    expect(clientAddressOf({ getClientAddress: () => '203.0.113.7' })).toBe('203.0.113.7')
+    expect(clientAddressOf({ getClientAddress: () => { throw new Error('no address') } })).toBe('unknown')
+    expect(clientAddressOf({})).toBe('unknown')
+    expect(Object.keys(withRequestIdentity(createAuthContext('u1', []), { email: undefined, address: '203.0.113.7' }))).not.toContain('email')
+  })
 })
 
 describe('the error code', () => {
@@ -45,6 +52,11 @@ describe('the error code', () => {
     expect(errorCodeOf(new Error('UPPER/case: x'))).toBe('error')
     expect(errorCodeOf(new Error('collection/not-found'))).toBe('collection/not-found')
     expect(errorCodeOf('administration/locked-by-configuration')).toBe('administration/locked-by-configuration')
+  })
+
+  it('LOG-1: error codes at the edge of the pattern', () => {
+    for (const code of ['a/b', 'a-b/c', 'a']) expect(errorCodeOf(new Error(`${code}: x`))).toBe(code)
+    for (const code of ['foo/', 'a//b', '/a', 'A/b', '1a']) expect(errorCodeOf(new Error(`${code}: x`))).toBe('error')
   })
 })
 
@@ -62,6 +74,31 @@ describe('bounding the target', () => {
     }
     expect(truncateUtf8('short')).toBe('short')
     expect(truncateUtf8('a'.repeat(512))).toBe('a'.repeat(512))
+  })
+
+  it('LOG-1: a string of 512 bytes is kept, one of 513 is cut to 509 and …', () => {
+    expect(truncateUtf8('a'.repeat(512))).toBe('a'.repeat(512))
+    expect(truncateUtf8('a'.repeat(513))).toBe(`${'a'.repeat(509)}…`)
+  })
+
+  it('LOG-1: an array of 50 elements is kept without a total, one of 51 keeps 50 and its total', () => {
+    const names = (length: number): string[] => Array.from({ length }, (_, index) => `item-${index}`)
+
+    expect(boundTarget({ items: names(50) }, meta)).toEqual({ items: names(50) })
+    expect(boundTarget({ items: names(51) }, meta)).toEqual({ items: names(50), itemsTotal: 51 })
+  })
+
+  it('LOG-1: an entry too large loses the last element of its longest array', () => {
+    const big = (prefix: string, length: number): string[] => Array.from({ length }, (_, index) => `${prefix}${index}-${'"\u0001'.repeat(165)}`)
+    const longer = big('l', 50)
+    const shorter = big('s', 20)
+
+    const bounded = boundTarget({ longer, shorter }, meta)
+
+    const kept = bounded.longer as string[]
+    expect(kept.length).toBeLessThan(50)
+    expect(kept).toEqual(longer.slice(0, kept.length))
+    expect(bounded.shorter).toEqual(shorter)
   })
 
   it('LOG-1: boundTarget caps arrays at 50 elements with <name>Total', () => {
