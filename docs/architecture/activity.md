@@ -171,6 +171,7 @@ way.
 | AU12 | 2026-11-27: core signs every entry, whatever the logging provider, and a logging adapter only stores what it receives. A managed logging service is trusted to keep entries, not to vouch for who wrote them: on Google Cloud any workload of the project allowed to write logs can write to any log name. | LOG-1, LOG-2 |
 | AU13 | 2026-11-28: the first logging adapters are Google Cloud Logging, in `@genoacms/adapter-gcp/logging`, and AWS CloudWatch Logs, in `@genoacms/adapter-aws/logging`. | `contracts/logging.md` |
 | AU14 | 2026-11-28: an operation on a selection is recorded once for the whole selection, not once per item: one `succeeded` entry listing the items done and, when some failed, one `failed` entry listing those, with the first failure's code. One entry per item would cost a signature, a write and, with a stalled provider, a 3 s timeout per item, and would leave the array targets and their bound (AD3) without a use. | ACT-2 |
+| AU15 | 2026-11-29: a storage target names one bucket, and the storage delete action deletes every item a request names, in whatever bucket, where moving keeps only the items of the route's bucket. The browse screen selects within one bucket (`storage.md` BRW-10), so only a request made by hand reaches several. The delete is kept as it is, and a selection reaching several buckets writes the entries of AU14 once per bucket, so every bucket a delete reached is in the record under its own name. Attributing every item to the first item's bucket would misname the rest. | ACT-2 |
 
 **AD1. Recording happens post-write inside the service layer, awaited before responding.** ACT-2,
 LOG-3.
@@ -330,6 +331,8 @@ instead of one per item (AU14):
   code of the first failure, written when any failed.
 
 An item the operation never attempted, because it stopped at an earlier failure, is in neither.
+A storage selection whose items lie in more than one bucket is recorded as one selection per bucket,
+in the order the buckets first appear in it, each naming its bucket in its target (AU15).
 
 A `PermissionDeniedError` is recorded only as `permission.denied` (ACT-4), never as a failed change.
 For `key.revoke` of the current key (`signing.md` KEY-4), recording runs after rotation and
