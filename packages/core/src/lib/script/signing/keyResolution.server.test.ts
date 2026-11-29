@@ -69,10 +69,14 @@ const failDeletesOf = (path: string, message: string): void => {
   })
 }
 
-const failSecretWritesOf = (key: string, message: string): void => {
+const failSecretWriteOnceOf = (key: string, message: string): void => {
   const write = memorySecretsProviders.setSecret
+  let failed = false
   vi.spyOn(memorySecretsProviders, 'setSecret').mockImplementation(async (name, value) => {
-    if (name === key) throw new Error(message)
+    if (name === key && !failed) {
+      failed = true
+      throw new Error(message)
+    }
     return await write(name, value)
   })
 }
@@ -367,7 +371,7 @@ describe('signing state', () => {
   it.fails('REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
-    failSecretWritesOf(REGISTRY_SEQUENCE_SECRET, 'secrets down')
+    failSecretWriteOnceOf(REGISTRY_SEQUENCE_SECRET, 'secrets down')
 
     await expect(signing.rotateSubordinateKey()).rejects.toThrow('secrets down')
     vi.setSystemTime(START + 1)
