@@ -63,7 +63,9 @@ splitting.
 
 ### Findings
 
-None.
+| # | Finding | State |
+| :-- | :-- | :-- |
+| CF68 | **No test would notice the logging types losing `readonly`, `labels` accepting values other than strings, `at` becoming optional or `payload` accepting a non-object, nor `defineLoggingAdapter` changing the descriptor it is given.** Breaks nothing today, and leaves LOGS-1 and `adapter-model.md` MOD-5 unchecked where a consumer relies on them. Cause: `packages/contracts/src/logging/types.test-d.ts` checks only that a writer is an `Adapter` and that three malformed records are not `LogRecord`s; `define.test.js` checks the copy `defineLoggingAdapter` returns, not its argument afterwards, nor the kind in its type. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). LOGS-1, MOD-5. | open |
 
 ### History
 
@@ -76,7 +78,16 @@ service kind names the infrastructure primitive—matching `storage`, `database`
 
 ### Verification
 
-None.
+**CS10.** 2026-11-29, falsification audit of the statements RFC-0051 added or changed (LOGS-1 to
+LOGS-4, `activity.md` LOG-4, `host.md` HST-9, `adapter-gcp/logging.md` CLG-1 to CLG-4,
+`adapter-aws/logging.md` CWL-1 to CWL-5, `configuration.md` CFG-3, CFG-4, LDR-16, LDR-17, MOD-4,
+MOD-5 and CONF-1) at `6626c366`, by an agent that wrote none of the code, with 89 mutations of
+`packages/contracts`, `config`, `conformance`, `adapter-gcp` and `adapter-aws`. 56 fail a test, two
+are equivalent or not observable by polling (buffering inside `write`). No defect of the code was
+found. Counterexamples: CF68, `conformance.md` CF69 and CF70, `activity.md` AF1, `host.md` DF1,
+`adapter-gcp/logging.md` GF41 and GF42, `adapter-aws/logging.md` WF30 and WF31. It also found the
+documents missing the changed text of seven statements and two exports of LOGS-1, corrected in
+`e2491a58`.
 
 ## Specification
 

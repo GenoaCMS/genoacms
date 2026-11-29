@@ -222,6 +222,8 @@ Every `W` ID, where it lives, and its state.
 | WF27 | Deleting a secret just deleted can resolve `true` | fixed, RFC-0029 | [`secrets.md`](secrets.md) |
 | WF28 | A secret just force-deleted can fail to read | open | [`secrets.md`](secrets.md) |
 | WF29 | Every function is created on `nodejs22.x`, which CI no longer tests on | open | [`deployment.md`](deployment.md) |
+| WF30 | Retention set after the stream, or a failed `PutRetentionPolicy` ignored, passes every test | open | [`logging.md`](logging.md) |
+| WF31 | No test signs and verifies the envelope CWL-2 says parses back | open | [`logging.md`](logging.md) |
 | WS1 | The Lambda Web Adapter layer's ARN and version | automated, RFC-0026 | [`deployment.md`](deployment.md) |
 | WS2 | What reaches adapter-node through a function URL | automated, RFC-0026; finding WF25 | [`deployment.md`](deployment.md) |
 | WS3 | The permissions a public function URL needs | automated, RFC-0026 | [`deployment.md`](deployment.md) |

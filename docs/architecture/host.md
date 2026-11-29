@@ -55,7 +55,9 @@ hand to tests.
 
 ### Findings
 
-None.
+| # | Finding | State |
+| :-- | :-- | :-- |
+| DF1 | **No test would notice `host.logging()` keeping a failed construction for good, surviving `close()`, or reporting a logging provider's errors at another path.** Breaks nothing today, and leaves HST-9 unchecked where it relies on HST-2, HST-3 and HST-7. Cause: `packages/config/src/host/host.test.ts` covers a logging provider that constructs, two providers and a missing stanza, but no construction that rejects and is retried, no `close()` followed by `logging()`, and no failing `logging.providers.<name>` option. `loggingProvider` is never compiled against a registered `LoggingAdapters` entry. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). HST-9, `configuration.md` CFG-4. | open |
 
 ### History
 

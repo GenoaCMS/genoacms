@@ -45,7 +45,10 @@ so only in `rejectedLogEventsInfo`. Resolving such a write would acknowledge a r
 
 ### Findings
 
-None.
+| # | Finding | State |
+| :-- | :-- | :-- |
+| WF30 | **A CloudWatch Logs adapter that creates its stream before setting retention, or ignores a failed `PutRetentionPolicy`, passes every test.** Breaks nothing today, and leaves CWL-4 unchecked: retention is set before the stream is created, and a failure of either call rejects the write. Cause: `src/logging/runtime.test.ts` checks which calls are made, not their order, and fails only `DescribeLogGroups`; the contract test runs against a group that has retention. Also unchecked: an omitted `labels` written as `labels: {}` (CWL-2), and CWL-1's `credentials` option, a 512-character `logGroup`, `@` in a name, `retentionDays: null`, and the region and credentials the client is constructed with. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-1, CWL-2, CWL-4. | open |
+| WF31 | **CWL-2 says a signed envelope parsed back verifies, but no test of this adapter signs or verifies one.** As `adapter-gcp/logging.md` GF42, for `test/contract/logging.test.ts` of this adapter. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). CWL-2. | open |
 
 ### History
 
