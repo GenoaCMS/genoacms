@@ -7,6 +7,10 @@ const fixture = {
 }
 const key = fixture.collection.primaryKey.key
 const correct = () => memoryDatabase()
+const ascendingIds = () => {
+  let next = 0
+  return () => String(next++).padStart(12, '0')
+}
 
 const JSON_VALUES = 'DATA-2: JSON values read back as written'
 const NOT_JSON = 'DATA-2: a value that is not JSON is refused before any request'
@@ -261,7 +265,7 @@ const MUTANTS = {
     }
   },
   'an update does nothing': {
-    tests: [UPDATE, KEY_IGNORED],
+    tests: [UPDATE, KEY_IGNORED, INEQUALITY_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -431,6 +435,13 @@ const MUTANTS = {
   'an inequality is lost from the second page on': {
     tests: [INEQUALITY_PAGES],
     adapter: () => withParameters(correct(), params => params?.pageToken === undefined || !Array.isArray(params.where)
+      ? params
+      : { ...params, where: params.where.filter(condition => condition.operator === '==') })
+  },
+  // CF71
+  'an inequality is lost from the second page on, the IDs ascending as created': {
+    tests: [INEQUALITY_PAGES],
+    adapter: () => withParameters(memoryDatabase({ assignId: ascendingIds() }), params => params?.pageToken === undefined || !Array.isArray(params.where)
       ? params
       : { ...params, where: params.where.filter(condition => condition.operator === '==') })
   },
