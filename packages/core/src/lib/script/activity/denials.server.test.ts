@@ -188,7 +188,7 @@ describe('the error that ends a request', () => {
   }
   const logged = (): ReturnType<typeof vi.spyOn> => vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-  it.fails('ACT-4: an unexpected error is logged with the stack of each of its causes', async () => {
+  it('ACT-4: an unexpected error is logged with the stack of each of its causes', async () => {
     const log = logged()
     const cause = new Error('storage/unavailable')
     const error = new Error('collection/unverifiable', { cause })
@@ -199,7 +199,7 @@ describe('the error that ends a request', () => {
     expect(answer).toBeUndefined()
   })
 
-  it.fails('ACT-4: a thrown value that is not an Error is logged as a string', async () => {
+  it('ACT-4: a thrown value that is not an Error is logged as a string', async () => {
     const log = logged()
 
     await handleError({ kind: 'unknown', error: 42 })
@@ -207,7 +207,7 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([['42']])
   })
 
-  it.fails('ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
+  it('ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
     const log = logged()
     const unstacked = new Error('storage/unavailable', { cause: 42 })
     unstacked.stack = undefined
@@ -220,7 +220,7 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([[error.stack], ['42']])
   })
 
-  it.fails('ACT-4: a denial that ends a request is recorded and logged', async () => {
+  it('ACT-4: a denial that ends a request is recorded and logged', async () => {
     const log = logged()
     const error = new PermissionDeniedError('u2', 'db:collection:read', 'test')
 
@@ -230,7 +230,7 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([[error.stack]])
   })
 
-  it.fails('ACT-4: a remote function\'s invalid arguments are logged with their issues', async () => {
+  it('ACT-4: a remote function\'s invalid arguments are logged with their issues', async () => {
     const log = logged()
     const issues = [{ message: 'Expected string' }]
 

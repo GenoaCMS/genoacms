@@ -4,6 +4,7 @@ import { ensureInstanceInitialized } from '#lib/script/bootstrap.server.js'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
 import { clientAddressOf, withRequestIdentity } from '#lib/script/authorization/context.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { logServerError } from '#lib/script/serverErrors.server.js'
 import type { RequestEvent } from '@sveltejs/kit'
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import type { JWTPayload } from 'jose'
@@ -45,6 +46,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 }
 
 // ACT-4
-export const handleError: HandleServerError = async ({ error, event }) => {
-  await recordIfDenied(event.locals.auth, error)
+export const handleError: HandleServerError = async (caught) => {
+  await recordIfDenied(caught.event.locals.auth, caught.error)
+  logServerError(caught)
 }
