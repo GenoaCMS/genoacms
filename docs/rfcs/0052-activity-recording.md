@@ -55,6 +55,14 @@ costing three secret-store round trips.
   fail-open of signing (AF4), the edges of LOG-1's bounds (AF5), ACT-3's failed sign-in, awaiting
   and address (AF6), and ACT-6's address and request identity (AF7).
 
+**Amended after its first e2e run** (`activity.md` AF11 to AF13):
+- ACT-4 says that the request's error is logged as it would be without the record, and
+  `handleError` logs what SvelteKit's default hook logged, which defining it had silenced (AF11);
+- the e2e test of a denied page load checks that the page is refused, not that it answers 403,
+  which ZF6 leaves for its own RFC (AF12);
+- the e2e test of an agent's denied operation expects the denial of `db:collection:read`, which
+  `create_document` checks first (AF13).
+
 ## Files
 
 **Modify or create only:**
@@ -71,7 +79,7 @@ costing three secret-store round trips.
 | `packages/core/src/lib/script/activity/selections.ts` | new: `SelectionOutcome`, and the three ways a selection runs: `untilFirstFailure`, `eachInTurn`, `allAtOnce` (ACT-2) |
 | `packages/core/src/lib/script/activity/services.server.test.ts` | new: unit tests covering every ACT-1 service action but the keys and the policy (succeeded, failed, denied), and the selections of ACT-2 |
 | `packages/core/src/lib/script/activity/keys.server.test.ts` | new: `key.rotate`, `key.revoke` and `policy.update` against the real key resolution and memory secrets, which `services.server.test.ts`'s mocks would replace |
-| `packages/core/src/lib/script/activity/denials.server.test.ts` | new: ACT-4 at the routes that answer a denial themselves, and a denial recorded once across a selection and `handleError` |
+| `packages/core/src/lib/script/activity/denials.server.test.ts` | new: ACT-4 at the routes that answer a denial themselves, and a denial recorded once across a selection and `handleError`; by the second amendment, the error `handleError` logs (ACT-4) |
 | `packages/core/src/routes/(admin)/components/editor/[componentId]/save.remote.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/publish.remote.ts`, `packages/core/src/routes/(admin)/components/editor/+page.server.ts`, `packages/core/src/routes/(admin)/components/registrar/+page.server.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | await `recordIfDenied(ctx, error)` in the catch that answers the denial; the answer is unchanged (ACT-4) |
 | `packages/core/src/lib/script/activity/sessions.server.test.ts` | new: ACT-3 sign-in and sign-out, with the session mocks of `auth.server.test.ts` |
 | `packages/core/src/lib/script/components/componentHeader/user.server.ts` | wrap `registerUserComponentHeader`, `updateUserComponentHeader`, `undoUserComponentHeader`, `redoUserComponentHeader`, `deleteUserComponentHeader` with `recordChange` |
@@ -95,7 +103,8 @@ costing three secret-store round trips.
 | `packages/core/src/lib/script/auth/auth.server.test.ts` | pass `'127.0.0.1'` to every `login` call and `undefined` to every `logout` call; its mock of `#lib/script/host.server.js` gains `logging: async () => undefined`; no assertion changes |
 | `packages/core/src/lib/script/storage/user.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts` | their mocks of `#lib/script/host.server.js` gain `logging: async () => undefined`; no assertion changes |
 | `packages/core/src/routes/+page.server.ts` | pass actor `{ subject, email, address }` from `locals.auth` and `clientAddressOf(event)` to `logout` |
-| `packages/core/src/hooks.server.ts` | attach `email` and `address` via `withRequestIdentity`; export `handleError` recording unhandled `PermissionDeniedError` (ACT-4, ACT-6) |
+| `packages/core/src/hooks.server.ts` | attach `email` and `address` via `withRequestIdentity`; export `handleError` recording unhandled `PermissionDeniedError` (ACT-4, ACT-6), and, by the second amendment, logging the error with `logServerError` (ACT-4) |
+| `packages/core/src/lib/script/serverErrors.server.ts` | new, by the second amendment: `logServerError` (ACT-4) |
 | `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.server.ts` | `uploadObject`, `move` and `delete` call `uploadUserObjects`, `moveUserItems` and `deleteUserItems` in place of `actInTurn` over single items; `await recordDenial(ctx, caught)` before returning `fail(403)` / `error(403)` on `PermissionDeniedError` (ACT-4) |
 | `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/listing.remote.ts` | `await recordDenial(ctx, caught)` before `error(403)` on `PermissionDeniedError` (ACT-4) |
 | `packages/core/src/lib/script/mcp/protocol.ts` | required fourth param `options: { onDenied: (ctx: AuthContext, error: PermissionDeniedError) => Promise<void> }` on `handleMessage`, awaited when a tool throws `PermissionDeniedError` |
@@ -106,7 +115,7 @@ costing three secret-store round trips.
 | `packages/core/evidence/permissionMatrix.ts`, `packages/core/evidence/permissionMatrix.test.ts` | the five selection operations join `matrixOperations`, with the permissions of their single-item twins in each role; each throws its first failure so a denial is seen |
 | `packages/core/genoa.config/e2e.ts` | add `logging` stanza using `@genoacms/adapter-gcp/logging` with `projectId: process.env.GENOACMS_E2E_LOGGING_PROJECT ?? projectId` and `logName: process.env.GENOACMS_E2E_LOG_NAME ?? 'genoacms-e2e'` |
 | `packages/core/e2e/build.ts`, `packages/core/e2e/globalSetup.ts`, `packages/core/e2e/server.ts` | generate a per-run `logName`, provide it to E2E tests, and build a second throwaway artifact (`.genoacms/build-failing-logging`) pointing at an unwritable GCP project for AJ1c; remove it on teardown |
-| `packages/core/e2e/activity.test.ts` | new: E2E tests covering AJ1a, AJ1b, AJ1c, AJ1d, AJ2a, AJ2c |
+| `packages/core/e2e/activity.test.ts` | new: E2E tests covering AJ1a, AJ1b, AJ1c, AJ1d, AJ2a, AJ2c; by the second amendment, AJ1d's denied load checks that the page is refused (AF12), and its agent's denial names `db:collection:read` (AF13) |
 | `packages/core/e2e/activityLog.ts` | new: `verifiedEntries` and `settledEntries`, which read activity entries back from Cloud Logging and verify each against the published key manifest and key file (VFY-1) |
 | `packages/core/e2e/client.ts` | new `signOut(server, cookie)`, which submits `?/logout` as the dashboard does |
 | `packages/core/package.json` | add `@google-cloud/logging` `^11` to `devDependencies` for `e2e/activity.test.ts` read-back |
@@ -243,6 +252,12 @@ The rest of ENV-1 is unchanged.
 
 The rest of ACT-4 is unchanged.
 
+**ACT-4**, by the second amendment (AF11). Its last sentence becomes:
+
+> The write is awaited and fail-open, and the request is answered<ins>, and its error logged,</ins>
+> as it would be without the record<ins>: an unexpected error is logged with its stack and the stack
+> of each of its causes, and a remote function's invalid arguments with their issues</ins>.
+
 ### `architecture/storage.md`
 
 #### BRW-9 · Moving here (changed, compatible), by the amendment
@@ -261,6 +276,20 @@ The rest of BRW-9 is unchanged.
   stored manifest with the root key derived from the instance's root seed (read from the run's
   secrets file, as `e2e/signing.ts` reads secrets), refuses a key whose entry has `revokedAt`,
   and `readEntries` returns each entry's `labels`, `severity` and `timestamp` beside its data.
+- **The error log**, by the second amendment: `handleError` in `hooks.server.ts` awaits
+  `recordIfDenied`, then calls `logServerError` with its input, from the new
+  `packages/core/src/lib/script/serverErrors.server.ts`:
+
+  ```ts
+  /** Logs a caught error as SvelteKit's default `handleError` does (ACT-4). */
+  function logServerError (caught: CaughtError): void
+  ```
+
+  For `kind: 'validation'` it calls `console.error('Remote function schema validation failed:', issues)`.
+  For `kind: 'unknown'` it walks the error and its `cause` chain while each is an `Error`, calling
+  `console.error(stack)` for each whose `stack` is neither undefined nor empty, then `console.error(String(rest))` for a
+  truthy rest that is not an `Error`. For `app` and `framework` it logs nothing. `CaughtError` is
+  the type `@sveltejs/kit/hooks` exports. A denial is logged as any unknown error is.
 
 - **No mutation of cached `AuthContext`:** `getAuthContext(subject)` returns the object held in
   `GrantCache`. `withRequestIdentity` MUST return a fresh shallow copy so concurrent requests for
@@ -599,12 +628,40 @@ By the amendment (AS1):
 - `packages/core/e2e/activity.test.ts` (e2e), by the amendment, with the harness of §Details:
   `AJ1a`, `AJ2a` and `AJ2c` check that `actor.address` is an IP address, not `unknown`, and
   that each entry's labels hold `genoacms_category: activity` and its action and its severity is
-  `NOTICE`; `AJ1d` checks the exact `permission` and `resource`; `AJ1c` checks that both the
+  `NOTICE`; `AJ1d` checks the exact `permission` and `resource`, for the agent's `create_document`
+  `db:collection:read` on `test`, by the second amendment (AF13); `AJ1c` checks that both the
   sign-in and the change were reported unrecorded; `AJ2c` checks `target: {}`. And
   `AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry`: given a
   principal with `storage:bucket:read` only, when it opens `/collections/authors`, then the page
-  answers 403 and one verified `permission.denied` entry names `db:collection:read` on
-  `authors`.
+  is refused, its response not `ok`, by the second amendment (AF12), and one verified
+  `permission.denied` entry names `db:collection:read` on `authors`.
+
+By the second amendment (AF11), each running `hooks.server.ts`'s `handleError` with a principal
+and `console.error` spied on:
+- `packages/core/src/lib/script/activity/denials.server.test.ts` (unit):
+  - `ACT-4: an unexpected error is logged with the stack of each of its causes`: given an `Error`
+    whose `cause` is another `Error`, when `handleError` runs with `kind: 'unknown'`, then
+    `console.error` is called with the error's stack and then the cause's, and nothing else, and
+    `handleError` returns `undefined`, leaving the answer as it is.
+  - `ACT-4: a thrown value that is not an Error is logged as a string`: given `kind: 'unknown'` and
+    the error `42`, then `console.error` is called once with `'42'`.
+  - `ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or
+    undefined is not logged`: given an `Error` whose cause is an `Error` with `stack` `''`, whose
+    cause is an `Error` with `stack` `undefined` and cause `42`, then
+    `console.error` is called with the first error's stack and then `'42'`, and nothing else.
+  - `ACT-4: a denial that ends a request is recorded and logged`: given a `PermissionDeniedError`
+    with `kind: 'unknown'`, then one `permission.denied` entry is written and `console.error` is
+    called with the denial's stack.
+  - `ACT-4: a remote function's invalid arguments are logged with their issues`: given
+    `kind: 'validation'` and issues `[{ message: 'Expected string' }]`, then `console.error` is
+    called once with `'Remote function schema validation failed:'` and those issues.
+  - `ACT-4: an app or framework error is not logged`: given `kind: 'app'` with
+    `{ status: 403, message: 'permission-denied' }`, and `kind: 'framework'` with
+    `{ status: 404, message: 'Not Found' }`, then `console.error` is not called.
+- `packages/core/e2e/collections.test.ts` (e2e): `OJ1d, COL-2, COL-7: an unsigned dynamic
+  definition is refused with collection/unverifiable` and `OJ1d, COL-2: a name that resolves to
+  nothing fails with collection/not-found`, unchanged, pass again: the server's output holds the
+  error's code.
 
 ## Steps
 
@@ -638,6 +695,12 @@ By the amendment (AS1):
    checks every item's permission first (RFC-0052)`). Then ACT-4 and BRW-9 by §Amended by the
    audit, AF2 to AF10 fixed, the commits added to `commits`. The amended statements are audited
    again.
+10. **Second amendment.** AF11 to AF13 in `activity.md`, then this RFC, separately. Then the tests
+    of §Tests by the second amendment, the five unit tests that fail before the fix marked
+    `it.fails`, and the two e2e assertions of AJ1d (`test(core): RFC-0052's error log tests`). Then
+    `serverErrors.server.ts` and `handleError`, the markers removed (`fix(core): handleError logs
+    what SvelteKit's default hook logged (RFC-0052)`). Then ACT-4 by §Amended by the audit, AF11
+    to AF13 fixed, the commits added to `commits`. ACT-4 is audited again.
 
 ## Verification
 
@@ -688,8 +751,16 @@ open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLO
 - The e2e tests written first as expected failures (step 2) each wait out their 60 s read-back
   before failing as expected, so the e2e run is minutes longer until step 6.
 - Adding a second `vite build` in `e2e/globalSetup.ts` adds ~10–15 s to the E2E suite startup.
+- By the second amendment, core holds 20 lines that copy SvelteKit's default hook, where a hook
+  that only recorded would have needed none had SvelteKit exported its default.
 
 **Blindspots & missed edge cases**
+- By the second amendment, `logServerError` copies SvelteKit's default hook, which is internal and
+  not exported; a SvelteKit release that changes what its default logs is not followed until
+  someone notices it.
+- By the second amendment, a denial that ends a request outside storage is still answered 500
+  (ZF6). The e2e test of AJ1d checks only that it is refused, so it will not notice ZF6's fix
+  turning it into 403, nor a regression from 403 back to 500 after it.
 - By the amendment, a person who may write the items but not a destination below one of them is
   now denied the whole move, where an item below itself used to fail alone.
 - By the amendment, the e2e harness derives the root key from the run's secrets file; a run whose
