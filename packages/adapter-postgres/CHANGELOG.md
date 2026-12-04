@@ -1,5 +1,12 @@
 # @genoacms/adapter-postgres
 
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [[`ab0f382`](https://github.com/GenoaCMS/genoacms/commit/ab0f382117c3451173bbb43a37cd8d501b3e6409), [`260cf68`](https://github.com/GenoaCMS/genoacms/commit/260cf6815bba942244d7a0bd2a0ec461ff75e082)]:
+  - @genoacms/contracts@0.3.0
+
 ## 0.10.1
 
 ### Patch Changes
