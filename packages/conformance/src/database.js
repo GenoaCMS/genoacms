@@ -346,8 +346,11 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
     })
 
     it('DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches', async () => {
-      const snapshots = await Promise.all(Array.from({ length: MATCHING_DOCUMENTS }, async (_, count) => await create('inequality', { label: `inequality-${count}`, count })))
-      const matching = snapshots.filter(snapshot => snapshot.data.count >= 2).map(snapshot => snapshot.reference.id).sort()
+      await Promise.all(Array.from({ length: MATCHING_DOCUMENTS }, async (_, n) => await create('inequality', { label: `inequality-${n}` })))
+      const order = (await query('inequality')).documents.map(document => document.reference.id)
+      // CF71
+      await Promise.all(order.map(async (id, position) => await adapter.updateDocument(reference(id), keptFields({ count: (position + 2) % MATCHING_DOCUMENTS }))))
+      const matching = order.slice(0, MATCHING_DOCUMENTS - 2).sort()
       const inequality = [{ field: 'count', operator: '>=', value: 2 }]
       const sizes = []
       const seen = []
