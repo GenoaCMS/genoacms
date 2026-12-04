@@ -34,6 +34,10 @@ store cannot hold read as absent; Postgres field names literal; parameters check
 `limit` at most 1000, and tokens refused when they do not fit the query; DynamoDB's empty value map;
 and conformance cases for orderings and paging paths the suite missed.
 
+**Amended after a CI run** (`contracts/conformance.md` CF71): the paging test with an inequality
+gives the two documents that do not match the last places in the adapter's order, so the mutant
+that loses the inequality after the first page is caught on every run, not on 20 runs of 21.
+
 ## Files
 
 **Modify or create only:**
@@ -68,6 +72,10 @@ adapters' runtimes and unit tests (the one existing test that changes is named u
 that change*); `packages/conformance/src/database.js`, whose fixture `jsonDocument()` held an array
 inside an array (`[1, [2]]`), which DATA-2 now refuses, and was given `{ two: 2 }` in its place at
 `1ca2c2eb`, its assertion unchanged; `test/mutants/database.js`, `test/memory.js`; `.changeset/database-contract-audit.md` (the same packages, minor).
+
+**Amended after CF71:** `packages/conformance/src/database.js`, the paging test with an inequality;
+`packages/conformance/test/mutants/database.js`; `.changeset/conformance-paging-order.md`
+(`@genoacms/conformance` patch).
 
 ## Specification
 
@@ -304,11 +312,21 @@ The conformance cases each get a mutant.
 | same | `DATA-8, CF64: parameters are checked strictly` | `null`, `'x'`, `{ conditions: [] }`, a sparse `where`, `limit: 1001`, and well-formed tokens whose payload fits no query (`true`, `null`, `[]`, an unrelated object), given with a query holding an inequality, each throw `database/invalid-query:` (the conformance case builds each token as base64url of that JSON, so it is well-formed; a payload that is not of the store's token shape is what every store refuses) |
 | `adapter-gcp/src/database/runtime.test.ts` | `DATA-8, DB-5: a page token whose values do not match the inequality fields is refused` | a token whose `values` hold none, or two, for a query with one inequality field, throws `database/invalid-query:` before the query |
 | same | `DATA-9, CF66: strings order by UTF-8 bytes and numbers by value, signs included` | over `'a'`, `'é'`, `'z'`, `'Ω'`, `'～'` (U+FF5E, which UTF-16 code units order after `'😀'`), `'😀'` and `-2`, `-0`, `0`, `1.5`: `<` and `>=` give the byte and numeric orders |
-| same | `DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches` | 7 documents with `count` from 0 to 6, `where count >= 2`: with `limit: 1`, five pages and perhaps an empty sixth, each match once; with `limit: 50`, one page of 5 and no `next` |
+| same | `DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches` | 7 documents with `count` from 0 to 6, `where count >= 2`: with `limit: 1`, five pages and perhaps an empty sixth, each match once; with `limit: 50`, one page of 5 and no `next`. By the amendment after CF71, the documents are created without `count`, read back in the adapter's order without the inequality, and the one at position `p` is updated to `count: (p + 2) % 7`, so the two that do not match are the last two |
 | `adapter-aws/src/database/runtime.test.ts` | `DATA-9, CF59: a query that cannot match sends no empty ExpressionAttributeValues` | for `< null`, `!= null` and `< false`, the `Scan` input has no `ExpressionAttributeValues` key |
 | `adapter-gcp/src/database/runtime.test.ts` | `DATA-9, CF60: a key condition on an ID Firestore cannot hold compares as a string` | `id == 'a/b'` answers an empty page without a query; `id < 'b/c'` filters in process |
 | `adapter-postgres/src/runtime.test.js` | `DATA-8, DATA-9, CF61: field names are literal and a field without a column matches nothing` | a condition on `a.b` quotes `"a.b"`; one on a field outside the columns answers an empty page without the query |
 | `contracts/src/database/query.test.js` | `DATA-2, DATA-8, CF64, CF65: checkValues and checkQuery follow the subset and the strict parameters` | the conformance inputs above, without a store |
+
+### Tests of the amendment after CF71
+
+| File | Title | Asserts |
+| :-- | :-- | :-- |
+| `conformance/test/mutants/database.js` | mutant `an inequality is lost from the second page on, the IDs ascending as created` | the in-memory adapter with `assignId` answering `000000000000`, `000000000001`, … in the order of creation, and the inequality dropped from every query with a `pageToken`: the paging test with an inequality fails. Before the fix the documents that do not match are created first, so they sort first and the mutant passes on every run |
+| same | mutant `an update does nothing` | also fails the paging test with an inequality, which now updates `count` |
+
+The mutant test, `CONF-3, CONF-6: each assertion fails against its mutant` in
+`conformance/test/database.test.js`, is marked `it.fails` citing CF71 until the fix.
 
 ## Steps
 
@@ -331,6 +349,12 @@ The conformance cases each get a mutant.
    §Changed; CF7, CF51 to CF57, CF59 to CF66 and GF9 fixed; CU17 current; History; this RFC
    `implemented` with the commits of steps 3 and 6. Commit: `docs: the database contract current
    (RFC-0042)`.
+8. The amendment after CF71: CF71, then this RFC, separately. The mutants of §Tests of the
+   amendment after CF71, the mutant test marked `it.fails` citing CF71 (`test(conformance): the
+   paging mutant over IDs in creation order (RFC-0042)`). Then the paging test and the changeset,
+   the marker removed (`fix(conformance): the documents that do not match come last in the paging
+   test (RFC-0042)`). Then CF71 fixed, `contracts/conformance.md`'s `verified` set to the fix,
+   and the commits added to `commits`.
 
 ## Verification
 
@@ -372,6 +396,13 @@ node docs/tools/check-docs.mjs docs
 - Postgres reads a table's columns once per adapter; a column added later is unseen until restart.
 
 **Blindspots & missed edge cases**
+- By the amendment after CF71, the paging test takes its order from a query without the
+  inequality. A store whose order differs with the inequality, as Firestore's does by the inequality
+  field, may still place a non-matching document before the first page; the test's assertions hold
+  either way, and only the in-memory adapter's mutant depends on the order, which is by ID with or
+  without it.
+- By the amendment after CF71, the paging test now needs `updateDocument`, so an adapter whose
+  update is broken fails it too.
 - A Firestore document written before this change, with a key field that differs from its ID, now
   reads with the key field overwritten by the ID; the stored field is not rewritten.
 - A Postgres key with a default that is not unique, or no default for a non-string key, makes
