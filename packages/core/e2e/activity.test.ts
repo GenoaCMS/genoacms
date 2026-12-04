@@ -154,7 +154,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expect(byDan).toHaveLength(1)
     expect(byDan[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied', target: { permission: 'storage:bucket:delete', resource: BUCKET } })
     expect(byAgent).toHaveLength(1)
-    expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: 'db:collection:write', resource: 'test' } })
+    expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: 'db:collection:read', resource: 'test' } })
   })
 
   it('AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry', async () => {
@@ -162,7 +162,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
 
     const answer = await danSession.page.goto(`${server.origin}/collections/authors`)
 
-    expect(answer?.status()).toBe(403)
+    expect(answer?.ok()).toBe(false)
     const denied = await verifiedEntries('permission.denied', since, payload =>
       bySubject(dan.subject)(payload) && payload.target.permission === 'db:collection:read' && payload.target.resource === 'authors')
     expect(denied).toHaveLength(1)

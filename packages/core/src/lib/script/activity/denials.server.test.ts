@@ -179,3 +179,72 @@ describe('denials that end a request in handleError', () => {
     expect(denials().map(record => (record.payload as Parsed).payload.target.permission).sort()).toEqual(['components:read', 'pages:read'])
   })
 })
+
+describe('the error that ends a request', () => {
+  const nobody: AuthContext = principal([], 'u2')
+  const handleError = async (caught: Parsed): Promise<unknown> => {
+    const hooks = await importModule('../../../hooks.server.ts')
+    return await hooks.handleError({ ...caught, event: { locals: { auth: nobody } } })
+  }
+  const logged = (): ReturnType<typeof vi.spyOn> => vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+  it.fails('ACT-4: an unexpected error is logged with the stack of each of its causes', async () => {
+    const log = logged()
+    const cause = new Error('storage/unavailable')
+    const error = new Error('collection/unverifiable', { cause })
+
+    const answer = await handleError({ kind: 'unknown', error })
+
+    expect(log.mock.calls).toEqual([[error.stack], [cause.stack]])
+    expect(answer).toBeUndefined()
+  })
+
+  it.fails('ACT-4: a thrown value that is not an Error is logged as a string', async () => {
+    const log = logged()
+
+    await handleError({ kind: 'unknown', error: 42 })
+
+    expect(log.mock.calls).toEqual([['42']])
+  })
+
+  it.fails('ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
+    const log = logged()
+    const unstacked = new Error('storage/unavailable', { cause: 42 })
+    unstacked.stack = undefined
+    const stackless = new Error('collection/not-found', { cause: unstacked })
+    stackless.stack = ''
+    const error = new Error('collection/unverifiable', { cause: stackless })
+
+    await handleError({ kind: 'unknown', error })
+
+    expect(log.mock.calls).toEqual([[error.stack], ['42']])
+  })
+
+  it.fails('ACT-4: a denial that ends a request is recorded and logged', async () => {
+    const log = logged()
+    const error = new PermissionDeniedError('u2', 'db:collection:read', 'test')
+
+    await handleError({ kind: 'unknown', error })
+
+    expect(denials()).toHaveLength(1)
+    expect(log.mock.calls).toEqual([[error.stack]])
+  })
+
+  it.fails('ACT-4: a remote function\'s invalid arguments are logged with their issues', async () => {
+    const log = logged()
+    const issues = [{ message: 'Expected string' }]
+
+    await handleError({ kind: 'validation', error: { status: 400, message: 'Bad Request' }, issues })
+
+    expect(log.mock.calls).toEqual([['Remote function schema validation failed:', issues]])
+  })
+
+  it('ACT-4: an app or framework error is not logged', async () => {
+    const log = logged()
+
+    await handleError({ kind: 'app', error: { status: 403, message: 'permission-denied' } })
+    await handleError({ kind: 'framework', error: { status: 404, message: 'Not Found' } })
+
+    expect(log).not.toHaveBeenCalled()
+  })
+})
