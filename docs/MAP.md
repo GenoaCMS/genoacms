@@ -594,7 +594,7 @@ flowchart LR
 | PGE-10 · Page permissions | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-13 · Opening a page reads each object once (new) | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
 | POL-1 · The policy document | unit | — | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |

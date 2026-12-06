@@ -2,8 +2,8 @@
 type: rfc
 number: 54
 title: Page and admin load performance (single-pass reads, parallel waves, streamed pickers)
-status: draft
-commits: []
+status: auditing
+commits: [035607d6]
 audit: []
 depends: [39, 52]
 architecture: [architecture/components.md, architecture/authorization.md]

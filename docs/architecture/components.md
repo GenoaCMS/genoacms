@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 7f69446f
+verified: 035607d6
 ---
 
 # Components and pages
@@ -357,7 +357,7 @@ otherwise.
 | NF6 | **The update action can change a page's structure with `pages:content_edit` (PGE-4).** It replaces the node with the one the client sends, unvalidated, so the value of a `components` slot can be rewritten: children removed, reordered, or pointed at other nodes of the page. The client's `name` and `schema` fields are stored in the entry with it. | fixed, RFC-0039 |
 | NF7 | **A child removed from a slot stays in the page (PGE-4).** Its node is left in `contents.nodes` with nothing referring to it. | fixed, RFC-0039 |
 | NF8 | **Creating a page accepts any component (PGE-2).** The root component is the form's `componentUID`, published or not; only the editor's offer is limited (PUB-7). | fixed, RFC-0039 |
-| NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built. A page linking to a deleted page fails to build (TRE-3). | open |
+| NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built (only `changePreviewURL` still succeeds on it via direct POST, agent tool or concurrent deletion, PGE-6). A page linking to a deleted page fails to build (TRE-3). | open |
 | NF10 | **A `richText` attribute always publishes `''` (TRE-3).** The type is offered and stored, and its value is dropped at build. | open |
 | NF11 | **Concurrent saves overwrite each other.** Every save of a header, a body or a page reads, changes and writes without a precondition, so of two editors saving the same object the later wins silently and the earlier's step is lost from the history. | fixed, RFC-0039 |
 | NF12 | **A failed read is read as absence.** Reading a header (CMP-7) or a pointer (PUB-5) treats any storage failure as a missing object, so an outage makes a component look absent or unpublished; opening a page (PGE-3) answers any failure as 404. | open |
@@ -817,9 +817,11 @@ with the error's message for every failure, a permission denial included.
 
 The components a page may be composed from are the valid headers whose component has a pointer, in
 the catalog's order, of either kind. The page screens offer only these, filtered for a slot by its
-`items.enum` when that is a non-empty list.
+`items.enum` when that is a non-empty list. The page editor renders without waiting for the
+composable components. Until they arrive, the slot picker shows `Loading components...`; when they
+cannot be read, it shows `Could not load components: <message>`.
 
-- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts`, `packages/core/e2e/pages.test.ts` (unverified: e2e fault injection for the loading and failure states)
 - Level: unit, e2e
 
 ### Pages
@@ -919,7 +921,8 @@ as TOL-10 adds one at the end of the slot, with TOL-10's refusals as 400 `{ reas
 
 The form action `changePreviewURL` reads `value` and `version` and writes `value` as the entry's
 `previewURL` conditionally on `version`, without recording a step; without them, it fails with 400
-`{ reason: 'no-diff' }`.
+`{ reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as stored, and it
+succeeds on an entry with a node whose component has no header.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -967,9 +970,11 @@ Each operation requires, before it writes:
 | deleting (PGE-8) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`.
-Opening the page screens also requires `components:read` (PUB-7).
+Opening `/components/pages/<name>` also requires `components:read` (PUB-7). Opening
+`/components/pages` requires `pages:read` alone; without `components:read` it records no denial
+(ACT-4) and offers no component to create a page from.
 
-- Test: `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`
+- Test: `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
@@ -997,13 +1002,11 @@ it. Choosing a page, typing a URL and switching the kind each change the attribu
 
 #### PGE-13 · Opening a page reads each object once
 
-**New.** Opening `/components/pages/<name>` reads the entry once and each component header at most
-once, the composable components (PUB-7) included, and answers without waiting for the composable
-components.
+Opening `/components/pages/<name>` reads the entry once and each component header at most once, the
+composable components (PUB-7) included, and answers without waiting for the composable components.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit
-- State: new (RFC-0054)
 
 ### Published page tree
 
