@@ -227,6 +227,8 @@ when any is. *Cost:* two forms of demand to read.
 would turn deleting a role into an outage for everyone who held it. *Cost:* the account holds less
 than its record suggests, and only a warning says so.
 
+**ZD14. Resolution reads `users.json` and `agents.json` together once `roles.json` is accepted, and administration reads all three together (TIR-3, ADM-1, RES-4).** *Why:* a resolution not served from the grant cache, and every roles screen, otherwise waits for three manifests one after another. *Cost:* `agents.json` is read, and created when absent, even when `users.json` is then rejected, though nothing from it takes effect (TIR-3).
+
 ### Findings
 
 | # | Finding | State |

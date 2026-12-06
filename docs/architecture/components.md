@@ -334,6 +334,14 @@ becomes sanitized HTML, links and files become URLs, slots become nested nodes, 
 *Cost:* a value that depends on another object (a linked page's preview URL, a file's public URL)
 is fixed until the page is built again. Attribute names have to be unique in a component (CMP-5).
 
+**ND14. A screen reads each object once per request, and waits only for what it renders first (PGE-13, PUB-7, SRC-2, CMP-7).** Reads that do not depend on each other run together, and a page and its composable components share one read of each header.
+*Why:* object storage is paid per round trip; opening a page read every composable header twice and each used header a third time before it could render.
+*Cost:* the slot picker can open before its components arrive; a request that ends in 404 or a refusal may already have started reads it then discards.
+
+**ND15. Changing the preview URL writes back the stored nodes untouched (PGE-6).**
+*Why:* the preview URL depends on no component, and rebuilding the nodes cost one read per component used.
+*Cost:* the preview URL of a page NF9 has broken can still be changed.
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -986,6 +994,16 @@ it. Choosing a page, typing a URL and switching the kind each change the attribu
 
 - Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Link.browser.test.ts`
 - Level: unit
+
+#### PGE-13 · Opening a page reads each object once
+
+**New.** Opening `/components/pages/<name>` reads the entry once and each component header at most
+once, the composable components (PUB-7) included, and answers without waiting for the composable
+components.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0054)
 
 ### Published page tree
 
