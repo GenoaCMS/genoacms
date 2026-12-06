@@ -43,7 +43,7 @@ vi.mock('./io.server', () => ({
 vi.mock('#lib/script/storage/storage.server.js', () => ({
   defaultBucketId: 'bucket',
   fullyQualifiedNameToFilename: (name: string) => name.split('/').pop() as string,
-  listOrCreateDirectory: async ({ name }: { name: string }) => {
+  listWholeDirectory: async ({ name }: { name: string }) => {
     listedAs = name
     return { files: Object.keys(trees).map(page => ({ name: `.genoacms/pages/readables/${page}` })) }
   }

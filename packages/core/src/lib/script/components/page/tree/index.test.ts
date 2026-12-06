@@ -33,8 +33,12 @@ vi.mock('#lib/script/components/componentHeader/io.server.js', () => ({
   getComponentHeader: async (reference: string) => entries[reference] ?? null
 }))
 
+/** A component whose header is gone and whose pointer does not validate. */
+const HEADERLESS_CORRUPT = 'entry-headerless-corrupt'
+
 vi.mock('#lib/script/components/publication/io.server.js', () => ({
   getPublishedComponent: async (reference: string) => {
+    if (reference === HEADERLESS_CORRUPT) throw new Error(`Invalid publication record for component ${reference}`)
     const publicationId = published[reference]
     return publicationId === undefined ? null : { uid: reference, publicationId }
   }
@@ -86,6 +90,14 @@ describe('pinning a publication', () => {
     const tree = await pageEntryToReadableTree(pageWith('entry-dynamic'))
 
     expect(tree.uid).toBe('entry-dynamic')
+  })
+
+  it('TRE-2: a node whose header is gone is prebuilt and unpinned even when its pointer is corrupt', async () => {
+    const tree = await pageEntryToReadableTree(pageWith(HEADERLESS_CORRUPT))
+
+    expect(tree.type).toBe('prebuilt')
+    expect(tree).not.toHaveProperty('uid')
+    expect(tree).not.toHaveProperty('publicationId')
   })
 
   it('TRE-2: carries uid and publicationId together or not at all', async () => {

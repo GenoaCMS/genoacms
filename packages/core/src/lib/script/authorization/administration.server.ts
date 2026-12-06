@@ -30,6 +30,7 @@ import { declaredRoleNames, declaredSubjects, type Declarations } from './declar
 import { readDeclarations } from './declared.server'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { readStoredAgentsForAdministration } from '#lib/script/agents/manifest.server.js'
+import { settle, settledValue } from '#lib/script/utils.js'
 
 /**
  * Reading and writing the authorization manifests as an administrator.
@@ -110,18 +111,22 @@ interface AdministrationState {
 }
 
 async function loadAdministrationState (): Promise<AdministrationResult<AdministrationState>> {
-  const roles = await loadRoles()
+  // ADM-1, ZD14
+  const [roles, users, stored] = await Promise.all([
+    loadRoles(),
+    loadUsers(),
+    settle(readStoredAgentsForAdministration())
+  ])
   if (!roles.ok) return roles
-  const users = await loadUsers()
   if (!users.ok) return users
-  const agents = await readStoredAgentsForAdministration()
+  const { agents } = settledValue(stored)
 
   return {
     ok: true,
     value: {
       roles: roles.value.value,
       users: users.value.value,
-      agents: agents.agents.map(agent => ({ subject: agent.subject, email: '', roles: agent.roles })),
+      agents: agents.map(agent => ({ subject: agent.subject, email: '', roles: agent.roles })),
       declared: readDeclarations(),
       rolesVersion: roles.value.version,
       usersVersion: users.value.version

@@ -2,20 +2,34 @@ import type { PageServerLoad } from './$types'
 import {
   createUserPage, listUserPages, deleteUserPages
 } from '#lib/script/components/page/user.server.js'
+import { listUserComposableComponents } from '#lib/script/components/publication/user.server.js'
+import { hasPermission } from '#lib/script/authorization/enforce.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { fail, redirect, type Actions } from '@sveltejs/kit'
 import { PageEditError } from '#lib/script/components/page/edits.js'
 import { isString } from '#lib/script/utils.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
+import type { AuthContext } from '#lib/script/authorization/context.js'
+import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+
+// PGE-10
+const composableComponentsIfPermitted = (ctx: AuthContext): Promise<ComponentHeader[]> | null =>
+  hasPermission(ctx, 'components:read') ? listUserComposableComponents(ctx) : null
 
 export const load: PageServerLoad = async ({ locals }) => {
+  const ctx = requireAuthContext(locals)
+  const composableComponents = composableComponentsIfPermitted(ctx)
   // Awaited rather than streamed: the list drives a selection in the top panel, which cannot be
   // built from a promise that has not resolved, and the list is a directory listing rather than
   // anything worth streaming.
-  const pages = await listUserPages(requireAuthContext(locals))
+  const pages = await listUserPages(ctx).catch((cause: unknown) => {
+    composableComponents?.catch(() => undefined)
+    throw cause
+  })
 
   return {
-    pages
+    pages,
+    composableComponents
   }
 }
 

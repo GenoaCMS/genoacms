@@ -3,6 +3,7 @@ import { requireNoPublishedDependents } from '../page/tree/dependents.server'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { Component, ComponentDefinition, ComponentReference } from './types'
+import type { ComponentHeader } from '../componentHeader/component/types'
 import type { SignaturePreview } from '@genoacms/internal/languageAdapter'
 import { getComponentHeader } from '../componentHeader/io.server'
 import { NoSuchComponentError } from './errors'
@@ -14,6 +15,8 @@ import {
   getComponentDefiniton,
   deleteComponent
 } from './index'
+import { asComponent, asDynamicComponent } from './io'
+import { settle, settledValue } from '#lib/script/utils.js'
 import {
   saveComponentBody,
   undoComponentBody,
@@ -96,10 +99,49 @@ const getUserComponentSignature = async (
     getComponentHeader(reference)
   ])
   if (header === null) throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
-  return await signatureFor(definition.language, {
+  return await signatureOf(definition, header)
+}
+
+const signatureOf = async (definition: ComponentDefinition, header: ComponentHeader): Promise<SignaturePreview> =>
+  await signatureFor(definition.language, {
     attributes: header.attributes,
     attributeOrder: header.attributeOrder
   })
+
+interface ComponentSource extends HistoryDepth {
+  component: Component
+  componentDefinition: ComponentDefinition
+  version: string
+  signature: SignaturePreview
+}
+
+/**
+ * SRC-2, CMP-11, ND14: everything the component editor opens with, read in one wave.
+ *
+ * Both permissions are checked before anything is read, and a missing or prebuilt component is
+ * refused before a failure to read its source or history.
+ */
+const openUserComponentSource = async (
+  ctx: AuthContext,
+  reference: ComponentReference
+): Promise<ComponentSource> => {
+  requirePermission(ctx, 'components:read')
+  requirePermission(ctx, 'components:code')
+  const [stored, definitionRead, depthRead] = await Promise.all([
+    getComponentHeader(reference),
+    settle(getComponentDefinitionVersioned(reference)),
+    settle(getComponentDefinitionDepth(reference))
+  ])
+  const header = asDynamicComponent(stored, reference)
+  const { definition, version } = settledValue(definitionRead)
+  const depth = settledValue(depthRead)
+  return {
+    component: asComponent(header),
+    componentDefinition: definition,
+    version: version ?? '',
+    signature: await signatureOf(definition, header),
+    ...depth
+  }
 }
 
 const getUserComponentDefinition = async (
@@ -213,6 +255,7 @@ export {
   getUserComponentDefinitionVersioned,
   createUserComponent,
   getUserComponentSignature,
+  openUserComponentSource,
   saveUserComponentBody,
   undoUserComponentBody,
   redoUserComponentBody,

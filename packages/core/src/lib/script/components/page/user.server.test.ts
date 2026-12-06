@@ -19,7 +19,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 const calls: string[] = []
 
 vi.mock('./page.server', () => ({
-  listOrCreatePageList: async () => { calls.push('list'); return ['home'] },
+  listPageEntries: async () => { calls.push('list'); return ['home'] },
   getPageEntry: async (name: string) => { calls.push(`get:${name}`); return { name } },
   savePageEntry: async (page: { name: string }) => { calls.push(`upload:${page.name}`) },
   generateReadablePageTree: async (page: { name: string }) => { calls.push(`generate:${page.name}`) }

@@ -169,6 +169,21 @@ describe('denials that end a request in handleError', () => {
     expect(denials()).toHaveLength(1)
   })
 
+  it('ACT-4, PGE-10: opening a page editor without pages:read and components:read records both denials', async () => {
+    request.locals = { auth: nobody }
+    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+
+    const answer = await load({ params: { pageName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
+    const permissions = (): string[] => denials().map(record => (record.payload as Parsed).payload.target.permission).sort()
+    const recordedBeforeRejection = permissions()
+    await handleError(answer, nobody)
+
+    expect(answer).toBeInstanceOf(PermissionDeniedError)
+    expect(answer).toMatchObject({ permission: 'components:read' })
+    expect(recordedBeforeRejection).toEqual(['pages:read'])
+    expect(permissions()).toEqual(['components:read', 'pages:read'])
+  })
+
   it('ACT-4: a request that meets two denials records two', async () => {
     request.locals = { auth: nobody }
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')

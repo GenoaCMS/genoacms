@@ -30,7 +30,7 @@ const registrarList = await import('../../../routes/(admin)/components/registrar
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const editorList = await import('../../../routes/(admin)/components/editor/+page.server')
 const editorOne = await import('../../../routes/(admin)/components/editor/[componentId]/+page.server')
-const { getUserComponentSignature, createUserComponent } = await import('./editor/user.server')
+const { getUserComponentSignature, createUserComponent, openUserComponentSource } = await import('./editor/user.server')
 const { deleteUserComponentHeader, updateUserComponentHeader } = await import('./componentHeader/user.server')
 const { getLanguageAdapter } = await import('./language.server')
 
@@ -165,6 +165,15 @@ describe('reading the catalog', () => {
     expect(shown).toMatchObject({ id: card.uid, componentHeader: { ...card, name: 'Renamed' }, publishedAt: 1_000, historyLength: 1, futureLength: 0 })
 
     const missing = await outcomeOf(async () => await registrarOne.load({ params: { componentId: 'nobody' }, locals: request.locals } as never))
+    expect(missing.thrown).toMatchObject({ status: 404, body: { message: 'No such component' } })
+  })
+
+  it('CMP-7: an unknown reference answers 404 even when its pointer or history is unreadable', async () => {
+    memory.set(pointerPath('nobody'), '[{}]')
+    memory.set(headerHistoryPath('nobody'), 'not flatted')
+
+    const missing = await outcomeOf(async () => await registrarOne.load({ params: { componentId: 'nobody' }, locals: request.locals } as never))
+
     expect(missing.thrown).toMatchObject({ status: 404, body: { message: 'No such component' } })
   })
 })
@@ -397,6 +406,31 @@ describe('opening a component\'s source', () => {
     const prebuilt = await outcomeOf(async () => await editorOne.load({ params: { componentId: card.uid }, locals: request.locals } as never))
     expect(prebuilt.thrown).toMatchObject({ status: 404 })
     expect(prebuilt.thrown.body.message.startsWith(`components/no-such-component: ${card.uid} is a prebuilt component.`)).toBe(true)
+  })
+
+  it('SRC-2: the editor answers 404 for a missing and for a prebuilt component', async () => {
+    const developer = principal(['components:read', 'components:code'])
+    storeComponent(card)
+    const open = async (componentId: string) =>
+      await outcomeOf(async () => await editorOne.load({ params: { componentId }, locals: { auth: developer } } as never))
+
+    for (const componentId of ['nobody', card.uid]) {
+      const outcome = await open(componentId)
+      expect(outcome.thrown, componentId).toMatchObject({ status: 404 })
+      expect(outcome.thrown.body.message.startsWith(`components/no-such-component: ${componentId}`), componentId).toBe(true)
+    }
+  })
+
+  it('CMP-11: opening a component\'s source checks both components:read and components:code before reading', async () => {
+    storeComponent(hero, 'return 7')
+    const readsOfHero = (): number[] =>
+      [headerPath(hero.uid), definitionPath(hero.uid), definitionHistoryPath(hero.uid)].map(path => memory.reads(path))
+
+    for (const held of [['components:code'], ['components:read']] as const) {
+      const outcome = await outcomeOf(async () => await openUserComponentSource(principal([...held]), hero.uid))
+      expect(outcome.thrown, held[0]).toBeInstanceOf(PermissionDeniedError)
+    }
+    expect(readsOfHero()).toEqual([0, 0, 0])
   })
 })
 

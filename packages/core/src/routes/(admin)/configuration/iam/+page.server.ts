@@ -10,24 +10,29 @@ import {
 } from '#lib/script/configuration/user.server.js'
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { isString } from '#lib/script/utils.js'
+import type { AuthContext } from '#lib/script/authorization/context.js'
+import { isString, settle, settledValue } from '#lib/script/utils.js'
 import { PermissionDeniedError, hasPermission } from '#lib/script/authorization/enforce.js'
 import { error, fail, type Actions } from '@sveltejs/kit'
 import type { AdministrationResult } from '#lib/script/authorization/administration.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
 
+const listAgentsIfPermitted = async (ctx: AuthContext) =>
+  hasPermission(ctx, 'config:users:manage') ? await listAgents(ctx) : []
+
 export const load = async ({ locals }) => {
   const ctx = requireAuthContext(locals)
-  const result = await listUserRolesAndAccounts(ctx)
+  const [result, resources, agents] = await Promise.all([
+    listUserRolesAndAccounts(ctx),
+    settle(listGrantableResources(ctx)),
+    settle(listAgentsIfPermitted(ctx))
+  ])
 
   // A read that failed is not an empty instance. Rendering empty lists would suggest the roles are
   // gone, when the manifests may simply be unreadable.
-  if (!result.ok) error(503, result.reason)
+  if (!result.ok) error(503, result.reason) // ADM-1, ZD14
 
-  // Both are governed by `config:roles:manage`, which the read above has already demanded, so this
-  // cannot deny a caller who reached this line. The check stays on the service function regardless —
-  // the route is not where the rule lives.
-  return { ...result.value, resources: await listGrantableResources(ctx), agents: hasPermission(ctx, 'config:users:manage') ? await listAgents(ctx) : [] }
+  return { ...result.value, resources: settledValue(resources), agents: settledValue(agents) }
 }
 
 /**

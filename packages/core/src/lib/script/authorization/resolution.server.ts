@@ -15,8 +15,9 @@ import { resolveSubject, type AuthorizationSource, type Resolution } from './res
 import { AGENTS_DOCUMENT, EMPTY_AGENTS, agentsManifestPath } from '#lib/script/agents/manifest.server.js'
 import { isAgentSubject } from '#lib/script/agents/ceiling.js'
 import { parseAgentsManifest, type AgentRecord } from '#lib/script/agents/manifest.js'
-import { mergeDeclarations, declarationsOnly } from './declared'
+import { mergeDeclarations, declarationsOnly, type Declarations } from './declared'
 import { readDeclarations } from './declared.server'
+import { settle, settledValue } from '#lib/script/utils.js'
 import type { Role } from './roles'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
@@ -157,41 +158,58 @@ async function loadStoredAgents (): Promise<AgentRecord[]> {
   return loaded.ok ? loaded.value : []
 }
 
+interface LoadedSource {
+  source: AuthorizationSource
+  warnings: string[]
+}
+
+const loadRolesManifest = async (): Promise<ManifestVerdict<Role[]>> =>
+  await loadManifest<Role[]>(rolesManifestPath, ROLES_DOCUMENT, parseRolesManifest, EMPTY_ROLES, EMPTY_ROLES)
+
+const loadUsersManifest = async (): Promise<ManifestVerdict<UserRecord[]>> =>
+  await loadManifest<UserRecord[]>(usersManifestPath, USERS_DOCUMENT, parseUsersManifest, EMPTY_USERS, EMPTY_USERS)
+
 /**
- * Both manifests or neither. Roles without users, or users without roles, is not a partial success —
- * it is a state in which permissions cannot be resolved correctly.
+ * Stored authorization unreadable — the recovery case that replaced the seed administrator. The
+ * declarations still resolve, because they never depended on storage, so the subjects
+ * configuration names can act while nobody else can. This is the whole reason a privileged
+ * identity is no longer needed.
  */
-async function loadAuthorizationSource (): Promise<{ source: AuthorizationSource, warnings: string[] }> {
-  const declared = readDeclarations()
-
-  const roles = await loadManifest<Role[]>(
-    rolesManifestPath, ROLES_DOCUMENT, parseRolesManifest, EMPTY_ROLES, EMPTY_ROLES
-  )
-  const users = roles.ok
-    ? await loadManifest<UserRecord[]>(usersManifestPath, USERS_DOCUMENT, parseUsersManifest, EMPTY_USERS, EMPTY_USERS)
-    : undefined
-
-  // Stored authorization unreadable — the recovery case that replaced the seed administrator. The
-  // declarations still resolve, because they never depended on storage, so the subjects
-  // configuration names can act while nobody else can. This is the whole reason a privileged
-  // identity is no longer needed.
-  if (!roles.ok || users === undefined || !users.ok) {
-    const reason = roles.ok ? (users?.ok === false ? users.reason : 'users-unavailable') : roles.reason
-    const merged = declarationsOnly(declared)
-    return {
-      source: { available: true, roles: merged.roles, users: merged.users, declarationsOnly: true },
-      warnings: [`stored-authorization-unavailable: ${reason}. Only Tier-1 declarations are in effect.`]
-    }
+const declarationsOnlySource = (declared: Declarations, reason: string): LoadedSource => {
+  const merged = declarationsOnly(declared)
+  return {
+    source: { available: true, roles: merged.roles, users: merged.users, declarationsOnly: true },
+    warnings: [`stored-authorization-unavailable: ${reason}. Only Tier-1 declarations are in effect.`]
   }
+}
 
-  const agents = await loadStoredAgents()
-  const accounts = users.value.filter(account => !isAgentSubject(account.subject))
-  const ignored = users.value.filter(account => isAgentSubject(account.subject))
-  const merged = mergeDeclarations(declared, { roles: roles.value, users: [...accounts, ...agents.map(asUserRecord)] })
+const storedSource = (
+  declared: Declarations,
+  roles: Role[],
+  users: UserRecord[],
+  agents: AgentRecord[]
+): LoadedSource => {
+  const accounts = users.filter(account => !isAgentSubject(account.subject))
+  const ignored = users.filter(account => isAgentSubject(account.subject))
+  const merged = mergeDeclarations(declared, { roles, users: [...accounts, ...agents.map(asUserRecord)] })
   return {
     source: { available: true, roles: merged.roles, users: merged.users },
     warnings: ignored.map(agentSubjectWarning)
   }
+}
+
+/**
+ * Both manifests or neither. Roles without users, or users without roles, is not a partial success —
+ * it is a state in which permissions cannot be resolved correctly.
+ */
+async function loadAuthorizationSource (): Promise<LoadedSource> {
+  const declared = readDeclarations()
+  // TIR-3, ZD14
+  const roles = await loadRolesManifest()
+  if (!roles.ok) return declarationsOnlySource(declared, roles.reason)
+  const [users, agents] = await Promise.all([loadUsersManifest(), settle(loadStoredAgents())])
+  if (!users.ok) return declarationsOnlySource(declared, users.reason)
+  return storedSource(declared, roles.value, users.value, settledValue(agents))
 }
 
 /**

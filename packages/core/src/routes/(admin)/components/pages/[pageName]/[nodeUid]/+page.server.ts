@@ -50,7 +50,7 @@ const updatePage = async (ctx: AuthContext, pageName: string, data: FormData, ge
     if (error instanceof PageEditError && error.code === NOT_FOUND) return fail(404, { reason: NOT_FOUND })
     return answerFor(error)
   }
-  if (generateTree) return await generateUserReadablePageTree(ctx, saved.page)
+  if (generateTree) return await generateUserReadablePageTree(ctx, saved.page, saved.readHeader)
 }
 
 const stepThroughHistory = (direction: 'undo' | 'redo') => async ({ request, params, locals }: Parameters<NonNullable<Actions['undo']>>[0]) => {

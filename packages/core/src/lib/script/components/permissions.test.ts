@@ -6,6 +6,8 @@ import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, headerPath, entryPath
 } from '#lib/script/testing/components.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
+import type { LogRecord } from '@genoacms/contracts/logging'
 
 const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 
@@ -17,6 +19,11 @@ vi.mock('$app/server', () => ({
   query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
   getRequestEvent: () => request
 }))
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
@@ -185,14 +192,33 @@ describe('page permissions', () => {
     expect(granted.returned?.thrown, 'with exactly its permissions').toBeUndefined()
   })
 
-  it('PGE-10: opening the page screens also requires components:read', async () => {
-    const withoutComponents = principal(['pages:read'])
+  it('PGE-10: opening /components/pages/<name> requires components:read', async () => {
+    storePage(pageEntry('home', 'n1', [node('n1', card)]))
+    const openEditor = async (auth: ReturnType<typeof principal>) =>
+      await pageLayout.load({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never)
 
-    expect(await refused(async () => await pageLayout.load({
-      params: { pageName: 'home' }, locals: { auth: withoutComponents }, parent: async () => ({ composableComponents: [] }), depends: () => {}
-    } as never))).toBe(true)
-    expect(await refused(async () => await pageLayout.load({
-      params: { pageName: 'home' }, locals: { auth: principal(['pages:read', 'components:read']) }, parent: async () => ({ composableComponents: [] }), depends: () => {}
-    } as never))).toBe(false)
+    expect(await refused(async () => await openEditor(principal(['pages:read'])))).toBe(true)
+    expect(await refused(async () => await openEditor(principal(['pages:read', 'components:read'])))).toBe(false)
+  })
+
+  it('PGE-10: /components/pages opens with pages:read alone and offers no component', async () => {
+    storePublishedComponent(card)
+    storePage(pageEntry('home', 'n1', [node('n1', card)]))
+    const records: LogRecord[] = []
+    setLoggingAdapter({ write: async (record) => { records.push(record) } })
+    const openList = async (auth: ReturnType<typeof principal>): Promise<Parsed> =>
+      await pagesList.load({ locals: { auth } } as never)
+
+    try {
+      const withoutComponents = await openList(principal(['pages:read']))
+      expect(withoutComponents.pages).toEqual(['home'])
+      expect(withoutComponents.composableComponents).toBeNull()
+      expect(records.filter(record => record.labels?.action === 'permission.denied')).toEqual([])
+
+      const withComponents = await openList(principal(['pages:read', 'components:read']))
+      expect((await withComponents.composableComponents).map((item: Parsed) => item.uid)).toContain(card.uid)
+    } finally {
+      clearLoggingAdapter()
+    }
   })
 })

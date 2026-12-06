@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isRedirect } from '@sveltejs/kit'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
 import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePublication, storePage,
   storedPage, publicationIdOf, entryPath, treePath, headerPath, pointerPath
@@ -12,6 +12,7 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
   return {
     ...memoryProviders,
+    listDirectory: async (reference: { bucket: string, name: string }) => await memoryProviders.listDirectory(reference),
     getPublicURL: async (reference: { bucket: string, name: string }) => {
       if (reference.name === 'unreachable') throw new Error('no public URL')
       return await memoryProviders.getPublicURL(reference)
@@ -147,6 +148,43 @@ describe('opening a page', () => {
     }
   })
 
+  it('PGE-13: opening a page answers without waiting for the composable components', async () => {
+    const listDirectory = memoryProviders.listDirectory
+    vi.spyOn(memoryProviders, 'listDirectory').mockImplementation(async reference =>
+      reference.name.startsWith('.genoacms/components/publications') ? await new Promise<never>(() => {}) : await listDirectory(reference))
+
+    const opened = await loadLayout('home')
+
+    expect(opened.page.contents.nodes.n1.entryReference).toBe(hero.uid)
+    expect(opened.version).toBe(versionOf())
+    expect(opened.componentSchemas).toEqual([hero])
+  })
+
+  it('PGE-13, PUB-7: opening a page reads each header once across page and composable components, strips history and scopes componentSchemas', async () => {
+    const other = header('5c4b3a29-1807-4f6e-9d5c-4b3a29180716', 'Other', [attribute.string('label-uid', 'label')])
+    storePublishedComponent(other)
+    storePage(pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', hero, { [HEADING]: 'second' })]))
+    const edit = async (heading: string) =>
+      await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
+    await edit('one')
+    await edit('two')
+    await onNode('undo', { version: versionOf() })
+    const before = { entry: memory.reads(entryPath('home')), hero: memory.reads(headerPath(hero.uid)), other: memory.reads(headerPath(other.uid)) }
+
+    const opened = await loadLayout('home')
+    const composable = await opened.composableComponents
+
+    expect(memory.reads(entryPath('home')) - before.entry).toBe(1)
+    expect(memory.reads(headerPath(hero.uid)) - before.hero).toBe(1)
+    expect(memory.reads(headerPath(other.uid)) - before.other).toBe(1)
+    expect(opened.componentSchemas).toEqual([hero])
+    expect(opened.page.history).toEqual([])
+    expect(opened.page.future).toEqual([])
+    expect(opened.canUndo).toBe(true)
+    expect(opened.canRedo).toBe(true)
+    expect(composable.map((item: Parsed) => item.uid).sort()).toEqual([hero.uid, other.uid].sort())
+  })
+
   it('PGE-3: an entry with a node whose component has no header answers 404 No page named', async () => {
     const orphan = header('0d0d0d0d-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Gone', [attribute.string('a', 'a')])
     storePage(pageEntry('orphaned', 'n1', [node('n1', orphan)]))
@@ -170,6 +208,24 @@ describe('the preview URL', () => {
     expect(stale.status).toBe(409)
     expect(stale.data.reason.startsWith('conflict/modified-since:')).toBe(true)
     expect(storedPage('home').previewURL).toBe('https://example.com/home')
+  })
+
+  it('PGE-6: changing the preview URL writes back the stored nodes untouched', async () => {
+    const gone = header('6d5c4b3a-2918-4a7f-8e6d-5c4b3a291807', 'Gone', [attribute.string('gone-uid', 'gone')])
+    const stale = node('n1', hero, { [HEADING]: 'kept' })
+    stale.data.removed = { uid: 'removed', name: 'removed', type: 'string', value: 'no longer in the header' }
+    storePage(pageEntry('home', 'n1', [stale, node('n2', gone)]))
+    const before = storedPage('home')
+    const headerReads = { hero: memory.reads(headerPath(hero.uid)), gone: memory.reads(headerPath(gone.uid)) }
+
+    const changed = await onNode('changePreviewURL', { value: 'https://example.com/home', version: versionOf() })
+
+    expect(changed.status).toBeLessThan(400)
+    expect(memory.reads(headerPath(hero.uid))).toBe(headerReads.hero)
+    expect(memory.reads(headerPath(gone.uid))).toBe(headerReads.gone)
+    expect(storedPage('home').previewURL).toBe('https://example.com/home')
+    expect(storedPage('home').contents).toEqual(before.contents)
+    expect(storedPage('home').history).toEqual(before.history)
   })
 
   it('PGE-6: without value or version it fails with 400 no-diff', async () => {
@@ -356,6 +412,18 @@ describe('building a page', () => {
     expect(tree).toEqual({ component: 'Draft', type: 'dynamic', data: {} })
     expect(tree).not.toHaveProperty('uid')
     expect(tree).not.toHaveProperty('publicationId')
+  })
+})
+
+describe('editing and building a page', () => {
+  it('TRE-1, PGE-4: updateAndGenerateTree reuses the headers read during the edit', async () => {
+    const before = memory.reads(headerPath(hero.uid))
+
+    const answer = await onNode('updateAndGenerateTree', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: 'built' })), version: versionOf() })
+
+    expect(answer.status ?? 200).toBeLessThan(400)
+    expect(memory.has(treePath('home'))).toBe(true)
+    expect(memory.reads(headerPath(hero.uid)) - before).toBe(1)
   })
 })
 

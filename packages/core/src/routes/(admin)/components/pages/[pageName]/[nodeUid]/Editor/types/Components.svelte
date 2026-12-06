@@ -15,6 +15,7 @@
   import { Card, Modal } from '#lib/components/ui/index.js'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
   import NothingToCompose from '#lib/components/components/NothingToCompose.svelte'
+  import ComposableComponentsState from '../../../../ComposableComponentsState.svelte'
   import Sortable from '#lib/components/Sortable.svelte'
   import type { SubmitFunction } from '$app/forms'
 
@@ -61,15 +62,6 @@
     data.value.splice(index, 1)
     onvalue(data.value)
   }
-  /*
-   * Drawn from the **composable** catalog, not the whole one: a slot may only be filled
-   * with a component that has been published. The slot's own `enum` narrows it further, and the two
-   * are different refusals — one says the component cannot be used anywhere yet, the other that this
-   * slot does not accept it.
-   */
-  const possibleSubcomponents = $derived(
-    getPossibleSubcomponents(page.data.composableComponents, data.schema)
-  )
 </script>
 
 <Card size="xl" class="p-4">
@@ -101,8 +93,15 @@
   </div>
 </Card>
 
-<Modal title="Add a new component" bind:open={isModalOpen}>
-  {#if page.data.composableComponents.length === 0}
+<!--
+  Drawn from the **composable** catalog, not the whole one: a slot may only be filled with a
+  component that has been published. The slot's own `enum` narrows it further, and the two are
+  different refusals — one says the component cannot be used anywhere yet, the other that this slot
+  does not accept it.
+-->
+{#snippet picker(composableComponents: Array<ComponentHeader>)}
+  {@const possibleSubcomponents = getPossibleSubcomponents(composableComponents, data.schema)}
+  {#if composableComponents.length === 0}
     <!-- Nothing is published at all. Distinguished from the slot accepting none of what is, below. -->
     <NothingToCompose />
   {:else if possibleSubcomponents.length === 0}
@@ -124,4 +123,8 @@
       </form>
     {/each}
   </div>
+{/snippet}
+
+<Modal title="Add a new component" bind:open={isModalOpen}>
+  <ComposableComponentsState components={page.data.composableComponents} children={picker} />
 </Modal>

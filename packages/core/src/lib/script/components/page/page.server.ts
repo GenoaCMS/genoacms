@@ -5,7 +5,7 @@ import {
   fullyQualifiedNameToFilename,
   getInternalObjectFlattedVersioned,
   getInternalObjectStringVersioned,
-  listOrCreateDirectory,
+  listWholeDirectory,
   uploadInternalObjectFlatted
 } from '#lib/script/storage/storage.server.js'
 import { join } from 'path'
@@ -29,16 +29,9 @@ const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
 // PGE-11: appended as given, never through a path library.
 const entryPathOf = (name: string): string => `${pageEntriesPath}${name}`
 
-const listOrCreatePageList = async () => {
-  const pageStructureList = await listOrCreateDirectory({
-    bucket: defaultBucketId,
-    name: pageEntriesPath
-  })
-  // const pageStructurePromises = pageStructureList.files
-  //   .map(async page => getPageStructure(page.name))
-  // const pageStructures = await Promise.all(pageStructurePromises)
-  // return pageStructures.filter(schema => schema !== null)
-  return pageStructureList.files.map(page => fullyQualifiedNameToFilename(page.name))
+const listPageEntries = async (): Promise<string[]> => {
+  const entries = await listWholeDirectory({ bucket: defaultBucketId, name: pageEntriesPath })
+  return entries.files.map(page => fullyQualifiedNameToFilename(page.name))
 }
 
 interface PageSummary {
@@ -49,8 +42,8 @@ interface PageSummary {
 
 const listPageSummaries = async (): Promise<PageSummary[]> => {
   const [entries, readables] = await Promise.all([
-    listOrCreateDirectory({ bucket: defaultBucketId, name: pageEntriesPath }),
-    listOrCreateDirectory({ bucket: defaultBucketId, name: pageReadablesPath })
+    listWholeDirectory({ bucket: defaultBucketId, name: pageEntriesPath }),
+    listWholeDirectory({ bucket: defaultBucketId, name: pageReadablesPath })
   ])
   const built = new Set(readables.files.map(file => fullyQualifiedNameToFilename(file.name)))
   return entries.files.map(file => {
@@ -64,8 +57,14 @@ const uploadPageEntry = async (page: PageEntry<boolean>, options?: UploadOptions
   await uploadInternalObjectFlatted(entryPathOf(page.name), serializePageEntry(page), options)
 }
 
-const sharedHeaderReader = (): ComponentHeaderReader => readingOnceEach(getComponentHeader)
+/** ND14: reads each component header at most once over its lifetime, answering `known` headers without a read. */
+const sharedHeaderReader = (known: ComponentHeader[] = []): ComponentHeaderReader => {
+  const preloaded = new Map(known.map(header => [header.uid, header]))
+  const readOnce = readingOnceEach(getComponentHeader)
+  return async reference => preloaded.get(reference) ?? await readOnce(reference)
+}
 
+/** ND15: the entry as stored, its nodes not rebuilt from their component headers. */
 const readStoredPageEntry = async (name: string): Promise<{ stored: PageEntry<IsSerializable>, version?: string }> => {
   const { data, version } = await getInternalObjectFlattedVersioned(entryPathOf(name))
   return { stored: data as PageEntry<IsSerializable>, version }
@@ -84,10 +83,15 @@ const getPageEntry = async (name: string): Promise<PageEntry> => (await readPage
 /** HIS-2: the entry with the version a later save must carry. */
 const getPageEntryVersioned = readPageEntry
 
-/** PGE-3: the entry as the page editor opens it, with the version a later save must carry (HIS-2). */
-const openPageEntry = async (name: string): Promise<{ page: PageEntry, version?: string }> => {
+/** PGE-3, PGE-13: the entry as the page editor opens it, with its version (HIS-2) and the headers its nodes use. */
+const openPageEntry = async (
+  name: string,
+  readHeader: ComponentHeaderReader = sharedHeaderReader()
+): Promise<{ page: PageEntry, version?: string, headers: ComponentHeader[] }> => {
   const { stored, version } = await readStoredPageEntry(name)
-  return { page: await deserializePageEntry(stored), version }
+  const page = await deserializePageEntry(stored, readHeader)
+  const headers = [...(await headersOfContents(page.contents, [], readHeader)).values()]
+  return { page, version, headers }
 }
 
 const currentVersion = async (name: string): Promise<string | undefined> =>
@@ -113,6 +117,7 @@ interface AppliedEdit<R> {
   version: string | undefined
   result: R
   page: PageEntry<boolean>
+  readHeader: ComponentHeaderReader
 }
 
 /**
@@ -124,15 +129,16 @@ const applyPageEdit = async <R extends EditResult>(
   version: string | undefined,
   extraHeaders: string[],
   edit: (contents: PageEntry['contents'], headers: Map<string, ComponentHeader>) => R,
-  authorize: (result: R) => void = () => {}
+  authorize: (result: R) => void = () => {},
+  preloadedHeaders: ComponentHeader[] = []
 ): Promise<AppliedEdit<R>> => {
-  const readHeader = sharedHeaderReader()
+  const readHeader = sharedHeaderReader(preloadedHeaders)
   const { page } = await readPageEntry(name, readHeader)
   const result = edit(page.contents, await headersOfContents(page.contents, extraHeaders, readHeader))
   if (!result.ok) throwRefusal(result)
   authorize(result)
   const saved = recordPageEdit(page, result.contents)
-  return { version: await savePageEntry(saved, version), result, page: saved }
+  return { version: await savePageEntry(saved, version), result, page: saved, readHeader }
 }
 
 /** PGE-2, PGE-11: creates the entry of a new page, only if no entry of that name exists. */
@@ -155,8 +161,11 @@ const createPageIfAbsent = async (name: string, componentUID: string): Promise<s
  * those pins — so a published page names both which components it has and which revision of each,
  * and neither can be changed by writing to the bucket.
  */
-const generateReadablePageTree = async (page: PageEntry<boolean>) => {
-  const readableTree = await pageEntryToReadableTree(page)
+const generateReadablePageTree = async (
+  page: PageEntry<boolean>,
+  readHeader?: ComponentHeaderReader
+) => {
+  const readableTree = await pageEntryToReadableTree(page, readHeader)
   await uploadReadablePageTree(page.name, readableTree)
 }
 
@@ -187,7 +196,9 @@ const deletePageEntry = async (name: string) => {
 export type { PageSummary, AppliedEdit }
 
 export {
-  listOrCreatePageList,
+  sharedHeaderReader,
+  readStoredPageEntry,
+  listPageEntries,
   listPageSummaries,
   uploadPageEntry,
   getPageEntry,

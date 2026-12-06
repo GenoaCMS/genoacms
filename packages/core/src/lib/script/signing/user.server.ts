@@ -68,7 +68,11 @@ const listUserSigningKeys = async (
   requirePermission(ctx, 'config:keys:manage')
 
   try {
-    const [registry, root] = await Promise.all([getRegistry(), getRootPublicKey()])
+    const [registry, root, governing] = await Promise.all([
+      getRegistry(),
+      getRootPublicKey(),
+      governingPolicy().catch(() => undefined) // KEY-2
+    ])
     return {
       ok: true,
       value: {
@@ -76,7 +80,7 @@ const listUserSigningKeys = async (
         keys: describeKeys(registry),
         sequence: registry.sequence,
         // The registry is invalid without a current key, so this cannot be reached without one.
-        ...await rotationOf(currentKey(registry).createdAt)
+        ...rotationFrom(governing, currentKey(registry).createdAt)
       }
     }
   } catch (error) {
@@ -86,6 +90,8 @@ const listUserSigningKeys = async (
   }
 }
 
+type GoverningPolicy = Awaited<ReturnType<typeof governingPolicy>>
+
 /**
  * The rotation interval, when it can be read.
  *
@@ -93,11 +99,13 @@ const listUserSigningKeys = async (
  * date is read as a statement about when a key stops being used, and one derived from an interval
  * this instance is not actually applying would be worse than none.
  */
-const rotationOf = async (createdAt: number): Promise<Pick<KeyAdministrationView, 'rotation'>> => {
+const rotationFrom = (
+  governing: GoverningPolicy | undefined,
+  createdAt: number
+): Pick<KeyAdministrationView, 'rotation'> => {
+  if (governing === undefined || !governing.ok) return {}
+  const { policy } = governing
   try {
-    const governing = await governingPolicy()
-    if (!governing.ok) return {}
-    const { policy } = governing
     return {
       rotation: {
         days: policy.subordinateKeyRotationDays,

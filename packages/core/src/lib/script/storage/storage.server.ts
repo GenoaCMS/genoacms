@@ -43,15 +43,6 @@ const listWholeDirectory = async (reference: ObjectReference): Promise<Directory
   return whole
 }
 
-const listOrCreateDirectory = async (reference: ObjectReference): Promise<DirectoryContents> => {
-  const componentList = await listWholeDirectory(reference)
-  const isComponentListExisting = isDirectoryExisting(componentList)
-  if (!isComponentListExisting) {
-    await createDirectory(reference)
-  }
-  return componentList
-}
-
 const getObjectString = async (reference: ObjectReference) => {
   const file = await getObject(reference)
   return await streamToString(file.data)
@@ -147,7 +138,6 @@ export {
   fullyQualifiedNameToFilename,
   isDirectoryExisting,
   listWholeDirectory,
-  listOrCreateDirectory,
   getObjectString,
   getObjectJSON,
   getInternalObjectStringVersioned,
