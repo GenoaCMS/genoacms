@@ -3,7 +3,7 @@ type: rfc
 number: 54
 title: Page and admin load performance (single-pass reads, parallel waves, streamed pickers)
 status: auditing
-commits: [035607d6]
+commits: [035607d6, e21aecff]
 audit: []
 depends: [39, 52]
 architecture: [architecture/components.md, architecture/authorization.md]
