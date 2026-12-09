@@ -211,6 +211,7 @@ describe('page permissions', () => {
 
     try {
       const withoutComponents = await openList(principal(['pages:read']))
+      await new Promise(resolve => setTimeout(resolve, 0))
       expect(withoutComponents.pages).toEqual(['home'])
       expect(withoutComponents.composableComponents).toBeNull()
       expect(records.filter(record => record.labels?.action === 'permission.denied')).toEqual([])

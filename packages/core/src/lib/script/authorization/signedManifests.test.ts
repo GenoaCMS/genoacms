@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ObjectReference } from '@genoacms/contracts/storage'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { clearDeclarations } from '#lib/script/testing/host.js'
+import { signingKey as testSigningKey } from '#lib/script/testing/signingKeys.js'
 import { getAlgorithm, SUBORDINATE_ALGORITHM } from '#lib/script/signing/algorithms.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
 import { sign, verify, peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
@@ -120,6 +121,33 @@ describe('stored authorization that is rejected', () => {
     const { source } = await loadAuthorizationSource()
 
     expect(source).toMatchObject({ available: true, declarationsOnly: true })
+  })
+
+  it('TIR-3, ZF18: declarations alone when roles.json is valid and users.json is rejected', async () => {
+    const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
+    memory.set(ROLES_PATH, validRoles)
+    memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+
+    const { source, warnings } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+    if (!source.available) throw new Error('expected available source')
+    expect(source.roles.map(role => role.name)).not.toContain('Editor')
+    expect(warnings[0]).toMatch(/^stored-authorization-unavailable: .*\. Only Tier-1 declarations are in effect\.$/)
+  })
+
+  it('TIR-3, ZF18: declarations alone when roles.json is valid, users.json is rejected and agents.json cannot be read', async () => {
+    const AGENTS_PATH = '.genoacms/security/agents.json'
+    const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
+    memory.set(ROLES_PATH, validRoles)
+    memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+    unavailable.add(AGENTS_PATH)
+
+    const { source } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+    if (!source.available) throw new Error('expected available source')
+    expect(source.roles.map(role => role.name)).not.toContain('Editor')
   })
 })
 

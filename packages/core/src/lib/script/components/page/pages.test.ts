@@ -160,15 +160,10 @@ describe('opening a page', () => {
     expect(opened.componentSchemas).toEqual([hero])
   })
 
-  it('PGE-13, PUB-7: opening a page reads each header once across page and composable components, strips history and scopes componentSchemas', async () => {
+  it('PGE-13, PUB-7: opening a page reads the entry and each header once across page and composable components', async () => {
     const other = header('5c4b3a29-1807-4f6e-9d5c-4b3a29180716', 'Other', [attribute.string('label-uid', 'label')])
     storePublishedComponent(other)
     storePage(pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', hero, { [HEADING]: 'second' })]))
-    const edit = async (heading: string) =>
-      await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
-    await edit('one')
-    await edit('two')
-    await onNode('undo', { version: versionOf() })
     const before = { entry: memory.reads(entryPath('home')), hero: memory.reads(headerPath(hero.uid)), other: memory.reads(headerPath(other.uid)) }
 
     const opened = await loadLayout('home')
@@ -177,12 +172,37 @@ describe('opening a page', () => {
     expect(memory.reads(entryPath('home')) - before.entry).toBe(1)
     expect(memory.reads(headerPath(hero.uid)) - before.hero).toBe(1)
     expect(memory.reads(headerPath(other.uid)) - before.other).toBe(1)
+    expect(composable.map((item: Parsed) => item.uid).sort()).toEqual([hero.uid, other.uid].sort())
+  })
+
+  it('opening a page strips history and future from the browser payload and scopes componentSchemas', async () => {
+    const other = header('5c4b3a29-1807-4f6e-9d5c-4b3a29180716', 'Other', [attribute.string('label-uid', 'label')])
+    storePublishedComponent(other)
+    const edit = async (heading: string) =>
+      await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
+    await edit('one')
+    await edit('two')
+    await onNode('undo', { version: versionOf() })
+
+    const opened = await loadLayout('home')
+
     expect(opened.componentSchemas).toEqual([hero])
     expect(opened.page.history).toEqual([])
     expect(opened.page.future).toEqual([])
     expect(opened.canUndo).toBe(true)
     expect(opened.canRedo).toBe(true)
-    expect(composable.map((item: Parsed) => item.uid).sort()).toEqual([hero.uid, other.uid].sort())
+  })
+
+  it('PUB-7, NF31: opening a page surfaces a failed composable components listing as a rejection', async () => {
+    const listDirectory = memoryProviders.listDirectory
+    vi.spyOn(memoryProviders, 'listDirectory').mockImplementation(async reference => {
+      if (reference.name.startsWith('.genoacms/components/publications')) throw new Error('storage/unavailable')
+      return await listDirectory(reference)
+    })
+
+    const opened = await loadLayout('home')
+
+    await expect(opened.composableComponents).rejects.toThrow('storage/unavailable')
   })
 
   it('PGE-3: an entry with a node whose component has no header answers 404 No page named', async () => {

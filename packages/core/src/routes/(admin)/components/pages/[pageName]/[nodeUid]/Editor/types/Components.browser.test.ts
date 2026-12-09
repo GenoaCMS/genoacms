@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { flushSync, mount, unmount } from 'svelte'
+import { page } from 'vitest/browser'
+import type { ComponentHeader, ComponentsAttributeType } from '#lib/script/components/componentHeader/component/types.js'
+import type { AttributeData } from '#lib/script/components/page/entry/types.js'
+
+const mockedPage = vi.hoisted(() => ({
+  data: {
+    page: { contents: { nodes: {} as Record<string, unknown>, rootNodeUid: 'root' } },
+    version: 'v1',
+    composableComponents: Promise.resolve([] as Array<ComponentHeader>)
+  }
+}))
+
+vi.mock('$app/state', () => ({ page: mockedPage }))
+vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }))
+vi.mock('$app/navigation', () => ({ invalidate: vi.fn() }))
+
+const { default: Components } = await import('./Components.svelte')
+
+let mounted: ReturnType<typeof mount> | undefined
+
+afterEach(() => {
+  if (mounted !== undefined) unmount(mounted)
+  mounted = undefined
+  document.body.innerHTML = ''
+})
+
+const header = (uid: string, name: string): ComponentHeader => ({
+  uid,
+  type: 'prebuilt',
+  name,
+  attributes: {},
+  attributeOrder: []
+})
+
+const slotData = (allowed?: string[]): AttributeData<ComponentsAttributeType> => ({
+  uid: 'slot-1',
+  name: 'Children',
+  type: 'components',
+  schema: {
+    type: 'array',
+    title: 'Children',
+    description: '',
+    required: false,
+    items: allowed === undefined ? { type: 'string' } : { type: 'string', enum: allowed }
+  },
+  value: []
+})
+
+function openSlot (
+  composableComponents: Promise<Array<ComponentHeader>>,
+  allowed?: string[]
+): void {
+  mockedPage.data = {
+    page: { contents: { nodes: {}, rootNodeUid: 'root' } },
+    version: 'v1',
+    composableComponents
+  }
+  mounted = mount(Components, {
+    target: document.body,
+    props: {
+      data: slotData(allowed),
+      onvalue: () => {}
+    }
+  })
+  flushSync()
+}
+
+describe('the slot component picker', () => {
+  it('PUB-7, NF29: Components slot picker shows Loading components... while pending and the error alert on failure', async () => {
+    let finish!: (value: Array<ComponentHeader>) => void
+    const pending = new Promise<Array<ComponentHeader>>(resolve => { finish = resolve })
+
+    openSlot(pending)
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByText('Loading components...')).toBeVisible()
+
+    finish([header('c1', 'Hero')])
+    await expect.element(page.getByRole('button', { name: 'Hero' })).toBeVisible()
+
+    unmount(mounted!)
+    mounted = undefined
+    document.body.innerHTML = ''
+
+    const failed = Promise.reject(new Error('storage offline'))
+    failed.catch(() => {})
+
+    openSlot(failed)
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Could not load components: storage offline')
+    await expect.element(page.getByText('Nothing to compose')).not.toBeInTheDocument()
+  })
+
+  it('PUB-7, NF30: Components slot picker filters offered components by items.enum', async () => {
+    const catalog = [header('c1', 'Hero'), header('c2', 'Card'), header('c3', 'Footer')]
+
+    openSlot(Promise.resolve(catalog), ['Hero', 'Card'])
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByRole('button', { name: 'Hero' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Card' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Footer' })).not.toBeInTheDocument()
+
+    unmount(mounted!)
+    mounted = undefined
+    document.body.innerHTML = ''
+
+    openSlot(Promise.resolve(catalog), ['Unknown'])
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByText('None of the published components is accepted by this slot.')).toBeVisible()
+
+    unmount(mounted!)
+    mounted = undefined
+    document.body.innerHTML = ''
+
+    openSlot(Promise.resolve(catalog))
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByRole('button', { name: 'Hero' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Card' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Footer' })).toBeVisible()
+  })
+})
