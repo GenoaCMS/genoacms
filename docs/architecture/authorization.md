@@ -250,6 +250,7 @@ than its record suggests, and only a warning says so.
 | ZF15 | *History.* **An account manager alone can strip a stored agent of its roles, and get a token for an agent that holds roles.** Breaks ZU13 and `agent-access.md` AGT-3: an agent's roles change, and a token is issued to an agent holding roles, only with both permissions. Cause: account administration accepts a subject starting with `agent:`. Resolution merges the accounts of `users.json` before the agents of `agents.json` and takes the first record of a subject, so such an account shadows the agent: an account `agent:writer` with no roles strips the stored agent's, and one with roles, written by a holder of both, gives `agent:writer` roles that `createAgent` and `reissueAgentToken` do not see, so an account manager alone creates it and reissues its token. `changesRoles` compares with `users.json` alone. Decided by ZU14. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ADM-3, RES-1, ENF-3. | fixed, RFC-0047 (`471437ff`) |
 | ZF16 | **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | open |
 | ZF17 | *History.* **On a locked instance, an account manager assigning roles is told they lack a permission, not that the instance is locked; and no test would notice the other checks reordered.** Breaks ENF-3: `config:users:manage` first, then the lock, then `config:roles:manage`. Cause: `assignUserAccountRoles` demands `config:roles:manage` before it consults the lock. No test runs the lock against a principal without `config:users:manage`, nor the role check against a refusal of ADM-3, so reversing either order in `upsertUserAccount` passes every test. Decided by ZU15. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ENF-3, TIR-4. | fixed, RFC-0047 (`471437ff`) |
+| ZF18 | **Resolution could apply stored roles when `users.json` is rejected, or throw when `agents.json` cannot be read after `users.json` was rejected, and no test would notice (TIR-3).** Cause: `TIR-3: declarations alone when users.json cannot be read` in `signedManifests.test.ts` inherited an invalid `roles.json` from `beforeEach` and never reached the `users.json` branch; no test stored a valid signed `roles.json` with a rejected `users.json`. Found 2026-12-10 by the falsification audit of RFC-0054 (`components.md` NS1). | open: RFC-0054 amendment |
 
 ### History
 
@@ -724,7 +725,7 @@ but not the lock (ZF16).
 The catalog of grantable resources gives names only: every configured bucket, and every collection
 with the names of its fields, a collection whose definition cannot be read with none.
 
-- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
 - Level: unit
 
 #### ENF-4 · Interface gates

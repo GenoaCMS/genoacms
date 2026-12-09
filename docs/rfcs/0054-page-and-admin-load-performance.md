@@ -47,6 +47,19 @@ conditional write (`HIS-2`), permission boundary (`CMP-11`, `PGE-10`, `ENF-1`), 
 (`PGE-2`, `PGE-5`, `TRE-2`, `CMP-7`, `ADM-1`, `TIR-3`), activity denial recording (`ACT-4`), and
 multi-container concurrency invariant.
 
+**Amended after its falsification audit** (`components.md` NS1; NF29 to NF32, `authorization.md` ZF18):
+- browser tests mounting `CreatePage.svelte` and `Components.svelte` directly to cover the loading
+  and failure states (NF29) and `items.enum` slot filtering (NF30);
+- a unit test confirming a failed publications listing reaches the page editor as a rejected
+  `composableComponents` promise rather than `[]` (NF31);
+- flushing pending turns before asserting no `permission.denied` record on `/components/pages`
+  (NF32);
+- `TIR-3` tests with a valid signed `roles.json` and a rejected `users.json` (plus a failing
+  `agents.json` read) so the second wave is actually exercised (ZF18);
+- clarifying `<message>` in `PUB-7` against `handleError`, splitting the non-normative history
+  stripping check out of the `PGE-13` test title, and listing the new test files on `CMP-11` and
+  `ENF-3`.
+
 ## Files
 
 **Modify, create, or delete only:**
@@ -59,6 +72,8 @@ multi-container concurrency invariant.
 | `packages/core/src/routes/(admin)/components/pages/CreatePage.svelte` | handle `composableComponents === null` (render nothing without falsely showing `<NothingToCompose />`) and render picker states through the shared `ComposableComponentsState.svelte` helper |
 | `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.svelte` | new: small shared Svelte 5 component rendering the pending (`Loading components...`) and rejected (`Could not load components: <message>`) states for both `CreatePage.svelte` and `Components.svelte` (PUB-7) |
 | `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts` | new: Vitest browser unit test verifying `PUB-7` loading and error states |
+| `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts` | new, by the amendment: Vitest browser unit test mounting `CreatePage.svelte` for `PGE-10` (`null`) and `PUB-7` loading/error/resolved states (NF29) |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts` | new, by the amendment: Vitest browser unit test mounting `Components.svelte` for `PUB-7` loading/error states (NF29) and `items.enum` filtering (NF30) |
 | `packages/core/src/lib/script/components/publication/index.ts` | `listComposableComponentHeaders(readHeader = getComponentHeader)` accepts an optional `ComponentHeaderReader`; delete unused `listComponentCatalog` and `ComponentCatalog` |
 | `packages/core/src/lib/script/components/publication/user.server.ts` | `listUserComposableComponents(ctx, readHeader?)` checks `requirePermission(ctx, 'components:read')` synchronously and returns `listComposableComponentHeaders(readHeader)`; delete unused `listUserComponentCatalog` |
 | `packages/core/src/lib/script/components/page/page.server.ts` | export `sharedHeaderReader(known?: ComponentHeader[])` and `readStoredPageEntry`; rename `listOrCreatePageList` to `listPageEntries` using `listWholeDirectory`; `openPageEntry(name, readHeader?)` returns `{ page, version, headers }`; `applyPageEdit` accepts `preloadedHeaders` and returns `readHeader` on `AppliedEdit<R>`; `generateReadablePageTree(page, readHeader?)` forwards `readHeader` |
@@ -161,7 +176,8 @@ The changed statements, with inserted or replaced text marked (moved into `compo
 > the catalog's order, of either kind. The page screens offer only these, filtered for a slot by its
 > `items.enum` when that is a non-empty list.<ins> The page editor renders without waiting for the
 > composable components. Until they arrive, the slot picker shows `Loading components...`; when they
-> cannot be read, it shows `Could not load components: <message>`.</ins>
+> cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
+> message that reaches the browser (`Internal Error` in production through `handleError`).</ins>
 
 Level note: `unit, e2e (wanted e2e for the loading and failure states: no e2e fault injection reaches the picker stream)`.
 
@@ -410,6 +426,46 @@ explicit and avoids an unhandled/failed catalog fetch.)*
     given an empty default bucket, when `listWholeDirectory` lists `.genoacms/pages/entries/`, then
     no `.folderPlaceholder` object is created.
 
+By the amendment (NF29 to NF32, `authorization.md` ZF18):
+- `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts` (unit, browser):
+  - `PGE-10: CreatePage renders no creation control when components is null`:
+    given `components={null}`, when mounted, then no `"Create page"` button is rendered.
+  - `PUB-7, NF29: CreatePage shows Loading components... while pending and lists components on resolve`:
+    given a pending `components` promise, when `"Create page"` is clicked, then
+    `Loading components...` is visible; when resolved with headers, then their options appear.
+  - `PUB-7, NF29: CreatePage shows Could not load components with the message when reading fails`:
+    given a rejected `components` promise, when `"Create page"` is clicked, then an alert shows
+    `Could not load components: <message>` and does not show `<NothingToCompose />`.
+- `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts` (unit, browser):
+  - `PUB-7, NF29: Components slot picker shows Loading components... while pending and the error alert on failure`:
+    given a pending `page.data.composableComponents`, when `"Add component"` is clicked, then
+    `Loading components...` is visible; given a rejected promise, then an alert shows
+    `Could not load components: <message>` (not `<NothingToCompose />`).
+  - `PUB-7, NF30: Components slot picker filters offered components by items.enum`:
+    given resolved composable components `[Hero, Card, Footer]` and `items.enum = ['Hero', 'Card']`,
+    when `"Add component"` is clicked, then `Hero` and `Card` are offered and `Footer` is absent;
+    when `items.enum` accepts none of them, then
+    `None of the published components is accepted by this slot.` is shown; when `items.enum` is
+    absent, all three are offered.
+- `packages/core/src/lib/script/components/page/pages.test.ts` (unit):
+  - `PUB-7, NF31: opening a page surfaces a failed composable components listing as a rejection`:
+    given `listDirectory` rejecting for `.genoacms/components/publications`, when `pageLayout.load`
+    runs, then `opened.composableComponents` rejects rather than resolving `[]`.
+  - Split the non-normative `history`/`future` stripping and `componentSchemas` scoping assertions
+    out of the `PGE-13, PUB-7` test into an unprefixed refactor-guard test.
+- `packages/core/src/lib/script/components/permissions.test.ts` (unit):
+  - `PGE-10` `/components/pages` test (NF32): flush queued macrotasks (`setTimeout(..., 0)`) after
+    `pagesList.load` resolves before asserting no `permission.denied` record was written.
+- `packages/core/src/lib/script/authorization/signedManifests.test.ts` (unit):
+  - `TIR-3, ZF18: declarations alone when roles.json is valid and users.json is rejected`:
+    given a validly signed `roles.json` holding role `Editor` and an invalid `users.json`, when
+    `loadAuthorizationSource` runs, then `declarationsOnly` is `true` and stored role `Editor` is
+    not present.
+  - `TIR-3, ZF18: declarations alone when roles.json is valid, users.json is rejected and agents.json cannot be read`:
+    given a validly signed `roles.json`, an invalid `users.json`, and `.genoacms/security/agents.json`
+    marked unavailable (both reads and writes throw), when `loadAuthorizationSource` runs, then it
+    resolves with `declarationsOnly: true` rather than throwing.
+
 ## Steps
 
 1. **Baseline.** Run `pnpm --filter @genoacms/core run check`, `pnpm --filter @genoacms/core run test:unit`,
@@ -426,7 +482,11 @@ explicit and avoids an unhandled/failed catalog fetch.)*
    (`WORKFLOW.md` §8.3).
 5. **Audit.** Run a falsification audit of `PUB-7`, `PGE-6`, `PGE-10`, and `PGE-13` by an agent
    that did not write the code (`WORKFLOW.md` §6.3, §8.2); fix any findings by amending this RFC,
-   then set `status: implemented` with `audit`.
+   then set `status: implemented` with `audit` (done: `components.md` NS1).
+6. **Amendment.** Record `NS1`, `NF29` to `NF32`, and `authorization.md` `ZF18`, amend this RFC,
+   add the amendment tests of §Tests (closing NF29 to NF32 and ZF18), update `PUB-7`, `CMP-11`,
+   `PGE-10`, and `ENF-3` `Test:` lines, mark `NF29` to `NF32` and `ZF18` fixed once committed, and
+   re-audit the amended coverage.
 
 ## Verification
 
