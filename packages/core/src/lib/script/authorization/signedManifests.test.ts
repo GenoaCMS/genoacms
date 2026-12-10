@@ -9,6 +9,7 @@ import { sign, verify, peekUnverifiedHeader } from '#lib/script/signing/envelope
 import { parseKeyManifest, digestOf, findKey, isRevoked, withRotatedKey, withRevokedKey, type KeyManifest } from '#lib/script/signing/registry.js'
 import { parseKeyFile, toKeyFile } from '#lib/script/signing/keyFile.js'
 import { parseRolesManifest, serializeRolesManifest } from './manifests'
+import { serializeAgentsManifest } from '#lib/script/agents/manifest.js'
 import type { Role } from './roles'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
@@ -123,16 +124,27 @@ describe('stored authorization that is rejected', () => {
     expect(source).toMatchObject({ available: true, declarationsOnly: true })
   })
 
-  it('TIR-3, ZF18: declarations alone when roles.json is valid and users.json is rejected', async () => {
+  it('TIR-3, ZF18, ZF19: declarations alone when roles.json is valid and users.json is rejected', async () => {
+    const AGENTS_PATH = '.genoacms/security/agents.json'
     const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
+    const validAgents = JSON.stringify(sign('genoacms.agents.v1', serializeAgentsManifest([{
+      subject: 'agent:ci',
+      label: 'CI',
+      tokenHash: '0'.repeat(64),
+      roles: ['Editor'],
+      createdAt: 1_000,
+      createdBy: 'admin'
+    }]) as unknown as JsonValue, testSigningKey))
     memory.set(ROLES_PATH, validRoles)
     memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+    memory.set(AGENTS_PATH, validAgents)
 
     const { source, warnings } = await loadAuthorizationSource()
 
     expect(source).toMatchObject({ available: true, declarationsOnly: true })
     if (!source.available) throw new Error('expected available source')
     expect(source.roles.map(role => role.name)).not.toContain('Editor')
+    expect(source.users.map(user => user.subject)).not.toContain('agent:ci')
     expect(warnings[0]).toMatch(/^stored-authorization-unavailable: .*\. Only Tier-1 declarations are in effect\.$/)
   })
 

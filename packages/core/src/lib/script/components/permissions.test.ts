@@ -201,7 +201,7 @@ describe('page permissions', () => {
     expect(await refused(async () => await openEditor(principal(['pages:read', 'components:read'])))).toBe(false)
   })
 
-  it('PGE-10: /components/pages opens with pages:read alone and offers no component', async () => {
+  it('PGE-10, NF34: /components/pages opens with pages:read alone and offers no component', async () => {
     storePublishedComponent(card)
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
     const records: LogRecord[] = []
@@ -209,9 +209,10 @@ describe('page permissions', () => {
     const openList = async (auth: ReturnType<typeof principal>): Promise<Parsed> =>
       await pagesList.load({ locals: { auth } } as never)
 
+    vi.useFakeTimers()
     try {
       const withoutComponents = await openList(principal(['pages:read']))
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await vi.runAllTimersAsync()
       expect(withoutComponents.pages).toEqual(['home'])
       expect(withoutComponents.composableComponents).toBeNull()
       expect(records.filter(record => record.labels?.action === 'permission.denied')).toEqual([])
@@ -219,6 +220,7 @@ describe('page permissions', () => {
       const withComponents = await openList(principal(['pages:read', 'components:read']))
       expect((await withComponents.composableComponents).map((item: Parsed) => item.uid)).toContain(card.uid)
     } finally {
+      vi.useRealTimers()
       clearLoggingAdapter()
     }
   })

@@ -92,14 +92,20 @@ describe('the slot component picker', () => {
     await expect.element(page.getByText('Nothing to compose')).not.toBeInTheDocument()
   })
 
-  it('PUB-7, NF30: Components slot picker filters offered components by items.enum', async () => {
-    const catalog = [header('c1', 'Hero'), header('c2', 'Card'), header('c3', 'Footer')]
+  it('PUB-7, CMP-3, NF30, NF33: Components slot picker filters offered components by items.enum', async () => {
+    const catalog = [
+      header('c1', 'Hero'),
+      header('c4', 'HeroBanner'),
+      header('c2', 'Card'),
+      header('c3', 'Footer')
+    ]
 
     openSlot(Promise.resolve(catalog), ['Hero', 'Card'])
     await page.getByRole('button', { name: 'Add component' }).click()
-    await expect.element(page.getByRole('button', { name: 'Hero' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Card' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Footer' })).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Hero', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Card', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'HeroBanner', exact: true })).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Footer', exact: true })).not.toBeInTheDocument()
 
     unmount(mounted!)
     mounted = undefined
@@ -113,10 +119,22 @@ describe('the slot component picker', () => {
     mounted = undefined
     document.body.innerHTML = ''
 
+    openSlot(Promise.resolve(catalog), [])
+    await page.getByRole('button', { name: 'Add component' }).click()
+    await expect.element(page.getByRole('button', { name: 'Hero', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'HeroBanner', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Card', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Footer', exact: true })).toBeVisible()
+
+    unmount(mounted!)
+    mounted = undefined
+    document.body.innerHTML = ''
+
     openSlot(Promise.resolve(catalog))
     await page.getByRole('button', { name: 'Add component' }).click()
-    await expect.element(page.getByRole('button', { name: 'Hero' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Card' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Footer' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Hero', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'HeroBanner', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Card', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Footer', exact: true })).toBeVisible()
   })
 })
