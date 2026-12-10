@@ -1,5 +1,40 @@
 # @genoacms/config
 
+## 0.2.0
+
+### Minor Changes
+
+- [`ab0f382`](https://github.com/GenoaCMS/genoacms/commit/ab0f382117c3451173bbb43a37cd8d501b3e6409) Thanks [@Hejtmus](https://github.com/Hejtmus)! - `@genoacms/contracts` adds the logging contract, `@genoacms/contracts/logging`: a `logging` adapter
+  has one method, `write(record)`, which resolves once the record is stored. `LogRecord` is
+  `{ at, severity, category, labels?, payload }`, at most `MAX_RECORD_BYTES` (64 KiB) as JSON, measured
+  by `recordBytes`. `defineLoggingAdapter` declares one, and adapters register their options in
+  `LoggingAdapters`.
+
+  `@genoacms/config` adds the optional stanza `logging: { providers }`, with exactly one provider
+  (`config/logging-provider-count` otherwise), the helper `loggingProvider`, and `host.logging()`,
+  which resolves `undefined` when the stanza is absent.
+
+  `@genoacms/conformance` adds `runLoggingConformance(adapter, { readBack, readTimeoutMs? })`, which
+  writes records and reads them back through the provider's own API.
+
+  `@genoacms/adapter-gcp` adds `@genoacms/adapter-gcp/logging`: each record becomes one Cloud Logging
+  entry of the log `logName` (`genoacms` by default), its payload as `jsonPayload` and its category and
+  labels as `genoacms_*` labels.
+
+  `@genoacms/adapter-aws` adds `@genoacms/adapter-aws/logging`: each record becomes one CloudWatch Logs
+  event, the record as JSON, in a stream of its own per instance within an existing `logGroup`;
+  `retentionDays` sets a retention only on a group that has none.
+
+- [`dd48346`](https://github.com/GenoaCMS/genoacms/commit/dd4834636e9ff766080b9886528721b9a66ec07a) Thanks [@Hejtmus](https://github.com/Hejtmus)! - `secrets.prefix` lets several instances share one secrets store. Every key an instance gives the
+  store, its own signing keys and the config's `secret()` keys alike, is stored as `<prefix>__<key>`;
+  `env()` variables are not prefixed. Without a prefix, keys are stored as written. Setting a prefix
+  on a running instance is not migrated: the instance starts with a new root key.
+
+### Patch Changes
+
+- Updated dependencies [[`ab0f382`](https://github.com/GenoaCMS/genoacms/commit/ab0f382117c3451173bbb43a37cd8d501b3e6409), [`260cf68`](https://github.com/GenoaCMS/genoacms/commit/260cf6815bba942244d7a0bd2a0ec461ff75e082)]:
+  - @genoacms/contracts@0.3.0
+
 ## 0.1.0
 
 ### Minor Changes

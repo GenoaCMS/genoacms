@@ -1,5 +1,52 @@
 # @genoacms/core
 
+## 0.6.0
+
+### Minor Changes
+
+- [`70476dc`](https://github.com/GenoaCMS/genoacms/commit/70476dcd8418716a3ec9e4d3731c9bf639e7df50) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Core records who changed what, each sign-in and sign-out, and each denied operation as a signed activity entry through the configured logging provider. Recording never blocks the operation: when the provider fails or takes longer than 3 s, the entry is left unrecorded and the reason is written to stderr.
+
+- [`0d2fa49`](https://github.com/GenoaCMS/genoacms/commit/0d2fa496a5890a3227ef8852180ed075286710dd) Thanks [@Hejtmus](https://github.com/Hejtmus)! - The key registry becomes a key manifest, `genoacms.keyRegistry.v2`: it lists each key with the
+  SHA-256 of its public key, and each public key moves to a file of its own at
+  `.genoacms/keys/public/<keyId>.json`, fetched only by a verifier that needs it. An envelope whose
+  algorithm differs from the one its key was registered for is refused before its signature is checked.
+
+  `@genoacms/core` no longer reads a `genoacms.keyRegistry.v1` registry: it refuses one with
+  `registry/needs-migration`. Rotating writes the new key's file; revoking deletes the revoked key's
+  file.
+
+  `@genoacms/sdk` no longer reads a `genoacms.keyRegistry.v1` registry either. `verifyEnvelope` takes
+  `{ alg, publicKey }` in place of a public key, `resolveKey` is removed, and `readKeyFile` and
+  `keyFilePath` are added. `new Verifier({ …, minimumRegistrySequence })` takes the instance's secret
+  mark and refuses a manifest below it.
+
+- [`15f94f5`](https://github.com/GenoaCMS/genoacms/commit/15f94f50bda7875f06a3715c8d6ec4c103017f87) Thanks [@Hejtmus](https://github.com/Hejtmus)! - The security policy becomes `genoacms.securityPolicy.v2`, with a `sequence` whose highest value is
+  kept in the secret `GENOACMS_SECURITY_POLICY_SEQUENCE`, so an older policy put back is refused.
+
+  A policy that cannot be trusted no longer puts the instance on the configured defaults. It is
+  damaged: it is left in place, sign-in runs on the strictest token lifetimes and grant cache,
+  publishing fails with `security-policy/damaged`, the current key does not rotate when due, and the
+  security screen says so until an administrator saves the policy there. A storage error while
+  reading the policy now propagates instead of being read as an absent policy.
+
+  A stored `genoacms.securityPolicy.v1` policy is read as damaged; saving the policy on
+  _Configuration → Security_ replaces it.
+
+- [`d215483`](https://github.com/GenoaCMS/genoacms/commit/d215483c6e5cc16b899596bd4c5ba9251349f14c) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Signing keeps its copy of the key manifest and the security policy for up to 60 s, and derives each
+  signing key from its seed once per process, so a signed write no longer reads the secret store and
+  the policy each time. A key rotated or revoked by another instance now reaches this one within 60 s;
+  before, an instance whose current key was revoked elsewhere failed every signed write until it
+  restarted.
+
+### Patch Changes
+
+- [#36](https://github.com/GenoaCMS/genoacms/pull/36) [`035607d`](https://github.com/GenoaCMS/genoacms/commit/035607d631794dc1ce2c0e89674d586fb7db41a7) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Opening a page, a component's source or registrar entry, the IAM screen and the signing keys reads each stored object once per request and runs independent reads together, so these screens wait for fewer storage round trips. The page editor renders without waiting for the composable components, and its slot picker shows `Loading components...` until they arrive or `Could not load components: <message>` when they cannot be read. Page data sent to the browser no longer carries the page's undo history, changing a page's preview URL no longer reads its components, and listing an internal directory no longer writes a placeholder object when the directory is empty. `/components/pages` opens with `pages:read` alone and offers creating a page only with `components:read`.
+
+- Updated dependencies [[`ab0f382`](https://github.com/GenoaCMS/genoacms/commit/ab0f382117c3451173bbb43a37cd8d501b3e6409), [`dd48346`](https://github.com/GenoaCMS/genoacms/commit/dd4834636e9ff766080b9886528721b9a66ec07a), [`260cf68`](https://github.com/GenoaCMS/genoacms/commit/260cf6815bba942244d7a0bd2a0ec461ff75e082)]:
+  - @genoacms/contracts@0.3.0
+  - @genoacms/config@0.2.0
+  - @genoacms/language-adapter-ts@0.1.5
+
 ## 0.5.1
 
 ### Patch Changes
