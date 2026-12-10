@@ -664,8 +664,8 @@ and shows its state, `current`, `superseded` or `revoked`, its algorithm and the
 (`created at`, `superseded at`, `revoked at`). Exactly one key is `current`. The current key comes
 first, the others newest first by creation.
 
-- Test: `packages/core/e2e/configuration.test.ts`
-- Level: e2e
+- Test: `packages/core/src/lib/script/signing/user.server.test.ts`, `packages/core/e2e/configuration.test.ts`
+- Level: unit, e2e
 
 #### KEY-3 · Rotating
 

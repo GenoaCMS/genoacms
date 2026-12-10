@@ -60,6 +60,16 @@ multi-container concurrency invariant.
   stripping check out of the `PGE-13` test title, and listing the new test files on `CMP-11` and
   `ENF-3`.
 
+**Second amendment after re-audit** (`components.md` NS2; NF33, NF34, `authorization.md` ZF19):
+- `Components.browser.test.ts`: cover `items.enum: []` accepting all components and a prefix-sharing
+  component name (`HeroBanner` beside `Hero`) to reject prefix matching (NF33);
+- `permissions.test.ts`: use fake timers with `vi.runAllTimersAsync()` so delayed fire-and-forget
+  denials are caught deterministically even when run with `-t` (NF34);
+- `signedManifests.test.ts`: store a validly signed `agents.json` alongside valid `roles.json` and
+  invalid `users.json`, asserting no stored agent is known (ZF19);
+- update `Test:` / `Level:` lines on `TIR-3`, `ADM-1`, and `KEY-2` (and `authorization.md`
+  Verification prose) to name the unit tests added by this RFC.
+
 ## Files
 
 **Modify, create, or delete only:**
@@ -465,6 +475,19 @@ By the amendment (NF29 to NF32, `authorization.md` ZF18):
     given a validly signed `roles.json`, an invalid `users.json`, and `.genoacms/security/agents.json`
     marked unavailable (both reads and writes throw), when `loadAuthorizationSource` runs, then it
     resolves with `declarationsOnly: true` rather than throwing.
+
+By the second amendment (NF33, NF34, `authorization.md` ZF19):
+- `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts` (unit, browser):
+  - `PUB-7, CMP-3, NF30, NF33`: include `HeroBanner` alongside `Hero` in the catalog, assert
+    `items.enum = ['Hero', 'Card']` excludes `HeroBanner`, and assert `items.enum = []` offers all
+    four components.
+- `packages/core/src/lib/script/components/permissions.test.ts` (unit):
+  - `PGE-10, NF34`: run `/components/pages` without `components:read` under `vi.useFakeTimers()`
+    and call `await vi.runAllTimersAsync()` before asserting no `permission.denied` record.
+- `packages/core/src/lib/script/authorization/signedManifests.test.ts` (unit):
+  - `TIR-3, ZF18, ZF19`: include a validly signed `agents.json` holding `agent:ci` with role
+    `Editor` in the valid-`roles.json` / invalid-`users.json` test, and assert `source.users`
+    contains no `agent:ci`.
 
 ## Steps
 

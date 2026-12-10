@@ -381,6 +381,8 @@ otherwise.
 | NF30 | **A slot could offer components its `items.enum` excludes, or hide the ones it lists, and no test would notice (PUB-7).** `getPossibleSubcomponents` in `Components.svelte` was untested at every level. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF31 | **The page editor could swallow a failed composable-components listing into an empty list, showing `<NothingToCompose />` instead of the error, and no test would notice (PUB-7).** No test checked that a failed publications listing reaches the page as a rejected `composableComponents` promise. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF32 | **`/components/pages` could record a `components:read` denial asynchronously after answering, and the PGE-10 test would not notice (PGE-10).** The test inspected activity records immediately after `load` resolved, missing an unawaited fire-and-forget denial. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
+| NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | open: RFC-0054 amendment |
+| NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | open: RFC-0054 amendment |
 
 ### History
 
@@ -431,6 +433,20 @@ registrar and in the editor, whose reads absorb every failure, and starting the 
 after the entry, which no statement orders). Counterexamples: NF29 to NF32, `authorization.md`
 ZF18. It also found PUB-7's `<message>` undefined against `handleError`, and CMP-11, ENF-3, TIR-3,
 ADM-1 and KEY-2 not naming the new unit tests RFC-0054 added for them.
+
+**NS2.** 2026-12-10, falsification re-audit of PUB-7, PGE-10 and PGE-13 and `authorization.md`
+TIR-3 as the amendment of RFC-0054 tested them (`e21aecff`), by an agent that wrote none of the
+code, with 32 mutations of `Components.svelte`, `CreatePage.svelte`,
+`ComposableComponentsState.svelte`, the page list and editor loads, the composable listing and
+`resolution.server.ts`. They were run against the three browser tests of the page screens,
+`pages.test.ts`, `permissions.test.ts` and `signedManifests.test.ts`, and each survivor against the
+whole unit suite. All 11 mutations that survived NS1 now fail a test, and NF29 to NF31 and ZF18
+hold for the cases they named. Of 21 new mutations, 13 fail a test; one changes nothing observable
+(a closed dialog mounted without its button); three contradict no statement (empty catalog text on
+either screen, hiding a single composable component in `CreatePage`, and swallowing an
+`agents.json` outage into `[]` when `roles.json` and `users.json` verify). Counterexamples: NF33,
+NF34, `authorization.md` ZF19. It also found TIR-3, ADM-1 and KEY-2 still not naming the tests that
+carry their IDs.
 
 ## Specification
 

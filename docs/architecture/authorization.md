@@ -251,6 +251,7 @@ than its record suggests, and only a warning says so.
 | ZF16 | **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | open |
 | ZF17 | *History.* **On a locked instance, an account manager assigning roles is told they lack a permission, not that the instance is locked; and no test would notice the other checks reordered.** Breaks ENF-3: `config:users:manage` first, then the lock, then `config:roles:manage`. Cause: `assignUserAccountRoles` demands `config:roles:manage` before it consults the lock. No test runs the lock against a principal without `config:users:manage`, nor the role check against a refusal of ADM-3, so reversing either order in `upsertUserAccount` passes every test. Decided by ZU15. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ENF-3, TIR-4. | fixed, RFC-0047 (`471437ff`) |
 | ZF18 | **Resolution could apply stored roles when `users.json` is rejected, or throw when `agents.json` cannot be read after `users.json` was rejected, and no test would notice (TIR-3).** Cause: `TIR-3: declarations alone when users.json cannot be read` in `signedManifests.test.ts` inherited an invalid `roles.json` from `beforeEach` and never reached the `users.json` branch; no test stored a valid signed `roles.json` with a rejected `users.json`. Found 2026-12-10 by the falsification audit of RFC-0054 (`components.md` NS1). | fixed, RFC-0054 (`e21aecff`) |
+| ZF19 | **Stored agents could keep their roles when `users.json` is rejected, and no test would notice (TIR-3).** Cause: neither ZF18 test stored a signed `agents.json`, leaving the "no stored ... agent is known" half of TIR-3 untested. Found 2026-12-10 by the falsification re-audit of RFC-0054 (`components.md` NS2). | open: RFC-0054 amendment |
 
 ### History
 
@@ -287,8 +288,9 @@ record where they disagree.
   MAN-3), `declared.test.ts` (TIR-1, TIR-2), `resolution.test.ts` (RES-1, TIR-3),
   `grantCache.test.ts` (RES-4), `administration.test.ts` (ADM-2, ADM-3) and `gate.test.ts` (ENF-4);
   `packages/core/evidence/permissionMatrix.test.ts` checks ENF-1 and ENF-3 role by role.
-  `resolution.server.ts`, `administration.server.ts` and `bootstrap.server.ts` have no tests: MAN-2,
-  MAN-4, ADM-1 and the declarations-only fallback through storage are checked by nothing.
+  `bootstrap.server.ts` has no tests (MAN-2, MAN-4); `signedManifests.test.ts`,
+  `administration.test.ts` and `routes/(admin)/configuration/iam/page.server.test.ts` now check
+  TIR-3 and ADM-1 through memory storage at `unit` level (RFC-0054).
 
 **ZS1.** 2026-11-21, falsification audit of ENF-3 and `agent-access.md` AGT-3 as RFC-0047 changed
 them (`095cc7e6`), by an agent that wrote none of the code, with mutations of the code and probes
@@ -581,8 +583,8 @@ When `roles.json` or `users.json` is rejected (MAN-3), resolution uses the decla
 stored role, account or agent is known. It logs `stored-authorization-unavailable: <reason>. Only
 Tier-1 declarations are in effect.` `users.json` is not read when `roles.json` was rejected.
 
-- Test: unverified (no test carries the ID yet)
-- Level: unit, integration
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### TIR-4 · The lock
 
@@ -650,8 +652,8 @@ not verify (`manifest/unverified: <path>: <reason>`) or is invalid (`manifest/in
 <reason>`). It writes a changed manifest signed, conditional on the version it read; a write that
 loses that condition changes nothing and returns `manifest/conflict`.
 
-- Test: unverified (no test carries the ID yet)
-- Level: integration
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for authorization administration yet)
 
 #### ADM-2 · Changing roles
 
