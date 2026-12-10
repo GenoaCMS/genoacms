@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: e21aecff
+verified: e0258434
 ---
 
 # Authorization in core
@@ -251,7 +251,7 @@ than its record suggests, and only a warning says so.
 | ZF16 | **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | open |
 | ZF17 | *History.* **On a locked instance, an account manager assigning roles is told they lack a permission, not that the instance is locked; and no test would notice the other checks reordered.** Breaks ENF-3: `config:users:manage` first, then the lock, then `config:roles:manage`. Cause: `assignUserAccountRoles` demands `config:roles:manage` before it consults the lock. No test runs the lock against a principal without `config:users:manage`, nor the role check against a refusal of ADM-3, so reversing either order in `upsertUserAccount` passes every test. Decided by ZU15. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ENF-3, TIR-4. | fixed, RFC-0047 (`471437ff`) |
 | ZF18 | **Resolution could apply stored roles when `users.json` is rejected, or throw when `agents.json` cannot be read after `users.json` was rejected, and no test would notice (TIR-3).** Cause: `TIR-3: declarations alone when users.json cannot be read` in `signedManifests.test.ts` inherited an invalid `roles.json` from `beforeEach` and never reached the `users.json` branch; no test stored a valid signed `roles.json` with a rejected `users.json`. Found 2026-12-10 by the falsification audit of RFC-0054 (`components.md` NS1). | fixed, RFC-0054 (`e21aecff`) |
-| ZF19 | **Stored agents could keep their roles when `users.json` is rejected, and no test would notice (TIR-3).** Cause: neither ZF18 test stored a signed `agents.json`, leaving the "no stored ... agent is known" half of TIR-3 untested. Found 2026-12-10 by the falsification re-audit of RFC-0054 (`components.md` NS2). | open: RFC-0054 amendment |
+| ZF19 | **Stored agents could keep their roles when `users.json` is rejected, and no test would notice (TIR-3).** Cause: neither ZF18 test stored a signed `agents.json`, leaving the "no stored ... agent is known" half of TIR-3 untested. Found 2026-12-10 by the falsification re-audit of RFC-0054 (`components.md` NS2). | fixed, RFC-0054 (`e0258434`) |
 
 ### History
 

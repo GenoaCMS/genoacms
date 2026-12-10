@@ -2,9 +2,9 @@
 type: rfc
 number: 54
 title: Page and admin load performance (single-pass reads, parallel waves, streamed pickers)
-status: auditing
-commits: [035607d6, e21aecff]
-audit: []
+status: implemented
+commits: [035607d6, e21aecff, e0258434]
+audit: [NS1, NS2]
 depends: [39, 52]
 architecture: [architecture/components.md, architecture/authorization.md]
 changes: [PUB-7 compatible, PGE-6 compatible, PGE-10 compatible, PGE-13 added]
@@ -506,10 +506,11 @@ By the second amendment (NF33, NF34, `authorization.md` ZF19):
 5. **Audit.** Run a falsification audit of `PUB-7`, `PGE-6`, `PGE-10`, and `PGE-13` by an agent
    that did not write the code (`WORKFLOW.md` §6.3, §8.2); fix any findings by amending this RFC,
    then set `status: implemented` with `audit` (done: `components.md` NS1).
-6. **Amendment.** Record `NS1`, `NF29` to `NF32`, and `authorization.md` `ZF18`, amend this RFC,
-   add the amendment tests of §Tests (closing NF29 to NF32 and ZF18), update `PUB-7`, `CMP-11`,
-   `PGE-10`, and `ENF-3` `Test:` lines, mark `NF29` to `NF32` and `ZF18` fixed once committed, and
-   re-audit the amended coverage.
+6. **Amendments.** Record `NS1`, `NF29` to `NF32`, and `authorization.md` `ZF18`, amend this RFC,
+   add the amendment tests (`e21aecff`), update `PUB-7`, `CMP-11`, `PGE-10`, and `ENF-3` `Test:`
+   lines, and re-audit (`components.md` `NS2`). Record `NS2`, `NF33`, `NF34`, and `authorization.md`
+   `ZF19`, update `TIR-3`, `ADM-1`, and `KEY-2` `Test:` lines, add the second-amendment tests
+   (`e0258434`), mark all findings fixed, and set `status: implemented` with `audit: [NS1, NS2]`.
 
 ## Verification
 
