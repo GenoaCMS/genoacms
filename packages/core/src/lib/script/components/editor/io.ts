@@ -87,8 +87,8 @@ const getComponentDefinitionHistory = async (
 /** A dynamic component, as the editor lists it. Derived from its header, which is where it lives. */
 const asComponent = (entry: ComponentHeader): Component => ({ uid: entry.uid, name: entry.name })
 
-async function getComponent (reference: ComponentHeaderReference): Promise<Component> {
-  const entry = await getComponentHeader(reference)
+/** SRC-2: the header of a dynamic component, or why the editor has nothing to open. */
+const asDynamicComponent = (entry: ComponentHeader | null, reference: ComponentHeaderReference): ComponentHeader => {
   if (entry === null) {
     throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
   }
@@ -101,11 +101,16 @@ async function getComponent (reference: ComponentHeaderReference): Promise<Compo
       'consuming application, so there is nothing for the editor to open.'
     )
   }
-  return asComponent(entry)
+  return entry
 }
 
+async function getComponent (reference: ComponentHeaderReference): Promise<Component> {
+  return asComponent(asDynamicComponent(await getComponentHeader(reference), reference))
+}
+
+const validateComponentDefinition = validator(componentDefinitionSchema)
+
 function validDefinition (potential: unknown, reference: ComponentReference): ComponentDefinition {
-  const validateComponentDefinition = validator(componentDefinitionSchema)
   if (!validateComponentDefinition(potential as Json)) throw Error(`Invalid component definition: ${reference}`)
   return potential as ComponentDefinition
 }
@@ -148,6 +153,8 @@ const deleteComponentDefinition = (reference: ComponentReference) =>
 export {
   uploadComponentDefinition,
   uploadComponentDefinitionHistory,
+  asComponent,
+  asDynamicComponent,
   getComponent,
   getComponentDefiniton,
   getComponentDefinitionVersioned,

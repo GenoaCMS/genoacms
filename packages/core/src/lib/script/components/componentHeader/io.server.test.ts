@@ -25,7 +25,7 @@ vi.mock('#lib/script/storage/storage.server.js', () => ({
   defaultBucketId: 'default',
   // Filters by the directory asked for, because real storage does — otherwise a listing scoped to
   // one directory is indistinguishable from one that reads the whole bucket.
-  listOrCreateDirectory: async ({ name }: { name: string }) => ({
+  listWholeDirectory: async ({ name }: { name: string }) => ({
     files: [...objects.keys()].filter(path => path.startsWith(name)).map(name => ({ name })),
     directories: []
   }),

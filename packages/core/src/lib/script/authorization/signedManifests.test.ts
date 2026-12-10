@@ -1,12 +1,46 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { ObjectReference } from '@genoacms/contracts/storage'
+import { memory } from '#lib/script/testing/memoryStorage.js'
+import { clearDeclarations } from '#lib/script/testing/host.js'
+import { signingKey as testSigningKey } from '#lib/script/testing/signingKeys.js'
 import { getAlgorithm, SUBORDINATE_ALGORITHM } from '#lib/script/signing/algorithms.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
 import { sign, verify, peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
 import { parseKeyManifest, digestOf, findKey, isRevoked, withRotatedKey, withRevokedKey, type KeyManifest } from '#lib/script/signing/registry.js'
 import { parseKeyFile, toKeyFile } from '#lib/script/signing/keyFile.js'
 import { parseRolesManifest, serializeRolesManifest } from './manifests'
+import { serializeAgentsManifest } from '#lib/script/agents/manifest.js'
 import type { Role } from './roles'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
+
+/** Paths whose storage is unavailable: reading and writing them both fail. */
+const unavailable = vi.hoisted(() => new Set<string>())
+
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
+vi.mock('#lib/script/storage/providers.server.js', async () => {
+  const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+  const failIfUnavailable = (reference: ObjectReference): void => {
+    if (unavailable.has(reference.name)) throw new Error(`storage/unavailable: ${reference.name}`)
+  }
+  return {
+    ...memoryProviders,
+    getObject: async (reference: ObjectReference) => {
+      failIfUnavailable(reference)
+      return await memoryProviders.getObject(reference)
+    },
+    uploadObject: async (...upload: Parameters<typeof memoryProviders.uploadObject>) => {
+      failIfUnavailable(upload[0])
+      await memoryProviders.uploadObject(...upload)
+    }
+  }
+})
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+
+const { loadAuthorizationSource } = await import('./resolution.server')
 
 /**
  * The whole read path composed, minus storage: a manifest signed by a subordinate key, that key
@@ -58,6 +92,76 @@ const readManifest = (candidate: unknown, registry: KeyManifest) => {
   if (!verified.valid) return { ok: false as const, reason: verified.reason }
   return parseRolesManifest(verified.payload)
 }
+
+describe('stored authorization that is rejected', () => {
+  const ROLES_PATH = '.genoacms/security/roles.json'
+  const USERS_PATH = '.genoacms/security/users.json'
+  const NOT_AN_ENVELOPE = JSON.stringify({ roles: {} })
+
+  beforeEach(() => {
+    memory.clear()
+    clearDeclarations()
+    unavailable.clear()
+    memory.set(ROLES_PATH, NOT_AN_ENVELOPE)
+  })
+
+  it('TIR-3: users.json is neither read nor replaced when roles.json is rejected', async () => {
+    memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+
+    const { source, warnings } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+    expect(warnings[0]).toMatch(/^stored-authorization-unavailable: .*\. Only Tier-1 declarations are in effect\.$/)
+    expect(memory.reads(USERS_PATH)).toBe(0)
+    expect(memory.text(USERS_PATH)).toBe(NOT_AN_ENVELOPE)
+  })
+
+  it('TIR-3: declarations alone when users.json cannot be read', async () => {
+    unavailable.add(USERS_PATH)
+
+    const { source } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+  })
+
+  it('TIR-3, ZF18, ZF19: declarations alone when roles.json is valid and users.json is rejected', async () => {
+    const AGENTS_PATH = '.genoacms/security/agents.json'
+    const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
+    const validAgents = JSON.stringify(sign('genoacms.agents.v1', serializeAgentsManifest([{
+      subject: 'agent:ci',
+      label: 'CI',
+      tokenHash: '0'.repeat(64),
+      roles: ['Editor'],
+      createdAt: 1_000,
+      createdBy: 'admin'
+    }]) as unknown as JsonValue, testSigningKey))
+    memory.set(ROLES_PATH, validRoles)
+    memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+    memory.set(AGENTS_PATH, validAgents)
+
+    const { source, warnings } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+    if (!source.available) throw new Error('expected available source')
+    expect(source.roles.map(role => role.name)).not.toContain('Editor')
+    expect(source.users.map(user => user.subject)).not.toContain('agent:ci')
+    expect(warnings[0]).toMatch(/^stored-authorization-unavailable: .*\. Only Tier-1 declarations are in effect\.$/)
+  })
+
+  it('TIR-3, ZF18: declarations alone when roles.json is valid, users.json is rejected and agents.json cannot be read', async () => {
+    const AGENTS_PATH = '.genoacms/security/agents.json'
+    const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
+    memory.set(ROLES_PATH, validRoles)
+    memory.set(USERS_PATH, NOT_AN_ENVELOPE)
+    unavailable.add(AGENTS_PATH)
+
+    const { source } = await loadAuthorizationSource()
+
+    expect(source).toMatchObject({ available: true, declarationsOnly: true })
+    if (!source.available) throw new Error('expected available source')
+    expect(source.roles.map(role => role.name)).not.toContain('Editor')
+  })
+})
 
 describe('a signed manifest end to end', () => {
   it('verifies and parses back to the roles that were written', () => {

@@ -8,6 +8,8 @@ import { useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 
 const CHUNK_BYTES = 3
+/** Every directory created; an adapter creates one by writing a `.folderPlaceholder` object. */
+const createdDirectories = vi.hoisted((): string[] => [])
 
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
@@ -20,6 +22,10 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
       const chunks = Array.from({ length: Math.ceil(bytes.length / CHUNK_BYTES) }, (_, index) =>
         bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES))
       return { data: Readable.from(chunks), version }
+    },
+    createDirectory: async (reference: ObjectReference) => {
+      createdDirectories.push(reference.name)
+      await memoryProviders.createDirectory(reference)
     }
   }
 })
@@ -41,6 +47,21 @@ const [HEADING] = guide.attributeOrder
 
 beforeEach(() => {
   memory.clear()
+  createdDirectories.length = 0
+})
+
+describe('internal directory listings', () => {
+  it('listing an empty internal prefix writes no object', async () => {
+    const { listPageEntries } = await import('#lib/script/components/page/page.server.js')
+
+    const listed = await storage.listWholeDirectory({ bucket: storage.defaultBucketId, name: '.genoacms/pages/entries/' })
+    const pages = await listPageEntries()
+
+    expect(listed).toEqual({ files: [], directories: [] })
+    expect(pages).toEqual([])
+    expect(createdDirectories).toEqual([])
+    expect(memory.names()).toEqual([])
+  })
 })
 
 describe('objects read as text', () => {

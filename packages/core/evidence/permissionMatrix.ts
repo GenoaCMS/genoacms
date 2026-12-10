@@ -61,6 +61,7 @@ const matrixOperations = [
   'getUserComponentDefinition',
   'getUserComponentDefinitionVersioned',
   'getUserComponentSignature',
+  'openUserComponentSource',
   'createUserComponent',
   'saveUserComponentBody',
   'undoUserComponentBody',
@@ -71,7 +72,6 @@ const matrixOperations = [
   'publishUserComponent',
   'getUserPublishedComponent',
   'listUserComposableComponents',
-  'listUserComponentCatalog',
   // prebuilt components
   'registerUserComponentHeader',
   'listUserComponentHeaders',
@@ -262,9 +262,9 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     allowed: [
       'listUserComponentHeaders', 'getUserComponentHeader', 'getUserComponentHeaderVersioned', 'getUserComponentHeaderDepth',
       'listUserComponents', 'getUserComponent', 'getUserComponentDefinition', 'getUserComponentDefinitionVersioned',
-      'getUserComponentSignature', 'saveUserComponentBody', 'undoUserComponentBody',
+      'getUserComponentSignature', 'openUserComponentSource', 'saveUserComponentBody', 'undoUserComponentBody',
       'redoUserComponentBody', 'getUserComponentDefinitionDepth', 'getUserPublishedComponent',
-      'listUserComposableComponents', 'listUserComponentCatalog'
+      'listUserComposableComponents'
     ]
   },
   ComponentCurator: {
@@ -286,7 +286,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       'listUserComponentHeaders', 'getUserComponentHeader', 'getUserComponentHeaderVersioned', 'getUserComponentHeaderDepth',
       'updateUserComponentHeader', 'undoUserComponentHeader', 'redoUserComponentHeader',
       'listUserComponents', 'getUserComponent',
-      'publishUserComponent', 'getUserPublishedComponent', 'listUserComposableComponents', 'listUserComponentCatalog'
+      'publishUserComponent', 'getUserPublishedComponent', 'listUserComposableComponents'
     ]
   },
   ComponentRegistrar: {
@@ -300,7 +300,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       'listUserComponentHeaders', 'getUserComponentHeader', 'getUserComponentHeaderVersioned', 'getUserComponentHeaderDepth',
       'registerUserComponentHeader', 'deleteUserComponentHeader',
       'listUserComponents', 'getUserComponent', 'getUserPublishedComponent',
-      'listUserComposableComponents', 'listUserComponentCatalog', 'createUserComponent', 'deleteUserComponent',
+      'listUserComposableComponents', 'createUserComponent', 'deleteUserComponent',
       // Q4's warning rides on the permission that deletes, not on `pages:read`. Gating it on the
       // page domain would hide it from exactly this role — the one that deletes components — and an
       // empty list meaning "you may not see this" reads as "nothing depends on it".

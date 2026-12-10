@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { memory } from '#lib/script/testing/memoryStorage.js'
 import {
   addRole,
   replaceRole,
@@ -12,6 +13,9 @@ import { SUPER_ADMIN_ROLE_NAME, type Role } from './roles'
 import { WILDCARD } from './grants'
 import type { UserRecord } from './manifests'
 import { importModule, type Parsed } from '#lib/script/testing/requests.js'
+
+vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
 /**
  * The rules that govern the authorization data itself.
@@ -269,6 +273,26 @@ describe('accounts and agent subjects', () => {
 
   it('ADM-3: a stored account with an agent subject can be removed', () => {
     expect(unwrap(removeUser([agentAccount(['Editor']), user('s-1', [])], 'agent:writer', none))).toEqual([user('s-1', [])])
+  })
+})
+
+describe('reading for administration', () => {
+  const ROLES_PATH = '.genoacms/security/roles.json'
+  const AGENTS_PATH = '.genoacms/security/agents.json'
+
+  beforeEach(() => {
+    memory.clear()
+  })
+
+  it('ADM-1: an unverifiable roles.json is refused before an agents.json failure', async () => {
+    const { loadAdministrationState } = await importModule('#lib/script/authorization/administration.server.js')
+    memory.set(ROLES_PATH, JSON.stringify({ roles: {} }))
+    memory.set(AGENTS_PATH, 'not json')
+
+    const state = await loadAdministrationState()
+
+    expect(state).toMatchObject({ ok: false })
+    expect(state.reason).toMatch(/^manifest\/unverified: \.genoacms\/security\/roles\.json: /)
   })
 })
 

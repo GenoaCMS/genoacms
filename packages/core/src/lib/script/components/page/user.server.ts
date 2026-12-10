@@ -4,10 +4,11 @@ import { recordChange, recordSelection } from '#lib/script/activity/record.serve
 import { untilFirstFailure, type SelectionOutcome } from '#lib/script/activity/selections.js'
 import type { PageEntry } from '#lib/script/components/page/entry/types.js'
 import {
-  listOrCreatePageList,
+  listPageEntries,
   listPageSummaries,
   getPageEntry,
   getPageEntryVersioned,
+  readStoredPageEntry,
   openPageEntry,
   savePageEntry,
   applyPageEdit,
@@ -19,7 +20,9 @@ import {
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, PageEditError } from './edits'
+import type { ComponentHeaderReader } from './entry'
 import { undoPageEntryState, redoPageEntryState } from './entry'
+import { settle, settledValue } from '#lib/script/utils.js'
 
 /**
  * Page operations performed **by a user**.
@@ -39,7 +42,7 @@ import { undoPageEntryState, redoPageEntryState } from './entry'
 
 const listUserPages = async (ctx: AuthContext) => {
   requirePermission(ctx, 'pages:read')
-  return await listOrCreatePageList()
+  return await listPageEntries()
 }
 
 const getUserPageEntry = async (ctx: AuthContext, name: string): Promise<PageEntry> => {
@@ -59,9 +62,9 @@ const getUserPageEntryVersioned = async (ctx: AuthContext, name: string) => {
 }
 
 /** PGE-3, HIS-2: the entry as the page editor opens it, with the version a later save must carry. */
-const openUserPageEntry = async (ctx: AuthContext, name: string) => {
+const openUserPageEntry = async (ctx: AuthContext, name: string, readHeader?: ComponentHeaderReader) => {
   requirePermission(ctx, 'pages:read')
-  return await openPageEntry(name)
+  return await openPageEntry(name, readHeader)
 }
 
 /** Editing values on a page: attributes, storage resources, the preview URL. Conditional on `version` (HIS-2). */
@@ -112,11 +115,15 @@ const addUserChildNode = async (ctx: AuthContext, name: string, version: string,
 const addChildNode = async (ctx: AuthContext, name: string, version: string, order: ChildNodeOrder) => {
   requirePermission(ctx, 'pages:read')
   requirePermission(ctx, 'pages:structure_edit')
-  const header = await getComponentHeader(order.componentUID)
+  const [header, publication] = await Promise.all([
+    getComponentHeader(order.componentUID),
+    settle(getPublishedComponent(order.componentUID))
+  ])
+  // ND14
   if (header === null) throw new PageEditError('pages/unpublished-component', `pages/unpublished-component: ${order.componentUID}`)
-  const published = await getPublishedComponent(order.componentUID) !== null
+  const published = settledValue(publication) !== null
   return await applyPageEdit(name, version, [header.uid], (contents, headers) =>
-    addNode(contents, order.parent, order.slot, header, published, headers, order.position))
+    addNode(contents, order.parent, order.slot, header, published, headers, order.position), undefined, [header])
 }
 
 /** TOL-12 */
@@ -146,13 +153,13 @@ const setUserValues = async (ctx: AuthContext, name: string, version: string, no
     return await applyPageEdit(name, version, [], (contents, headers) => setValues(contents, node, values, headers))
   })
 
-/** PGE-6, TOL-14: the preview URL, which records no step. */
+/** PGE-6, TOL-14, ND15: the preview URL, which records no step. */
 const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string, url: string) =>
   await recordChange(ctx, 'page.preview-url', { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
     requirePermission(ctx, 'pages:content_edit')
-    const { page } = await getPageEntryVersioned(name)
-    return await savePageEntry({ ...page, previewURL: url }, version)
+    const { stored } = await readStoredPageEntry(name)
+    return await savePageEntry({ ...stored, previewURL: url }, version)
   })
 
 /**
@@ -183,11 +190,15 @@ const stepUserPage = async (ctx: AuthContext, name: string, version: string, dir
  * Demands the edit that produced it **and** `pages:publish`: publishing someone else's saved draft
  * is still publishing, and the tree is the artifact a visitor sees.
  */
-const generateUserReadablePageTree = async (ctx: AuthContext, page: PageEntry<boolean>) =>
+const generateUserReadablePageTree = async (
+  ctx: AuthContext,
+  page: PageEntry<boolean>,
+  readHeader?: ComponentHeaderReader
+) =>
   await recordChange(ctx, 'page.build', { page: page.name }, { page: page.name }, async () => {
     requirePermission(ctx, 'pages:content_edit')
     requirePermission(ctx, 'pages:publish')
-    return await generateReadablePageTree(page)
+    return await generateReadablePageTree(page, readHeader)
   })
 
 /**

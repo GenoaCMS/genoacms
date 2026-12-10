@@ -6,7 +6,7 @@ import {
   defaultBucketId,
   deleteDirectory,
   deleteObject,
-  listOrCreateDirectory,
+  listWholeDirectory,
   fullyQualifiedNameToFilename,
   uploadInternalObjectJSON,
   getInternalObjectFlatted,
@@ -178,7 +178,7 @@ const listPublishedComponentUids = async (): Promise<Set<string>> => {
   // listing comes back empty rather than failing, and an empty listing here reads as "nothing has
   // been published", which is an ordinary state. So the mistake is invisible at this layer and
   // surfaces as a page editor that offers nothing.
-  const listing = await listOrCreateDirectory({ bucket: defaultBucketId, name: `${pointerPath}/` })
+  const listing = await listWholeDirectory({ bucket: defaultBucketId, name: `${pointerPath}/` })
   const uids = listing.files
     .map(file => fullyQualifiedNameToFilename(file.name))
     .filter(name => name.endsWith('.json'))

@@ -2,13 +2,13 @@ import type { Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { ComponentHeader } from '../componentHeader/component/types'
+import type { ComponentHeaderReader } from '../page/entry'
 import type { ComponentPublicationOrder, PublishedComponent } from './types'
 
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { getComponentHeader } from '../componentHeader/io.server'
 import { NoSuchComponentError } from '../editor/errors'
-import { publishComponent, getPublishedComponent, listComposableComponentHeaders, listComponentCatalog } from './index'
-import type { ComponentCatalog } from './index'
+import { publishComponent, getPublishedComponent, listComposableComponentHeaders } from './index'
 
 /**
  * Publishing, performed **by a user**.
@@ -84,16 +84,15 @@ const getUserPublishedComponent = async (
  * On `components:read`, like the catalog listing it narrows: this answers *which* components exist
  * and can be used, which is the same order of fact as which components exist. A principal composing
  * a page needs it and is not thereby permitted to change anything.
+ *
+ * Not `async`: a refusal throws before any read starts, rather than as a rejected promise (ND14).
  */
-const listUserComposableComponents = async (ctx: AuthContext): Promise<ComponentHeader[]> => {
+const listUserComposableComponents = (
+  ctx: AuthContext,
+  readHeader?: ComponentHeaderReader
+): Promise<ComponentHeader[]> => {
   requirePermission(ctx, 'components:read')
-  return await listComposableComponentHeaders()
+  return listComposableComponentHeaders(readHeader)
 }
 
-/** The catalog and its composable components, for the page editor. */
-const listUserComponentCatalog = async (ctx: AuthContext): Promise<ComponentCatalog> => {
-  requirePermission(ctx, 'components:read')
-  return await listComponentCatalog()
-}
-
-export { publishUserComponent, getUserPublishedComponent, listUserComposableComponents, listUserComponentCatalog }
+export { publishUserComponent, getUserPublishedComponent, listUserComposableComponents }

@@ -3,7 +3,7 @@ import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
 import type { UploadOptions } from '@genoacms/contracts/storage'
 import {
   defaultBucketId,
-  listOrCreateDirectory,
+  listWholeDirectory,
   fullyQualifiedNameToFilename,
   uploadInternalObjectJSON,
   uploadInternalObjectFlatted,
@@ -101,7 +101,7 @@ const referenceOf = (filename: string): ComponentHeaderReference | undefined => 
 }
 
 const listComponentHeaderReferences = async (): Promise<Array<ComponentHeaderReference>> => {
-  const listing = await listOrCreateDirectory({ bucket: defaultBucketId, name: headerDirectory })
+  const listing = await listWholeDirectory({ bucket: defaultBucketId, name: headerDirectory })
   return listing.files
     .map(component => referenceOf(fullyQualifiedNameToFilename(component.name)))
     .filter((reference): reference is ComponentHeaderReference => reference !== undefined)

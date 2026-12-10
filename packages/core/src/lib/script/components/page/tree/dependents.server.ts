@@ -4,7 +4,7 @@ import type { ReadablePageNode } from './types'
 import {
   defaultBucketId,
   fullyQualifiedNameToFilename,
-  listOrCreateDirectory
+  listWholeDirectory
 } from '#lib/script/storage/storage.server.js'
 import { pageReadableTreePath, getReadablePageTree } from './io.server'
 
@@ -86,7 +86,7 @@ const pinsIn = (tree: ReadablePageNode, uid: ComponentHeaderReference): number =
 
 /** Every page that has been published, by name. The filenames are the names. */
 const listPublishedPageNames = async (): Promise<string[]> => {
-  const listing = await listOrCreateDirectory({
+  const listing = await listWholeDirectory({
     bucket: defaultBucketId,
     // The trailing slash is what makes this a *directory* to the storage abstraction. Without it the
     // listing comes back empty rather than failing, and an empty listing here reads as "no page

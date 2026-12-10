@@ -1,9 +1,6 @@
 import { error, fail, type Actions, type RequestEvent } from '@sveltejs/kit'
 import {
-  getUserComponent,
-  getUserComponentDefinitionVersioned,
-  getUserComponentSignature,
-  getUserComponentDefinitionDepth,
+  openUserComponentSource,
   undoUserComponentBody,
   redoUserComponentBody
 } from '#lib/script/components/editor/user.server.js'
@@ -28,27 +25,8 @@ export const load = async ({ params, locals }) => {
   const componentId = params.componentId
   if (typeof componentId !== 'string' || componentId.length === 0) return error(404)
 
-  // Reading the definition is what needs `components:code`; the component record itself is catalog
-  // information, so the two are fetched through their own checks rather than one broad read.
   try {
-    const component = await getUserComponent(ctx, componentId)
-    // What the body is wrapped in. Shown above the editor, because an author writing a body needs
-    // to see the parameters it receives — and how each attribute's name became an identifier.
-    // How deep the history runs is what enables or disables the two controls. Without it they render
-    // permanently disabled, which is how the registrar's undo appeared to exist without working.
-    const [{ definition: componentDefinition, version }, signature, depth] = await Promise.all([
-      getUserComponentDefinitionVersioned(ctx, component.uid),
-      getUserComponentSignature(ctx, component.uid),
-      getUserComponentDefinitionDepth(ctx, component.uid)
-    ])
-
-    return {
-      component,
-      componentDefinition,
-      version: version ?? '',
-      signature,
-      ...depth
-    }
+    return await openUserComponentSource(ctx, componentId)
   } catch (cause) {
     if (cause instanceof NoSuchComponentError) error(404, cause.message)
     throw cause

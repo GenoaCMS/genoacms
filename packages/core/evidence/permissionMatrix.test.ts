@@ -91,10 +91,11 @@ vi.mock('#lib/script/components/editor/index.js', () => ({
 vi.mock('#lib/script/components/componentHeader/io.server.js', () => ({
   listOrCreateComponentHeaderList: async () => [],
   // A prebuilt entry, because the prebuilt service refuses a reference that names anything else —
-  // and this file is testing the permission gate, not that refusal.
-  getComponentHeader: async () => ({
-    uid: 'hero', type: 'prebuilt', name: 'Hero', attributes: {}, attributeOrder: []
-  }),
+  // and this file is testing the permission gate, not that refusal. `coded-1` is the one dynamic
+  // component, for the editor, which refuses a prebuilt one (SRC-2).
+  getComponentHeader: async (uid: string) => uid === 'coded-1'
+    ? { uid, type: 'dynamic', name: 'Coded', attributes: {}, attributeOrder: [] }
+    : { uid: 'hero', type: 'prebuilt', name: 'Hero', attributes: {}, attributeOrder: [] },
   getComponentHeaderVersioned: async () => ({
     header: { uid: 'hero', type: 'prebuilt', name: 'Hero', attributes: {}, attributeOrder: [] }, version: 'v1'
   }),
@@ -141,16 +142,16 @@ vi.mock('#lib/script/components/publication/index.js', () => ({
     headerDigest: 'd'
   }),
   getPublishedComponent: async () => null,
-  listComposableComponentHeaders: async () => [],
-  listComponentCatalog: async () => ({ headers: [], composable: [] })
+  listComposableComponentHeaders: async () => []
 }))
 
 vi.mock('#lib/script/components/page/page.server.js', () => ({
-  listOrCreatePageList: async () => [],
+  listPageEntries: async () => [],
   listPageSummaries: async () => [],
   getPageEntry: async () => ({ name: 'home' }),
   getPageEntryVersioned: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1' }),
-  openPageEntry: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1' }),
+  readStoredPageEntry: async () => ({ stored: { name: 'home', history: [], future: [] }, version: 'v1' }),
+  openPageEntry: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1', headers: [] }),
   savePageEntry: async () => 'v2',
   createPageIfAbsent: async () => 'v1',
   // Stands for an edit of a value: the outcome is handed to the authorization the service passes.
@@ -306,6 +307,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserComponentDefinition: ctx => editor.getUserComponentDefinition(ctx, 'uid-1'),
   getUserComponentDefinitionVersioned: ctx => editor.getUserComponentDefinitionVersioned(ctx, 'uid-1'),
   getUserComponentSignature: ctx => editor.getUserComponentSignature(ctx, 'uid-1'),
+  openUserComponentSource: ctx => editor.openUserComponentSource(ctx, 'coded-1'),
   createUserComponent: ctx => editor.createUserComponent(ctx, 'hero'),
   saveUserComponentBody: ctx => editor.saveUserComponentBody(ctx, 'uid-1', 'return 1', 'v1'),
   undoUserComponentBody: ctx => editor.undoUserComponentBody(ctx, 'uid-1', 'v1'),
@@ -315,7 +317,6 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
     publication.publishUserComponent(ctx, { componentId: 'uid-1', note: 'n' }),
   getUserPublishedComponent: ctx => publication.getUserPublishedComponent(ctx, 'uid-1'),
   listUserComposableComponents: ctx => publication.listUserComposableComponents(ctx),
-  listUserComponentCatalog: ctx => publication.listUserComponentCatalog(ctx),
   deleteUserComponent: ctx => editor.deleteUserComponent(ctx, { uid: 'uid-1', name: 'hero' } as never),
 
   // prebuilt components

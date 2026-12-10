@@ -243,7 +243,7 @@ flowchart LR
 | ACT-5 · When the entry cannot be stored | unit, e2e | AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
 | ACT-6 · The actor | unit, e2e | AJ1a, AJ2b | [architecture/activity.md](architecture/activity.md) |
 | ACT-7 · Failed sign-ins and refused MCP tokens (new) | unit, e2e | AJ2b | [architecture/activity.md](architecture/activity.md) |
-| ADM-1 · Administration reads strictly and writes conditionally | integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| ADM-1 · Administration reads strictly and writes conditionally | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-2 · Changing roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-3 · Changing accounts | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ADP-1 · Options | e2e | GJ1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
@@ -484,7 +484,7 @@ flowchart LR
 | IDS-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | KEY-1 · The screen | e2e | YJ1a, YJ1b | [architecture/signing.md](architecture/signing.md) |
-| KEY-2 · What it shows | e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
+| KEY-2 · What it shows | unit, e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
 | KEY-3 · Rotating | e2e | YJ2a, YJ3b | [architecture/signing.md](architecture/signing.md) |
 | KEY-4 · Revoking | e2e | YJ3a, YJ3b | [architecture/signing.md](architecture/signing.md) |
 | LDR-1 · Stanzas and provider entries | unit | — | [architecture/configuration.md](architecture/configuration.md) |
@@ -594,6 +594,7 @@ flowchart LR
 | PGE-10 · Page permissions | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
 | POL-1 · The policy document | unit | — | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
@@ -692,7 +693,7 @@ flowchart LR
 | TGT-2 · Its procedure | unit | — | [architecture/build.md](architecture/build.md) |
 | TIR-1 · Declared roles and assignments | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected | unit, integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| TIR-3 · Declarations alone when the stored data is rejected | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-4 · The lock | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TOL-1 · Versions | e2e | TJ2b | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-2 · Reading components | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
@@ -737,7 +738,7 @@ flowchart LR
 
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| ADM-1 · Administration reads strictly and writes conditionally |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | ADM-2 · Changing roles | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
@@ -765,7 +766,7 @@ flowchart LR
 | RES-4 · Resolutions are cached per subject | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-1 · Declared roles and assignments | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected | unverified | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| TIR-3 · Declarations alone when the stored data is rejected | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-4 · The lock | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 
 ## Collaboration

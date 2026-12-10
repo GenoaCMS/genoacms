@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 7f69446f
+verified: e0258434
 ---
 
 # Components and pages
@@ -334,6 +334,14 @@ becomes sanitized HTML, links and files become URLs, slots become nested nodes, 
 *Cost:* a value that depends on another object (a linked page's preview URL, a file's public URL)
 is fixed until the page is built again. Attribute names have to be unique in a component (CMP-5).
 
+**ND14. A screen reads each object once per request, and waits only for what it renders first (PGE-13, PUB-7, SRC-2, CMP-7).** Reads that do not depend on each other run together, and a page and its composable components share one read of each header.
+*Why:* object storage is paid per round trip; opening a page read every composable header twice and each used header a third time before it could render.
+*Cost:* the slot picker can open before its components arrive; a request that ends in 404 or a refusal may already have started reads it then discards.
+
+**ND15. Changing the preview URL writes back the stored nodes untouched (PGE-6).**
+*Why:* the preview URL depends on no component, and rebuilding the nodes cost one read per component used.
+*Cost:* the preview URL of a page NF9 has broken can still be changed.
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -349,7 +357,7 @@ otherwise.
 | NF6 | **The update action can change a page's structure with `pages:content_edit` (PGE-4).** It replaces the node with the one the client sends, unvalidated, so the value of a `components` slot can be rewritten: children removed, reordered, or pointed at other nodes of the page. The client's `name` and `schema` fields are stored in the entry with it. | fixed, RFC-0039 |
 | NF7 | **A child removed from a slot stays in the page (PGE-4).** Its node is left in `contents.nodes` with nothing referring to it. | fixed, RFC-0039 |
 | NF8 | **Creating a page accepts any component (PGE-2).** The root component is the form's `componentUID`, published or not; only the editor's offer is limited (PUB-7). | fixed, RFC-0039 |
-| NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built. A page linking to a deleted page fails to build (TRE-3). | open |
+| NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built (only `changePreviewURL` still succeeds on it via direct POST, agent tool or concurrent deletion, PGE-6). A page linking to a deleted page fails to build (TRE-3). | open |
 | NF10 | **A `richText` attribute always publishes `''` (TRE-3).** The type is offered and stored, and its value is dropped at build. | open |
 | NF11 | **Concurrent saves overwrite each other.** Every save of a header, a body or a page reads, changes and writes without a precondition, so of two editors saving the same object the later wins silently and the earlier's step is lost from the history. | fixed, RFC-0039 |
 | NF12 | **A failed read is read as absence.** Reading a header (CMP-7) or a pointer (PUB-5) treats any storage failure as a missing object, so an outage makes a component look absent or unpublished; opening a page (PGE-3) answers any failure as 404. | open |
@@ -369,6 +377,12 @@ otherwise.
 | NF26 | **An older page tree verifies once it is put back (TRE-1).** Building writes the tree to `.genoacms/pages/readables/<name>`, replacing the tree there, and the tree carries no sequence number, time or other mark of which build it came from. Whoever can write the bucket can put back an earlier tree, and it verifies for as long as the key that signed it is not revoked; the publications it pins are still in the bucket, because a publication is never deleted while its component exists (CMP-9). The SDK refuses a registry below the highest sequence it has seen, but has nothing to compare a tree with, so it renders the earlier page with the earlier revisions. Only revoking the key refuses the tree, and that refuses everything else the key signed. No statement says an older tree is refused, so none is contradicted. Found 2026-11-20 by reading TRE-1 against `pageTree` in `packages/sdk/src/verify/client.ts`. | open |
 | NF27 | **A publication signed by a revoked key cannot be signed again without changing the component (PUB-2).** Revoking a key makes every publication it signed stop verifying (KEY-4), and nothing re-signs them. Publishing again is how a component gets a fresh signature, but PUB-2 refuses it while the description's digest, the body and the emitted signature equal those of the pointer, and none of them records the key. Building a page does not help either: it pins the pointer's `publicationId` (TRE-2), which is the publication that no longer verifies. So every page pinning the component stops rendering it until someone edits the component and publishes the edit. Found 2026-11-20 by reading `hasChanged` in `packages/core/src/lib/script/components/publication/index.ts` against `revokeSubordinateKey` in `signing/registry.server.ts`. | open |
 | NF28 | **A `link` or `storageResource` attribute cannot be given a default (CMP-3).** CMP-3 lets either carry `default`, a list in the value form of a page, but the meta-schema types each `default` item with the meta-schema of the item schema (`linkMetaSchema`, `storageResourceMetaSchema`), so a list of links or of `{ bucket, name }` objects is refused, and only a list of schemas passes. The two expected failures of `layout.test.ts` reproduce it. Found 2026-11-26 when CI's results check refused those two tests for citing no finding. | open |
+| NF29 | **The slot picker and the create-page dialog could stop showing `Loading components...` and `Could not load components: <message>`, and no test would notice (PUB-7).** Only `ComposableComponentsState.svelte` was mounted on its own; nothing verified that `Components.svelte` and `CreatePage.svelte` delegate to it. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
+| NF30 | **A slot could offer components its `items.enum` excludes, or hide the ones it lists, and no test would notice (PUB-7).** `getPossibleSubcomponents` in `Components.svelte` was untested at every level. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
+| NF31 | **The page editor could swallow a failed composable-components listing into an empty list, showing `<NothingToCompose />` instead of the error, and no test would notice (PUB-7).** No test checked that a failed publications listing reaches the page as a rejected `composableComponents` promise. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
+| NF32 | **`/components/pages` could record a `components:read` denial asynchronously after answering, and the PGE-10 test would not notice (PGE-10).** The test inspected activity records immediately after `load` resolved, missing an unawaited fire-and-forget denial. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
+| NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
+| NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 
 ### History
 
@@ -407,6 +421,32 @@ RFC-0045 changed them are not yet audited for falsification.
 
 Not covered by any test: the storage layout as a whole (CMP-1) and value resolution in the built tree
 (TRE-3).
+
+**NS1.** 2026-12-10, falsification audit of PUB-7, PGE-6, PGE-10 and PGE-13 as RFC-0054 changed them
+(`035607d6`), and of the error orders and permission checks that commit rewrote (PGE-2, PGE-5,
+TRE-1, TRE-2, CMP-7, SRC-2, CMP-11, `authorization.md` TIR-3, ADM-1, ENF-3, `signing.md` KEY-2), by
+an agent that wrote none of the code, with 63 mutations of the page, component, authorization and
+signing routes, services and Svelte components, run against the 15 unit files that carry those IDs
+and the browser test of `ComposableComponentsState.svelte`, and each survivor against the whole
+node suite. 49 fail a test; three change nothing observable (settling the history depth on the
+registrar and in the editor, whose reads absorb every failure, and starting the composable listing
+after the entry, which no statement orders). Counterexamples: NF29 to NF32, `authorization.md`
+ZF18. It also found PUB-7's `<message>` undefined against `handleError`, and CMP-11, ENF-3, TIR-3,
+ADM-1 and KEY-2 not naming the new unit tests RFC-0054 added for them.
+
+**NS2.** 2026-12-10, falsification re-audit of PUB-7, PGE-10 and PGE-13 and `authorization.md`
+TIR-3 as the amendment of RFC-0054 tested them (`e21aecff`), by an agent that wrote none of the
+code, with 32 mutations of `Components.svelte`, `CreatePage.svelte`,
+`ComposableComponentsState.svelte`, the page list and editor loads, the composable listing and
+`resolution.server.ts`. They were run against the three browser tests of the page screens,
+`pages.test.ts`, `permissions.test.ts` and `signedManifests.test.ts`, and each survivor against the
+whole unit suite. All 11 mutations that survived NS1 now fail a test, and NF29 to NF31 and ZF18
+hold for the cases they named. Of 21 new mutations, 13 fail a test; one changes nothing observable
+(a closed dialog mounted without its button); three contradict no statement (empty catalog text on
+either screen, hiding a single composable component in `CreatePage`, and swallowing an
+`agents.json` outage into `[]` when `roles.json` and `users.json` verify). Counterexamples: NF33,
+NF34, `authorization.md` ZF19. It also found TIR-3, ADM-1 and KEY-2 still not naming the tests that
+carry their IDs.
 
 ## Specification
 
@@ -587,7 +627,7 @@ Each operation requires, before anything is read or written:
 No permission implies another. The permission is checked before the stored kind is read, except
 when deleting through the registrar (NF18).
 
-- Test: `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/editor/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/editor/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`
 - Level: unit
 
 ### Source
@@ -809,9 +849,12 @@ with the error's message for every failure, a permission denial included.
 
 The components a page may be composed from are the valid headers whose component has a pointer, in
 the catalog's order, of either kind. The page screens offer only these, filtered for a slot by its
-`items.enum` when that is a non-empty list.
+`items.enum` when that is a non-empty list. The page editor renders without waiting for the
+composable components. Until they arrive, the slot picker shows `Loading components...`; when they
+cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
+message that reaches the browser (`Internal Error` in production through `handleError`).
 
-- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/pages.test.ts` (unverified: e2e fault injection for the loading and failure states)
 - Level: unit, e2e
 
 ### Pages
@@ -911,7 +954,8 @@ as TOL-10 adds one at the end of the slot, with TOL-10's refusals as 400 `{ reas
 
 The form action `changePreviewURL` reads `value` and `version` and writes `value` as the entry's
 `previewURL` conditionally on `version`, without recording a step; without them, it fails with 400
-`{ reason: 'no-diff' }`.
+`{ reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as stored, and it
+succeeds on an entry with a node whose component has no header.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -959,9 +1003,11 @@ Each operation requires, before it writes:
 | deleting (PGE-8) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`.
-Opening the page screens also requires `components:read` (PUB-7).
+Opening `/components/pages/<name>` also requires `components:read` (PUB-7). Opening
+`/components/pages` requires `pages:read` alone; without `components:read` it records no denial
+(ACT-4) and offers no component to create a page from.
 
-- Test: `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`
+- Test: `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
@@ -985,6 +1031,14 @@ one is given. The other kind's member is kept while the editor is open, so switc
 it. Choosing a page, typing a URL and switching the kind each change the attribute's value.
 
 - Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Link.browser.test.ts`
+- Level: unit
+
+#### PGE-13 · Opening a page reads each object once
+
+Opening `/components/pages/<name>` reads the entry once and each component header at most once, the
+composable components (PUB-7) included, and answers without waiting for the composable components.
+
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit
 
 ### Published page tree

@@ -5,6 +5,7 @@
   import { applyAction, enhance } from '$app/forms'
   import { Button, Input, Label, Modal, Select, } from '#lib/components/ui/index.js'
   import NothingToCompose from '#lib/components/components/NothingToCompose.svelte'
+  import ComposableComponentsState from './ComposableComponentsState.svelte'
 
   interface Props {
     /**
@@ -12,8 +13,10 @@
      *
      * Empty is an ordinary state rather than a fault, and it is stated instead of shown as a blank
      * select — an author cannot tell a select with no options from one that failed to load.
+     *
+     * `null` when the principal may not list components, and then no page can be created here (PGE-10).
      */
-    components: Promise<Array<ComponentHeader>> | Array<ComponentHeader>
+    components: Promise<Array<ComponentHeader>> | null
   }
   const { components }: Props = $props()
   let isModalOpen = $state(false)
@@ -36,38 +39,37 @@
   }
 </script>
 
-<button class="h-full flex items-center px-3" onclick={toggleModal} aria-label="Create page">
-    <i class="bi bi-window-plus text-2xl hover:text-warning-800-200 transition-all"></i>
-</button>
-
-<Modal title="Create a new page" bind:open={isModalOpen}>
-    {#await components}
-        <div class="flex justify-center items-center p-6 text-sm opacity-70">
-            Loading components...
-        </div>
-    {:then resolvedComponents}
-        {#if resolvedComponents.length === 0}
-            <NothingToCompose />
-        {:else}
-            <form method="post" action="?/createPage" use:enhance={enhanceCreation} class="w-full space-y-3">
-                <Label>
-                    Name:
-                    <Input type="text" name="name" class="w-full" required/>
-                </Label>
-                <Label>
-                    Component:
-                    <Select name="componentUID" class="w-full">
-                        {#each resolvedComponents as component (component.uid)}
-                            <option value={component.uid}>{component.name}</option>
-                        {/each}
-                    </Select>
-                </Label>
-                <Button preset="filled" class="w-full mt-4" type="submit">
-                    Create
-                </Button>
-            </form>
-        {/if}
-    {:catch}
+{#snippet creation(resolvedComponents: Array<ComponentHeader>)}
+    {#if resolvedComponents.length === 0}
         <NothingToCompose />
-    {/await}
-</Modal>
+    {:else}
+        <form method="post" action="?/createPage" use:enhance={enhanceCreation} class="w-full space-y-3">
+            <Label>
+                Name:
+                <Input type="text" name="name" class="w-full" required/>
+            </Label>
+            <Label>
+                Component:
+                <Select name="componentUID" class="w-full">
+                    {#each resolvedComponents as component (component.uid)}
+                        <option value={component.uid}>{component.name}</option>
+                    {/each}
+                </Select>
+            </Label>
+            <Button preset="filled" class="w-full mt-4" type="submit">
+                Create
+            </Button>
+        </form>
+    {/if}
+{/snippet}
+
+<!-- PGE-10 -->
+{#if components !== null}
+    <button class="h-full flex items-center px-3" onclick={toggleModal} aria-label="Create page">
+        <i class="bi bi-window-plus text-2xl hover:text-warning-800-200 transition-all"></i>
+    </button>
+
+    <Modal title="Create a new page" bind:open={isModalOpen}>
+        <ComposableComponentsState {components} children={creation} />
+    </Modal>
+{/if}

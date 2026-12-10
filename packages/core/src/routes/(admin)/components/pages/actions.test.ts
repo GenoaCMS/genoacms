@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, entryPath
+  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, entryPath,
+  headerPath, pointerPath
 } from '#lib/script/testing/components.js'
 import { principal, runAction } from '#lib/script/testing/requests.js'
 
@@ -26,6 +27,9 @@ const [HEADING, COUNT] = card.attributeOrder
 const CHILDREN = section.attributeOrder[0]
 
 const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+/** A pointer that parses but does not validate, which reading refuses with `Invalid publication record`. */
+const storeCorruptPointer = (uid: string): void => { memory.set(pointerPath(uid), '[{}]') }
+const headerless = '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e'
 
 const createPage = async (fields: Record<string, string>) =>
   await runAction(pagesActions, 'createPage', fields, { auth: structureEditor, path: '/components/pages' })
@@ -101,6 +105,29 @@ describe('the page form actions', () => {
     expect(missing.status).toBe(404)
     expect(missing.data.reason.startsWith('pages/no-such-node')).toBe(true)
     expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('PGE-2: a component with no header but a corrupt pointer is refused as unpublished', async () => {
+    storeCorruptPointer(headerless)
+
+    expect(await createPage({ name: 'about', componentUID: headerless })).toEqual({ status: 400, data: { reason: 'pages/unpublished-component' } })
+  })
+
+  it('PGE-5: adding a child with no header but a corrupt pointer is refused as unpublished', async () => {
+    storeCorruptPointer(headerless)
+
+    const added = await onNode('addChildNode', 'root', { componentUID: headerless, attributeUID: CHILDREN, version: pageVersion('home') })
+
+    expect(added).toEqual({ status: 400, data: { reason: `pages/unpublished-component: ${headerless}` } })
+  })
+
+  it('addChildNode reads the added component header once', async () => {
+    const before = memory.reads(headerPath(card.uid))
+
+    const added = await onNode('addChildNode', 'root', { componentUID: card.uid, attributeUID: CHILDREN, version: pageVersion('home') })
+
+    expect(added.status).toBeLessThan(400)
+    expect(memory.reads(headerPath(card.uid)) - before).toBe(1)
   })
 
   it('PGE-4: a content editor cannot reorder or remove children', async () => {

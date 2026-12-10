@@ -20,17 +20,18 @@ import { getPublicURL } from '#lib/script/storage/storage.server.js'
 import { getPageEntry } from '#lib/script/components/page/page.server.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
-import { readingOnceEach } from '#lib/script/utils.js'
+import type { ComponentHeaderReader } from '#lib/script/components/page/entry/index.js'
+import { readingOnceEach, settle, settledValue } from '#lib/script/utils.js'
 
 /** The reads one build makes, each made at most once per key. */
 interface BuildReads {
-  header: typeof getComponentHeader
+  header: ComponentHeaderReader
   publication: typeof getPublishedComponent
   page: typeof getPageEntry
 }
 
-const readsOfOneBuild = (): BuildReads => ({
-  header: readingOnceEach(getComponentHeader),
+const readsOfOneBuild = (readHeader: ComponentHeaderReader = readingOnceEach(getComponentHeader)): BuildReads => ({
+  header: readHeader,
   publication: readingOnceEach(getPublishedComponent),
   page: readingOnceEach(getPageEntry)
 })
@@ -133,12 +134,14 @@ const publishedReference = async (
   entryReference: string,
   reads: BuildReads
 ): Promise<{ type: ComponentType, uid?: string, publicationId?: string }> => {
-  const header = await reads.header(entryReference)
+  const [header, publication] = await Promise.all([
+    reads.header(entryReference),
+    settle(reads.publication(entryReference))
+  ])
   // A node referencing a header that is gone is one nothing can be said about. Read as prebuilt and
   // left unpinned, which is the shape a consumer refuses rather than renders.
-  if (header === null) return { type: 'prebuilt' }
-
-  const published = await reads.publication(entryReference)
+  if (header === null) return { type: 'prebuilt' } // TRE-2, ND14
+  const published = settledValue(publication)
   if (published === null) return { type: header.type }
   return { type: header.type, uid: entryReference, publicationId: published.publicationId }
 }
@@ -165,11 +168,14 @@ const componentNodeToReadablePageNode = async (node: ComponentNode,
   return readableNode
 }
 
-const pageEntryToReadableTree = async (page: PageEntry): Promise<ReadablePageNode> => {
+const pageEntryToReadableTree = async (
+  page: PageEntry,
+  readHeader?: ComponentHeaderReader
+): Promise<ReadablePageNode> => {
   const componentNodes = page.contents.nodes
   const rootNode = componentNodes[page.contents.rootNodeUid]
 
-  return await componentNodeToReadablePageNode(rootNode, componentNodes, readsOfOneBuild())
+  return await componentNodeToReadablePageNode(rootNode, componentNodes, readsOfOneBuild(readHeader))
 }
 
 export {

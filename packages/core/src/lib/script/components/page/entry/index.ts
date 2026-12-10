@@ -20,7 +20,7 @@ import type {
 } from './types'
 import { recordChange, undo, redo } from '#lib/script/undoRedo/index.js'
 import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
-import { duplicateObject, readingOnceEach } from '#lib/script/utils.js'
+import { duplicateObject, readingOnceEach, settle, settledValue } from '#lib/script/utils.js'
 
 type ComponentHeaderReader = (reference: ComponentHeaderReference) => Promise<ComponentHeader | null>
 
@@ -56,9 +56,12 @@ const createPageEntry = async (values: {
   name: string,
   componentUID: ComponentHeaderReference
 }): Promise<PageEntry<IsSerializable>> => {
-  const component = await getComponentHeader(values.componentUID)
-  const published = component === null ? null : await getPublishedComponent(values.componentUID)
-  if (component === null || published === null) {
+  const [component, publication] = await Promise.all([
+    getComponentHeader(values.componentUID),
+    settle(getPublishedComponent(values.componentUID))
+  ])
+  // ND14
+  if (component === null || settledValue(publication) === null) {
     throw new PageEditError('pages/unpublished-component', `pages/unpublished-component: ${values.componentUID}`)
   }
   const root = newNode(component)

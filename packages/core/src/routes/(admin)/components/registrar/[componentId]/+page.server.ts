@@ -10,14 +10,12 @@ import { isComponentInUse } from '#lib/script/components/page/tree/dependents.se
 import { getUserPublishedComponent } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { fail, type Actions, type RequestEvent, redirect, error } from '@sveltejs/kit'
-import { isString } from '#lib/script/utils.js'
+import { isString, settle, settledValue } from '#lib/script/utils.js'
 import { isConflict } from '#lib/script/components/conflict.js'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const { componentId } = params
   const ctx = requireAuthContext(locals)
-  const read = await getUserComponentHeaderVersioned(ctx, componentId)
-  if (!read) error(404, 'No such component')
 
   // How deep the history runs is what enables or disables the buttons. Without it they render
   // permanently disabled, which is how undo appeared to exist without working.
@@ -25,17 +23,19 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // The publication record is what the status badge reads, and it is `null` for a component nobody
   // has released. Read for both kinds: a prebuilt component publishes a signed header, so "never
   // published" is as meaningful for it as for one with code.
-  const [depth, published] = await Promise.all([
-    getUserComponentHeaderDepth(ctx, componentId),
-    getUserPublishedComponent(ctx, componentId)
+  const [read, depth, published] = await Promise.all([
+    getUserComponentHeaderVersioned(ctx, componentId),
+    settle(getUserComponentHeaderDepth(ctx, componentId)),
+    settle(getUserPublishedComponent(ctx, componentId))
   ])
+  if (!read) error(404, 'No such component') // CMP-7, ND14
 
   return {
     id: componentId,
     componentHeader: read.header,
     version: read.version ?? '',
-    publishedAt: published?.publishedAt,
-    ...depth
+    publishedAt: settledValue(published)?.publishedAt,
+    ...settledValue(depth)
   }
 }
 

@@ -268,11 +268,11 @@ describe('changes the audit found untested', () => {
   it('ACT-1: a read writes no entry', async () => {
     const components = await headerService()
     const pages = await pagesService()
-    const { listUserComponentCatalog } = await service('#lib/script/components/publication/user.server.js')
+    const { listUserComposableComponents } = await service('#lib/script/components/publication/user.server.js')
 
     const entries = await entriesOf(async () => {
       await components.getUserComponentHeader(person, { uid: card.uid })
-      await listUserComponentCatalog(person)
+      await listUserComposableComponents(person)
       await pages.openUserPageEntry(person, 'home')
     })
 
