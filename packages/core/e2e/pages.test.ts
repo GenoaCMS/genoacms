@@ -20,7 +20,7 @@ const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const SLOT = 'body'
-const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'richText', 'link', 'storageResource'] as const
+const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'link', 'storageResource'] as const
 const PAGE_COMPONENT = `E2EPage${run}`
 const componentFor = (type: string): string => `E2E${type[0].toUpperCase()}${type.slice(1)}${run}`
 const valueOf = (type: string): string => `${type}Value`
@@ -350,7 +350,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(dialog.getByText(pinned))
       await dialog.getByRole('textbox').fill(used)
       await dialog.getByRole('button', { name: `Yes, delete ${used}` }).click()
-      await shown(dialog.getByText(/used by .*published page/i))
+      await shown(dialog.getByText(/used by (a|\d+) pages?/i))
 
       await visit(page, `/components/registrar/${uids.boolean}`)
       await shown(page.getByText(`Component: ${used}`))
@@ -361,7 +361,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       const uid = await registerPrebuilt(page, `E2EUnused${run}`, 'string', 'headline')
 
       const dialog = await openDeleteDialog(page, uid)
-      await shown(dialog.getByText('No published page uses this component.'))
+      await shown(dialog.getByText('No page uses this component.'))
     })
   })
 

@@ -48,7 +48,7 @@ function defaultValueOf (attribute: Attribute): AttributeValue {
   switch (attribute.type) {
     case 'boolean': return false
     case 'number': return 0
-    case 'string': case 'text': case 'markdown': case 'richText': return ''
+    case 'string': case 'text': case 'markdown': return ''
     case 'link': case 'storageResource': case 'components': return []
   }
 }
@@ -211,7 +211,7 @@ function checkValue (attribute: Attribute, value: unknown): string | undefined {
   switch (type) {
     case 'boolean': return typeof value === 'boolean' ? undefined : 'must be true or false'
     case 'number': return numberProblem(value, schema)
-    case 'string': case 'text': case 'markdown': case 'richText': return stringProblem(value, schema)
+    case 'string': case 'text': case 'markdown': return stringProblem(value, schema)
     case 'link': return listProblem(value, schema, linkProblem)
     case 'storageResource': return listProblem(value, schema, storageResourceProblem)
     case 'components': return 'is a slot'

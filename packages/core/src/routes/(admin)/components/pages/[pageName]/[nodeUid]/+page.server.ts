@@ -13,6 +13,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 import { PageEditError } from '#lib/script/components/page/edits.js'
 import { isConflict } from '#lib/script/components/conflict.js'
 import { isString } from '#lib/script/utils.js'
+import type { AppliedEdit } from '#lib/script/components/page/page.server.js'
 
 export const load = async ({ params, parent }) => {
   const { page } = await parent()
@@ -39,6 +40,15 @@ const versionOf = (data: FormData): string | undefined => {
   return isString(version) ? version : undefined
 }
 
+/** TRE-1: a build refused for a slot under its minimum is an answer, not a fault. */
+const buildTree = async (ctx: AuthContext, saved: AppliedEdit<unknown>) => {
+  try {
+    return await generateUserReadablePageTree(ctx, saved.page, saved.readHeader)
+  } catch (error) {
+    return answerFor(error)
+  }
+}
+
 const updatePage = async (ctx: AuthContext, pageName: string, data: FormData, generateTree: boolean) => {
   const componentNodeText = data.get('componentNode')
   const version = versionOf(data)
@@ -51,7 +61,7 @@ const updatePage = async (ctx: AuthContext, pageName: string, data: FormData, ge
     if (error instanceof PageEditError && error.code === NOT_FOUND) return fail(404, { reason: NOT_FOUND })
     return answerFor(error)
   }
-  if (generateTree) return await generateUserReadablePageTree(ctx, saved.page, saved.readHeader)
+  if (generateTree) return await buildTree(ctx, saved)
 }
 
 const stepThroughHistory = (direction: 'undo' | 'redo') => async ({ request, params, locals }: Parameters<NonNullable<Actions['undo']>>[0]) => {

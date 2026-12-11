@@ -14,7 +14,6 @@ const stringValueSchema: Schema = {
 
 const textValueSchema: Schema = stringValueSchema
 const markdownValueSchema: Schema = stringValueSchema
-const richTextValueSchema: Schema = stringValueSchema
 
 const linkValueSchema: Schema = {
   type: 'object',
@@ -49,7 +48,6 @@ export {
   stringValueSchema,
   textValueSchema,
   markdownValueSchema,
-  richTextValueSchema,
   linkValueSchema,
   storageResourceValueSchema,
   componentsValueSchema

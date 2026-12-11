@@ -356,6 +356,40 @@ describe('deleting pages', () => {
     expect(memory.names().filter(name => name.startsWith('.genoacms/pages/'))).toEqual([])
   })
 
+  describe('with links between pages', () => {
+    const linky = header('1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', 'Linky', [attribute.link('l', 'link')])
+    const linking = (name: string, target: string) =>
+      storePage(pageEntry(name, 'n1', [node('n1', linky, { l: [{ isExternal: false, pageName: target }] })]))
+
+    beforeEach(() => {
+      linking('home', 'about')
+      linking('about', 'home')
+    })
+
+    it('PGE-8: deleting a linked page is refused while self-links and same-batch siblings are allowed', async () => {
+      const refused = await deleteSelected(['about'])
+
+      expect(refused.status).toBe(409)
+      expect(refused.data.reason).toBe('selection/partial: removed 0 of 1; pages/in-use: linked by home')
+      expect(memory.has(entryPath('about'))).toBe(true)
+
+      expect(await deleteSelected(['home', 'about'])).toEqual({ status: 200, data: { success: true } })
+      expect(memory.has(entryPath('home'))).toBe(false)
+      expect(memory.has(entryPath('about'))).toBe(false)
+
+      linking('solo', 'solo')
+      expect(await deleteSelected(['solo'])).toEqual({ status: 200, data: { success: true } })
+    })
+
+    it('PGE-8: a link only in another page\'s undo history, or an unreadable entry, does not block the deletion', async () => {
+      const past = [{ kind: 'N', path: ['nodes', 'old'], rhs: node('old', linky, { l: [{ isExternal: false, pageName: 'about' }] }) }]
+      storePage({ ...pageEntry('home', 'n1', [node('n1', hero)]), history: [past], future: [past] })
+      memory.set(entryPath('broken'), 'not flatted')
+
+      expect(await deleteSelected(['about'])).toEqual({ status: 200, data: { success: true } })
+    })
+  })
+
   it('PGE-8: deleteSelected refuses a malformed, empty, mismatched or unconfirmed selection with 400', async () => {
     const run = async (fields: Record<string, string>) => await runAction(pagesList.actions, 'deleteSelected', fields, { auth: editor })
     const good = selection(['home'])
@@ -479,7 +513,6 @@ describe('values in the tree', () => {
     attribute.string('s', 'title'),
     attribute.string('t', 'blurb', {}, 'text'),
     attribute.string('m', 'body', {}, 'markdown'),
-    attribute.string('r', 'rich', {}, 'richText'),
     attribute.link('l', 'links'),
     attribute.storageResource('sr', 'files'),
     attribute.components('c', 'slot')
@@ -500,12 +533,11 @@ describe('values in the tree', () => {
     expect(data).toMatchObject({ flag: true, count: 4.5, title: 'a title', blurb: 'some\ntext' })
   })
 
-  it('TRE-3: markdown becomes sanitized HTML and richText becomes an empty string', async () => {
-    const data = await build({ m: '**bold** <script>alert(1)</script>', r: 'ignored' })
+  it('TRE-3: markdown becomes sanitized HTML', async () => {
+    const data = await build({ m: '**bold** <script>alert(1)</script>' })
 
     expect(data.body).toContain('<strong>bold</strong>')
     expect(data.body).not.toContain('<script')
-    expect(data.rich).toBe('')
   })
 
   it('TRE-3: a link becomes one URL per link, in order', async () => {
@@ -551,6 +583,6 @@ describe('values in the tree', () => {
   it('TRE-3: the data is keyed by attribute name', async () => {
     const data = await build({})
 
-    expect(Object.keys(data).sort()).toEqual(['blurb', 'body', 'count', 'files', 'flag', 'links', 'rich', 'slot', 'title'])
+    expect(Object.keys(data).sort()).toEqual(['blurb', 'body', 'count', 'files', 'flag', 'links', 'slot', 'title'])
   })
 })

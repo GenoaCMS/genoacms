@@ -7,7 +7,6 @@ import {
   stringAttributeSchema,
   textAttributeSchema,
   markdownAttributeSchema,
-  richTextAttributeSchema,
   linkAttributeSchema,
   storageResourceAttributeSchema,
   componentsAttributeSchema,
@@ -22,7 +21,6 @@ const attributeSchemaByType: Record<AttributeType, Schema> = {
   string: stringAttributeSchema,
   text: textAttributeSchema,
   markdown: markdownAttributeSchema,
-  richText: richTextAttributeSchema,
   link: linkAttributeSchema,
   storageResource: storageResourceAttributeSchema,
   components: componentsAttributeSchema

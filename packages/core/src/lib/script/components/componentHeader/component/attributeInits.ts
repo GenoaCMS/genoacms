@@ -107,7 +107,6 @@ const attributeTypeInits: Array<AttributeTypeInit> = [
   { name: 'string', schema: stringSchemaInit },
   { name: 'text', schema: stringSchemaInit },
   { name: 'markdown', schema: stringSchemaInit },
-  { name: 'richText', schema: stringSchemaInit },
   { name: 'link', schema: linksSchemaInit },
   { name: 'storageResource', schema: storageResourcesSchemaInit },
   { name: 'components', schema: componentsSchemaInit }

@@ -11,6 +11,8 @@
   }
   const { data, onvalue }: Props = $props()
 
+  const step = $derived(data.schema.multipleOf && data.schema.multipleOf > 0 ? data.schema.multipleOf : 'any')
+
   function oninput (e: Event) {
     onvalue((e.target as HTMLInputElement).value)
   }
@@ -25,7 +27,7 @@
       {data.name}
     </h3>
   </div>
-    <Input type="number" bind:value={data.value} min={data.schema.minimum || undefined}
-           max={data.schema.maximum || undefined} step={data.schema.multipleOf || undefined}
+    <Input type="number" bind:value={data.value} min={data.schema.minimum ?? undefined}
+           max={data.schema.maximum ?? undefined} {step}
            required={!isNullable(data.schema)} {oninput}/>
 </Card>

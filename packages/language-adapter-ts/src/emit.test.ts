@@ -121,7 +121,6 @@ describe('the runtime type an author receives', () => {
       ['string', 'string'],
       ['text', 'string'],
       ['markdown', 'string'],
-      ['richText', 'string'],
       ['link', 'readonly string[]'],
       ['storageResource', 'readonly string[]'],
       // A rendered child is a DOM node, settled by the SDK once it could render a tree. It stood at

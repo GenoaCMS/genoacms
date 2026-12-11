@@ -26,6 +26,7 @@ const created: string[] = []
 
 /** What storage holds. Absent by default; set by the deletion tests to the kind under test. */
 let stored: { uid: string, type: string, name: string } | null = null
+const readHeader = vi.fn(async (_reference: string) => stored)
 
 vi.mock('./publication/io.server', async (importOriginal) => ({
   ...await importOriginal<typeof import('./publication/io.server')>(),
@@ -42,7 +43,7 @@ vi.mock('./componentHeader/io.server', () => ({
   uploadComponentHeader: async (header: { uid: string, type: string, name: string }) => {
     created.push(`header:${header.type}:${header.name}`)
   },
-  getComponentHeader: async () => stored,
+  getComponentHeader: async (reference: string) => await readHeader(reference),
   listOrCreateComponentHeaderList: async () => [],
   deleteComponentHeader: async (reference: string) => { created.push(`removed-header:${reference}`) },
   getComponentHeaderHistory: async () => ({ history: [], future: [] }),
@@ -75,6 +76,7 @@ const REGISTER: Permission = 'components:register'
 beforeEach(() => {
   created.length = 0
   stored = null
+  readHeader.mockClear()
 })
 
 describe('what registering demands', () => {
@@ -164,6 +166,16 @@ describe('deleting a component', () => {
     await deleteUserComponentByReference(contextWith([REGISTER]), 'hero')
 
     expect(created).toEqual(['removed-everything:hero'])
+  })
+
+  it('CMP-11: deleteUserComponentByReference checks components:register before reading the header', async () => {
+    stored = { uid: 'x', type: 'dynamic', name: 'X' }
+
+    await expect(
+      deleteUserComponentByReference(contextWith(['components:read']), 'x')
+    ).rejects.toBeInstanceOf(PermissionDeniedError)
+
+    expect(readHeader).not.toHaveBeenCalled()
   })
 
   it('CMP-11: is denied without components:register, for either kind', async () => {

@@ -29,7 +29,6 @@ type NumberAttributeType = 'number'
 type StringAttributeType = 'string'
 type TextAttributeType = 'text'
 type MarkdownAttributeType = 'markdown'
-type RichTextAttributeType = 'richText'
 type LinkAttributeType = 'link'
 type StorageResourceAttributeType = 'storageResource'
 type ComponentsAttributeType = 'components'
@@ -40,7 +39,6 @@ type AttributeType =
   | StringAttributeType
   | TextAttributeType
   | MarkdownAttributeType
-  | RichTextAttributeType
   | LinkAttributeType
   | StorageResourceAttributeType
   | ComponentsAttributeType
@@ -203,7 +201,7 @@ interface StringAttribute extends AttributeBase {
   schema: StringMetaSchema
 }
 
-// text shares StringMetaSchema with string/markdown/richText; maxLength and the
+// text shares StringMetaSchema with string/markdown; maxLength and the
 // default live inside the schema as they do for every other attribute
 interface TextAttribute extends AttributeBase {
   type: TextAttributeType,
@@ -212,11 +210,6 @@ interface TextAttribute extends AttributeBase {
 
 interface MarkdownAttribute extends AttributeBase {
   type: MarkdownAttributeType,
-  schema: StringMetaSchema
-}
-
-interface RichTextAttribute extends AttributeBase {
-  type: RichTextAttributeType,
   schema: StringMetaSchema
 }
 
@@ -244,7 +237,6 @@ type Attribute =
   | StringAttribute
   | TextAttribute
   | MarkdownAttribute
-  | RichTextAttribute
   | LinkAttribute
   | StorageResourceAttribute
   | ComponentsAttribute
@@ -259,7 +251,6 @@ export type {
   StringAttributeType,
   TextAttributeType,
   MarkdownAttributeType,
-  RichTextAttributeType,
   LinkAttributeType,
   StorageResourceAttributeType,
   ComponentsAttributeType,
@@ -282,7 +273,6 @@ export type {
   StringAttribute,
   TextAttribute,
   MarkdownAttribute,
-  RichTextAttribute,
   LinkAttribute,
   StorageResourceAttribute,
   ComponentsAttribute,

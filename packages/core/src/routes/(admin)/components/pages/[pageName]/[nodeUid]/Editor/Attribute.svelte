@@ -51,7 +51,6 @@
       data={attribute}
       onvalue={update}
     />
-    <!-- {:else if attribute.type === 'richText'} -->
   {:else if isOfType(attribute, 'link')}
     <Links
       data={attribute}

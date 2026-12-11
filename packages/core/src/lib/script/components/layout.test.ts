@@ -234,7 +234,6 @@ describe('attributes', () => {
     ['string', constraints => attribute.string('a', 't', constraints), { minLength: 1, maxLength: 9, pattern: 'a', format: 'email', default: 'a@b.cd' }],
     ['text', constraints => attribute.string('a', 't', constraints, 'text'), { minLength: 1, maxLength: 9, pattern: 'a', format: 'email', default: 'a' }],
     ['markdown', constraints => attribute.string('a', 't', constraints, 'markdown'), { minLength: 1, maxLength: 9, pattern: 'a', format: 'email', default: 'a' }],
-    ['richText', constraints => attribute.string('a', 't', constraints, 'richText'), { minLength: 1, maxLength: 9, pattern: 'a', format: 'email', default: 'a' }],
     ['link', constraints => attribute.link('a', 't', constraints), { minItems: 1, maxItems: 2 }],
     ['storageResource', constraints => attribute.storageResource('a', 't', constraints), { minItems: 1, maxItems: 2 }],
     ['components', constraints => attribute.components('a', 't', ['Card'], constraints), { minItems: 1, maxItems: 2, default: ['x'] }]
@@ -262,7 +261,6 @@ describe('attributes', () => {
       string: 'string',
       text: 'string',
       markdown: 'string',
-      richText: 'string',
       link: 'array',
       storageResource: 'array',
       components: 'array'
@@ -284,14 +282,26 @@ describe('attributes', () => {
     }
   })
 
-  // NF28
-  it.fails('CMP-3: a link attribute may carry a default list of links, the value form of a page', () => {
+  it('CMP-3: a link attribute may carry a default list of links, the value form of a page', () => {
     expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: true, url: 'https://a.test' }] }))).toBe(true)
   })
 
-  // NF28
-  it.fails('CMP-3: a storageResource attribute may carry a default list of objects, the value form of a page', () => {
+  it('CMP-3: a storageResource attribute may carry a default list of objects, the value form of a page', () => {
     expect(withAttribute(attribute.storageResource('a', 't', { default: [{ bucket: 'b', name: 'n' }] }))).toBe(true)
+  })
+
+  it('CMP-3, TRE-3: richText is rejected as an attribute type and multipleOf <= 0 is rejected', () => {
+    expect(withAttribute(attribute.string('a', 't', {}, 'richText'))).toBe(false)
+    expect(withAttribute(attribute.number('a', 't', { multipleOf: 0 }))).toBe(false)
+    expect(withAttribute(attribute.number('a', 't', { multipleOf: -1 }))).toBe(false)
+    expect(withAttribute(attribute.number('a', 't', { multipleOf: 0.5 }))).toBe(true)
+  })
+
+  it('CMP-3: link and storageResource default meta-schemas accept value items and refuse schema objects', () => {
+    const schemaItem = { type: 'object', properties: {}, required: [] }
+    expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: false, pageName: 'home' }] }))).toBe(true)
+    expect(withAttribute(attribute.link('a', 't', { default: [schemaItem] }))).toBe(false)
+    expect(withAttribute(attribute.storageResource('a', 't', { default: [schemaItem] }))).toBe(false)
   })
 
   it('CMP-3: a components slot\'s items.enum accepts component names, and an absent or empty one accepts any', () => {

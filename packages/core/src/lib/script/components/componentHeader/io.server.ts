@@ -16,7 +16,7 @@ import { noHistory } from '#lib/script/undoRedo/index.js'
 import { join } from 'path'
 import { validator } from '@exodus/schemasafe'
 import type { Json } from '@exodus/schemasafe'
-import { componentHeaderSchema } from './component/schemas'
+import { componentHeaderSchema, isHeaderConsistent } from './component/schemas'
 
 /**
  * Where a component's header is stored, and why it is two objects rather than one.
@@ -56,7 +56,11 @@ import { componentHeaderSchema } from './component/schemas'
  */
 
 const headerDirectory = join('.genoacms', 'components', 'headers/')
-const validateComponentHeader = validator(componentHeaderSchema, { includeErrors: true })
+const matchesHeaderSchema = validator(componentHeaderSchema, { includeErrors: true })
+
+// CMP-4
+const validateComponentHeader = (stored: Json): boolean =>
+  matchesHeaderSchema(stored) && isHeaderConsistent(stored as unknown as ComponentHeader)
 
 const HISTORY_SUFFIX = '.history'
 

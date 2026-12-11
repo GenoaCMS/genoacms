@@ -8,7 +8,6 @@
   import StringAttribute from './String.svelte'
   import TextAttribute from './Text.svelte'
   import MarkdownAttribute from './Markdown.svelte'
-  import RichTextAttribute from './RichText.svelte'
   import LinkAttribute from './Link.svelte'
   import StorageResourceAttribute from './StorageResource.svelte'
   import ComponentsAttribute from './Components.svelte'
@@ -81,8 +80,6 @@
     <TextAttribute schema={value.schema} />
   {:else if value.type === 'markdown'}
     <MarkdownAttribute schema={value.schema} />
-  {:else if value.type === 'richText'}
-    <RichTextAttribute schema={value.schema} />
   {:else if value.type === 'link'}
     <LinkAttribute schema={value.schema} />
   {:else if value.type === 'storageResource'}

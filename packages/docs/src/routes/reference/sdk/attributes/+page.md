@@ -47,14 +47,13 @@ ways, and neither signature is wrong.
 | `string` | `string` | `StringMetaSchema` |
 | `text` | `string` | `StringMetaSchema` |
 | `markdown` | `string` | `StringMetaSchema` |
-| `richText` | `string` | `StringMetaSchema` |
 | `link` | `string[]` | `LinksMetaSchema` |
 | `storageResource` | `string[]` | `StorageResourcesMetaSchema` |
 | `components` | `ReadablePageNode[]` | `ComponentsAttributeMetaSchema` |
 
-`string`, `text`, `markdown` and `richText` share one schema and differ in how the CMS **edits**
-them — a single line, a textarea, a markdown editor, a rich-text editor. To a consumer all four
-arrive as a string, and what differs is what is inside it.
+`string`, `text` and `markdown` share one schema and differ in how the CMS **edits** them — a
+single line, a textarea, a markdown editor. To a consumer all three arrive as a string, and what
+differs is what is inside it.
 
 Every schema carries `title`, `description` and `required`.
 

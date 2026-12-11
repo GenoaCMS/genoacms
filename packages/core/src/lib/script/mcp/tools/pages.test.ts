@@ -98,4 +98,22 @@ describe('page tools', () => {
     expect(memory.has(entryPath('home'))).toBe(false)
     expect(memory.has(treePath('home'))).toBe(false)
   })
+
+  it('TRE-1, PGE-8, TOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {
+    const strict = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Strict', [attribute.components('8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f', 'slot', [], { minItems: 2 })])
+    const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
+    storePublishedComponent(strict)
+    storePublishedComponent(linky)
+    storePage(pageEntry('strict', 'root', [node('root', strict, { [strict.attributeOrder[0]]: ['c1'] }), node('c1', card)]))
+    storePage(pageEntry('links', 'root', [node('root', linky, { [linky.attributeOrder[0]]: [{ isExternal: false, pageName: 'home' }] })]))
+
+    const built = await callTool(agent, 'build_page', { page: 'strict' })
+    const deleted = await callTool(agent, 'delete_page', { page: 'home' })
+
+    expect(built.isError).toBe(true)
+    expect(built.text.startsWith('pages/slot-under-minimum: root: ')).toBe(true)
+    expect(memory.has(treePath('strict'))).toBe(false)
+    expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
+    expect(memory.has(entryPath('home'))).toBe(true)
+  })
 })

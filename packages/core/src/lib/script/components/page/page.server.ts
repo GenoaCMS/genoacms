@@ -17,6 +17,7 @@ import { PageEditError, throwRefusal, type EditResult } from './edits'
 import { isPageName } from './names'
 import { pageEntryToReadableTree } from '#lib/script/components/page/tree/index.js'
 import { readablePageTreePath, uploadReadablePageTree } from '#lib/script/components/page/tree/io.server.js'
+import { requireNoLinkingPages } from '#lib/script/components/page/tree/dependents.server.js'
 import {
   createPageEntry, deserializePageEntry, recordPageEdit, serializePageEntry,
   type ComponentHeaderReader
@@ -179,8 +180,11 @@ const generateReadablePageTree = async (
  *
  * A page that was never built has no tree. That is an ordinary state rather than an error, so a
  * missing tree is tolerated while a failure to delete the entry is not.
+ *
+ * PGE-8: refused first while another draft page outside `batch` links to this one.
  */
-const deletePageEntry = async (name: string) => {
+const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Set()) => {
+  await requireNoLinkingPages(name, batch)
   await deleteInternalObject(entryPathOf(name))
 
   try {

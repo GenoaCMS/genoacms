@@ -214,9 +214,9 @@ const generateUserReadablePageTree = async (
  * what `pages:delete` names. Requiring both would mean nobody could delete a page they were not also
  * trusted to publish, which is the wrong way round.
  */
-const deletePage = async (ctx: AuthContext, name: string) => {
+const deletePage = async (ctx: AuthContext, name: string, batch: ReadonlySet<string> = new Set()) => {
   requirePermission(ctx, 'pages:delete')
-  return await deletePageEntry(name)
+  return await deletePageEntry(name, batch)
 }
 
 const deleteUserPage = async (ctx: AuthContext, name: string) =>
@@ -224,7 +224,8 @@ const deleteUserPage = async (ctx: AuthContext, name: string) =>
 
 /** Deletes the pages in turn, stopping at the first failure, and records the selection (ACT-2). */
 const deleteUserPages = async (ctx: AuthContext, names: string[]): Promise<SelectionOutcome<string>> => {
-  const outcome = await untilFirstFailure(names, async name => await deletePage(ctx, name))
+  const batch = new Set(names)
+  const outcome = await untilFirstFailure(names, async name => await deletePage(ctx, name, batch))
   await recordSelection(ctx, 'page.delete', pages => ({ pages }), outcome)
   return outcome
 }

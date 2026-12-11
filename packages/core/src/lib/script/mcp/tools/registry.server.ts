@@ -27,7 +27,7 @@ const condition = object({
   value: { type: ['string', 'number', 'boolean', 'null'] }
 }, ['field', 'operator', 'value'])
 
-const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'richText', 'link', 'storageResource', 'components']
+const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'link', 'storageResource', 'components']
 
 const attributeInput = object({
   uid: { ...identifier, description: 'Keeps the attribute and its values on pages; omit for a new attribute.' },
