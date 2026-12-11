@@ -19,19 +19,25 @@ describe('schema helpers', () => {
     })
   })
 
-  it('COL-5: reference is a string titled reference, its collection in the description', () => {
+  it('COL-5: reference is a string titled reference, its collection in x-reference', () => {
     expect(reference({ collection: 'authors' })).toStrictEqual({
       type: 'string',
       title: 'reference',
-      description: 'authors'
+      'x-reference': 'authors'
     })
+  })
+
+  it('COL-5: reference emits x-reference and leaves description unset', () => {
+    const schema = reference({ collection: 'authors' })
+    expect(schema['x-reference']).toBe('authors')
+    expect(schema).not.toHaveProperty('description')
   })
 
   it('COL-5: reference carries the given type and format', () => {
     expect(reference({ type: 'number', format: 'int', collection: 'authors' })).toStrictEqual({
       type: 'number',
       title: 'reference',
-      description: 'authors',
+      'x-reference': 'authors',
       format: 'int'
     })
   })

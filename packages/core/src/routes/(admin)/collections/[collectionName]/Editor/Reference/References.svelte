@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte'
   import { resolve } from '$app/paths'
   import { ITC } from '#lib/script/utils.js'
+  import { referenceTarget } from '../fieldKind'
   import PickerButton from '#lib/components/editors/PickerButton.svelte'
   import DocumentReference from './DocumentReference.svelte'
 
@@ -24,8 +25,8 @@
     updateValue()
   }
   function getReferenceCollectionId (schema: SchemaObject) {
-    if (!schema.description) { throw new Error('For reference use helper function') }
-    const collection = schema.description
+    const collection = referenceTarget(schema)
+    if (!collection) { throw new Error('For reference use helper function') }
     return collection
   }
   function updateValue () {

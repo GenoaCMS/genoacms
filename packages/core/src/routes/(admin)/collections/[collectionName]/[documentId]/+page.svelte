@@ -11,6 +11,8 @@
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte'
+  import { isPermitted } from '#lib/script/authorization/gate.js'
+  import { failureMessage } from '../validationIssues'
 
   const { data }: { data: PageData } = $props()
   const document = $derived(data.document!)
@@ -20,6 +22,11 @@
   let isDeleted = $state(false)
   let savedSnapshot = $state(serialize(data.document!.data))
   const isDirty = $derived(serialize(documentData) !== savedSnapshot)
+  const canWrite = $derived(isPermitted(
+    { subject: '', grants: data.grants ?? [], fromDeclarationsOnly: false },
+    'db:collection:write',
+    document.reference.collection.name
+  ))
 
   function serialize (value: unknown): string {
     return JSON.stringify(value)
@@ -29,6 +36,7 @@
   }
   function saveOnShortcut (event: KeyboardEvent) {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+    if (!canWrite) return
     event.preventDefault()
     handleUpdate()
   }
@@ -51,8 +59,7 @@
         toastSuccess(result.text)
         markSaved()
       } else {
-        toastError(result.text || 'Failed to update document')
-        if (result.errors) console.error(result.errors)
+        toastError(failureMessage(result.text, 'Failed to update document', result.errors))
       }
     } catch (e) {
       toastError((e as { message?: string }).message || 'An error occurred')

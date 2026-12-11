@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import type { BooleanValue } from '#lib/components/editors/types.js'
 
   interface Props {
-    value: BooleanValue;
+    value: BooleanValue | undefined;
     onvalue: (e: BooleanValue) => void;
     id?: string
   }
@@ -13,9 +12,6 @@
     const element = event.currentTarget as HTMLInputElement
     onvalue(Boolean(element.checked))
   }
-  untrack(() => {
-    if (value === undefined) onvalue(false)
-  })
 </script>
 
 <input {id} type="checkbox" class="checkbox" checked={value} {onchange} />

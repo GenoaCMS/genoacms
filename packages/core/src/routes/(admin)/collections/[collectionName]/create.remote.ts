@@ -19,7 +19,7 @@ export const createDoc = command('unchecked', async (data: { collectionName: str
     // A denial is not a failure to create; reporting it as one would hide an authorization result
     // behind a generic message and make it indistinguishable from a broken adapter.
     if (error instanceof PermissionDeniedError) throw error
-    if (error instanceof DocumentValidationError) return { status: 'fail', text: 'Invalid document data', errors: undefined }
+    if (error instanceof DocumentValidationError) return { status: 'fail', text: 'Invalid document data', errors: error.errors }
     return { status: 'fail', text: 'Error creating document' }
   }
 })

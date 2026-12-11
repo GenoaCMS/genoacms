@@ -1,7 +1,26 @@
 import { describe, it, expect } from 'vitest'
-import { validator, type Schema } from '@exodus/schemasafe'
-import { formats } from './validators'
+import { WILDCARD } from '#lib/script/authorization/grants.js'
+import { validateDocument } from './validation'
+import { DocumentValidationError } from './errors'
 import { collections } from '../../../../genoa.config/collections'
+
+type CollectionSchema = Parameters<typeof validateDocument>[0]
+
+const validatorFor = (schema: unknown) => {
+  const validate = (document: unknown): boolean => {
+    try {
+      validateDocument(schema as CollectionSchema, document, WILDCARD)
+      validate.errors = undefined
+      return true
+    } catch (error) {
+      if (!(error instanceof DocumentValidationError)) throw error
+      validate.errors = error.errors
+      return false
+    }
+  }
+  validate.errors = undefined as unknown
+  return validate
+}
 
 const getCollection = (name: string) => {
   const collection = collections.find((c: { name: string }) => c.name === name)
@@ -51,8 +70,8 @@ type Article = {
 describe('complex nested collections schema validation', () => {
   const articles = getCollection('articles')
   const authors = getCollection('authors')
-  const validateArticle = validator(articles.schema as Schema, { formats })
-  const validateAuthor = validator(authors.schema as Schema, { formats })
+  const validateArticle = validatorFor(articles.schema)
+  const validateAuthor = validatorFor(authors.schema)
 
   const validAuthor = {
     id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',

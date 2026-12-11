@@ -104,6 +104,8 @@ export const collections: CollectionReference[] = [
 `@genoacms/contracts/schemas` adds fields that point outside the document: `storageResource` and
 `nullableStorageResource` for an object in a bucket, and `reference({ collection })` for a document
 of another collection.
+A reference records its target collection in the `x-reference` keyword, leaving `description` free for
+documenting the field; a schema written by hand sets `title: 'reference'` and `'x-reference': '<collection>'`.
 
 :::note[Composed key]
 Composed keys are not supported.

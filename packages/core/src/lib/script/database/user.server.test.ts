@@ -3,6 +3,7 @@ import type { Grant } from '#lib/script/authorization/grants.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { DocumentNotFoundError as StoredDocumentNotFoundError } from '@genoacms/contracts/database'
+import { reference } from '@genoacms/contracts/schemas'
 import { collections } from '../../../../genoa.config/collections'
 
 /**
@@ -53,6 +54,18 @@ vi.mock('./database.server', () => ({
     calls.push(`deleteDocument:${reference.collection.name}/${reference.id}`)
   }
 }))
+
+const compiled = vi.hoisted(() => ({ calls: [] as unknown[] }))
+vi.mock('@exodus/schemasafe', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@exodus/schemasafe')>()
+  return {
+    ...original,
+    validator: (...parameters: Parameters<typeof original.validator>) => {
+      compiled.calls.push(parameters[0])
+      return original.validator(...parameters)
+    }
+  }
+})
 
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
 const { WILDCARD } = await import('#lib/script/authorization/grants.js')
@@ -360,7 +373,6 @@ describe('the formats of validation', () => {
     schema: {
       type: 'object',
       properties: {
-        cover: { format: 'storageResource' },
         author: { type: 'string', format: 'reference' },
         body: { type: 'string', format: 'markdown' },
         summary: { type: 'string', format: 'text' }
@@ -374,10 +386,26 @@ describe('the formats of validation', () => {
     expect(await accepted({ author: '', body: '# any', summary: 'x'.repeat(10_000) })).toBe(true)
   })
 
-  it('DOC-8: storageResource refuses any string and does not check any other value', async () => {
-    expect(await accepted({ cover: 'media/a.png' })).toBe(false)
-    expect(await accepted({ cover: { bucket: 'media', name: 'a.png' } })).toBe(true)
-    expect(await accepted({ cover: { bucket: 'media' } })).toBe(true)
-    expect(await accepted({ cover: 5 })).toBe(true)
+  it('DOC-8: storageResource is not a registered format, its fields are validated as objects (COL-5)', async () => {
+    const { formats } = await import('./validators')
+    expect(Object.keys(formats).sort()).toEqual(['markdown', 'reference', 'text'])
+  })
+})
+
+describe('the validator cache and x-reference', () => {
+  const typo = { type: 'object', properties: { title: { type: 'string', maxLen: 5 } } }
+
+  it('DOC-8, COL-5: validateDocument accepts schemas with x-reference, caches by original schema, and still rejects unknown typo keywords', async () => {
+    const { validateDocument } = await import('./validation')
+    const schema = { type: 'object', properties: { author: reference({ collection: 'authors' }) } } as never
+    const compilationsBefore = compiled.calls.length
+
+    validateDocument(schema, { author: 'ada' }, WILDCARD)
+    validateDocument(schema, { author: 'bob' }, WILDCARD)
+
+    expect(compiled.calls.length - compilationsBefore).toBe(1)
+    expect(compiled.calls.at(-1)).not.toHaveProperty('properties.author.x-reference')
+    expect((schema as Data).properties).toHaveProperty('author.x-reference', 'authors')
+    expect(() => validateDocument(typo as never, { title: 'x' }, WILDCARD)).toThrow(/maxLen/)
   })
 })

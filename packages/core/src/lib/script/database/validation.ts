@@ -9,11 +9,37 @@ type Validate = ReturnType<typeof validator>
 
 const validators = new WeakMap<object, Validate>()
 
+const REFERENCE_ANNOTATION = 'x-reference'
+const SCHEMA_MAPS: ReadonlySet<string> = new Set(['properties', 'patternProperties', '$defs', 'definitions'])
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['enum', 'const', 'default', 'examples'])
+
+const isNode = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+const strippedMap = (map: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(map).map(([name, schema]) => [name, strippedSchema(schema)]))
+
+const strippedEntry = (keyword: string, value: unknown): unknown => {
+  if (DATA_KEYWORDS.has(keyword)) return value
+  if (SCHEMA_MAPS.has(keyword) && isNode(value) && !Array.isArray(value)) return strippedMap(value)
+  return strippedSchema(value)
+}
+
+function strippedSchema (schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(strippedSchema)
+  if (!isNode(schema)) return schema
+  const entries = Object.entries(schema).filter(([keyword]) => keyword !== REFERENCE_ANNOTATION)
+  return Object.fromEntries(entries.map(([keyword, value]) => [keyword, strippedEntry(keyword, value)]))
+}
+
+// DOC-8, COL-5, OD17
+const stripReferenceAnnotations = (schema: JsonSchema): JsonSchema => strippedSchema(schema) as JsonSchema
+
+// DOC-8, M18
 const validatorOf = (schema: JsonSchema): Validate => {
   const key = schema as object
   let validate = validators.get(key)
   if (validate === undefined) {
-    validate = validator(schema, { formats, includeErrors: true, allErrors: true })
+    validate = validator(stripReferenceAnnotations(schema), { formats, includeErrors: true, allErrors: true })
     validators.set(key, validate)
   }
   return validate

@@ -21,21 +21,41 @@ type FieldKind =
 const LABELLABLE_KINDS: ReadonlySet<FieldKind> = new Set(['uuid', 'text', 'string', 'number', 'boolean'])
 const COMPACT_KINDS: ReadonlySet<FieldKind> = new Set(['uuid', 'enum', 'string', 'number', 'boolean', 'reference', 'file'])
 
+const NULL_TYPE = 'null'
+
+// EDT-4
+function nonNullType (schema: SchemaObject): string | undefined {
+  if (!Array.isArray(schema.type)) return schema.type
+  const types = schema.type.filter((type) => type !== NULL_TYPE)
+  return types.length === 1 ? types[0] : undefined
+}
+
+// EDT-4, EDT-7
+const isIntegerSchema = (schema: SchemaObject): boolean => nonNullType(schema) === 'integer'
+
+// COL-5, EDT-6
+const referenceTarget = (schema: SchemaObject | undefined): string | undefined => {
+  const target = (schema as Record<string, unknown> | undefined)?.['x-reference']
+  return typeof target === 'string' ? target : undefined
+}
+
+// EDT-4
 function fieldKindOf (schema: SchemaObject): FieldKind {
   const items = asSchemaObject(schema.items)
+  const type = nonNullType(schema)
   if (schema.title === 'reference') return 'reference'
-  if (schema.type === 'string' && schema.format === 'uuid') return 'uuid'
-  if (schema.type === 'string' && schema.format === 'text') return 'text'
-  if (schema.type === 'string' && schema.format === 'markdown') return 'markdown'
+  if (type === 'string' && schema.format === 'uuid') return 'uuid'
+  if (type === 'string' && schema.format === 'text') return 'text'
+  if (type === 'string' && schema.format === 'markdown') return 'markdown'
   if (Array.isArray(schema.enum)) return 'enum'
-  if (schema.type === 'string') return 'string'
-  if (schema.type === 'number') return 'number'
-  if (schema.type === 'boolean') return 'boolean'
-  if (schema.type === 'array' && items?.title === 'reference') return 'references'
-  if (schema.type === 'array' && items?.title === 'storageResource') return 'files'
+  if (type === 'string') return 'string'
+  if (type === 'number' || type === 'integer') return 'number'
+  if (type === 'boolean') return 'boolean'
+  if (type === 'array' && items?.title === 'reference') return 'references'
+  if (type === 'array' && items?.title === 'storageResource') return 'files'
   if (schema.title === 'storageResource') return 'file'
-  if (schema.type === 'array') return 'list'
-  if (schema.type === 'object') return 'object'
+  if (type === 'array') return 'list'
+  if (type === 'object') return 'object'
   if (schema.const !== undefined) return 'const'
   return 'unsupported'
 }
@@ -58,8 +78,8 @@ function limitedCount (count: number, maxItems: number | undefined, noun: string
 function fieldHint (kind: FieldKind, schema: SchemaObject, value: InputValue): string {
   const items = asSchemaObject(schema.items)
   switch (kind) {
-    case 'reference': return `→ ${schema.description ?? 'document'}`
-    case 'references': return `${limitedCount(countOf(value), schema.maxItems, 'document')} · ${items?.description ?? ''}`
+    case 'reference': return `→ ${referenceTarget(schema) ?? 'document'}`
+    case 'references': return `${limitedCount(countOf(value), schema.maxItems, 'document')} · ${referenceTarget(items) ?? ''}`
     case 'files': return limitedCount(countOf(value), schema.maxItems, 'file')
     case 'file': return 'file'
     case 'list': return limitedCount(countOf(value), schema.maxItems, 'item')
@@ -74,6 +94,8 @@ function fieldHint (kind: FieldKind, schema: SchemaObject, value: InputValue): s
 
 export {
   fieldKindOf,
+  isIntegerSchema,
+  referenceTarget,
   fieldHint,
   isLabellable,
   isCompact,

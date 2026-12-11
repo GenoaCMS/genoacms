@@ -3,7 +3,7 @@
   import { invalidateAll } from '$app/navigation'
   import { alertPending, confirmationModal, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import { enhance } from '$app/forms'
-  import selection from '#lib/script/database/SelectionRune.svelte.js'
+  import { documentSelectionOfCollection } from '#lib/script/database/SelectionRune.svelte.js'
 
   /**
    * Deleting every selected document in one action.
@@ -16,6 +16,8 @@
    * single deletion makes. Selecting several is a convenience of the interface, never a way to act
    * on a collection the principal could not act on one document at a time.
    */
+
+  const selection = documentSelectionOfCollection()
 
   const isPossible = $derived(!selection.isEmpty)
 

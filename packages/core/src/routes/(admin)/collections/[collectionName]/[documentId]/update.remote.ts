@@ -18,7 +18,7 @@ export const updateDoc = command('unchecked', async (data: { collectionName: str
   } catch (error) {
     // A denial is not a failure to update; see create.remote.ts.
     if (error instanceof PermissionDeniedError) throw error
-    if (error instanceof DocumentValidationError) return { status: 'fail', text: 'Invalid document data', errors: undefined }
+    if (error instanceof DocumentValidationError) return { status: 'fail', text: 'Invalid document data', errors: error.errors }
     return { status: 'fail', text: 'Error updating document' }
   }
 })

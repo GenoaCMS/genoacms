@@ -19,6 +19,12 @@ afterEach(() => {
 const collectionOf = (properties: Record<string, JsonSchema>): CollectionReference =>
   ({ name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object', properties } })
 
+/** The parent's side of a controlled editor: what was reported becomes the value it is given next. */
+function adopt (value: Data, reported: Data): Data {
+  for (const key of Object.keys(value)) delete value[key]
+  return Object.assign(value, reported)
+}
+
 function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): { latest: () => Data } {
   let latest: Data = snapshot(value)
   mounted = mount(Editor, {
@@ -28,7 +34,7 @@ function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): 
       value,
       onvalue: (next: Data) => {
         latest = snapshot(next)
-        return next
+        return adopt(value, next)
       }
     }
   })
@@ -37,43 +43,36 @@ function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): 
 }
 
 describe('defaults on mount', () => {
-  it('EDT-5: fields without a value get their default, and other kinds get nothing', () => {
-    const editor = openEditor({
-      string: { type: 'string' },
-      text: { type: 'string', format: 'text' },
-      number: { type: 'number' },
-      boolean: { type: 'boolean' },
-      choiceWithDefault: { type: 'string', enum: ['a', 'b'], default: 'b' },
-      choice: { type: 'string', enum: ['a', 'b'] },
-      constant: { const: 'fixed' },
-      uuid: { type: 'string', format: 'uuid' },
-      list: { type: 'array', items: { type: 'string' } },
-      markdown: { type: 'string', format: 'markdown' },
-      integer: { type: 'integer' }
-    })
+  const discriminatedObject = {
+    type: 'object',
+    discriminator: { propertyName: 'type' },
+    oneOf: [{ properties: { type: { const: 'hero' }, headline: { type: 'string' } } }]
+  }
 
-    expect(editor.latest()).toStrictEqual({
-      string: '',
-      text: '',
-      number: 0,
-      boolean: false,
-      choiceWithDefault: 'b',
-      constant: 'fixed',
-      markdown: ''
+  it('EDT-5: mounting Editor on a partial document does not write defaults or optional object consts', () => {
+    const reported: Data[] = []
+    const value: Data = {}
+    mounted = mount(Editor, {
+      target: document.body,
+      props: {
+        collectionReference: collectionOf({
+          string: { type: 'string' },
+          markdown: { type: 'string', format: 'markdown' },
+          number: { type: 'number' },
+          boolean: { type: 'boolean' },
+          choice: { type: 'string', enum: ['a', 'b'], default: 'b' },
+          block: discriminatedObject,
+          constant: { const: 'fixed' },
+          list: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' } } } }
+        }),
+        value,
+        onvalue: (next: Data) => reported.push(snapshot(next))
+      }
     })
-  })
+    flushSync()
 
-  it('EDT-5: an object, and an object item of a list, holds the defaults of its own fields', () => {
-    const editor = openEditor({
-      object: { type: 'object', properties: { title: { type: 'string' }, count: { type: 'number' } } },
-      onlyLists: { type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } },
-      items: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' } } } }
-    }, { items: [{}] })
-
-    expect(editor.latest()).toStrictEqual({
-      object: { title: '', count: 0 },
-      items: [{ label: '' }]
-    })
+    expect(reported).toEqual([])
+    expect(value).toStrictEqual({})
   })
 
   it('EDT-5: a field that has a value keeps it', () => {
@@ -81,6 +80,52 @@ describe('defaults on mount', () => {
     const editor = openEditor({ string: { type: 'string' }, number: { type: 'number' }, boolean: { type: 'boolean' } }, { ...stored })
 
     expect(editor.latest()).toStrictEqual(stored)
+  })
+
+  it('EDT-5: toggling an absent boolean stores true', async () => {
+    const editor = openEditor({ done: { type: 'boolean' } })
+    await userEvent.click(page.getByLabelText('done', { exact: true }))
+    expect(editor.latest()).toStrictEqual({ done: true })
+  })
+})
+
+describe('lists', () => {
+  it('EDT-11: adding an item to a scalar or discriminated-object list seeds a valid initial item', async () => {
+    const scalars = openEditor({ tags: { type: 'array', items: { type: 'string' } } })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(scalars.latest()).toStrictEqual({ tags: [''] })
+
+    unmount(mounted as ReturnType<typeof mount>)
+    document.body.innerHTML = ''
+
+    const blocks = openEditor({
+      blocks: {
+        type: 'array',
+        items: {
+          type: 'object',
+          discriminator: { propertyName: 'type' },
+          oneOf: [
+            { properties: { type: { const: 'hero' }, headline: { type: 'string', default: 'Welcome' } } },
+            { properties: { type: { const: 'rich' }, body: { type: 'string' } } }
+          ]
+        }
+      }
+    })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(blocks.latest()).toStrictEqual({ blocks: [{ type: 'hero', headline: 'Welcome' }] })
+  })
+
+  it('EDT-11: an added number or boolean item starts at 0 or false', async () => {
+    const numbers = openEditor({ sizes: { type: 'array', items: { type: 'number' } } })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(numbers.latest()).toStrictEqual({ sizes: [0] })
+
+    unmount(mounted as ReturnType<typeof mount>)
+    document.body.innerHTML = ''
+
+    const flags = openEditor({ flags: { type: 'array', items: { type: 'boolean' } } })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(flags.latest()).toStrictEqual({ flags: [false] })
   })
 })
 
@@ -91,10 +136,10 @@ describe('numbers', () => {
     expect(editor.latest()).toStrictEqual({ price: 13.9 })
   })
 
-  it('EDT-7: an emptied number field stores 0', async () => {
-    const editor = openEditor({ price: { type: 'number' } }, { price: 5 })
-    await userEvent.clear(page.getByLabelText('price', { exact: true }))
-    expect(editor.latest()).toStrictEqual({ price: 0 })
+  it('EDT-7: clearing a number field removes the key instead of storing 0', async () => {
+    const editor = openEditor({ count: { type: 'number' } }, { count: 5 })
+    await userEvent.clear(page.getByLabelText('count', { exact: true }))
+    expect(editor.latest()).not.toHaveProperty('count')
   })
 })
 
@@ -109,6 +154,12 @@ describe('choices', () => {
     await userEvent.click(page.getByPlaceholder('Select an option...'))
     const options = page.getByRole('option').elements().map(option => option.textContent?.trim())
     expect(options).toEqual(['1', '2', '3'])
+  })
+
+  it('EDT-8: clearing a chosen enum removes the key', async () => {
+    const editor = openEditor({ status: { type: 'string', enum: ['draft', 'published'] } }, { status: 'draft' })
+    await userEvent.click(page.getByRole('button', { name: 'Clear selection' }))
+    expect(editor.latest()).not.toHaveProperty('status')
   })
 
   it('EDT-8: a choice stores the option of its original type', async () => {
@@ -150,7 +201,7 @@ describe('the control of each field', () => {
 
   it('EDT-4: each kind of schema gets its control, in the order of precedence', async () => {
     const editor = openEditor({
-      author: { type: 'string', title: 'reference', description: 'authors' },
+      author: { type: 'string', title: 'reference', 'x-reference': 'authors' },
       id: { type: 'string', format: 'uuid' },
       summary: { type: 'string', format: 'text' },
       body: { type: 'string', format: 'markdown' },
@@ -158,7 +209,7 @@ describe('the control of each field', () => {
       title: { type: 'string' },
       count: { type: 'number' },
       done: { type: 'boolean' },
-      contributors: { type: 'array', items: { type: 'string', title: 'reference', description: 'authors' } },
+      contributors: { type: 'array', items: { type: 'string', title: 'reference', 'x-reference': 'authors' } },
       images: { type: 'array', items: { type: 'object', title: 'storageResource', properties: { bucket: { type: 'string' }, name: { type: 'string' } } } },
       cover: { title: 'storageResource', oneOf: [{ type: 'object' }, { type: 'null' }] },
       tags: { type: 'array', items: { type: 'string' } },
@@ -181,8 +232,22 @@ describe('the control of each field', () => {
     await expect.element(group('tags').getByRole('button', { name: 'Add item' })).toBeVisible()
     await expect.element(group('meta').getByLabelText('inner', { exact: true })).toBeVisible()
     expect(page.getByText('kind', { exact: true }).elements()).toHaveLength(0)
-    expect(page.getByText('age', { exact: true }).elements()).toHaveLength(0)
-    expect(editor.latest()).toMatchObject({ kind: 'article', age: 41 })
+    expect(page.getByLabelText('age', { exact: true }).element().getAttribute('type')).toBe('number')
+    expect(editor.latest()).toStrictEqual({ age: 41 })
+  })
+})
+
+describe('integer, nullable and reference schemas', () => {
+  it('EDT-4: integer and nullable type lists render editable controls and reference reads x-reference', async () => {
+    openEditor({
+      age: { type: 'integer' },
+      bio: { type: ['string', 'null'] },
+      author: { type: 'string', title: 'reference', 'x-reference': 'authors', description: 'Post author' }
+    })
+
+    expect(page.getByLabelText('age', { exact: true }).element().getAttribute('step')).toBe('1')
+    expect(page.getByLabelText('bio', { exact: true }).element().tagName).toBe('INPUT')
+    await expect.element(page.getByText('→ authors')).toBeVisible()
   })
 })
 
@@ -220,6 +285,6 @@ describe('objects and variants', () => {
     const editor = openEditor({ block }, { block: { type: 'rich', body: 'text', stray: true } })
     await userEvent.click(page.getByText('hero', { exact: true }))
 
-    expect(editor.latest()).toStrictEqual({ block: { type: 'hero', headline: '' } })
+    expect(editor.latest()).toStrictEqual({ block: { type: 'hero' } })
   })
 })

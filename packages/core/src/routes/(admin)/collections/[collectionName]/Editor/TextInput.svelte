@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import type { TextValue } from '#lib/components/editors/types.js'
   import { Textarea } from '#lib/components/ui/index.js'
 
   interface Props {
-    value: TextValue
+    value: TextValue | undefined
     onvalue: (e: TextValue) => void
     id?: string
   }
@@ -13,9 +12,6 @@
   const oninput = (e: Event) => {
     onvalue((e.currentTarget as HTMLTextAreaElement).value)
   }
-  untrack(() => {
-    if (value === undefined) onvalue('')
-  })
 </script>
 
 <Textarea {id} rows={4} {value} {oninput} />

@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { SelectActionRune } from '#lib/script/database/SelectActionRune.svelte.js'
   import { getContext } from 'svelte'
-  import selection from '#lib/script/database/SelectionRune.svelte.js'
+  import { documentSelectionOfCollection } from '#lib/script/database/SelectionRune.svelte.js'
 
   const selectAction: SelectActionRune = getContext('select')
+  const selection = documentSelectionOfCollection()
   function confirmSelection () {
     selectAction.submit()
   }
