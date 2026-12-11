@@ -19,8 +19,6 @@ import type { SigningKey } from './envelope'
  * name a key; they do not fetch, verify or parse anything.
  */
 
-const resolver = new KeyResolver(async () => (await loadOrBootstrapRegistry()).registry, readKeyFile)
-
 /**
  * The public key that verifies signatures made under `keyId`, or `undefined` when the registry does
  * not list it.
@@ -34,6 +32,12 @@ async function resolveVerificationKey (keyId: string): Promise<KeyResolution> {
 
 /** REG-7: how long signing keeps its copies of the manifest and the policy. */
 const SIGNING_STATE_MAX_AGE_MS = 60_000
+
+const resolver = new KeyResolver(
+  async () => (await loadOrBootstrapRegistry()).registry,
+  readKeyFile,
+  { manifestMaxAgeMs: SIGNING_STATE_MAX_AGE_MS }
+)
 
 type PolicyCopy = GoverningPolicy | 'unreadable'
 

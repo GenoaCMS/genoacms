@@ -17,6 +17,7 @@ import {
 } from './editing.server'
 import type { HistoryDepth } from './editing.server'
 import { deleteComponentPublications } from '../publication/io.server'
+import { NoSuchComponentError } from '../editor/errors'
 import { listPagesPinning, requireNoPublishedDependents } from '../page/tree/dependents.server'
 import type { ComponentDependents } from '../page/tree/dependents.server'
 
@@ -69,7 +70,7 @@ class NotAPrebuiltComponentError extends Error {
  */
 const requirePrebuilt = async (reference: ComponentHeaderReference): Promise<ComponentHeader> => {
   const entry = await getComponentHeader(reference)
-  if (entry === null) throw new NotAPrebuiltComponentError(reference)
+  if (entry === null) throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
   if (entry.type !== 'prebuilt') throw new NotAPrebuiltComponentError(reference)
   return entry
 }

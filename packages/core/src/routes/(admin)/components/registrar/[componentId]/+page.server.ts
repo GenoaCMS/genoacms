@@ -9,6 +9,7 @@ import { deleteUserComponentByReference } from '#lib/script/components/registrat
 import { isComponentInUse } from '#lib/script/components/page/tree/dependents.server.js'
 import { getUserPublishedComponent } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { fail, type Actions, type RequestEvent, redirect, error } from '@sveltejs/kit'
 import { isString, settle, settledValue } from '#lib/script/utils.js'
 import { isConflict } from '#lib/script/components/conflict.js'
@@ -67,7 +68,7 @@ const stepThroughHistory = (
   return { success: true }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   undo: stepThroughHistory(undoUserComponentHeader),
   redo: stepThroughHistory(redoUserComponentHeader),
   delete: async ({ params, locals }) => {
@@ -86,4 +87,4 @@ export const actions = {
     }
     return redirect(307, '.')
   }
-} satisfies Actions
+} satisfies Actions)

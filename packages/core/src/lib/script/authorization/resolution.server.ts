@@ -8,7 +8,7 @@ import {
   USERS_DOCUMENT
 } from './manifests.server'
 import { parseRolesManifest, parseUsersManifest, type ManifestParseResult, type UserRecord } from './manifests'
-import { isPreconditionFailed } from '@genoacms/contracts/storage'
+import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import { peekUnverifiedHeader, verify, type DocumentType } from '#lib/script/signing/envelope.js'
 import { resolveVerificationKey } from '#lib/script/signing/keyResolution.server.js'
 import { resolveSubject, type AuthorizationSource, type Resolution } from './resolution'
@@ -104,7 +104,9 @@ async function loadManifest<T> (
   let raw
   try {
     raw = await readRawManifest(path)
-  } catch {
+  } catch (error) {
+    // MAN-2: only absence creates a manifest; any other read failure is an outage and propagates.
+    if (!isNotFound(error)) throw error
     // Absent — first start, or someone deleted it. Create it signed, so the unsigned state never
     // exists. Losing the race to create is not a failure: the winner wrote the same thing.
     await createEmptyManifest(path, type, initial)
@@ -175,10 +177,10 @@ const loadUsersManifest = async (): Promise<ManifestVerdict<UserRecord[]>> =>
  * configuration names can act while nobody else can. This is the whole reason a privileged
  * identity is no longer needed.
  */
-const declarationsOnlySource = (declared: Declarations, reason: string): LoadedSource => {
+const declarationsOnlySource = (declared: Declarations, reason: string, outage = false): LoadedSource => {
   const merged = declarationsOnly(declared)
   return {
-    source: { available: true, roles: merged.roles, users: merged.users, declarationsOnly: true },
+    source: { available: true, roles: merged.roles, users: merged.users, declarationsOnly: true, ...(outage ? { outage } : {}) },
     warnings: [`stored-authorization-unavailable: ${reason}. Only Tier-1 declarations are in effect.`]
   }
 }
@@ -212,6 +214,24 @@ async function loadAuthorizationSource (): Promise<LoadedSource> {
   return storedSource(declared, roles.value, users.value, settledValue(agents))
 }
 
+const isInvalidDeclarations = (error: unknown): boolean =>
+  error instanceof Error && error.message.startsWith('security/invalid-declarations')
+
+const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+/** TIR-3: a read outage falls back to the declarations; a fault in the declarations themselves does not. */
+async function loadSourceOrDeclarationsOnOutage (): Promise<LoadedSource> {
+  try {
+    return await loadAuthorizationSource()
+  } catch (error) {
+    if (isInvalidDeclarations(error)) throw error
+    return declarationsOnlySource(readDeclarations(), reasonOf(error), true)
+  }
+}
+
+const markedOutage = (resolution: Resolution, source: AuthorizationSource): Resolution =>
+  source.available && source.outage === true ? { ...resolution, outage: true } : resolution
+
 /**
  * Resolves a subject to the permissions it holds on this instance.
  *
@@ -220,11 +240,11 @@ async function loadAuthorizationSource (): Promise<LoadedSource> {
  * recovery path never depends on the bucket being readable.
  */
 async function resolvePrincipal (subject: string): Promise<Resolution> {
-  const { source, warnings } = await loadAuthorizationSource()
+  const { source, warnings } = await loadSourceOrDeclarationsOnOutage()
   const resolution = resolveSubject(subject, source)
   const allWarnings = [...warnings, ...resolution.warnings]
   allWarnings.forEach(reportAuthorizationAlert)
-  return { ...resolution, warnings: allWarnings }
+  return markedOutage({ ...resolution, warnings: allWarnings }, source)
 }
 
 export {

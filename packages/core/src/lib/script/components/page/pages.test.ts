@@ -7,11 +7,13 @@ import {
 } from '#lib/script/testing/components.js'
 import { captureConsole } from '#lib/script/testing/host.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
   return {
     ...memoryProviders,
+    getObject: async (reference: { bucket: string, name: string }) => await memoryProviders.getObject(reference),
     listDirectory: async (reference: { bucket: string, name: string }) => await memoryProviders.listDirectory(reference),
     getPublicURL: async (reference: { bucket: string, name: string }) => {
       if (reference.name === 'unreachable') throw new Error('no public URL')
@@ -139,13 +141,36 @@ describe('opening a page', () => {
     expect(read.data['flag-uid']).toMatchObject({ type: 'boolean', value: true })
   })
 
-  it('PGE-3: an entry that cannot be read answers 404 No page named', async () => {
+  it('PGE-3: an entry that does not exist answers 404 No page named, and one that cannot be parsed propagates', async () => {
     memory.set(entryPath('broken'), 'not flatted')
 
-    for (const name of ['nobody', 'broken']) {
-      const outcome = await outcomeOf(async () => await loadLayout(name))
-      expect(outcome.thrown, name).toMatchObject({ status: 404, body: { message: `No page named "${name}"` } })
-    }
+    const nobody = await outcomeOf(async () => await loadLayout('nobody'))
+    const broken = await outcomeOf(async () => await loadLayout('broken'))
+
+    expect(nobody.thrown).toMatchObject({ status: 404, body: { message: 'No page named "nobody"' } })
+    expect(broken.thrown).toBeInstanceOf(SyntaxError)
+  })
+
+  it('PGE-3: opening a page answers 404 only on ObjectNotFoundError or NoSuchComponentError, propagating denials and outages', async () => {
+    const orphan = header('0d0d0d0d-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Gone', [attribute.string('a', 'a')])
+    storePage(pageEntry('orphaned', 'n1', [node('n1', orphan)]))
+    const outage = new Error('network unreachable')
+    const reading = memoryProviders.getObject
+    const readPage = vi.spyOn(memoryProviders, 'getObject')
+
+    const missing = await outcomeOf(async () => await loadLayout('nobody'))
+    const noComponent = await outcomeOf(async () => await loadLayout('orphaned'))
+    const denied = await outcomeOf(async () => await loadLayout('home', principal(['components:read'])))
+    readPage.mockImplementation(async (reference) => {
+      if (reference.name === entryPath('home')) throw outage
+      return await reading(reference)
+    })
+    const down = await outcomeOf(async () => await loadLayout('home'))
+
+    expect(missing.thrown).toMatchObject({ status: 404 })
+    expect(noComponent.thrown).toMatchObject({ status: 404, body: { message: 'No page named "orphaned"' } })
+    expect(denied.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(down.thrown).toBe(outage)
   })
 
   it('PGE-13: opening a page answers without waiting for the composable components', async () => {

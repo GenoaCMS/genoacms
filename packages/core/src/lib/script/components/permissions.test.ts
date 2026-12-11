@@ -61,6 +61,15 @@ const denied = async (run: () => Promise<unknown>): Promise<boolean> => {
   }
 }
 
+const isDenialAnswer = (outcome: Parsed): boolean =>
+  outcome.status === 403 && outcome.data?.reason === 'permission-denied'
+
+/** A form action answers a denial as 403 (GRT-5); this puts it back to the error the operations below are judged by. */
+const throwingAnyRefusal = (outcome: Parsed): void => {
+  if (outcome.thrown) throw outcome.thrown
+  if (isDenialAnswer(outcome)) throw new PermissionDeniedError('test', 'components:register')
+}
+
 async function outcomeOf (run: () => Promise<unknown>): Promise<Parsed> {
   try {
     return { returned: await run() }
@@ -89,7 +98,7 @@ describe('component permissions', () => {
     ['reading a publication\'s status', ['components:read'], async auth => await publication.getUserPublishedComponent(auth, card.uid)],
     ['registering', ['components:register'], async auth => { asRequest(auth); return await (createComponent as never as (a: unknown) => Promise<unknown>)({ name: 'New', type: 'prebuilt' }) }],
     ['deleting', ['components:register'], async auth =>
-      await runAction(registrarOne.actions, 'delete', {}, { auth, params: { componentId: card.uid } }).then(outcome => { if (outcome.thrown) throw outcome.thrown })],
+      await runAction(registrarOne.actions, 'delete', {}, { auth, params: { componentId: card.uid } }).then(throwingAnyRefusal)],
     ['listing the pages that pin a component', ['components:register'], async auth => await headers.listUserPagesPinningComponent(auth, card.uid)],
     ['saving a header', ['components:modify'], async auth => {
       asRequest(auth)
@@ -98,7 +107,7 @@ describe('component permissions', () => {
     }],
     ['stepping a header\'s history', ['components:modify'], async auth => {
       const outcome = await runAction(registrarOne.actions, 'undo', { version: version(headerPath(card.uid)) }, { auth, params: { componentId: card.uid } })
-      if (outcome.thrown) throw outcome.thrown
+      throwingAnyRefusal(outcome)
     }],
     ['reading a source definition', ['components:code'], async auth => await editor.getUserComponentDefinition(auth, hero.uid)],
     ['reading its signature preview', ['components:code'], async auth => await editor.getUserComponentSignature(auth, hero.uid)],
@@ -175,6 +184,7 @@ describe('page permissions', () => {
     const outcome = await outcomeOf(run)
     const answered = outcome.returned
     return outcome.thrown instanceof PermissionDeniedError || answered?.thrown instanceof PermissionDeniedError ||
+      (answered !== undefined && isDenialAnswer(answered)) ||
       (answered?.status === 409 && String(answered.data?.reason).includes('permission-denied'))
   }
 

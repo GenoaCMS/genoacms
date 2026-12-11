@@ -1,6 +1,6 @@
 import type { ComponentHeader, ComponentHeaderReference } from './component/types'
 import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
-import type { UploadOptions } from '@genoacms/contracts/storage'
+import { isNotFound, type UploadOptions } from '@genoacms/contracts/storage'
 import {
   defaultBucketId,
   listWholeDirectory,
@@ -75,17 +75,15 @@ const historyPath = (reference: ComponentHeaderReference): string =>
  * page tree does the same thing inline; this is the same pattern named, because two reads here need
  * it, and a read that cannot tell absence from failure would be the bug it exists to fix.
  *
- * The weakness is stated rather than hidden: a network fault is indistinguishable from an absent
- * object here, so it reads as absent. The clean fix is an `ObjectNotFoundError` in
- * `@genoacms/contracts/storage` with an `isObjectNotFound` predicate, matching the
- * `PreconditionFailedError` already there — which means every adapter has to raise it, so it is a
- * change to the adapter contract rather than to this file.
+ * Absence is `ObjectNotFoundError`, and a stored object that is not valid JSON counts as absent too
+ * (CMP-4, CMP-7). Any other failure is an outage and propagates (CMP-7).
  */
 const toleratingAbsence = async <T>(operation: Promise<T>): Promise<T | undefined> => {
   try {
     return await operation
-  } catch {
-    return undefined
+  } catch (error) {
+    if (isNotFound(error) || error instanceof SyntaxError) return undefined
+    throw error
   }
 }
 

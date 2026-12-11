@@ -75,45 +75,54 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4: publishing without components:modify answers as before and records the denial', async () => {
+  it('GRT-5, ACT-4: publishing without components:modify throws the denial, which handleError records once', async () => {
     const { publishComponentRemote } = await route('components/registrar/[componentId]/publish.remote.ts')
+    const { handleError } = await importModule('../../../hooks.server.ts')
 
-    const answer = await publishComponentRemote({ componentId: card.uid, note: 'n' })
+    const answer = await publishComponentRemote({ componentId: card.uid, note: 'n' }).catch((error: unknown) => error)
+    expect(denials()).toHaveLength(0)
+    const body = await handleError({ kind: 'unknown', error: answer, event: { locals: { auth: reader } } })
 
-    expect(answer).toMatchObject({ status: 'fail' })
+    expect(answer).toBeInstanceOf(PermissionDeniedError)
+    expect(body).toEqual({ status: 403, message: 'Forbidden' })
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4: deleting selected code components without permission answers 409 and records the denial', async () => {
+  it('GRT-5, ACT-4: deleting selected code components without permission answers 403 and records the denial', async () => {
     const { actions } = await route('components/editor/+page.server.ts')
 
     const outcome = await runAction(actions, 'deleteSelected', selected(source.name, source.uid), { auth: reader, path: '/components/editor' })
 
-    expect(outcome.status).toBe(409)
+    expect(outcome.status).toBe(403)
+    expect(outcome.data).toEqual({ reason: 'permission-denied' })
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4: deleting selected components without permission answers 409 and records the denial', async () => {
+  it('GRT-5, ACT-4: deleting selected components without permission answers 403 and records the denial', async () => {
     const { actions } = await route('components/registrar/+page.server.ts')
 
     const outcome = await runAction(actions, 'deleteSelected', selected(card.name, card.uid), { auth: reader, path: '/components/registrar' })
 
-    expect(outcome.status).toBe(409)
+    expect(outcome.status).toBe(403)
+    expect(outcome.data).toEqual({ reason: 'permission-denied' })
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4: opening a page without pages:read answers 404 and records the denial', async () => {
+  it('GRT-5, ACT-4: opening a page without pages:read throws the denial, which handleError records once', async () => {
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+    const { handleError } = await importModule('../../../hooks.server.ts')
 
     const answer = await load({ params: { pageName: 'home' }, locals: { auth: reader }, depends: () => undefined }).catch((error: unknown) => error)
+    expect(denials()).toHaveLength(0)
+    await handleError({ kind: 'unknown', error: answer, event: { locals: { auth: reader } } })
 
-    expect(answer).toMatchObject({ status: 404 })
+    expect(answer).toBeInstanceOf(PermissionDeniedError)
     expect(denials()).toHaveLength(1)
   })
 })
 
 describe('denials that end a request', () => {
-  it('ACT-4: a denial a selection recorded is not recorded again when the request ends with it', async () => {
+  it('ACT-4: a denial a selection recorded is not recorded again when the action answers 403', async () => {
     const remover = principal(['db:collection:read', 'db:collection:delete'], 'u1')
     memoryDatabase.set('test', 'd1', { name: 'a' })
     memoryDatabase.set('test', 'd2', { name: 'b' })
@@ -123,12 +132,11 @@ describe('denials that end a request', () => {
       return await remove(reference)
     })
     const { actions } = await route('collections/[collectionName]/+page.server.ts')
-    const { handleError } = await importModule('../../../hooks.server.ts')
 
     const outcome = await runAction(actions, 'delete', { documents: JSON.stringify(['d1', 'd2']) }, { auth: remover, params: { collectionName: 'test' }, path: '/collections/test' })
-    await handleError({ error: outcome.thrown, event: { locals: { auth: remover } }, status: 500, message: 'Internal Error' })
 
-    expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(outcome.status).toBe(403)
+    expect(outcome.data).toEqual({ reason: 'permission-denied' })
     expect(denials()).toHaveLength(1)
   })
 })
@@ -235,14 +243,15 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([[error.stack], ['42']])
   })
 
-  it('ACT-4: a denial that ends a request is recorded and logged', async () => {
+  it('GRT-5, ACT-4: handleError returns 403 Forbidden for an uncaught PermissionDeniedError, records once, and skips console.error', async () => {
     const log = logged()
     const error = new PermissionDeniedError('u2', 'db:collection:read', 'test')
 
-    await handleError({ kind: 'unknown', error })
+    const answer = await handleError({ kind: 'unknown', error })
 
     expect(denials()).toHaveLength(1)
-    expect(log.mock.calls).toEqual([[error.stack]])
+    expect(log).not.toHaveBeenCalled()
+    expect(answer).toEqual({ status: 403, message: 'Forbidden' })
   })
 
   it('ACT-4: a remote function\'s invalid arguments are logged with their issues', async () => {

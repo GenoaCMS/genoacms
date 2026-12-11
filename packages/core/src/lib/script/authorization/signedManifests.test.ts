@@ -15,6 +15,9 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
 
 /** Paths whose storage is unavailable: reading and writing them both fail. */
 const unavailable = vi.hoisted(() => new Set<string>())
+/** Paths that cannot be read though writing them would succeed, and every path written. */
+const readOutages = vi.hoisted(() => new Set<string>())
+const uploads = vi.hoisted(() => [] as string[])
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
@@ -30,17 +33,19 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
     ...memoryProviders,
     getObject: async (reference: ObjectReference) => {
       failIfUnavailable(reference)
+      if (readOutages.has(reference.name)) throw new Error(`storage/outage: ${reference.name}`)
       return await memoryProviders.getObject(reference)
     },
     uploadObject: async (...upload: Parameters<typeof memoryProviders.uploadObject>) => {
       failIfUnavailable(upload[0])
+      uploads.push(upload[0].name)
       await memoryProviders.uploadObject(...upload)
     }
   }
 })
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
-const { loadAuthorizationSource } = await import('./resolution.server')
+const { loadAuthorizationSource, resolvePrincipal } = await import('./resolution.server')
 
 /**
  * The whole read path composed, minus storage: a manifest signed by a subordinate key, that key
@@ -160,6 +165,56 @@ describe('stored authorization that is rejected', () => {
     expect(source).toMatchObject({ available: true, declarationsOnly: true })
     if (!source.available) throw new Error('expected available source')
     expect(source.roles.map(role => role.name)).not.toContain('Editor')
+  })
+})
+
+describe('a storage outage reading the manifests', () => {
+  const ROLES_PATH = '.genoacms/security/roles.json'
+  const USERS_PATH = '.genoacms/security/users.json'
+  const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
+  const STORED_USER = 'stored-user'
+
+  beforeEach(() => {
+    memory.clear()
+    clearDeclarations()
+    unavailable.clear()
+    readOutages.clear()
+    uploads.length = 0
+    memory.set(USERS_PATH, JSON.stringify(sign('genoacms.users.v1', { users: { [STORED_USER]: { email: 'stored@example.com', roles: ['Editor'] } } }, testSigningKey)))
+    readOutages.add(ROLES_PATH)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+
+  it('MAN-2, MAN-3, TIR-3: a storage outage reading roles.json does not create an empty manifest and falls back to Tier-1 declarations in resolvePrincipal while propagating from loadAuthorizationSource', async () => {
+    const administrator = await resolvePrincipal(DECLARED_ADMINISTRATOR)
+    const stored = await resolvePrincipal(STORED_USER)
+
+    expect(uploads).toEqual([])
+    expect(memory.has(ROLES_PATH)).toBe(false)
+    expect(administrator).toMatchObject({ known: true, outage: true })
+    expect(administrator.context.grants).toContainEqual({ permission: '*', resource: '*' })
+    expect(administrator.warnings[0]).toMatch(/^stored-authorization-unavailable: storage\/outage: .*\. Only Tier-1 declarations are in effect\.$/)
+    expect(stored).toMatchObject({ known: false, outage: true })
+    expect(memory.reads(USERS_PATH)).toBe(0)
+    await expect(loadAuthorizationSource()).rejects.toThrow('storage/outage')
+  })
+
+  it('MAN-2: a manifest that is absent is created signed and resolves without outage', async () => {
+    readOutages.clear()
+    memory.clear()
+
+    const administrator = await resolvePrincipal(DECLARED_ADMINISTRATOR)
+
+    expect(administrator.outage).toBeUndefined()
+    expect(uploads).toContain(ROLES_PATH)
+    expect(memory.json(ROLES_PATH)).toMatchObject({ type: 'genoacms.roles.v1' })
+  })
+
+  it('TIR-3: a fault in the declarations is not an outage and still propagates', async () => {
+    const { declared } = await import('#lib/script/testing/host.js')
+    declared.roles.Broken = [{ permission: 'not-a-permission', resource: '*' }]
+
+    await expect(resolvePrincipal(DECLARED_ADMINISTRATOR)).rejects.toThrow(/security\/invalid-declarations/)
   })
 })
 

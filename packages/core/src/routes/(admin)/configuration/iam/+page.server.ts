@@ -10,6 +10,7 @@ import {
 } from '#lib/script/configuration/user.server.js'
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { isString, settle, settledValue } from '#lib/script/utils.js'
 import { PermissionDeniedError, hasPermission } from '#lib/script/authorization/enforce.js'
@@ -76,7 +77,7 @@ async function answer<T> (run: () => Promise<T>, success: (value: T) => object) 
   }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   createAgent: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
     const data = await request.formData()
@@ -180,4 +181,4 @@ export const actions = {
 
     return report(await removeUserAccount(ctx, subject))
   }
-} satisfies Actions
+} satisfies Actions)

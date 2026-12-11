@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { stringify as stringifyFlatted, parse as parseFlatted } from 'flatted'
+import { ObjectNotFoundError } from '@genoacms/contracts/storage'
 import type { ComponentHeader } from './component/types'
 
 /**
@@ -20,6 +21,8 @@ import type { ComponentHeader } from './component/types'
  */
 
 const objects = new Map<string, string>()
+const outage = { reading: undefined as Error | undefined }
+const absent = (path: string): ObjectNotFoundError => new ObjectNotFoundError({ bucket: 'default', name: path })
 
 vi.mock('#lib/script/storage/storage.server.js', () => ({
   defaultBucketId: 'default',
@@ -37,17 +40,18 @@ vi.mock('#lib/script/storage/storage.server.js', () => ({
     objects.set(path, stringifyFlatted(data))
   },
   getInternalObjectJSON: async (path: string) => {
+    if (outage.reading !== undefined) throw outage.reading
     const stored = objects.get(path)
-    if (stored === undefined) throw new Error(`No such object: ${path}`)
+    if (stored === undefined) throw absent(path)
     return JSON.parse(stored)
   },
   getInternalObjectFlatted: async (path: string) => {
     const stored = objects.get(path)
-    if (stored === undefined) throw new Error(`No such object: ${path}`)
+    if (stored === undefined) throw absent(path)
     return parseFlatted(stored)
   },
   deleteInternalObject: async (path: string) => {
-    if (!objects.has(path)) throw new Error(`No such object: ${path}`)
+    if (!objects.has(path)) throw absent(path)
     objects.delete(path)
   }
 }))
@@ -71,7 +75,10 @@ const entry = (uid: string): ComponentHeader => ({
   attributeOrder: []
 })
 
-beforeEach(() => { objects.clear() })
+beforeEach(() => {
+  objects.clear()
+  outage.reading = undefined
+})
 
 describe('storing the description', () => {
   it('CMP-1: writes it as plain JSON, which is what makes it publishable', async () => {
@@ -87,8 +94,14 @@ describe('storing the description', () => {
     expect(await getComponentHeader('c1')).toMatchObject({ uid: 'c1', name: 'Card' })
   })
 
-  it('CMP-7: reports a component that was never stored as absent', async () => {
+  it('CMP-7: getComponentHeader returns null on ObjectNotFoundError or invalid JSON and propagates other storage errors', async () => {
     expect(await getComponentHeader('missing')).toBeNull()
+
+    objects.set(`${PREFIX}/broken.json`, '{ not json')
+    expect(await getComponentHeader('broken')).toBeNull()
+
+    outage.reading = new Error('network unreachable')
+    await expect(getComponentHeader('c1')).rejects.toThrow('network unreachable')
   })
 })
 

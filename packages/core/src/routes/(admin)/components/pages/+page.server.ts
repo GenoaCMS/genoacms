@@ -3,7 +3,8 @@ import {
   createUserPage, listUserPages, deleteUserPages
 } from '#lib/script/components/page/user.server.js'
 import { listUserComposableComponents } from '#lib/script/components/publication/user.server.js'
-import { hasPermission } from '#lib/script/authorization/enforce.js'
+import { PermissionDeniedError, hasPermission } from '#lib/script/authorization/enforce.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { fail, redirect, type Actions } from '@sveltejs/kit'
 import { PageEditError } from '#lib/script/components/page/edits.js'
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   createPage: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
     const data = await request.formData()
@@ -62,6 +63,7 @@ export const actions = {
 
     const { done, failed } = await deleteUserPages(ctx, parsed.ids)
     if (failed.length > 0) {
+      if (failed[0].error instanceof PermissionDeniedError) throw failed[0].error // GRT-5
       return fail(409, {
         reason: `selection/partial: removed ${done.length} of ${parsed.ids.length}; ${(failed[0].error as Error).message}`
       })
@@ -69,4 +71,4 @@ export const actions = {
 
     return { success: true }
   }
-} satisfies Actions
+} satisfies Actions)

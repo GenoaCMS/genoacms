@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SignJWT, decodeJwt } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
+import { unpackSessionCookie } from './sessionCookie'
 
 /**
  * The cookie seam: what a caller observes across login, renewal and logout.
@@ -464,5 +465,38 @@ describe('a damaged security policy', () => {
     } finally {
       access.answer = healthy
     }
+  })
+})
+
+describe('a storage outage during sign-in', () => {
+  const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
+
+  it('TIR-3, POL-3: a declared administrator can sign in during a storage outage', async () => {
+    vi.resetModules()
+    vi.doUnmock('#lib/script/securityPolicy/policy.server.js')
+    vi.doUnmock('../authorization/resolution.server')
+    vi.doMock('#lib/script/host.server.js', async (importOriginal) => {
+      const { withDeclarations } = await import('#lib/script/testing/host.js')
+      const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+      return { host: withDeclarations(host) }
+    })
+    vi.doMock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+    vi.doMock('#lib/script/storage/providers.server.js', async () => {
+      const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+      return { ...memoryProviders, getObject: async () => { throw new Error('storage/outage') } }
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    admitted.value = { subject: DECLARED_ADMINISTRATOR, email: 'admin@example.com' }
+    const { host } = await import('#lib/script/host.server.js')
+    const { login } = await authModule()
+    const { cookies, jar } = cookieJar()
+
+    await login('admin@example.com', 'password', cookies, '127.0.0.1')
+
+    const session = unpackSessionCookie(jar.get(host.cookieName))
+    const { exp, iat, sub } = decodeJwt(session?.accessToken as string)
+    expect(sub).toBe(DECLARED_ADMINISTRATOR)
+    expect((exp as number) - (iat as number)).toBe(60)
+    expect(startedWith).toHaveLength(1)
   })
 })

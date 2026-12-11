@@ -6,6 +6,7 @@ import {
 } from '#lib/script/components/editor/user.server.js'
 import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { isString } from '#lib/script/utils.js'
 import { isConflict } from '#lib/script/components/conflict.js'
 
@@ -62,7 +63,7 @@ const stepThroughHistory = (
   return { success: true }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   undo: stepThroughHistory(undoUserComponentBody),
   redo: stepThroughHistory(redoUserComponentBody)
-} satisfies Actions
+} satisfies Actions)

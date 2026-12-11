@@ -4,9 +4,10 @@ import { ensureInstanceInitialized } from '#lib/script/bootstrap.server.js'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
 import { clientAddressOf, withRequestIdentity } from '#lib/script/authorization/context.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { logServerError } from '#lib/script/serverErrors.server.js'
 import type { RequestEvent } from '@sveltejs/kit'
-import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
+import type { CaughtError, Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import type { JWTPayload } from 'jose'
 
 // Once per process, before anything is served. Awaited at module scope rather than per request so
@@ -45,8 +46,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   return await resolve(event)
 }
 
-// ACT-4
+const isDenial = (caught: CaughtError): boolean =>
+  caught.kind === 'unknown' && caught.error instanceof PermissionDeniedError
+
+// ACT-4, GRT-5
 export const handleError: HandleServerError = async (caught) => {
   await recordIfDenied(caught.event.locals.auth, caught.error)
+  if (isDenial(caught)) return { status: 403, message: 'Forbidden' }
   logServerError(caught)
 }

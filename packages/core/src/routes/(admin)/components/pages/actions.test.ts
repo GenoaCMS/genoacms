@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, entryPath,
@@ -134,10 +133,10 @@ describe('the page form actions', () => {
     const before = memory.snapshot()
     const reordered = node('root', section, { [CHILDREN]: ['c2', 'c1'] })
     const reorder = await onNode('update', 'root', { componentNode: JSON.stringify(reordered), version: pageVersion('home') }, contentEditor)
-    expect(reorder.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(reorder).toMatchObject({ status: 403, data: { reason: 'permission-denied' } })
     const removed = node('root', section, { [CHILDREN]: ['c1'] })
     const remove = await onNode('update', 'root', { componentNode: JSON.stringify(removed), version: pageVersion('home') }, contentEditor)
-    expect(remove.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(remove).toMatchObject({ status: 403, data: { reason: 'permission-denied' } })
     expect(memory.snapshot()).toEqual(before)
 
     const changed = node('c1', card, { [HEADING]: 'edited' })

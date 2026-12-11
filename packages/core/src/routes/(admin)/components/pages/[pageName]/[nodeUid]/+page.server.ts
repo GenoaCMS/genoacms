@@ -8,6 +8,7 @@ import {
   stepUserPage
 } from '#lib/script/components/page/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { PageEditError } from '#lib/script/components/page/edits.js'
 import { isConflict } from '#lib/script/components/conflict.js'
@@ -63,7 +64,7 @@ const stepThroughHistory = (direction: 'undo' | 'redo') => async ({ request, par
   }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   undo: stepThroughHistory('undo'),
   redo: stepThroughHistory('redo'),
   changePreviewURL: async ({ request, params, locals }) => {
@@ -101,4 +102,4 @@ export const actions = {
       return answerFor(error)
     }
   }
-} satisfies Actions
+} satisfies Actions)

@@ -65,7 +65,8 @@ class GrantCache {
    *
    * A failed resolution is **not** cached. Storage being briefly unreachable would otherwise be
    * remembered as "this principal has no permissions" for the whole window, turning a momentary
-   * outage into a spell of confusing denials.
+   * outage into a spell of confusing denials. Neither is a fallback resolution marked `outage`
+   * (TIR-3, RES-4).
    */
   async get (subject: string): Promise<Resolution> {
     const entry = this.#entries.get(subject)
@@ -76,7 +77,7 @@ class GrantCache {
 
     const pending = this.#resolve(subject)
       .then((resolution) => {
-        this.#remember(subject, resolution)
+        if (resolution.outage !== true) this.#remember(subject, resolution)
         return resolution
       })
       .finally(() => {

@@ -27,8 +27,8 @@ export default defineConfig({
     providers: {
       'FIM-gcs': storageProvider('@genoacms/adapter-gcp/storage', { projectId: 'genoacms', credentials: env('GENOACMS_TEST_SERVICE_ACCOUNT') })
     },
-    buckets: { genoacms: { provider: 'FIM-gcs' }, 'genoacms-public': { provider: 'FIM-gcs' } },
-    defaultBucket: 'genoacms'
+    buckets: { 'genoacms-tests': { provider: 'FIM-gcs' }, 'genoacms-public': { provider: 'FIM-gcs' } },
+    defaultBucket: 'genoacms-tests'
   },
   database: {
     providers: {

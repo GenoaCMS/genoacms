@@ -4,6 +4,7 @@ import {
   revokeUserSubordinateKey
 } from '#lib/script/signing/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { isString } from '#lib/script/utils.js'
 import { error, fail, type Actions } from '@sveltejs/kit'
 import type { KeyOperationResult } from '#lib/script/signing/user.server.js'
@@ -30,7 +31,7 @@ export const load = async ({ locals }) => {
 const report = (result: KeyOperationResult<unknown>) =>
   result.ok ? { success: true } : fail(409, { reason: result.reason })
 
-export const actions = {
+export const actions = withPermissionActions({
   rotate: async ({ locals }) => {
     return report(await rotateUserSubordinateKey(requireAuthContext(locals)))
   },
@@ -42,4 +43,4 @@ export const actions = {
 
     return report(await revokeUserSubordinateKey(ctx, keyId))
   }
-} satisfies Actions
+} satisfies Actions)

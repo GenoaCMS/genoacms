@@ -3,7 +3,7 @@ import {
   getInternalObjectStringVersioned,
   uploadInternalObjectJSON
 } from '#lib/script/storage/storage.server.js'
-import { isPreconditionFailed } from '@genoacms/contracts/storage'
+import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import { loadRootKey, getRootSigningKey } from './rootKey.server'
 import { createSubordinateKey, forgetSubordinateKey } from './subordinateKey.server'
 import { sign, verify } from './envelope'
@@ -70,6 +70,8 @@ async function loadRegistry (): Promise<RegistryLoadResult> {
     version = object.version
     raw = object.text
   } catch (error) {
+    // REG-3: only absence bootstraps a registry; any other read failure propagates.
+    if (!isNotFound(error)) throw error
     return { ok: false, reason: `registry-unreadable: ${(error as Error).message}`, absent: true }
   }
 

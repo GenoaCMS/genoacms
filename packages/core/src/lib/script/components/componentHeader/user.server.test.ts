@@ -170,6 +170,19 @@ describe('components the editor owns', () => {
     expect(calls).not.toContain('delete:hero')
   })
 
+  it('CMP-9: deleting a missing prebuilt component fails with components/no-such-component', async () => {
+    stored = null
+    const { NoSuchComponentError } = await import('../editor/errors')
+    const { NotAPrebuiltComponentError } = components
+
+    const refusal = await components.deleteUserComponentHeader(registrar(), 'hero').catch((error: unknown) => error)
+
+    expect(refusal).toBeInstanceOf(NoSuchComponentError)
+    expect(refusal).not.toBeInstanceOf(NotAPrebuiltComponentError)
+    expect((refusal as Error).message).toBe('components/no-such-component: hero does not exist.')
+    expect(calls).not.toContain('delete:hero')
+  })
+
   it('describes one exactly as it describes any other component', async () => {
     // This was refused while a publication re-derived the shape from source and would have
     // overwritten whatever was saved here. Publishing builds from this now, so describing a

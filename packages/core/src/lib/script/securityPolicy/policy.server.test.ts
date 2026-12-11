@@ -171,6 +171,36 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('4')
   })
 
+  it('POL-2, POL-3: writePolicy repairs a malformed mark above the verified stored sequence so an older policy cannot replay', async () => {
+    memory.set(POLICY_PATH, policyAt(5))
+    memorySecrets.set(MARK, 'bad')
+    const { readStoredPolicy, writePolicy } = await policyServer()
+    const stored = await readStoredPolicy()
+    expect(stored).toMatchObject({ state: 'damaged', verifiedSequence: 5 })
+
+    const written = await writePolicy({ ...CONFIGURED, maxDepth: 50 }, stored)
+
+    expect(written).toEqual({ ...CONFIGURED, maxDepth: 50, sequence: 6 })
+    expect(storedPayload().sequence).toBe(6)
+    expect(memorySecrets.get(MARK)).toBe('6')
+    memory.set(POLICY_PATH, policyAt(4))
+    expect(await readStoredPolicy())
+      .toMatchObject({ state: 'damaged', reason: 'policy-rollback: sequence 4 is below the highest seen (6)' })
+  })
+
+  it('POL-2, POL-3: a damaged policy that did not verify carries no verified sequence, and a malformed mark restarts above 0', async () => {
+    memory.set(POLICY_PATH, 'not json {')
+    memorySecrets.set(MARK, 'bad')
+    const { readStoredPolicy, writePolicy } = await policyServer()
+    const stored = await readStoredPolicy()
+
+    const written = await writePolicy(CONFIGURED, stored)
+
+    expect(stored).not.toHaveProperty('verifiedSequence')
+    expect(written.sequence).toBe(1)
+    expect(memorySecrets.get(MARK)).toBe('1')
+  })
+
   it('POL-2: a policy above the mark raises it', async () => {
     memorySecrets.set(MARK, '2')
     memory.set(POLICY_PATH, policyAt(3))
@@ -212,6 +242,23 @@ describe('a damaged policy', () => {
     const { accessPolicy } = await policyServer()
 
     expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+  })
+
+  it('TIR-3, POL-3: unreachable storage gives the strictest access values with a warning, and creates nothing', async () => {
+    recorded.failRead = new Error('storage unreachable')
+    const { accessPolicy } = await policyServer()
+
+    expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('storage unreachable'))
+    expect(memory.has(POLICY_PATH)).toBe(false)
+    expect(writes()).toEqual([])
+  })
+
+  it('POL-3: a policy that cannot be read still governs nothing, and the failure propagates', async () => {
+    recorded.failRead = new Error('storage unreachable')
+    const { governingPolicy } = await policyServer()
+
+    await expect(governingPolicy()).rejects.toThrow('storage unreachable')
   })
 
   it('POL-3: a damaged policy governs nothing else', async () => {
