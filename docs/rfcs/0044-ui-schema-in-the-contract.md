@@ -6,7 +6,7 @@ status: auditing
 commits: [260cf681]
 depends: [42]
 architecture: [architecture/contracts/database.md, architecture/collections.md]
-changes: [DATA-1 added]
+changes: [DATA-1 added, COL-4 compatible]
 commit-subject: "feat(contracts): declare uiSchema in CollectionReference (RFC-0044)"
 ---
 
