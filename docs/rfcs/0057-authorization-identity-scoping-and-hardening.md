@@ -3,10 +3,10 @@ type: rfc
 number: 57
 title: Provider-scoped human principals and authorization hardening
 status: auditing
-commits: [c2f814b3]
+commits: [c2f814b3, bf11936f]
 depends: [56]
 architecture: [architecture/authorization.md, architecture/agent-access.md, architecture/activity.md, architecture/contracts/authentication.md]
-changes: [GRT-1 breaking, MAN-1 breaking, MAN-3 compatible, TIR-1 breaking, TIR-4 breaking, RES-1 breaking, RES-3 breaking, RES-4 compatible, ADM-1 compatible, ADM-2 compatible, ADM-3 breaking, ENF-3 compatible, AGT-3 breaking, AGT-5 compatible, ACT-6 breaking, AUTHN-5 compatible, AUTHN-7 compatible]
+changes: [GRT-1 breaking, MAN-1 breaking, TIR-1 breaking, TIR-4 breaking, RES-1 breaking, RES-3 breaking, RES-4 compatible, ADM-2 compatible, ADM-3 breaking, ENF-3 compatible, AGT-3 breaking, AGT-5 compatible, ACT-6 breaking, AUTHN-5 compatible, AUTHN-7 compatible]
 commit-subject: "feat(core,config,internal,cli): scope human principals by provider and harden authorization (RFC-0057)"
 ---
 
@@ -18,9 +18,9 @@ Closes all remaining open findings in `docs/architecture/authorization.md` (`ZF7
 `ZF10`, `ZF11`, `ZF12`, `ZF13`, `ZF14`, `ZF16`):
 
 1. **Provider-scoped human principals (`ZF14`, ZU18, ZD16 — hard break).**
-   - Every human principal is keyed as `<provider>:<subject>` across `genoacms.users.v2` (hard break
-     from `genoacms.users.v1`, no fallback), `authorization.assignments`, `GrantCache`,
-     `AuthContext.subject`, and `ActivityEntry.actor.subject` (`ACT-6`).
+   - Every human principal is keyed as `<provider>:<subject>` across `users.json` (keeping document
+     type `genoacms.users.v1` during pre-1.0 development — no `v2` bump), `authorization.assignments`,
+     `GrantCache`, `AuthContext.subject`, and `ActivityEntry.actor.subject` (`ACT-6`).
    - `@genoacms/config` rejects any `authentication.providers` key equal to `'agent'` or containing
      `':'`, and validates at config-load time that every human assignment in
      `authorization.assignments` names a configured authentication provider key and that every
@@ -29,13 +29,13 @@ Closes all remaining open findings in `docs/architecture/authorization.md` (`ZF7
      `verifiedPayload` rejects tokens lacking a string `provider` so pre-upgrade cookies trigger
      `renewSession` automatically; `refreshSession` returns `provider` from the session family
      (`AUTHN-6`) so renewed tokens carry `provider`.
-   - `loadManifest` checks `header.type === 'genoacms.users.v1'` **before** `verify` so `v1` is
-     refused without quarantining (`TIR-3` fallback in resolution; `manifest/needs-migration` in
-     administration).
+   - Pre-change `users.json` manifests with bare `<subject>` keys fail `MAN-1` payload validation
+     (`users-manifest-invalid-principal-key`), so resolution quarantines and replaces them (`MAN-3`,
+     falling back to Tier-1 declarations `TIR-3`) and administration refuses them as `manifest/invalid`
+     (`ADM-1`).
    - **Pre-deploy rollout requirement (ZD16, `signing.md` YD10):** Operators delete or migrate
-     `users.json` to `genoacms.users.v2` (prefixing keys with `<provider>:`) and remove any legacy
-     `config:adapters:manage` grant from `roles.json` before deploying, so `MAN-3` does not
-     quarantine `roles.json`.
+     `users.json` (prefixing keys with `<provider>:`) and remove any legacy `config:adapters:manage`
+     grant from `roles.json` before deploying, so `MAN-3` does not quarantine either manifest.
 2. **Tier-1 immutability and agent-aware role deletion (`ZF7`, ZU19, ZD17).**
    - `parseDeclarations` rejects any assignment naming a role absent from `authorization.roles`.
    - `deleteRole` passes `[...state.users, ...state.agents]` to `removeRole`, matching `updateRole`.
@@ -68,11 +68,10 @@ Closes all remaining open findings in `docs/architecture/authorization.md` (`ZF7
 | `packages/config/src/config.ts`, `packages/config/src/load/principals.ts` (**New**), `packages/config/src/load/rules.ts`, `packages/config/src/load/loader.test.ts` | Reject `authentication.providers` keys equal to `'agent'` or containing `':'`; validate `authorization.assignments` keys (`agent:<name>` or `<configuredProvider>:<subject>`) and that every assigned role exists in `authorization.roles` at config-load time (`ZF7`, `ZF14`). |
 | `packages/cli/src/roles.js`, `packages/cli/src/roles.test.js`, `packages/cli/src/declaration.js`, `packages/cli/src/declaration.test.js`, `packages/cli/src/templates/authorization.ts` | Prompt for provider and emit `<provider>:<subject>` keys in generated authorization declarations (`ZF14`). |
 | `packages/core/src/lib/script/authorization/principals.ts` | **New:** `formatHumanPrincipal(provider, subject)`, `parsePrincipalKey(key)`, `isValidHumanPrincipalKey(key)` (non-empty provider without `:`, not `agent`, non-empty subject). |
-| `packages/core/src/lib/script/authorization/manifests.ts`, `packages/core/src/lib/script/authorization/manifestSchemas.ts` | Validate account keys in `genoacms.users.v2` via `isValidHumanPrincipalKey`. |
-| `packages/core/src/lib/script/authorization/manifests.server.ts`, `packages/core/src/lib/script/signing/envelope.ts` | Change `USERS_DOCUMENT` to `'genoacms.users.v2'`, register `genoacms.users.v2` in `DOCUMENT_TYPES` (keeping `v1` registered so `v1` headers parse before rejection), and export `EARLIER_USERS_DOCUMENT = 'genoacms.users.v1'`. |
+| `packages/core/src/lib/script/authorization/manifests.ts`, `packages/core/src/lib/script/authorization/manifestSchemas.ts` | Validate account keys in `users.json` (`genoacms.users.v1`) via `isValidHumanPrincipalKey`. |
 | `packages/core/src/lib/script/authorization/declared.ts` | Validate non-`agent:` assignment keys with `isValidHumanPrincipalKey` and reject any role name absent from `authorization.roles` (`ZF7`, `ZF14`). |
-| `packages/core/src/lib/script/authorization/resolution.server.ts` | Check `header.type === EARLIER_USERS_DOCUMENT` before `verify` so `genoacms.users.v1` is refused without quarantining (falling back to Tier-1 declarations). Remove "seed-administrator-only" wording from alerts (`ZF13`). |
-| `packages/core/src/lib/script/authorization/administration.server.ts` | Check `header.type === EARLIER_USERS_DOCUMENT` and return `manifest/needs-migration: .genoacms/security/users.json is genoacms.users.v1, which this version of core does not read`. Pass `[...state.users, ...state.agents]` to `removeRole` (`ZF7`). |
+| `packages/core/src/lib/script/authorization/resolution.server.ts` | Remove "seed-administrator-only" wording from alerts (`ZF13`). |
+| `packages/core/src/lib/script/authorization/administration.server.ts` | Pass `[...state.users, ...state.agents]` to `removeRole` (`ZF7`). |
 | `packages/core/src/lib/script/authorization/administration.ts`, `packages/core/src/lib/script/authorization/roles.ts` | Remove `SUPER_ADMIN_ROLE_NAME` and `role/super-admin-immutable` (`ZF8`); validate human principal keys in `upsertUser`/`setUserRoles` (`user/invalid-principal-key`) (`ZF14`); remove obsolete comments (`ZF13`). |
 | `packages/core/src/lib/script/securityPolicy/policy.server.ts`, `packages/core/src/lib/script/securityPolicy/user.server.ts` | Add `cachedAccessPolicy()` (60 s TTL, `STRICTEST_ACCESS` on outage/damage) and `invalidateAccessPolicyCache()` called by `updateUserSecurityPolicy` (`ZF9`). |
 | `packages/core/src/lib/script/authorization/grantCache.ts`, `packages/core/src/lib/script/authorization/grants.server.ts` | Accept a synchronous `ttlMs` value passed per `get(subject, ttlSeconds)` call (read from `await cachedAccessPolicy()`) so shortening `grantCacheSeconds` takes effect within 60 s and immediately on policy save (`ZF9`). |
@@ -113,7 +112,7 @@ The stored authorization data is two objects in the primary bucket, each a signe
 | Object | Document type | Payload |
 | :-- | :-- | :-- |
 | `.genoacms/security/roles.json` | `genoacms.roles.v1` | `{ "roles": { "<role name>": [<Grant>, …] } }` |
-| `.genoacms/security/users.json` | `genoacms.users.v2` | `{ "users": { "<provider>:<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
+| `.genoacms/security/users.json` | `genoacms.users.v1` | `{ "users": { "<provider>:<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
 
 A payload is valid only if every object in it has exactly the properties shown (a grant's `fields`
 optional), every permission is a GRT-1 permission or `'*'`, a named resource's scope is `bucket` or
@@ -121,26 +120,7 @@ optional), every permission is a GRT-1 permission or `'*'`, a named resource's s
 name or subject is `__proto__`, `constructor` or `prototype`, and every user key has the form
 `<provider>:<subject>` with non-empty `<provider>` (not `agent`, containing no `:`) and non-empty
 `<subject>`. An invalid payload yields no roles and no accounts at all, never the valid part of
-them. The email is display data only (ZU3). Core does not read `genoacms.users.v1`: resolution
-refuses it without quarantining (falling back to Tier-1 declarations, TIR-3) and administration
-refuses it with `manifest/needs-migration: .genoacms/security/users.json is genoacms.users.v1, which
-this version of core does not read`.
-
-#### MAN-3 · A rejected manifest is quarantined and replaced (`docs/architecture/authorization.md`)
-
-When resolution (RES-1) reads a manifest that is not JSON, is not a signed envelope, names a signing
-key the key registry does not list or has revoked, fails its signature or its document type (other
-than `genoacms.users.v1`, which is refused without quarantining per MAN-1), or has an invalid
-payload (MAN-1):
-
-1. its text is copied unchanged to `.genoacms/security/rejected/<name>-<milliseconds since the
-   epoch>.json`, `<name>` being `roles` or `users`;
-2. it is replaced with an empty signed manifest, by a write conditional on the version that was
-   read, so that two instances replace it once;
-3. an alert naming the manifest, the reason and the quarantined copy is logged (RES-2).
-
-A storage, secret-store or key-registry outage is not a verdict: nothing is quarantined or replaced,
-and `resolvePrincipal` falls back to Tier-1 declarations alone (TIR-3).
+them. The email is display data only (ZU3).
 
 #### TIR-1 · Declared roles and assignments (`docs/architecture/authorization.md`)
 
@@ -166,7 +146,7 @@ not editable.
 A principal key (`<provider>:<subject>` for a person, `agent:<name>` for an agent) is known exactly
 when the merged authorization data (TIR-2, TIR-3) has an account, a declared assignment or a stored
 agent (`agent-access.md` AGT-2) for it. Two authentication providers issuing the same bare `subject`
-produce distinct principal keys and never share roles. `genoacms.users.v2` already rejects `agent:`
+produce distinct principal keys and never share roles. `users.json` validation already rejects `agent:`
 keys at manifest parse time (MAN-1), and in-memory resolution still ignores any account record whose
 key starts with `agent:` as defense-in-depth (`agent-access.md` AGT-4). A known principal holds the
 grants of the roles its record names (GRT-7); a name that is no role contributes nothing, and the
@@ -192,15 +172,6 @@ Concurrent resolutions of one principal run once. A resolution that throws, or a
 instance; administering an account or an agent drops that principal's resolution at once on the
 instance that administered it. A permission removed from a role is therefore honored for at most the
 window, on every instance.
-
-#### ADM-1 · Administration reads strictly and writes conditionally (`docs/architecture/authorization.md`)
-
-Administration reads both manifests and refuses, without quarantining or replacing anything, when
-one cannot be read (`manifest/unreadable: <path>`), is not JSON (`manifest/not-json: <path>`), is
-of an earlier type (`manifest/needs-migration: <path> is <type>, which this version of core does not
-read`), does not verify (`manifest/unverified: <path>: <reason>`), or is invalid (`manifest/invalid:
-<path>: <reason>`). It writes a changed manifest signed, conditional on the version it read; a write
-that loses that condition changes nothing and returns `manifest/conflict`.
 
 #### ADM-2 · Changing roles (`docs/architecture/authorization.md`)
 
@@ -319,7 +290,7 @@ returned by `refreshSession`.)
 
 ## Non-goals
 
-- Automatic migration of stored `genoacms.users.v1` documents or stripping `config:adapters:manage`
+- Automatic migration of stored `users.json` documents with bare subjects or stripping `config:adapters:manage`
   from `roles.json` inside core (operators migrate/delete before deploy per `signing.md` YD10).
 - Adding MFA / two-step authentication (`contracts/authentication.md` CF30).
 
@@ -329,7 +300,7 @@ returned by `refreshSession`.)
 | :-- | :-- | :-- | :-- |
 | `packages/core/src/lib/script/authorization/principals.test.ts` | unit | `RES-1, MAN-1: formatHumanPrincipal and isValidHumanPrincipalKey accept <provider>:<subject> and reject agent: or bare subjects` | Given `'array:u1'`, `'idp:sub:with:colon'`, `'agent:bot'`, `':u1'`, `'array:'`, and `'u1'`, when validated, then the first two pass and the last four fail. |
 | `packages/core/src/lib/script/authorization/resolution.test.ts` | unit | `RES-1: users with the same subject on two providers do not share roles` | Given accounts `idp-a:u1` (Administrator) and `idp-b:u1` (no roles), when resolving `idp-b:u1`, then it holds zero grants; resolving bare `u1` is unknown. |
-| `packages/core/src/lib/script/authorization/signedManifests.test.ts` | unit | `MAN-1, MAN-3, TIR-3, ADM-1: a genoacms.users.v1 manifest is refused without quarantining and falls back to declarations` | Given a valid signed `genoacms.users.v1` object in storage, when `resolvePrincipal` and `loadAdministrationState` run, then resolution falls back to Tier-1 declarations without quarantining and administration returns `manifest/needs-migration`. |
+| `packages/core/src/lib/script/authorization/signedManifests.test.ts` | unit | `MAN-1, MAN-3, TIR-3, ADM-1: a users.json manifest with bare subjects is rejected as invalid, quarantined on resolution, and refused in administration` | Given a signed `genoacms.users.v1` object in storage with bare key `u1`, when `loadAdministrationState` and `resolvePrincipal` run, then administration returns `manifest/invalid` with `users-manifest-invalid-principal-key: u1`, and resolution quarantines and replaces `users.json` while falling back to Tier-1 declarations. |
 | `packages/core/src/lib/script/authorization/declared.test.ts` | unit | `TIR-1: declared assignments reject undeclared roles and unscoped human subjects` | Given `assignments: { 'array:u1': ['StoredOnly'] }` or `assignments: { 'u1': ['Admin'] }`, when `parseDeclarations` runs, then both return `{ ok: false }`. |
 | `packages/config/src/load/loader.test.ts` | unit | `TIR-1: loadConfig rejects provider keys named agent or containing :, unknown providers in assignments, and undeclared roles in assignments` | Given configs violating each rule, when `loadConfig` runs, then each produces a load issue and fails before runtime. |
 | `packages/core/src/lib/script/authorization/administration.test.ts` | unit | `ADM-2: SuperAdmin can be updated and deleted, and deleting a role held by a stored agent is refused` | Given stored role `SuperAdmin` with no holders and `Bot` held by `agent:ci`, when `replaceRole`/`removeRole` run on `SuperAdmin` they succeed, and `removeRole` on `Bot` fails with `role/in-use: held by agent:ci`. |
@@ -345,9 +316,9 @@ returned by `refreshSession`.)
 1. Write expected-failure tests listed in `## Tests`.
 2. Remove `config:adapters:manage` in `packages/internal`; add provider-key and assignment validation
    in `packages/config`; update `packages/cli` declaration generator.
-3. Add `principals.ts`, bump `USERS_DOCUMENT` to `genoacms.users.v2`, check `v1` before `verify` in
-   `resolution.server.ts` & `administration.server.ts`, and update `manifests*`, `declared.ts`,
-   `administration*`, `roles.ts`, `session.server.ts`, `auth.server.ts`, and `hooks.server.ts`.
+3. Add `principals.ts`, enforce `<provider>:<subject>` keys in `manifests.ts` (keeping
+   `genoacms.users.v1`), and update `declared.ts`, `administration*`, `roles.ts`,
+   `session.server.ts`, `auth.server.ts`, and `hooks.server.ts`.
 4. Add `cachedAccessPolicy()` / `invalidateAccessPolicyCache()` in `policy.server.ts` &
    `securityPolicy/user.server.ts`; update `grantCache.ts`, `grants.server.ts`,
    `configuration/user.server.ts`, `agents/administration.server.ts`, `routes/(admin)/pages.ts`, and
@@ -381,9 +352,9 @@ node docs/tools/check-docs.mjs docs
   from `session.server.ts` (which already stores `family.provider`).
 
 **Cons & trade-offs**
-- Hard break requiring a documented pre-deploy step: delete or migrate `users.json` to
-  `genoacms.users.v2` (`<provider>:<subject>`) and strip any legacy `config:adapters:manage` grant
-  from `roles.json` before deploying.
+- Hard break requiring a documented pre-deploy step: delete or migrate `users.json` keys to
+  `<provider>:<subject>` (keeping `genoacms.users.v1`) and strip any legacy `config:adapters:manage`
+  grant from `roles.json` before deploying.
 - Touches 4 packages (`internal`, `config`, `cli`, `core`) plus docs so all config generators and
   validators enforce the same `<provider>:<subject>` contract.
 

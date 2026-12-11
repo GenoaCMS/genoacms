@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: c2f814b3
+verified: bf11936f
 ---
 
 # Authorization in core
@@ -145,7 +145,7 @@ sequenceDiagram
 | ZU15 | 2026-11-21, RFC-0047. Assigning an account's roles checks in the order creating and replacing do: `config:users:manage`, then the lock, then `config:roles:manage` (ZF17). | ENF-3, TIR-4 |
 | ZU16 | 2026-11-21, RFC-0047. Agents follow the permission rule of ENF-3, not its lock; the lock leaving agents changeable stays open (ZF16). | ENF-3 |
 | ZU17 | 2026-12-11, RFC-0056. Only `ObjectNotFoundError` counts as an absent manifest (MAN-2, ZF4); a storage, secret-store or registry outage during resolution falls back to Tier-1 declarations alone and logs an alert (TIR-3, ZF3), while `accessPolicy()` falls back to `STRICTEST_ACCESS` so declared administrators can still sign in during an outage. Uncaught `PermissionDeniedError` answers with status 403 / `Forbidden` instead of 500 (GRT-5, ZF6). | ZD15; MAN-2, MAN-3, TIR-3, RES-4, GRT-5 |
-| ZU18 | 2026-12-11, RFC-0057. Human principals are keyed by `<provider>:<subject>` everywhere (accounts manifest `genoacms.users.v2`, `authorization.assignments`, grant cache, and `AuthContext.subject`) with a hard break and no fallback to `genoacms.users.v1`, matching `signing.md` YD7 and YD10 (ZF14). | ZD16; MAN-1, TIR-1, RES-1, RES-3, ADM-3 |
+| ZU18 | 2026-12-11, RFC-0057. Human principals are keyed by `<provider>:<subject>` everywhere (`users.json` keeps document type `genoacms.users.v1` during pre-1.0 development, `authorization.assignments`, grant cache, and `AuthContext.subject`) with a hard break and no fallback to bare subjects (ZF14). | ZD16; MAN-1, TIR-1, RES-1, RES-3, ADM-3 |
 | ZU19 | 2026-12-11, RFC-0057. Declared assignments may name declared roles only, keeping Tier-1 authority immutable at runtime, and deleting a stored role checks both stored accounts and stored agents (ZF7). `SuperAdmin` has no special immutability guard (ZF8), `config:adapters:manage` is removed from the vocabulary (ZF11), `config:users:manage` can view accounts without `config:roles:manage` (ZF12), `authorization.lockRoles` locks agent administration too (ZF16), the grant cache tracks the live policy window and invalidates on role/account writes (ZF9, ZF10), and obsolete seed-administrator comments and logs are removed (ZF13). | ZD17; GRT-1, TIR-1, TIR-4, RES-4, ADM-2, ENF-3 |
 
 **ZD1. A grant row holds one permission over a set of resources (ROL-2, ROL-3).** A stored grant
@@ -236,7 +236,7 @@ than its record suggests, and only a warning says so.
 *Why:* ZF3, ZF4, ZF6. Treating every error as absence turned transient outages into silent sign-outs; leaving `accessPolicy()` throwing still broke declared-admin sign-in during outages; SvelteKit 3.1's `handleError` covers loads and remote functions, while non-enhanced form actions take their status from SvelteKit's `error(403)`/`fail(403)`.
 *Cost:* a genuine outage during sign-in admits declared principals only (on 1-minute access tokens and 0 s grant cache) and denies stored accounts until the store recovers; form actions outside `/storage` wrap denials through a shared helper.
 
-**ZD16. Human principals are `<provider>:<subject>`, and `genoacms.users.v2` is a hard break (MAN-1, MAN-3, TIR-1, RES-1, ADM-3).** A person's principal key combines the configured authentication provider key (`contracts/authentication.md` AUTHN-6) with `Identity.subject`, matching `agent:<name>`. Provider keys may not be `agent` or contain `:`, and `@genoacms/config` validates provider existence and declared roles at load time. Access tokens carry `provider` alongside `sub`, and `refreshSession` returns `provider` so tokens lacking `provider` fail verification and renew silently from the session family. Core refuses `genoacms.users.v1` without quarantining (falling back to Tier-1 declarations in resolution and returning `manifest/needs-migration` in administration); operators delete or migrate `users.json` and strip any legacy `config:adapters:manage` grant from `roles.json` before deploying (`signing.md` YD10).
+**ZD16. Human principals are `<provider>:<subject>`, keeping `genoacms.users.v1` (MAN-1, TIR-1, RES-1, ADM-3).** A person's principal key combines the configured authentication provider key (`contracts/authentication.md` AUTHN-6) with `Identity.subject`, matching `agent:<name>`. Provider keys may not be `agent` or contain `:`, and `@genoacms/config` validates provider existence and declared roles at load time. Access tokens carry `provider` alongside `sub`, and `refreshSession` returns `provider` so tokens lacking `provider` fail verification and renew silently from the session family. Because GenoaCMS is pre-1.0 with announced breaking changes, `users.json` stays on `genoacms.users.v1` rather than bumping the document type on every schema change: a pre-change `users.json` with bare `<subject>` keys fails `MAN-1` payload validation (`users-manifest-invalid-principal-key`), so resolution quarantines and replaces it (`MAN-3`, falling back to Tier-1 declarations) and administration refuses it as `manifest/invalid` (`ADM-1`); operators delete or migrate `users.json` and strip any legacy `config:adapters:manage` grant from `roles.json` before deploying (`signing.md` YD10).
 *Why:* ZF14. Subjects are unique only within a provider (`identities.md` ID4); reading both v1 and v2 would keep an unscoped path alive (`signing.md` YD7, YD10).
 *Cost:* existing `users.json` manifests and `authorization.assignments` entries must be updated to `<provider>:<subject>` before deploying; `ActivityEntry.actor.subject` for human principals becomes `<provider>:<subject>` (`activity.md` ACT-6).
 
@@ -523,7 +523,7 @@ The stored authorization data is two objects in the primary bucket, each a signe
 | Object | Document type | Payload |
 | :-- | :-- | :-- |
 | `.genoacms/security/roles.json` | `genoacms.roles.v1` | `{ "roles": { "<role name>": [<Grant>, …] } }` |
-| `.genoacms/security/users.json` | `genoacms.users.v2` | `{ "users": { "<provider>:<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
+| `.genoacms/security/users.json` | `genoacms.users.v1` | `{ "users": { "<provider>:<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
 
 A payload is valid only if every object in it has exactly the properties shown (a grant's `fields`
 optional), every permission is a GRT-1 permission or `'*'`, a named resource's scope is `bucket` or
@@ -531,10 +531,7 @@ optional), every permission is a GRT-1 permission or `'*'`, a named resource's s
 name or subject is `__proto__`, `constructor` or `prototype`, and every user key has the form
 `<provider>:<subject>` with non-empty `<provider>` (not `agent`, containing no `:`) and non-empty
 `<subject>`. An invalid payload yields no roles and no accounts at all, never the valid part of
-them. The email is display data only (ZU3). Core does not read `genoacms.users.v1`: resolution
-refuses it without quarantining (falling back to Tier-1 declarations, TIR-3) and administration
-refuses it with `manifest/needs-migration: .genoacms/security/users.json is genoacms.users.v1, which
-this version of core does not read`.
+them. The email is display data only (ZU3).
 
 - Test: `packages/core/src/lib/script/authorization/principals.test.ts`, `packages/core/src/lib/script/authorization/signedManifests.test.ts`
 - Level: unit
@@ -553,9 +550,8 @@ the failure propagates. No reader ever acts on a manifest without a signature.
 #### MAN-3 · A rejected manifest is quarantined and replaced
 
 When resolution (RES-1) reads a manifest that is not JSON, is not a signed envelope, names a signing
-key the key registry does not list or has revoked, fails its signature or its document type (other
-than `genoacms.users.v1`, which is refused without quarantining per MAN-1), or has an invalid
-payload (MAN-1):
+key the key registry does not list or has revoked, fails its signature or its document type, or has
+an invalid payload (MAN-1):
 
 1. its text is copied unchanged to `.genoacms/security/rejected/<name>-<milliseconds since the
    epoch>.json`, `<name>` being `roles` or `users`;
@@ -637,7 +633,7 @@ not editable.
 A principal key (`<provider>:<subject>` for a person, `agent:<name>` for an agent) is known exactly
 when the merged authorization data (TIR-2, TIR-3) has an account, a declared assignment or a stored
 agent (`agent-access.md` AGT-2) for it. Two authentication providers issuing the same bare `subject`
-produce distinct principal keys and never share roles. `genoacms.users.v2` already rejects `agent:`
+produce distinct principal keys and never share roles. `users.json` validation already rejects `agent:`
 keys at manifest parse time (MAN-1), and in-memory resolution still ignores any account record whose
 key starts with `agent:` as defense-in-depth (`agent-access.md` AGT-4). A known principal holds the
 grants of the roles its record names (GRT-7); a name that is no role contributes nothing, and the
@@ -690,11 +686,10 @@ window, on every instance.
 #### ADM-1 · Administration reads strictly and writes conditionally
 
 Administration reads both manifests and refuses, without quarantining or replacing anything, when
-one cannot be read (`manifest/unreadable: <path>`), is not JSON (`manifest/not-json: <path>`), is
-of an earlier type (`manifest/needs-migration: <path> is <type>, which this version of core does not
-read`), does not verify (`manifest/unverified: <path>: <reason>`), or is invalid (`manifest/invalid:
-<path>: <reason>`). It writes a changed manifest signed, conditional on the version it read; a write
-that loses that condition changes nothing and returns `manifest/conflict`.
+one cannot be read (`manifest/unreadable: <path>`), is not JSON (`manifest/not-json: <path>`), does
+not verify (`manifest/unverified: <path>: <reason>`) or is invalid (`manifest/invalid: <path>:
+<reason>`). It writes a changed manifest signed, conditional on the version it read; a write that
+loses that condition changes nothing and returns `manifest/conflict`.
 
 - Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization administration yet)
