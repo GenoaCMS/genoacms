@@ -2,7 +2,8 @@
 type: rfc
 number: 59
 title: Component and page schema integrity, draft dependency checks, and decimal number inputs
-status: draft
+status: auditing
+commits: [dcf00bcd]
 depends: [56]
 architecture: [architecture/components.md]
 changes: [CMP-3 breaking, CMP-4 breaking, CMP-9 breaking, CMP-10 compatible, CMP-11 compatible, PGE-8 breaking, TRE-1 breaking, TRE-3 breaking]

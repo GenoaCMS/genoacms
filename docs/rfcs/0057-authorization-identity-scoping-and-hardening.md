@@ -2,7 +2,8 @@
 type: rfc
 number: 57
 title: Provider-scoped human principals and authorization hardening
-status: draft
+status: auditing
+commits: [c2f814b3]
 depends: [56]
 architecture: [architecture/authorization.md, architecture/agent-access.md, architecture/activity.md, architecture/contracts/authentication.md]
 changes: [GRT-1 breaking, MAN-1 breaking, MAN-3 compatible, TIR-1 breaking, TIR-4 breaking, RES-1 breaking, RES-3 breaking, RES-4 compatible, ADM-1 compatible, ADM-2 compatible, ADM-3 breaking, ENF-3 compatible, AGT-3 breaking, AGT-5 compatible, ACT-6 breaking, AUTHN-5 compatible, AUTHN-7 compatible]

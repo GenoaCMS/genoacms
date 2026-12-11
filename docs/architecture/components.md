@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 08a98222
+verified: dcf00bcd
 ---
 
 # Components and pages
@@ -365,14 +365,14 @@ otherwise.
 | :-- | :-- | :-- |
 | NF1 | **`components:modify` can create a component.** Updating a header (CMP-8) does not check that the component exists: a header with a new `uid` is stored as a new component, without `components:register`, and of either kind, so a `dynamic` one without a source definition (SRC-2 then fails on it). | fixed, RFC-0039 |
 | NF2 | **A header update can change the stored kind.** CMP-8 stores the submitted `type`, so a prebuilt component becomes dynamic without a definition, or a dynamic one prebuilt while its definition stays in the bucket; undo replays such a step too. ND1 says the kind is fixed at creation. | fixed, RFC-0039 |
-| NF3 | **A header is not checked for consistency (CMP-4).** Nothing requires an attribute's key to equal its `uid`, `attributeOrder` to list exactly the keys of `attributes`, or its entries to be distinct. The published order is what a consumer calls the component's parameters by (PUB-4). | open; RFC-0059 (draft) |
+| NF3 | *History.* **A header is not checked for consistency (CMP-4).** Nothing requires an attribute's key to equal its `uid`, `attributeOrder` to list exactly the keys of `attributes`, or its entries to be distinct. The published order is what a consumer calls the component's parameters by (PUB-4). | fixed, RFC-0059 (`dcf00bcd`) |
 | NF4 | **A page name is not validated (PGE-2).** It is joined into a storage path, so a name containing `/` or `..` addresses another object of the default bucket: `../../components/headers/<uid>.json` writes a page entry over a component header. Creating a page with an existing name overwrites that page. | fixed, RFC-0039 |
 | NF5 | **Adding a child node trusts the client's component header (PGE-5).** The child is built from the `schema` form field as submitted: its `entryReference` and attributes are the client's, not those of a stored, published component, and the slot's `items.enum` is not checked. A node that does not exist fails with a `TypeError`, answered as 500, because the failure it builds is not returned. | fixed, RFC-0039 |
 | NF6 | **The update action can change a page's structure with `pages:content_edit` (PGE-4).** It replaces the node with the one the client sends, unvalidated, so the value of a `components` slot can be rewritten: children removed, reordered, or pointed at other nodes of the page. The client's `name` and `schema` fields are stored in the entry with it. | fixed, RFC-0039 |
 | NF7 | **A child removed from a slot stays in the page (PGE-4).** Its node is left in `contents.nodes` with nothing referring to it. | fixed, RFC-0039 |
 | NF8 | **Creating a page accepts any component (PGE-2).** The root component is the form's `componentUID`, published or not; only the editor's offer is limited (PUB-7). | fixed, RFC-0039 |
-| NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built (only `changePreviewURL` still succeeds on it via direct POST, agent tool or concurrent deletion, PGE-6). A page linking to a deleted page fails to build (TRE-3). | open; RFC-0059 (draft) |
-| NF10 | **A `richText` attribute always publishes `''` (TRE-3).** The type is offered and stored, and its value is dropped at build. | open; RFC-0059 (draft) |
+| NF9 | *History.* **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built (only `changePreviewURL` still succeeds on it via direct POST, agent tool or concurrent deletion, PGE-6). A page linking to a deleted page fails to build (TRE-3). | fixed, RFC-0059 (`dcf00bcd`) |
+| NF10 | *History.* **A `richText` attribute always publishes `''` (TRE-3).** The type is offered and stored, and its value is dropped at build. | fixed, RFC-0059 (`dcf00bcd`) |
 | NF11 | **Concurrent saves overwrite each other.** Every save of a header, a body or a page reads, changes and writes without a precondition, so of two editors saving the same object the later wins silently and the earlier's step is lost from the history. | fixed, RFC-0039 |
 | NF12 | *History.* **A failed read is read as absence.** Reading a header (CMP-7) or a pointer (PUB-5) treats any storage failure as a missing object, so an outage makes a component look absent or unpublished; opening a page (PGE-3) answers any failure as 404. | fixed, RFC-0056 (`08a98222`) |
 | NF13 | *History.* **No server-side record says who edited what.** The dashboard's activity is the browser's own list of recently opened items. Only a publication names its publisher (PUB-4); a page tree records neither who built it nor when (TRE-1). | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
@@ -380,17 +380,17 @@ otherwise.
 | NF15 | *History.* **A deletion of a prebuilt component that does not exist says it is dynamic (CMP-9).** The refusal is `components/not-prebuilt: <uid> is a dynamic component. …` for a reference that names nothing. | fixed, RFC-0056 (`08a98222`) |
 | NF16 | **A dynamic component is always created in `typescript` (SRC-1).** No operation sets or changes `language`. | open |
 | NF17 | **`setStorageResourceValue` stores one object where a list belongs (PGE-6).** It sets a `storageResource` value, a list (CMP-3), to the first item of the selection, so building the page then fails on it. No screen calls the action: the file control saves through `update` (PGE-4). | fixed, RFC-0039 |
-| NF18 | **Deleting through the registrar reads the component before the permission is checked (CMP-11).** The kind decides which service deletes, so the header is read for a principal who may then be refused. | open; RFC-0059 (draft) |
+| NF18 | *History.* **Deleting through the registrar reads the component before the permission is checked (CMP-11).** The kind decides which service deletes, so the header is read for a principal who may then be refused. | fixed, RFC-0059 (`dcf00bcd`) |
 | NF19 | **A published tree that cannot be read counts as no tree (CMP-10).** A tree file that is not JSON, or whose read fails for any reason other than absence, was left out of the unreadable pages, so the deletion dialog did not show it. | fixed |
 | NF20 | **Since SvelteKit 3.1 (RFC-0043), the remote forms of saving a body, publishing and deleting a dynamic component fail (SRC-4, PUB-1, CMP-9).** Their inputs were plain named fields; SvelteKit 3.1 requires every field of a remote form to come from `form.fields.<name>.as(...)`, so each keystroke threw `form_field_unbound` and no submission reached the server. The Playwright suite in `packages/core/tests/`, which covered publishing, runs in no CI job, though RFC-0043 says it runs on `main`. Found 2026-11-01 in use, reproduced in Chromium. | fixed, with a regression test at level `e2e` |
 | NF21 | **A save may hand back a version it did not write (HIS-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | NF22 | *History.* **A built page is attributed to no one (TRE-1).** The tree decides which publication of each component a visitor runs and with which values, and building it requires `pages:content_edit` and `pages:publish` (PGE-10), yet the signed tree carries neither who built it nor when, and building again replaces the previous tree. A publication names its publisher (PUB-4), so the code a visitor runs is attributable, while the choice to run it on a page and the values it runs with are not, and no earlier tree remains to show what was served before. NF13 records the wider absence of an edit record. Found 2026-11-13 by reading TRE-1 against PUB-4. | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
 | NF23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUB-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUB-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 | NF24 | **A node a dynamic component keeps reaches the page once it is placed.** The SDK's DOM facade builds a component's nodes in a document with no window, so while the component renders they lead nowhere. Placing the finished tree adopts the nodes into the page's document. A component that keeps a reference past its render, in an event listener or a callback, then reaches every element of the page through `parentElement` and restyles it, and reaches `window` through `ownerDocument.defaultView`: the route that refusing the name `document` closed, open again through a property nothing refuses. No statement specifies the facade or the placement, so none is contradicted. Found 2026-11-17 by adopting a node built in `createHTMLDocument('')` into a jsdom page and reading both properties. | open |
-| NF25 | **A slot's `minItems` is declared but never enforced (CMP-3).** CMP-3 lets a `components` attribute carry `minItems`, and the registrar offers it, but no page edit and no build checks it. Adding or moving a child checks only `items.enum` and `maxItems` (TOL-10, TOL-12), a node is created with its slots empty, and a slot edit (PGE-4) or removing a node (TOL-13) may leave a slot with fewer children than its minimum. Building the page (TRE-1) does not check it either, so a page is published with a slot below the minimum its component's author declared. No statement says the minimum is enforced, so none is contradicted. Found 2026-11-20 by reading `page/edits.ts`, where `acceptanceRefusal` compares only `maxItems` and `removeNode` checks no count. | open; RFC-0059 (draft) |
+| NF25 | *History.* **A slot's `minItems` is declared but never enforced (CMP-3).** CMP-3 lets a `components` attribute carry `minItems`, and the registrar offers it, but no page edit and no build checks it. Adding or moving a child checks only `items.enum` and `maxItems` (TOL-10, TOL-12), a node is created with its slots empty, and a slot edit (PGE-4) or removing a node (TOL-13) may leave a slot with fewer children than its minimum. Building the page (TRE-1) does not check it either, so a page is published with a slot below the minimum its component's author declared. No statement says the minimum is enforced, so none is contradicted. Found 2026-11-20 by reading `page/edits.ts`, where `acceptanceRefusal` compares only `maxItems` and `removeNode` checks no count. | fixed, RFC-0059 (`dcf00bcd`) |
 | NF26 | **An older page tree verifies once it is put back (TRE-1).** Building writes the tree to `.genoacms/pages/readables/<name>`, replacing the tree there, and the tree carries no sequence number, time or other mark of which build it came from. Whoever can write the bucket can put back an earlier tree, and it verifies for as long as the key that signed it is not revoked; the publications it pins are still in the bucket, because a publication is never deleted while its component exists (CMP-9). The SDK refuses a registry below the highest sequence it has seen, but has nothing to compare a tree with, so it renders the earlier page with the earlier revisions. Only revoking the key refuses the tree, and that refuses everything else the key signed. No statement says an older tree is refused, so none is contradicted. Found 2026-11-20 by reading TRE-1 against `pageTree` in `packages/sdk/src/verify/client.ts`. | open |
 | NF27 | *History.* **A publication signed by a revoked key cannot be signed again without changing the component (PUB-2).** Revoking a key makes every publication it signed stop verifying (KEY-4), and nothing re-signs them. Publishing again is how a component gets a fresh signature, but PUB-2 refuses it while the description's digest, the body and the emitted signature equal those of the pointer, and none of them records the key. Building a page does not help either: it pins the pointer's `publicationId` (TRE-2), which is the publication that no longer verifies. So every page pinning the component stops rendering it until someone edits the component and publishes the edit. Found 2026-11-20 by reading `hasChanged` in `packages/core/src/lib/script/components/publication/index.ts` against `revokeSubordinateKey` in `signing/registry.server.ts`. | fixed, RFC-0056 (`08a98222`) |
-| NF28 | **A `link` or `storageResource` attribute cannot be given a default (CMP-3).** CMP-3 lets either carry `default`, a list in the value form of a page, but the meta-schema types each `default` item with the meta-schema of the item schema (`linkMetaSchema`, `storageResourceMetaSchema`), so a list of links or of `{ bucket, name }` objects is refused, and only a list of schemas passes. The two expected failures of `layout.test.ts` reproduce it. Found 2026-11-26 when CI's results check refused those two tests for citing no finding. | open; RFC-0059 (draft) |
+| NF28 | *History.* **A `link` or `storageResource` attribute cannot be given a default (CMP-3).** CMP-3 lets either carry `default`, a list in the value form of a page, but the meta-schema types each `default` item with the meta-schema of the item schema (`linkMetaSchema`, `storageResourceMetaSchema`), so a list of links or of `{ bucket, name }` objects is refused, and only a list of schemas passes. The two expected failures of `layout.test.ts` reproduce it. Found 2026-11-26 when CI's results check refused those two tests for citing no finding. | fixed, RFC-0059 (`dcf00bcd`) |
 | NF29 | **The slot picker and the create-page dialog could stop showing `Loading components...` and `Could not load components: <message>`, and no test would notice (PUB-7).** Only `ComposableComponentsState.svelte` was mounted on its own; nothing verified that `Components.svelte` and `CreatePage.svelte` delegate to it. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF30 | **A slot could offer components its `items.enum` excludes, or hide the ones it lists, and no test would notice (PUB-7).** `getPossibleSubcomponents` in `Components.svelte` was untested at every level. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF31 | **The page editor could swallow a failed composable-components listing into an empty list, showing `<NothingToCompose />` instead of the error, and no test would notice (PUB-7).** No test checked that a failed publications listing reaches the page as a rejected `composableComponents` promise. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
@@ -516,23 +516,27 @@ it, is `schema.title`.
 | `type` | `schema.type` | Value on a page (PGE-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
 | `boolean` | `boolean` | `boolean` | `default` |
-| `number` | `number` | `number` | `minimum`, `maximum`, `multipleOf`, `decimalPlaces`, `default` |
-| `string`, `text`, `markdown`, `richText` | `string` | `string` | `minLength`, `maxLength`, `pattern`, `format`, `default` |
-| `link` | `array` of link objects | `Array<{ isExternal: true, url } \| { isExternal: false, pageName }>` | `minItems`, `maxItems`, `default` |
-| `storageResource` | `array` of `{ bucket, name }` | `Array<{ bucket, name }>` | `minItems`, `maxItems`, `default` |
+| `number` | `number` | `number` | `minimum`, `maximum`, `multipleOf` (`> 0`), `decimalPlaces`, `default` |
+| `string`, `text`, `markdown` | `string` | `string` | `minLength`, `maxLength`, `pattern`, `format`, `default` |
+| `link` | `array` of link objects | `Array<{ isExternal: true, url } \| { isExternal: false, pageName }>` | `minItems`, `maxItems`, `default` (array of link values) |
+| `storageResource` | `array` of `{ bucket, name }` | `Array<{ bucket, name }>` | `minItems`, `maxItems`, `default` (array of `{ bucket, name }` values) |
 | `components` | `array` of `{ type: 'string', enum? }` | `Array<node uid>`, a slot | `items.enum` (accepted component names; absent or empty accepts any), `minItems`, `maxItems`, `default` |
 
 Every schema has `title`, `description` and `required`. An unset constraint is an absent key: never
-`null`, `undefined`, `''` or `[]`.
+`null`, `undefined`, `''` or `[]`. Number attribute schema inputs (`default`, `minimum`, `maximum`,
+`multipleOf`) and page value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
+`minimum`/`maximum` of `0` are preserved.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/e2e/components.test.ts` (unverified: the form of a link and storageResource `default`)
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### CMP-4 · A valid header
 
-A stored header is valid when it matches CMP-2 with no other top-level field and every attribute
-matches the meta-schema of its `type`, with no field the meta-schema does not declare. A stored
-header that is not valid reads as absent. Nothing else is checked (NF3).
+A stored header is valid when it matches CMP-2 with no other top-level field, every attribute
+matches the meta-schema of its `type` with no field the meta-schema does not declare, every
+`[key, attribute]` in `attributes` satisfies `attribute.uid === key`, and `attributeOrder` lists
+every key of `attributes` exactly once with no duplicates or unknown uids. A stored header that is
+not valid reads as absent.
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
 - Level: unit
@@ -596,9 +600,10 @@ source directory `.genoacms/components/dynamic/<uid>/`, its publications directo
 A prebuilt one loses its header, its header history, its publications directory and its pointer; a
 reference with no stored header is refused with `components/no-such-component: <uid> does not exist.`,
 and a reference whose stored header is dynamic is refused with an error whose message starts with
-`components/not-prebuilt:`. Before anything is removed, deletion is refused while a published page
-pins the component (CMP-10), with an error whose message starts with `components/in-use:` and names
-the pages. Removing an object that is already absent is not a failure.
+`components/not-prebuilt:`. Before anything is removed, deletion is refused while any published page
+tree or current draft page entry references the component's `uid` (CMP-10), with an error whose
+message starts with `components/in-use:` and names the pages. Removing an object that is already
+absent is not a failure.
 
 | Surface | Input | Refusal | Success |
 | :-- | :-- | :-- | :-- |
@@ -616,12 +621,14 @@ the component's name.
 
 #### CMP-10 · The pages that pin a component
 
-The pages pinning a component are those whose published tree (TRE-1), listed from
-`.genoacms/pages/readables/` and read verified, has a node, at any depth of any slot, whose `uid`
-is the component's. Each is reported with the number of such nodes. A tree that cannot be read or
-does not verify is reported as unreadable and does not refuse a deletion. The remote query
-`pagesPinningComponent(uid)` answers `{ status: 'success', pages: [{ name, nodes }], unreadable }`,
-or `{ status: 'fail', text, pages: [], unreadable: [] }`.
+The pages depending on a component are those whose published tree (`.genoacms/pages/readables/`,
+read verified) or current draft page entry (`.genoacms/pages/entries/`, read raw, inspecting
+`entry.contents.nodes` and ignoring `history`/`future`) has a node whose component `uid` matches.
+Each is reported with its node count (deduplicated per page name using the larger of the published
+and draft node counts). A tree or draft entry that cannot be read or verified is reported as
+unreadable and does not refuse a deletion (ND12, ND18). The remote query `pagesPinningComponent(uid)`
+answers `{ status: 'success', pages: [{ name, nodes }], unreadable }`, or `{ status: 'fail', text,
+pages: [], unreadable: [] }`.
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -638,8 +645,9 @@ Each operation requires, before anything is read or written:
 | reading a source definition, its signature preview or its history depth, saving a body, stepping its history | `components:code` |
 | publishing (PUB-1) | `components:modify`, and `components:code` when the stored kind is `dynamic` |
 
-No permission implies another. The permission is checked before the stored kind is read, except
-when deleting through the registrar (NF18).
+No permission implies another. Every operation checks its permission before reading any header or
+storage object (except `components:code` on publishing, which is checked after `components:modify`
+and reading the stored kind).
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/editor/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`
 - Level: unit
@@ -991,13 +999,18 @@ also when there was nothing to step.
 
 #### PGE-8 · Deleting pages
 
+Before deleting a page entry, deletion scans `.genoacms/pages/entries/` (current `entry.contents.nodes`,
+skipping unreadable entries) and is refused with `pages/in-use: linked by <pages>` while any other
+page entry outside the current deletion batch contains an internal link (`isExternal: false`,
+`pageName === <name>`) pointing to it. A page linking to itself does not block its own deletion.
 Deleting a page removes its entry, and then its published tree. A failure to remove the entry
 propagates. A failure to remove the tree is logged as a warning
 `[genoacms:pages] deleted the entry for <name> but not its readable tree: <message>. …`, and the
-deletion succeeds. The form action `deleteSelected` of `/components/pages` deletes by name, with
-the input, refusals and answers of CMP-9's `deleteSelected`.
+deletion succeeds. The form action `deleteSelected` of `/components/pages` deletes by name, passing
+the whole selected batch as the sibling set, with the input, refusals and answers of CMP-9's
+`deleteSelected`.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-9 · Pages and the components they use
@@ -1065,13 +1078,16 @@ composable components (PUB-7) included, and answers without waiting for the comp
 
 #### TRE-1 · Building a page
 
-Building turns the stored entry into a tree (TRE-2) from its root node, signs it as an envelope of
-the type `genoacms.pageTree.v1` with the current subordinate key, as COL-7 describes the envelope,
-and writes it to `.genoacms/pages/readables/<name>`, replacing any tree there. The tree records
-neither who built it nor when. Reading a tree back verifies it; one that does not verify fails with
-an error whose message starts with `pages/tree-unverifiable:`, and an absent one is none.
+Building validates every node's `components` slots against their header's `minItems` first: if any
+slot holds fewer children than `minItems`, building fails with `pages/slot-under-minimum: <node uid>:
+<slot uid> needs at least <minItems> items` and writes nothing. Otherwise building turns the stored
+entry into a tree (TRE-2) from its root node, signs it as an envelope of the type
+`genoacms.pageTree.v1` with the current subordinate key, as COL-7 describes the envelope, and writes
+it to `.genoacms/pages/readables/<name>`, replacing any tree there. The tree records neither who
+built it nor when. Reading a tree back verifies it; one that does not verify fails with an error
+whose message starts with `pages/tree-unverifiable:`, and an absent one is none.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### TRE-2 · A node of the tree
@@ -1100,12 +1116,11 @@ the page is built. A node of a component never published carries neither.
 | :-- | :-- |
 | `boolean`, `number`, `string`, `text` | the value as stored |
 | `markdown` | the HTML of `marked`, sanitized by DOMPurify |
-| `richText` | `''` |
 | `link` | one URL per link, in order: an external link's `url`, or `''`; an internal link's target page entry's `previewURL`, or `''` without a `pageName` |
 | `storageResource` | one URL per object, in order: its public URL from the storage adapter, or `''` when that fails |
 | `components` | the nodes of the slot, in order (TRE-2) |
 
 An internal link to a page with no entry fails the build.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
+- Test: `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
 - Level: unit

@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: 08a98222
+verified: c2f814b3
 ---
 
 # Authorization in core
@@ -254,16 +254,16 @@ than its record suggests, and only a warning says so.
 | ZF4 | *History.* **A momentary read error signs every stored account out of its permissions, silently, for the whole cache window.** Breaks ZD8 (an outage is not a verdict) and RES-2 (degraded operation is reported). Cause: any failure to read `roles.json` or `users.json` is taken for absence. The create that follows requires absence, fails its precondition because the object exists, and that failure is taken as a lost race, so the manifest resolves as empty, with no alert, and the result is cached (RES-4). Found 2026-11-20. MAN-2, RES-4. | fixed, RFC-0056 (`08a98222`) |
 | ZF5 | *History.* **An account manager can give anyone any role, a wildcard role and themselves included, so `config:users:manage` alone is full authority.** Breaks ZU10, which requires both `config:users:manage` and `config:roles:manage` to change an account's roles. Cause: changing roles requires both, but creating or replacing an account also writes its roles, and requires only `config:users:manage` (ENF-3, ADM-3). The double check guards one door and leaves the other open. Agents have the same gap: `config:users:manage` alone creates an agent with roles or changes its roles (`agent-access.md` AGT-3), within the ceiling (AGT-5), and receives a new agent's token. The permission matrix allows `AccountAdministrator` to call `upsertUserAccount` without checking the roles it writes. Decided by ZU13. Found 2026-11-20. ENF-3, ADM-3. | fixed, RFC-0047 (`095cc7e6`) |
 | ZF6 | *History.* **A user refused permission sees a server error, everywhere outside storage.** Breaks ZD11 and the thesis (§4.2.6): a denial and a fault must be reported differently. Cause: only the storage routes turn `PermissionDeniedError` into 403; in collections, pages, components, configuration, keys and the security policy it propagates and SvelteKit answers 500. Found 2026-11-20. GRT-5. | fixed, RFC-0056 (`08a98222`) |
-| ZF7 | **A role can be deleted while an agent or a declared assignment still holds it, and a declared principal's authority can be changed at runtime.** Breaks ZU9 (no account names a missing role) and ZU6 (declarations are immutable at runtime). Cause: deleting a role looks for holders among stored accounts only, not stored agents (AGT-2) or declared assignments (TIR-1); and a declared assignment may name a stored role, which administration can edit. Found 2026-11-20. ADM-2, TIR-2. | open; RFC-0057 (draft) |
-| ZF8 | **A role named `SuperAdmin` can be created but never changed or deleted.** Breaks ZU5: no role is special any more. Cause: update and delete refuse that name (`role/super-admin-immutable`), left from the provisioned role that change A removed, while create accepts it. Found 2026-11-20. ADM-2. | open; RFC-0057 (draft) |
-| ZF9 | **Shortening the cache window in the security policy changes nothing until the instance restarts.** Breaks the thesis's §4.2.1b, which makes the window a security parameter administered at runtime. Cause: the window is read from the policy once per process (RES-4). Found 2026-11-20. RES-4. | open; RFC-0057 (draft) |
-| ZF10 | **A role or account change waits out the cache window even on the instance that made it.** Contradicts the code's own documentation in `grants.server.ts`; the bound of RES-4 still holds. Cause: only agent administration drops a subject from the cache. Found 2026-11-20. RES-4. | open; RFC-0057 (draft) |
-| ZF11 | **`config:adapters:manage` can be granted but allows nothing.** Breaks the reasoning behind ZU11: a permission that decides nothing is eventually granted as though it decided something. Cause: no operation demands it, since adapters are declared in Tier 1 only. Found 2026-11-20. GRT-1. | open; RFC-0057 (draft) |
-| ZF12 | **An account manager can create and remove accounts but cannot see them.** Breaks no decision, but makes `config:users:manage` unusable on its own. Cause: listing accounts requires `config:roles:manage`, and the roles screen loads only for it. Found 2026-11-20. ENF-3. | open; RFC-0057 (draft) |
-| ZF13 | **The code and its README describe a design that no longer exists, and an operator is told so in the log.** Breaks WORKFLOW §6.4 (the reason lives in the document, not in comments). Cause: comments in `roles.ts`, `context.ts`, `administration.ts`, `resolution.server.ts`, `bootstrap.server.ts`, `auth/auth.server.ts` and `configuration/user.server.ts` speak of a seed administrator, of `SuperAdmin` provisioned on first run, of grants carried in the token or resolved at login; the alert on a rejected manifest says permissions are "seed-administrator-only"; `authorization/README.md` says no request-time `AuthContext` exists and lists service-layer enforcement as not here yet. Found 2026-11-20. | open; RFC-0057 (draft) |
-| ZF14 | **Users of two authentication providers who share a subject share its roles.** Breaks the reasoning behind ZU3: an identifier that another party can issue again carries authority it was not given. Cause: a subject is unique within its provider, not across providers (`identities.md` ID4), and resolution looks up the subject alone (RES-1), in stored accounts and declared assignments alike (TIR-1); the provider recorded with a session (`contracts/authentication.md` AUTHN-6) takes no part. A user whose provider issues, or whose administrator chooses, the subject of an administrator of another provider of the same instance signs in with that administrator's roles. Agents are not affected: their subjects carry the reserved prefix `agent:` (`agent-access.md` TU4). Found 2026-11-21. RES-1, TIR-1. | open; RFC-0057 (draft) |
+| ZF7 | *History.* **A role can be deleted while an agent or a declared assignment still holds it, and a declared principal's authority can be changed at runtime.** Breaks ZU9 (no account names a missing role) and ZU6 (declarations are immutable at runtime). Cause: deleting a role looks for holders among stored accounts only, not stored agents (AGT-2) or declared assignments (TIR-1); and a declared assignment may name a stored role, which administration can edit. Found 2026-11-20. ADM-2, TIR-2. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF8 | *History.* **A role named `SuperAdmin` can be created but never changed or deleted.** Breaks ZU5: no role is special any more. Cause: update and delete refuse that name (`role/super-admin-immutable`), left from the provisioned role that change A removed, while create accepts it. Found 2026-11-20. ADM-2. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF9 | *History.* **Shortening the cache window in the security policy changes nothing until the instance restarts.** Breaks the thesis's §4.2.1b, which makes the window a security parameter administered at runtime. Cause: the window is read from the policy once per process (RES-4). Found 2026-11-20. RES-4. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF10 | *History.* **A role or account change waits out the cache window even on the instance that made it.** Contradicts the code's own documentation in `grants.server.ts`; the bound of RES-4 still holds. Cause: only agent administration drops a subject from the cache. Found 2026-11-20. RES-4. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF11 | *History.* **`config:adapters:manage` can be granted but allows nothing.** Breaks the reasoning behind ZU11: a permission that decides nothing is eventually granted as though it decided something. Cause: no operation demands it, since adapters are declared in Tier 1 only. Found 2026-11-20. GRT-1. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF12 | *History.* **An account manager can create and remove accounts but cannot see them.** Breaks no decision, but makes `config:users:manage` unusable on its own. Cause: listing accounts requires `config:roles:manage`, and the roles screen loads only for it. Found 2026-11-20. ENF-3. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF13 | *History.* **The code and its README describe a design that no longer exists, and an operator is told so in the log.** Breaks WORKFLOW §6.4 (the reason lives in the document, not in comments). Cause: comments in `roles.ts`, `context.ts`, `administration.ts`, `resolution.server.ts`, `bootstrap.server.ts`, `auth/auth.server.ts` and `configuration/user.server.ts` speak of a seed administrator, of `SuperAdmin` provisioned on first run, of grants carried in the token or resolved at login; the alert on a rejected manifest says permissions are "seed-administrator-only"; `authorization/README.md` says no request-time `AuthContext` exists and lists service-layer enforcement as not here yet. Found 2026-11-20. | fixed, RFC-0057 (`c2f814b3`) |
+| ZF14 | *History.* **Users of two authentication providers who share a subject share its roles.** Breaks the reasoning behind ZU3: an identifier that another party can issue again carries authority it was not given. Cause: a subject is unique within its provider, not across providers (`identities.md` ID4), and resolution looks up the subject alone (RES-1), in stored accounts and declared assignments alike (TIR-1); the provider recorded with a session (`contracts/authentication.md` AUTHN-6) takes no part. A user whose provider issues, or whose administrator chooses, the subject of an administrator of another provider of the same instance signs in with that administrator's roles. Agents are not affected: their subjects carry the reserved prefix `agent:` (`agent-access.md` TU4). Found 2026-11-21. RES-1, TIR-1. | fixed, RFC-0057 (`c2f814b3`) |
 | ZF15 | *History.* **An account manager alone can strip a stored agent of its roles, and get a token for an agent that holds roles.** Breaks ZU13 and `agent-access.md` AGT-3: an agent's roles change, and a token is issued to an agent holding roles, only with both permissions. Cause: account administration accepts a subject starting with `agent:`. Resolution merges the accounts of `users.json` before the agents of `agents.json` and takes the first record of a subject, so such an account shadows the agent: an account `agent:writer` with no roles strips the stored agent's, and one with roles, written by a holder of both, gives `agent:writer` roles that `createAgent` and `reissueAgentToken` do not see, so an account manager alone creates it and reissues its token. `changesRoles` compares with `users.json` alone. Decided by ZU14. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ADM-3, RES-1, ENF-3. | fixed, RFC-0047 (`471437ff`) |
-| ZF16 | **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | open; RFC-0057 (draft) |
+| ZF16 | *History.* **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | fixed, RFC-0057 (`c2f814b3`) |
 | ZF17 | *History.* **On a locked instance, an account manager assigning roles is told they lack a permission, not that the instance is locked; and no test would notice the other checks reordered.** Breaks ENF-3: `config:users:manage` first, then the lock, then `config:roles:manage`. Cause: `assignUserAccountRoles` demands `config:roles:manage` before it consults the lock. No test runs the lock against a principal without `config:users:manage`, nor the role check against a refusal of ADM-3, so reversing either order in `upsertUserAccount` passes every test. Decided by ZU15. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ENF-3, TIR-4. | fixed, RFC-0047 (`471437ff`) |
 | ZF18 | **Resolution could apply stored roles when `users.json` is rejected, or throw when `agents.json` cannot be read after `users.json` was rejected, and no test would notice (TIR-3).** Cause: `TIR-3: declarations alone when users.json cannot be read` in `signedManifests.test.ts` inherited an invalid `roles.json` from `beforeEach` and never reached the `users.json` branch; no test stored a valid signed `roles.json` with a rejected `users.json`. Found 2026-12-10 by the falsification audit of RFC-0054 (`components.md` NS1). | fixed, RFC-0054 (`e21aecff`) |
 | ZF19 | **Stored agents could keep their roles when `users.json` is rejected, and no test would notice (TIR-3).** Cause: neither ZF18 test stored a signed `agents.json`, leaving the "no stored ... agent is known" half of TIR-3 untested. Found 2026-12-10 by the falsification re-audit of RFC-0054 (`components.md` NS2). | fixed, RFC-0054 (`e0258434`) |
@@ -410,8 +410,8 @@ service fails with 409 `{ reason }`.
 
 #### GRT-1 · The vocabulary
 
-These twenty strings are the permissions, and nothing else is one. A string is a permission only if
-it is one of them exactly; a name every object inherits, such as `constructor`, is not.
+These nineteen strings are the permissions, and nothing else is one. A string is a permission only
+if it is one of them exactly; a name every object inherits, such as `constructor`, is not.
 
 | Permission | Domain | Scope |
 | :-- | :-- | :-- |
@@ -419,11 +419,11 @@ it is one of them exactly; a name every object inherits, such as `constructor`, 
 | `db:collection:read`, `db:collection:write`, `db:collection:delete` | database | collection |
 | `components:read`, `components:register`, `components:modify`, `components:code` | content | instance |
 | `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish`, `pages:delete` | content | instance |
-| `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:adapters:manage` | configuration | instance |
+| `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage` | configuration | instance |
 
 A permission scoped to a bucket or a collection is resource-scoped; the others are instance-scoped.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/internal/src/authorization/permissions.test.js`, `packages/core/src/lib/script/authorization/permissions.test.ts`
 - Level: unit
 
 #### GRT-2 · A grant
@@ -523,15 +523,20 @@ The stored authorization data is two objects in the primary bucket, each a signe
 | Object | Document type | Payload |
 | :-- | :-- | :-- |
 | `.genoacms/security/roles.json` | `genoacms.roles.v1` | `{ "roles": { "<role name>": [<Grant>, …] } }` |
-| `.genoacms/security/users.json` | `genoacms.users.v1` | `{ "users": { "<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
+| `.genoacms/security/users.json` | `genoacms.users.v2` | `{ "users": { "<provider>:<subject>": { "email": "<string>", "roles": ["<role name>", …] } } }` |
 
 A payload is valid only if every object in it has exactly the properties shown (a grant's `fields`
 optional), every permission is a GRT-1 permission or `'*'`, a named resource's scope is `bucket` or
-`collection` and its id is not empty, a field name or a role name in a list is not empty, and no
-role name or subject is `__proto__`, `constructor` or `prototype`. An invalid payload yields no
-roles and no accounts at all, never the valid part of them. The email is display data only (ZU3).
+`collection` and its id is not empty, a field name or a role name in a list is not empty, no role
+name or subject is `__proto__`, `constructor` or `prototype`, and every user key has the form
+`<provider>:<subject>` with non-empty `<provider>` (not `agent`, containing no `:`) and non-empty
+`<subject>`. An invalid payload yields no roles and no accounts at all, never the valid part of
+them. The email is display data only (ZU3). Core does not read `genoacms.users.v1`: resolution
+refuses it without quarantining (falling back to Tier-1 declarations, TIR-3) and administration
+refuses it with `manifest/needs-migration: .genoacms/security/users.json is genoacms.users.v1, which
+this version of core does not read`.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/lib/script/authorization/principals.test.ts`, `packages/core/src/lib/script/authorization/signedManifests.test.ts`
 - Level: unit
 
 #### MAN-2 · An absent manifest is created signed
@@ -548,8 +553,9 @@ the failure propagates. No reader ever acts on a manifest without a signature.
 #### MAN-3 · A rejected manifest is quarantined and replaced
 
 When resolution (RES-1) reads a manifest that is not JSON, is not a signed envelope, names a signing
-key the key registry does not list or has revoked, fails its signature or its document type, or has
-an invalid payload (MAN-1):
+key the key registry does not list or has revoked, fails its signature or its document type (other
+than `genoacms.users.v1`, which is refused without quarantining per MAN-1), or has an invalid
+payload (MAN-1):
 
 1. its text is copied unchanged to `.genoacms/security/rejected/<name>-<milliseconds since the
    epoch>.json`, `<name>` being `roles` or `users`;
@@ -579,12 +585,16 @@ instance serves anyway.
 #### TIR-1 · Declared roles and assignments
 
 `genoa.config` MAY declare, in its `authorization` stanza, `roles`, an object from role name to a
-list of grants, and `assignments`, an object from subject to a list of role names. They are
-validated by the rules of MAN-1. When they are not valid, every resolution and every administration
-read fails with an error whose message starts with `security/invalid-declarations:`, and nothing is
-resolved from them in part.
+list of grants, and `assignments`, an object from principal key (`agent:<name>` or
+`<provider>:<subject>` with non-empty `<provider>` not equal to `agent` and containing no `:`, and
+non-empty `<subject>`) to a list of role names. Every role name in `assignments` MUST be declared in
+`authorization.roles`, and at config-load time every human `<provider>` MUST be a key of
+`authentication.providers` (which itself forbids `'agent'` and `':'`). They are validated by the
+rules of MAN-1. When they are not valid, every resolution and every administration read fails with
+an error whose message starts with `security/invalid-declarations:`, and nothing is resolved from
+them in part.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/config/src/load/loader.test.ts`, `packages/core/src/lib/script/authorization/declared.test.ts`
 - Level: unit
 
 #### TIR-2 · Declarations are merged when authorization is read
@@ -612,27 +622,31 @@ declared principals can still sign in and hold sessions.
 
 #### TIR-4 · The lock
 
-When `authorization.lockRoles` is `true`, every operation that changes roles or accounts (ENF-3)
-returns the refusal `administration/locked-by-configuration` after its permission check and changes
-nothing, and the listing marks every role and account not editable.
+When `authorization.lockRoles` is `true`, every operation that changes roles, accounts or agents
+(ENF-3, `agent-access.md` AGT-3) refuses with `administration/locked-by-configuration` after its
+first permission check and changes nothing, and the IAM listing marks every role, account and agent
+not editable.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
 - Level: unit
 
 ### Resolution
 
 #### RES-1 · Resolving a subject
 
-A subject is known exactly when the merged authorization data (TIR-2, TIR-3) has an account, a
-declared assignment or a stored agent (`agent-access.md` AGT-2) for it. A stored account whose
-subject starts with `agent:` is not part of the merged data (`agent-access.md` AGT-4). A known
-subject holds the grants of the roles its record names (GRT-7); a name that is no role contributes
-nothing, and the others still apply. An unknown subject holds nothing. An agent whose roles exceed the ceiling holds
-nothing (`agent-access.md` AGT-5). Only the subject is looked up; no email takes part.
+A principal key (`<provider>:<subject>` for a person, `agent:<name>` for an agent) is known exactly
+when the merged authorization data (TIR-2, TIR-3) has an account, a declared assignment or a stored
+agent (`agent-access.md` AGT-2) for it. Two authentication providers issuing the same bare `subject`
+produce distinct principal keys and never share roles. `genoacms.users.v2` already rejects `agent:`
+keys at manifest parse time (MAN-1), and in-memory resolution still ignores any account record whose
+key starts with `agent:` as defense-in-depth (`agent-access.md` AGT-4). A known principal holds the
+grants of the roles its record names (GRT-7); a name that is no role contributes nothing, and the
+others still apply. An unknown principal holds nothing. An agent whose roles exceed the ceiling
+holds nothing (`agent-access.md` AGT-5). Only the principal key is looked up; no email takes part.
 
-Sign-in admits only a known subject (`contracts/authentication.md` AUTHN-5).
+Sign-in admits only a known principal (`contracts/authentication.md` AUTHN-5).
 
-- Test: `packages/core/src/lib/script/configuration/accounts.server.test.ts`
+- Test: `packages/core/src/lib/script/authorization/principals.test.ts`, `packages/core/src/lib/script/authorization/resolution.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
 - Level: unit
 
 #### RES-2 · Resolution reports what it worked around
@@ -648,23 +662,27 @@ agents.json.`).
 
 #### RES-3 · Every request is resolved
 
-A request outside `/mcp` carrying a valid access token is given the grants its subject holds now
-(RES-1, RES-4), not grants recorded in the token. A request whose subject is not known is given no
-grants (ENF-2).
+An access token carries `provider` alongside `sub`. A request outside `/mcp` whose token lacks a
+non-empty string `provider` fails verification so session renewal re-mints one from the session
+family's recorded provider (`contracts/authentication.md` AUTHN-6, AUTHN-7). A request carrying a
+valid access token is given the grants its principal `<provider>:<sub>` holds now (RES-1, RES-4),
+not grants recorded in the token. A request whose principal is not known is given no grants (ENF-2).
 
-- Test: unverified (no test carries the ID yet)
-- Level: integration, e2e
+- Test: `packages/core/src/lib/script/auth/auth.server.test.ts`
+- Level: unit (wanted integration, e2e: live end-to-end provider-scoped renewal suite not run in CI)
 
 #### RES-4 · Resolutions are cached per subject
 
-A subject's resolution is reused for `grantCacheSeconds` of the security policy, as the policy stood
-when the process first resolved a subject, and resolved again after that. Concurrent resolutions of
-one subject run once. A resolution that throws, or an outage fallback (`outage: true`, TIR-3), is
-not reused. Administering an agent drops that agent's resolution at once on the instance that
-administered it. A permission removed from a role is therefore honored for at most the window, on
-every instance.
+A principal's resolution is reused for the current `grantCacheSeconds` of the cached security policy
+(re-read at least every 60,000 ms and immediately invalidated when this process writes the policy,
+falling back to `0` while damaged or unreachable), and resolved again once that window has elapsed.
+Concurrent resolutions of one principal run once. A resolution that throws, or an outage fallback
+(`outage: true`, TIR-3), is not reused. Administering a role clears every cached resolution on this
+instance; administering an account or an agent drops that principal's resolution at once on the
+instance that administered it. A permission removed from a role is therefore honored for at most the
+window, on every instance.
 
-- Test: `packages/core/src/lib/script/authorization/grantCache.test.ts`
+- Test: `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
 - Level: unit
 
 ### Administration
@@ -672,37 +690,38 @@ every instance.
 #### ADM-1 · Administration reads strictly and writes conditionally
 
 Administration reads both manifests and refuses, without quarantining or replacing anything, when
-one cannot be read (`manifest/unreadable: <path>`), is not JSON (`manifest/not-json: <path>`), does
-not verify (`manifest/unverified: <path>: <reason>`) or is invalid (`manifest/invalid: <path>:
-<reason>`). It writes a changed manifest signed, conditional on the version it read; a write that
-loses that condition changes nothing and returns `manifest/conflict`.
+one cannot be read (`manifest/unreadable: <path>`), is not JSON (`manifest/not-json: <path>`), is
+of an earlier type (`manifest/needs-migration: <path> is <type>, which this version of core does not
+read`), does not verify (`manifest/unverified: <path>: <reason>`), or is invalid (`manifest/invalid:
+<path>: <reason>`). It writes a changed manifest signed, conditional on the version it read; a write
+that loses that condition changes nothing and returns `manifest/conflict`.
 
-- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization administration yet)
 
 #### ADM-2 · Changing roles
 
-Each change is checked against the stored roles, the stored accounts and the declarations, and is
-refused, changing nothing, with the first reason that applies:
+Each change is checked against the stored roles, the stored accounts, the stored agents and the
+declarations, and is refused, changing nothing, with the first reason that applies:
 
 | Change | Refused with |
 | :-- | :-- |
 | creating a role | `role/name-empty`; `role/declared-in-configuration` for a declared name; `role/already-exists` |
-| replacing a role's grants | `role/declared-in-configuration`; `role/super-admin-immutable` for the name `SuperAdmin`; `role/not-found`; the ceiling refusal (`agent-access.md` AGT-5) when a stored agent holds it |
-| deleting a role | `role/declared-in-configuration`; `role/super-admin-immutable`; `role/not-found`; `role/in-use: held by <subjects>` while a stored account names it |
+| replacing a role's grants | `role/declared-in-configuration`; `role/not-found`; the ceiling refusal (`agent-access.md` AGT-5) when a stored agent holds it |
+| deleting a role | `role/declared-in-configuration`; `role/not-found`; `role/in-use: held by <subjects>` while any stored account or stored agent names it |
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`
 - Level: unit
 
 #### ADM-3 · Changing accounts
 
 | Change | Refused with |
 | :-- | :-- |
-| creating or replacing an account, with its email and roles | `user/subject-empty`; `user/declared-in-configuration` for a declared subject; `user/agent-subject` for a subject starting with `agent:`; `user/duplicate-roles`; `user/unknown-roles: <names>` |
-| changing an account's roles | `user/declared-in-configuration`; `user/agent-subject`; `user/not-found`; `user/duplicate-roles`; `user/unknown-roles: <names>` |
+| creating or replacing an account, with its email and roles | `user/subject-empty`; `user/agent-subject` for a key starting with `agent:`; `user/invalid-principal-key` for a key not of the form `<provider>:<subject>`; `user/declared-in-configuration` for a declared principal key; `user/duplicate-roles`; `user/unknown-roles: <names>` |
+| changing an account's roles | `user/agent-subject`; `user/invalid-principal-key`; `user/declared-in-configuration`; `user/not-found`; `user/duplicate-roles`; `user/unknown-roles: <names>` |
 | removing an account | `user/declared-in-configuration`; `user/not-found` |
 
-Nothing refuses removing the last account that can administer, nor a stored account with an
+Nothing refuses removing the last account that can administer, nor removing a stored account with an
 `agent:` subject.
 
 - Test: `packages/core/src/lib/script/authorization/administration.test.ts`
@@ -734,20 +753,21 @@ AUTHN-12).
 
 | Operation | Permission |
 | :-- | :-- |
-| listing roles and accounts, listing the buckets, collections and fields a grant can name | `config:roles:manage` |
+| listing roles and accounts on `/configuration/iam` | `config:roles:manage` or `config:users:manage` |
+| listing the buckets, collections and fields a grant can name | `config:roles:manage` |
 | creating, replacing or deleting a role | `config:roles:manage` |
 | creating an account with no roles, replacing an account with the same set of roles, removing an account | `config:users:manage` |
 | creating an account with roles, replacing an account with another set of roles, changing an account's roles | `config:users:manage` and `config:roles:manage` |
 | reading or changing the security policy | `config:security:manage` |
 
-Whether creating or replacing an account changes its roles is decided against the stored account
-the write replaces, none for a new account, comparing the roles as sets, so order does not count.
-A subject starting with `agent:` is never an account (ADM-3). Creating, replacing and assigning
-demand `config:users:manage` first, then the lock (TIR-4), then `config:roles:manage` (when the
-roles change for creating and replacing, always for assigning), then the refusals of ADM-3; a
-denial writes nothing. A write that the decision no longer matches when it lands fails with
-`manifest/conflict` (ADM-1). Agents follow the same permission rule (`agent-access.md` AGT-3),
-but not the lock (ZF16).
+Whether creating or replacing an account changes its roles is decided against the stored account the
+write replaces, none for a new account, comparing the roles as sets, so order does not count. A
+subject starting with `agent:` is never an account (ADM-3). Creating, replacing and assigning demand
+`config:users:manage` first, then the lock (TIR-4), then `config:roles:manage` (when the roles
+change for creating and replacing, always for assigning), then the refusals of ADM-3; a denial
+writes nothing. A write that the decision no longer matches when it lands fails with
+`manifest/conflict` (ADM-1). Agents follow the same permission and lock rules (`agent-access.md`
+AGT-3).
 
 The catalog of grantable resources gives names only: every configured bucket, and every collection
 with the names of its fields, a collection whose definition cannot be read with none.

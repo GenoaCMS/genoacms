@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 prefix: T
 codes: [AGT, MCP, TOL]
-verified: 471437ff
+verified: c2f814b3
 ---
 
 # Agent access
@@ -329,20 +329,21 @@ label and roles, the declared ones marked as declared in `genoa.config`. With
 | revoke | the stored agent is removed |
 
 Creating an agent with at least one role, changing a stored agent to another set of roles, and
-issuing a new token to a stored agent that holds at least one role also need
-`config:roles:manage` (`authorization.md` ZU13, ENF-3): a token is the agent's authority, given
-to whoever issued it. The roles are compared as sets with the stored agent the write replaces,
-none for a new agent. The checks run in this order. Creating: `config:users:manage`; the name
-matches; `config:roles:manage` when roles are given; the name is not taken; no role repeats
-(`user/duplicate-roles`), and the roles exist and stay within the ceiling (AGT-5). Changing and
-issuing a token: `config:users:manage`; the agent is stored and not declared;
-`config:roles:manage` when it is needed; no role repeats, and the roles exist and stay within the
-ceiling, when they are given. A failed check changes no stored agent and leaves the previous token
-working; creating may still leave the empty manifests that loading the roles creates
-(`authorization.md` MAN-2). The write is conditional on the stored agents that were read: one
-that loses the condition changes nothing and fails with `conflict/modified-since: agents has
-changed since version <version>; read it again.`, `absent` standing for the version when there
-was no `agents.json`.
+issuing a new token to a stored agent that holds at least one role also need `config:roles:manage`
+(`authorization.md` ZU13, ENF-3). The roles are compared as sets with the stored agent the write
+replaces, none for a new agent. The checks run in this order. Creating: `config:users:manage`;
+`authorization.lockRoles` (`administration/locked-by-configuration`, `authorization.md` TIR-4); the
+name matches; `config:roles:manage` when roles are given; the name is not taken; no role repeats
+(`user/duplicate-roles`), and the roles exist and stay within the ceiling (AGT-5). Changing,
+reissuing a token, and revoking: `config:users:manage`; `authorization.lockRoles`
+(`administration/locked-by-configuration`, `authorization.md` TIR-4); the agent is stored and not
+declared; `config:roles:manage` when it is needed; no role repeats, and the roles exist and stay
+within the ceiling, when they are given. A failed check changes no stored agent and leaves the
+previous token working; creating may still leave the empty manifests that loading the roles creates
+(`authorization.md` MAN-2). The write is conditional on the stored agents that were read: one that
+loses the condition changes nothing and fails with `conflict/modified-since: agents has changed
+since version <version>; read it again.`, `absent` standing for the version when there was no
+`agents.json`.
 
 A new token is `gat_` followed by the base64url, without padding, of 32 random bytes. It is shown
 once, with a note that it cannot be shown again, and only its hash is stored. Any action on a
@@ -365,9 +366,8 @@ A token is only ever issued to, and only ever resolves to, an agent.
 #### AGT-5 · The ceiling
 
 An agent holds no permission of the `configuration` domain (`config:users:manage`,
-`config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:adapters:manage`) and
-no grant whose permission is the wildcard `*`. A role exceeds the ceiling when one of its grants
-does.
+`config:roles:manage`, `config:keys:manage`, `config:security:manage`) and no grant whose permission
+is the wildcard `*`. A role exceeds the ceiling when one of its grants does.
 
 | Where | Refusal |
 | :-- | :-- |
