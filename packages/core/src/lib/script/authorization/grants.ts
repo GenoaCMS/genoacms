@@ -73,7 +73,7 @@ interface Grant {
   fields?: FieldSelector
 }
 
-/** The grant held by `SuperAdmin`, and by the Tier-1 seed administrator. */
+/** The grant of a role with full authority. */
 const SUPER_ADMIN_GRANT: Grant = { permission: WILDCARD, resource: WILDCARD }
 
 function isPermissionSelector (value: string): value is PermissionSelector {

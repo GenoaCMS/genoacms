@@ -1,4 +1,5 @@
 import { isPreconditionFailed } from '@genoacms/contracts/storage'
+import { peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import {
   readRawManifest,
@@ -6,7 +7,8 @@ import {
   rolesManifestPath,
   usersManifestPath,
   ROLES_DOCUMENT,
-  USERS_DOCUMENT
+  USERS_DOCUMENT,
+  EARLIER_USERS_DOCUMENT
 } from './manifests.server'
 import {
   parseRolesManifest,
@@ -68,6 +70,10 @@ async function loadManifest<T> (
     candidate = JSON.parse(raw.text)
   } catch {
     return { ok: false, reason: `manifest/not-json: ${path}` }
+  }
+
+  if (peekUnverifiedHeader(candidate)?.type === EARLIER_USERS_DOCUMENT) {
+    return { ok: false, reason: `manifest/needs-migration: ${path} is ${EARLIER_USERS_DOCUMENT}, which this version of core does not read` } // MAN-1, ADM-1
   }
 
   const read = await readSignedDocument(candidate, type)
@@ -197,7 +203,7 @@ const updateRole = async (role: Role): Promise<AdministrationResult<void>> =>
   await applyToRoles(state => replaceRole(state.roles, role, declaredRoleNames(state.declared), [...state.users, ...state.agents]))
 
 const deleteRole = async (name: string): Promise<AdministrationResult<void>> =>
-  await applyToRoles(state => removeRole(state.roles, state.users, name, declaredRoleNames(state.declared)))
+  await applyToRoles(state => removeRole(state.roles, [...state.users, ...state.agents], name, declaredRoleNames(state.declared)))
 
 // ENF-3
 const upsertAccount = async (

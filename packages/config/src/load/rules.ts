@@ -2,6 +2,7 @@ import { SECRET_KEY_PATTERN } from '@genoacms/contracts/secrets'
 import type { ConfigIssue } from '../errors.js'
 import { isPlainObject, isReference, isSecretRef, isInlineRef } from '../references.js'
 import { agentIssues, agentTokenPaths } from './agents.js'
+import { principalIssues } from './principals.js'
 import { SECRETS_PREFIX_PATTERN } from '../host/prefixedStore.js'
 import { providerSlots, isWellFormedEntry, type LoadedDescriptor, type ProviderSlot, type WellFormedEntry } from './descriptors.js'
 
@@ -244,6 +245,9 @@ function inlineValues (ctx: RuleContext): ConfigIssue[] {
 // AGT-1, AGT-5
 const agentRules = (ctx: RuleContext): ConfigIssue[] => agentIssues(ctx)
 
+// TIR-1, RES-1
+const principalRules = (ctx: RuleContext): ConfigIssue[] => principalIssues(ctx)
+
 const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   missingStanzas,
   invalidProviderEntries,
@@ -262,7 +266,8 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   integerKeys,
   developmentOnlyInProduction,
   inlineValues,
-  agentRules
+  agentRules,
+  principalRules
 ]
 
 /** Every issue in the config, rules in table order, paths in document order. Pure. */

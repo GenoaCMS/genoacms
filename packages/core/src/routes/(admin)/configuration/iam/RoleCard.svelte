@@ -18,7 +18,7 @@
     <div class="flex items-start justify-between gap-2 mb-3">
       <h3 class="font-semibold text-base break-words">{role.name}</h3>
       {#if !editable}
-        <DeclaredBadge reason="Declared in genoa.config, or administration is locked. Change it there." />
+        <DeclaredBadge reason="Declared in genoa.config, administration is locked, or you may not manage roles." />
       {/if}
     </div>
 

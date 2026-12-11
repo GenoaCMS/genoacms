@@ -8,7 +8,7 @@ import type {} from '@genoacms/adapter-secrets-env'
 import type {} from '@genoacms/authentication-adapter-array'
 import type {} from '@genoacms/adapter-node'
 import { collections } from './collections.js'
-import { authorization } from './authorization.js'
+import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
@@ -38,6 +38,6 @@ export default defineConfig({
   },
   languages,
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', {}) } },
-  authorization,
+  authorization: authorizationFor('array'),
   security
 })

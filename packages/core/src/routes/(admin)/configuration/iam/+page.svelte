@@ -44,7 +44,7 @@
         <CreateRole resources={data.resources} />
       </PermissionGate>
       <PermissionGate permission="config:users:manage">
-        <CreateAccount available={roleNames} />
+        <CreateAccount available={roleNames} providers={data.authProviders} />
         <CreateAgent available={roleNames} onissued={(next) => { issued = next }} />
       </PermissionGate>
     {/if}

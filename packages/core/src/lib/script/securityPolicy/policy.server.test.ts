@@ -268,3 +268,35 @@ describe('a damaged policy', () => {
     expect(await governingPolicy()).toEqual({ ok: false, reason: 'not JSON' })
   })
 })
+
+describe('the cached access policy', () => {
+  const GRANT_CACHE_SECONDS = 30
+
+  it('RES-4: is reused for 60,000 ms and read again after, so a shortened window takes effect', async () => {
+    memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
+    const { cachedAccessPolicy } = await policyServer()
+
+    expect((await cachedAccessPolicy(0)).grantCacheSeconds).toBe(300)
+    memory.set(POLICY_PATH, policyAt(2, { grantCacheSeconds: GRANT_CACHE_SECONDS }))
+    expect((await cachedAccessPolicy(59_999)).grantCacheSeconds).toBe(300)
+    expect((await cachedAccessPolicy(60_000)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
+  })
+
+  it('RES-4: is read again at once after this process invalidates it', async () => {
+    memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
+    const { cachedAccessPolicy, invalidateAccessPolicyCache } = await policyServer()
+    await cachedAccessPolicy(0)
+
+    memory.set(POLICY_PATH, policyAt(2, { grantCacheSeconds: GRANT_CACHE_SECONDS }))
+    invalidateAccessPolicyCache()
+
+    expect((await cachedAccessPolicy(1)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
+  })
+
+  it('RES-4, POL-3: gives the strictest window while the policy is damaged', async () => {
+    memory.set(POLICY_PATH, 'not json {')
+    const { cachedAccessPolicy } = await policyServer()
+
+    expect((await cachedAccessPolicy(0)).grantCacheSeconds).toBe(0)
+  })
+})

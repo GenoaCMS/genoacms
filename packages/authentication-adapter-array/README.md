@@ -42,7 +42,7 @@ The secret holds one line of JSON:
 
 | Field | Meaning |
 | :-- | :-- |
-| `subject` | The user's stable identifier. Sessions and role assignments refer to it, so keep it when the email changes. Required. |
+| `subject` | The user's stable identifier. Sessions and role assignments refer to it as `<provider>:<subject>`, so keep it when the email changes. Required. |
 | `email` | What the user signs in with. Not checked: an entry without one can never sign in. |
 | `password` | The password, as plaintext. Required. |
 
@@ -60,8 +60,9 @@ authentication. An entry without a `subject` fails with
   first uses authentication, so a change to the secret, removing a user included, takes effect only
   after every running instance restarts or is redeployed. From then on, a removed user's sessions end
   at their next refresh.
-- **Roles** are assigned in the config's `authorization.assignments`, keyed by subject; the adapter
-  knows nothing of them.
+- **Roles** are assigned in the config's `authorization.assignments`, keyed `<provider>:<subject>`
+  with the provider's key from `authentication.providers`: the user above, under a provider named
+  `array`, is `'array:admin-1': ['Administrator']`. The adapter knows nothing of them.
 
 With `@genoacms/adapter-secrets-env` in development, put the line in `.genoacms/secrets.env` as
 `GENOACMS_ADMIN_CREDENTIALS=<json>`; `genoa init` writes a config that reads it from there.

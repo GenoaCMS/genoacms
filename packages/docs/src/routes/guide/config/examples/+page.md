@@ -21,7 +21,7 @@ service account, so the config holds no credential.
 
 Before the first deploy:
 
-- **Authentication.** Enable Firebase Authentication (or Identity Platform) with email and password sign-in in `my-project`, and create the users there. The first administrator's `authorization.assignments` key is that user's UID.
+- **Authentication.** Enable Firebase Authentication (or Identity Platform) with email and password sign-in in `my-project`, and create the users there. The first administrator's `authorization.assignments` key is `<provider>:<uid>`, the provider's key and that user's UID.
 - **Runtime service account** (`serviceAccount` above): `roles/storage.objectAdmin` on each bucket, `roles/datastore.user`, `roles/secretmanager.admin` or a narrower custom role, `roles/iam.serviceAccountTokenCreator` on itself (for signed URLs), and `roles/firebaseauth.viewer`.
 - **You, deploying:** `roles/cloudfunctions.developer`, and `roles/iam.serviceAccountUser` on the runtime service account. `genoa deploy` uses your Application Default Credentials (`gcloud auth application-default login`), since the target sets no `credentials`.
 
@@ -40,7 +40,7 @@ AWS has no authentication adapter yet, so administrators sign in from a list kep
 Before the first deploy:
 
 - **Tables.** Each collection is a DynamoDB table of the same name, with a string partition key named after its `primaryKey.key`.
-- **Administrators.** Store `GENOACMS_ADMIN_CREDENTIALS` in Secrets Manager as a JSON array of `{ "email", "password", "subject" }`. The first administrator's `authorization.assignments` key is its `subject`.
+- **Administrators.** Store `GENOACMS_ADMIN_CREDENTIALS` in Secrets Manager as a JSON array of `{ "email", "password", "subject" }`. The first administrator's `authorization.assignments` key is `<provider>:<subject>`.
 - **Execution role** (`role` above): `s3:GetObject`, `PutObject`, `DeleteObject` and `ListBucket` on each bucket; `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` and `Scan` on each table; `secretsmanager:GetSecretValue`, `DescribeSecret`, `PutSecretValue`, `CreateSecret` and `DeleteSecret`; and `AWSLambdaBasicExecutionRole` for logs.
 - **You, deploying:** create, read and update the function and its URL, `iam:PassRole` on the execution role, and `s3:PutObject` on `artifactBucket`.
 

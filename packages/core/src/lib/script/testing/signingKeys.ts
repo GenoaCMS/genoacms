@@ -35,11 +35,15 @@ const testSecurityPolicy = {
 }
 
 /** The policy readers of `policy.server`, answering a trusted `testSecurityPolicy`. */
+const testAccessPolicy = async () => {
+  const { accessTokenMinutes, refreshTokenDays, grantCacheSeconds } = testSecurityPolicy
+  return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
+}
+
 const testPolicyReaders = {
-  accessPolicy: async () => {
-    const { accessTokenMinutes, refreshTokenDays, grantCacheSeconds } = testSecurityPolicy
-    return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
-  },
+  accessPolicy: testAccessPolicy,
+  cachedAccessPolicy: testAccessPolicy,
+  invalidateAccessPolicyCache: () => undefined,
   governingPolicy: async () => ({ ok: true as const, policy: testSecurityPolicy })
 }
 

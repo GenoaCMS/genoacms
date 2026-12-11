@@ -9,6 +9,9 @@ import {
   removeUserAccount
 } from '#lib/script/configuration/user.server.js'
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
+import { host } from '#lib/script/host.server.js'
+import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
+import type { GrantableResources } from '#lib/script/configuration/resources.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
@@ -21,11 +24,17 @@ import type { Grant } from '#lib/script/authorization/grants.js'
 const listAgentsIfPermitted = async (ctx: AuthContext) =>
   hasPermission(ctx, 'config:users:manage') ? await listAgents(ctx) : []
 
+const NO_RESOURCES: GrantableResources = { buckets: [], collections: [] }
+
+/** ENF-3: the catalog of grantable resources is for composing grants, which only `config:roles:manage` does. */
+const listGrantableResourcesIfPermitted = async (ctx: AuthContext): Promise<GrantableResources> =>
+  hasPermission(ctx, 'config:roles:manage') ? await listGrantableResources(ctx) : NO_RESOURCES
+
 export const load = async ({ locals }) => {
   const ctx = requireAuthContext(locals)
   const [result, resources, agents] = await Promise.all([
     listUserRolesAndAccounts(ctx),
-    settle(listGrantableResources(ctx)),
+    settle(listGrantableResourcesIfPermitted(ctx)),
     settle(listAgentsIfPermitted(ctx))
   ])
 
@@ -33,7 +42,12 @@ export const load = async ({ locals }) => {
   // gone, when the manifests may simply be unreadable.
   if (!result.ok) error(503, result.reason) // ADM-1, ZD14
 
-  return { ...result.value, resources: settledValue(resources), agents: settledValue(agents) }
+  return {
+    ...result.value,
+    resources: settledValue(resources),
+    agents: settledValue(agents),
+    authProviders: [...host.authenticationProviderKeys]
+  }
 }
 
 /**
@@ -151,14 +165,16 @@ export const actions = withPermissionActions({
   createAccount: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
     const data = await request.formData()
+    const provider = data.get('provider')
     const subject = data.get('subject')
     const email = data.get('email')
     const roles = selectedRoleNames(data)
 
     if (!isString(subject) || subject.length === 0) return fail(400, { reason: 'user/subject-required' })
+    if (!isString(provider) || provider.length === 0) return fail(400, { reason: 'user/provider-required' })
 
     return report(await upsertUserAccount(ctx, {
-      subject,
+      subject: formatHumanPrincipal(provider, subject),
       email: isString(email) ? email : '',
       roles
     }))

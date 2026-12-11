@@ -34,7 +34,7 @@
  * There is deliberately no permission for listing the bucket catalog: it is filtered to the buckets
  * the caller holds some grant on, so a `list` permission would decide nothing the grants below do
  * not already decide. Registering a bucket is likewise absent — bucket declarations are Tier-1
- * configuration, and administering the adapter behind them is `config:adapters:manage`.
+ * configuration.
  */
 const storagePermissions = {
   'storage:bucket:read': { domain: 'storage', scope: 'bucket' },
@@ -90,14 +90,13 @@ const contentPermissions = {
 
 /**
  * Configuration permissions govern the CMS itself. Instance-scoped by nature — there is one user
- * registry, one key hierarchy and one adapter configuration per instance.
+ * registry and one key hierarchy per instance.
  */
 const configurationPermissions = {
   'config:users:manage': { domain: 'configuration', scope: 'instance' },
   'config:roles:manage': { domain: 'configuration', scope: 'instance' },
   'config:keys:manage': { domain: 'configuration', scope: 'instance' },
-  'config:security:manage': { domain: 'configuration', scope: 'instance' },
-  'config:adapters:manage': { domain: 'configuration', scope: 'instance' }
+  'config:security:manage': { domain: 'configuration', scope: 'instance' }
 }
 
 /** @type {Record<Permission, PermissionDefinition>} */

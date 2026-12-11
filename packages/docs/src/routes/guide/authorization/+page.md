@@ -36,7 +36,6 @@ invent one.
 | `config:roles:manage` | instance |
 | `config:keys:manage` | instance |
 | `config:security:manage` | instance |
-| `config:adapters:manage` | instance |
 
 A few are worth reading twice:
 
@@ -131,14 +130,18 @@ authorization: {
     ]
   },
   assignments: {
-    'a1b2c3d4-...': ['Administrator']
+    'identity-platform:a1b2c3d4-...': ['Administrator']
   }
 }
 ```
 
-The key in `assignments` is the **subject** — the provider-issued identifier your authentication
-provider returns, never an email address. Email addresses change hands; a subject is the stable
-identity a permission decision can rest on.
+The key in `assignments` is the person's **principal key**, `<provider>:<subject>`: the key of an
+entry in `authentication.providers`, a colon, and the **subject** — the provider-issued identifier
+your authentication provider returns, never an email address. Email addresses change hands; a subject
+is the stable identity a permission decision can rest on. Two providers that issue the same subject
+produce two principals that never share roles. The config refuses a provider key that is `agent` or
+contains `:`, an assignment naming a provider that is not configured, and a role that is not declared
+in `roles`.
 
 What configuration declares cannot be changed from inside the CMS:
 
@@ -151,7 +154,7 @@ Set `authorization.lockRoles` to `true` to disable runtime administration altoge
 
 :::note[AI agents hold roles too]
 An AI agent is an account of its own, typed apart from people, and holds roles through the same
-`assignments` under a subject `agent:<name>`. It can never hold a `config:*` permission or `*`. See
+`assignments` under the key `agent:<name>`. It can never hold a `config:*` permission or `*`. See
 [AI agents](/guide/agents).
 :::
 

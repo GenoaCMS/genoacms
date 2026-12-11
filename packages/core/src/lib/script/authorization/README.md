@@ -8,8 +8,8 @@ better than an application can, so it remains a `@genoacms/contracts` service wi
 Authorization asks *"what may you do in this application?"*. Cloud IAM can grant "read bucket X";
 it cannot express which collections or which fields a principal may reach, it would require a cloud
 identity for every copywriter and translator, and a permission such as `pages:publish` has no
-meaning outside GenoaCMS. So there are no adapters here, and no `authorization` stanza in
-`genoa.config`.
+meaning outside GenoaCMS. So there are no adapters here; `genoa.config` declares only Tier-1 roles and
+assignments in its `authorization` stanza.
 
 ---
 
@@ -45,7 +45,7 @@ Decision is pure and synchronous. Resolution reads storage and is where things f
                         │                     │                    │
                         └──► resolution.server.ts ◄────────────────┘
                                  ▲       ▲
-              seedAdmin.server.ts ┘       └ ../signing  (envelope, key resolution)
+              declared.server.ts  ┘       └ ../signing  (envelope, key resolution)
                                     ▲
                               auth.server.ts (login)
 ```
@@ -61,9 +61,9 @@ exists; nothing outside `resolution.server.ts` knows that manifests are files in
 
 | File | Responsibility |
 | :--- | :--- |
-| **`permissions.ts`** | The permission vocabulary: 21 permissions across four domains, each with a `scope` (`instance` \| `bucket` \| `collection`) and a `domain`. Derives `InstancePermission` and `ResourceScopedPermission` from that table, which is what makes omitting a required resource a *compile* error. Imports nothing. |
+| **`permissions.ts`** | The permission vocabulary: 19 permissions across four domains, each with a `scope` (`instance` \| `bucket` \| `collection`) and a `domain`. Derives `InstancePermission` and `ResourceScopedPermission` from that table, which is what makes omitting a required resource a *compile* error. Imports nothing. |
 | **`grants.ts`** | `Grant` — a permission selector paired with the resource it applies to, each axis independently wildcardable. Owns `grantSatisfies`, the single matcher. |
-| **`roles.ts`** | `Role` (a name and a set of grants) and `composeGrants`, the union of several roles with exact duplicates removed. Also the `SuperAdmin` role, which is an ordinary role holding the wildcard grant — not a special case in the matcher. |
+| **`roles.ts`** | `Role` (a name and a set of grants) and `composeGrants`, the union of several roles with exact duplicates removed. A role holding the wildcard grant is an ordinary role — not a special case in the matcher. |
 | **`context.ts`** | `AuthContext` — the subject, its resolved grants, and whether that authority came from Tier-1 configuration. Threaded explicitly through service functions rather than read from ambient state, so omitting it is a type error. |
 | **`enforce.ts`** | `requirePermission` (throws, returns nothing) and `hasPermission` (returns a boolean, **presentation only**), plus `PermissionDeniedError`. The entry point every service function will use. |
 
@@ -76,7 +76,8 @@ exists; nothing outside `resolution.server.ts` knows that manifests are files in
 | **`manifests.server.ts`** | Bucket paths, signed writes, and quarantine. Reads **raw bytes**, because a signature attests to what was written rather than to what a parser made of it. |
 | **`resolution.ts`** | Pure resolution: subject + authorization data → `AuthContext`. Owns the fail-closed rules and the handling of dangling role references. |
 | **`resolution.server.ts`** | Orchestration: read → verify → parse → resolve, plus quarantine-and-replace and the operational alert. |
-| **`seedAdmin.server.ts`** | `isSeedAdmin`, resolved from `genoa.config` alone. Tiny on purpose — it is the root of authority and should be readable at a glance. |
+| **`principals.ts`** | `formatHumanPrincipal`, `parsePrincipalKey` and `isValidHumanPrincipalKey`: a person is keyed `<provider>:<subject>`, split on the first colon only. |
+| **`declared.server.ts`** | The Tier-1 declarations, read from `genoa.config` alone. They resolve without consulting storage, which is what makes an instance recoverable. |
 
 ### The `.server.ts` boundary
 
@@ -85,8 +86,8 @@ every file *without* the suffix is pure, unit-testable without mocking storage, 
 from a Svelte component when the adaptive UI arrives. Every file *with* it touches configuration or
 the bucket.
 
-That is why `resolution.ts` and `resolution.server.ts` are two files rather than one, and why
-`isSeedAdmin` is passed into `resolveSubject` as a boolean instead of being called inside it.
+That is why `resolution.ts` and `resolution.server.ts` are two files rather than one, and why the
+merged authorization data is passed into `resolveSubject` instead of being read inside it.
 
 ---
 
@@ -95,9 +96,9 @@ That is why `resolution.ts` and `resolution.server.ts` are two files rather than
 ```
 login (auth.server.ts)
   └─ authenticate()                    identity provider returns { subject, email }
-  └─ resolvePrincipal(subject)         resolution.server.ts
-       ├─ isSeedAdmin?  ── yes ──►     wildcard grants, storage never touched
-       └─ no
+  └─ resolvePrincipal(<provider>:<subject>)   resolution.server.ts
+       ├─ Tier-1 declarations merged     storage never needed for them
+       └─ stored authorization
             ├─ readRawManifest()       roles.json, users.json
             ├─ peekUnverifiedHeader()  keyId, for lookup only
             ├─ resolveVerificationKey  via the root-signed key registry
@@ -112,9 +113,9 @@ in where it was declared, never in how it is matched. When the stored authorizat
 the source is the declarations alone, so the subjects configuration names still resolve: a recovery
 path that requires the bucket to be readable is no recovery path for a bucket that is not.
 
-There is no privileged identity. What was the seed administrator is now an ordinary Tier-1
-assignment carrying a role with full authority, which is also why a declaration
-cannot be edited at runtime — the attempt is refused when it is made.
+There is no privileged identity. A declared administrator is an ordinary Tier-1 assignment carrying a
+role with full authority, which is also why a declaration cannot be edited at runtime — the attempt
+is refused when it is made.
 
 Any verdict along that chain — not JSON, not an envelope, unknown or revoked key, bad signature,
 schema-invalid — quarantines the document and replaces it, and the resolution grants nothing. There
@@ -130,8 +131,8 @@ that tolerates one — a `manifestTrust: 'accept-unsigned'` option existed brief
 because a setting permitting unverified authorization data is a setting that gets left enabled.
 
 A manifest that fails verification is **quarantined** to `.genoacms/security/rejected/` and replaced
-with a fresh empty signed manifest. The outcome is the same seed-administrator-only recovery mode as
-rejecting it, but the administrator can sign in and rebuild rather than repairing storage by hand,
+with a fresh empty signed manifest. The outcome is the same declarations-only recovery mode as
+rejecting it, but a declared administrator can sign in and rebuild rather than repairing storage by hand,
 and the rejected document survives as evidence.
 
 The distinction the read path turns on is **verdict versus outage**: a failed signature, an unknown
@@ -139,16 +140,18 @@ key and a revoked key are verdicts, and the manifest is replaced. Storage or the
 *unreachable* propagates instead — replacing on a transient failure would destroy authorization data
 merely because it could not be read.
 
-**Grants are resolved at login only.** There is no request-time `AuthContext` yet — the session
-token still carries only `{ sub, email }`. Until the token carries resolved grants, `enforce.ts` has
-no context to be called with outside of tests.
+**Grants are resolved per request.** The access token carries `{ sub, email, provider }`; the hook
+resolves `<provider>:<sub>` through a cache whose window is the signed policy's `grantCacheSeconds`.
+A token without `provider` fails verification, so session renewal mints one from the session family.
+
+**`genoacms.users.v1` is not read.** A stored v1 manifest is refused without quarantining: resolution
+falls back to the Tier-1 declarations and administration answers `manifest/needs-migration`.
 
 ## Not here yet
 
 | | Lands with |
 | :--- | :--- |
 | `sessions.json` and refresh-token records | the session model, which defines their shape |
-| First-run `SuperAdmin` provisioning | bootstrapping, using `writeRolesManifest` / `writeUsersManifest` |
 | `requirePermission` calls in service functions | service-layer enforcement |
 | Field-level masking | declared against collection schemas, not as permissions |
 
@@ -161,7 +164,7 @@ no context to be called with outside of tests.
 | `permissions.test.ts` | the table is complete, partitioned by domain, and rejects inherited object properties as permissions |
 | `enforce.test.ts` | the matcher, both wildcard axes, and the two ways it could silently over-grant |
 | `manifests.test.ts` | schema rejection, whole-manifest failure, unsafe keys, round-tripping |
-| `resolution.test.ts` | fail-closed behavior, seed-admin recovery, dangling roles, trust policy |
+| `resolution.test.ts` | fail-closed behavior, declarations-only recovery, dangling roles, provider-scoped principals |
 
 Security-critical guards in this module are **mutation-tested**: break the guard, confirm the suite
 fails, restore. A denial test passes just as happily against code that denies *everything*, so the

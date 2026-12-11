@@ -33,7 +33,8 @@ const rolesManifestPath = join(securityDirectory, 'roles.json')
 const usersManifestPath = join(securityDirectory, 'users.json')
 
 const ROLES_DOCUMENT: DocumentType = 'genoacms.roles.v1'
-const USERS_DOCUMENT: DocumentType = 'genoacms.users.v1'
+const USERS_DOCUMENT: DocumentType = 'genoacms.users.v2'
+const EARLIER_USERS_DOCUMENT: DocumentType = 'genoacms.users.v1'
 
 interface RawManifest {
   text: string
@@ -96,6 +97,7 @@ export {
   usersManifestPath,
   ROLES_DOCUMENT,
   USERS_DOCUMENT,
+  EARLIER_USERS_DOCUMENT,
   readRawManifest,
   writeSignedManifest,
   writeRolesManifest,

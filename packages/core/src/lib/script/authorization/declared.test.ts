@@ -34,11 +34,14 @@ describe('parsing declarations', () => {
   it('parses roles and assignments', () => {
     const value = unwrap(parseDeclarations(
       { Administrator: adminGrants },
-      { 'subject-1': ['Administrator'] }
+      { 'array:subject-1': ['Administrator'], 'agent:ci': ['Administrator'] }
     ))
 
     expect(value.roles).toEqual([{ name: 'Administrator', grants: adminGrants }])
-    expect(value.users).toEqual([{ subject: 'subject-1', email: '', roles: ['Administrator'] }])
+    expect(value.users).toEqual([
+      { subject: 'array:subject-1', email: '', roles: ['Administrator'] },
+      { subject: 'agent:ci', email: '', roles: ['Administrator'] }
+    ])
   })
 
   it('rejects a malformed role rather than skipping it', () => {
@@ -51,10 +54,18 @@ describe('parsing declarations', () => {
   })
 
   it('rejects a malformed assignment', () => {
-    const result = parseDeclarations(undefined, { 'subject-1': 'Administrator' })
+    const result = parseDeclarations(undefined, { 'array:subject-1': 'Administrator' })
     expect(result).toMatchObject({ ok: false })
     if (result.ok) throw new Error('unreachable')
     expect(result.reason).toContain('authorization.assignments')
+  })
+
+  it('TIR-1: declared assignments reject undeclared roles and unscoped human subjects', () => {
+    expect(parseDeclarations({ Admin: adminGrants }, { 'array:u1': ['StoredOnly'] }).ok).toBe(false)
+    expect(parseDeclarations({ Admin: adminGrants }, { u1: ['Admin'] }).ok).toBe(false)
+    expect(parseDeclarations({ Admin: adminGrants }, { ':u1': ['Admin'] }).ok).toBe(false)
+    expect(parseDeclarations({ Admin: adminGrants }, { 'array:': ['Admin'] }).ok).toBe(false)
+    expect(parseDeclarations({ Admin: adminGrants }, { 'idp:sub:with:colon': ['Admin'] }).ok).toBe(true)
   })
 
   it('rejects a prototype-polluting role name', () => {

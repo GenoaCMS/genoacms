@@ -1,7 +1,7 @@
 import { select, text, confirm, isCancel, note, intro, outro, log } from '@clack/prompts'
 import { isResourceScoped, getPermissionScope } from '@genoacms/internal/authorization'
 import { loadConfig } from '@genoacms/config/load'
-import { permissionOptions, render, renderKey } from './declaration.js'
+import { permissionOptions, principalKey, render, renderKey } from './declaration.js'
 
 /**
  * Composes Tier-1 role declarations and prints them to paste into `genoa.config`.
@@ -30,12 +30,13 @@ async function loadCatalog ({ root, file, mode }) {
       collection: Object.values(manifest.config.database.databases)
         .flatMap(database => database.collections)
         .map(collection => collection.name),
-      roles: Object.keys(manifest.config.authorization?.roles ?? {})
+      roles: Object.keys(manifest.config.authorization?.roles ?? {}),
+      providers: Object.keys(manifest.config.authentication?.providers ?? {})
     }
   } catch (error) {
     // Composing roles is otherwise an offline, local editing task. A project that cannot load its
     // config yet — no credentials, first run — should still be able to write a declaration.
-    return { available: false, reason: error.message, bucket: [], collection: [], roles: [] }
+    return { available: false, reason: error.message, bucket: [], collection: [], roles: [], providers: [] }
   }
 }
 
@@ -148,7 +149,27 @@ async function composeRole (catalog) {
   outro('Composed.')
 }
 
+/** The authentication provider that issued the subject: chosen when the config names them, typed otherwise. */
+async function chooseProvider (catalog) {
+  if (catalog.providers.length === 0) {
+    return await text({
+      message: 'Authentication provider key (as in authentication.providers)',
+      placeholder: 'array',
+      validate: (value) => /^[^:\s]+$/.test(value.trim()) && value.trim() !== 'agent'
+        ? undefined
+        : 'A provider key is not empty, not agent, and has no colon.'
+    })
+  }
+  return await select({
+    message: 'Which authentication provider issues the subject?',
+    options: catalog.providers.map(provider => ({ value: provider, label: provider }))
+  })
+}
+
 async function composeAssignment (catalog) {
+  const provider = await chooseProvider(catalog)
+  if (canceled(provider)) return
+
   const subject = await text({
     message: 'Subject (as issued by your authentication provider, never an email address)',
     placeholder: 'e0d5a1c4-5a0f-4a4e-9b3a-6d1c8f2b7a01',
@@ -169,7 +190,7 @@ async function composeAssignment (catalog) {
   const names = roles.split(',').map(role => role.trim()).filter(role => role.length > 0)
 
   note(
-    `assignments: {\n  ${JSON.stringify(subject.trim())}: ${render(names, 2)}\n}`,
+    `assignments: {\n  ${JSON.stringify(principalKey(provider.trim(), subject.trim()))}: ${render(names, 2)}\n}`,
     'Paste into authorization in genoa.config'
   )
   outro('Composed.')

@@ -5,7 +5,8 @@ import {
   usersManifestPath,
   writeSignedManifest,
   ROLES_DOCUMENT,
-  USERS_DOCUMENT
+  USERS_DOCUMENT,
+  EARLIER_USERS_DOCUMENT
 } from './manifests.server'
 import { parseRolesManifest, parseUsersManifest, type ManifestParseResult, type UserRecord } from './manifests'
 import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
@@ -29,8 +30,8 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
  * signature.
  *
  * A manifest that fails verification is **quarantined and replaced** with a fresh empty one. The
- * outcome is the same seed-administrator-only recovery mode as rejecting it outright — an empty
- * manifest grants nobody anything — but the administrator can sign in and rebuild rather than
+ * outcome is the same declarations-only recovery mode as rejecting it outright — an empty manifest
+ * grants nobody anything — but a declared administrator can sign in and rebuild rather than
  * repairing storage by hand, and the rejected document is preserved as evidence.
  */
 
@@ -41,6 +42,9 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
 function reportAuthorizationAlert (message: string): void {
   console.warn(`[genoacms:authorization] ${message}`)
 }
+
+const needsMigration = (path: string, type: DocumentType): string =>
+  `manifest/needs-migration: ${path} is ${type}, which this version of core does not read`
 
 const EMPTY_ROLES: JsonValue = { roles: {} }
 const EMPTY_USERS: JsonValue = { users: {} }
@@ -86,13 +90,15 @@ const replaceManifest = async (path: string, type: DocumentType, empty: JsonValu
 /**
  * @param initial what to write when the manifest is absent — the configured starting state
  * @param empty   what to write when one is rejected — nothing, regardless of configuration
+ * @param earlier a document type this version no longer reads, refused without quarantining (MAN-1)
  */
 async function loadManifest<T> (
   path: string,
   type: DocumentType,
   parse: (raw: unknown) => ManifestParseResult<T>,
   initial: JsonValue,
-  empty: JsonValue
+  empty: JsonValue,
+  earlier?: DocumentType
 ): Promise<ManifestVerdict<T>> {
   const valueOf = (template: JsonValue): T => {
     const parsed = parse(template)
@@ -118,7 +124,7 @@ async function loadManifest<T> (
     await replaceManifest(path, type, empty, raw.version)
     reportAuthorizationAlert(
       `manifest-rejected: ${path}: ${reason}. Preserved at ${quarantinePath} and replaced with an ` +
-      'empty signed manifest; permissions are seed-administrator-only until roles are rebuilt.'
+      'empty signed manifest; only Tier-1 declarations are in effect until roles are rebuilt.'
     )
     return { ok: false, reason }
   }
@@ -132,6 +138,7 @@ async function loadManifest<T> (
 
   const header = peekUnverifiedHeader(candidate)
   if (header === undefined) return await rejected('not a signed envelope')
+  if (header.type === earlier) return { ok: false, reason: needsMigration(path, header.type) } // MAN-1, TIR-3
 
   // Throws when the registry cannot be read — an outage, not a verdict, and must not replace.
   // VFY-1, ENV-6
@@ -169,10 +176,10 @@ const loadRolesManifest = async (): Promise<ManifestVerdict<Role[]>> =>
   await loadManifest<Role[]>(rolesManifestPath, ROLES_DOCUMENT, parseRolesManifest, EMPTY_ROLES, EMPTY_ROLES)
 
 const loadUsersManifest = async (): Promise<ManifestVerdict<UserRecord[]>> =>
-  await loadManifest<UserRecord[]>(usersManifestPath, USERS_DOCUMENT, parseUsersManifest, EMPTY_USERS, EMPTY_USERS)
+  await loadManifest<UserRecord[]>(usersManifestPath, USERS_DOCUMENT, parseUsersManifest, EMPTY_USERS, EMPTY_USERS, EARLIER_USERS_DOCUMENT)
 
 /**
- * Stored authorization unreadable — the recovery case that replaced the seed administrator. The
+ * Stored authorization unreadable — the recovery case. The
  * declarations still resolve, because they never depended on storage, so the subjects
  * configuration names can act while nobody else can. This is the whole reason a privileged
  * identity is no longer needed.

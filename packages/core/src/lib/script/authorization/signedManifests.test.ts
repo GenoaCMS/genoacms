@@ -171,8 +171,8 @@ describe('stored authorization that is rejected', () => {
 describe('a storage outage reading the manifests', () => {
   const ROLES_PATH = '.genoacms/security/roles.json'
   const USERS_PATH = '.genoacms/security/users.json'
-  const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
-  const STORED_USER = 'stored-user'
+  const DECLARED_ADMINISTRATOR = 'array:cc0Xb1senAPCfF7oKfErZjXSeT03'
+  const STORED_USER = 'array:stored-user'
 
   beforeEach(() => {
     memory.clear()
@@ -180,7 +180,7 @@ describe('a storage outage reading the manifests', () => {
     unavailable.clear()
     readOutages.clear()
     uploads.length = 0
-    memory.set(USERS_PATH, JSON.stringify(sign('genoacms.users.v1', { users: { [STORED_USER]: { email: 'stored@example.com', roles: ['Editor'] } } }, testSigningKey)))
+    memory.set(USERS_PATH, JSON.stringify(sign('genoacms.users.v2', { users: { [STORED_USER]: { email: 'stored@example.com', roles: ['Editor'] } } }, testSigningKey)))
     readOutages.add(ROLES_PATH)
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
@@ -215,6 +215,40 @@ describe('a storage outage reading the manifests', () => {
     declared.roles.Broken = [{ permission: 'not-a-permission', resource: '*' }]
 
     await expect(resolvePrincipal(DECLARED_ADMINISTRATOR)).rejects.toThrow(/security\/invalid-declarations/)
+  })
+})
+
+describe('a genoacms.users.v1 manifest', () => {
+  const ROLES_PATH = '.genoacms/security/roles.json'
+  const USERS_PATH = '.genoacms/security/users.json'
+  const DECLARED_ADMINISTRATOR = 'array:cc0Xb1senAPCfF7oKfErZjXSeT03'
+  const migrationReason = `manifest/needs-migration: ${USERS_PATH} is genoacms.users.v1, which this version of core does not read`
+  let earlierText: string
+
+  beforeEach(() => {
+    memory.clear()
+    clearDeclarations()
+    unavailable.clear()
+    readOutages.clear()
+    uploads.length = 0
+    earlierText = JSON.stringify(sign('genoacms.users.v1', { users: { u1: { email: 'u1@example.com', roles: [] } } }, testSigningKey))
+    memory.set(ROLES_PATH, JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey)))
+    memory.set(USERS_PATH, earlierText)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+
+  it('MAN-1, MAN-3, TIR-3, ADM-1: a genoacms.users.v1 manifest is refused without quarantining and falls back to declarations', async () => {
+    const administrator = await resolvePrincipal(DECLARED_ADMINISTRATOR)
+
+    expect(administrator.known).toBe(true)
+    expect(administrator.context.fromDeclarationsOnly).toBe(true)
+    expect(administrator.warnings[0]).toContain(migrationReason)
+    expect(uploads.filter(path => path === USERS_PATH || path.includes('rejected'))).toEqual([])
+    expect(memory.text(USERS_PATH)).toBe(earlierText)
+
+    const { loadAdministrationState } = await import('./administration.server')
+    expect(await loadAdministrationState()).toEqual({ ok: false, reason: migrationReason })
+    expect(memory.text(USERS_PATH)).toBe(earlierText)
   })
 })
 

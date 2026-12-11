@@ -121,29 +121,29 @@ describe('parseRolesManifest', () => {
 })
 
 describe('parseUsersManifest', () => {
-  it('parses users keyed by subject', () => {
+  it('parses users keyed by provider-scoped principal key', () => {
     const result = parseUsersManifest(usersManifest({
-      'subject-1': { email: 'a@example.com', roles: ['Editor'] }
+      'array:subject-1': { email: 'a@example.com', roles: ['Editor'] }
     }))
     expect(result).toEqual({
       ok: true,
-      value: [{ subject: 'subject-1', email: 'a@example.com', roles: ['Editor'] }]
+      value: [{ subject: 'array:subject-1', email: 'a@example.com', roles: ['Editor'] }]
     })
   })
 
   it('accepts a user with no roles', () => {
-    const result = parseUsersManifest(usersManifest({ 'subject-1': { email: 'a@example.com', roles: [] } }))
+    const result = parseUsersManifest(usersManifest({ 'array:subject-1': { email: 'a@example.com', roles: [] } }))
     expect(result.ok).toBe(true)
   })
 
   it('rejects a user record without roles', () => {
-    const result = parseUsersManifest(usersManifest({ 'subject-1': { email: 'a@example.com' } }))
+    const result = parseUsersManifest(usersManifest({ 'array:subject-1': { email: 'a@example.com' } }))
     expect(result.ok).toBe(false)
   })
 
   it('rejects grants smuggled onto a user, bypassing roles', () => {
     const result = parseUsersManifest(usersManifest({
-      'subject-1': { email: 'a@example.com', roles: [], grants: [{ permission: WILDCARD, resource: WILDCARD }] }
+      'array:subject-1': { email: 'a@example.com', roles: [], grants: [{ permission: WILDCARD, resource: WILDCARD }] }
     }))
     expect(result.ok).toBe(false)
   })
@@ -151,6 +151,16 @@ describe('parseUsersManifest', () => {
   it.each(['__proto__', 'constructor', 'prototype'])('rejects the unsafe subject %s', (subject) => {
     const result = parseUsersManifest(usersManifest({ [subject]: { email: 'a@example.com', roles: [] } }))
     expect(result.ok).toBe(false)
+  })
+
+  it.each(['subject-1', 'agent:ci', ':subject-1', 'array:'])('MAN-1: rejects the key %s, which is no <provider>:<subject>', (key) => {
+    const result = parseUsersManifest(usersManifest({ [key]: { email: 'a@example.com', roles: [] } }))
+    expect(result).toEqual({ ok: false, reason: `users-manifest-invalid-principal-key: ${key}` })
+  })
+
+  it('MAN-1: keeps a colon inside the subject', () => {
+    const result = parseUsersManifest(usersManifest({ 'idp:sub:with:colon': { email: '', roles: [] } }))
+    expect(result.ok).toBe(true)
   })
 
   it.each([null, undefined, 'a string', 42, []])('rejects the non-manifest value %s', (raw) => {
@@ -170,8 +180,8 @@ describe('round trip', () => {
 
   it('preserves users through serialize and parse', () => {
     const users: UserRecord[] = [
-      { subject: 'subject-1', email: 'a@example.com', roles: ['Editor'] },
-      { subject: 'subject-2', email: 'b@example.com', roles: [] }
+      { subject: 'array:subject-1', email: 'a@example.com', roles: ['Editor'] },
+      { subject: 'array:subject-2', email: 'b@example.com', roles: [] }
     ]
     const result = parseUsersManifest(JSON.parse(JSON.stringify(serializeUsersManifest(users))))
     expect(result).toEqual({ ok: true, value: users })

@@ -17,6 +17,7 @@ import { digest, type JsonValue } from './canonical'
 const DOCUMENT_TYPES = [
   'genoacms.roles.v1',
   'genoacms.users.v1',
+  'genoacms.users.v2',
   'genoacms.keyRegistry.v2',
   'genoacms.securityPolicy.v2',
   'genoacms.session.v1',

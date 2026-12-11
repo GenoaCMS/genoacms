@@ -33,13 +33,15 @@ interface AuthorizationConfig {
    */
   roles?: Record<string, Array<{ permission: Permission | '*', resource: unknown, fields?: string[] | '*' }>>
   /**
-   * Role assignments declared before deployment, as subject to role names.
+   * Role assignments declared before deployment, as principal key to role names.
    *
    * Immutable at runtime on the same terms as `roles`, and resolved **without consulting
    * storage** — which is what makes an instance recoverable when its `users.json` is absent or
    * fails verification. Every subject named here can act on such an instance; nobody else can.
    *
-   * The key is a subject as the authentication provider issues it, never an email address.
+   * The key is `agent:<name>` for an agent, or `<provider>:<subject>` for a person: `<provider>` a key of
+   * `authentication.providers` and `<subject>` as that provider issues it, never an email address.
+   * Every role named must be declared in `roles`.
    */
   assignments?: Record<string, string[]>
   /**

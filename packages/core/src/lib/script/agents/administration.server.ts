@@ -3,6 +3,7 @@ import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import { forgetSubject } from '#lib/script/authorization/grants.server.js'
+import { isAdministrationLocked } from '#lib/script/authorization/declared.server.js'
 import { loadAuthorizationSource } from '#lib/script/authorization/resolution.server.js'
 import type { Role } from '#lib/script/authorization/roles.js'
 import { readStoredAgentsForAdministration, writeStoredAgents } from './manifest.server'
@@ -51,6 +52,11 @@ function requireAdministrator (ctx: AuthContext): void {
   requirePermission(ctx, 'config:users:manage')
 }
 
+// TIR-4, AGT-3: after the first permission check, before any other
+function requireUnlocked (): void {
+  if (isAdministrationLocked()) throw new Error('administration/locked-by-configuration')
+}
+
 // AGT-3, ZU13
 function requireRoleAdministratorWhen (ctx: AuthContext, needed: boolean): void {
   if (needed) requirePermission(ctx, 'config:roles:manage')
@@ -79,6 +85,7 @@ async function create (
   input: { name: string, label: string, roles: string[] }
 ): Promise<{ subject: string, token: string }> {
   requireAdministrator(ctx)
+  requireUnlocked()
   const subject = requireValidName(input.name)
   requireRoleAdministratorWhen(ctx, input.roles.length > 0)
   const known = await loadKnownRoles()
@@ -88,13 +95,14 @@ async function create (
   const token = generateAgentToken()
   const record: AgentRecord = { subject, label: input.label, tokenHash: hashAgentToken(token), roles: input.roles, createdAt: Date.now(), createdBy: ctx.subject }
   await writeStoredAgents([...agents, record], version)
-  await forgetSubject(subject)
+  forgetSubject(subject)
   return { subject, token }
 }
 
 /** AGT-3: the previous token stops working. */
 async function reissue (ctx: AuthContext, subject: string): Promise<{ token: string }> {
   requireAdministrator(ctx)
+  requireUnlocked()
   const { agents, version } = await readStoredAgentsForAdministration()
   const stored = requireStored(subject, agents)
   requireRoleAdministratorWhen(ctx, stored.roles.length > 0)
@@ -106,21 +114,23 @@ async function reissue (ctx: AuthContext, subject: string): Promise<{ token: str
 /** AGT-3, AGT-5 */
 async function update (ctx: AuthContext, subject: string, input: { label: string, roles: string[] }): Promise<void> {
   requireAdministrator(ctx)
+  requireUnlocked()
   const { agents, version } = await readStoredAgentsForAdministration()
   const stored = requireStored(subject, agents)
   requireRoleAdministratorWhen(ctx, !sameRoleSet(stored.roles, input.roles))
   requireAssignableRoles(subject, input.roles, await loadKnownRoles())
   await writeStoredAgents(agents.map(agent => agent.subject === subject ? { ...agent, label: input.label, roles: input.roles } : agent), version)
-  await forgetSubject(subject)
+  forgetSubject(subject)
 }
 
 /** AGT-3, AGT-6 */
 async function revoke (ctx: AuthContext, subject: string): Promise<void> {
   requireAdministrator(ctx)
+  requireUnlocked()
   const { agents, version } = await readStoredAgentsForAdministration()
   requireStored(subject, agents)
   await writeStoredAgents(agents.filter(agent => agent.subject !== subject), version)
-  await forgetSubject(subject)
+  forgetSubject(subject)
 }
 
 async function createAgent (

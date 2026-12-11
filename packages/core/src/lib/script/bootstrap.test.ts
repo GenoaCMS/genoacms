@@ -57,11 +57,11 @@ vi.mock('#lib/script/utils.server.js', () => ({
 const declaredRoles: { value: unknown } = { value: undefined }
 
 vi.mock('#lib/script/host.server.js', async () => {
-  const { authorization } = await import('../../../genoa.config/authorization')
+  const { authorizationFor } = await import('../../../genoa.config/authorization')
   const { security } = await import('../../../genoa.config/security')
   return {
     host: {
-      get authorization () { return { ...authorization, roles: declaredRoles.value } },
+      get authorization () { return { ...authorizationFor('array'), roles: declaredRoles.value, assignments: {} } },
       security,
       defaultBucket: 'test-bucket'
     }
@@ -116,7 +116,7 @@ describe('bootstrapping a fresh instance', () => {
     expect(typeof roles.signature).toBe('string')
 
     const users = JSON.parse(objects.get(usersPath) as string)
-    expect(users).toMatchObject({ type: 'genoacms.users.v1', payload: { users: {} } })
+    expect(users).toMatchObject({ type: 'genoacms.users.v2', payload: { users: {} } })
   })
 
   it('signs the manifests with the registry\'s current subordinate key', async () => {

@@ -166,3 +166,15 @@ describe('a declared principal', () => {
     expect(resolveSubject('subject-1', available([], [user('subject-1', [])])).context.fromDeclarationsOnly).toBe(false)
   })
 })
+
+describe('provider-scoped principals', () => {
+  it('RES-1: users with the same subject on two providers do not share roles', () => {
+    const source = available([admin], [user('idp-a:u1', ['Administrator']), user('idp-b:u1', [])])
+
+    expect(holdsEvery(resolveSubject('idp-a:u1', source).context)).toBe(true)
+    const other = resolveSubject('idp-b:u1', source)
+    expect(other.known).toBe(true)
+    expect(other.context.grants).toEqual([])
+    expect(resolveSubject('u1', source).known).toBe(false)
+  })
+})

@@ -311,6 +311,31 @@ describe('loader rules', () => {
       .rejects.toMatchObject({ issues: [expect.objectContaining({ code: 'config/inline-forbidden' })] })
   })
 
+  it('TIR-1: loadConfig rejects provider keys named agent or containing :, unknown providers in assignments, and undeclared roles in assignments', async () => {
+    const agentKey = baseConfig()
+    agentKey.authentication.providers.agent = agentKey.authentication.providers.array
+    const colonKey = baseConfig()
+    colonKey.authentication.providers['a:b'] = colonKey.authentication.providers.array
+    const unknownProvider = baseConfig()
+    unknownProvider.authorization.assignments = { 'ghost:u1': ['Administrator'] }
+    const bareSubject = baseConfig()
+    bareSubject.authorization.assignments = { u1: ['Administrator'] }
+    const emptySubject = baseConfig()
+    emptySubject.authorization.assignments = { 'array:': ['Administrator'] }
+    const undeclaredRole = baseConfig()
+    undeclaredRole.authorization.assignments = { 'array:u1': ['StoredOnly'] }
+    const valid = baseConfig()
+    valid.authorization.assignments = { 'array:idp:sub:with:colon': ['Administrator'] }
+
+    expect(codesAt(await issuesOf(agentKey))).toContain('authentication/provider-key authentication.providers.agent')
+    expect(codesAt(await issuesOf(colonKey))).toContain('authentication/provider-key authentication.providers.a:b')
+    expect(codesAt(await issuesOf(unknownProvider))).toContain('authorization/unknown-provider authorization.assignments.ghost:u1')
+    expect(codesAt(await issuesOf(bareSubject))).toContain('authorization/principal-key authorization.assignments.u1')
+    expect(codesAt(await issuesOf(emptySubject))).toContain('authorization/principal-key authorization.assignments.array:')
+    expect(codesAt(await issuesOf(undeclaredRole))).toContain('authorization/undeclared-role authorization.assignments.array:u1')
+    expect(await issuesOf(valid)).toEqual([])
+  })
+
   it('LDR-15: reports every problem at once', async () => {
     const config = baseConfig()
     config.storage.defaultBucket = 'elsewhere'

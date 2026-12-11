@@ -2,6 +2,7 @@ import { validator, type Json } from '@exodus/schemasafe'
 import { rolesManifestSchema, usersManifestSchema } from './manifestSchemas'
 import type { Grant } from './grants'
 import type { Role } from './roles'
+import { isValidHumanPrincipalKey } from './principals'
 
 /**
  * Parsing of the authorization manifests, separated from the storage that holds them so the
@@ -12,7 +13,7 @@ import type { Role } from './roles'
  * behavior an attacker with bucket write access would want.
  */
 
-/** A CMS user. Keyed by `subject`; `email` is display metadata and is never authorization input. */
+/** A CMS user. Keyed by its principal key `<provider>:<subject>`; `email` is display metadata and is never authorization input. */
 interface UserRecord {
   subject: string
   email: string
@@ -70,7 +71,10 @@ function parseRolesManifest (raw: unknown): ManifestParseResult<Role[]> {
   return { ok: true, value: names.map(name => ({ name, grants: roles[name] })) }
 }
 
-function parseUsersManifest (raw: unknown): ManifestParseResult<UserRecord[]> {
+/** MAN-1: whether a key of the users manifest names a principal. */
+type PrincipalKeyRule = (key: string) => boolean
+
+function parseUsersManifest (raw: unknown, acceptsKey: PrincipalKeyRule = isValidHumanPrincipalKey): ManifestParseResult<UserRecord[]> {
   if (!validateUsersManifest(asJson(raw))) {
     return { ok: false, reason: `users-manifest-malformed: ${describeErrors(validateUsersManifest.errors)}` }
   }
@@ -78,6 +82,8 @@ function parseUsersManifest (raw: unknown): ManifestParseResult<UserRecord[]> {
   const subjects = Object.keys(users)
   const unsafe = findUnsafeKey(subjects)
   if (unsafe !== undefined) return { ok: false, reason: `users-manifest-unsafe-subject: ${unsafe}` }
+  const invalid = subjects.find(subject => !acceptsKey(subject))
+  if (invalid !== undefined) return { ok: false, reason: `users-manifest-invalid-principal-key: ${invalid}` }
 
   return {
     ok: true,
@@ -114,6 +120,7 @@ export {
 
 export type {
   UserRecord,
+  PrincipalKeyRule,
   ManifestParseResult,
   RolesManifestJSON,
   UsersManifestJSON

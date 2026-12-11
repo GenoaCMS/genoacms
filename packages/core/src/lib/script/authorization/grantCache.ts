@@ -18,8 +18,8 @@ import type { Resolution } from './resolution'
 type SubjectResolver = (subject: string) => Promise<Resolution>
 
 interface GrantCacheOptions {
-  /** Seconds a resolution stays usable. Zero resolves every time, which is correct but costly. */
-  ttlSeconds: number
+  /** Seconds a resolution stays usable when `get` is not given its own. Zero resolves every time, which is correct but costly. */
+  ttlSeconds?: number
   /** Bound on distinct subjects held, so a stream of unknown subjects cannot grow it without limit. */
   maxSubjects?: number
   now?: () => number
@@ -34,22 +34,22 @@ interface CacheEntry {
 
 class GrantCache {
   readonly #resolve: SubjectResolver
-  readonly #ttlMs: number
+  readonly #defaultTtlSeconds: number
   readonly #maxSubjects: number
   readonly #now: () => number
   readonly #entries = new Map<string, CacheEntry>()
   /** Shared per subject, so concurrent requests for one principal resolve once. */
   readonly #inFlight = new Map<string, Promise<Resolution>>()
 
-  constructor (resolve: SubjectResolver, options: GrantCacheOptions) {
+  constructor (resolve: SubjectResolver, options: GrantCacheOptions = {}) {
     this.#resolve = resolve
-    this.#ttlMs = options.ttlSeconds * 1_000
+    this.#defaultTtlSeconds = options.ttlSeconds ?? 0
     this.#maxSubjects = options.maxSubjects ?? DEFAULT_MAX_SUBJECTS
     this.#now = options.now ?? Date.now
   }
 
-  #fresh (entry: CacheEntry): boolean {
-    return this.#now() - entry.resolvedAt < this.#ttlMs
+  #fresh (entry: CacheEntry, ttlSeconds: number): boolean {
+    return this.#now() - entry.resolvedAt < ttlSeconds * 1_000
   }
 
   #remember (subject: string, resolution: Resolution): void {
@@ -67,10 +67,13 @@ class GrantCache {
    * remembered as "this principal has no permissions" for the whole window, turning a momentary
    * outage into a spell of confusing denials. Neither is a fallback resolution marked `outage`
    * (TIR-3, RES-4).
+   *
+   * `ttlSeconds` is the window now in force, so shortening the policy's `grantCacheSeconds` also
+   * shortens what entries already held are worth (RES-4).
    */
-  async get (subject: string): Promise<Resolution> {
+  async get (subject: string, ttlSeconds: number = this.#defaultTtlSeconds): Promise<Resolution> {
     const entry = this.#entries.get(subject)
-    if (entry !== undefined && this.#fresh(entry)) return entry.resolution
+    if (entry !== undefined && this.#fresh(entry, ttlSeconds)) return entry.resolution
 
     const existing = this.#inFlight.get(subject)
     if (existing !== undefined) return await existing

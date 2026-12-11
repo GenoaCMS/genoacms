@@ -316,7 +316,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   },
   AccountAdministrator: {
     grants: [instanceGrant('config:users:manage')],
-    allowed: ['upsertUserAccount', 'removeUserAccount']
+    allowed: ['listUserRolesAndAccounts', 'upsertUserAccount', 'removeUserAccount']
   },
   IdentityAdministrator: {
     grants: [instanceGrant('config:users:manage'), instanceGrant('config:roles:manage')],

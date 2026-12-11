@@ -23,6 +23,7 @@ const manifest = {
   config: {
     storage: { buckets: { media: { provider: 'gcs' }, assets: { provider: 'gcs' } } },
     database: { databases: { main: { provider: 'db', collections: [{ name: 'articles' }] } } },
+    authentication: { providers: { array: {}, idp: {} } },
     authorization: { roles: { Editor: [], Administrator: [] } }
   }
 }
@@ -47,6 +48,7 @@ describe('roles', () => {
     const rolesPrompt = 'Which roles? (comma separated; declared today: Editor, Administrator)'
     answering({
       'What would you like to compose?': 'assignment',
+      'Which authentication provider issues the subject?': 'array',
       'Subject (as issued by your authentication provider, never an email address)': 'e0d5a1c4',
       [rolesPrompt]: 'Editor'
     })
@@ -54,7 +56,8 @@ describe('roles', () => {
     await roles(ctx)
 
     assert.ok(promptCall(text, rolesPrompt))
-    assert.match(note.mock.calls[0][0], /"e0d5a1c4"/)
+    assert.deepEqual(promptCall(select, 'Which authentication provider issues the subject?').options.map(option => option.value), ['array', 'idp'])
+    assert.match(note.mock.calls[0][0], /"array:e0d5a1c4"/)
   })
 
   test('CLI-11: offers the declared buckets and *, or free text without a config', async () => {

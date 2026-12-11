@@ -13,7 +13,8 @@ const explanations: Record<string, string> = {
   'user/declared-in-configuration':
     'That assignment is declared in genoa.config. Change it there, not here.',
   'role/already-exists': 'A role with that name already exists.',
-  'role/super-admin-immutable': 'SuperAdmin cannot be changed.',
+  'user/invalid-principal-key':
+    'An account is keyed <provider>:<subject>, with a provider of this instance and a subject that is not empty.',
   'manifest/conflict':
     'Someone else changed this first. Reload to see the current state, then try again.'
 }

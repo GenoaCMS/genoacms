@@ -1,14 +1,16 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
-  import { Modal, Button, Input, Label, Helper } from '#lib/components/ui/index.js'
+  import { Modal, Button, Input, Label, Helper, Select } from '#lib/components/ui/index.js'
   import RoleSelector from './RoleSelector.svelte'
   import { enhanceWithToast } from '../formToast'
 
   interface Props {
     /** Every role that exists, so the assignment can only name one of them. */
     available: string[]
+    /** The keys of `authentication.providers`: a subject is only meaningful with the provider that issued it. */
+    providers: string[]
   }
-  const { available }: Props = $props()
+  const { available, providers }: Props = $props()
 
   let open = $state(false)
 </script>
@@ -26,12 +28,22 @@
       use:enhance={enhanceWithToast('Account added', 'Account not added', () => { open = false })}
     >
       <Label class="text-sm font-medium">
+        Provider:
+        <Select class="w-full mt-1" name="provider" required>
+          {#each providers as provider (provider)}
+            <option value={provider}>{provider}</option>
+          {/each}
+        </Select>
+      </Label>
+
+      <Label class="text-sm font-medium">
         Subject:
         <Input type="text" class="w-full mt-1" name="subject" required placeholder="a1b2c3d4-..." />
       </Label>
       <Helper>
-        The identifier your authentication provider issues — never an email address. Email
-        addresses are reassigned; a subject is not.
+        The identifier the chosen provider issues — never an email address. Email addresses are
+        reassigned; a subject is not. The account is stored as <code>provider:subject</code>, so the
+        same subject at another provider is another account.
       </Helper>
 
       <Label class="text-sm font-medium">

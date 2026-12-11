@@ -168,3 +168,19 @@ describe('bounded size', () => {
     expect(resolve).toHaveBeenCalledTimes(5)
   })
 })
+
+describe('a live window', () => {
+  it('RES-4: shortening grantCacheSeconds in the policy takes effect without restart', async () => {
+    let clock = 0
+    const { resolve } = controllable()
+    const cache = new GrantCache(resolve, { now: () => clock })
+
+    await cache.get('array:u1', 300)
+    clock += 6_000
+    await cache.get('array:u1', 300)
+    expect(resolve).toHaveBeenCalledTimes(1)
+
+    await cache.get('array:u1', 5)
+    expect(resolve).toHaveBeenCalledTimes(2)
+  })
+})

@@ -1,6 +1,6 @@
 import { test, describe } from 'vitest'
 import assert from 'node:assert/strict'
-import { permissionOptions, render, renderKey } from './declaration.js'
+import { permissionOptions, principalKey, render, renderKey } from './declaration.js'
 import { permissions, isPermission } from '@genoacms/internal/authorization'
 
 /**

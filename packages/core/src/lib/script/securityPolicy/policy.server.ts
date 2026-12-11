@@ -230,6 +230,31 @@ async function accessPolicy (): Promise<AccessPolicy> {
   return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
 }
 
+const ACCESS_POLICY_REFRESH_MS = 60_000
+
+interface CachedAccessPolicy {
+  policy: AccessPolicy
+  readAt: number
+}
+
+let cachedAccess: CachedAccessPolicy | undefined
+
+const isFresh = (cached: CachedAccessPolicy, now: number): boolean =>
+  now - cached.readAt < ACCESS_POLICY_REFRESH_MS
+
+/** RES-4: the access policy re-read at least every 60,000 ms, so a shortened `grantCacheSeconds` takes effect without a restart. */
+async function cachedAccessPolicy (now: number = Date.now()): Promise<AccessPolicy> {
+  if (cachedAccess !== undefined && isFresh(cachedAccess, now)) return { ...cachedAccess.policy }
+  const policy = await accessPolicy()
+  cachedAccess = { policy, readAt: now }
+  return { ...policy }
+}
+
+/** RES-4: called when this process writes the policy, so the new window applies at once. */
+function invalidateAccessPolicyCache (): void {
+  cachedAccess = undefined
+}
+
 /** POL-3: the policy everything but sign-in reads, or why there is none to read. */
 async function governingPolicy (): Promise<GoverningPolicy> {
   const stored = await readStoredPolicy()
@@ -283,6 +308,8 @@ export {
   unreadableMark,
   readStoredPolicy,
   accessPolicy,
+  cachedAccessPolicy,
+  invalidateAccessPolicyCache,
   governingPolicy,
   writePolicy
 }

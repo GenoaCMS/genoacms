@@ -3,6 +3,7 @@ import { authenticateRequest } from '#lib/script/auth/auth.server.js'
 import { ensureInstanceInitialized } from '#lib/script/bootstrap.server.js'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
 import { clientAddressOf, withRequestIdentity } from '#lib/script/authorization/context.js'
+import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { logServerError } from '#lib/script/serverErrors.server.js'
@@ -12,8 +13,8 @@ import type { JWTPayload } from 'jose'
 
 // Once per process, before anything is served. Awaited at module scope rather than per request so
 // that a fresh instance has its signing keys and manifests in place before the first login, not
-// after whichever request first happens to need them — which, for an instance whose only user is
-// the seed administrator, is never. Skipped while SvelteKit runs the app to analyse the build
+// after whichever request first happens to need them — which, for an instance whose only
+// principals are declared in genoa.config, is never. Skipped while SvelteKit runs the app to analyse the build
 // (build.md PD8): a build must not bootstrap the instance it is built for.
 if (!building) await ensureInstanceInitialized()
 
@@ -33,8 +34,8 @@ async function attachPrincipal (event: RequestEvent): Promise<void> {
   if (payload === undefined) return
 
   event.locals.user = payload
-  if (typeof payload.sub !== 'string') return
-  const context = await getAuthContext(payload.sub)
+  if (typeof payload.sub !== 'string' || typeof payload.provider !== 'string') return
+  const context = await getAuthContext(formatHumanPrincipal(payload.provider, payload.sub)) // RES-1, RES-3
   if (context === undefined) return
   // ACT-6, AD4
   event.locals.auth = withRequestIdentity(context, { email: emailOf(payload), address: clientAddressOf(event) })

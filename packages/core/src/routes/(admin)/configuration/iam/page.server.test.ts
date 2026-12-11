@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { clearDeclarations } from '#lib/script/testing/host.js'
-import { principal, type Parsed } from '#lib/script/testing/requests.js'
+import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 
 const database = vi.hoisted(() => ({ unavailable: false }))
 
@@ -25,6 +26,7 @@ const { load } = await import('./+page.server')
 const ROLES_PATH = '.genoacms/security/roles.json'
 const AGENTS_PATH = '.genoacms/security/agents.json'
 const administrator = principal(['config:roles:manage', 'config:users:manage'])
+const accountManager = principal(['config:users:manage'])
 
 async function thrownBy (run: () => Promise<unknown>): Promise<Parsed> {
   try {
@@ -53,5 +55,29 @@ describe('opening the IAM screen', () => {
     memory.set(ROLES_PATH, 'not json')
     database.unavailable = true
     expect(await thrownBy(async () => await load({ locals: { auth: administrator } } as never)), 'resources').toMatchObject(unreadable)
+  })
+})
+
+describe('an account manager opening the IAM screen', () => {
+  it('ENF-3: a principal holding only config:users:manage can load the IAM screen and see accounts without grantable resources', async () => {
+    memory.clear()
+    const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
+    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }])
+    await writeUsersManifest([{ subject: 'array:u1', email: 'u1@example.com', roles: ['Editor'] }])
+
+    const data = await load({ locals: { auth: accountManager } } as never) as Parsed
+
+    expect(data.accounts.map((entry: Parsed) => entry.account.subject)).toContain('array:u1')
+    expect(data.agents).toEqual(expect.any(Array))
+    expect(data.resources).toEqual({ buckets: [], collections: [] })
+    expect(data.roles.length).toBeGreaterThan(0)
+    expect(data.roles.every((entry: Parsed) => !entry.editable)).toBe(true)
+    expect(data.authProviders).toEqual(['array'])
+  })
+
+  it('ENF-3: a principal holding neither permission is refused', async () => {
+    const denied = await thrownBy(async () => await load({ locals: { auth: principal(['config:keys:manage']) } } as never))
+
+    expect(denied).toBeInstanceOf(PermissionDeniedError)
   })
 })
