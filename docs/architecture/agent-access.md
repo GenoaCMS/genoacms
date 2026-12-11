@@ -228,7 +228,7 @@ upload carries no content type.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| TF1 | **An agent's edits are not recorded on the server.** As for people (`components.md` NF13), nothing records which principal saved a header, a body or a page entry. A publication names its publisher (`components.md` PUB-4), so what an agent publishes is attributable; what it only saved, or built, is not. | open; to be fixed by the activity record (`activity.md` AU1, no RFC yet) |
+| TF1 | *History.* **An agent's edits are not recorded on the server.** As for people (`components.md` NF13), nothing records which principal saved a header, a body or a page entry. A publication names its publisher (`components.md` PUB-4), so what an agent publishes is attributable; what it only saved, or built, is not. | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
 
 ### History
 
