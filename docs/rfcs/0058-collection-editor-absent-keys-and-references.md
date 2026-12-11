@@ -18,12 +18,13 @@ Fixes 11 open findings in `docs/architecture/collections.md` (`OF1`, `OF2`, `OF3
 
 1. **Absent keys stay absent when opening existing documents; explicit defaults on create / add item
    (`OF2`, `OF3`, `OF11`, `OF14`, OU10, OD16).**
-   - Remove the mount-time `untrack(() => if (value === undefined) onvalue(...))` blocks from
-     `StringInput.svelte`, `TextInput.svelte`, `NumberInput.svelte`, `BooleanInput.svelte`,
-     `EnumInput.svelte`, and `Const.svelte`.
-   - `Const.svelte` no longer writes on mount inside an absent optional object (`M16`); a
-     discriminated object variant sets its discriminator `const` only when the user creates a new
-     item/document or explicitly selects/switches a variant in `ObjectInput.svelte`.
+   - Remove the mount-time `untrack(() => if (value === undefined) onvalue(...))` / `$effect` default
+     writes from `StringInput.svelte`, `TextInput.svelte`, `MarkdownInput.svelte`,
+     `NumberInput.svelte`, `BooleanInput.svelte`, and `EnumInput.svelte`, and delete the now-empty
+     `Const.svelte`.
+   - A discriminated object variant sets its discriminator `const` only when the user creates a new
+     item/document, explicitly selects/switches a variant in `ObjectInput.svelte`, or first edits a
+     field inside an absent discriminated object (`M16`).
    - Add a pure `seedDocumentDefaults(schema)` / `seedItemValue(schema)` helper (`defaults.ts`)
      used by `NewDocument.svelte` (when opening the create-document dialog) and `ArrayInput.svelte`
      (when clicking `Add item`), so scalar list items (`string`, `number`, `boolean`) and schema
@@ -46,18 +47,19 @@ Fixes 11 open findings in `docs/architecture/collections.md` (`OF1`, `OF2`, `OF3
    - `fieldKind.ts`: normalize nullable type lists (`['T', 'null']` / `['null', 'T']` → `'T'`) and
      map `type: 'integer'` to `'number'` (`OF4`), passing `step="1"` for integers and `step="any"`
      for numbers.
-   - `create.remote.ts` and `update.remote.ts`: return `errors: error.issues` from
+   - `create.remote.ts` and `update.remote.ts`: return `errors: error.errors` from
      `DocumentValidationError` instead of `errors: undefined` (`OF10`); `NewDocument.svelte` and
-     `[documentId]/+page.svelte` format and display the failing paths/keywords in the toast.
+     `[documentId]/+page.svelte` format and display the failing paths/keywords via a shared
+     `validationIssues.ts` helper in the toast.
    - Remove the dead `storageResource` string format from `database/validators.ts` (`OF21`).
 3. **Collection listing & editor UI safety (`OF1`, `OF13`, `OF18`).**
    - Scope `DocumentSelection` per collection (replacing the module-level singleton in
      `packages/core/src/lib/script/database/SelectionRune.svelte.ts`) via a small
-     `CollectionScope.svelte` context provider inside `{#key data.collectionName}` in
+     `CollectionScope.svelte` context provider inside `{#key page.params.collectionName}` in
      `[collectionName]/+layout.svelte`, with proper `onDestroy` cleanup of `SelectActionRune`'s
-     `ITC` channel so picker windows clean up cleanly (`OF1`, `M17`).
+     `ITC` channel (via `SelectAction.destroy()`) so picker windows clean up cleanly (`OF1`, `M17`).
    - Gate `saveOnShortcut` (`Ctrl+S` / `⌘+S`) in `[documentId]/+page.svelte` on
-     `hasPermission(data.permissions, 'db:collection:write', document.reference.collection.name)`
+     `isPermitted(data.grants, { permission: 'db:collection:write', resource: document.reference.collection.name })`
      (`OF13`).
    - Add `aria-hidden="true"` to decorative `<i class="bi ...">` icons in collection cards, list
      item headers, and editor buttons (`OF18`).
@@ -72,20 +74,21 @@ Fixes 11 open findings in `docs/architecture/collections.md` (`OF1`, `OF2`, `OF3
 | `packages/core/src/lib/script/database/validators.ts` | Remove the dead `storageResource` string format (`OF21`). |
 | `packages/core/src/lib/script/database/validation.ts` | Key `validators` WeakMap by the original `schema`; on cache miss run `stripReferenceAnnotations(schema)` before calling `validator(...)` in strict default mode (`OD17`, `DOC-8`, `M18`). |
 | `packages/core/src/lib/script/database/collections.test.ts` | Validate example collections through `validateDocument` instead of raw `schemasafe` (`OD17`). |
-| `packages/core/src/lib/script/database/SelectionRune.svelte.ts` | Export `DocumentSelection` class (and remove the module-level cross-collection singleton default export) (`OF1`). |
-| `packages/core/src/lib/script/database/SelectActionRune.svelte.ts` | Accept a `DocumentSelection` instance and expose `destroy()` to close its `ITC` `BroadcastChannel` (`OF1`, `M17`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/CollectionScope.svelte` | **New:** context provider component mounted inside `{#key data.collectionName}` that creates a per-collection `DocumentSelection` and `SelectActionRune`, sets Svelte context, and calls `destroy()` on unmount (`OF1`, `M17`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/+layout.svelte`, `Selectable.svelte`, `SelectAll.svelte`, `Delete.svelte`, `ConfirmSelection.svelte` | Mount `CollectionScope` inside `{#key data.collectionName}` and read `DocumentSelection` from context (`OF1`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/create.remote.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/update.remote.ts` | Return `errors: error.issues` on `DocumentValidationError` instead of `errors: undefined` (`OF10`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/defaults.ts` | **New:** pure helpers `seedDocumentDefaults(schema)` (for `NewDocument.svelte`) and `seedItemValue(schema)` (for `ArrayInput.svelte` `Add item`), applying schema `default`, discriminator `const`, and minimal scalar seeds (`''`, `0`, `false`) only on explicit creation (`OD16`, `M15`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/NewDocument.svelte` | Initialize new document with `seedDocumentDefaults(collectionReference.schema)` and format `result.errors` in the error toast (`OF10`, `M15`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/+page.svelte` | Format `result.errors` in the error toast (`OF10`); gate `saveOnShortcut` on `db:collection:write` permission (`OF13`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.svelte`, `ObjectInput.svelte` | Avoid mutating props directly; delete keys when `propValue === undefined`; emit discriminator `const` in `ObjectInput` only when the user selects/switches a variant (`OF2`, `OF3`, `M16`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/ArrayInput.svelte` | Use `seedItemValue(items)` on `Add item` instead of `{ value: undefined }` (`M15`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/fieldKind.ts`, `Input.svelte` | Normalize nullable type lists (`['T', 'null']` → `'T'`) and map `type: 'integer'` to `'number'` (`OF4`); read `schema['x-reference']` instead of `schema.description` (`OF7`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/StringInput.svelte`, `TextInput.svelte`, `BooleanInput.svelte`, `NumberInput.svelte`, `EnumInput.svelte`, `Const.svelte` | Remove mount-time `untrack` default emissions (`OF2`, `OF3`, `M16`). `NumberInput`: empty input emits `undefined` (`OF11`), `step={integer ? '1' : 'any'}` (`OF4`). `EnumInput`: add clear control emitting `undefined` (`OF14`). |
+| `packages/core/src/lib/script/database/SelectionRune.svelte.ts` | Export `DocumentSelection` class and context helpers (and remove the module-level cross-collection singleton default export) (`OF1`). |
+| `packages/core/src/lib/script/selection/SelectAction.svelte.ts`, `packages/core/src/lib/script/database/SelectActionRune.svelte.ts` | Expose `destroy()` on `SelectAction` to close its private `#itc` `BroadcastChannel`, and accept a `DocumentSelection` instance in `SelectActionRune` (`OF1`, `M17`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/CollectionScope.svelte` | **New:** context provider component mounted inside `{#key page.params.collectionName}` that creates a per-collection `DocumentSelection` and `SelectActionRune`, sets Svelte context, and calls `destroy()` on unmount (`OF1`, `M17`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/+layout.svelte`, `Selectable.svelte`, `SelectAll.svelte`, `Delete.svelte`, `ConfirmSelection.svelte` | Mount `CollectionScope` inside `{#key page.params.collectionName}` and read `DocumentSelection` from context (`OF1`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/create.remote.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/update.remote.ts` | Return `errors: error.errors` on `DocumentValidationError` instead of `errors: undefined` (`OF10`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/validationIssues.ts` | **New:** shared `failureMessage` helper formatting `result.errors` for create/update error toasts (`OF10`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/defaults.ts` | **New:** pure helpers `seedDocumentDefaults(schema)` (for `NewDocument.svelte`), `seedItemValue(schema)` (for `ArrayInput.svelte` `Add item`), and `withField`, applying schema `default`, discriminator `const`, and minimal scalar seeds (`''`, `0`, `false`) only on explicit creation (`OD16`, `M15`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/NewDocument.svelte` | Initialize new document with `seedDocumentDefaults(collectionReference.schema)`, format `result.errors` via `failureMessage`, and add `aria-hidden="true"` to decorative icons (`OF10`, `OF18`, `M15`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/+page.svelte` | Format `result.errors` via `failureMessage` (`OF10`); gate `saveOnShortcut` on `db:collection:write` via `isPermitted(data.grants, ...)` (`OF13`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.svelte`, `ObjectInput.svelte` | Avoid mutating props directly; delete keys when `propValue === undefined`; emit discriminator `const` in `ObjectInput` when the user selects/switches a variant or first edits a field of an absent discriminated object (`OF2`, `OF3`, `M16`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/ArrayInput.svelte` | Use `seedItemValue(items)` on `Add item` instead of `{ value: undefined }` and add `aria-hidden="true"` to decorative icons (`M15`, `OF18`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/fieldKind.ts`, `Input.svelte` | Normalize nullable type lists (`['T', 'null']` → `'T'`) and map `type: 'integer'` to `'number'` (`OF4`); read `schema['x-reference']` instead of `schema.description` (`OF7`); remove deleted `Const.svelte` branch. |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/StringInput.svelte`, `TextInput.svelte`, `MarkdownInput.svelte`, `BooleanInput.svelte`, `NumberInput.svelte`, `EnumInput.svelte`, `Const.svelte` (deleted) | Remove mount-time `untrack`/`$effect` default emissions and delete the empty `Const.svelte` (`OF2`, `OF3`, `M16`). `NumberInput`: empty input emits `undefined` (`OF11`), `step={integer ? '1' : 'any'}` (`OF4`). `EnumInput`: add clear control emitting `undefined` (`OF14`). |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Reference/Reference.svelte`, `References.svelte` | Read `schema['x-reference']` instead of `schema.description` (`OF7`). |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/ArrayItem.svelte`, `packages/core/src/lib/components/CardLink.svelte`, `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/Update.svelte` | Add `aria-hidden="true"` to decorative Bootstrap Icons (`OF18`). |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/ArrayItem.svelte`, `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/UUIDInput.svelte`, `packages/core/src/lib/components/editors/PickerButton.svelte`, `packages/core/src/routes/(admin)/collections/[collectionName]/[documentId]/Update.svelte` | Add `aria-hidden="true"` to decorative Bootstrap Icons (`OF18`; `CardLink.svelte` already hides its icon in `CardLinkContents`). |
 | `packages/docs/src/routes/guide/config/services/+page.md` | Update `reference()` documentation from `description` to `x-reference` (`OF7`). |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/pickers.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/documents.remote.test.ts`, `packages/core/src/lib/script/database/user.server.test.ts`, `packages/core/e2e/collections.test.ts` | Update `x-reference` / absent-key fixtures and add regression tests for all 11 findings. |
 
@@ -125,7 +128,7 @@ document service, which validates the document (DOC-8). Each returns:
 | Case | Result |
 | :-- | :-- |
 | a missing argument | `{ status: 'fail', text: 'Invalid data format' }` |
-| invalid data | `{ status: 'fail', text: 'Invalid document data', errors }`, where `errors` is `DocumentValidationError.issues` (`Array<{ instancePath, keyword }>`, with OU7 hidden-field masking) |
+| invalid data | `{ status: 'fail', text: 'Invalid document data', errors }`, where `errors` is `DocumentValidationError.errors` (`Array<{ instancePath, keyword }>`, with OU7 hidden-field masking) |
 | created | `{ status: 'success', text: 'Document created', id }`, the new document's id |
 | updated | `{ status: 'success', text: 'Document updated' }` |
 | a permission denial | thrown, not returned |
