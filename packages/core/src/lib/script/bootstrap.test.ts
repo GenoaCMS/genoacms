@@ -116,7 +116,7 @@ describe('bootstrapping a fresh instance', () => {
     expect(typeof roles.signature).toBe('string')
 
     const users = JSON.parse(objects.get(usersPath) as string)
-    expect(users).toMatchObject({ type: 'genoacms.users.v2', payload: { users: {} } })
+    expect(users).toMatchObject({ type: 'genoacms.users.v1', payload: { users: {} } })
   })
 
   it('signs the manifests with the registry\'s current subordinate key', async () => {

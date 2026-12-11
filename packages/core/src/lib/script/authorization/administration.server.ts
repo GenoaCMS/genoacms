@@ -1,5 +1,4 @@
 import { isPreconditionFailed } from '@genoacms/contracts/storage'
-import { peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import {
   readRawManifest,
@@ -7,8 +6,7 @@ import {
   rolesManifestPath,
   usersManifestPath,
   ROLES_DOCUMENT,
-  USERS_DOCUMENT,
-  EARLIER_USERS_DOCUMENT
+  USERS_DOCUMENT
 } from './manifests.server'
 import {
   parseRolesManifest,
@@ -70,10 +68,6 @@ async function loadManifest<T> (
     candidate = JSON.parse(raw.text)
   } catch {
     return { ok: false, reason: `manifest/not-json: ${path}` }
-  }
-
-  if (peekUnverifiedHeader(candidate)?.type === EARLIER_USERS_DOCUMENT) {
-    return { ok: false, reason: `manifest/needs-migration: ${path} is ${EARLIER_USERS_DOCUMENT}, which this version of core does not read` } // MAN-1, ADM-1
   }
 
   const read = await readSignedDocument(candidate, type)

@@ -180,7 +180,7 @@ describe('a storage outage reading the manifests', () => {
     unavailable.clear()
     readOutages.clear()
     uploads.length = 0
-    memory.set(USERS_PATH, JSON.stringify(sign('genoacms.users.v2', { users: { [STORED_USER]: { email: 'stored@example.com', roles: ['Editor'] } } }, testSigningKey)))
+    memory.set(USERS_PATH, JSON.stringify(sign('genoacms.users.v1', { users: { [STORED_USER]: { email: 'stored@example.com', roles: ['Editor'] } } }, testSigningKey)))
     readOutages.add(ROLES_PATH)
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
@@ -218,11 +218,11 @@ describe('a storage outage reading the manifests', () => {
   })
 })
 
-describe('a genoacms.users.v1 manifest', () => {
+describe('a users.json manifest with bare subjects', () => {
   const ROLES_PATH = '.genoacms/security/roles.json'
   const USERS_PATH = '.genoacms/security/users.json'
   const DECLARED_ADMINISTRATOR = 'array:cc0Xb1senAPCfF7oKfErZjXSeT03'
-  const migrationReason = `manifest/needs-migration: ${USERS_PATH} is genoacms.users.v1, which this version of core does not read`
+  const invalidReason = 'users-manifest-invalid-principal-key: u1'
   let earlierText: string
 
   beforeEach(() => {
@@ -237,18 +237,18 @@ describe('a genoacms.users.v1 manifest', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
-  it('MAN-1, MAN-3, TIR-3, ADM-1: a genoacms.users.v1 manifest is refused without quarantining and falls back to declarations', async () => {
+  it('MAN-1, MAN-3, TIR-3, ADM-1: a users.json manifest with bare subjects is rejected as invalid, quarantined on resolution, and refused in administration', async () => {
+    const { loadAdministrationState } = await import('./administration.server')
+    expect(await loadAdministrationState()).toEqual({ ok: false, reason: `manifest/invalid: ${USERS_PATH}: ${invalidReason}` })
+    expect(memory.text(USERS_PATH)).toBe(earlierText)
+
     const administrator = await resolvePrincipal(DECLARED_ADMINISTRATOR)
 
     expect(administrator.known).toBe(true)
     expect(administrator.context.fromDeclarationsOnly).toBe(true)
-    expect(administrator.warnings[0]).toContain(migrationReason)
-    expect(uploads.filter(path => path === USERS_PATH || path.includes('rejected'))).toEqual([])
-    expect(memory.text(USERS_PATH)).toBe(earlierText)
-
-    const { loadAdministrationState } = await import('./administration.server')
-    expect(await loadAdministrationState()).toEqual({ ok: false, reason: migrationReason })
-    expect(memory.text(USERS_PATH)).toBe(earlierText)
+    expect(administrator.warnings[0]).toContain(invalidReason)
+    expect(uploads.some(path => path.includes('rejected/users-'))).toBe(true)
+    expect(memory.json(USERS_PATH)).toMatchObject({ type: 'genoacms.users.v1', payload: { users: {} } })
   })
 })
 

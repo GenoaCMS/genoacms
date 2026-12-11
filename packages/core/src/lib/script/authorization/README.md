@@ -144,9 +144,6 @@ merely because it could not be read.
 resolves `<provider>:<sub>` through a cache whose window is the signed policy's `grantCacheSeconds`.
 A token without `provider` fails verification, so session renewal mints one from the session family.
 
-**`genoacms.users.v1` is not read.** A stored v1 manifest is refused without quarantining: resolution
-falls back to the Tier-1 declarations and administration answers `manifest/needs-migration`.
-
 ## Not here yet
 
 | | Lands with |

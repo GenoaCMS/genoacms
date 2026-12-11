@@ -15,7 +15,7 @@ reassigned, and a permission that rested on one would move with it.
 
 A subject is only unique within the provider that issued it, so a person is keyed
 `<provider>:<subject>`: the key in `authorization.assignments` and the key in `users.json` (a
-`genoacms.users.v2` document) are both that principal key, and the email beside it is there to render a
+`genoacms.users.v1` document) are both that principal key, and the email beside it is there to render a
 name on screen. The access token carries `sub` and `provider`; a token issued before upgrading carries
 no `provider`, so it is renewed from the session on the next request.
 
