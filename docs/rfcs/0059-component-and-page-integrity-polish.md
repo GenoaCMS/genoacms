@@ -64,7 +64,7 @@ Closes 6 open findings in `docs/architecture/components.md` (`NF3`, `NF9`, `NF10
 
 | File | Change |
 | :-- | :-- |
-| `packages/internal/src/components/attributes.d.ts`, `packages/internal/src/components/attributes.js` | Remove `'richText'` from `AttributeType` and attribute unions (`NF10`). |
+| `packages/internal/src/components/attributes.d.ts` | Remove `'richText'` from `AttributeType` and attribute unions (`NF10`). |
 | `packages/language-adapter-ts/src/emit.ts`, `packages/language-adapter-ts/src/emit.test.ts` | Remove `'richText'` branch and test fixture (`NF10`). |
 | `packages/core/src/lib/script/components/componentHeader/component/types.ts`, `schemas.ts`, `attributeInits.ts`, `attribute/schemas.ts`, `attribute/types.ts` | Remove `richText` (`NF10`). Fix `linksMetaSchema.properties.default` and `storageResourcesMetaSchema.properties.default` to validate value shapes (`NF28`). Add `exclusiveMinimum: 0` to `numberMetaSchema.properties.multipleOf` (`#1`). Export `isHeaderConsistent(header)` (`NF3`). |
 | `packages/core/src/lib/script/components/componentHeader/io.server.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/update.remote.ts`, `packages/core/src/lib/script/mcp/tools/components.server.ts` | Enforce `isHeaderConsistent` alongside `componentHeaderSchema` validation (`NF3`). |
@@ -72,13 +72,13 @@ Closes 6 open findings in `docs/architecture/components.md` (`NF3`, `NF9`, `NF10
 | `packages/core/src/lib/script/components/page/tree/dependents.server.ts` | Scan raw draft entries in `.genoacms/pages/entries/` (`entry.contents.nodes` only, reporting unreadable entries under `unreadable`) alongside published trees in `listPagesPinning` / `requireNoPublishedDependents`, and export `requireNoLinkingPages(pageName, excludingBatch?: ReadonlySet<string>)` (`NF9`, `ND18`). |
 | `packages/core/src/lib/script/components/page/page.server.ts`, `packages/core/src/lib/script/components/page/user.server.ts` | Call `requireNoLinkingPages(name, batch)` before deleting a page entry, passing the selected page set in `deleteUserPages` (`NF9`). |
 | `packages/core/src/lib/script/components/page/edits.ts`, `packages/core/src/lib/script/components/page/tree/index.ts` | Remove `richText` cases (`NF10`). In `pageEntryToReadableTree`, check every slot's child count against `schema.minItems` and throw `PageEditError('pages/slot-under-minimum', ...)` if under minimum (`NF25`). |
-| `packages/core/src/lib/script/mcp/tools/registry.server.ts`, `packages/core/src/lib/components/components/utils.ts` | Remove `richText` from `ATTRIBUTE_TYPES` and icon switch (`NF10`). |
+| `packages/core/src/lib/script/mcp/tools/registry.server.ts`, `packages/core/src/lib/components/components/utils.ts`, `packages/core/src/lib/components/components/PagesPinningComponent.svelte` | Remove `richText` from `ATTRIBUTE_TYPES` and icon switch (`NF10`); align delete-dialog wording with draft+published page dependency checks (`NF9`). |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/RichText.svelte` | **Delete** (`NF10`). |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Attribute.svelte`, `Number.svelte` | Remove `richText` branch (`NF10`). Add `step="any"` to all four `ConstraintInput` fields (`#1`). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/Attribute.svelte`, `types/Number.svelte` | Remove commented `richText` branch (`NF10`). Use `step={data.schema.multipleOf && data.schema.multipleOf > 0 ? data.schema.multipleOf : 'any'}`, `min={data.schema.minimum ?? undefined}`, `max={data.schema.maximum ?? undefined}` (`#1`). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server.ts`, `Editor/Attribute.svelte`, `Editor/types/Number.svelte` | Map `pages/slot-under-minimum` to 400 in `updateAndGenerateTree` (`NF25`); remove commented `richText` branch (`NF10`); use `step={data.schema.multipleOf && data.schema.multipleOf > 0 ? data.schema.multipleOf : 'any'}`, `min={data.schema.minimum ?? undefined}`, `max={data.schema.maximum ?? undefined}` (`#1`). |
 | `packages/docs/src/routes/reference/sdk/attributes/+page.md`, `packages/docs/src/routes/reference/mcp/+page.md` | Remove `richText` from attribute tables (`NF10`). |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts` | **New:** browser unit tests for decimal `step` and `min`/`max` = `0` handling (`#1`). |
-| `packages/core/src/lib/script/components/layout.test.ts`, `catalog.test.ts`, `componentHeader/component/attributeInits.test.ts`, `registration.server.test.ts`, `page/edits.test.ts`, `page/pages.test.ts`, `page/tree/dependents.server.test.ts`, `page/tree/index.test.ts`, `packages/core/e2e/pages.test.ts` | Remove `richText` expectations, remove `it.fails` on NF28 tests in `layout.test.ts`, and add regression tests listed below. |
+| `packages/core/src/lib/script/components/layout.test.ts`, `catalog.test.ts`, `componentHeader/component/attributeInits.test.ts`, `registration.server.test.ts`, `page/edits.test.ts`, `page/pages.test.ts`, `page/tree/dependents.server.test.ts`, `page/tree/index.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts` | Remove `richText` expectations, remove `it.fails` on NF28 tests in `layout.test.ts`, and add regression tests listed below (including MCP tool error mapping). |
 
 ## Specification
 
@@ -129,10 +129,11 @@ references the component's `uid` (CMP-10), with an error whose message starts wi
 The pages depending on a component are those whose published tree (`.genoacms/pages/readables/`,
 read verified) or current draft page entry (`.genoacms/pages/entries/`, read raw, inspecting
 `entry.contents.nodes` and ignoring `history`/`future`) has a node whose component `uid` matches.
-Each is reported with its node count (deduplicated per page name). A tree or draft entry that cannot
-be read or verified is reported as unreadable and does not refuse a deletion (ND12, ND18). The
-remote query `pagesPinningComponent(uid)` answers `{ status: 'success', pages: [{ name, nodes }],
-unreadable }`, or `{ status: 'fail', text, pages: [], unreadable: [] }`.
+Each is reported with its node count (deduplicated per page name using the larger of the published
+and draft node counts). A tree or draft entry that cannot be read or verified is reported as
+unreadable and does not refuse a deletion (ND12, ND18). The remote query `pagesPinningComponent(uid)`
+answers `{ status: 'success', pages: [{ name, nodes }], unreadable }`, or `{ status: 'fail', text,
+pages: [], unreadable: [] }`.
 
 #### CMP-11 · Component permissions (`docs/architecture/components.md`)
 
