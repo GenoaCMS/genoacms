@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: e0258434
+verified: 08a98222
 ---
 
 # Components and pages
@@ -374,10 +374,10 @@ otherwise.
 | NF9 | **Deleting a component breaks the drafts that use it, and deleting a page breaks the pages that link to it.** CMP-9 consults only published trees. A page entry with a node of a deleted component can no longer be opened (`No page named "<name>"`, PGE-3), edited or built (only `changePreviewURL` still succeeds on it via direct POST, agent tool or concurrent deletion, PGE-6). A page linking to a deleted page fails to build (TRE-3). | open; RFC-0059 (draft) |
 | NF10 | **A `richText` attribute always publishes `''` (TRE-3).** The type is offered and stored, and its value is dropped at build. | open; RFC-0059 (draft) |
 | NF11 | **Concurrent saves overwrite each other.** Every save of a header, a body or a page reads, changes and writes without a precondition, so of two editors saving the same object the later wins silently and the earlier's step is lost from the history. | fixed, RFC-0039 |
-| NF12 | **A failed read is read as absence.** Reading a header (CMP-7) or a pointer (PUB-5) treats any storage failure as a missing object, so an outage makes a component look absent or unpublished; opening a page (PGE-3) answers any failure as 404. | open; RFC-0056 (draft) |
+| NF12 | *History.* **A failed read is read as absence.** Reading a header (CMP-7) or a pointer (PUB-5) treats any storage failure as a missing object, so an outage makes a component look absent or unpublished; opening a page (PGE-3) answers any failure as 404. | fixed, RFC-0056 (`08a98222`) |
 | NF13 | *History.* **No server-side record says who edited what.** The dashboard's activity is the browser's own list of recently opened items. Only a publication names its publisher (PUB-4); a page tree records neither who built it nor when (TRE-1). | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
-| NF14 | **Publishing reports a permission denial as a failed result (PUB-6),** where the document service of [`collections.md`](collections.md) DOC-5 throws it. The form logs every failure to the console. | open; RFC-0056 (draft) |
-| NF15 | **A deletion of a prebuilt component that does not exist says it is dynamic (CMP-9).** The refusal is `components/not-prebuilt: <uid> is a dynamic component. …` for a reference that names nothing. | open; RFC-0056 (draft) |
+| NF14 | *History.* **Publishing reports a permission denial as a failed result (PUB-6),** where the document service of [`collections.md`](collections.md) DOC-5 throws it. The form logs every failure to the console. | fixed, RFC-0056 (`08a98222`) |
+| NF15 | *History.* **A deletion of a prebuilt component that does not exist says it is dynamic (CMP-9).** The refusal is `components/not-prebuilt: <uid> is a dynamic component. …` for a reference that names nothing. | fixed, RFC-0056 (`08a98222`) |
 | NF16 | **A dynamic component is always created in `typescript` (SRC-1).** No operation sets or changes `language`. | open |
 | NF17 | **`setStorageResourceValue` stores one object where a list belongs (PGE-6).** It sets a `storageResource` value, a list (CMP-3), to the first item of the selection, so building the page then fails on it. No screen calls the action: the file control saves through `update` (PGE-4). | fixed, RFC-0039 |
 | NF18 | **Deleting through the registrar reads the component before the permission is checked (CMP-11).** The kind decides which service deletes, so the header is read for a principal who may then be refused. | open; RFC-0059 (draft) |
@@ -389,7 +389,7 @@ otherwise.
 | NF24 | **A node a dynamic component keeps reaches the page once it is placed.** The SDK's DOM facade builds a component's nodes in a document with no window, so while the component renders they lead nowhere. Placing the finished tree adopts the nodes into the page's document. A component that keeps a reference past its render, in an event listener or a callback, then reaches every element of the page through `parentElement` and restyles it, and reaches `window` through `ownerDocument.defaultView`: the route that refusing the name `document` closed, open again through a property nothing refuses. No statement specifies the facade or the placement, so none is contradicted. Found 2026-11-17 by adopting a node built in `createHTMLDocument('')` into a jsdom page and reading both properties. | open |
 | NF25 | **A slot's `minItems` is declared but never enforced (CMP-3).** CMP-3 lets a `components` attribute carry `minItems`, and the registrar offers it, but no page edit and no build checks it. Adding or moving a child checks only `items.enum` and `maxItems` (TOL-10, TOL-12), a node is created with its slots empty, and a slot edit (PGE-4) or removing a node (TOL-13) may leave a slot with fewer children than its minimum. Building the page (TRE-1) does not check it either, so a page is published with a slot below the minimum its component's author declared. No statement says the minimum is enforced, so none is contradicted. Found 2026-11-20 by reading `page/edits.ts`, where `acceptanceRefusal` compares only `maxItems` and `removeNode` checks no count. | open; RFC-0059 (draft) |
 | NF26 | **An older page tree verifies once it is put back (TRE-1).** Building writes the tree to `.genoacms/pages/readables/<name>`, replacing the tree there, and the tree carries no sequence number, time or other mark of which build it came from. Whoever can write the bucket can put back an earlier tree, and it verifies for as long as the key that signed it is not revoked; the publications it pins are still in the bucket, because a publication is never deleted while its component exists (CMP-9). The SDK refuses a registry below the highest sequence it has seen, but has nothing to compare a tree with, so it renders the earlier page with the earlier revisions. Only revoking the key refuses the tree, and that refuses everything else the key signed. No statement says an older tree is refused, so none is contradicted. Found 2026-11-20 by reading TRE-1 against `pageTree` in `packages/sdk/src/verify/client.ts`. | open |
-| NF27 | **A publication signed by a revoked key cannot be signed again without changing the component (PUB-2).** Revoking a key makes every publication it signed stop verifying (KEY-4), and nothing re-signs them. Publishing again is how a component gets a fresh signature, but PUB-2 refuses it while the description's digest, the body and the emitted signature equal those of the pointer, and none of them records the key. Building a page does not help either: it pins the pointer's `publicationId` (TRE-2), which is the publication that no longer verifies. So every page pinning the component stops rendering it until someone edits the component and publishes the edit. Found 2026-11-20 by reading `hasChanged` in `packages/core/src/lib/script/components/publication/index.ts` against `revokeSubordinateKey` in `signing/registry.server.ts`. | open; RFC-0056 (draft) |
+| NF27 | *History.* **A publication signed by a revoked key cannot be signed again without changing the component (PUB-2).** Revoking a key makes every publication it signed stop verifying (KEY-4), and nothing re-signs them. Publishing again is how a component gets a fresh signature, but PUB-2 refuses it while the description's digest, the body and the emitted signature equal those of the pointer, and none of them records the key. Building a page does not help either: it pins the pointer's `publicationId` (TRE-2), which is the publication that no longer verifies. So every page pinning the component stops rendering it until someone edits the component and publishes the edit. Found 2026-11-20 by reading `hasChanged` in `packages/core/src/lib/script/components/publication/index.ts` against `revokeSubordinateKey` in `signing/registry.server.ts`. | fixed, RFC-0056 (`08a98222`) |
 | NF28 | **A `link` or `storageResource` attribute cannot be given a default (CMP-3).** CMP-3 lets either carry `default`, a list in the value form of a page, but the meta-schema types each `default` item with the meta-schema of the item schema (`linkMetaSchema`, `storageResourceMetaSchema`), so a list of links or of `{ bucket, name }` objects is refused, and only a list of schemas passes. The two expected failures of `layout.test.ts` reproduce it. Found 2026-11-26 when CI's results check refused those two tests for citing no finding. | open; RFC-0059 (draft) |
 | NF29 | **The slot picker and the create-page dialog could stop showing `Loading components...` and `Could not load components: <message>`, and no test would notice (PUB-7).** Only `ComposableComponentsState.svelte` was mounted on its own; nothing verified that `Components.svelte` and `CreatePage.svelte` delegate to it. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF30 | **A slot could offer components its `items.enum` excludes, or hide the ones it lists, and no test would notice (PUB-7).** `getPossibleSubcomponents` in `Components.svelte` was untested at every level. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
@@ -566,10 +566,10 @@ a source definition (SRC-1). It answers:
 
 #### CMP-7 · Reading the catalog
 
-`/components/registrar` lists every valid header, of both kinds. `/components/registrar/<uid>`
-shows one, with its history depth (HIS-1) and the time of its last publication, and answers 404
-`No such component` for a reference with no valid header. A header that cannot be read, for any
-reason, is absent (NF12).
+`/components/registrar` lists every valid header, of both kinds. `/components/registrar/<uid>` shows
+one, with its history depth (HIS-1) and the time of its last publication, and answers 404
+`No such component` for a reference with no valid header (`ObjectNotFoundError`, invalid JSON, or
+JSON failing CMP-4). Any other storage failure reading a header propagates.
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
@@ -593,23 +593,23 @@ failure. The form actions `undo` and `redo` of `/components/registrar/<uid>` tak
 
 Deleting reads the stored header. A dynamic component loses its header, its header history, its
 source directory `.genoacms/components/dynamic/<uid>/`, its publications directory and its pointer.
-A prebuilt one loses its header, its header history, its publications directory and its pointer;
-a reference that is not a prebuilt component is refused with an error whose message starts with
+A prebuilt one loses its header, its header history, its publications directory and its pointer; a
+reference with no stored header is refused with `components/no-such-component: <uid> does not exist.`,
+and a reference whose stored header is dynamic is refused with an error whose message starts with
 `components/not-prebuilt:`. Before anything is removed, deletion is refused while a published page
-pins the component (CMP-10), with an error whose message starts with `components/in-use:` and
-names the pages. Removing an object that is already absent is not a failure.
+pins the component (CMP-10), with an error whose message starts with `components/in-use:` and names
+the pages. Removing an object that is already absent is not a failure.
 
 | Surface | Input | Refusal | Success |
 | :-- | :-- | :-- | :-- |
-| form action `delete` of `/components/registrar/<uid>` | the route | `components/in-use` as 409 `{ reason }`; others thrown | 307 to `.` |
-| form actions `deleteSelected` of `/components/registrar` and `/components/editor` | `ids`, `names`: JSON arrays of strings; `confirmation`: the names joined by `, ` | 400 `{ reason }`: `selection/malformed`, `selection/empty`, `selection/mismatched`, `selection/not-confirmed`; a failure at the n-th as 409 `{ reason: 'selection/partial: removed <n> of <total>; <message>' }` | `{ success: true }` |
+| form action `delete` of `/components/registrar/<uid>` | the route | `components/in-use` as 409 `{ reason }`; permission denial as 403; others thrown | 307 to `.` |
+| form actions `deleteSelected` of `/components/registrar` and `/components/editor` | `ids`, `names`: JSON arrays of strings; `confirmation`: the names joined by `, ` | 400 `{ reason }`: `selection/malformed`, `selection/empty`, `selection/mismatched`, `selection/not-confirmed`; 403 on denial; a failure at the n-th as 409 `{ reason: 'selection/partial: removed <n> of <total>; <message>' }` | `{ success: true }` |
 | remote form `deleteComponentRemote({ uid, name })` (dynamic only) | `name` must equal the component's | `{ status: 'fail', text: 'Confirmation phase "<name>" doesn\'t match "<actual>"' }`, or the in-use message | `{ status: 'success', text: 'Component deleted' }` |
 
 Comparing confirmations ignores spaces around the commas. The editor's `deleteSelected` refuses a
-prebuilt component as SRC-2 does.
-
-The registrar's `Delete component` dialog asks `To confirm deletion, type "<name>":`, and its
-`Yes, delete <name>` stays disabled until the text typed equals the component's name.
+prebuilt component as SRC-2 does. The registrar's `Delete component` dialog asks `To confirm
+deletion, type "<name>":`, and its `Yes, delete <name>` stays disabled until the text typed equals
+the component's name.
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -768,11 +768,13 @@ The publisher is the principal's subject, never a value of the request.
 #### PUB-2 · No change, no publication
 
 A component may be published when it has no pointer, or when the pointer's `headerDigest` differs
-from the description's digest, or, for a dynamic component, when `body` differs from
-`publishedBody`, or the emitted signature's text differs from `publishedSignature`. Otherwise
-publishing is refused with `Nothing has changed since the last publication: neither the
-component's description nor, where it has one, its code.` The description's digest is the lowercase
-hex of SHA-256 over the RFC 8785 form of `{ type, name, attributes, attributeOrder }`.
+from the description's digest, or when the publication envelope named by the pointer is absent,
+unparseable, or signed by a key that no longer resolves in the key manifest (`signing.md` VFY-1),
+or, for a dynamic component, when `body` differs from `publishedBody`, or the emitted signature's
+text differs from `publishedSignature`. Otherwise publishing is refused with `Nothing has changed
+since the last publication: neither the component's description nor, where it has one, its code.`
+The description's digest is the lowercase hex of SHA-256 over the RFC 8785 form of `{ type, name,
+attributes, attributeOrder }`.
 
 - Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`
 - Level: unit
@@ -829,8 +831,9 @@ numbers; two executables for one platform. A dynamic component's publication has
 
 The publication is written at the path its own `uid` and `publicationId` name, only if no object is
 there; one that is fails with an error whose message starts with `components/publication-exists:`.
-Then, in either order, the pointer is written, and for a dynamic component the definition with `publishedBody` set to
-the body that was compiled and `publishedSignature` to the signature it was compiled around:
+Then, in either order, the pointer is written, and for a dynamic component the definition with
+`publishedBody` set to the body that was compiled and `publishedSignature` to the signature it was
+compiled around:
 
 ```ts
 interface PublishedComponent {   // the pointer
@@ -843,7 +846,8 @@ interface PublishedComponent {   // the pointer
 }
 ```
 
-A pointer that cannot be read is no pointer (NF12); one that does not match fails the read with
+A pointer read failing with `ObjectNotFoundError` is no pointer; any other storage failure
+propagates. A stored pointer that is not valid flatted or does not match fails the read with
 `Invalid publication record for component <uid>`.
 
 - Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
@@ -853,8 +857,9 @@ A pointer that cannot be read is no pointer (NF12); one that does not match fail
 
 `publishComponentRemote` answers `{ status: 'success', text: 'Component published', publicationId,
 publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It answers
-`{ status: 'fail', text: 'Invalid data' }` for an invalid argument, and `{ status: 'fail', text }`
-with the error's message for every failure, a permission denial included.
+`{ status: 'fail', text: 'Invalid data' }` for an invalid argument, throws `PermissionDeniedError`
+when denied (matching `collections.md` DOC-5 and CMP-6), and answers `{ status: 'fail', text }` with
+the error's message for every other refusal.
 
 - Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
@@ -929,8 +934,9 @@ stored header: the schema's `default` when it is truthy, otherwise `false`, `0`,
 rebuilds each node from its component's current header: `name` becomes the header's name; the data
 holds one value per attribute the header has, keeping the stored value when the node has one and a
 new value (PGE-2) otherwise, with the attribute's current name and schema; values of attributes the
-header no longer has are dropped. An entry that cannot be read, or one with a node whose component
-has no header, answers 404 `No page named "<name>"`.
+header no longer has are dropped. An entry whose read fails with `ObjectNotFoundError`, or one with
+a node whose component has no header (`NoSuchComponentError`), answers 404 `No page named "<name>"`.
+A permission denial propagates (GRT-5), and any other storage failure propagates as a server error.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e

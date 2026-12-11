@@ -2,7 +2,8 @@
 type: rfc
 number: 58
 title: Collection editor absent-key state, validation issues, x-reference, and selection scoping
-status: draft
+status: auditing
+commits: [16273916]
 depends: []
 architecture: [architecture/collections.md]
 changes: [COL-5 breaking, DOC-5 compatible, DOC-8 compatible, LST-3 compatible, EDT-2 compatible, EDT-4 compatible, EDT-5 breaking, EDT-6 compatible, EDT-7 breaking, EDT-8 compatible, EDT-11 compatible]

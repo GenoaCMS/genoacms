@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: e0258434
+verified: 08a98222
 ---
 
 # Authorization in core
@@ -250,10 +250,10 @@ than its record suggests, and only a warning says so.
 | :-- | :-- | :-- |
 | ZF1 | *History.* **Every switch of the grant editor was inert.** Skeleton's `Switch` renders its visible parts as decoration and a visually hidden input as the control; without `Switch.HiddenInput` the switch renders, type-checks and passes every unit test, and cannot be clicked. Found by the Playwright suite in 2026-08. | fixed |
 | ZF2 | *History.* **Reopening a role after a save showed the grants from before it (ZD3).** Found by the Playwright suite in 2026-08. | fixed |
-| ZF3 | **Declared administrators cannot sign in during a storage outage, the case they exist for.** Breaks ZU5 and ZD9: the thesis (§4.2.4, §4.2.7.3) promises that a declared principal signs in while the manifests are unreadable. Cause: when the primary bucket, the secret store or the key registry cannot be reached, resolution throws instead of falling back to the declarations, so a sign-in with valid credentials, and every request carrying a session, is answered 500. Only a verdict (MAN-3) leaves the declarations in effect (TIR-3). Found 2026-11-20. TIR-3, RES-3. | open; RFC-0056 (draft) |
-| ZF4 | **A momentary read error signs every stored account out of its permissions, silently, for the whole cache window.** Breaks ZD8 (an outage is not a verdict) and RES-2 (degraded operation is reported). Cause: any failure to read `roles.json` or `users.json` is taken for absence. The create that follows requires absence, fails its precondition because the object exists, and that failure is taken as a lost race, so the manifest resolves as empty, with no alert, and the result is cached (RES-4). Found 2026-11-20. MAN-2, RES-4. | open; RFC-0056 (draft) |
+| ZF3 | *History.* **Declared administrators cannot sign in during a storage outage, the case they exist for.** Breaks ZU5 and ZD9: the thesis (§4.2.4, §4.2.7.3) promises that a declared principal signs in while the manifests are unreadable. Cause: when the primary bucket, the secret store or the key registry cannot be reached, resolution throws instead of falling back to the declarations, so a sign-in with valid credentials, and every request carrying a session, is answered 500. Only a verdict (MAN-3) leaves the declarations in effect (TIR-3). Found 2026-11-20. TIR-3, RES-3. | fixed, RFC-0056 (`08a98222`) |
+| ZF4 | *History.* **A momentary read error signs every stored account out of its permissions, silently, for the whole cache window.** Breaks ZD8 (an outage is not a verdict) and RES-2 (degraded operation is reported). Cause: any failure to read `roles.json` or `users.json` is taken for absence. The create that follows requires absence, fails its precondition because the object exists, and that failure is taken as a lost race, so the manifest resolves as empty, with no alert, and the result is cached (RES-4). Found 2026-11-20. MAN-2, RES-4. | fixed, RFC-0056 (`08a98222`) |
 | ZF5 | *History.* **An account manager can give anyone any role, a wildcard role and themselves included, so `config:users:manage` alone is full authority.** Breaks ZU10, which requires both `config:users:manage` and `config:roles:manage` to change an account's roles. Cause: changing roles requires both, but creating or replacing an account also writes its roles, and requires only `config:users:manage` (ENF-3, ADM-3). The double check guards one door and leaves the other open. Agents have the same gap: `config:users:manage` alone creates an agent with roles or changes its roles (`agent-access.md` AGT-3), within the ceiling (AGT-5), and receives a new agent's token. The permission matrix allows `AccountAdministrator` to call `upsertUserAccount` without checking the roles it writes. Decided by ZU13. Found 2026-11-20. ENF-3, ADM-3. | fixed, RFC-0047 (`095cc7e6`) |
-| ZF6 | **A user refused permission sees a server error, everywhere outside storage.** Breaks ZD11 and the thesis (§4.2.6): a denial and a fault must be reported differently. Cause: only the storage routes turn `PermissionDeniedError` into 403; in collections, pages, components, configuration, keys and the security policy it propagates and SvelteKit answers 500. Found 2026-11-20. GRT-5. | open; RFC-0056 (draft) |
+| ZF6 | *History.* **A user refused permission sees a server error, everywhere outside storage.** Breaks ZD11 and the thesis (§4.2.6): a denial and a fault must be reported differently. Cause: only the storage routes turn `PermissionDeniedError` into 403; in collections, pages, components, configuration, keys and the security policy it propagates and SvelteKit answers 500. Found 2026-11-20. GRT-5. | fixed, RFC-0056 (`08a98222`) |
 | ZF7 | **A role can be deleted while an agent or a declared assignment still holds it, and a declared principal's authority can be changed at runtime.** Breaks ZU9 (no account names a missing role) and ZU6 (declarations are immutable at runtime). Cause: deleting a role looks for holders among stored accounts only, not stored agents (AGT-2) or declared assignments (TIR-1); and a declared assignment may name a stored role, which administration can edit. Found 2026-11-20. ADM-2, TIR-2. | open; RFC-0057 (draft) |
 | ZF8 | **A role named `SuperAdmin` can be created but never changed or deleted.** Breaks ZU5: no role is special any more. Cause: update and delete refuse that name (`role/super-admin-immutable`), left from the provisioned role that change A removed, while create accepts it. Found 2026-11-20. ADM-2. | open; RFC-0057 (draft) |
 | ZF9 | **Shortening the cache window in the security policy changes nothing until the instance restarts.** Breaks the thesis's §4.2.1b, which makes the window a security parameter administered at runtime. Cause: the window is read from the policy once per process (RES-4). Found 2026-11-20. RES-4. | open; RFC-0057 (draft) |
@@ -482,9 +482,12 @@ decide nothing. Their messages start with `permission-check-missing-resource`,
 A demand the principal does not hold throws `PermissionDeniedError`, which carries the subject, the
 permission and the resource, with the message `permission-denied: '<subject>' lacks <permission>`,
 followed by ` on '<resource>'` for a resource-scoped permission. A check that passes returns nothing
-and changes nothing.
+and changes nothing. A `PermissionDeniedError` that ends a request is never answered as 500 and is
+never logged as an unexpected server fault: after recording the denial (`activity.md` ACT-4) once,
+page/layout loads answer HTTP 403 with `Forbidden`, remote functions return an error body carrying
+status `403` and `Forbidden`, and form actions answer HTTP 403 with `{ reason: 'permission-denied' }`.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`
 - Level: unit
 
 #### GRT-6 · Permitted fields
@@ -533,13 +536,14 @@ roles and no accounts at all, never the valid part of them. The email is display
 
 #### MAN-2 · An absent manifest is created signed
 
-When a manifest is read and found absent, an empty one (`{ "roles": {} }`, `{ "users": {} }`) is
-written signed, by a write that succeeds only if the object is still absent. A failed precondition
-is another writer having created it first, and is not a failure. No reader ever acts on a manifest
-without a signature.
+When a manifest read fails with `ObjectNotFoundError` (`contracts/storage.md` STOR-16), an empty one
+(`{ "roles": {} }`, `{ "users": {} }`) is written signed, by a write that succeeds only if the
+object is still absent. A failed precondition is another writer having created it first, and is not
+a failure. Any other failure reading the manifest is an outage, not absence: nothing is created and
+the failure propagates. No reader ever acts on a manifest without a signature.
 
-- Test: unverified (no test carries the ID yet)
-- Level: integration
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/agents/manifest.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### MAN-3 · A rejected manifest is quarantined and replaced
 
@@ -553,11 +557,12 @@ an invalid payload (MAN-1):
    read, so that two instances replace it once;
 3. an alert naming the manifest, the reason and the quarantined copy is logged (RES-2).
 
-A key registry that cannot be read is not a verdict: the failure propagates and nothing is
-quarantined or replaced.
+A storage, secret-store or key-registry outage is not a verdict: nothing is quarantined or replaced,
+and `resolvePrincipal` falls back to Tier-1 declarations alone (TIR-3), while bootstrap (MAN-4) and
+administration (ADM-1) receive the error directly.
 
-- Test: unverified (no test carries the ID yet)
-- Level: unit, integration
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### MAN-4 · The manifests exist before the instance serves
 
@@ -592,13 +597,17 @@ read on.
 - Test: unverified (no test carries the ID yet)
 - Level: unit
 
-#### TIR-3 · Declarations alone when the stored data is rejected
+#### TIR-3 · Declarations alone when the stored data is rejected or unreachable
 
-When `roles.json` or `users.json` is rejected (MAN-3), resolution uses the declarations alone: no
-stored role, account or agent is known. It logs `stored-authorization-unavailable: <reason>. Only
-Tier-1 declarations are in effect.` `users.json` is not read when `roles.json` was rejected.
+When `roles.json` or `users.json` is rejected (MAN-3), or when `resolvePrincipal` encounters a
+storage, secret-store or key-registry outage reading them (MAN-2), resolution uses the declarations
+alone: no stored role, account or agent is known. It logs `stored-authorization-unavailable: <reason>.
+Only Tier-1 declarations are in effect.` `users.json` is not read when `roles.json` was rejected or
+unreachable. An outage resolution sets `outage: true` and is not cached by RES-4. During an outage
+reading the security policy, `accessPolicy()` falls back to the strictest access settings (POL-3) so
+declared principals can still sign in and hold sessions.
 
-- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### TIR-4 · The lock
@@ -650,11 +659,12 @@ grants (ENF-2).
 
 A subject's resolution is reused for `grantCacheSeconds` of the security policy, as the policy stood
 when the process first resolved a subject, and resolved again after that. Concurrent resolutions of
-one subject run once. A resolution that throws is not reused. Administering an agent drops that agent's
-resolution at once on the instance that administered it. A permission removed from a role is
-therefore honored for at most the window, on every instance.
+one subject run once. A resolution that throws, or an outage fallback (`outage: true`, TIR-3), is
+not reused. Administering an agent drops that agent's resolution at once on the instance that
+administered it. A permission removed from a role is therefore honored for at most the window, on
+every instance.
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/lib/script/authorization/grantCache.test.ts`
 - Level: unit
 
 ### Administration

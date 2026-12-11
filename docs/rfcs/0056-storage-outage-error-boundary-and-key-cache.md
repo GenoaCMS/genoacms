@@ -2,7 +2,8 @@
 type: rfc
 number: 56
 title: Storage outage vs. absence, 403 error boundary, and unified signing cache
-status: draft
+status: auditing
+commits: [08a98222]
 depends: []
 architecture: [architecture/authorization.md, architecture/signing.md, architecture/components.md, architecture/collections.md]
 changes: [MAN-2 compatible, MAN-3 compatible, TIR-3 compatible, RES-4 compatible, GRT-5 compatible, REG-3 compatible, VFY-1 compatible, POL-2 compatible, POL-3 compatible, CMP-7 compatible, CMP-9 compatible, PUB-2 compatible, PUB-5 compatible, PUB-6 breaking, PGE-3 compatible, COL-7 compatible]

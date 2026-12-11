@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 prefix: O
 codes: [COL, DOC, LST, EDT, PCK]
-verified: 260cf681
+verified: 16273916
 ---
 
 # Collections
@@ -362,34 +362,34 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| OF1 | **The document selection outlives the collection it was made in.** It is one module-level instance (`database/SelectionRune.svelte.ts`) shared by every listing and never cleared on navigation. Selecting documents in one collection and opening another keeps them selected: the second listing shows Delete, and confirming it posts the first collection's ids to the second collection's delete action (DOC-7), which deletes any documents there with the same ids. | open; RFC-0058 (draft) |
-| OF2 | **A principal who may write a field but not read it erases it by saving.** The field is projected away on read (DOC-2), the editor fills the missing value with its default (EDT-5), and the update writes that default over the stored value, because the field is writable (DOC-3). | open; RFC-0058 (draft) |
-| OF3 | **The editor writes defaults into every document it opens (EDT-5).** A field missing from a stored document gets `''`, `0` or `false`, and a missing object an object of those, as soon as the editor mounts, and the next save stores it. A document saved once can no longer be told apart from one whose author entered those values. | open; RFC-0058 (draft) |
-| OF4 | **Some schemas render no control.** `type: 'integer'`, a type list such as `['string', 'null']`, and any schema matching no kind of EDT-4 render nothing, not even their label, and their value is kept unchanged. | open; RFC-0058 (draft) |
+| OF1 | *History.* **The document selection outlives the collection it was made in.** It is one module-level instance (`database/SelectionRune.svelte.ts`) shared by every listing and never cleared on navigation. Selecting documents in one collection and opening another keeps them selected: the second listing shows Delete, and confirming it posts the first collection's ids to the second collection's delete action (DOC-7), which deletes any documents there with the same ids. | fixed, RFC-0058 (`16273916`) |
+| OF2 | *History.* **A principal who may write a field but not read it erases it by saving.** The field is projected away on read (DOC-2), the editor fills the missing value with its default (EDT-5), and the update writes that default over the stored value, because the field is writable (DOC-3). | fixed, RFC-0058 (`16273916`) |
+| OF3 | *History.* **The editor writes defaults into every document it opens (EDT-5).** A field missing from a stored document gets `''`, `0` or `false`, and a missing object an object of those, as soon as the editor mounts, and the next save stores it. A document saved once can no longer be told apart from one whose author entered those values. | fixed, RFC-0058 (`16273916`) |
+| OF4 | *History.* **Some schemas render no control.** `type: 'integer'`, a type list such as `['string', 'null']`, and any schema matching no kind of EDT-4 render nothing, not even their label, and their value is kept unchanged. | fixed, RFC-0058 (`16273916`) |
 | OF5 | **`primaryKey` is declared but not used by core.** Documents are addressed by the id the adapter assigns (DOC-6). A property named like `primaryKey.key` is an ordinary editable field, although the end-to-end helper `tests/support/collections.ts`, removed by RFC-0045, said the primary key was not editable. | open |
 | OF6 | *History.* **`uiSchema` is read but not declared.** The listing hides columns marked `uiSchema[<field>].showPreview === false` (LST-1), but `CollectionReference` has no `uiSchema`, so the option is invisible to a config author's types and is a type error in core. | fixed, RFC-0044 (`260cf681`) |
-| OF7 | **A reference field keeps its target collection in the JSON Schema `description`** (COL-5). An author who documents the field with a description changes what it references. | open; RFC-0058 (draft) |
+| OF7 | *History.* **A reference field keeps its target collection in the JSON Schema `description`** (COL-5). An author who documents the field with a description changes what it references. | fixed, RFC-0058 (`16273916`) |
 | OF8 | **The listing reads the whole collection.** No query parameters reach the adapter (LST-1). The select-all control's comment says the listing is paginated; it is not. | open |
 | OF9 | **Dynamic collections are listed once, at process start (COL-1).** A definition added to `.genoacms/collections/` while the CMS runs can be opened by its URL, because a definition is resolved on demand (COL-2), but is missing from the catalog until a restart. A dynamic definition with the name of a configured collection replaces it on resolution, while the catalog lists the name twice. | open; the replacement and the repeated name fixed, RFC-0035 |
-| OF10 | **A failed validation tells nobody which field failed.** Although `validation.ts` now compiles schemasafe with `includeErrors: true` (RFC-0041), `create.remote.ts` and `update.remote.ts` still discard `error.issues` and return `errors: undefined` (DOC-5), so the page shows only "Invalid document data" and logs nothing useful. | open; RFC-0058 (draft) |
-| OF11 | **Clearing a number field stores `0` (EDT-7).** An empty input is read as `Number('')`. | open; RFC-0058 (draft) |
+| OF10 | *History.* **A failed validation tells nobody which field failed.** Although `validation.ts` now compiles schemasafe with `includeErrors: true` (RFC-0041), `create.remote.ts` and `update.remote.ts` still discard `error.issues` and return `errors: undefined` (DOC-5), so the page shows only "Invalid document data" and logs nothing useful. | fixed, RFC-0058 (`16273916`) |
+| OF11 | *History.* **Clearing a number field stores `0` (EDT-7).** An empty input is read as `Number('')`. | fixed, RFC-0058 (`16273916`) |
 | OF12 | *History.* **The collections page title is not a heading.** It was written as an `<hi>` element, so it had no heading role. Now `<h1>` in `routes/(admin)/collections/+page.svelte`. | fixed (`78f678ad`) |
-| OF13 | **The save shortcut ignores the write permission.** Ctrl+S or ⌘+S submits an update (EDT-2) on a page whose Save button is hidden from the principal; the service refuses it (DOC-1), and the page reports the refusal as a failed save. | open; RFC-0058 (draft) |
-| OF14 | **A choice cannot be unset.** Once an option of an enum field is chosen, choosing it again, clearing the text or typing something else keeps it (EDT-8), so an optional choice cannot be returned to no value. Shown on 2026-10-10 in Chromium. | open; RFC-0058 (draft) |
+| OF13 | *History.* **The save shortcut ignores the write permission.** Ctrl+S or ⌘+S submits an update (EDT-2) on a page whose Save button is hidden from the principal; the service refuses it (DOC-1), and the page reports the refusal as a failed save. | fixed, RFC-0058 (`16273916`) |
+| OF14 | *History.* **A choice cannot be unset.** Once an option of an enum field is chosen, choosing it again, clearing the text or typing something else keeps it (EDT-8), so an optional choice cannot be returned to no value. Shown on 2026-10-10 in Chromium. | fixed, RFC-0058 (`16273916`) |
 | OF15 | **A collection that exists only as a dynamic definition cannot hold documents.** The host routes a collection to a database by the names its configuration declares, so every document operation on a dynamic-only collection fails with `database/not-found`, although its definition resolves (COL-2). Only a dynamic definition that shares the name of a configured collection works, by replacing its schema. Found by reading `config/src/host/routing.ts` on 2026-10-10. | fixed, RFC-0035 |
 | OF16 | **The markdown preview is empty until the field is edited (EDT-10).** The preview is rendered on the server without DOMPurify, which needs a browser, so the server sends an empty preview, and Svelte does not repair `{@html}` content when it hydrates. Shown on 2026-10-10 in the built core in Chromium. | fixed, RFC-0035 |
 | OF17 | **Dynamic collections are never listed with the GCP adapter (COL-1).** Core lists the directory `.genoacms/collections` without a trailing `/`; Cloud Storage, listing with the delimiter `/`, then answers with that directory as one prefix rather than the files in it. Shown on 2026-10-10 against a real bucket. | fixed, RFC-0035 |
-| OF18 | **Icons are part of accessible names.** Bootstrap Icons draw their glyph with CSS `::before`, and Chromium includes it in the accessible name, so a list item's header is announced as a private-use character followed by `#1 …`, and a catalog card as one followed by its name. Shown on 2026-10-10 in Chromium. | open; RFC-0058 (draft) |
+| OF18 | *History.* **Icons are part of accessible names.** Bootstrap Icons draw their glyph with CSS `::before`, and Chromium includes it in the accessible name, so a list item's header is announced as a private-use character followed by `#1 …`, and a catalog card as one followed by its name. Shown on 2026-10-10 in Chromium. | fixed, RFC-0058 (`16273916`) |
 | OF19 | **A tall list item can hardly be dragged past its neighbour (EDT-11).** svelte-dnd-action places the dragged item by its centre, and while dragging it renders the item's placeholder as a new card, which is open even when the item was collapsed. An open card taller than the window must be carried past the centre of the next one, beyond the window's edge. Shown on 2026-10-10 in the built core in Chromium: a hero section 627 px tall moved only when the window was 2400 px tall. | open |
 | OF20 | **Core does not exit on SIGTERM once it has used Firestore.** The Firestore client keeps the Node process alive after the server closes, so the end-to-end harness kills it after 5 s; a platform that sends SIGTERM before SIGKILL waits its whole grace period. Shown on 2026-10-10 by the end-to-end run. | open |
-| OF21 | **The `storageResource` format checks nothing a storage field holds (DOC-5).** schemasafe applies formats to strings only, so the format refuses every string and accepts any object, including one without `name`; the schemas of COL-5 do not use the format at all. Shown on 2026-10-10 with schemasafe. | open; RFC-0058 (draft) |
+| OF21 | *History.* **The `storageResource` format checks nothing a storage field holds (DOC-5).** schemasafe applies formats to strings only, so the format refuses every string and accepts any object, including one without `name`; the schemas of COL-5 do not use the format at all. Shown on 2026-10-10 with schemasafe. | fixed, RFC-0058 (`16273916`) |
 | OF22 | **A dynamic definition can name another collection than its file (COL-1, COL-2).** The catalog and the route use the file name, but resolution returns the definition as stored, and every document operation, its permission check included, uses the `name` inside it. A file `foo` whose definition is named `articles` is listed as `foo` and reads and writes `articles`, configured or not, with the schema of `foo`, for a principal holding grants on both. Found by reading `database/database.server.ts` and `database/user.server.ts` on 2026-10-11. | fixed, RFC-0035 |
 | OF23 | *History.* **A missing directory is created with a double slash (COL-1).** `listOrCreateDirectory` hands `createDirectory` the name it listed, which ends in `/`, and the GCP and AWS adapters append `/.folderPlaceholder` to it, so `.genoacms/databases/<database>/collections//.folderPlaceholder` is written: a subdirectory with an empty name that the storage browser shows. The next listing then finds that subdirectory, so the directory counts as existing. Publications create their directories the same way. Shown on 2026-10-11 by the falsification audit of RFC-0035 with a mocked GCS bucket. | fixed, RFC-0037 |
 | OF24 | *History.* **Only the first page of a directory is listed (COL-1).** Neither the storage contract nor the GCP and AWS adapters page a listing, and Cloud Storage and S3 answer at most 1000 entries, so a database directory of more than 1000 definitions loses the rest from the catalog. `genoa database` lists the same way (CLI-10). Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0037 |
 | OF25 | **Some definition files are not listed as files, depending on the adapter (COL-1).** Every adapter hides an object whose name ends in `.folderPlaceholder`, so such a definition is never listed; the MinIO adapter lists an object named exactly `.../collections/`, the marker S3 tools create for a directory, as a file, which becomes a collection named `collections`. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
 | OF26 | **Key order puts integer-like keys first (COL-1, COL-6).** Database keys are taken in JavaScript property order, so with `databases: { main, '2024' }`, `2024` is listed first and wins a name both directories hold, against the order the configuration declares them in. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
-| OF27 | **A key revoked by another process keeps verifying until a restart (COL-7).** The key cache re-reads the registry only for a key id it does not know, or after its own process revokes a key, so a revocation published by another instance is not seen by a running one, and definitions signed with that key keep resolving there. The same holds for every signed document. Shown on 2026-10-11 by the second falsification audit of RFC-0035 with a probe of `signing/keyResolver.ts`. | open; RFC-0056 (draft) |
-| OF28 | **A key the registry lists can be refused (COL-2, COL-7).** The key cache answers an unknown key id without reading the registry once its refresh budget (20 in 10 s) is spent, or for 60 s after it found the id absent; envelopes naming random key ids, which anyone who can write the bucket can place, spend the budget, and a definition signed by a key just rotated in elsewhere then fails as `collection/unverifiable`. Shown on 2026-10-11 by the second falsification audit of RFC-0035 with a probe of `signing/keyResolver.ts`. | open; RFC-0056 (draft) |
+| OF27 | *History.* **A key revoked by another process keeps verifying until a restart (COL-7).** The key cache re-reads the registry only for a key id it does not know, or after its own process revokes a key, so a revocation published by another instance is not seen by a running one, and definitions signed with that key keep resolving there. The same holds for every signed document. Shown on 2026-10-11 by the second falsification audit of RFC-0035 with a probe of `signing/keyResolver.ts`. | fixed, RFC-0056 (`08a98222`) |
+| OF28 | *History.* **A key the registry lists can be refused (COL-2, COL-7).** The key cache answers an unknown key id without reading the registry once its refresh budget (20 in 10 s) is spent, or for 60 s after it found the id absent; envelopes naming random key ids, which anyone who can write the bucket can place, spend the budget, and a definition signed by a key just rotated in elsewhere then fails as `collection/unverifiable`. Shown on 2026-10-11 by the second falsification audit of RFC-0035 with a probe of `signing/keyResolver.ts`. | fixed, RFC-0056 (`08a98222`) |
 | OF29 | *History.* **A storage outage reads as a missing definition (COL-2).** Any failure to read a dynamic definition becomes `collection/not-found`, a transient outage included, while a registry that cannot be read propagates its error. Telling the two apart needs the storage contract to distinguish a missing object. Found by the second falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0037 |
 | OF30 | **An update validates the key as required (DOC-8).** `updateUserDocument` leaves the key field out of the document it validates, but not out of the schema's `required`: with `required: ['id', 'name']`, every update fails with `documents/invalid: /id required`. The tests' schemas have no `required`. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | OF31 | **A creation validates a key field it is given (DOC-8).** `createUserDocument` drops the key from `required` but not from the document: `{ id: 'bad', name: 'n' }` on a schema with `id` of `format: uuid` fails with `documents/invalid: /id format`, though the store ignores the field. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
@@ -536,12 +536,13 @@ const nullableStorageResource = {
   oneOf: [storageResource, { type: 'null' }]
 }
 function reference ({ type = 'string', format, collection }) {
-  // the referenced document's id, of `type`; the target collection is the description
-  return { type, title: 'reference', description: collection, ...(format ? { format } : {}) }
+  // the referenced document's id, of `type`; the target collection is `x-reference`
+  return { type, title: 'reference', 'x-reference': collection, ...(format ? { format } : {}) }
 }
 ```
 
-A field `{ type: 'array', items: <one of these> }` holds several.
+`description` is left untouched for schema documentation. A field `{ type: 'array', items: <one of
+these> }` holds several.
 
 - Test: `packages/contracts/src/schemas.test.js`
 - Level: unit
@@ -575,13 +576,14 @@ interface SignedCollectionDefinition {
 }
 ```
 
-A definition verifies when the envelope's signature verifies against a key that the key registry,
-as core last read it, lists and has not revoked (OF27, OF28); the payload has exactly the fields
-`database` and `definition`; `payload.database` is the database of the directory the file is in;
-and `payload.definition` is a JSON object whose `name` is the file name. Nothing else in the
-definition is checked when it is read: whoever signs it checks it against COL-4.
+A definition verifies when the envelope's signature verifies against a key that the key manifest,
+re-read at least every 60,000 ms and on unknown keys (`signing.md` VFY-1), lists and has not
+revoked; the payload has exactly the fields `database` and `definition`; `payload.database` is the
+database of the directory the file is in; and `payload.definition` is a JSON object whose `name` is
+the file name. Nothing else in the definition is checked when it is read: whoever signs it checks it
+against COL-4.
 
-- Test: `packages/core/src/lib/script/database/database.server.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/lib/script/database/database.server.test.ts`, `packages/core/src/lib/script/signing/keyResolver.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 ### Document service
@@ -640,11 +642,15 @@ document service, which validates the document (DOC-8). Each returns:
 | Case | Result |
 | :-- | :-- |
 | a missing argument | `{ status: 'fail', text: 'Invalid data format' }` |
-| invalid data | the service refuses the document as invalid (DOC-8) |
+| invalid data | `{ status: 'fail', text: 'Invalid document data', errors }`, where `errors` is `DocumentValidationError.errors` (`Array<{ instancePath, keyword }>`, with OU7 hidden-field masking) |
 | created | `{ status: 'success', text: 'Document created', id }`, the new document's id |
 | updated | `{ status: 'success', text: 'Document updated' }` |
 | a permission denial | thrown, not returned |
 | any other failure | `{ status: 'fail', text: 'Error creating document' }`, or `'Error updating document'` |
+
+The custom string formats registered with `@exodus/schemasafe` are `reference`, `markdown`, and
+`text`; the dead `storageResource` string format is removed because file fields are validated as
+objects by COL-5.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/documents.remote.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
@@ -673,13 +679,16 @@ Creating and updating a document through the document service validates it again
 schema with `@exodus/schemasafe`, with the formats of DOC-5, as it will be stored: a creation the
 submission with only the fields the principal may write (DOC-4, OU8), an update the stored document
 with each top-level field of the submission that the principal may write replacing the stored one,
-of which only the writable fields are written (DOC-3). Neither validates the key field, which the store assigns and owns (`contracts/database.md`
-DATA-3, DATA-4): it is left out of the document validated and of the schema's top-level `required`.
-An invalid document is not written, and the operation fails with `documents/invalid: <errors>`,
-`<errors>` being `<instancePath> <keyword>` for each error, separated by `; `, `instancePath` the
-JSON pointer of the failing value, `/` for the document itself. An error under a top-level field the
-principal may not read is not described: all such errors are replaced by one `hidden fields` (OU7).
-The permission check of DOC-1 comes first.
+of which only the writable fields are written (DOC-3). Before compiling a schema on a cache miss,
+core strips the custom `x-reference` annotation keyword (`COL-5`, OD17) recursively from a copy
+while keeping `schemasafe` in its default strict mode and caching the compiled validator keyed by
+the original schema object. Neither validates the key field, which the store assigns and owns
+(`contracts/database.md` DATA-3, DATA-4): it is left out of the document validated and of the
+schema's top-level `required`. An invalid document is not written, and the operation fails with
+`documents/invalid: <errors>`, `<errors>` being `<instancePath> <keyword>` for each error, separated
+by `; `, `instancePath` the JSON pointer of the failing value, `/` for the document itself. An error
+under a top-level field the principal may not read is not described: all such errors are replaced by
+one `hidden fields` (OU7). The permission check of DOC-1 comes first.
 
 - Test: `packages/core/src/lib/script/database/user.server.test.ts`
 - Level: unit
@@ -717,7 +726,9 @@ collection; New document only to one with `write`. Each is an icon button named 
 Each row has a checkbox named `Select <id>`, which toggles the document's id in the selection. A
 selection with a cap (LST-5) hides the checkboxes of unselected rows when full; a selected row can
 always be deselected. Select all adds the id of every row shown (LST-7), and is shown while the
-selection is empty; Unselect all clears it otherwise.
+selection is empty; Unselect all clears it otherwise. The selection belongs to the open collection:
+navigating to another collection creates a fresh empty selection and never carries ids across
+collections.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
@@ -801,13 +812,15 @@ with the collection, the document id and the time.
 
 #### EDT-2 · Saving
 
-Save, and Ctrl+S or ⌘+S anywhere on the page, submits the editor's document to `updateDoc` (DOC-5).
-While it runs, Save reads `Saving…` and is disabled. On success the result's text is reported; on
-a failed result its text, or `Failed to update document`; when the request itself fails, the error's
-message, or `An error occurred`. The page shows `Unsaved changes` while the
-editor's document differs from the saved one, compared as JSON, and `Saved` otherwise, and Save is
-emphasized while there are unsaved changes. The saved document is the editor's document once its
-fields have mounted (EDT-5), and again after each successful save.
+Save, and Ctrl+S or ⌘+S anywhere on the page when the principal holds `db:collection:write` on the
+collection, submits the editor's document to `updateDoc` (DOC-5). Without `db:collection:write`,
+Ctrl+S and ⌘+S do nothing. While saving runs, Save reads `Saving…` and is disabled. On success the
+result's text is reported; on a failed result its text is reported (including formatted validation
+`errors` when present), or `Failed to update document`; when the request itself fails, the error's
+message, or `An error occurred`. The page shows `Unsaved changes` while the editor's document
+differs from the saved one, compared as JSON, and `Saved` otherwise, and Save is emphasized while
+there are unsaved changes. The saved document is the document loaded when the page opened, and again
+after each successful save.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
@@ -824,24 +837,25 @@ the document is deleted, nothing is asked.
 
 #### EDT-4 · The control for each field
 
-Each field of the schema gets the control of the first matching row:
+Before matching rows, a nullable type list (`type: [T, 'null']` or `['null', T]`) is normalized to
+its non-null type `T`. Each field of the schema gets the control of the first matching row:
 
 | # | Schema | Kind | Control |
 | :-- | :-- | :-- | :-- |
-| 1 | `title: 'reference'` | reference | one document of `description` (PCK) |
+| 1 | `title: 'reference'` | reference | one document of `x-reference` (PCK) |
 | 2 | `type: 'string'`, `format: 'uuid'` | uuid | text input and a `Generate UUID` button, which sets a random UUID |
 | 3 | `type: 'string'`, `format: 'text'` | text | multi-line text area |
 | 4 | `type: 'string'`, `format: 'markdown'` | markdown | code editor with a rendered preview |
 | 5 | `enum` is an array | enum | searchable choice of the options (EDT-8) |
 | 6 | `type: 'string'` | string | text input |
-| 7 | `type: 'number'` | number | number input (EDT-7) |
+| 7 | `type: 'number'` or `type: 'integer'` | number | number input (EDT-7) |
 | 8 | `type: 'boolean'` | boolean | checkbox |
-| 9 | `type: 'array'`, `items.title: 'reference'` | references | documents of `items.description` (PCK) |
+| 9 | `type: 'array'`, `items.title: 'reference'` | references | documents of `items['x-reference']` (PCK) |
 | 10 | `type: 'array'`, `items.title: 'storageResource'` | files | storage objects (PCK) |
 | 11 | `title: 'storageResource'` | file | one storage object (PCK) |
 | 12 | `type: 'array'` | list | items of `items` (EDT-11) |
 | 13 | `type: 'object'` | object | its fields (EDT-12) |
-| 14 | `const` is set | const | none: the value is set to the constant |
+| 14 | `const` is set | const | none (set only when creating, switching a variant, or first editing an absent discriminated object, EDT-5) |
 | — | anything else | unsupported | none, and the value is left as it is |
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`, `packages/core/e2e/collections.test.ts`
@@ -849,10 +863,11 @@ Each field of the schema gets the control of the first matching row:
 
 #### EDT-5 · Defaults on mount
 
-When a control mounts with no value, it sets: `''` for string, text and markdown, `0` for number,
-`false` for boolean, the schema's `default` for an enum that has one, and the constant for const.
-An object field, and an object item of a list, takes as its value an object of what its own fields set,
-as soon as one of them sets something. Other kinds set nothing.
+When opening an existing document, no control writes a value on mount: any field whose value is
+`undefined` stays absent from the document object (including `const` inside an absent optional
+object). Setting a field to `undefined` deletes its key from the document object. Schema `default`
+values (and discriminator `const` for the initial variant) are seeded only when creating a new
+document (`NewDocument`) or appending a new list item (`Add item`, EDT-11).
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`
 - Level: unit
@@ -861,7 +876,8 @@ as soon as one of them sets something. Other kinds set nothing.
 
 Every field but const and unsupported is labelled with its name. A field with a single input (uuid,
 text, string, number, boolean) is that input's label; any other is a group named by it. Beside the
-label, a hint, whose noun is plural unless the number before it is 1:
+label, a hint, whose noun is plural unless the number before it is 1 (reference hints read
+`schema['x-reference']` and references read `items['x-reference']`):
 
 | Kind | Hint |
 | :-- | :-- |
@@ -873,23 +889,27 @@ label, a hint, whose noun is plural unless the number before it is 1:
 | uuid, text, markdown, enum, number | `UUID`, `long text`, `markdown`, `choice`, `number` |
 | string, boolean, object | none |
 
-A nested object's fields are framed together under its label.
+Decorative icons inside labels, list item headers, and catalog cards carry `aria-hidden="true"` so
+accessible names exclude private-use icon glyphs. A nested object's fields are framed together under
+its label.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
 
 #### EDT-7 · Numbers
 
-A number field stores `Number` of its input on every input; an empty input stores `0`. Any decimal is
-accepted.
+A number field stores `Number` of its input when non-empty, and removes the key (`undefined`) when
+cleared to `''`. `type: 'number'` uses `step="any"` (accepting decimals); `type: 'integer'` uses
+`step="1"`.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`
 - Level: unit
 
 #### EDT-8 · Choices
 
-An enum field offers `String(option)` for each option, and stores the chosen option itself, of its
-original type: `2` for the option `2`, `false` for the option `false`.
+An enum field offers `String(option)` for each option, stores the chosen option itself of its
+original type (`2` for `2`, `false` for `false`), and offers a clear control while a value is set
+that removes the key (`undefined`).
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`
 - Level: unit
@@ -913,17 +933,18 @@ when the editor is narrower than 42rem, as soon as the page is interactive.
 #### EDT-11 · Lists
 
 A list shows its items in order, each with a drag handle named `Drag item <n> to reorder`, operable
-by pointer and keyboard, and a remove button named `Remove item <n>`. Removing asks
-`Remove item #<n>?`. `Add item` appends an empty item, which then takes its default (EDT-5), and is
-disabled when the list holds `maxItems`. An empty list says `No items yet.`
+by pointer and keyboard, and a remove button named `Remove item <n>`. Removing asks `Remove item
+#<n>?`. `Add item` appends an item seeded by `seedItemValue(items)` (applying schema `default`,
+discriminator `const`, or minimal empty value for scalar items `''`/`0`/`false`, `{}` for objects,
+`[]` for arrays), and is disabled when the list holds `maxItems`. An empty list says `No items yet.`
 
 An item whose schema is an object is a collapsible card, open when shown, whose header shows `#<n>`,
 the value of its discriminator when the schema has one, and the first field of the item, other than
 the discriminator, whose value is a non-empty string, or `Untitled`. Any other item is its control in
 a row.
 
-- Test: `packages/core/e2e/collections.test.ts`
-- Level: e2e
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/Editor.browser.test.ts`, `packages/core/e2e/collections.test.ts`
+- Level: unit, e2e
 
 #### EDT-12 · Objects and variants
 
