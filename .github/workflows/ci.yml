@@ -14,6 +14,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # WORKFLOW §11.1; docs/README.md, Testing and release
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      basis: ${{ steps.plan.outputs.basis }}
+      source_artifact: ${{ steps.plan.outputs.source_artifact }}
+      source_run: ${{ steps.plan.outputs.source_run }}
+      tree: ${{ steps.plan.outputs.tree }}
+      run_suite: ${{ steps.plan.outputs.run_suite }}
+      e2e_targets: ${{ steps.plan.outputs.e2e_targets }}
+      gcp: ${{ steps.gcp.outputs.enabled }}
+    steps:
+      # WORKFLOW §8.3
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Plan the reuse of earlier reports
+        id: plan
+        run: node scripts/ci-reuse.mjs plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Whether this run reaches GCP
+        id: gcp
+        run: echo "enabled=${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}" >> "$GITHUB_OUTPUT"
+
   build:
     runs-on: ubuntu-latest
     permissions:
@@ -43,6 +79,8 @@ jobs:
         run: pnpm --filter @genoacms/contracts run check
 
   unit:
+    needs: plan
+    if: needs.plan.outputs.run_suite == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,6 +110,8 @@ jobs:
           if-no-files-found: warn
 
   integration:
+    needs: plan
+    if: needs.plan.outputs.run_suite == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -134,10 +174,19 @@ jobs:
           if-no-files-found: warn
 
   e2e:
+    name: e2e (${{ matrix.target.target }})
+    needs: plan
+    if: needs.plan.outputs.e2e_targets != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.e2e_targets) }}
+    env:
+      BUCKET: genoacms-e2e-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
     steps:
       # WORKFLOW §8.3
       - name: Checkout
@@ -155,27 +204,61 @@ jobs:
       # WORKFLOW §6.2, §11.1; docs/README.md, Test levels
       - name: Authenticate to Google Cloud
         id: gcp
-        if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: needs.plan.outputs.gcp == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_TEST_SERVICE_ACCOUNT }}
 
-      - name: End-to-end tests
-        id: e2e
-        run: node scripts/test-level.mjs e2e
+      # docs/README.md, Test levels
+      - name: Create this job's bucket
+        if: steps.gcp.outcome == 'success'
+        run: gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location "$REGION" --uniform-bucket-level-access
         env:
+          PROJECT: ${{ vars.GCP_TEST_PROJECT }}
+          REGION: ${{ vars.GCP_TEST_REGION }}
+
+      - name: End-to-end tests
+        run: node scripts/test-level.mjs e2e --target "$TARGET"
+        env:
+          TARGET: ${{ matrix.target.target }}
           GENOACMS_TEST_GCP: ${{ steps.gcp.outcome == 'success' && '1' || '' }}
           GENOACMS_TEST_GCP_PROJECT: ${{ vars.GCP_TEST_PROJECT }}
-          GENOACMS_TEST_GCP_BUCKET: ${{ vars.GCP_CORE_E2E_BUCKET }}
+          GENOACMS_TEST_GCP_BUCKET: ${{ env.BUCKET }}
+
+      - name: Delete this job's bucket
+        if: always() && steps.gcp.outcome == 'success'
+        run: gcloud storage rm --recursive "gs://$BUCKET"
 
       - name: Upload the e2e reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-e2e
+          name: reports-e2e-${{ strategy.job-index }}
           path: reports/
           if-no-files-found: warn
+
+  # docs/README.md, Test levels
+  e2e-buckets:
+    if: github.event_name == 'push' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_TEST_SERVICE_ACCOUNT }}
+
+      - name: Delete end-to-end buckets older than a day
+        run: |
+          cutoff=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          gcloud storage buckets list --project "$PROJECT" --filter "name ~ ^genoacms-e2e- AND creation_time < $cutoff" --format 'value(name)' |
+            while read -r bucket; do gcloud storage rm --recursive "gs://$bucket"; done
+        env:
+          PROJECT: ${{ vars.GCP_TEST_PROJECT }}
 
   contract:
     if: github.event_name == 'push'
@@ -231,11 +314,12 @@ jobs:
           if-no-files-found: warn
 
   verify:
-    needs: [build, unit, integration, e2e, contract]
+    needs: [plan, build, unit, integration, e2e, contract]
     if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       # WORKFLOW §8.3
       - name: Checkout
@@ -255,8 +339,20 @@ jobs:
           path: reports/
           merge-multiple: true
 
+      # WORKFLOW §11.1
+      - name: Download the reused reports
+        if: needs.plan.outputs.source_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.plan.outputs.source_artifact }}
+          run-id: ${{ needs.plan.outputs.source_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused/
+          merge-multiple: true
+
       - name: Record verification
         run: |
+          mapfile -t reused < <(node scripts/ci-reuse.mjs collect "$BASIS" reused)
           args=()
           for report in reports/*/*.xml; do
             args+=(--junit "$(basename "$(dirname "$report")")=$report")
@@ -264,8 +360,9 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             args+=(--defer contract)
           fi
-          node docs/tools/record.mjs docs "${args[@]}" --build "$BUILD"
+          node docs/tools/record.mjs docs "${args[@]}" "${reused[@]}" --build "$BUILD"
         env:
+          BASIS: ${{ needs.plan.outputs.basis }}
           BUILD: ${{ needs.build.outputs.build == 'success' && 'passed' || 'failed' }}
 
       - name: Upload verification record
@@ -281,6 +378,19 @@ jobs:
       - name: Fail when a job failed, also outside its JUnit report
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+      # WORKFLOW §11.1; docs/README.md, Testing and release
+      - name: Keep the reports for runs of the same code
+        if: needs.plan.outputs.gcp == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ needs.plan.outputs.tree }}
+          path: |
+            origins.json
+            reports/
+            !reports/contract/
+          retention-days: 30
+          if-no-files-found: error
 
   release:
     needs: verify
