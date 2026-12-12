@@ -394,7 +394,7 @@ jobs:
 
   release:
     needs: verify
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && !cancelled() && needs.verify.result == 'success'
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
