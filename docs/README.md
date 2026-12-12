@@ -174,10 +174,12 @@ What the Specifications cover, measured against the reproducibility principle
 
 ```mermaid
 flowchart LR
-  trigger[Push to main, or a pull request into it] --> docs[check-docs] --> build[Build]
-  build --> unit[unit] & integration[integration and conformance, with Postgres and RustFS] & e2e[e2e, against GCP]
-  build --> contract[contract, against GCP and AWS: on main only]
-  unit & integration & e2e & contract --> record[record.mjs: verification.json]
+  trigger[Push to main, or a pull request into it] --> plan[plan: reports of the same code?] & build[check-docs and build]
+  plan -->|not reused| unit[unit] & integration[integration and conformance, with Postgres and RustFS] & e2e[e2e, one job per file, each in a bucket of its own]
+  trigger --> contract[contract, against GCP and AWS: on main only, never reused]
+  plan -->|reused| record
+  build & unit & integration & e2e & contract --> record[record.mjs: verification.json]
+  record -->|passed, reaching GCP| tested[artifact tested-tree]
   record -->|releasable, on main| release[changesets: version or publish to npm]
 ```
 
@@ -185,6 +187,17 @@ A release happens only from a push to `main` whose `verification.json` is of tha
 releasable: the build passed, every test passed, every scenario is covered at the levels it requires
 (`scenario-levels`), and the version rises enough for the RFCs' `changes` (WORKFLOW §11). On a pull
 request, the contract level is deferred, not run.
+
+A run reuses the reports of an earlier run of this repository instead of running their tests again
+(WORKFLOW §11.1). `scripts/ci-reuse.mjs plan` looks for the artifact `tested-<tree>` that a run whose
+record passed and that reached GCP keeps for 30 days, with its reports, except the contract level's,
+and `origins.json`, the run, commit and tree that wrote each. When the commit has that tree, as a
+merge commit has the tree its pull request tested, the run reuses every report but the contract
+level's, and runs only the build, the checkers and, on `main`, the contract tests. When the commit
+differs from its first parent only by a version change, as the changesets version pull request does,
+the run reuses only core's `e2e` reports, and runs every other level again: the CLI's `e2e` test packs
+the packages, whose manifests carry the versions. A run without either runs every level. The
+artifact is never taken from a fork's run.
 
 ### Test levels
 
@@ -194,14 +207,14 @@ request, the contract level is deferred, not run.
 | :-- | :-- | :-- |
 | `unit` | a package's vitest tests in `src/`, through its public interface, with external SDKs mocked. Core's component tests, `*.browser.test.ts`, mount components in Chromium through Vitest browser mode | always; CI installs Chromium first |
 | `integration` | tests with real collaborators: the file system, a local database or object store, the CLI run as a process (`packages/cli/src/main.test.js`) | always |
-| `e2e` | the running system as users meet it: the CLI, a deployed function, core's UI, in the package's `e2e/` directory. Today the SvelteKit adapter's build served by the Functions Framework, and core's screens driven in Chromium through the `playwright` library from Vitest (`packages/core/e2e/`): sign-in and the admin guard, collections, storage, components, pages, roles, signing keys and the MCP endpoint, each page load waiting for the page's hydration mark (`shell.md` SHL-1), each file in an instance of its own: its `.genoacms/` and its secrets file, both emptied before and after the file. Every browser test of core is at this level; core has no Playwright Test suite (RFC-0045). Core's `e2e` tests run against core built with `genoa.config/e2e.ts` and served by `@genoacms/adapter-node`, with its instance under `.genoacms/` in `GCP_CORE_E2E_BUCKET`, a bucket of its own, removed before and after each run | always. Core's tests need GCP: CI authenticates on pushes and on pull requests from this repository, not on a fork's, whose core tests are skipped and fail the results check |
+| `e2e` | the running system as users meet it: the CLI, a deployed function, core's UI, in the package's `e2e/` directory. Today the SvelteKit adapter's build served by the Functions Framework, and core's screens driven in Chromium through the `playwright` library from Vitest (`packages/core/e2e/`): sign-in and the admin guard, collections, storage, components, pages, roles, signing keys and the MCP endpoint, each page load waiting for the page's hydration mark (`shell.md` SHL-1), each file in an instance of its own: its `.genoacms/` and its secrets file, both emptied before and after the file. Every browser test of core is at this level; core has no Playwright Test suite (RFC-0045). Core's `e2e` tests run against core built with `genoa.config/e2e.ts` and served by `@genoacms/adapter-node`, with its instance under `.genoacms/` in the bucket the job names in `GENOACMS_TEST_GCP_BUCKET` | always, one CI job per test file (`test-level.mjs e2e --list`, `--target`), all at once. Each job creates its own bucket, `genoacms-e2e-<run>-<attempt>-<job>`, and deletes it at the end; a push to `main` deletes the ones older than a day that a job left. The CI service account may create, use and delete only buckets so named, and reaches no other bucket but `GCP_TEST_BUCKET`. Core's tests need GCP: CI authenticates on pushes and on pull requests from this repository, not on a fork's, whose core tests are skipped and fail the results check |
 | `contract` | tests against the real GCP and AWS services, the adapters' opt-in conformance runs among them | on `main`, with the credentials of the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_TEST_SERVICE_ACCOUNT`, `GCP_TEST_PROJECT`, `GCP_TEST_BUCKET`, `GCP_TEST_REGION` and `AWS_TEST_ROLE_ARN`, `AWS_TEST_REGION`, `AWS_TEST_BUCKET`, `AWS_TEST_LAMBDA_ROLE`; without them the tests are skipped. Deferred on pull requests. |
 | `conformance` | `@genoacms/conformance` run against a local implementation: in memory, Postgres, MinIO | always; the MinIO adapter against RustFS, which CI starts |
 
 Known gaps in the test runs, recorded 2026-09-28 when the project adopted workflow 3.0.0:
 
 - *History.* Until RFC-0045, core's Playwright Test suite (`packages/core/tests/`) ran in no CI job: it built with `genoa.config/development.ts`, which imports gitignored credential files (`build.md` PF32). RFC-0045 moved it into `e2e/`.
-- Core is built in CI only for its `e2e` tests, with `genoa.config/e2e.ts`, which reads users from the environment and reaches GCS through the runner's ADC. Two of these runs at once, such as a pull request's and `main`'s, share that bucket's `.genoacms/` and can fail each other; the contract tests, in `GCP_TEST_BUCKET`, are not affected. Locally, the `e2e` run overwrites `packages/core/.genoacms/build/`. Its unit tests do run: under Vitest, `vite.config.ts` points `GENOA_CONFIG` at the committed `genoa.config/test.ts`, whose credentials are `env()` references no test resolves, and no unit test reaches a real service.
+- Core is built in CI only for its `e2e` tests, with `genoa.config/e2e.ts`, which reads users from the environment and reaches GCS through the runner's ADC. The `e2e` jobs, of one run or of runs at once, share the Firestore database `(default)` of `GCP_TEST_PROJECT`; each test file names its data after a random run ID. Locally, the `e2e` run overwrites `packages/core/.genoacms/build/`. Its unit tests do run: under Vitest, `vite.config.ts` points `GENOA_CONFIG` at the committed `genoa.config/test.ts`, whose credentials are `env()` references no test resolves, and no unit test reaches a real service.
 - **`@genoacms/sdk`** passes every test but exits non-zero on vitest's `Timeout calling "onTaskUpdate"`.
 - **`@genoacms/language-adapter-ts`** passes alone, but 16 tests exceed vitest's 5 s timeout when packages run in parallel. CI runs packages one at a time.
 - **Comments that explain** (WORKFLOW §6.4) were reduced to ID references only in `adapter-gcp` and `sveltekit-adapter-cloud-run-functions`, the packages a conforming document covers. The other packages, about 14,000 comment lines, keep them until their components have architecture documents to hold the reasons.
