@@ -272,7 +272,13 @@ describe('public access to the deployed function', () => {
   })
 
   it('DEP-15: sends no policy when allUsers already holds the unconditional invoker role', async () => {
-    iam.policy = { etag: 'BwX', bindings: [{ role: 'roles/run.invoker', members: ['user:a@example.com', 'allUsers'] }] }
+    iam.policy = {
+      etag: 'BwX',
+      bindings: [
+        { role: 'roles/run.admin', members: ['user:op@example.com'] },
+        { role: 'roles/run.invoker', members: ['user:a@example.com', 'allUsers'] }
+      ]
+    }
     await procedure(BASE, context())
     expect(methods()).toEqual(['getIamPolicy'])
   })
@@ -323,9 +329,10 @@ describe('public access to the deployed function', () => {
     expect(methods()).toEqual(['getIamPolicy'])
   })
 
-  it('DEP-15: fails with deploy/iam-failed when the policy cannot be written', async () => {
+  it('DEP-15, DEP-12: fails with deploy/iam-failed when the policy cannot be written and prints no Function URL', async () => {
     iam.failure = { method: 'setIamPolicy', response: () => new Response('FAILED_PRECONDITION', { status: 400, statusText: 'Bad Request' }) }
     await expect(procedure(BASE, context())).rejects.toThrow(new Error('deploy/iam-failed: setIamPolicy failed (400 Bad Request): FAILED_PRECONDITION'))
+    expect(vi.mocked(console.info).mock.calls.map(call => String(call[0]))).not.toContainEqual(expect.stringMatching(/^Function URL:/))
   })
 
   it('DEP-15: names only the status when a refused IAM call has no body', async () => {

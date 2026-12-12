@@ -227,6 +227,16 @@ describe('loader rules', () => {
         { code: 'config/secrets-provider-count', path: 'secrets.providers', message: 'exactly one provider is allowed, found 0' }
       ])
     }
+
+    clearLoadCache()
+    const missing = baseConfig()
+    delete missing.authentication
+    delete missing.languages
+    delete missing.secrets
+    const missingCodes = (await issuesOf(missing)).map(issue => issue.code)
+    expect(missingCodes).toEqual(['config/missing-stanza', 'config/missing-stanza', 'config/missing-stanza'])
+    expect(missingCodes).not.toContain('config/missing-providers')
+    expect(missingCodes).not.toContain('config/secrets-provider-count')
   })
 
   it('LDR-2: -0 and own symbol-keyed properties on objects and arrays are refused as not serializable', async () => {
@@ -247,6 +257,11 @@ describe('loader rules', () => {
       symbolKey('security.tagged.Symbol(inner)'),
       symbolKey('security.list.Symbol(listed)')
     ])
+
+    clearLoadCache()
+    const withZero = baseConfig()
+    withZero.security.maxFuel = 0
+    expect(await issuesOf(withZero)).toEqual([])
   })
 
   it('LOG-4: a config without the logging stanza loads', async () => {

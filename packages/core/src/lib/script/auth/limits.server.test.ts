@@ -197,6 +197,25 @@ describe('the counter objects', () => {
     expect(warnings()).toEqual([])
   })
 
+  it('AUTHN-10: a write that lost its precondition on an existing counter reads it again and keeps the concurrent failure', async () => {
+    storeTestPolicy()
+    memory.set(PAIR, JSON.stringify({ failures: [NOW - 2] }))
+    let raced = false
+    storage.fault = (operation, name) => {
+      if (operation === 'write' && name === PAIR && !raced) {
+        raced = true
+        memory.set(PAIR, JSON.stringify({ failures: [NOW - 2, NOW - 1] }))
+      }
+      return undefined
+    }
+
+    await fail(1)
+
+    expect(memory.json(PAIR)).toEqual({ failures: [NOW - 2, NOW - 1, NOW] })
+    expect(attemptsOn('write', PAIR)).toBe(2)
+    expect(warnings()).toEqual([])
+  })
+
   it('AUTHN-10: three failures recorded at once are all kept', async () => {
     storeTestPolicy()
     const { checkLimits, recordFailure } = await limits()
@@ -216,9 +235,9 @@ describe('the counter objects', () => {
 
     await Promise.all([1, 2, 3, 4].map(async () => { await recordFailure(EMAIL, ADDRESS) }))
 
-    for (const path of [PAIR, BY_ADDRESS]) {
+    for (const [kind, path] of [['pair', PAIR], ['address', BY_ADDRESS]] as const) {
       const written = memory.json(path).failures as number[]
-      const unrecorded = warnings().filter(line => line.includes(path))
+      const unrecorded = warnings().filter(line => line.includes(`${kind} sign-in counter`))
       expect(written.length).toBeGreaterThanOrEqual(3)
       expect(written.length + unrecorded.length).toBe(4)
       expect(written).toEqual([...written].sort((a, b) => a - b))
@@ -250,7 +269,11 @@ describe('the counter objects', () => {
     expect(attemptsOn('write', BY_ADDRESS)).toBe(3)
     expect(counters()).toEqual([])
     expect(warnings()).toHaveLength(2)
-    for (const line of warnings()) expect(line).toContain('[genoacms:auth] could not record a failed sign-in: ')
+    for (const line of warnings()) {
+      expect(line).toContain('[genoacms:auth] could not record a failed sign-in: ')
+      expect(line).not.toContain(PAIR)
+      expect(line).not.toContain(BY_ADDRESS)
+    }
     expectNoSecretsLogged()
   })
 

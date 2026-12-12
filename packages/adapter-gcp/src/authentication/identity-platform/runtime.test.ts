@@ -198,7 +198,7 @@ describe('signing in', () => {
       expect(Reflect.ownKeys(adapter)).toEqual(keys)
       expect(reachableStrings(adapter).filter(holdingToken)).toEqual([])
       expect(sent).toHaveLength(3)
-      const requests = sent.map(({ url, init }) => `${url.href} ${JSON.stringify(init.headers)} ${String(init.body)}`)
+      const requests = sent.map(({ url, init }) => `${url.href} ${JSON.stringify([...new Headers(init.headers).entries()])} ${String(init.body)}`)
       expect(requests.filter(holdingToken)).toEqual([])
       expect(written.filter(holdingToken)).toEqual([])
     }

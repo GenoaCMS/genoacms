@@ -367,6 +367,18 @@ describe('the sign-in limits', () => {
     expect(await accessPolicy()).toMatchObject({ ...DEFAULTS, signInFailuresPerPair: 9 })
   })
 
+  it('AUTHN-11, POL-1: a stored policy omitting only one sign-in limit completes that field from the stanza', async () => {
+    recorded.stanza = STANZA
+    const partial = { ...EARLIER, signInFailuresPerPair: 3, signInFailuresPerAddress: 20, sequence: 1 }
+    memory.set(POLICY_PATH, policyText(partial))
+    const { readStoredPolicy } = await policyServer()
+
+    expect(await readStoredPolicy()).toMatchObject({
+      state: 'trusted',
+      policy: { signInFailuresPerPair: 3, signInFailuresPerAddress: 20, signInWindowMinutes: STANZA.signInWindowMinutes }
+    })
+  })
+
   it('AUTHN-11, POL-3: a stored value out of range damages the policy, and the defaults apply, not the stanza', async () => {
     recorded.stanza = STANZA
     memory.set(POLICY_PATH, policyAt(1, { signInFailuresPerPair: 101 }))

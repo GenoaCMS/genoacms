@@ -2,14 +2,14 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
     chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync
 } from 'node:fs'
-import { chmod, rename, writeFile } from 'node:fs/promises'
+import { chmod, link, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import runtime from './runtime.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
     const actual = await importOriginal()
-    return { ...actual, chmod: vi.fn(actual.chmod), rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
+    return { ...actual, chmod: vi.fn(actual.chmod), link: vi.fn(actual.link), rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
 })
 
 const actualFs = await vi.importActual('node:fs/promises')
@@ -135,6 +135,57 @@ describe('the secrets-env runtime', () => {
             expect(readdirSync(join(root, '.genoacms'))).toEqual(['secrets.env.lock'])
             unlinkSync(lock)
             expect(await claim).toBe(true)
+        })
+
+        it('DST-6: restores a lock whose mtimeMs changed on the same inode or whose inode changed with the same mtimeMs', async () => {
+            const rootA = projectRoot()
+            const lockA = lockOf(rootA)
+            leaveLock(lockA, 'abandoned', 60_000)
+            vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+                const now = new Date()
+                writeFileSync(lockA, 'same-ino-newer')
+                utimesSync(lockA, now, now)
+                await actualFs.rename(from, to)
+            })
+            const claimA = store(rootA).setSecretIfAbsent(KEY, 'v')
+            await vi.waitFor(() => { expect(lockAttempts()).toBeGreaterThan(2) })
+            expect(readFileSync(lockA, 'utf-8')).toBe('same-ino-newer')
+            unlinkSync(lockA)
+            expect(await claimA).toBe(true)
+
+            vi.mocked(link).mockClear()
+            const rootB = projectRoot()
+            const lockB = lockOf(rootB)
+            leaveLock(lockB, 'abandoned', 60_000)
+            const preservedMtime = new Date(statSync(lockB).mtimeMs)
+            vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+                unlinkSync(lockB)
+                writeFileSync(lockB, 'new-ino-same-mtime')
+                utimesSync(lockB, preservedMtime, preservedMtime)
+                await actualFs.rename(from, to)
+            })
+            expect(await store(rootB).setSecretIfAbsent(KEY, 'v')).toBe(true)
+            expect(link).toHaveBeenCalledWith(expect.stringContaining('.stale.'), lockB)
+        })
+
+        it('DST-6: does not break a non-stale lock under 30 s and fails with lock-timeout after 5 s', async () => {
+            const root = projectRoot()
+            const lock = lockOf(root)
+            leaveLock(lock, 'active-holder', 24_000)
+            vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })
+            try {
+                let outcome
+                const claim = store(root).setSecretIfAbsent(KEY, 'v').then(() => { outcome = 'ok' }, error => { outcome = error })
+                for (let step = 0; step < 300 && outcome === undefined; step++) {
+                    await vi.advanceTimersByTimeAsync(25)
+                }
+                await claim
+                expect(outcome).toBeInstanceOf(Error)
+                expect(outcome.message).toBe(`secrets-env/lock-timeout: ${lock} is held; remove it if no process owns it`)
+                expect(readFileSync(lock, 'utf-8')).toBe('active-holder')
+            } finally {
+                vi.useRealTimers()
+            }
         })
 
         it('DST-6: releases only a lock holding its own per-claim token', async () => {

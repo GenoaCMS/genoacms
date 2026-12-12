@@ -373,6 +373,25 @@ describe('the sign-in limits', () => {
     expect(jar.size).toBe(1)
     expect(limited.journal).toEqual([CHECKED, ['providers'], ['clear', identity.email, ADDRESS]])
   })
+
+  it('AUTHN-9: clearing uses the typed email even when the provider returns an alias', async () => {
+    admitted.value = { subject: identity.subject, email: 'alias@example.com' }
+
+    const { code, jar } = await attempt()
+
+    expect(code).toBeUndefined()
+    expect(jar.size).toBe(1)
+    expect(limited.journal).toEqual([CHECKED, ['providers'], ['clear', identity.email, ADDRESS]])
+  })
+
+  it('AUTHN-9: a session-start failure does not clear the pair counter', async () => {
+    sessionStore.failure = new Error('storage/unavailable')
+
+    const { jar } = await attempt()
+
+    expect(jar.size).toBe(0)
+    expect(limited.journal).toEqual([CHECKED, ['providers']])
+  })
 })
 
 describe('provider-scoped principals', () => {

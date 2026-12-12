@@ -694,6 +694,9 @@ describe('a denial by Cloud Storage', () => {
     const unrelated = await realSigningError('request to metadata.google.internal failed')
     sign.mockRejectedValueOnce(unrelated)
     expect(await rejection(signing)).toBe(unrelated)
+    const plain = new Error('PERMISSION_DENIED: signBlob')
+    sign.mockRejectedValueOnce(plain)
+    expect(await rejection(signing)).toBe(plain)
   })
 
   it('STOR-15, STO-13: an error that is not a denial propagates unchanged from every method', async () => {

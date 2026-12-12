@@ -76,6 +76,18 @@ describe('hooks.server handleError', () => {
       expect(logged.join('\n')).toContain('storage/access-denied: secret-bucket/d/')
       expect(logged.join('\n')).toContain('sa-runtime@project.iam.gserviceaccount.com')
     }
+
+    log.mockClear()
+    const batch = new StorageAccessDeniedError(
+      { bucket: 'secret-bucket', name: 'd/1' },
+      { cause: { Key: 'd/1', Code: 'AccessDenied', Message: 'denied' } }
+    )
+    const answer = await answerTo({ kind: 'unknown', error: batch })
+    expect(answer).toEqual({ status: 403, message: STORAGE_REFUSED, errorId: expect.stringMatching(UUID) })
+    const logged = log.mock.calls.map(call => String(call[0])).join('\n')
+    expect(logged).toContain('"Key":"d/1"')
+    expect(logged).toContain('"Code":"AccessDenied"')
+    expect(logged).not.toContain('[object Object]')
   })
 
   it('SHL-2: handleError returns 500 with correlation ID for unclassified errors, errorId for validation, and leaves app/framework errors untouched', async () => {

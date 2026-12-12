@@ -41,6 +41,7 @@ async function withKeyQueue (key: string, action: () => Promise<void>): Promise<
 }
 
 interface Counter {
+  kind: 'pair' | 'address'
   key: string
   limit: number
   windowMinutes: number
@@ -55,8 +56,8 @@ interface StoredCounter {
 async function countersOf (email: string, address: string): Promise<Counter[]> {
   const { signInFailuresPerPair, signInFailuresPerAddress, signInWindowMinutes } = await cachedAccessPolicy()
   return [
-    { key: pairKey(email, address), limit: signInFailuresPerPair, windowMinutes: signInWindowMinutes },
-    { key: addressKey(address), limit: signInFailuresPerAddress, windowMinutes: signInWindowMinutes }
+    { kind: 'pair', key: pairKey(email, address), limit: signInFailuresPerPair, windowMinutes: signInWindowMinutes },
+    { kind: 'address', key: addressKey(address), limit: signInFailuresPerAddress, windowMinutes: signInWindowMinutes }
   ]
 }
 
@@ -113,7 +114,7 @@ async function addFailure (counter: Counter, now: number | undefined): Promise<v
     for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
       if (await writeFailure(counter, now)) return
     }
-    throw new Error(`${counterPath(counter.key)} changed during each of ${WRITE_ATTEMPTS} attempts`)
+    throw new Error(`${counter.kind} sign-in counter changed during each of ${WRITE_ATTEMPTS} attempts`)
   })
 }
 

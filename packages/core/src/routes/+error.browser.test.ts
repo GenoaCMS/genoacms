@@ -41,4 +41,12 @@ describe('the root error page', () => {
     expect(text).toContain('Not Found')
     expect(text).not.toContain('Reference:')
   })
+
+  it('SHL-2: error page falls back to a generic message when error is null', () => {
+    const text = textShownFor({ status: 500, error: null })
+
+    expect(document.querySelector('h1')?.textContent).toBe('500')
+    expect(text).toContain('An error occurred.')
+    expect(text).not.toContain('Reference:')
+  })
 })

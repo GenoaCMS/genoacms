@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHost, type RuntimeLoader } from './index.js'
+import { createSecretCache } from './secretCache.js'
 import type { RuntimeManifest, AdapterRecord } from '../manifest.js'
 
 const record = (kind: AdapterRecord['kind'], runtime: string, secretOptions: AdapterRecord['secretOptions'] = {}): AdapterRecord =>
@@ -351,6 +352,19 @@ describe('the logging provider', () => {
       code: 'secrets/missing',
       message: expect.stringContaining('logging.providers.audit.options.credentials')
     })
+  })
+
+  it('REF-5: a stale in-flight miss or failure does not evict a newer cached value after clear()', async () => {
+    const cache = createSecretCache()
+    let finishFirst!: (value: string | undefined) => void
+    const first = cache.get('K', async () => await new Promise(resolve => { finishFirst = resolve }))
+    cache.clear()
+    let calls = 0
+    expect(await cache.get('K', async () => { calls++; return 'v2' })).toBe('v2')
+    finishFirst(undefined)
+    expect(await first).toBeUndefined()
+    expect(await cache.get('K', async () => { calls++; return 'v3' })).toBe('v2')
+    expect(calls).toBe(1)
   })
 })
 

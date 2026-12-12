@@ -1,6 +1,6 @@
 import { memoryAuthentication } from '../memory.js'
 
-const identity = { subject: 's-ada', email: 'ada@example.com', password: 'lovelace' }
+const identity = { subject: 's-ada', email: 'a.da@example.com', password: 'lovelace' }
 const disabled = { subject: 's-bob', email: 'bob@example.com', password: 'babbage' }
 const secondFactor = { subject: 's-cy', email: 'cy@example.com', password: 'colossus' }
 const fixture = { identity, disabled, secondFactor }
@@ -198,7 +198,10 @@ const MUTANTS = {
   },
   'dots in the local part are ignored': {
     tests: ['AUTHN-2: an unknown email is rejected for credentials'],
-    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replace(/\.(?=[^@]*@)/g, ''), password) })
+    adapter: () => {
+      const stripLocalDots = (email) => email.replace(/\.(?=[^@]*@)/g, '')
+      return { ...correct(), authenticate: async (email, password) => correct().authenticate(stripLocalDots(email) === stripLocalDots(identity.email) ? identity.email : email, password) }
+    }
   },
   'a fullwidth email is found': {
     tests: ['AUTHN-2: an unknown email is rejected for credentials'],
@@ -214,11 +217,16 @@ const MUTANTS = {
   },
   'a trailing newline is ignored': {
     tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    options: { runs: 0 },
     adapter: () => ({ ...correct(), authenticate: async (email, password) => email === identity.email && password.replace(/\n+$/, '') === identity.password ? identityOf(identity) : correct().authenticate(email, password) })
   },
   'a second-factor identity signs in': {
     tests: ['AUTHN-2: a second-factor identity\'s correct password is rejected', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
     adapter: () => ({ ...correct(), authenticate: async (email, password) => email === secondFactor.email && password === secondFactor.password ? identityOf(secondFactor) : correct().authenticate(email, password) })
+  },
+  'a second-factor identity answers disabled': {
+    tests: ['AUTHN-2: a second-factor identity\'s correct password is rejected', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => email === secondFactor.email && password === secondFactor.password ? { rejected: 'disabled' } : correct().authenticate(email, password) })
   },
   'the second factor is asked for before the password': {
     tests: ['AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
@@ -233,9 +241,23 @@ const MUTANTS = {
     ],
     adapter: () => ({ ...correct(), authenticate: throttledUnlessRight })
   },
+  'a non-prefixed throttled error is thrown': {
+    tests: ['AUTHN-2: a wrong password is rejected for credentials', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => { if (email === identity.email && password !== identity.password) throw new Error('x authentication/throttled'); return await correct().authenticate(email, password) } })
+  },
   'the identity carries an extra property': {
     tests: ['AUTHN-2: the fixture\'s credentials return its identity'],
     adapter: () => ({ ...correct(), authenticate: async (email, password) => withExtraProperty(await correct().authenticate(email, password)) })
+  },
+  'the identity carries a non-enumerable extra property': {
+    tests: ['AUTHN-2: the fixture\'s credentials return its identity'],
+    adapter: () => ({
+      ...correct(),
+      authenticate: async (email, password) => {
+        const answer = await correct().authenticate(email, password)
+        return answer !== null && 'subject' in answer ? Object.defineProperty({ ...answer }, 'token', { value: 'leaked', enumerable: false }) : answer
+      }
+    })
   },
   'the looked up identity carries an extra property': {
     tests: ['AUTHN-4: getIdentity returns the fixture\'s identity'],
@@ -262,6 +284,12 @@ const CONFORMING = {
   },
   'an account locks after three wrong passwords': {
     adapter: () => locking(3)
+  },
+  'emails match ignoring case': {
+    adapter: () => ({
+      ...correct(),
+      authenticate: async (email, password) => await correct().authenticate(email.toLowerCase(), password)
+    })
   }
 }
 

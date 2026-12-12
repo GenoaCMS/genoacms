@@ -168,6 +168,14 @@ describe('the storage browser actions', () => {
       expect(log.mock.calls[0][0], action).toMatch(/^\[genoacms:error\] \[[0-9a-f-]{36}\]$/)
       expect(log.mock.calls.flat().join('\n'), action).toContain('provider detail')
     }
+
+    log.mockClear()
+    service.createDirectory.mockRejectedValueOnce(new Error('wrapped', { cause: denied }))
+    const wrapped = await submit('createDirectory', { directoryName: 'y' })
+    expect(wrapped).toMatchObject({ status: 403, data: { reason: 'storage-access-denied' } })
+    expect(log.mock.calls[0][0]).toMatch(/^\[genoacms:error\] \[[0-9a-f-]{36}\]$/)
+    expect(log.mock.calls.flat().join('\n')).toContain('provider detail')
+
     log.mockRestore()
   })
 
