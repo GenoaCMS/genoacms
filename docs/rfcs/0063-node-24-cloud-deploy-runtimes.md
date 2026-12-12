@@ -2,8 +2,8 @@
 type: rfc
 number: 63
 title: Node 24 cloud deploy runtimes, AWS runtime option, and GCP public access by default
-status: draft
-commits: []
+status: auditing
+commits: [9882f21d]
 audit: []
 depends: []
 architecture: [architecture/adapter-gcp/deployment.md, architecture/adapter-gcp/README.md, architecture/adapter-aws/deployment.md, architecture/adapter-aws/README.md]
@@ -109,8 +109,8 @@ operator's ADC.
 
 Unless `allowUnauthenticated` is `false`, after `createFunction` or `updateFunction` completes
 (DEP-11), the deploy procedure reads the backing Cloud Run service's IAM policy via
-`GET https://run.googleapis.com/v2/<service>:getIamPolicy` (using `result.serviceConfig.service`,
-falling back to `projects/<projectId>/locations/<region>/services/<functionName>`), authenticated
+`GET https://run.googleapis.com/v2/<service>:getIamPolicy?options.requestedPolicyVersion=3` (using
+`result.serviceConfig.service`, falling back to `projects/<projectId>/locations/<region>/services/<functionName>`), authenticated
 with the operator credentials of DEP-13 (`https://www.googleapis.com/auth/cloud-platform` scope).
 If an unconditional binding for `roles/run.invoker` already includes `allUsers`, it sends nothing
 further. Otherwise it adds `allUsers` to that binding (or appends
@@ -178,14 +178,16 @@ a wait again. The function URL and permission are then ensured as in LMB-9.
     keeping all other bindings and `etag`, returning `{ changed: true, policy: { ...policy, bindings } }`.
   - `ensurePublicAccess(serviceName: string, credentials?: ServiceAccount): Promise<void>`:
     1. Obtains bearer token via `new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE], ...(credentials === undefined ? {} : { credentials }) }).getAccessToken()`.
-    2. `GET ${CLOUD_RUN_API}/${serviceName}:getIamPolicy` with `Authorization: Bearer ${token}`;
+    2. `GET ${CLOUD_RUN_API}/${serviceName}:getIamPolicy?options.requestedPolicyVersion=3` with `Authorization: Bearer ${token}`;
        if `!res.ok`, throws `deploy/iam-failed: getIamPolicy failed (${res.status} ${res.statusText})${detail}`.
     3. Calls `withPublicInvoker(policy)`; if `!changed`, returns without calling `setIamPolicy`.
     4. `POST ${CLOUD_RUN_API}/${serviceName}:setIamPolicy` with `Authorization: Bearer ${token}`,
        `Content-Type: application/json`, and `JSON.stringify({ policy: next })`; if `!res.ok`,
        throws `deploy/iam-failed: setIamPolicy failed (${res.status} ${res.statusText})${detail}`.
-  - In `deployFunction`: resolve `const serviceName = result.serviceConfig?.service ?? \`projects/${projectId}/locations/${region}/services/${functionName}\``;
-    if `settings.allowUnauthenticated !== false`, `await ensurePublicAccess(serviceName, credentials)`.
+  - `deployFunction` returns `{ url, service }`, where `service` is `result.serviceConfig?.service`, or
+    `projects/${projectId}/locations/${region}/services/${functionName}` when it is absent or empty (the
+    client library decodes an unset string as `''`). The procedure then, if
+    `options.allowUnauthenticated !== false`, awaits `ensurePublicAccess(service, options.credentials)`.
 - **`packages/adapter-aws/src/deployment/settings.ts`:**
   ```ts
   export interface FunctionSettings {
@@ -288,6 +290,8 @@ Verification and named in `audit`.
   operator knows to set `allowUnauthenticated: false` or configure an exception.
 - Cloud Run IAM policies can contain conditional `roles/run.invoker` bindings (`binding.condition`
   present); `withPublicInvoker` specifically checks for an *unconditional* `roles/run.invoker`
-  binding so it never appends `allUsers` to a conditional binding.
+  binding so it never appends `allUsers` to a conditional binding. The policy is read at version 3:
+  at a lower version IAM returns conditional bindings without their conditions, and writing that
+  back would lose them.
 - AWS Lambda Node 24 removed callback-based handlers, which does not affect GenoaCMS because
   `LMB-4` runs `exec node genoacms-lambda.js` behind the Lambda Web Adapter (`run.sh`).

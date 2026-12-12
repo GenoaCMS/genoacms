@@ -247,7 +247,7 @@ Every `G` ID, where it lives, and its state.
 | GD12 | One log, one entry per record, `record.payload` as `jsonPayload` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD13 | The Cloud Logging adapter takes no `retentionDays` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD14 | Each write is one awaited `entries.write` | current, RFC-0051 | [`logging.md`](logging.md) |
-| GD15 | Deploy grants `roles/run.invoker` to `allUsers` on the Cloud Run service unless `allowUnauthenticated: false` | decided, RFC-0063 | [`deployment.md`](deployment.md) |
+| GD15 | Deploy grants `roles/run.invoker` to `allUsers` on the Cloud Run service unless `allowUnauthenticated: false` | current, RFC-0063 | [`deployment.md`](deployment.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
@@ -287,7 +287,7 @@ Every `G` ID, where it lives, and its state.
 | GF37 | STO-3 is tested through `getObject` only | fixed, RFC-0033 | [`storage.md`](storage.md) |
 | GF38 | Deleting a directory of more than one page never ends | fixed | [`storage.md`](storage.md) |
 | GF39 | A read right after an overwrite can return the previous value | open | [`secrets.md`](secrets.md) |
-| GF40 | The runtime default `nodejs22` is one CI no longer tests on | open; decided in GU14, RFC-0063 | [`deployment.md`](deployment.md) |
+| GF40 | The runtime default `nodejs22` is one CI no longer tests on | fixed, RFC-0063 (`9882f21d`) | [`deployment.md`](deployment.md) |
 | GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |

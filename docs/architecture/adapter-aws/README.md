@@ -195,7 +195,7 @@ Every `W` ID, where it lives, and its state.
 | WD9 | One log stream per process | current, RFC-0051 | [`logging.md`](logging.md) |
 | WD10 | `retentionDays` applied only to a log group that has none | current, RFC-0051 | [`logging.md`](logging.md) |
 | WD11 | An event CloudWatch accepts but discards is a failure | current, RFC-0051 | [`logging.md`](logging.md) |
-| WD12 | Lambda runtime defaults to `nodejs24.x` and is configurable via `runtime` | decided, RFC-0063 | [`deployment.md`](deployment.md) |
+| WD12 | Lambda runtime defaults to `nodejs24.x` and is configurable via `runtime` | current, RFC-0063 | [`deployment.md`](deployment.md) |
 | WF1 | Three storage methods of the contract are missing | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF2 | `getObject` swallows every error | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF3 | SDK errors are replaced by the adapter's own messages | fixed, RFC-0026 | README |
@@ -224,7 +224,7 @@ Every `W` ID, where it lives, and its state.
 | WF26 | The amendment's tests miss parts of LMB-15 and ASM-3 | fixed, RFC-0026 | README |
 | WF27 | Deleting a secret just deleted can resolve `true` | fixed, RFC-0029 | [`secrets.md`](secrets.md) |
 | WF28 | A secret just force-deleted can fail to read | open | [`secrets.md`](secrets.md) |
-| WF29 | Every function is created on `nodejs22.x`, which CI no longer tests on | open; decided in WU8, RFC-0063 | [`deployment.md`](deployment.md) |
+| WF29 | Every function is created on `nodejs22.x`, which CI no longer tests on | fixed, RFC-0063 (`9882f21d`) | [`deployment.md`](deployment.md) |
 | WF30 | Retention set after the stream, or a failed `PutRetentionPolicy` ignored, passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | WF31 | No test signs and verifies the envelope CWL-2 says parses back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | WS1 | The Lambda Web Adapter layer's ARN and version | automated, RFC-0026 | [`deployment.md`](deployment.md) |
