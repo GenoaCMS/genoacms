@@ -3,11 +3,13 @@
  * Runs the tests of one level and writes a JUnit report per package to reports/<level>/.
  *
  *   node scripts/test-level.mjs unit|integration|conformance|contract|e2e
+ *   node scripts/test-level.mjs e2e --list              prints the end-to-end test files as JSON targets
+ *   node scripts/test-level.mjs e2e --target <dir>:<file>  runs one of them
  *
  * docs/README.md, "Test levels", says which tests belong to which level.
  */
 import { readdirSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 const REAL_SERVICE_TESTS = 'test/**'
@@ -18,6 +20,8 @@ const CLI_MAIN_TESTS = 'src/main.test.js'
 const INTEGRATION_TESTS = { '@genoacms/adapter-gcp': GCP_ARCHIVE_TESTS, '@genoacms/adapter-aws': AWS_STAGE_TESTS, '@genoacms/cli': CLI_MAIN_TESTS }
 const EXCLUDED_FROM_UNIT = new Set(['@genoacms/conformance'])
 const SVELTEKIT_PACKAGES = { '@genoacms/core': 'genoa.config/test.ts' }
+// docs/README.md, Testing and release
+const VERSION_INDEPENDENT_E2E = new Set(['@genoacms/core'])
 
 const runsVitest = (manifest) => /\bvitest\b/.test(manifest.scripts?.['test:unit'] ?? manifest.scripts?.test ?? '')
 
@@ -38,10 +42,33 @@ function unitRuns () {
     }))
 }
 
-function endToEndRuns () {
+const isEndToEndTest = (name) => /\.test\.[jt]s$/.test(name)
+
+function endToEndTargets () {
   return workspacePackages()
     .filter(({ dir, manifest }) => runsVitest(manifest) && existsSync(join(dir, 'e2e')))
-    .map(({ dir, manifest }) => ({ dir, sveltekitConfig: SVELTEKIT_PACKAGES[manifest.name], args: ['--mode', 'e2e', 'e2e'] }))
+    .flatMap(({ dir, manifest }) => readdirSync(join(dir, 'e2e')).filter(isEndToEndTest).sort().map(name => ({
+      target: `${dir}:e2e/${name}`,
+      dir,
+      file: `e2e/${name}`,
+      versionIndependent: VERSION_INDEPENDENT_E2E.has(manifest.name),
+      sveltekitConfig: SVELTEKIT_PACKAGES[manifest.name]
+    })))
+}
+
+const endToEndRun = ({ dir, file, sveltekitConfig }) => ({ dir, file, sveltekitConfig, args: ['--mode', 'e2e', file] })
+
+function packageRuns (targets) {
+  const packages = new Map(targets.map(({ dir, sveltekitConfig }) => [dir, { dir, sveltekitConfig, args: ['--mode', 'e2e', 'e2e'] }]))
+  return [...packages.values()]
+}
+
+function endToEndRuns (target) {
+  const targets = endToEndTargets()
+  if (target === undefined) return packageRuns(targets)
+  const chosen = targets.filter(t => t.target === target)
+  if (chosen.length === 0) throw new Error(`no end-to-end target ${target}; --list prints them`)
+  return chosen.map(endToEndRun)
 }
 
 const RUNS = {
@@ -61,13 +88,15 @@ const RUNS = {
     { dir: 'packages/adapter-gcp', args: ['test/conformance.test.ts', 'test/contract'] },
     { dir: 'packages/adapter-aws', args: ['test/conformance.test.ts', 'test/contract'] }
   ],
-  e2e: endToEndRuns
+  e2e: () => endToEndRuns()
 }
 
-function reportPath (level, dir) {
+const reportName = (dir, file) => [dir, ...(file === undefined ? [] : [basename(file).replace(/\.test\.[jt]s$/, '')])].join('/').replaceAll('/', '-')
+
+function reportPath (level, { dir, file }) {
   const directory = resolve('reports', level)
   mkdirSync(directory, { recursive: true })
-  return join(directory, `${dir.replaceAll('/', '-')}.xml`)
+  return join(directory, `${reportName(dir, file)}.xml`)
 }
 
 function syncSvelteKit (dir, config) {
@@ -75,20 +104,39 @@ function syncSvelteKit (dir, config) {
   return spawnSync('pnpm', ['exec', 'svelte-kit', 'sync'], { cwd: dir, stdio: 'inherit', env: environment }).status === 0
 }
 
-function runVitest (level, { dir, args, sveltekitConfig }) {
+function runVitest (level, run) {
+  const { dir, args, sveltekitConfig } = run
   if (sveltekitConfig !== undefined && !syncSvelteKit(dir, sveltekitConfig)) return false
-  const reporterArgs = ['--reporter=default', '--reporter=junit', `--outputFile.junit=${reportPath(level, dir)}`, '--passWithNoTests']
+  const reporterArgs = ['--reporter=default', '--reporter=junit', `--outputFile.junit=${reportPath(level, run)}`, '--passWithNoTests']
   const result = spawnSync('pnpm', ['exec', 'vitest', 'run', ...args, ...reporterArgs], { cwd: dir, stdio: 'inherit' })
   return result.status === 0
 }
 
+const USAGE = `usage: test-level.mjs ${Object.keys(RUNS).join('|')} | e2e --list | e2e --target <dir>:<file>`
+
+function parseArguments ([level, option, value, ...rest]) {
+  if (!(level in RUNS) || rest.length > 0) return null
+  if (option === undefined) return { level }
+  if (level !== 'e2e') return null
+  if (option === '--list' && value === undefined) return { level, list: true }
+  if (option === '--target' && value !== undefined) return { level, target: value }
+  return null
+}
+
+function listTargets () {
+  const listed = endToEndTargets().map(({ target, dir, file, versionIndependent }) => ({ target, report: `reports/e2e/${reportName(dir, file)}.xml`, versionIndependent }))
+  console.log(JSON.stringify(listed))
+}
+
 function main () {
-  const level = process.argv[2]
-  if (!(level in RUNS)) {
-    console.error(`usage: test-level.mjs ${Object.keys(RUNS).join('|')}`)
+  const options = parseArguments(process.argv.slice(2))
+  if (options === null) {
+    console.error(USAGE)
     process.exit(2)
   }
-  const failed = RUNS[level]().filter(run => !runVitest(level, run)).map(run => run.dir)
+  if (options.list) return listTargets()
+  const runs = options.level === 'e2e' ? endToEndRuns(options.target) : RUNS[options.level]()
+  const failed = runs.filter(run => !runVitest(options.level, run)).map(run => run.dir)
   if (failed.length > 0) console.error(`${level}: failed in ${failed.join(', ')}`)
   process.exit(failed.length > 0 ? 1 : 0)
 }
