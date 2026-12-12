@@ -143,6 +143,7 @@ A deployment target that runs the whole CMS as one Lambda function, reached by i
 | `role` | IAM role ARN | required | The function's execution role. Must match `arn:aws…:iam::<12 digits>:role/<name>`. |
 | `artifactBucket` | `string` | required | The S3 bucket the deployment archive is uploaded to. |
 | `functionName` | 1 to 64 letters, digits, `-` or `_` | `genoacms` | The function's name. |
+| `runtime` | `nodejs<N>.x` | `nodejs24.x` | The Node.js Lambda runtime. A runtime Lambda does not offer is refused at deploy time. |
 | `memory` | integer, 128 to 10240 | `1024` | Memory in megabytes. |
 | `timeoutSeconds` | integer, 1 to 900 | `30` | The function's timeout. |
 | `origin` | `http(s)://host[:port]`, no path | none | The origin browsers use. Without it, the origin comes from the forwarded headers of the function URL. Fixed at build time, so one build serves one origin. |
@@ -153,6 +154,7 @@ Any other key is refused, including the former `accountId`. An invalid option yi
 ```
 role must be an IAM role ARN
 functionName must be 1 to 64 letters, digits, '-' or '_'
+runtime must be a Node.js Lambda runtime such as 'nodejs24.x'
 memory must be an integer from 128 to 10240
 timeoutSeconds must be an integer from 1 to 900
 origin must be an absolute http(s) origin such as 'https://cms.example.com'
@@ -179,7 +181,7 @@ aws: deploymentTarget('@genoacms/adapter-aws/deployment', {
 2. Installs the dependencies for Lambda's platform with `npm install --omit=dev --no-audit --no-fund --os=linux --cpu=x64 --libc=glibc`, so native packages get Linux x64 binaries even on a Mac or an ARM machine. A non-zero exit fails with `deploy/install-failed: <stderr>`. A package whose install script compiles for the host still compiles for the host.
 3. Zips the staged directory (level 9) and uploads it to `artifactBucket` as `.genoacms/deployment/<functionName>.zip`. A failure throws `deploy/upload-failed: <message>`.
 4. Looks the function up. Only `ResourceNotFoundException` means it does not exist; any other error stops the deploy.
-5. Creates the function (runtime `nodejs22.x`, architecture `x86_64`, handler `run.sh`) or updates its code and then its whole configuration, waiting for each step. The whole configuration is sent on every deploy, so a setting changed in the console is reverted. A function or update that ends `Failed` throws `deploy/function-failed: <reason>`; after a failed update the previous code keeps serving.
+5. Creates the function (the configured `runtime`, architecture `x86_64`, handler `run.sh`) or updates its code and then its whole configuration, waiting for each step. The whole configuration is sent on every deploy, so a setting changed in the console is reverted. A function or update that ends `Failed` throws `deploy/function-failed: <reason>`; after a failed update the previous code keeps serving.
 6. Ensures the function URL exists, with `AuthType: NONE` and `InvokeMode: BUFFERED`, and the two public-access permission statements it needs. Already existing ones are not an error.
 7. Prints `Function URL: <FunctionUrl>`.
 

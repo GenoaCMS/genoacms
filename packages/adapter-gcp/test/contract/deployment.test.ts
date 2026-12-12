@@ -8,6 +8,7 @@ import procedure from '../../src/deployment/procedure.js'
 import { enabled, projectId, region, functionName, GRPC_NOT_FOUND } from './gcp.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
+const IAM_PROPAGATION_MS = 3 * 60 * 1000
 const artifactDir = fileURLToPath(new URL('./artifact', import.meta.url))
 const roots: string[] = []
 
@@ -67,13 +68,20 @@ describe.runIf(enabled)('Cloud Run functions deploy, against the real service', 
     const deployed = await deployedFunction()
     expect(deployed.state).toBe('ACTIVE')
     expect(deployed.buildConfig?.entryPoint).toBe('genoacms')
-    expect(deployed.buildConfig?.runtime).toBe('nodejs22')
+    expect(deployed.buildConfig?.runtime).toBe('nodejs24')
     expect(deployed.serviceConfig?.environmentVariables).toMatchObject({ NODE_ENV: 'production' })
     expect(deployed.serviceConfig?.environmentVariables).toHaveProperty('IGNORED_ROUTES', '')
     expect(deployed.serviceConfig?.environmentVariables).not.toHaveProperty('ORIGIN')
     expect(deployed.serviceConfig?.environmentVariables).not.toHaveProperty('XFF_DEPTH')
     expect(deployed.serviceConfig?.maxInstanceCount).toBe(1)
     expect(deployed.serviceConfig?.ingressSettings).toBe('ALLOW_ALL')
+  })
+
+  it('DEP-15: serves an anonymous request to the deployed function', async () => {
+    const url = (await deployedFunction()).url as string
+    const anonymousGet = async (): Promise<Response> => await fetch(url)
+    await expect.poll(async () => (await anonymousGet()).status, { timeout: IAM_PROPAGATION_MS, interval: 5000 }).toBe(200)
+    expect(await (await anonymousGet()).text()).toBe('genoacms contract artifact')
   })
 
   it('DEP-9, DEP-10: updates the function that exists', async () => {

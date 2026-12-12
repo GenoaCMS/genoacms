@@ -164,26 +164,28 @@ A deployment target that runs the whole CMS as one Cloud Run function (2nd gen).
 | `region` | `string` | required | The function's region. |
 | `functionName` | `string` | `genoacms` | The function's name. |
 | `credentials` | service-account key, JSON | the operator's Application Default Credentials | The operator identity, resolved on the operator's machine. Never embedded in the build. |
-| `runtime` | `nodejs<N>` | `nodejs22` | The Node.js runtime. |
+| `runtime` | `nodejs<N>` | `nodejs24` | The Node.js runtime. |
 | `memory` | `<number>` + `M`, `Mi`, `G` or `Gi` | platform default | `availableMemory`, for example `512Mi` or `1Gi`. |
 | `timeoutSeconds` | integer, 1 to 3600 | platform default | The request timeout. |
 | `minInstances` | integer, at least 0 | `0` | Minimum instances. |
 | `maxInstances` | integer, at least 1 | `1` | Maximum instances. |
 | `ingress` | `all`, `internal` or `internal-and-gclb` | `all` | Who may reach the function. |
 | `serviceAccount` | service-account email | the project's default compute service account | The runtime identity. |
+| `allowUnauthenticated` | `boolean` | `true` | Whether the deploy opens the function to anyone, by granting `allUsers` the role `roles/run.invoker` on its Cloud Run service. |
 | `origin` | `http(s)://host[:port]`, no path | none | The origin browsers use, for when a proxy rewrites the forwarded host. Fixed at build time, so one build serves one origin. Never set as an environment variable. |
 | `xffDepth` | integer, at least 1 | `1` | Which `X-Forwarded-For` entry, counted from the right, is the client. Set as `XFF_DEPTH`. |
 
 An invalid option yields one reason, in the order of the table:
 
 ```
-runtime must be a Node.js runtime such as 'nodejs22'
+runtime must be a Node.js runtime such as 'nodejs24'
 memory must be a size such as '512Mi' or '1Gi'
 timeoutSeconds must be an integer from 1 to 3600
 minInstances must be an integer of at least 0
 maxInstances must be an integer of at least 1
 ingress must be 'all', 'internal' or 'internal-and-gclb'
 serviceAccount must be a service account email
+allowUnauthenticated must be a boolean
 origin must be an absolute http(s) origin such as 'https://cms.example.com'
 xffDepth must be an integer of at least 1
 minInstances must not exceed maxInstances
@@ -214,7 +216,10 @@ gcp: deploymentTarget('@genoacms/adapter-gcp/deployment', {
 3. Requests an upload URL in `projects/<projectId>/locations/<region>` and `PUT`s the zip to it. A response that is not ok fails with `deploy/upload-failed: <status> <statusText>`. A response without an upload URL fails with `Upload URL not found`.
 4. Looks the function up. Only a `NOT_FOUND` means it does not exist; any other error stops the deploy. Then it creates or updates the function with the settings above. The whole configuration is sent on every deploy, so a setting changed in the console is reverted.
 5. Waits for the platform. A failed build or operation fails the deploy with `deploy/function-failed: <operation error message>`.
-6. Prints `Function URL: <url>` when the function reports one.
+6. Unless `allowUnauthenticated` is `false`, reads the IAM policy of the function's Cloud Run service and adds `allUsers` to its unconditional `roles/run.invoker` binding when it is not there, keeping every other binding. The URL is then public: anyone can request it. A refused IAM call fails the deploy with `deploy/iam-failed: <getIamPolicy|setIamPolicy> failed (<status> <statusText>)`, followed by the response body; the function itself is already deployed.
+7. Prints `Function URL: <url>` when the function reports one.
+
+Setting `allowUnauthenticated: false` only skips step 6. It does not remove an `allUsers` binding an earlier deploy added; remove that in Cloud Run IAM. A project whose organization policy restricts members by domain (`constraints/iam.allowedPolicyMemberDomains`) refuses `allUsers`, so set `false` there or ask for an exception.
 
 The function gets `NODE_ENV=production`, `IGNORED_ROUTES` set to the empty string, and `XFF_DEPTH` when `xffDepth` is set.
 
@@ -226,6 +231,7 @@ The function is served by `@genoacms/sveltekit-adapter-cloud-run-functions`, whi
 | :-- | :-- | :-- |
 | Operator (runs `genoa deploy`) | create, get and update functions; generate upload URLs; wait on operations, in the project and region | `roles/cloudfunctions.developer` |
 | Operator | `iam.serviceAccounts.actAs` on the runtime service account | `roles/iam.serviceAccountUser` on that account |
+| Operator, unless `allowUnauthenticated` is `false` | `run.services.getIamPolicy` and `run.services.setIamPolicy` on the function's Cloud Run service | `roles/run.admin` |
 | Runtime (the function's service account) | the grants listed per service above | `roles/storage.objectAdmin` on each bucket, `roles/datastore.user`, `roles/secretmanager.admin`, `roles/iam.serviceAccountTokenCreator` on itself, `roles/firebaseauth.viewer` with Identity Platform |
 
 `genoa deploy` does not check grants. A missing runtime grant fails at runtime: storage reports unreachable storage, and the first start reports the secret it could not read or create.

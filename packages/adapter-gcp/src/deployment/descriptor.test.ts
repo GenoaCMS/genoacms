@@ -27,9 +27,15 @@ describe('the GCP deployment descriptor', () => {
 
   it('DEP-2: accepts every function setting and reports an invalid one', () => {
     const validate = descriptor.validate as (options: unknown) => string[]
-    const settings = { runtime: 'nodejs24', memory: '1Gi', timeoutSeconds: 60, minInstances: 0, maxInstances: 2, ingress: 'all', serviceAccount: 'cms@p.iam.gserviceaccount.com' }
+    const settings = { runtime: 'nodejs24', memory: '1Gi', timeoutSeconds: 60, minInstances: 0, maxInstances: 2, ingress: 'all', serviceAccount: 'cms@p.iam.gserviceaccount.com', allowUnauthenticated: true }
     expect(validate({ projectId: 'p', region: 'r', ...settings })).toEqual([])
     expect(validate({ projectId: 'p', region: 'r', memory: '512MB' })).toEqual(["memory must be a size such as '512Mi' or '1Gi'"])
+  })
+
+  it('DEP-2, DEP-4: accepts allowUnauthenticated as a boolean only', () => {
+    const validate = descriptor.validate as (options: unknown) => string[]
+    expect(validate({ projectId: 'p', region: 'r', allowUnauthenticated: false })).toEqual([])
+    expect(validate({ projectId: 'p', region: 'r', allowUnauthenticated: 'false' })).toEqual(['allowUnauthenticated must be a boolean'])
   })
 
   it('COM-2, COM-3, DEP-2: requires a project id and a region, and refuses unknown keys', () => {
