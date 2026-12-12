@@ -298,7 +298,7 @@ function memoryDatabase ({ assignId = () => randomUUID() } = {}) {
 }
 
 /**
- * @param {Array<{ subject: string, email: string, password: string, disabled?: boolean }>} identities
+ * @param {Array<{ subject: string, email: string, password: string, disabled?: boolean, secondFactor?: boolean }>} identities
  * @returns {import('@genoacms/contracts/authentication').Adapter}
  */
 function memoryAuthentication (identities) {
@@ -308,6 +308,7 @@ function memoryAuthentication (identities) {
       const entry = identities.find(identity => identity.email === email)
       if (entry === undefined || entry.password !== password) return { rejected: 'credentials' }
       if (entry.disabled === true) return { rejected: 'disabled' }
+      if (entry.secondFactor === true) return { rejected: 'second-factor-required' }
       return identityOf(entry)
     },
     async getIdentity (subject) {

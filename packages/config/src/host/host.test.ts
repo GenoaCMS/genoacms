@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHost, type RuntimeLoader } from './index.js'
+import { createSecretCache } from './secretCache.js'
 import type { RuntimeManifest, AdapterRecord } from '../manifest.js'
 
 const record = (kind: AdapterRecord['kind'], runtime: string, secretOptions: AdapterRecord['secretOptions'] = {}): AdapterRecord =>
@@ -71,6 +72,17 @@ function runtimes (secretValues: Record<string, string | undefined> = { SHARED_S
   }
   const load = vi.fn(async (specifier: string) => ({ default: modules[specifier] })) as unknown as RuntimeLoader & ReturnType<typeof vi.fn>
   return { creates, getSecret, load, modules }
+}
+
+afterEach(() => { vi.useRealTimers() })
+
+const after = async <T>(ms: number, value: T): Promise<T> => await new Promise(resolve => setTimeout(() => { resolve(value) }, ms))
+const never = async (): Promise<never> => await new Promise<never>(() => {})
+
+function hostWithStoreBuiltBy (create: () => unknown) {
+  const { load, modules } = runtimes()
+  modules['mem/secrets/runtime'].create = create
+  return createHost({ manifest: manifest(), load, secretTimeoutMs: 1000 })
 }
 
 describe('host construction', () => {
@@ -154,6 +166,42 @@ describe('reference resolution', () => {
     const host = createHost({ manifest: manifest(), load, secretTimeoutMs: 20 })
     await expect(host.storage('a')).rejects.toMatchObject({ code: 'provider/secret-unavailable' })
     await expect(host.storage('a')).resolves.toBeDefined()
+  })
+
+  it('REF-5: a missing secret is not cached and a later resolution sees a secret added afterwards', async () => {
+    const held: Record<string, string> = {}
+    const { load, getSecret } = runtimes(held)
+    const host = createHost({ manifest: manifest(), load })
+    const missing = await Promise.allSettled([host.storage('a'), host.storage('b')])
+    expect(missing).toMatchObject([{ reason: { code: 'secrets/missing' } }, { reason: { code: 'secrets/missing' } }])
+    expect(getSecret).toHaveBeenCalledTimes(1)
+    held.SHARED_SA = '{"k":"v"}'
+    await expect(host.storage('a')).resolves.toBeDefined()
+    await expect(host.storage('b')).resolves.toBeDefined()
+    expect(getSecret).toHaveBeenCalledTimes(2)
+  })
+
+  it('REF-4: slow store construction does not consume secretTimeoutMs while a hung store fails with provider/secrets-unavailable', async () => {
+    vi.useFakeTimers()
+    const slow = hostWithStoreBuiltBy(async () => await after(800, { getSecret: async () => await after(800, '{"k":"v"}') }))
+    const built = expect(slow.storage('a')).resolves.toBeDefined()
+    await vi.advanceTimersByTimeAsync(1600)
+    await built
+
+    const hung = hostWithStoreBuiltBy(never)
+    const refused = expect(hung.storage('a')).rejects.toMatchObject({
+      code: 'provider/secrets-unavailable',
+      message: 'provider/secrets-unavailable: secrets store did not initialize within 1000 ms'
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    await refused
+
+    const silent = hostWithStoreBuiltBy(async () => await after(800, { getSecret: never }))
+    const unanswered = expect(silent.storage('a')).rejects.toMatchObject({
+      message: 'provider/secret-unavailable: storage.providers.a.options.credentials → SHARED_SA: no answer within 1000 ms'
+    })
+    await vi.advanceTimersByTimeAsync(1800)
+    await unanswered
   })
 
   it('REF-5: fetches a secret shared by two providers once', async () => {
@@ -304,6 +352,19 @@ describe('the logging provider', () => {
       code: 'secrets/missing',
       message: expect.stringContaining('logging.providers.audit.options.credentials')
     })
+  })
+
+  it('REF-5: a stale in-flight miss or failure does not evict a newer cached value after clear()', async () => {
+    const cache = createSecretCache()
+    let finishFirst!: (value: string | undefined) => void
+    const first = cache.get('K', async () => await new Promise(resolve => { finishFirst = resolve }))
+    cache.clear()
+    let calls = 0
+    expect(await cache.get('K', async () => { calls++; return 'v2' })).toBe('v2')
+    finishFirst(undefined)
+    expect(await first).toBeUndefined()
+    expect(await cache.get('K', async () => { calls++; return 'v3' })).toBe('v2')
+    expect(calls).toBe(1)
   })
 })
 

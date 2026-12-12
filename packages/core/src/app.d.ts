@@ -5,7 +5,10 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 
 declare global {
   namespace App {
-    // interface Error {}
+    interface Error {
+      // SHL-2
+      errorId?: string
+    }
     interface Locals {
       // set in hooks.server.ts from the verified session cookie; verifyAuthCookie
       // yields false when the cookie is absent

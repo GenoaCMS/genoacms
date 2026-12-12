@@ -7,6 +7,7 @@ const base = { region: 'eu-central-1', role: 'arn:aws:iam::123456789012:role/gen
 
 const ROLE = 'role must be an IAM role ARN'
 const FUNCTION_NAME = "functionName must be 1 to 64 letters, digits, '-' or '_'"
+const RUNTIME = "runtime must be a Node.js Lambda runtime such as 'nodejs24.x'"
 const MEMORY = 'memory must be an integer from 128 to 10240'
 const TIMEOUT = 'timeoutSeconds must be an integer from 1 to 900'
 const ORIGIN = "origin must be an absolute http(s) origin such as 'https://cms.example.com'"
@@ -50,6 +51,22 @@ describe('the Lambda deployment descriptor', () => {
     }
     const allInvalid = { origin: 'https://a.example/path', timeoutSeconds: 0, memory: 127, functionName: 'a b', region: base.region, artifactBucket: base.artifactBucket, role: 'x' }
     expect(validate(allInvalid)).toEqual([ROLE, FUNCTION_NAME, MEMORY, TIMEOUT, ORIGIN])
+  })
+
+  it('LMB-2, LMB-3: accepts any Node.js Lambda runtime', () => {
+    for (const runtime of ['nodejs24.x', 'nodejs22.x', 'nodejs26.x']) {
+      expect(validate({ ...base, runtime })).toEqual([])
+    }
+  })
+
+  it('LMB-2, LMB-3: refuses a runtime that is not a Node.js Lambda runtime', () => {
+    for (const runtime of ['nodejs24', 'nodejs.x', 'nodejs24.x ', ' nodejs24.x', 'nodejs24xx', 'python3.12', '', 24, null]) {
+      expect(validate({ ...base, runtime })).toEqual([RUNTIME])
+    }
+  })
+
+  it('LMB-3: orders the runtime reason between functionName and memory', () => {
+    expect(validate({ ...base, memory: 127, runtime: 'nodejs24', functionName: 'a b' })).toEqual([FUNCTION_NAME, RUNTIME, MEMORY])
   })
 
   it('LMB-3: refuses an empty functionName, memory, timeoutSeconds or origin', () => {

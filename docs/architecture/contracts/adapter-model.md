@@ -85,7 +85,7 @@ begins with `{` is never misread.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| CF67 | **No release proves the adapter model's types** (MOD-1 to MOD-4, MOD-6). They are checked by `tsc` over `test/types/`, which writes no JUnit report, so `check-results.mjs` cannot see them, and they stay `unverified`. `packages/contracts` already runs `.test-d.ts` type tests under Vitest, which do report. Found converting this document, 2026-11-26. | open |
+| CF67 | *History.* **No release proves the adapter model's types** (MOD-1 to MOD-4, MOD-6). They are checked by `tsc` over `test/types/`, which writes no JUnit report, so `check-results.mjs` cannot see them, and they stay `unverified`. `packages/contracts` already runs `.test-d.ts` type tests under Vitest, which do report. Found converting this document, 2026-11-26. | fixed, RFC-0062 (`4dcc3bbc`) |
 
 ### History
 
@@ -127,7 +127,7 @@ interface AdapterRuntime<O extends object, Instance> {   // the runtime module's
 
 A `secretOptions` key that is not an option name is a type error.
 
-- Test: unverified (CF67)
+- Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit
 
 #### MOD-2 · A deployment target
@@ -159,7 +159,7 @@ type DeployProcedure<O extends object> = (options: Resolved<O>, ctx: DeployConte
 resolved (CLI-8). A SvelteKit adapter whose `adapt` takes SvelteKit's `Builder` is a
 `SvelteKitAdapterFactory`.
 
-- Test: unverified (CF67)
+- Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit
 
 ### References and registries
@@ -185,7 +185,7 @@ type Resolved<O> = {
 
 An optional credential resolves to its type and stays optional.
 
-- Test: unverified (CF67)
+- Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit
 
 #### MOD-4 · Registries
@@ -195,7 +195,7 @@ An optional credential resolves to its type and stays optional.
 specifier to its option type. `OptionsOf<R, S>` is `R[S]` for a registered specifier and
 `Record<string, unknown>` for any other, so an unregistered adapter configures unchecked.
 
-- Test: unverified (CF67)
+- Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit
 
 ### Helpers
@@ -216,5 +216,5 @@ and `defineDeployProcedure` return their argument.
 `defineSecretsAdapter<O>` does not compile when any option of `O`, at any depth, accepts a
 `SecretRef`; options of `BootstrapSecret` compile.
 
-- Test: unverified (CF67)
+- Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit

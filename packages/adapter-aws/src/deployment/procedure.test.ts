@@ -230,7 +230,7 @@ describe('the AWS deploy procedure', () => {
     expect(inputsOf(CreateFunctionCommand)).toEqual([{
       FunctionName: 'genoacms',
       Role: ROLE,
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs24.x',
       Architectures: ['x86_64'],
       Handler: 'run.sh',
       MemorySize: 1024,
@@ -272,6 +272,17 @@ describe('the AWS deploy procedure', () => {
     expect(log.filter(entry => entry === 'AddPermission')).toHaveLength(2)
   })
 
+  it('LMB-2, LMB-9: creates the function on the configured runtime', async () => {
+    await deploy({ runtime: 'nodejs22.x' })
+    expect(inputsOf(CreateFunctionCommand)).toEqual([expect.objectContaining({ Runtime: 'nodejs22.x' })])
+  })
+
+  it('LMB-2, LMB-11: updates the function to the configured runtime', async () => {
+    functionExists()
+    await deploy({ runtime: 'nodejs22.x' })
+    expect(inputsOf(UpdateFunctionConfigurationCommand)).toEqual([expect.objectContaining({ Runtime: 'nodejs22.x' })])
+  })
+
   it('LMB-10: a set origin adds no variable', async () => {
     await deploy({ origin: 'https://cms.example.com' })
     expect(inputsOf(CreateFunctionCommand)[0].Environment).toEqual({ Variables: BASE_ENVIRONMENT })
@@ -290,7 +301,7 @@ describe('the AWS deploy procedure', () => {
     expect(inputsOf(UpdateFunctionConfigurationCommand)).toEqual([{
       FunctionName: 'genoacms',
       Role: ROLE,
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs24.x',
       Handler: 'run.sh',
       MemorySize: 1024,
       Timeout: 30,

@@ -85,6 +85,7 @@ sequenceDiagram
 | SU3 | Inline credentials stay allowed, but only when written explicitly. | `inline()` exists, and a production build warns once per inline field (LDR-14). |
 | SU11 | `packages/core/.env` held the dev instance's signing seeds. The author moved it once, by hand, to `packages/core/.genoacms/secrets.env` when core switched stores. | No path override and no fallback in code. Agents never read or move secret files. |
 | SU12 | Several instances share one secrets store, each under a prefix of its own: `secrets.prefix`, joined to a key as `<prefix>__<key>`, applied to every key the host gives the store and never to an `env()` variable. A prefix set on an instance that already holds secrets is not migrated. Decided 2026-11-26, issue #28; RFC-0050. | REF-9, LDR-22. An instance that sets or changes its prefix meets an empty store: it mints a new root key, and nothing signed before verifies. |
+| SU13 | 2026-12-12: close all five open secrets findings (`SF1` to `SF5`): do not cache missing secret reads, exclude secrets-store construction from the per-secret read timeout, expire stale `.lock` files safely, collapse duplicate keys on rewrite, and tighten existing dev secrets file permissions to `0600` (RFC-0061). | SD9, REF-4, REF-5, DST-3, DST-6, DST-7 |
 
 **SD5. Secrets are typed references, resolved by the host just before construction.**
 `secret('KEY')`, `env('VAR')` and `inline(value)` are the only ways to fill a credential option.
@@ -115,7 +116,7 @@ next cold start reads the new version; a long-running Node server applies it on 
 deploy does.
 *Why:* reconstructing live clients under load is a source of bugs, and a reload endpoint is an
 attack surface.
-*Cost:* no live rotation, and a key missing at the first read stays missing until restart (SF1).
+*Cost:* no live rotation for secrets that already resolved; a missing key is not cached (SD9).
 
 **SD8. The host applies the prefix, not the adapters.** `host.secrets()` returns
 the configured store wrapped, so that each key its caller names reaches the adapter as
@@ -130,6 +131,13 @@ another instance changes in one line.
 *Cost:* whatever reaches the store without the host, a cloud console, a script or a consumer
 reading the key manifest's mark (`signing.md` VFY-2), must write the prefixed name. An instance
 without a prefix still shares names with any `secret()` key that contains `__`.
+
+**SD9. Missing secrets are not cached, store construction has its own deadline, and the dev store self-heals stale locks, duplicate keys and loose file modes (SU13; SF1 to SF5; REF-4, REF-5, DST-3, DST-6, DST-7).**
+- `SecretCache` keeps only resolved string values; an `undefined` resolution is evicted once settled (concurrent callers still coalesce on the in-flight read), so a secret provisioned after a failed attempt is seen without restarting the process (SF1).
+- `readSecret` bounds `host.secrets()` construction with its own `secretTimeoutMs` deadline failing with `provider/secrets-unavailable: secrets store did not initialize within <ms> ms`, and then bounds `store.getSecret(key)` with a separate `secretTimeoutMs` deadline failing with `provider/secret-unavailable: <path> → <key>: no answer within <ms> ms`, so slow store construction neither consumes a secret's read deadline nor wedges startup indefinitely (SF2).
+- `adapter-secrets-env` writes a unique per-claim token into `<path>.lock`. A lock file whose `mtime` is at least 30 s old is treated as stale: a waiter atomically renames it to a unique sibling, re-`stat`s the renamed file to verify its `ino` and `mtimeMs` still match the stale entry (restoring it with `link` if a concurrent waiter already replaced the lock with a fresh one), and unlinks it only when confirmed stale; `releaseLock` unlinks `<path>.lock` only when it still holds the caller's own token (SF3). `upsertEntry` replaces the first occurrence of a key and drops all later duplicate lines so reads and writes agree (SF4). `writeEnvFile` tightens an existing file's permissions to `0600` before writing its content so a pre-existing hand-created file never briefly holds new secrets under wider permissions (SF5).
+*Why:* each of SF1 to SF5 is a self-inflicted operational trap (sticky missing secrets, misleading timeouts, wedged dev lockfiles after a crash, silent value reversion after restart, and leaked dev permissions).
+*Cost:* repeated failed constructions referencing an absent secret ask the store again; a process paused for more than 30 s while holding the dev lockfile could have its lock broken by another process.
 
 **Recommended production form.** The cloud's secrets adapter with `credentials` omitted, which uses
 the platform's own identity (on Cloud Run, the function's service account). Every other credential
@@ -150,11 +158,11 @@ store: it is read-only, and the single store is about where writes go.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| SF1 | **A secret set after the first failed read is not seen until the process restarts** (REF-5). A missing key is cached: the construction that failed is retried on the next call, but the retry reads the cached absence and fails with `secrets/missing` again without asking the store. The text before 2026-11-26 said the rejection was not cached, so the next call retried; the code's comment calls caching the absence deliberate (SD7). A timeout or an error is retried against the store. Found by LS3 (D23). | open |
-| SF2 | **A slow store construction counts against the first secret's timeout** (REF-4). The deadline covers constructing the secrets store as well as `getSecret`, so a store slow to construct fails the first provider with `provider/secret-unavailable`, naming a secret the store was never asked for. Found by LS3 (D24). | open |
-| SF3 | **A lock file left by a crashed process blocks every later claim** (DST-6). The lock is never broken: each `setSecretIfAbsent` fails after 5 s with `secrets-env/lock-timeout` until someone removes the file. Found by LS3 (D25). | open |
-| SF4 | **A key written twice in the development file keeps its old value after a restart** (DST-7). A write replaces the first line holding the key, and a read takes the last, so in a file edited by hand to hold `KEY=` twice, `setSecret` and a rotation take effect only in the writing instance. Found reading the code, 2026-11-26. | open |
-| SF5 | **An existing development file keeps its permissions** (DST-3). Mode `0600` applies only when the file is created; a file created by hand with wider permissions stays readable by others. Found by LS3 (D25). | open |
+| SF1 | *History.* **A secret set after the first failed read is not seen until the process restarts** (REF-5). A missing key is cached: the construction that failed is retried on the next call, but the retry reads the cached absence and fails with `secrets/missing` again without asking the store. The text before 2026-11-26 said the rejection was not cached, so the next call retried; the code's comment calls caching the absence deliberate (SD7). A timeout or an error is retried against the store. Found by LS3 (D23). | fixed, RFC-0061 (`5b69234a`) |
+| SF2 | *History.* **A slow store construction counts against the first secret's timeout** (REF-4). The deadline covers constructing the secrets store as well as `getSecret`, so a store slow to construct fails the first provider with `provider/secret-unavailable`, naming a secret the store was never asked for. Found by LS3 (D24). | fixed, RFC-0061 (`5b69234a`) |
+| SF3 | *History.* **A lock file left by a crashed process blocks every later claim** (DST-6). The lock is never broken: each `setSecretIfAbsent` fails after 5 s with `secrets-env/lock-timeout` until someone removes the file. Found by LS3 (D25). | fixed, RFC-0061 (`5b69234a`) |
+| SF4 | *History.* **A key written twice in the development file keeps its old value after a restart** (DST-7). A write replaces the first line holding the key, and a read takes the last, so in a file edited by hand to hold `KEY=` twice, `setSecret` and a rotation take effect only in the writing instance. Found reading the code, 2026-11-26. | fixed, RFC-0061 (`5b69234a`) |
+| SF5 | *History.* **An existing development file keeps its permissions** (DST-3). Mode `0600` applies only when the file is created; a file created by hand with wider permissions stays readable by others. Found by LS3 (D25). | fixed, RFC-0061 (`5b69234a`) |
 
 ### History
 
@@ -167,6 +175,7 @@ D5 became SD5, and U3 and U11 SU3 and SU11.
 ### Verification
 
 - **SS1, drift audit and Specification from the code, at `f18f6205`, 2026-11-26.** The Specification was written from `packages/config/src/references.ts`, `src/host/` and `packages/adapter-secrets-env/src/`. LS3 (`cli.md`) had audited the earlier text at `9f43931`; its D23 to D25 are SF1 to SF3 and SF5. No falsification audit of these statements has run.
+- **SS2, falsification audit of REF-4, REF-5, DST-3, DST-6, DST-7, `configuration.md` LDR-1, LDR-2, LDR-9, LDR-14, `build.md` BLD-1, BLD-2, and `cli.md` CLI-5, CLI-7, CLI-10 as RFC-0061 changed them (`5b69234a`), 2026-12-12.** Run by a fresh agent on another model family that wrote none of the code, with 37 targeted mutations (28 killed, 0 equivalent, 9 test gaps, 0 code defects). Closed all 9 surviving gaps in `a3d92c4f`: stale-fetch identity guard after `clear()` (`host.test.ts`), 30 s non-stale lock boundary, exact `lock-timeout` error text, and `ino`/`mtimeMs` restore interleavings (`adapter-secrets-env/src/runtime.test.js`), missing-stanza isolation and `+0` acceptance (`loader.test.ts`), and `forbidInline`/`silentInline` forwarding in `packages/core/vite.config.ts` (`packages/core/src/vite.config.test.ts`).
 
 ## Specification
 
@@ -211,19 +220,21 @@ nor the parser's message.
 
 #### REF-4 · A bounded wait for the store
 
-Each read of a `secret()` reference, the construction of the store included, is bounded by the
-host's `secretTimeoutMs`. When the bound passes first, the construction fails with
-`provider/secret-unavailable: <path> → <key>: no answer within <ms> ms` (SF2).
+Constructing the secrets store for a `secret()` reference is bounded by the host's `secretTimeoutMs`;
+when the bound passes first, construction fails with `provider/secrets-unavailable: secrets store
+did not initialize within <ms> ms`. Once the store is constructed, each `getSecret` call for a
+`secret()` reference has its own `secretTimeoutMs` bound; when that bound passes first, the
+construction fails with `provider/secret-unavailable: <path> → <key>: no answer within <ms> ms`.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
 #### REF-5 · One read per secret
 
-Within one host, each secret key is read from the store once: concurrent and later resolutions of
-that key, by any provider, share the first read. A read that resolved, to a value or to `undefined`,
-is kept until `close()` (HST-7). A read that rejected or timed out is forgotten, and the next
-resolution reads again (SF1).
+Within one host, each secret key that resolves to a value is read from the store once: concurrent
+and later resolutions of that key, by any provider, share the first read until `close()` (HST-7).
+Concurrent callers for a missing key share the in-flight read, but a read that resolves to
+`undefined`, rejects or times out is not cached, so the next resolution reads from the store again.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
@@ -298,7 +309,8 @@ manager for deployment`.
 
 The store is the file at `path`, default `.genoacms/secrets.env`, resolved against the project root.
 A read of a missing file reads as empty. A write creates the file with mode `0600`, and its
-directory with mode `0700`, when they do not exist (SF5).
+directory with mode `0700`, when they do not exist, and tightens an existing file's mode to `0600`
+before writing its new content so wider permissions do not persist.
 
 - Test: `packages/adapter-secrets-env/src/runtime.test.js`
 - Level: unit
@@ -327,10 +339,15 @@ this store. Writes of one store run one at a time, so concurrent writes lose non
 
 `setSecretIfAbsent(key, value)` writes the key and resolves to `true` only when the key is in
 neither the file, nor the store's own writes, nor the environment; otherwise it resolves to `false`
-and writes nothing. It holds the lock file `<path>.lock`, created exclusively, from the read to the
-write, so of racing claims from several stores or processes exactly one wins. A lock it cannot take
-within 5 s fails the claim with `secrets-env/lock-timeout: <lock path> is held; remove it if no
-process owns it` (SF3).
+and writes nothing. It holds the lock file `<path>.lock`, created exclusively with a unique
+per-claim token, from the read to the write, so of racing claims from several stores or processes
+exactly one wins. A lock file whose modification time is at least 30 s old is treated as stale: a
+waiter atomically renames it to a unique sibling, re-`stat`s the sibling to confirm its `ino` and
+`mtimeMs` still match the stale entry (restoring it with `link` if a concurrent waiter already
+replaced the lock), and unlinks the sibling only when confirmed stale before retrying exclusive
+creation. On release, the holder unlinks `<path>.lock` only when it still contains its own token. A
+non-stale lock it cannot take within 5 s fails the claim with
+`secrets-env/lock-timeout: <lock path> is held; remove it if no process owns it`.
 
 - Test: `packages/adapter-secrets-env/src/runtime.test.js`
 - Level: unit
@@ -339,13 +356,14 @@ process owns it` (SF3).
 
 The file holds `KEY=value` lines, optionally prefixed with `export `, with keys of the portable rule
 (REF-8). It is read with a leading byte-order mark dropped and CRLF or lone CR line ends read as LF;
-a key written several times reads as its last line (SF4). A double-quoted value has `\n` read as a
-newline and any other backslash escape as the character it escapes; a single-quoted value is taken
-as written; an unquoted value is trimmed and ends at a `#` preceded by whitespace. A write replaces
-the first line of its key in place, or appends one, keeps every other line, comment and blank line,
-and writes LF line ends. It writes a value unquoted unless it is empty, has leading or trailing
-whitespace, or holds `"`, `'`, `#`, a newline or a backslash; then it writes it double-quoted, with
-backslash, `"` and newline escaped, so that every value reads back as written.
+a key written several times reads as its last line. A double-quoted value has `\n` read as a newline
+and any other backslash escape as the character it escapes; a single-quoted value is taken as
+written; an unquoted value is trimmed and ends at a `#` preceded by whitespace. A write replaces
+the first line of its key in place and removes any later lines of the same key, or appends one when
+absent, keeps every other line, comment and blank line, and writes LF line ends. It writes a value
+unquoted unless it is empty, has leading or trailing whitespace, or holds `"`, `'`, `#`, a newline
+or a backslash; then it writes it double-quoted, with backslash, `"` and newline escaped, so that
+every value reads back as written.
 
 - Test: `packages/adapter-secrets-env/src/envFile.test.js`
 - Level: unit

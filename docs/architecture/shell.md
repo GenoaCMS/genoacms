@@ -12,8 +12,9 @@ verified: 7493f44f
 
 ### Role
 
-What every page core serves has in common, whatever screen it shows: today only the mark that
-says the page is interactive, which the end-to-end tests wait for.
+What every page core serves has in common, whatever screen it shows: the hydration mark that says
+the page is interactive (SHL-1), and the root error boundary that renders status, message and
+correlation ID on server faults and storage access denials (SHL-2).
 
 ```
 server HTML ── <html> without data-hydrated
@@ -54,6 +55,7 @@ sequenceDiagram
 | # | Decision | Where |
 | :-- | :-- | :-- |
 | VU1 | 2026-11-02: the end-to-end tests learn that a page is interactive from a mark the page sets, not from the network falling quiet, and not from SvelteKit's internals (RFC-0046). | VD1, SHL-1 |
+| VU2 | 2026-12-12: core provides a root error page (`+error.svelte`) and attaches a correlation `errorId` to unclassified server errors and storage-service access denials, matching the server log line, instead of SvelteKit's bare `Internal Error` (`storage.md` BU6, BF11). | VD2, SHL-2, RFC-0060 |
 
 **VD1. The page marks itself interactive (SHL-1).** The root layout sets `data-hydrated` on
 `<html>` once the page has mounted.
@@ -65,6 +67,10 @@ and 681 ms to `networkidle`, and the components file opens about 70 pages, about
 release.
 *Cost:* every visitor's page carries an attribute only tests read. It says nothing about data a
 component loads after mounting, so a test still waits for what it reads.
+
+**VD2. Unclassified server errors and storage-service denials carry a per-error correlation ID shown by `+error.svelte` (VU2, SHL-2, `storage.md` BU6, BF11).** `handleError` mints a UUID `errorId`, logs the full error chain prefixed with `[genoacms:error] [<errorId>]`, and returns `{ status, message, errorId }`: status `403` with a readable storage-access message for `isStorageAccessDenied(error)`, and status `500` with a generic unexpected-error message for any other unknown fault. `packages/core/src/routes/+error.svelte` renders the HTTP status, message and correlation ID (when present). `PermissionDeniedError` continues to return `{ status: 403, message: 'Forbidden' }` without logging a server fault (`authorization.md` GRT-5), and SvelteKit `app`/`framework` errors pass through unchanged.
+*Why:* operators need to connect a user's error report to the exact server log entry without leaking raw cloud errors, bucket names, IAM accounts or stack traces into the browser.
+*Cost:* every unexpected failure page carries a UUID string; operators look it up in the server logs rather than reading the cause on screen.
 
 ### Findings
 
@@ -94,3 +100,32 @@ keeps it.
 
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
+
+### Error boundary
+
+#### SHL-2 · Error page and correlation ID
+
+`App.Error` extends SvelteKit's error body with optional `errorId?: string`. When `handleError`
+catches an error:
+
+- a CMS `PermissionDeniedError` (`kind: 'unknown'`) records the denial once (`activity.md` ACT-4),
+  logs no server fault, and returns `{ status: 403, message: 'Forbidden' }` (`authorization.md`
+  GRT-5);
+- a `StorageAccessDeniedError` (`kind: 'unknown'`, matched by `isStorageAccessDenied` including
+  wrapped `cause` chains, `contracts/storage.md` STOR-17) generates a UUID `errorId`, logs the full
+  error chain (including `cause`) prefixed with `[genoacms:error] [<errorId>]`, and returns
+  `{ status: 403, message: 'The storage service refused access. Ask an administrator to check the storage permissions.', errorId }`,
+  with no bucket name, account, role or provider message in the returned body;
+- any other `kind: 'unknown'` error generates a UUID `errorId`, logs the full error chain prefixed
+  with `[genoacms:error] [<errorId>]`, and returns
+  `{ status: 500, message: 'An unexpected error occurred.', errorId }`;
+- a `kind: 'validation'` error generates a UUID `errorId`, logs
+  `[genoacms:error] [<errorId>] Remote function schema validation failed:` with `caught.issues`, and
+  returns `{ errorId }`;
+- `kind: 'app'` and `kind: 'framework'` errors pass through unchanged without extra error logging.
+
+The root error page (`packages/core/src/routes/+error.svelte`) displays the HTTP status, the error
+message, and — whenever `errorId` is present — the correlation ID (`Reference: <errorId>`).
+
+- Test: `packages/core/src/hooks.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/+error.browser.test.ts`
+- Level: unit

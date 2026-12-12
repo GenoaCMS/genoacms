@@ -240,8 +240,8 @@ manifest from an unknown key or bad signature.
 case a forensic trail exists for.
 *Cost:* each costs a signature (5 to 15 ms of CPU) and a billed write at the provider, triggered by
 anyone who can reach the instance. The limits bound it: `contracts/authentication.md` AUTHN-8 to
-AUTHN-11 (RFC-0031) and `agent-access.md` MCP-3, all **New**. ACT-7 is therefore implemented only
-with those limits or after them.
+AUTHN-11, and `agent-access.md` MCP-3, which is **New**. ACT-7 is therefore implemented only with
+those limits or after them.
 
 ### Findings
 
@@ -380,11 +380,12 @@ revocation complete, so the entry is signed by the newly minted current key.
 Each `PermissionDeniedError` (`authorization.md` GRT-5) that a request or MCP tool call meets
 writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource` omitted
 for an instance-scoped permission, once however many boundaries it passes: a request that meets two
-denials records two, and a selection records its first. A gate that hides an
-element (ENF-4) is not a denial. The write is awaited and fail-open, and the request is answered,
-and its error logged, as it would be without the record: an unexpected error is logged with its
-stack and the stack of each of its causes, and a remote function's invalid arguments with their
-issues.
+denials records two, and a selection records its first. A gate that hides an element (ENF-4) is not
+a denial. The write is awaited and fail-open, and the request is answered, and its error logged, as
+it would be without the record (`shell.md` SHL-2): an unexpected error or storage-service access
+denial is logged with a correlation ID header (`[genoacms:error] [<errorId>]`) followed by its stack
+and the stack of each of its causes, and a remote function's invalid arguments with that correlation
+ID prefix and their issues.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts`
 - Level: unit, e2e

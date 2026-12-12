@@ -19,12 +19,15 @@ import {
 import {
   parseSecurityPolicy,
   parseStoredPolicy,
+  omitsSignInLimit,
   STRICTEST_ACCESS,
+  DEFAULT_SIGN_IN_LIMITS,
   MIN_ROTATION_DAYS,
   MAX_ROTATION_DAYS,
   MIN_ACCESS_TOKEN_MINUTES,
   MAX_ACCESS_TOKEN_MINUTES,
   type SecurityPolicy,
+  type SignInLimitDefaults,
   type StoredSecurityPolicy
 } from './policy'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -43,7 +46,9 @@ type StoredPolicy =
   | { state: 'trusted', policy: StoredSecurityPolicy, version?: string }
   | { state: 'damaged', reason: string, version?: string, verifiedSequence?: number }
 
-type AccessPolicy = Pick<SecurityPolicy, 'accessTokenMinutes' | 'refreshTokenDays' | 'grantCacheSeconds'>
+type AccessPolicy =
+  & Pick<SecurityPolicy, 'accessTokenMinutes' | 'refreshTokenDays' | 'grantCacheSeconds'>
+  & SignInLimitDefaults
 
 type GoverningPolicy =
   | { ok: true, policy: SecurityPolicy }
@@ -72,7 +77,10 @@ function defaultPolicy (): SecurityPolicy {
     maxFuel: host.security.maxFuel ?? 1_000_000,
     maxDepth: host.security.maxDepth ?? 100,
     maxAllocation: host.security.maxAllocation ?? 10_000_000,
-    fetchOrigins: host.security.fetchOrigins ?? []
+    fetchOrigins: host.security.fetchOrigins ?? [],
+    signInFailuresPerPair: host.security.signInFailuresPerPair ?? DEFAULT_SIGN_IN_LIMITS.signInFailuresPerPair,
+    signInFailuresPerAddress: host.security.signInFailuresPerAddress ?? DEFAULT_SIGN_IN_LIMITS.signInFailuresPerAddress,
+    signInWindowMinutes: host.security.signInWindowMinutes ?? DEFAULT_SIGN_IN_LIMITS.signInWindowMinutes
   })
   if (!parsed.ok) {
     throw new Error(
@@ -177,6 +185,11 @@ async function checkedAgainstMark (policy: StoredSecurityPolicy, version?: strin
   return trusted(policy, version)
 }
 
+/** AUTHN-11: the stanza is read only for a document that leaves a sign-in limit out. */
+function signInLimitDefaultsFor (payload: unknown): SignInLimitDefaults | undefined {
+  return omitsSignInLimit(payload) ? defaultPolicy() : undefined
+}
+
 /** POL-3: what a stored document is, in the order of its checks. */
 async function judge ({ text, version }: StoredText): Promise<StoredPolicy> {
   const candidate = parseJSON(text)
@@ -186,7 +199,7 @@ async function judge ({ text, version }: StoredText): Promise<StoredPolicy> {
   }
   const read = await readRootSignedDocument(candidate, POLICY_DOCUMENT)
   if (!read.ok) return damaged(`signature: ${read.reason}`, version)
-  const parsed = parseStoredPolicy(read.payload)
+  const parsed = parseStoredPolicy(read.payload, signInLimitDefaultsFor(read.payload))
   if (!parsed.ok) return damaged(parsed.reason, version)
   return await checkedAgainstMark(parsed.policy, version)
 }
@@ -226,8 +239,22 @@ async function readStoredPolicyOrOutage (): Promise<StoredPolicy | undefined> {
 async function accessPolicy (): Promise<AccessPolicy> {
   const stored = await readStoredPolicyOrOutage()
   if (stored === undefined || stored.state === 'damaged') return { ...STRICTEST_ACCESS }
-  const { accessTokenMinutes, refreshTokenDays, grantCacheSeconds } = stored.policy
-  return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
+  return accessValuesOf(stored.policy)
+}
+
+function accessValuesOf (policy: SecurityPolicy): AccessPolicy {
+  const {
+    accessTokenMinutes, refreshTokenDays, grantCacheSeconds,
+    signInFailuresPerPair, signInFailuresPerAddress, signInWindowMinutes
+  } = policy
+  return {
+    accessTokenMinutes,
+    refreshTokenDays,
+    grantCacheSeconds,
+    signInFailuresPerPair,
+    signInFailuresPerAddress,
+    signInWindowMinutes
+  }
 }
 
 const ACCESS_POLICY_REFRESH_MS = 60_000

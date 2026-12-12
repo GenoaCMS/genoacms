@@ -107,9 +107,9 @@ describe('the S3 runtime', () => {
 
   it('OBJ-3: propagates other errors unchanged', async () => {
     const storage = await provider()
-    const denied = awsError('AccessDenied', 403)
-    s3.on(GetObjectCommand).rejectsOnce(denied)
-    await expect(storage.getObject(ref)).rejects.toBe(denied)
+    const failure = awsError('InternalError', 500)
+    s3.on(GetObjectCommand).rejectsOnce(failure)
+    await expect(storage.getObject(ref)).rejects.toBe(failure)
   })
 
   it("OBJ-4: builds the public URL from the provider's region, encoding the name", async () => {
@@ -161,9 +161,9 @@ describe('the S3 runtime', () => {
 
   it('OBJ-6: propagates other errors of a conditional write unchanged', async () => {
     const storage = await provider()
-    const denied = awsError('AccessDenied', 403)
-    s3.on(PutObjectCommand).rejects(denied)
-    await expect(storage.uploadObject(ref, 'data', { ifVersion: '"e"' })).rejects.toBe(denied)
+    const failure = awsError('InternalError', 500)
+    s3.on(PutObjectCommand).rejects(failure)
+    await expect(storage.uploadObject(ref, 'data', { ifVersion: '"e"' })).rejects.toBe(failure)
   })
 
   it('OBJ-6, STOR-7: writes unconditionally through the multipart uploader, propagating its errors', async () => {
@@ -190,14 +190,14 @@ describe('the S3 runtime', () => {
     expect(sent[1].input).toMatchObject({ Bucket: 'b', Key: 'd/a.txt' })
 
     s3.reset()
-    const failure = awsError('AccessDenied', 403)
+    const failure = awsError('InternalError', 500)
     s3.on(CopyObjectCommand).rejects(failure)
     await expect(storage.moveObject({ bucket: 'b', name: 'd/a.txt' }, 'e/b.txt')).rejects.toBe(failure)
     expect(s3.commandCalls(DeleteObjectCommand)).toHaveLength(0)
   })
 
   it('OBJ-7: propagates delete errors unchanged', async () => {
-    const failure = awsError('AccessDenied', 403)
+    const failure = awsError('InternalError', 500)
     s3.on(DeleteObjectCommand).rejects(failure)
     const storage = await provider()
     await expect(storage.deleteObject(ref)).rejects.toBe(failure)
@@ -264,9 +264,9 @@ describe('the S3 runtime', () => {
 
   it('OBJ-10, STOR-13: throws storage/delete-failed for a key the response reports', async () => {
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'f/1' }, { Key: 'f/2' }] })
-    s3.on(DeleteObjectsCommand).resolves({ Errors: [{ Key: 'f/1', Code: 'AccessDenied' }] })
+    s3.on(DeleteObjectsCommand).resolves({ Errors: [{ Key: 'f/1', Code: 'InternalError' }] })
     const storage = await provider()
-    await expect(storage.deleteDirectory({ bucket: 'b', name: 'f/' })).rejects.toThrow(exactly('storage/delete-failed: b/f/1: AccessDenied'))
+    await expect(storage.deleteDirectory({ bucket: 'b', name: 'f/' })).rejects.toThrow(exactly('storage/delete-failed: b/f/1: InternalError'))
   })
 
   it('OBJ-11, STOR-14: moves every object to the new prefix, keeping the rest of each name', async () => {
@@ -284,7 +284,7 @@ describe('the S3 runtime', () => {
   })
 
   it('OBJ-11, STOR-14: stops at the first failure', async () => {
-    const failure = awsError('AccessDenied', 403)
+    const failure = awsError('InternalError', 500)
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'm/1' }, { Key: 'm/2' }, { Key: 'm/3' }] })
     s3.on(CopyObjectCommand).resolvesOnce({}).rejectsOnce(failure).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
@@ -319,7 +319,7 @@ describe('the S3 runtime', () => {
   })
 
   it('OBJ-7: propagates the delete error of a move after a successful copy', async () => {
-    const failure = awsError('AccessDenied', 403)
+    const failure = awsError('InternalError', 500)
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).rejects(failure)
     const storage = await provider()
@@ -521,5 +521,70 @@ describe('the storage contract on S3, as every adapter keeps it', () => {
     const storage = await provider()
     expect(await storage.moveObject(ref, 'm')).toBeUndefined()
     expect(await storage.deleteObject(ref)).toBeUndefined()
+  })
+})
+
+describe('a denial by S3', () => {
+  const directory = { bucket: 'b', name: 'd/' }
+  const rejection = async (call: () => Promise<unknown>): Promise<unknown> =>
+    await call().then(() => undefined, (caught: unknown) => caught)
+
+  type Storage = Awaited<ReturnType<typeof provider>>
+  type Case = [name: string, denied: { bucket: string, name: string }, arrange: (failure: Error) => void, call: (storage: Storage) => Promise<unknown>]
+
+  const listed = (): void => { s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'd/1' }] }) }
+
+  const cases: Case[] = [
+    ['getObject', ref, failure => s3.on(GetObjectCommand).rejects(failure), async storage => await storage.getObject(ref)],
+    ['uploadObject', ref, failure => uploadSettles(async () => { throw failure }), async storage => await storage.uploadObject(ref, 'x', {})],
+    ['conditional uploadObject', ref, failure => s3.on(PutObjectCommand).rejects(failure), async storage => await storage.uploadObject(ref, 'x', { ifAbsent: true })],
+    ['moveObject copy', ref, failure => s3.on(CopyObjectCommand).rejects(failure), async storage => await storage.moveObject(ref, 'm')],
+    ['moveObject delete', ref, failure => { s3.on(CopyObjectCommand).resolves({}); s3.on(DeleteObjectCommand).rejects(failure) }, async storage => await storage.moveObject(ref, 'm')],
+    ['deleteObject head', ref, failure => s3.on(HeadObjectCommand).rejects(failure), async storage => await storage.deleteObject(ref)],
+    ['deleteObject delete', ref, failure => { s3.on(HeadObjectCommand).resolves({}); s3.on(DeleteObjectCommand).rejects(failure) }, async storage => await storage.deleteObject(ref)],
+    ['listDirectory', directory, failure => s3.on(ListObjectsV2Command).rejects(failure), async storage => await storage.listDirectory(directory)],
+    ['createDirectory', directory, failure => s3.on(PutObjectCommand).rejects(failure), async storage => await storage.createDirectory(directory)],
+    ['deleteDirectory listing', directory, failure => s3.on(ListObjectsV2Command).rejects(failure), async storage => await storage.deleteDirectory(directory)],
+    ['deleteDirectory removal', directory, failure => { listed(); s3.on(DeleteObjectsCommand).rejects(failure) }, async storage => await storage.deleteDirectory(directory)],
+    ['moveDirectory listing', directory, failure => s3.on(ListObjectsV2Command).rejects(failure), async storage => await storage.moveDirectory(directory, 'e/')],
+    ['moveDirectory copy', directory, failure => { listed(); s3.on(CopyObjectCommand).rejects(failure) }, async storage => await storage.moveDirectory(directory, 'e/')]
+  ]
+
+  it('STOR-17, OBJ-3, OBJ-6, OBJ-7, OBJ-10, OBJ-11, OBJ-12: S3 403 and AccessDenied reject with StorageAccessDeniedError preserving cause', async () => {
+    const storage = await provider()
+    for (const [name, denied, arrange, call] of cases) {
+      for (const failure of [awsError('Forbidden', 403), awsError('AccessDenied', 400)]) {
+        s3.reset()
+        arrange(failure)
+        const error = await rejection(async () => await call(storage))
+        expect(error, name).toBeInstanceOf(contracts.StorageAccessDeniedError)
+        expect((error as Error).message, name).toBe(`storage/access-denied: b/${denied.name}`)
+        expect((error as Error).cause, name).toBe(failure)
+      }
+    }
+  })
+
+  it('STOR-17, OBJ-10, OBJ-12: a key DeleteObjects denies rejects naming the key, with the failure as cause', async () => {
+    const storage = await provider()
+    const failure = { Key: 'd/1', Code: 'AccessDenied', Message: 'denied' }
+    listed()
+    s3.on(DeleteObjectsCommand).resolves({ Errors: [failure] })
+    const error = await rejection(async () => await storage.deleteDirectory(directory))
+    expect(error).toBeInstanceOf(contracts.StorageAccessDeniedError)
+    expect((error as Error).message).toBe('storage/access-denied: b/d/1')
+    expect((error as Error).cause).toEqual(failure)
+
+    s3.on(DeleteObjectsCommand).resolves({ Errors: [{ Code: 'AccessDenied' }] })
+    await expect(storage.deleteDirectory(directory)).rejects.toThrow(exactly('storage/access-denied: b/d/'))
+  })
+
+  it('STOR-15, OBJ-12: an error that is not a denial propagates unchanged from every method', async () => {
+    const storage = await provider()
+    const failure = awsError('InternalError', 500)
+    for (const [name, , arrange, call] of cases) {
+      s3.reset()
+      arrange(failure)
+      expect(await rejection(async () => await call(storage)), name).toBe(failure)
+    }
   })
 })

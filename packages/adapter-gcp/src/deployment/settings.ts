@@ -9,14 +9,16 @@ export interface FunctionSettings {
   maxInstances?: number
   ingress?: Ingress
   serviceAccount?: string
+  /** Unless false, the deploy grants allUsers roles/run.invoker on the function's Cloud Run service (architecture GD15). */
+  allowUnauthenticated?: boolean
   /** Given to the build as SvelteKit's paths.origin: the origin browsers use, when a proxy rewrites the forwarded host (architecture GD5). */
   origin?: string
   /** Set as XFF_DEPTH: which X-Forwarded-For entry, from the right, is the client (architecture GD5). */
   xffDepth?: number
 }
 
-const SETTING_KEYS: readonly string[] = ['runtime', 'memory', 'timeoutSeconds', 'minInstances', 'maxInstances', 'ingress', 'serviceAccount', 'origin', 'xffDepth']
-const DEFAULT_RUNTIME = 'nodejs22'
+const SETTING_KEYS: readonly string[] = ['runtime', 'memory', 'timeoutSeconds', 'minInstances', 'maxInstances', 'ingress', 'serviceAccount', 'allowUnauthenticated', 'origin', 'xffDepth']
+const DEFAULT_RUNTIME = 'nodejs24'
 
 // DEP-1, DEP-3
 const INGRESS_SETTING_BY_OPTION: Record<Ingress, number> = { all: 1, internal: 2, 'internal-and-gclb': 3 }
@@ -28,13 +30,14 @@ const matches = (value: unknown, pattern: RegExp): boolean => typeof value === '
 
 // DEP-4, DEP-14
 const RULES: Record<string, [(value: unknown) => boolean, string]> = {
-  runtime: [value => matches(value, /^nodejs\d+$/), "runtime must be a Node.js runtime such as 'nodejs22'"],
+  runtime: [value => matches(value, /^nodejs\d+$/), "runtime must be a Node.js runtime such as 'nodejs24'"],
   memory: [value => matches(value, /^\d+(M|Mi|G|Gi)$/), "memory must be a size such as '512Mi' or '1Gi'"],
   timeoutSeconds: [value => isInteger(value, 1, 3600), 'timeoutSeconds must be an integer from 1 to 3600'],
   minInstances: [value => isInteger(value, 0), 'minInstances must be an integer of at least 0'],
   maxInstances: [value => isInteger(value, 1), 'maxInstances must be an integer of at least 1'],
   ingress: [value => typeof value === 'string' && Object.hasOwn(INGRESS_SETTING_BY_OPTION, value), "ingress must be 'all', 'internal' or 'internal-and-gclb'"],
   serviceAccount: [value => matches(value, /^[^@\s]+@[^@\s]+$/), 'serviceAccount must be a service account email'],
+  allowUnauthenticated: [value => typeof value === 'boolean', 'allowUnauthenticated must be a boolean'],
   origin: [value => matches(value, /^https?:\/\/[^/\s]+$/), "origin must be an absolute http(s) origin such as 'https://cms.example.com'"],
   xffDepth: [value => isInteger(value, 1), 'xffDepth must be an integer of at least 1']
 }

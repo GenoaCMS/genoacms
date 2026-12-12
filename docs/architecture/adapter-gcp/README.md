@@ -87,6 +87,8 @@ flowchart LR
 | GU12 | 2026-10-02: AUTH-4 and AUTH-6 are verified at `unit` only. A second factor needs the Identity Platform upgrade with multi-factor enabled, which the author defers, and provoking throttling could throttle CI's address for the other contract tests. A contract test is added when either changes. | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GU4 | 2026-09-28: the SvelteKit adapter honors `ORIGIN` and `XFF_DEPTH` rather than dropping `env.js` or adopting all of adapter-node's variables (GF7, GF14). | [`deployment.md`](deployment.md) GD5 |
 | GU13 | 2026-10-30: on SvelteKit 3 the SvelteKit adapter takes the origin from the build (`paths.origin`) instead of `ORIGIN`, bundles the server in Vite's own build, and supports SvelteKit 3 only, as 2.0.0 ([`build.md`](../build.md) PU16, PU18, PU19). | [`deployment.md`](deployment.md) GD5, ADP-3, ADP-4 |
+| GU14 | 2026-12-12: raise the default Cloud Run functions runtime from `nodejs22` to `nodejs24` ahead of Node 22 EOL (2027-04-30), matching CI's Node 24 (`deployment.md` GF40). | [`deployment.md`](deployment.md) GD3, DEP-3, DEP-4, RFC-0063 |
+| GU15 | 2026-12-12: enable public unauthenticated access (`roles/run.invoker` for `allUsers` on the backing Cloud Run service) by default after deploying a Cloud Run function, matching AWS Lambda (`adapter-aws/deployment.md` LMB-9), with opt-out via `allowUnauthenticated: false`. | [`deployment.md`](deployment.md) GD15, DEP-2, DEP-3, DEP-4, DEP-13, DEP-15, RFC-0063 |
 
 **GD6. Every current runtime statement has a unit test (GF12, GF13, and SEC and DEP gaps).**
 RFC-0024. STO-4 to STO-12, DB-3 to DB-7, SEC-3, SEC-5, SEC-10, SEC-11 and DEP-13 get unit
@@ -156,13 +158,14 @@ nowhere, and the broad default compute service account hid them.
 | Runtime | GD12: `logging.logEntries.create`, `roles/logging.logWriter` | the project | logging ([`logging.md`](logging.md)); nothing more, so the runtime cannot delete or reroute entries |
 | Operator | create, get and update functions; generate upload URLs; wait on operations | the project and region | [`deployment.md`](deployment.md) |
 | Operator | act as the runtime service account (`iam.serviceAccounts.actAs`) | the runtime service account | a function can only be deployed to run as an account its deployer may use |
+| Operator | get and set IAM policy on the Cloud Run service (`run.services.getIamPolicy`, `run.services.setIamPolicy`) | the deployed function's Cloud Run service | granting `roles/run.invoker` to `allUsers` when `allowUnauthenticated` is true (default; GU15, DEP-15) |
 
 Predefined roles that cover these, as a starting point for operators:
 
 | Identity | Roles |
 | :-- | :-- |
 | Runtime | `roles/storage.objectAdmin` on each bucket; `roles/datastore.user`; `roles/secretmanager.admin` (narrower: a custom role with `secretmanager.secrets.get`, `.create`, `secretmanager.versions.add`, `.access`, `.list`, `.destroy`); `roles/iam.serviceAccountTokenCreator` on itself; with Identity Platform, `roles/firebaseauth.viewer` (GS1a and GS1f decide whether it suffices) |
-| Operator | `roles/cloudfunctions.developer`; `roles/iam.serviceAccountUser` on the runtime service account |
+| Operator | `roles/cloudfunctions.developer`; `roles/iam.serviceAccountUser` on the runtime service account; `roles/run.admin` (or a custom role with `run.services.getIamPolicy` and `run.services.setIamPolicy`) when `allowUnauthenticated` is enabled (default) |
 
 A missing runtime grant fails loudly at runtime: storage reports unreachable storage, and the
 bootstrap reports the secret it could not read or create. `genoa deploy` does not check grants (GQ2).
@@ -220,6 +223,8 @@ Every `G` ID, where it lives, and its state.
 | GU3 | Deployment and secrets fixes approved | decided | README |
 | GU4 | `ORIGIN` and `XFF_DEPTH` over the alternatives | decided | README |
 | GU13 | SvelteKit 3: origin from the build, one bundling pass, 2.0.0 | decided | README |
+| GU14 | Raise default Cloud Run functions runtime to `nodejs24` | decided, RFC-0063 | [`deployment.md`](deployment.md) |
+| GU15 | Enable public unauthenticated access (`roles/run.invoker` for `allUsers`) by default on GCP deploy | decided, RFC-0063 | [`deployment.md`](deployment.md) |
 | GU5 | SEC-9 and SEC-10 at `unit` only | decided | [`secrets.md`](secrets.md) |
 | GU6 | Contract tests in production's project, confined per run | decided | README |
 | GU7 | A real deploy on every push to `main` | decided | [`deployment.md`](deployment.md) |
@@ -242,6 +247,7 @@ Every `G` ID, where it lives, and its state.
 | GD12 | One log, one entry per record, `record.payload` as `jsonPayload` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD13 | The Cloud Logging adapter takes no `retentionDays` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD14 | Each write is one awaited `entries.write` | current, RFC-0051 | [`logging.md`](logging.md) |
+| GD15 | Deploy grants `roles/run.invoker` to `allUsers` on the Cloud Run service unless `allowUnauthenticated: false` | current, RFC-0063 | [`deployment.md`](deployment.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
@@ -275,13 +281,13 @@ Every `G` ID, where it lives, and its state.
 | GF31 | DB-5 and DB-7 are effectively unverified at `contract` | fixed, RFC-0042 (`c648abcb`); its contract run is pending | [`database.md`](database.md) |
 | GF32 | A `200` without a usable body is read as a success | fixed, RFC-0032 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GF33 | The AUTH tests miss parts of their statements | fixed, RFC-0032 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
-| GF34 | The AUTH tests miss parts of their statements | partly fixed, RFC-0033; open: AUTH-8's "never stored" | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
+| GF34 | The AUTH tests miss parts of their statements | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GF35 | A request path starting with `//` replaces the request URL's host | fixed, RFC-0033 | [`deployment.md`](deployment.md) |
 | GF36 | An empty `X-Forwarded-For` returns the socket address | fixed, RFC-0033 | [`deployment.md`](deployment.md) |
 | GF37 | STO-3 is tested through `getObject` only | fixed, RFC-0033 | [`storage.md`](storage.md) |
 | GF38 | Deleting a directory of more than one page never ends | fixed | [`storage.md`](storage.md) |
 | GF39 | A read right after an overwrite can return the previous value | open | [`secrets.md`](secrets.md) |
-| GF40 | The runtime default `nodejs22` is one CI no longer tests on | open; decided to raise, RFC to come | [`deployment.md`](deployment.md) |
+| GF40 | The runtime default `nodejs22` is one CI no longer tests on | fixed, RFC-0063 (`9882f21d`) | [`deployment.md`](deployment.md) |
 | GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
@@ -299,6 +305,7 @@ Every `G` ID, where it lives, and its state.
 | GS13 | Falsification audit of AUTH-1 to AUTH-10 | run at `9f43931`; finding GF34 | README |
 | GS14 | Drift audit of the GCP documents | run at `9f43931`; findings GF35 to GF37, the rest in its report | README |
 | GS15 | Review and falsification audit of ADP-5 and ADP-6 as changed by RFC-0033 | run 2026-10-09; gaps closed before `c357deb` | README |
+| GS16 | Falsification audit of RFC-0063 (`DEP-*`, `LMB-*`) | run 2026-12-12 at `9882f21d`; gaps closed in `a3d92c4f` | [`deployment.md`](deployment.md) |
 | GQ1 | Which function settings become options | answered by GD3 | [`deployment.md`](deployment.md) |
 | GQ2 | Should the deploy check IAM grants? | recommendation: no | [`deployment.md`](deployment.md) |
 | GJ1 | Build the function | current | [`deployment.md`](deployment.md) |

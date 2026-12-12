@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isIP } from 'node:net'
-import { LambdaClient, DeleteFunctionCommand, GetFunctionConfigurationCommand } from '@aws-sdk/client-lambda'
+import { LambdaClient, DeleteFunctionCommand, GetFunctionConfigurationCommand, type GetFunctionConfigurationCommandOutput } from '@aws-sdk/client-lambda'
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3'
 import procedure from '../../src/deployment/procedure.js'
 import { enabled, region, bucket, lambdaRole, functionName } from './aws.js'
@@ -61,6 +61,10 @@ async function anonymousGet (url: string): Promise<Echo> {
   return await response.json() as Echo
 }
 
+async function deployedConfiguration (): Promise<GetFunctionConfigurationCommandOutput> {
+  return await lambda.send(new GetFunctionConfigurationCommand({ FunctionName: functionName }))
+}
+
 async function deleteIfPresent (): Promise<void> {
   try {
     await lambda.send(new DeleteFunctionCommand({ FunctionName: functionName }))
@@ -82,6 +86,7 @@ describe.runIf(enabled)('Lambda deploy, against the real service', { timeout: TE
 
   it('LMB-7, LMB-8, LMB-9, LMB-10, LMB-13, LMB-14, LMB-15: creates a public function with the web adapter, and prints its URL', async () => {
     functionUrl = await deployPrintingUrl({})
+    expect((await deployedConfiguration()).Runtime).toBe('nodejs24.x')
     const echo = await anonymousGet(functionUrl)
     expect(echo.env).toEqual({
       NODE_ENV: 'production',
@@ -100,8 +105,9 @@ describe.runIf(enabled)('Lambda deploy, against the real service', { timeout: TE
 
   it('LMB-11: updates code and configuration', async () => {
     await deployPrintingUrl({ memory: 512, origin: 'https://cms.example' })
-    const configuration = await lambda.send(new GetFunctionConfigurationCommand({ FunctionName: functionName }))
+    const configuration = await deployedConfiguration()
     expect(configuration.MemorySize).toBe(512)
+    expect(configuration.Runtime).toBe('nodejs24.x')
     const echo = await anonymousGet(functionUrl)
     expect(echo.env.ORIGIN).toBeUndefined()
     expect(echo.env).not.toHaveProperty('PROTOCOL_HEADER')

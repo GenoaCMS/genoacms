@@ -70,6 +70,21 @@ class NotADirectoryError extends Error {
 }
 
 /**
+ * Raised when the storage service refused an operation for lack of permission (STOR-17).
+ */
+class StorageAccessDeniedError extends Error {
+  /**
+   * @param {import('./types.d.ts').ObjectReference} reference
+   * @param {ErrorOptions} [options]
+   */
+  constructor (reference, options) {
+    super(`storage/access-denied: ${reference.bucket}/${reference.name}`, options)
+    this.name = 'StorageAccessDeniedError'
+    this.reference = reference
+  }
+}
+
+/**
  * @param {unknown} error
  * @param {string} name
  * @returns {boolean}
@@ -86,6 +101,33 @@ const isErrorNamed = (error, name) =>
 const isNotFound = (error) => isErrorNamed(error, 'ObjectNotFoundError')
 
 /**
+ * @param {unknown} error
+ * @returns {Iterable<object>} the error and each of its causes, every one once
+ */
+function * causeChain (error) {
+  const seen = new Set()
+  let current = error
+  while (typeof current === 'object' && current !== null && !seen.has(current)) {
+    yield current
+    seen.add(current)
+    current = /** @type {{ cause?: unknown }} */ (current).cause
+  }
+}
+
+/**
+ * Matches on the name, as `isPreconditionFailed` does (CD11), anywhere in the `cause` chain.
+ *
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isStorageAccessDenied (error) {
+  for (const link of causeChain(error)) {
+    if (isErrorNamed(link, 'StorageAccessDeniedError')) return true
+  }
+  return false
+}
+
+/**
  * `''`, the root, or a name ending in `/` (STOR-3).
  *
  * @param {string} name
@@ -99,5 +141,7 @@ export {
   ObjectNotFoundError,
   isNotFound,
   NotADirectoryError,
-  isDirectoryName
+  isDirectoryName,
+  StorageAccessDeniedError,
+  isStorageAccessDenied
 }

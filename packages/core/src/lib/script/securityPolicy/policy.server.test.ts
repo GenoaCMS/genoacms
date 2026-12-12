@@ -11,8 +11,18 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const recorded = vi.hoisted(() => ({
   log: [] as string[],
-  failRead: undefined as undefined | Error
+  failRead: undefined as undefined | Error,
+  stanza: {} as Record<string, unknown>
 }))
+
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return {
+    host: new Proxy(host, {
+      get: (target, key) => key === 'security' ? { ...target.security, ...recorded.stanza } : Reflect.get(target, key)
+    })
+  }
+})
 
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
@@ -54,7 +64,19 @@ const CONFIGURED = {
   maxFuel: 1_000_000,
   maxDepth: 100,
   maxAllocation: 10_000_000,
+  signInFailuresPerPair: 5,
+  signInFailuresPerAddress: 50,
+  signInWindowMinutes: 15,
   fetchOrigins: [] as string[]
+}
+
+const STRICTEST = {
+  accessTokenMinutes: 1,
+  refreshTokenDays: 1,
+  grantCacheSeconds: 0,
+  signInFailuresPerPair: 5,
+  signInFailuresPerAddress: 50,
+  signInWindowMinutes: 15
 }
 
 const rootAlgorithm = getAlgorithm(ROOT_ALGORITHM)
@@ -81,6 +103,7 @@ const resetInstance = (): void => {
   memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
   recorded.log.length = 0
   recorded.failRead = undefined
+  recorded.stanza = {}
 }
 
 beforeEach(() => {
@@ -241,14 +264,14 @@ describe('a damaged policy', () => {
     memory.set(POLICY_PATH, 'not json {')
     const { accessPolicy } = await policyServer()
 
-    expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+    expect(await accessPolicy()).toEqual(STRICTEST)
   })
 
   it('TIR-3, POL-3: unreachable storage gives the strictest access values with a warning, and creates nothing', async () => {
     recorded.failRead = new Error('storage unreachable')
     const { accessPolicy } = await policyServer()
 
-    expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+    expect(await accessPolicy()).toEqual(STRICTEST)
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('storage unreachable'))
     expect(memory.has(POLICY_PATH)).toBe(false)
     expect(writes()).toEqual([])
@@ -305,5 +328,80 @@ describe('the cached access policy', () => {
     const { cachedAccessPolicy } = await policyServer()
 
     expect((await cachedAccessPolicy(0)).grantCacheSeconds).toBe(0)
+  })
+})
+
+describe('the sign-in limits', () => {
+  const STANZA = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30 }
+  const DEFAULTS = { signInFailuresPerPair: 5, signInFailuresPerAddress: 50, signInWindowMinutes: 15 }
+  const {
+    signInFailuresPerPair: _pair, signInFailuresPerAddress: _address, signInWindowMinutes: _window, ...EARLIER
+  } = CONFIGURED
+
+  it('AUTHN-11, POL-1: the stanza seeds them into the policy created at first start', async () => {
+    recorded.stanza = STANZA
+    const { readStoredPolicy } = await policyServer()
+
+    expect(await readStoredPolicy()).toMatchObject({ state: 'trusted', policy: { ...STANZA, sequence: 1 } })
+    expect(storedPayload()).toMatchObject(STANZA)
+  })
+
+  it.each([['the stanza', STANZA, STANZA], ['the defaults', {}, DEFAULTS]])(
+    'AUTHN-11, POL-1: a stored policy without them is trusted, takes them from %s, and is not rewritten', async (_source, stanza, limits) => {
+      recorded.stanza = stanza
+      const text = policyText({ ...EARLIER, sequence: 1 })
+      memory.set(POLICY_PATH, text)
+      const { readStoredPolicy, accessPolicy, governingPolicy } = await policyServer()
+
+      expect(await readStoredPolicy()).toMatchObject({ state: 'trusted', policy: { ...EARLIER, ...limits, sequence: 1 } })
+      expect(await accessPolicy()).toMatchObject(limits)
+      expect(await governingPolicy()).toEqual({ ok: true, policy: { ...EARLIER, ...limits } })
+      expect(memory.text(POLICY_PATH)).toBe(text)
+    })
+
+  it('AUTHN-11: what a stored policy holds wins over the stanza', async () => {
+    recorded.stanza = STANZA
+    memory.set(POLICY_PATH, policyAt(1, { signInFailuresPerPair: 9 }))
+    const { accessPolicy } = await policyServer()
+
+    expect(await accessPolicy()).toMatchObject({ ...DEFAULTS, signInFailuresPerPair: 9 })
+  })
+
+  it('AUTHN-11, POL-1: a stored policy omitting only one sign-in limit completes that field from the stanza', async () => {
+    recorded.stanza = STANZA
+    const partial = { ...EARLIER, signInFailuresPerPair: 3, signInFailuresPerAddress: 20, sequence: 1 }
+    memory.set(POLICY_PATH, policyText(partial))
+    const { readStoredPolicy } = await policyServer()
+
+    expect(await readStoredPolicy()).toMatchObject({
+      state: 'trusted',
+      policy: { signInFailuresPerPair: 3, signInFailuresPerAddress: 20, signInWindowMinutes: STANZA.signInWindowMinutes }
+    })
+  })
+
+  it('AUTHN-11, POL-3: a stored value out of range damages the policy, and the defaults apply, not the stanza', async () => {
+    recorded.stanza = STANZA
+    memory.set(POLICY_PATH, policyAt(1, { signInFailuresPerPair: 101 }))
+    const { readStoredPolicy, accessPolicy } = await policyServer()
+
+    expect(await readStoredPolicy())
+      .toMatchObject({ state: 'damaged', reason: 'policy.signInFailuresPerPair must be between 1 and 100' })
+    expect(await accessPolicy()).toEqual(STRICTEST)
+  })
+
+  it('AUTHN-11: a stanza value out of range is refused', async () => {
+    recorded.stanza = { signInFailuresPerPair: 0 }
+    const { readStoredPolicy } = await policyServer()
+
+    await expect(readStoredPolicy()).rejects.toThrow('security-policy/invalid-default: policy.signInFailuresPerPair must be between 1 and 100')
+    expect(memory.has(POLICY_PATH)).toBe(false)
+  })
+
+  it('AUTHN-11: a stored policy that holds them does not read a stanza that became invalid', async () => {
+    recorded.stanza = { maxDepth: 1 }
+    memory.set(POLICY_PATH, policyAt(1))
+    const { readStoredPolicy } = await policyServer()
+
+    expect(await readStoredPolicy()).toMatchObject({ state: 'trusted' })
   })
 })

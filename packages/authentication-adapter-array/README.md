@@ -42,15 +42,18 @@ The secret holds one line of JSON:
 
 | Field | Meaning |
 | :-- | :-- |
-| `subject` | The user's stable identifier. Sessions and role assignments refer to it as `<provider>:<subject>`, so keep it when the email changes. Required. |
-| `email` | What the user signs in with. Not checked: an entry without one can never sign in. |
-| `password` | The password, as plaintext. Required. |
+| `subject` | The user's stable non-empty string identifier. Sessions and role assignments refer to it as `<provider>:<subject>`, so keep it when the email changes. Required and unique. |
+| `email` | The non-empty string the user signs in with (matched verbatim, case-sensitively). Required and unique. |
+| `password` | The password, as a plaintext string. Required. |
 
 The list is checked when the provider is first constructed, at the CMS's first use of
-authentication. An entry without a `subject` fails with
-`authentication/missing-subject: at index <indexes>`, one without a string `password` with
-`authentication/missing-password: at index <indexes>`, and a value that is not an array with
-`authentication/missing-credentials`.
+authentication. A value that is not an array fails with `authentication/missing-credentials`.
+Entries without a non-empty string `subject`, a non-empty string `email`, or a string `password`
+fail with `authentication/missing-subject: at index <indexes>`,
+`authentication/missing-email: at index <indexes>`, or
+`authentication/missing-password: at index <indexes>`. Duplicate emails or subjects fail with
+`authentication/duplicate-email: at index <indexes>` or
+`authentication/duplicate-subject: at index <indexes>`, without naming any email or password.
 
 ## Behavior
 

@@ -435,13 +435,13 @@ describe('the provider and revalidation', () => {
     const subjects: string[] = []
     let token = started.token
 
-    for (let rotation = 0; rotation < 5; rotation++) {
+    for (let rotation = 0; rotation < 8; rotation++) {
       const result = await sessions.refreshSession(started.familyId, token, async family => { subjects.push(family.subject); return IDENTITY })
       if (result.outcome !== 'refreshed') throw new Error('unreachable')
       token = result.token
     }
 
-    expect(subjects).toEqual([SUBJECT, SUBJECT, SUBJECT, SUBJECT, SUBJECT])
+    expect(subjects).toEqual(Array(8).fill(SUBJECT))
   })
 
   it('AUTHN-7: a lost race carries the email revalidation returned', async () => {
@@ -552,5 +552,54 @@ describe('a damaged security policy', () => {
       if (healthy === undefined) objects.delete(policyPath)
       else objects.set(policyPath, healthy)
     }
+  })
+})
+
+describe('the cases CS4 found untested', () => {
+  /** A subject and emails that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
+  const subject = '  S-Ａdá  '
+  const email = '  Ａda  Lóve\t@Example.COM '
+  const renewed = '  Ｂob  Rénee\t@New.Example.COM '
+  const answeringRenewed = async (): Promise<{ subject: string, email: string }> => ({ subject, email: renewed })
+
+  it('AUTHN-7: a renewed email is returned and stored as given', async () => {
+    const started = await sessions.startSession({ subject, email }, PROVIDER)
+
+    const result = await sessions.refreshSession(started.familyId, started.token, answeringRenewed)
+
+    expect(result).toMatchObject({ outcome: 'refreshed', subject, email: renewed })
+    expect(storedRecord(started.familyId).payload).toMatchObject({ subject, email: renewed })
+  })
+
+  it('AUTHN-7: a lost race and the grace window carry the email and subject as given', async () => {
+    const started = await sessions.startSession({ subject, email }, PROVIDER)
+    const storage = await import('#lib/script/storage/storage.server.js')
+    vi.spyOn(storage, 'uploadObject').mockImplementationOnce(async () => { throw new PreconditionFailed('lost the race') })
+
+    expect(await sessions.refreshSession(started.familyId, started.token, answeringRenewed))
+      .toMatchObject({ outcome: 'concurrent', subject, email: renewed })
+
+    await sessions.refreshSession(started.familyId, started.token, async () => ({ subject, email }))
+    expect(await sessions.refreshSession(started.familyId, started.token, stillKnown))
+      .toMatchObject({ outcome: 'concurrent', subject, email })
+  })
+
+  it('AUTHN-7: a renewal asks about the family\'s subject untrimmed, and renews with the email as returned', async () => {
+    for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
+    chainCalls.length = 0
+    chainProviders.a = { getIdentity: async asked => ({ subject: asked, email: renewed }) }
+    const started = await sessions.startSession({ subject, email }, 'a')
+    const { SignJWT } = await import('jose')
+    const { getSessionKey } = await import('#lib/script/signing/rootKey.server.js')
+    const { packSessionCookie } = await import('./sessionCookie')
+    const { authenticateRequest, cookieName } = await import('./auth.server')
+    const expired = await new SignJWT({ email }).setProtectedHeader({ alg: 'HS256' }).setSubject(subject).setExpirationTime('-1s').sign(await getSessionKey())
+    const jar = new Map([[cookieName, packSessionCookie({ accessToken: expired, refreshToken: started.token, familyId: started.familyId })]])
+    const cookies = { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value) }, delete: (name: string) => { jar.delete(name) } }
+
+    const payload = await authenticateRequest(cookies as unknown as import('@sveltejs/kit').Cookies)
+
+    expect(chainCalls).toStrictEqual([['a', subject]])
+    expect(payload).toMatchObject({ sub: subject, email: renewed })
   })
 })

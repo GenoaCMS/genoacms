@@ -19,11 +19,12 @@ import * as policyModule from './policy'
 
 const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
 const ORIGINS = { fetchOrigins: [] as string[] }
+const LIMITS = { signInFailuresPerPair: 5, signInFailuresPerAddress: 50, signInWindowMinutes: 15 }
 
 const policy = (days: number): SecurityPolicy =>
-  ({ subordinateKeyRotationDays: days, accessTokenMinutes: 15, grantCacheSeconds: 30, refreshTokenDays: 14, ...CEILINGS, ...ORIGINS })
+  ({ subordinateKeyRotationDays: days, accessTokenMinutes: 15, grantCacheSeconds: 30, refreshTokenDays: 14, ...CEILINGS, ...ORIGINS, ...LIMITS })
 const complete = (over: Record<string, unknown> = {}): unknown =>
-  ({ subordinateKeyRotationDays: 90, accessTokenMinutes: 15, grantCacheSeconds: 30, refreshTokenDays: 14, ...CEILINGS, ...ORIGINS, ...over })
+  ({ subordinateKeyRotationDays: 90, accessTokenMinutes: 15, grantCacheSeconds: 30, refreshTokenDays: 14, ...CEILINGS, ...ORIGINS, ...LIMITS, ...over })
 const withDays = (days: unknown): unknown => complete({ subordinateKeyRotationDays: days })
 
 describe('parseSecurityPolicy', () => {
@@ -235,7 +236,62 @@ describe('parseStoredPolicy', () => {
 })
 
 describe('STRICTEST_ACCESS', () => {
-  it('POL-3: the strictest access values are the lower bounds', () => {
-    expect(policyModule.STRICTEST_ACCESS).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+  it('POL-3, AUTHN-11: the strictest access values are the lower bounds and the default sign-in limits', () => {
+    expect(policyModule.STRICTEST_ACCESS).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0, ...LIMITS })
+  })
+})
+
+describe('the sign-in limits', () => {
+  const OTHERS = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30 }
+  const RANGES = [
+    ['signInFailuresPerPair', 1, 100],
+    ['signInFailuresPerAddress', 1, 10_000],
+    ['signInWindowMinutes', 1, 1_440]
+  ] as const
+
+  const without = (...fields: string[]): Record<string, unknown> => {
+    const payload = complete() as Record<string, unknown>
+    for (const field of fields) delete payload[field]
+    return payload
+  }
+
+  const parsers = [
+    ['parseSecurityPolicy', (payload: Record<string, unknown>, defaults?: typeof OTHERS) => policyModule.parseSecurityPolicy(payload, defaults)],
+    ['parseStoredPolicy', (payload: Record<string, unknown>, defaults?: typeof OTHERS) => policyModule.parseStoredPolicy({ ...payload, sequence: 1 }, defaults)]
+  ] as const
+
+  it.each(parsers)('AUTHN-11, POL-1: %s completes each omitted limit from the defaults', (_name, parse) => {
+    for (const [field] of RANGES) {
+      expect(parse(without(field))).toMatchObject({ ok: true, policy: LIMITS })
+      expect(parse(without(field), OTHERS)).toMatchObject({ ok: true, policy: { ...LIMITS, [field]: OTHERS[field] } })
+    }
+    expect(parse(without(...Object.keys(LIMITS)), OTHERS)).toMatchObject({ ok: true, policy: OTHERS })
+  })
+
+  it.each(RANGES)('AUTHN-11: %s is an integer from %s to %s', (field, min, max) => {
+    expect(parseSecurityPolicy(complete({ [field]: min }))).toMatchObject({ ok: true, policy: { [field]: min } })
+    expect(parseSecurityPolicy(complete({ [field]: max }))).toMatchObject({ ok: true, policy: { [field]: max } })
+    for (const value of [min - 1, max + 1]) {
+      expect(parseSecurityPolicy(complete({ [field]: value })))
+        .toEqual({ ok: false, reason: `policy.${field} must be between ${min} and ${max}` })
+    }
+  })
+
+  it.each(RANGES)('AUTHN-11: a stored %s that is not an integer is refused, not completed', (field) => {
+    for (const value of [undefined, null, 1.5, '5', Number.NaN]) {
+      expect(policyModule.parseStoredPolicy(complete({ sequence: 1, [field]: value }), OTHERS))
+        .toEqual({ ok: false, reason: `policy.${field} is not an integer` })
+    }
+  })
+
+  it('AUTHN-11: they are numeric fields of the policy, with the ranges a screen shows', () => {
+    for (const [field, min, max] of RANGES) {
+      expect(policyModule.NUMERIC_FIELDS).toContain(field)
+      expect(policyModule.policyBounds()[field]).toEqual({ min, max })
+    }
+  })
+
+  it('AUTHN-11: nothing but a sign-in limit is completed', () => {
+    expect(parseSecurityPolicy(without('maxDepth')).ok).toBe(false)
   })
 })

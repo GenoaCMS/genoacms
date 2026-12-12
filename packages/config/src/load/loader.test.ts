@@ -213,6 +213,57 @@ describe('loader rules', () => {
     expect(codesAt(await issuesOf(config))).toContain('config/secrets-provider-count secrets.providers')
   })
 
+  it('LDR-1, LDR-9: empty secrets, authentication, and languages stanzas are refused', async () => {
+    const noProvider = (stanza: string) => ({ code: 'config/missing-providers', path: `${stanza}.providers`, message: 'at least one provider is required' })
+    for (const emptied of [{}, { providers: {} }, { providers: 'none' }]) {
+      clearLoadCache()
+      const config = baseConfig()
+      config.authentication = { cookieName: '__session', ...emptied }
+      config.languages = emptied
+      config.secrets = emptied
+      expect(await issuesOf(config)).toEqual([
+        noProvider('authentication'),
+        noProvider('languages'),
+        { code: 'config/secrets-provider-count', path: 'secrets.providers', message: 'exactly one provider is allowed, found 0' }
+      ])
+    }
+
+    clearLoadCache()
+    const missing = baseConfig()
+    delete missing.authentication
+    delete missing.languages
+    delete missing.secrets
+    const missingCodes = (await issuesOf(missing)).map(issue => issue.code)
+    expect(missingCodes).toEqual(['config/missing-stanza', 'config/missing-stanza', 'config/missing-stanza'])
+    expect(missingCodes).not.toContain('config/missing-providers')
+    expect(missingCodes).not.toContain('config/secrets-provider-count')
+  })
+
+  it('LDR-2: -0 and own symbol-keyed properties on objects and arrays are refused as not serializable', async () => {
+    const source = [
+      `const config = ${JSON.stringify(baseConfig())}`,
+      'config.security.maxFuel = -0',
+      "config.security.tagged = { kept: 1, [Symbol('inner')]: 2 }",
+      "config.security.list = Object.assign([1], { [Symbol('listed')]: 2 })",
+      "config[Symbol('outer')] = true",
+      'export default config'
+    ].join('\n')
+    const { root } = project({ config: source })
+    const error = await loadConfig({ root, mode: 'development' }).catch(e => e)
+    const symbolKey = (path: string) => ({ code: 'config/not-serializable', path, message: 'has a symbol key, which JSON cannot represent' })
+    expect(error.issues).toEqual([
+      symbolKey('Symbol(outer)'),
+      { code: 'config/not-serializable', path: 'security.maxFuel', message: 'is -0, which JSON cannot represent' },
+      symbolKey('security.tagged.Symbol(inner)'),
+      symbolKey('security.list.Symbol(listed)')
+    ])
+
+    clearLoadCache()
+    const withZero = baseConfig()
+    withZero.security.maxFuel = 0
+    expect(await issuesOf(withZero)).toEqual([])
+  })
+
   it('LOG-4: a config without the logging stanza loads', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const manifest = await loadConfig({ root, mode: 'development' })

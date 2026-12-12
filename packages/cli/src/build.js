@@ -35,9 +35,10 @@ function reportVendored (vendored) {
  * @returns {Promise<{ manifest: import('@genoacms/config').Manifest, target: string, buildDir: string }>}
  */
 async function build ({ root, file, coreDir, target, mode, noInline }) {
+  // CLI-7
   const manifest = await loadConfig({ root, file, mode, forbidInline: noInline })
   const chosen = chooseTarget(manifest, target)
-  await spawnVite(coreDir, ['build'], genoaEnvironment({ root, file, target: chosen, mode }))
+  await spawnVite(coreDir, ['build'], genoaEnvironment({ root, file, target: chosen, mode, noInline, silentInline: true }))
   const buildDir = join(root, '.genoacms', 'build')
   const { blind, vendored } = await createRuntimePackage({ buildDir, coreDir, root, manifest })
   reportBlindImports(blind)

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-/** `test/types/` holds type-level tests for `tsc` (`pnpm run check`); vitest runs the runtime tests and the `.test-d.ts` type tests in `src/` (CF33). */
+/** Vitest runs the runtime tests and the `.test-d.ts` type tests of `src/`; `pnpm run check` runs `tsc` over the latter (CF33, CF67). */
 export default defineConfig({
   test: {
     include: ['src/**/*.test.js'],

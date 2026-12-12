@@ -9,18 +9,19 @@ import {
   UpdateFunctionConfigurationCommand,
   waitUntilFunctionActiveV2,
   waitUntilFunctionUpdatedV2,
-  type LambdaClient
+  type LambdaClient,
+  type Runtime
 } from '@aws-sdk/client-lambda'
 import { isAwsError } from '../shared.js'
 import {
   DEFAULT_MEMORY,
+  DEFAULT_RUNTIME,
   DEFAULT_TIMEOUT_SECONDS,
   functionEnvironment,
   type FunctionSettings
 } from './settings.js'
 
 const WAIT_SECONDS = 600
-const RUNTIME = 'nodejs22.x'
 const HANDLER = 'run.sh'
 const WEB_ADAPTER_ACCOUNT = '753240598075'
 const WEB_ADAPTER_VERSION = 30
@@ -47,7 +48,7 @@ const webAdapterLayer = (region: string): string =>
 // LMB-9, LMB-10
 function configuration (options: FunctionOptions): {
   Role: string
-  Runtime: typeof RUNTIME
+  Runtime: Runtime
   Handler: string
   MemorySize: number
   Timeout: number
@@ -56,7 +57,7 @@ function configuration (options: FunctionOptions): {
 } {
   return {
     Role: options.role,
-    Runtime: RUNTIME,
+    Runtime: (options.runtime ?? DEFAULT_RUNTIME) as Runtime,
     Handler: HANDLER,
     MemorySize: options.memory ?? DEFAULT_MEMORY,
     Timeout: options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS,

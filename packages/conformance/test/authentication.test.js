@@ -23,13 +23,13 @@ async function failedTests (mutant) {
 }
 
 describe('the authentication suite', () => {
-  it('CONF-4: each assertion fails against its mutant', async () => {
+  it('CONF-6: each assertion fails against its mutant', async () => {
     for (const [mutant, { tests }] of Object.entries(MUTANTS)) {
       expect({ mutant, failed: (await failedTests(mutant)).sort() }).toEqual({ mutant, failed: [...tests].sort() })
     }
   }, 300_000)
 
-  it('CONF-4: an adapter that only throttles where the statement allows it passes the suite', async () => {
+  it('CONF-4: an adapter that only throttles or alternates allowed rejections passes the suite', async () => {
     for (const name of Object.keys(CONFORMING)) {
       expect({ name, failed: await failedTests(name) }).toEqual({ name, failed: [] })
     }

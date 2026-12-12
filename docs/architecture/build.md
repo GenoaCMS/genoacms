@@ -21,7 +21,7 @@ GCP and AWS targets are specified in [`adapter-gcp/deployment.md`](adapter-gcp/d
 
 ```mermaid
 flowchart LR
-  cli["genoa build / deploy"] -->|"GENOA_PROJECT, GENOA_CONFIG, GENOA_TARGET, GENOA_MODE"| vite
+  cli["genoa build / deploy"] -->|"GENOA_PROJECT, GENOA_CONFIG, GENOA_TARGET, GENOA_MODE, GENOA_NO_INLINE, GENOA_SILENT_INLINE"| vite
   subgraph core ["@genoacms/core, cwd of Vite"]
     vite["vite.config.ts"] --> kit["sveltekit(): adapter, paths.origin"]
     vite --> plugin["genoa(): virtual:genoa/manifest"]
@@ -80,8 +80,8 @@ fails at runtime with `ERR_MODULE_NOT_FOUND`; the CLI warns about each (ART-3). 
 so transitive versions are resolved at install time and two deploys of one build can differ.
 
 **PD7. Explicit facts cross the process boundary, as absolute paths or names.** The CLI spawns Vite
-with core as its working directory (KF21) and passes `GENOA_PROJECT`, `GENOA_CONFIG`, `GENOA_TARGET`
-and `GENOA_MODE` (BLD-1, CLI-5). There are no relative directory walks.
+with core as its working directory (KF21) and passes `GENOA_PROJECT`, `GENOA_CONFIG`, `GENOA_TARGET`,
+`GENOA_MODE`, `GENOA_NO_INLINE` and `GENOA_SILENT_INLINE` (BLD-1, CLI-5). There are no relative directory walks.
 *Why `GENOA_MODE` is explicit:* Vite's `mode` is not reliable inside a SvelteKit build: one
 `vite build --mode development` resolved the Vite config eight times, and some resolutions reported
 `production` (KS2).
@@ -201,29 +201,35 @@ Workflow on 2026-11-26 (PS1); its IDs gained the prefix `P`, so D9 is PD9.
 
 `readGenoaEnvironment(fallbackMode, environment)` reads the facts of a build or a dev server: the
 project root from `GENOA_PROJECT`, else the working directory; the config file from `GENOA_CONFIG`,
-absent when unset; the target from `GENOA_TARGET`, absent when unset; and the mode from `GENOA_MODE`,
-else `fallbackMode`. An empty variable counts as unset. A relative `GENOA_PROJECT` or `GENOA_CONFIG`
-fails with `genoa/relative-path: <variable> must be absolute`, and a mode other than `development`
-or `production` with `genoa/invalid-mode: GENOA_MODE must be development or production, not
-<mode>`. Vite's own `mode` is never read: the `genoa()` plugin falls back to `development` for `vite
-dev` and `production` for `vite build`, and core's `vite.config.ts` to `development`.
+absent when unset; the target from `GENOA_TARGET`, absent when unset; the mode from `GENOA_MODE`,
+else `fallbackMode`; `forbidInline` from `GENOA_NO_INLINE`, `true` when `'1'` and absent when unset
+or empty; and `silentInline` from `GENOA_SILENT_INLINE`, `true` when `'1'` and absent when unset or
+empty. An empty variable counts as unset. A relative `GENOA_PROJECT` or `GENOA_CONFIG` fails with
+`genoa/relative-path: <variable> must be absolute`, a mode other than `development` or `production`
+with `genoa/invalid-mode: GENOA_MODE must be development or production, not <mode>`, and any
+non-empty `GENOA_NO_INLINE` or `GENOA_SILENT_INLINE` other than `'1'` with
+`genoa/invalid-flag: <variable> must be 1 when set`. Vite's own `mode` is never read: the `genoa()`
+plugin falls back to `development` for `vite dev` and `production` for `vite build`, and core's
+`vite.config.ts` to `development`.
 
 - Test: `packages/config/src/environment.test.ts`, `packages/config/src/vite/plugin.test.ts`
 - Level: unit
 
 #### BLD-2 · The SvelteKit adapter and origin
 
-`resolveKitTarget({ root, file?, mode, target? })` loads the config (LDR-18). When it declares no
-deployment target, it returns neither an adapter nor an origin, or fails with
-`config/no-deployment-target` when a target was requested. Otherwise the target is the requested
-one, else `deployment.default`, else the first key of `deployment.targets`; an undeclared one fails
-as CLI-7 states. It loads the target's descriptor from the project (LDR-16) and returns the
-SvelteKit adapter its `svelteKitAdapter()` loader's factory makes from
+`resolveKitTarget({ root, file?, mode, target?, forbidInline?, silentInline? })` loads the config
+(LDR-18), forwarding `forbidInline` and (when `silentInline` is `true`) `onWarning: () => {}` to
+`loadConfig`. When it declares no deployment target, it returns neither an adapter nor an origin, or
+fails with `config/no-deployment-target` when a target was requested. Otherwise the target is the
+requested one, else `deployment.default`, else the first key of `deployment.targets`; an undeclared
+one fails as CLI-7 states. It loads the target's descriptor from the project (LDR-16) and returns
+the SvelteKit adapter its `svelteKitAdapter()` loader's factory makes from
 `svelteKitOptions(options, { outDir: <root>/.genoacms/build })`, or from `{}` without
 `svelteKitOptions`, and the origin `origin(options)` returns, or none. Both receive the target's
-options unresolved. Core's `vite.config.ts` passes the origin to SvelteKit as `paths.origin`.
+options unresolved. Core's `vite.config.ts` passes `forbidInline` and `silentInline` from
+`readGenoaEnvironment` to `resolveKitTarget`, and passes the origin to SvelteKit as `paths.origin`.
 
-- Test: `packages/config/src/load/kit.test.ts`
+- Test: `packages/config/src/load/kit.test.ts`, `packages/core/src/vite.config.test.ts`
 - Level: unit
 
 #### BLD-3 · No provider while SvelteKit analyses the build

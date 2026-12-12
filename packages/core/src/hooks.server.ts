@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { building } from '$app/env'
+import { isStorageAccessDenied } from '@genoacms/contracts/storage'
 import { authenticateRequest } from '#lib/script/auth/auth.server.js'
 import { ensureInstanceInitialized } from '#lib/script/bootstrap.server.js'
 import { getAuthContext } from '#lib/script/authorization/grants.server.js'
@@ -26,6 +28,10 @@ if (!building) await ensureInstanceInitialized()
  * elsewhere stops being honored within the cache window rather than at token expiry.
  */
 const AGENT_ENDPOINT = '/mcp'
+const STORAGE_REFUSED = 'The storage service refused access. Ask an administrator to check the storage permissions.'
+const UNEXPECTED = 'An unexpected error occurred.'
+
+type Fault = Extract<CaughtError, { kind: 'unknown' | 'validation' }>
 
 const emailOf = (payload: JWTPayload): string | undefined => typeof payload.email === 'string' ? payload.email : undefined
 
@@ -50,9 +56,26 @@ export const handle: Handle = async ({ event, resolve }) => {
 const isDenial = (caught: CaughtError): boolean =>
   caught.kind === 'unknown' && caught.error instanceof PermissionDeniedError
 
-// ACT-4, GRT-5
+const isFault = (caught: CaughtError): caught is Fault =>
+  caught.kind === 'unknown' || caught.kind === 'validation'
+
+// SHL-2, BRW-16
+function faultResponse (caught: Fault, errorId: string): App.Error | { errorId: string } {
+  if (caught.kind === 'validation') return { errorId }
+  if (isStorageAccessDenied(caught.error)) return { status: 403, message: STORAGE_REFUSED, errorId }
+  return { status: 500, message: UNEXPECTED, errorId }
+}
+
+// SHL-2
+function reportFault (caught: Fault): App.Error | { errorId: string } {
+  const errorId = randomUUID()
+  logServerError(caught, errorId)
+  return faultResponse(caught, errorId)
+}
+
+// ACT-4, GRT-5, SHL-2
 export const handleError: HandleServerError = async (caught) => {
   await recordIfDenied(caught.event.locals.auth, caught.error)
   if (isDenial(caught)) return { status: 403, message: 'Forbidden' }
-  logServerError(caught)
+  if (isFault(caught)) return reportFault(caught)
 }

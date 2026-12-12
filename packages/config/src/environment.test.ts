@@ -14,6 +14,19 @@ describe('readGenoaEnvironment', () => {
     expect(readGenoaEnvironment('development', {})).toEqual({ root: process.cwd(), mode: 'development' })
   })
 
+  it('BLD-1: GENOA_NO_INLINE and GENOA_SILENT_INLINE set forbidInline and silentInline when 1 and reject other non-empty values', () => {
+    expect(readGenoaEnvironment('development', { GENOA_NO_INLINE: '1' }).forbidInline).toBe(true)
+    expect(readGenoaEnvironment('development', {})).not.toHaveProperty('forbidInline')
+    expect(readGenoaEnvironment('development', { GENOA_NO_INLINE: '' })).not.toHaveProperty('forbidInline')
+    expect(readGenoaEnvironment('development', { GENOA_SILENT_INLINE: '1' }).silentInline).toBe(true)
+    expect(readGenoaEnvironment('development', {})).not.toHaveProperty('silentInline')
+    expect(readGenoaEnvironment('development', { GENOA_SILENT_INLINE: '' })).not.toHaveProperty('silentInline')
+    for (const value of ['0', 'true', ' 1']) {
+      expect(() => readGenoaEnvironment('development', { GENOA_NO_INLINE: value })).toThrow(/^genoa\/invalid-flag: GENOA_NO_INLINE must be 1 when set$/)
+      expect(() => readGenoaEnvironment('development', { GENOA_SILENT_INLINE: value })).toThrow(/^genoa\/invalid-flag: GENOA_SILENT_INLINE must be 1 when set$/)
+    }
+  })
+
   it('BLD-1: refuses relative paths and unknown modes', () => {
     expect(() => readGenoaEnvironment('development', { GENOA_PROJECT: 'relative' })).toThrow(/^genoa\/relative-path: GENOA_PROJECT/)
     expect(() => readGenoaEnvironment('development', { GENOA_CONFIG: './genoa.config.ts' })).toThrow(/^genoa\/relative-path: GENOA_CONFIG/)

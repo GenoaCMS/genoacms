@@ -54,7 +54,14 @@ function genoa (options: GenoaPluginOptions = {}): Plugin {
     },
 
     async configResolved () {
-      manifest = await loadConfig({ root: environment.root, file: environment.file, mode: environment.mode })
+      const { root, file, mode, forbidInline, silentInline } = environment
+      manifest = await loadConfig({
+        root,
+        file,
+        mode,
+        forbidInline,
+        ...(silentInline === true ? { onWarning: () => {} } : {})
+      })
     },
 
     resolveId (id) {

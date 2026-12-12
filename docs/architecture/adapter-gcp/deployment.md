@@ -70,13 +70,14 @@ sequenceDiagram
   A->>A: write <out>/index.js exporting handler (ADP-4)
 ```
 
-**GJ2a. An operator deploys the function.** DEP-6, DEP-7, DEP-8, DEP-9, DEP-10, DEP-11, DEP-12.
+**GJ2a. An operator deploys the function.** DEP-6, DEP-7, DEP-8, DEP-9, DEP-10, DEP-11, DEP-12, DEP-15.
 
 ```mermaid
 sequenceDiagram
   actor O as Operator
   participant P as Deploy procedure
   participant F as Cloud Functions API
+  participant R as Cloud Run IAM API
   O->>P: genoa deploy gcp
   P->>P: stage the build in <workDir>/app, with function.js (DEP-6)
   P->>P: zip exactly the staged directory (DEP-7)
@@ -88,6 +89,9 @@ sequenceDiagram
     P->>F: create, the same settings (DEP-10)
   end
   F-->>P: the operation, awaited (DEP-11)
+  opt allowUnauthenticated is not false (default true)
+    P->>R: getIamPolicy, add roles/run.invoker for allUsers if absent (DEP-15)
+  end
   P-->>O: Function URL: <url> (DEP-12)
 ```
 
@@ -126,16 +130,17 @@ An interrupted CLI leaves the operation running on Google's side, and a deploy s
 fail with a conflict until it ends. The client library's polling timeout bounds how long a build may
 take before the CLI reports a failure, while the deploy may still succeed on Google's side.
 
-**GD3. Function settings are target options (GF3, GQ1).** DEP-2 to DEP-4. The runtime default is
-`nodejs22`, the oldest Node runtime still in support at the time of writing. Every other default
-keeps the adapter's earlier behavior.
+**GD3. Function settings are target options (GF3, GQ1, GU14).** DEP-2 to DEP-4. The runtime default
+is `nodejs24` (GU14; originally `nodejs22`, GF40), matching CI's Node 24. Every other default keeps
+the adapter's earlier behavior.
 *Why:* instance limits, memory and the runtime identity are per-instance operational decisions, not
 the adapter's. The service account is the practical fix for GF4, because it lets an operator run the
 function as a dedicated, narrowly-granted account (README, IAM).
 *Cost:* seven more options to validate and document. A well-formed but unsupported `memory` or
 `runtime` value is refused by the platform during the operation, which GD1 reports, not by the
-descriptor at build time. The `nodejs22` default changes the next deploy of every existing instance,
-and goes stale in turn: the platform refuses a decommissioned runtime at deploy time, loudly but late.
+descriptor at build time. Raising the default runtime changes the next deploy of every existing
+instance that omits `runtime`, and goes stale in turn: the platform refuses a decommissioned runtime
+at deploy time, loudly but late.
 Changing `serviceAccount` moves every runtime grant to the new account; the deploy succeeds and the
 instance fails at runtime until the grants follow (GQ2). `minInstances > 0` bills idle instances, and
 ingress `internal` makes the CMS unreachable from a browser without a load balancer or VPC path; the
@@ -162,6 +167,10 @@ the framework's documented way to filter no route.
 path does. The framework a deployed function runs is the one the buildpack installs, not the one the
 end-to-end tests run, since the artifact does not depend on it (GS7).
 
+**GD15. Public unauthenticated access is enabled by default on deploy (GU15; DEP-2, DEP-3, DEP-4, DEP-13, DEP-15).** After `createFunction` / `updateFunction` completes, unless `allowUnauthenticated` is explicitly `false`, the procedure reads the backing Cloud Run service's IAM policy (`run.googleapis.com/v2/<service>:getIamPolicy`) using the operator's credentials (`DEP-13`), preserves all existing bindings and `etag`, and adds `allUsers` to an unconditional `roles/run.invoker` binding via `:setIamPolicy` when not already present. The policy is read at version 3: at a lower version IAM returns conditional bindings without their conditions, and writing such a policy back would lose them (IAM's documentation; not verified against the real service).
+*Why:* GenoaCMS is a web application with its own authentication layer. Cloud Run functions (2nd gen) default to requiring a Google Cloud IAM token, returning 403/400 errors to every browser visitor after a fresh deploy unless `roles/run.invoker` is granted to `allUsers` on the backing Cloud Run service (not `roles/cloudfunctions.invoker`, which is 1st gen only). Most operators expect a freshly deployed CMS URL to be reachable from a browser right away, matching AWS Lambda's public function URL (`adapter-aws/deployment.md` LMB-9).
+*Cost:* the operator identity needs `run.services.getIamPolicy` and `run.services.setIamPolicy` on the Cloud Run service (README, IAM), and GCP projects with an Organization Policy restricting `allUsers` (`constraints/iam.allowedPolicyMemberDomains`) must set `allowUnauthenticated: false` (which skips the Cloud Run IAM step; revoking an existing `allUsers` binding is done in Cloud Run IAM).
+
 **The whole configuration is written on every deploy (DEP-10).** No field mask. The config is
 therefore the source of truth, and a setting changed in the console is reverted by the next deploy.
 
@@ -186,7 +195,7 @@ leave the machine (`configuration.md` KF9, KF15).
 | GF26 | **The deploy and SvelteKit adapter tests miss parts of their statements** (GS6). Tests pass when: the upload uses a wrong parent or content type, or a missing `storageSource` does not throw (DEP-8); an update sends an `updateMask`, or unset settings are sent (DEP-10); the original error is dropped as `cause` (DEP-11); the URL fallback or its priority changes (DEP-12); the defaults of `out`, `precompress` and `envPrefix` change (ADP-1); `out` is not emptied, or `base` is dropped (ADP-2); deep imports are bundled, sourcemaps or `chunks/` are dropped (ADP-3); the shims or `env: process.env` are dropped (ADP-4); a 308 loses the query string, `cache-control: immutable` is set on every client file, array headers are joined differently, or an unparsable URL answers 500 (ADP-5); `platform` is empty, or empty `X-Forwarded-For` entries are kept (ADP-6); `<envPrefix>XFF_DEPTH` is not read (ADP-7). | fixed, RFC-0027 |
 | GF35 | *History.* **A request path starting with `//` replaces the request URL's host** (ADP-5, GS14). The URL is resolved with `new URL(path, origin)`, so `//evil.example/x` with `ORIGIN=https://cms.example.com` becomes `https://evil.example/x`, and `http://evil.example/x` without `ORIGIN`. The Functions Framework passes such a path through unchanged (local run, 5.0.5). SvelteKit's CSRF check compares the `Origin` header with the URL's origin, so a form on `evil.example` posted to `https://cms.example.com//evil.example/<action>` would pass it. Inferred, not run end to end; whether Google's front end normalizes `//` is unknown. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
 | GF36 | *History.* **An empty `X-Forwarded-For` returns the socket address** (ADP-6, GS14). A header that is present but empty falls back to the socket's address as if it were absent, while one holding only `,` throws. Both have 0 entries, and ADP-6 lets only a missing header fall back. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
-| GF40 | **The runtime default `nodejs22` is one the project no longer tests on (GD3, DEP-2).** CI runs Node 24 (raised to 26, the Active LTS, on 2026-11-01, and back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`); Node 22 is in maintenance and reaches its end of life on 2027-04-30, after which a deploy with the default fails late, as GD3's cost says. Which runtimes Cloud Run functions offers now was not checked. Found 2026-11-01 while raising CI's Node. | open; decided to raise, RFC to come |
+| GF40 | *History.* **The runtime default `nodejs22` is one the project no longer tests on (GD3, DEP-2).** CI runs Node 24 (raised to 26, the Active LTS, on 2026-11-01, and back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`); Node 22 is in maintenance and reaches its end of life on 2027-04-30, after which a deploy with the default fails late, as GD3's cost says. Verified 2026-12-12 that Cloud Run functions supports `nodejs24` (deprecation 2028-04-30, decommission 2028-10-31). Found 2026-11-01 while raising CI's Node. | fixed, RFC-0063 (`9882f21d`) |
 
 ### History
 
@@ -195,6 +204,7 @@ leave the machine (`configuration.md` KF9, KF15).
 - **RFC-0007** replaced that with the artifact upload, and kept the function settings unchanged (its non-goal). That is why GF3 existed.
 - **RFC-0021 (2026-09-28)** added GD1 and GD3.
 - **RFC-0027 (2026-10-01)** added GD8, so the app serves `/favicon.ico` and `/robots.txt`, and dropped the unused `static/` middleware.
+- **RFC-0063 (2026-12-12)** raised the default runtime to `nodejs24` (GF40) and opened the function to the public by default (GD15). Before, a fresh deploy refused every browser until the operator granted access by hand.
 - **The SvelteKit adapter** was written in 2024-11 to adapt SvelteKit to Cloud Run functions instead of using Firebase's adapter.
 
 ### Open questions
@@ -213,6 +223,7 @@ leave the machine (`configuration.md` KF9, KF15).
 - **Established by experiment (RFC-0025, 2026-09-30):** Cloud Run functions adds `LOG_EXECUTION_ID` to every function's environment variables on its own, beside those DEP-10 sends.
 - **GS2, for GD1: automated by RFC-0025.** The contract test carrying DEP-11 deploys an artifact that cannot build, on every push to `main`, and checks `deploy/function-failed` and the previous revision; it first passed on 2026-09-30. The manual procedure it replaces: Deploy an artifact whose `package.json` names a dependency that does not exist. Expected: `genoa deploy` exits non-zero with `deploy/function-failed` and the build error, and the previous revision still serves. Then deploy the real artifact. Expected: it exits zero and prints the URL.
 - The first live deploy of core (2026-09-28, author) exercised DEP-5 to DEP-10 and ADP-1 to ADP-5 together, before GD1.
+- **GS16, falsification audit of DEP-2 to DEP-4, DEP-13, DEP-15, and `adapter-aws/deployment.md` LMB-2, LMB-3, LMB-9, LMB-11 as RFC-0063 changed them (`9882f21d`), 2026-12-12.** Run by a fresh agent on another model (Opus) that wrote none of the code, with 52 targeted mutations (44 killed including all 12 AWS mutations, 2 equivalent, 6 test gaps, 0 code defects). Closed all 6 surviving gaps in `a3d92c4f`: strict GCP runtime regex boundaries (`adapter-gcp/src/deployment/descriptor.test.ts`), multi-binding `roles/run.invoker` idempotency and no `Function URL:` printed when `setIamPolicy` fails (`adapter-gcp/src/deployment/procedure.test.ts`).
 
 ## Specification
 
@@ -227,7 +238,7 @@ Kind `deployment`. It imports no SDK. `svelteKitAdapter()` loads `@genoacms/svel
 
 #### DEP-2 · Options
 
-Options: `projectId: string` and `region: string`, both required non-empty (COM-3); `functionName?: string`, default `genoacms`; `credentials?: Secret<ServiceAccount>`, the operator identity, resolved on the operator's machine and never embedded in the build; and the seven settings of DEP-3. Any other key is refused (COM-2).
+Options: `projectId: string` and `region: string`, both required non-empty (COM-3); `functionName?: string`, default `genoacms`; `credentials?: Secret<ServiceAccount>`, the operator identity, resolved on the operator's machine and never embedded in the build; the settings of DEP-3 (including `allowUnauthenticated?: boolean`, default `true`) and DEP-14 (`origin`, `xffDepth`). Any other key is refused (COM-2).
 
 - Test: `packages/adapter-gcp/src/deployment/descriptor.test.ts`
 - Level: unit
@@ -235,22 +246,23 @@ Options: `projectId: string` and `region: string`, both required non-empty (COM-
 #### DEP-3 · Function settings
 
 Settings, all optional, with defaults and API mapping:
-- `runtime`: `/^nodejs\d+$/`, default `nodejs22` → `buildConfig.runtime`
+- `runtime`: `/^nodejs\d+$/`, default `nodejs24` → `buildConfig.runtime`
 - `memory`: `/^\d+(M|Mi|G|Gi)$/`, platform default → `serviceConfig.availableMemory`
 - `timeoutSeconds`: integer 1–3600, platform default → `serviceConfig.timeoutSeconds`
 - `minInstances`: integer ≥ 0, default 0 → `serviceConfig.minInstanceCount`
 - `maxInstances`: integer ≥ 1, default 1 → `serviceConfig.maxInstanceCount`
 - `ingress`: `all` | `internal` | `internal-and-gclb`, default `all` → `serviceConfig.ingressSettings` 1 | 2 | 3
 - `serviceAccount`: `/^[^@\s]+@[^@\s]+$/`, default the project's compute account → `serviceConfig.serviceAccountEmail`
+- `allowUnauthenticated`: boolean, default `true` → Cloud Run service IAM `roles/run.invoker` for `allUsers` (DEP-15)
 
 - Test: `packages/adapter-gcp/src/deployment/settings.test.ts`
 - Level: unit
 
 #### DEP-4 · Setting validation
 
-An invalid present setting yields exactly one reason, in DEP-3's key order: `runtime must be a Node.js runtime such as 'nodejs22'`, `memory must be a size such as '512Mi' or '1Gi'`, `timeoutSeconds must be an integer from 1 to 3600`, `minInstances must be an integer of at least 0`, `maxInstances must be an integer of at least 1`, `ingress must be 'all', 'internal' or 'internal-and-gclb'`, `serviceAccount must be a service account email`. After those, when both instance counts are valid and `minInstances > maxInstances`: `minInstances must not exceed maxInstances`.
+An invalid present setting yields exactly one reason, in DEP-3's key order: `runtime must be a Node.js runtime such as 'nodejs24'`, `memory must be a size such as '512Mi' or '1Gi'`, `timeoutSeconds must be an integer from 1 to 3600`, `minInstances must be an integer of at least 0`, `maxInstances must be an integer of at least 1`, `ingress must be 'all', 'internal' or 'internal-and-gclb'`, `serviceAccount must be a service account email`, `allowUnauthenticated must be a boolean`, followed by DEP-14's `origin` and `xffDepth` reasons. After those, when both instance counts are valid and `minInstances > maxInstances`: `minInstances must not exceed maxInstances`.
 
-- Test: `packages/adapter-gcp/src/deployment/settings.test.ts`
+- Test: `packages/adapter-gcp/src/deployment/settings.test.ts`, `packages/adapter-gcp/src/deployment/descriptor.test.ts`
 - Level: unit
 
 ### Deploy procedure
@@ -313,7 +325,7 @@ On success it prints `Function URL: <url>`, taking the function's `url`, else `s
 
 #### DEP-13 · Operator credentials
 
-The Functions client uses `credentials` when given, else the operator's ADC.
+The Functions client and the Cloud Run IAM calls of DEP-15 use `credentials` when given, else the operator's ADC.
 
 - Test: `packages/adapter-gcp/src/deployment/procedure.test.ts`, `packages/adapter-gcp/test/contract/deployment.test.ts`
 - Level: unit, contract
@@ -335,6 +347,24 @@ export function genoacms (req, res) {
   handler(req, res, undefined)
 }
 ```
+
+#### DEP-15 · Public access by default
+
+Unless `allowUnauthenticated` is `false`, after `createFunction` or `updateFunction` completes
+(DEP-11), the deploy procedure reads the backing Cloud Run service's IAM policy via
+`GET https://run.googleapis.com/v2/<service>:getIamPolicy?options.requestedPolicyVersion=3` (using
+`result.serviceConfig.service`, falling back to `projects/<projectId>/locations/<region>/services/<functionName>`), authenticated
+with the operator credentials of DEP-13 (`https://www.googleapis.com/auth/cloud-platform` scope).
+If an unconditional binding for `roles/run.invoker` already includes `allUsers`, it sends nothing
+further. Otherwise it adds `allUsers` to that binding (or appends
+`{ role: 'roles/run.invoker', members: ['allUsers'] }`), preserving every other binding and `etag`,
+and sends `POST https://run.googleapis.com/v2/<service>:setIamPolicy` with `{ policy }`. A non-ok
+response from either call throws `deploy/iam-failed: <getIamPolicy|setIamPolicy> failed (<status>
+<statusText>)` (including any error body). When `allowUnauthenticated` is `false`, neither IAM call
+is made.
+
+- Test: `packages/adapter-gcp/src/deployment/procedure.test.ts`, `packages/adapter-gcp/test/contract/deployment.test.ts`
+- Level: unit, contract
 
 ### SvelteKit adapter (`@genoacms/sveltekit-adapter-cloud-run-functions`)
 

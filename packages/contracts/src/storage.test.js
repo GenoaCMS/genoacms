@@ -55,3 +55,28 @@ describe('NotADirectoryError and isDirectoryName', () => {
     for (const name of ['a', '/a', 'a/b']) expect(storage.isDirectoryName(name)).toBe(false)
   })
 })
+
+describe('StorageAccessDeniedError', () => {
+  it('STOR-17: StorageAccessDeniedError carries reference, message, and cause, and isStorageAccessDenied matches by name and cause chain', () => {
+    const cause = new Error('403')
+    const denied = new storage.StorageAccessDeniedError({ bucket: 'b', name: 'n' }, { cause })
+    expect(denied).toBeInstanceOf(Error)
+    expect(denied.name).toBe('StorageAccessDeniedError')
+    expect(denied.message).toBe('storage/access-denied: b/n')
+    expect(denied.reference).toEqual({ bucket: 'b', name: 'n' })
+    expect(denied.cause).toBe(cause)
+
+    expect(storage.isStorageAccessDenied(denied)).toBe(true)
+    expect(storage.isStorageAccessDenied({ name: 'StorageAccessDeniedError' })).toBe(true)
+    expect(storage.isStorageAccessDenied(new Error('outer', { cause: new Error('inner', { cause: denied }) }))).toBe(true)
+
+    const first = new Error('first')
+    const second = new Error('second', { cause: first })
+    first.cause = second
+    expect(storage.isStorageAccessDenied(first)).toBe(false)
+
+    for (const other of [null, undefined, 'StorageAccessDeniedError', 403, new Error('x'), new storage.ObjectNotFoundError({ bucket: 'b', name: 'n' })]) {
+      expect(storage.isStorageAccessDenied(other)).toBe(false)
+    }
+  })
+})

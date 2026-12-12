@@ -6,8 +6,8 @@ import { genoa } from '@genoacms/config/vite'
 import { readGenoaEnvironment, resolveKitTarget } from '@genoacms/config/load'
 import { defineConfig } from 'vite'
 
-const { root, file, target, mode: genoaMode } = readGenoaEnvironment('development')
-const kit = await resolveKitTarget({ root, file, target, mode: genoaMode })
+const { root, file, target, mode: genoaMode, forbidInline, silentInline } = readGenoaEnvironment('development')
+const kit = await resolveKitTarget({ root, file, target, mode: genoaMode, forbidInline, silentInline })
 
 const kitPlugins = await sveltekit({
   preprocess: vitePreprocess(),

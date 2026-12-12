@@ -83,6 +83,31 @@ server writes holds the email or the password.
 **CJ1c. A provider fails.** AUTHN-5. When no provider admits the user and one of them failed, the
 sign-in is unavailable, not invalid.
 
+**CJ1d. Too many failed sign-ins.** AUTHN-5, AUTHN-8, AUTHN-9. Failures of one email from one address
+up to the limit refuse the next attempt, the right password included, without calling a provider. A
+sign-in that succeeds before the limit is reached clears them.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant C as Core
+  participant P as Authentication providers
+  U->>C: email and password on /login
+  C->>C: read the failures of the pair and of the address (AUTHN-8)
+  alt a limit is reached
+    C-->>U: too-many-attempts, no provider asked (AUTHN-8)
+  else below both limits
+    C->>P: authenticate (AUTHN-5)
+    alt invalid credentials
+      C->>C: record the failure for the pair and the address (AUTHN-9)
+      C-->>U: invalid-credentials
+    else signed in
+      C->>C: clear the pair's failures (AUTHN-9)
+      C-->>U: signed in
+    end
+  end
+```
+
 **CJ2a. A refresh revalidates with the provider that signed the user in.** AUTHN-6, AUTHN-7.
 
 ```mermaid
@@ -118,6 +143,7 @@ area answers 303 to `/` and renders nothing; `/` and `/login` answer 200.
 | CU2 | Credentials are **user** credentials, not administrator credentials: any user of an instance may have them. The array adapter's conventional secret is `GENOACMS_CREDENTIALS`, and the provider key in the templates is `users`. Moved from the 2026-09 redesign's U14 (`configuration.md` History). | the CLI templates, the config README, core's configs |
 | CU3 | 2026-10-02: every adapter implements `getIdentity`, and a rejected sign-in carries its reason. Both are within CU1: every adapter can implement them. | CD2, CD3 |
 | CU4 | 2026-10-02: core tries providers one at a time and tells an outage from a wrong password (CF3, CF4). It limits failed sign-ins itself (CQ1): counters in the default bucket, keyed on the pair of email and client address and on the address alone, 5 failures per pair and 50 per address within 15 minutes, as security-policy defaults. | AUTHN-5, CD7 |
+| CU22 | 2026-12-12: close remaining contracts, conformance and authentication hygiene findings (`CF67`, `CF34`, `CF27`, `CF28`, `CF35`, `CF36`, `CF38`, `CF39`, `CF41`, `CF43`, `GF34`): move adapter-model type tests into Vitest `.test-d.ts`, specify and tighten `isRejection` to the three valid reasons, validate array-adapter entries strictly (string subject/email, no duplicate emails/subjects), strengthen the authentication conformance suite (deterministic email/newline variants, optional `secondFactor` fixture, non-constant throttling requirement, allow alternating `disabled`/`credentials`, rename mutant test to `CONF-6`, update README), and close the remaining core and GCP auth test gaps (RFC-0062). | AUTHN-2, AUTHN-3, AUTHN-4, AUTHN-5, AUTHN-7, CONF-1, CONF-4, CONF-6, MOD-1 to MOD-4, MOD-6, AUTH-8 |
 
 **CD2. Core revalidates a session with `getIdentity` at each refresh (CF5).** AUTHN-4, AUTHN-6,
 AUTHN-7.
@@ -164,7 +190,7 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| CF1 | **Nothing limits failed sign-ins.** Core calls every authentication provider for every attempt, with no count per email or per client. Behind a managed provider, the provider's own abuse protection sees one client, the server, so it either throttles everyone together or nobody (`adapter-gcp/authentication-identity-platform.md` GS1c). Moved from the 2026-09 redesign's F20 (`configuration.md` History). | open, fixed by CD7 |
+| CF1 | *History.* **Nothing limited failed sign-ins.** Core called every authentication provider for every attempt, with no count per email or per client. Behind a managed provider, the provider's own abuse protection sees one client, the server, so it either throttles everyone together or nobody (`adapter-gcp/authentication-identity-platform.md` GS1c). Moved from the 2026-09 redesign's F20 (`configuration.md` History). | fixed, RFC-0031 (`a0d23228`) |
 | CF2 | **The array adapter compares plain-text passwords, not in constant time.** Its credentials are a JSON secret with passwords in clear (`authentication-adapter-array/src/runtime.js`). Recorded as a non-goal of the 2026-09 redesign. | open |
 | CF3 | **Every password is sent to every provider.** Core calls `authenticate` on all providers at once and takes the first `Identity` in key order (`core/src/lib/script/providers.server.ts`, `callProvidersFunction`). A user of one provider therefore sends their password to every other, and each provider's own lockout counts attempts meant for another. Found 2026-10-02. AUTHN-5 tries the providers one at a time and stops at the first that knows the user, so a user of a later provider still reaches every earlier one. | mitigated, RFC-0030 |
 | CF4 | *History.* **A provider failure reads as a wrong password.** Core keeps only the results of providers that did not throw, and `authenticateAndAuthorize` turns any error into no identity (`core/src/lib/script/auth/auth.server.ts`). An outage of the only provider is reported as `invalid-credentials`, which defeats AUTH-7 and IDS-5. Found 2026-10-02. | fixed, RFC-0030 |
@@ -182,14 +208,14 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CF22 | *History.* **Parts of sign-in and revalidation that CS3 found untested.** Each of these passes every test. (1) A message that contains `authentication/throttled` without starting with it read as throttled. (2) The email or password written to `process.stdout` or `process.stderr`, or through `console.dir` or `console.table`, or logged by `login`, which the tests do not watch at all. (3) `login` lowercasing the admitted identity's email before the token, and the renewed token's email trimmed. (4) `refreshSession` handing the revalidation another family, or another subject, than the one it read: core's tests replace either `refreshSession` or `revalidate`, so the whole chain is never run. (5) Revalidation skipped after a few rotations: only the first two are tested. (6) With no provider configured, a family without a provider failing instead of revalidating as `null`. Shown 2026-10-02 by CS3. AUTHN-5, AUTHN-7. | fixed, RFC-0030 |
 | CF24 | *History.* **A refresh that loses its write race carries the old email.** After `revalidate` returned an `Identity`, a conditional write that fails makes `refreshSession` answer `concurrent` with the email of the family it read, not the one `getIdentity` returned; the renewed access token carries that email until the next refresh. AUTHN-7 says the renewed token carries the email `getIdentity` returned. No test makes the write fail after a successful revalidation. Found 2026-10-02 by CS3. | fixed, RFC-0030 |
 | CF26 | *History.* **A malformed rejection stopped the trial.** `{ rejected: 'bogus' }`, or a `rejected` that is not a string, passed as a `Rejection`: the trial stopped and the sign-in failed as `invalid-credentials`, where AUTHN-5 makes it a failure that moves on. The provider's value was also logged. Found 2026-10-02 by CS4. | fixed, RFC-0030 |
-| CF27 | **Parts of the third amendment that CS4 found untested.** Each passes every test: `isIdentity` loosened (an empty or non-string subject, a non-string email); an invalid `getIdentity` answer in the lookup in order skipped or ending the lookup; the email logged on other branches than the tested ones; the identity or the renewed email normalized (NFKC, whitespace collapsed, trimmed, lowercased) on paths whose test emails have nothing to normalize; revalidation skipped after the sixth rotation, or on every seventh; the family's subject trimmed before revalidation. Shown 2026-10-02 by CS4. AUTHN-5, AUTHN-7. | open |
+| CF27 | *History.* **Parts of the third amendment that CS4 found untested.** Each passes every test: `isIdentity` loosened (an empty or non-string subject, a non-string email); an invalid `getIdentity` answer in the lookup in order skipped or ending the lookup; the email logged on other branches than the tested ones; the identity or the renewed email normalized (NFKC, whitespace collapsed, trimmed, lowercased) on paths whose test emails have nothing to normalize; revalidation skipped after the sixth rotation, or on every seventh; the family's subject trimmed before revalidation. Shown 2026-10-02 by CS4. AUTHN-5, AUTHN-7. | fixed, RFC-0062 (`4dcc3bbc`) |
 | CF30 | **A user with a second factor enrolled cannot sign in.** The contract has one step: `authenticate` answers an identity or a rejection, and core has no screen for a code. An adapter whose provider asks for a second factor can only reject with `second-factor-required` (CD3), which the user sees as wrong credentials. With Identity Platform, a user who enrols a factor in another client of the project is locked out of the CMS (`adapter-gcp/authentication-identity-platform.md` AUTH-4, GD2). Signing such users in needs a second step in the contract, a code prompt in core, and Identity Platform's `mfaSignIn:finalize` in the adapter, which needs the Identity Platform upgrade (GU10). | open |
 | CF31 | *History.* **The array adapter's construction errors carry no `authentication/` prefix, and one names emails from its credentials.** `create` throws `missing-credentials` for a value that is not a list, and `missing-subject: <emails>` naming every entry without a subject. The host rethrows the error unchanged and tries the construction again at each sign-in, and core logs it with the provider's key, so a user who types the email of such an entry has that email written at every attempt. AUTHN-3 does not say whether construction is covered; AUTHN-5 forbids the email in a line core writes. Found by reading, not run. Found 2026-10-08 by CS5. AUTHN-3, AUTHN-5. || fixed, RFC-0033 |
 | CF32 | *History.* **The array adapter's `getIdentity` finds an entry that cannot sign in.** `create` checks only that each entry has a subject, so an entry without a string password is accepted: `authenticate` never admits it, but `getIdentity` returns its `Identity`. Removing a user's password does not end their sessions at the next refresh; removing the entry does. AUTHN-4 answers with an `Identity` only for a subject that could sign in now. Found 2026-10-08 by CS5. AUTHN-4. || fixed, RFC-0033 |
 | CF33 | *History.* **`@genoacms/contracts`' tests and type checks do not run in CI.** The `unit` level excludes `test/**`, where all of the package's tests are, no other level lists the package, and CI runs no `check` script. AUTHN-2 names `packages/contracts/test/authentication.test.js` at `unit`, and `adapter-model.md` says the types are checked with `tsc --strict`. AUTHN-2 passes the results check through the array adapter's test alone. Found 2026-10-08 by CS5. AUTHN-2. || fixed, RFC-0033 |
-| CF34 | **`isRejection` is exported, unspecified, and accepts any `rejected` value.** `isRejection({ rejected: 'bogus' })` is true. Core adds its own check of the reason (CF26); a consumer that relies on the helper alone does not. The only test in `@genoacms/contracts` carrying AUTHN-2 checks this helper, with one valid rejection and one identity. Found 2026-10-08 by CS5. AUTHN-2. | open |
-| CF35 | **No test checks that `second-factor-required` is reported only for the right password.** None of the files AUTHN-2 names holds an identity that requires a second factor: the suite's fixture has a valid and a disabled identity, and the array adapter cannot produce the reason. An adapter that answers it before checking the password passes every test. Found 2026-10-08 by CS5. AUTHN-2, CD3. | open |
-| CF36 | **The array adapter's behavior that no statement covers.** `create` refuses a value that is not a list and an entry whose subject is falsy, and accepts a subject that is not a string, such as `1`, whose `Identity` core then counts as a thrown failure. Duplicate emails and subjects are accepted and the first entry wins: with two entries sharing a subject, `authenticate` through the second returns its email and `getIdentity` the first's, so the renewed access token's email changes at the first refresh. Emails match exactly, case included. The descriptor's `validate` refuses every option other than `credentials`. The adapter has no document (*Role*). Found 2026-10-08 by CS5. AUTHN-2, AUTHN-4. | open |
+| CF34 | *History.* **`isRejection` is exported, unspecified, and accepts any `rejected` value.** `isRejection({ rejected: 'bogus' })` is true. Core adds its own check of the reason (CF26); a consumer that relies on the helper alone does not. The only test in `@genoacms/contracts` carrying AUTHN-2 checks this helper, with one valid rejection and one identity. Found 2026-10-08 by CS5. AUTHN-2. | fixed, RFC-0062 (`4dcc3bbc`) |
+| CF35 | *History.* **No test checks that `second-factor-required` is reported only for the right password.** None of the files AUTHN-2 names holds an identity that requires a second factor: the suite's fixture has a valid and a disabled identity, and the array adapter cannot produce the reason. An adapter that answers it before checking the password passes every test. Found 2026-10-08 by CS5. AUTHN-2, CD3. | fixed, RFC-0062 (`4dcc3bbc`) |
+| CF36 | *History.* **The array adapter's behavior that no statement covers.** `create` refuses a value that is not a list and an entry whose subject is falsy, and accepts a subject that is not a string, such as `1`, whose `Identity` core then counts as a thrown failure. Duplicate emails and subjects are accepted and the first entry wins: with two entries sharing a subject, `authenticate` through the second returns its email and `getIdentity` the first's, so the renewed access token's email changes at the first refresh. Emails match exactly, case included. The descriptor's `validate` refuses every option other than `credentials`. The adapter has no document (*Role*). Found 2026-10-08 by CS5. AUTHN-2, AUTHN-4. | fixed, RFC-0062 (`4dcc3bbc`) |
 | CF42 | *History.* **Parts of sign-in and revalidation that CS6 found untested.** Each passes every test. (1) A family drops its recorded provider after a few rotations, or at the first rotation that changes the email; CF11's test covers only the first rotation, with an unchanged email (AUTHN-6, AUTHN-7). (2) A failing authorization check admits the identity, because the tests only let `resolvePrincipal` resolve (AUTHN-5). (3) The throttled prefix matched ignoring case (AUTHN-5). (4) The email trimmed on the grace-window path, which CF27 does not name (AUTHN-7). Shown 2026-10-08 by CS6. || fixed, RFC-0033 |
 | CF25 | *History.* **A provider that answers `null` to `authenticate` crashes the sign-in.** `isRejection(null)` is false, so `signIn` reports `signed-in` with no identity, and `login` throws a `TypeError` reading its subject: the user sees `Login failed`, not one of AUTHN-5's three messages. The provider violates AUTHN-2, and a provider written before RFC-0030 does exactly this. Found 2026-10-02 by CS3, by reading. | fixed, RFC-0030 |
 
@@ -212,11 +238,14 @@ cannot inherit its previous holder's permissions. Until 2026-10-02 the contract 
 
 `@genoacms/conformance`'s authentication suite (CONF-4) runs against the in-memory adapter, the
 array adapter and, in contract runs, the Identity Platform adapter, each with a fixture of a valid
-credential and, where the adapter can hold one, a disabled identity. It checks AUTHN-2 and AUTHN-4;
+credential and, where the adapter can hold one, a disabled identity; the in-memory adapter also has one
+that needs a second factor. It checks AUTHN-2 and AUTHN-4;
 AUTHN-3 needs a failing service, so each adapter checks it by fault injection in its own tests, and the
 array adapter has none. Core's part (AUTHN-5 to AUTHN-7) is tested at `unit`, with the host and the
 storage replaced, and at `e2e`, through the login form and the session cookie of core built and
-served with two array providers, the users of each server run given in its environment. AUTHN-12 is tested at `e2e` by requesting the admin area's pages without a cookie (RFC-0045). The `e2e` run
+served with two array providers, the users of each server run given in its environment. The sign-in
+limits (AUTHN-8 to AUTHN-11) are tested at `unit`, the counters against memory storage that honors the
+write preconditions, and AUTHN-8 and AUTHN-9 also at `e2e`. AUTHN-12 is tested at `e2e` by requesting the admin area's pages without a cookie (RFC-0045). The `e2e` run
 cannot make a provider throttle (`too-many-attempts`), and does not remove a provider from the config.
 
 **CS1, falsification audit of RFC-0030's statements (WORKFLOW §6.3), AUTHN-2 to AUTHN-7 and CONF-4,
@@ -286,6 +315,8 @@ package in its diagram (the authentication suite, contracts' dependency on `@gen
 
 **CS7, review and falsification audit of AUTHN-3, AUTHN-4 (the array adapter) and CONF-4 as changed by RFC-0033, by an agent on another model (Sonnet) that wrote neither the code nor the tests, of the uncommitted implementation of RFC-0033, 2026-10-09.** 29 mutations; 9 passed every test. It found one defect: an entry that is not an object made `create` throw a `TypeError`, not an `authentication/` error; the author decided that such an entry counts as one without a subject. The rest were gaps: the order of the subject and password checks, an empty subject, an empty password, and CONF-4 transforms no mutant pinned. RFC-0033 fixed the defect and added the tests before `c357deb`, and a re-check killed each. Removing the cut-at-start or cut-at-end transform still passes, because the near misses remove the same characters.
 
+**CS11, falsification audit of AUTHN-2, AUTHN-5, AUTHN-8 to AUTHN-11, AUTHN-13, `signing.md` POL-1 and POL-3, `authorization.md` TIR-3, `adapter-model.md` MOD-1 to MOD-4 and MOD-6, `conformance.md` CONF-1, CONF-4 and CONF-6, and `adapter-gcp/authentication-identity-platform.md` AUTH-8 as RFC-0031 (`a0d23228`) and RFC-0062 (`4dcc3bbc`) changed them, 2026-12-12.** Run by a fresh agent on another model (Opus) that wrote none of the code, with 128 targeted mutations (61 on RFC-0031: 54 killed, 3 equivalent, 4 gaps; 67 on RFC-0062: 56 killed, 4 equivalent, 7 gaps; 0 normative-breaking code defects). Found two CONF-4 wording mismatches (fixed in `conformance.md`: unknown-subject throttling and excluding `secondFactor`'s subject from unknown-subject checks) and one low-risk logging leak (`limits.server.ts` naming the counter hash path on retry exhaustion, changed to log only `'pair'` or `'address'` in `a3d92c4f`). Closed all 11 test gaps plus `Headers` serialization in `AUTH-8` in `a3d92c4f` (`limits.server.test.ts`, `auth.server.test.ts`, `policy.server.test.ts`, `authentication-adapter-array/src/descriptor.test.js`, `conformance/test/mutants/authentication.js`, `adapter-gcp/src/authentication/identity-platform/runtime.test.ts`).
+
 ## Specification
 
 ### Types
@@ -320,14 +351,19 @@ interface Adapter {
   authenticate (email: string, password: string): Promise<Identity | Rejection>
   getIdentity (subject: string): Promise<Identity | null>
 }
+
+declare function isRejection (result: unknown): result is Rejection
 ```
 
 `authenticate` returns the `Identity` the credentials belong to, or a `Rejection`. `credentials`
 covers an unknown email and a wrong password alike, and is the reason whenever the adapter cannot
 tell. `disabled` and `second-factor-required` are reported only when the password is known to be
-right. Whether two emails that differ only in case belong to one identity is the adapter's to decide.
+right. Whether two emails that differ only in case belong to one identity is the adapter's to
+decide. `@genoacms/contracts/authentication` exports `isRejection(result)`, which returns `true` if
+and only if `result` is a non-null object whose `rejected` property is `'credentials'`, `'disabled'`,
+or `'second-factor-required'`.
 
-- Test: `packages/contracts/src/authentication.test.js`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
+- Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
 
 #### AUTHN-3 · Failures throw
@@ -347,34 +383,39 @@ or a password, from its arguments or from its configuration.
 `getIdentity(subject)` returns the `Identity` of a subject that exists and could sign in now, with its
 current email, and `null` for a subject that is unknown, deleted or disabled.
 
-- Test: `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
+- Test: `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
 
 ### Core
 
 #### AUTHN-5 · Sign-in
 
-Core calls `authenticate` on the providers one at a time, in key
-order. An answer that is neither an `Identity`, an object with a non-empty string `subject` and a
-string `email`, nor a `Rejection`, an object whose `rejected` is one of the three reasons, counts
-as a thrown failure. It stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`;
-a `credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
+Before calling any provider, core checks the sign-in failure limits for the pair of normalized email
+and client address and for the address alone (AUTHN-8). If either limit is reached, sign-in fails
+with `too-many-attempts` without calling any provider or recording a failure; if either counter
+cannot be read from storage, sign-in fails with `sign-in-unavailable`.
+
+Otherwise core calls `authenticate` on the providers one at a time, in key order. An answer that is
+neither an `Identity`, an object with a non-empty string `subject` and a string `email`, nor a
+`Rejection`, an object whose `rejected` is one of the three reasons, counts as a thrown failure. It
+stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`; a
+`credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
 only if the authorization data knows its provider-scoped principal key `<provider>:<subject>`
 (`authorization.md` RES-1). An `Identity` whose subject starts with `agent:` is never admitted
-(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of three
-messages, the only ones the user sees:
+(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of
+three messages, the only ones the user sees:
 
 | Message | When |
 | :-- | :-- |
-| `too-many-attempts` | no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
-| `sign-in-unavailable` | as above, but no provider was throttled, and at least one threw; or no provider is configured |
+| `too-many-attempts` | the limits of AUTHN-8 refused the attempt; or no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
+| `sign-in-unavailable` | the counters of AUTHN-8 could not be read; or as above, no provider was throttled, and at least one threw; or no provider is configured |
 | `invalid-credentials` | every other failure: rejections only, or an `Identity` the authorization data does not know |
 
 A `Rejection` that stops the trial fails as `invalid-credentials`, whatever earlier providers threw.
-Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each failure with the
-provider's key and its message; a provider that cannot be constructed is a failure. With no provider
-configured, it logs an error saying so. No line core writes during a sign-in, to the console or to
-the process's standard output or error, contains the email or the password.
+Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each
+failure with the provider's key and its message; a provider that cannot be constructed is a failure.
+With no provider configured, it logs an error saying so. No line core writes during a sign-in, to the
+console or to the process's standard output or error, contains the email or the password.
 
 Core passes the admitted `Identity` on as the provider returned it: the session family carries its
 raw `subject`, its `email`, and `provider`, and the access token carries `sub` (raw subject),
@@ -417,25 +458,26 @@ it is not revalidated, and its access token carries the provider and email the f
 
 Before it calls any provider, core reads the failures recorded for the **pair**, the email normalized
 as `identities.md` IDS-1 together with the client address, and for the **address** alone. When the
-pair holds at least `signInFailuresPerPair` failures within the last `signInWindowMinutes`, or the
-address at least `signInFailuresPerAddress`, the sign-in fails with `too-many-attempts`: no provider
-is called and nothing is recorded. When the failures cannot be read, the sign-in fails with
-`sign-in-unavailable`.
+pair holds at least `signInFailuresPerPair` failures within the half-open window
+`(now − signInWindowMinutes, now]`, or the address at least `signInFailuresPerAddress`, the sign-in
+fails with `too-many-attempts`: no provider is called and nothing is recorded. When either counter
+cannot be read from storage (any error other than `ObjectNotFoundError`), the sign-in fails with
+`sign-in-unavailable`; a counter object that exists with malformed JSON or shape is treated as empty
+(`{ failures: [] }`) because counter objects are not signed (CD7).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/auth/limits.test.ts`, `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0031)
 
 #### AUTHN-9 · Recording failures
 
 A sign-in that fails with `invalid-credentials` records its time as a failure of the pair and of the
 address. A successful sign-in removes the pair's failures; the address's stay. A sign-in that fails
-with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to record is logged and
-does not change the sign-in's outcome.
+with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to record or to clear
+the pair counter (other than `ObjectNotFoundError` on clear, which is a no-op) is logged without
+naming the email or password and does not change the sign-in's outcome.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0031)
 
 #### AUTHN-10 · The counter objects
 
@@ -447,26 +489,29 @@ Failures are kept in the default bucket, one object per key:
 | address | `.genoacms/security/sign-in/address-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the address's UTF-8 bytes |
 
 The address is what the hosting layer reports as the client address, or `unknown` when it reports
-none. An object holds `{ "failures": [<milliseconds since the epoch>, …] }`, oldest first, keeping only
-failures within the window and at most as many as the key's limit. A write is conditional on the
-object's version as read, or on its absence; on a precondition failure the object is read again and
-the write retried, at most three times in all. The objects are not signed.
+none (`activity.md` ACT-6). An object holds `{ "failures": [<milliseconds since the epoch>, …] }`,
+oldest first, keeping only failures within `(now − signInWindowMinutes, now]` and at most as many as
+the key's limit. A write is conditional on the object's version as read, or on its absence; on a
+precondition failure the object is read again and the write retried, at most three attempts in all.
+The objects are not signed.
 
-- Test: none yet
-- Level: unit, integration
-- State: new (RFC-0031)
+- Test: `packages/core/src/lib/script/auth/limits.test.ts`, `packages/core/src/lib/script/auth/limits.server.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for sign-in counters yet)
 
 #### AUTHN-11 · The limits are security policy
 
 The security policy carries `signInFailuresPerPair` (default 5, an integer from 1 to 100),
 `signInFailuresPerAddress` (default 50, from 1 to 10,000) and `signInWindowMinutes` (default 15, from
-1 to 1,440). The `security` stanza of the config seeds them like the policy's other values. A stored
-policy without them is valid, and takes them from the stanza or the defaults; a value outside its
-range is refused as the policy's other values are.
+1 to 1,440). The `security` stanza of the config seeds them like the policy's other values, and the
+security policy screen (`/configuration/security`) edits them alongside the other numeric fields. A
+stored policy without them is valid, and takes them from the stanza or the defaults; a value outside
+its range is refused as the policy's other values are. While the stored policy is damaged or
+unreachable (`signing.md` POL-3), `accessPolicy()` falls back to the default sign-in limits (5, 50,
+15) so sign-in remains rate-limited without locking an administrator out on a single mistyped
+password during recovery.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`
 - Level: unit
-- State: new (RFC-0031)
 
 #### AUTHN-12 · The admin area needs a session
 
@@ -476,3 +521,23 @@ redirect to `/`, and renders nothing of the page. `/` and `/login` are served wi
 
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
+
+#### AUTHN-13 · The array adapter
+
+`@genoacms/authentication-adapter-array` validates its options and resolved `credentials` list as
+follows:
+
+- Its descriptor refuses any option other than `credentials` (`unknown option '<key>'`) and refuses
+  a missing `credentials` option (`credentials is required`).
+- Its runtime `create` requires `credentials` to be an array (`authentication/missing-credentials`).
+- Each entry must be an object with a non-empty string `subject`
+  (`authentication/missing-subject: at index <indices>`), a non-empty string `email`
+  (`authentication/missing-email: at index <indices>`), and a string `password`
+  (`authentication/missing-password: at index <indices>`).
+- Duplicate `email` values throw `authentication/duplicate-email: at index <indices>`, and duplicate
+  `subject` values throw `authentication/duplicate-subject: at index <indices>`, naming indices only
+  (AUTHN-3).
+- `authenticate(email, password)` matches `email` and `password` strictly (`===`, case-sensitive).
+
+- Test: `packages/authentication-adapter-array/src/runtime.test.js`, `packages/authentication-adapter-array/src/descriptor.test.js`
+- Level: unit

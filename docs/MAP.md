@@ -284,14 +284,15 @@ flowchart LR
 | AUTHN-2 · authenticate | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-7 · A refresh revalidates the session | unit, e2e | CJ2a, CJ2b, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-8 · Limits before any provider (new) | unit, e2e | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-9 · Recording failures (new) | unit, e2e | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-10 · The counter objects (new) | unit, integration | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-11 · The limits are security policy (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-9 · Recording failures | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -417,6 +418,7 @@ flowchart LR
 | DEP-12 · Function URL | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| DEP-15 · Public access by default | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DOC-1 · Permission per operation | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-2 · Reads return only readable fields | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |
@@ -578,6 +580,7 @@ flowchart LR
 | OBJ-9 · Creating a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-10 · Deleting a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| OBJ-12 · Access denied | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | PCK-1 · Opening a picker | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PCK-2 · The picker protocol | e2e | BJ3a, OJ5a, OJ5b, OJ5c | [architecture/collections.md](architecture/collections.md) |
 | PCK-3 · Applying a selection | unit | OJ5a | [architecture/collections.md](architecture/collections.md) |
@@ -649,6 +652,7 @@ flowchart LR
 | SEC-10 · Claims do not clean up | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-11 · Deleting a secret | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SHL-1 · The page marks when it is interactive | e2e | VJ1a | [architecture/shell.md](architecture/shell.md) |
+| SHL-2 · Error page and correlation ID | unit | — | [architecture/shell.md](architecture/shell.md) |
 | SRC-1 · A source definition | unit | — | [architecture/components.md](architecture/components.md) |
 | SRC-2 · Opening a component's source | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
 | SRC-3 · The signature preview | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
@@ -666,6 +670,7 @@ flowchart LR
 | STO-10 · Creating a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| STO-13 · Access denied | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STOR-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
@@ -682,6 +687,7 @@ flowchart LR
 | STOR-14 · Moving a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-15 · Failures propagate | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-16 · A missing object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| STOR-17 · Access denied by the storage service | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STS-1 · The buckets a principal sees | unit | BJ1a | [architecture/storage.md](architecture/storage.md) |
 | STS-2 · A permission per operation | unit, e2e | BJ1a, BJ2a, BJ2e, BJ2g | [architecture/storage.md](architecture/storage.md) |
 | STS-3 · Grants do not carry | unit | — | [architecture/storage.md](architecture/storage.md) |
@@ -739,6 +745,7 @@ flowchart LR
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
@@ -753,11 +760,6 @@ flowchart LR
 | MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MOD-1 · A service adapter | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-2 · A deployment target | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-3 · References and resolved options | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-4 · Registries | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-6 · The bootstrap rule in the types | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | RES-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |

@@ -75,6 +75,7 @@ flowchart LR
 | WU5 | 2026-10-01: a secret **scheduled for deletion is absent**: reading it resolves `undefined` and deleting it again `false`, and a delete does not wait for Secrets Manager to finish (WF24). It replaced the same day's decision to wait in the delete, once the delete was seen to take up to 30 seconds (WS6). | [`secrets.md`](secrets.md) WD6 |
 | WU6 | 2026-10-01: the client address is taken from **`http.sourceIp` of the request context** through a small staged entry, not from `X-Forwarded-For`, which a function URL passes through unchanged (WF25). | [`deployment.md`](deployment.md) WD7 |
 | WU7 | 2026-10-30: on SvelteKit 3, which adapter-node 6 requires, the `origin` option is fixed at build time as SvelteKit's `paths.origin`, as on every target ([`build.md`](../build.md) PU16). | [`deployment.md`](deployment.md) WD8 |
+| WU8 | 2026-12-12: raise the default AWS Lambda runtime from `nodejs22.x` to `nodejs24.x` ahead of Node 22 EOL (2027-04-30), and expose `runtime` as an optional deployment setting matching GCP (`deployment.md` WF29). | [`deployment.md`](deployment.md) WD12, LMB-2, LMB-3, LMB-9, RFC-0063 |
 
 **WD1. The AWS adapter matches the GCP adapter where the contract is silent.** Directory
 placeholders, listing shapes, error propagation and the messages of GenoaCMS's own errors are the
@@ -182,6 +183,7 @@ Every `W` ID, where it lives, and its state.
 | WU5 | A secret scheduled for deletion is absent | decided | [`secrets.md`](secrets.md) |
 | WU6 | The client address from the request context | decided | [`deployment.md`](deployment.md) |
 | WU7 | SvelteKit 3: `origin` at build time | decided | [`deployment.md`](deployment.md) |
+| WU8 | Raise default Lambda runtime to `nodejs24.x` and expose optional `runtime` setting | decided, RFC-0063 | [`deployment.md`](deployment.md) |
 | WD1 | Match the GCP adapter where the contract is silent | current, RFC-0026 | README |
 | WD2 | SDK errors propagate unchanged | current, RFC-0026 | README |
 | WD3 | Only string keys | current, RFC-0026 | [`database.md`](database.md) |
@@ -193,6 +195,7 @@ Every `W` ID, where it lives, and its state.
 | WD9 | One log stream per process | current, RFC-0051 | [`logging.md`](logging.md) |
 | WD10 | `retentionDays` applied only to a log group that has none | current, RFC-0051 | [`logging.md`](logging.md) |
 | WD11 | An event CloudWatch accepts but discards is a failure | current, RFC-0051 | [`logging.md`](logging.md) |
+| WD12 | Lambda runtime defaults to `nodejs24.x` and is configurable via `runtime` | current, RFC-0063 | [`deployment.md`](deployment.md) |
 | WF1 | Three storage methods of the contract are missing | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF2 | `getObject` swallows every error | fixed, RFC-0026 | [`storage.md`](storage.md) |
 | WF3 | SDK errors are replaced by the adapter's own messages | fixed, RFC-0026 | README |
@@ -221,7 +224,7 @@ Every `W` ID, where it lives, and its state.
 | WF26 | The amendment's tests miss parts of LMB-15 and ASM-3 | fixed, RFC-0026 | README |
 | WF27 | Deleting a secret just deleted can resolve `true` | fixed, RFC-0029 | [`secrets.md`](secrets.md) |
 | WF28 | A secret just force-deleted can fail to read | open | [`secrets.md`](secrets.md) |
-| WF29 | Every function is created on `nodejs22.x`, which CI no longer tests on | open | [`deployment.md`](deployment.md) |
+| WF29 | Every function is created on `nodejs22.x`, which CI no longer tests on | fixed, RFC-0063 (`9882f21d`) | [`deployment.md`](deployment.md) |
 | WF30 | Retention set after the stream, or a failed `PutRetentionPolicy` ignored, passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | WF31 | No test signs and verifies the envelope CWL-2 says parses back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | WS1 | The Lambda Web Adapter layer's ARN and version | automated, RFC-0026 | [`deployment.md`](deployment.md) |

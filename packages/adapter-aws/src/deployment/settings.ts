@@ -1,20 +1,24 @@
 export interface FunctionSettings {
   functionName?: string
+  /** The Lambda runtime, default `nodejs24.x` (architecture WD12). */
+  runtime?: string
   memory?: number
   timeoutSeconds?: number
   origin?: string
 }
 
-export const SETTING_KEYS = ['functionName', 'memory', 'timeoutSeconds', 'origin'] as const
+export const SETTING_KEYS = ['functionName', 'runtime', 'memory', 'timeoutSeconds', 'origin'] as const
 
 export const DEFAULT_FUNCTION_NAME = 'genoacms'
 export const CLIENT_ADDRESS_HEADER = 'x-genoacms-client-address'
+export const DEFAULT_RUNTIME = 'nodejs24.x'
 export const DEFAULT_MEMORY = 1024
 export const DEFAULT_TIMEOUT_SECONDS = 30
 
 const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/
 const FUNCTION_NAME = /^[A-Za-z0-9_-]{1,64}$/
 const ORIGIN = /^https?:\/\/[^/\s]+$/
+const RUNTIME = /^nodejs\d+\.x$/
 
 const isIntegerIn = (value: unknown, min: number, max: number): boolean =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max
@@ -31,6 +35,7 @@ const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' 
 const RULES: Rule[] = [
   { key: 'role', applies: isNonEmptyString, valid: value => matches(value, ROLE_ARN), reason: 'role must be an IAM role ARN' },
   { key: 'functionName', applies: isGiven, valid: value => matches(value, FUNCTION_NAME), reason: "functionName must be 1 to 64 letters, digits, '-' or '_'" },
+  { key: 'runtime', applies: isGiven, valid: value => matches(value, RUNTIME), reason: "runtime must be a Node.js Lambda runtime such as 'nodejs24.x'" },
   { key: 'memory', applies: isGiven, valid: value => isIntegerIn(value, 128, 10240), reason: 'memory must be an integer from 128 to 10240' },
   { key: 'timeoutSeconds', applies: isGiven, valid: value => isIntegerIn(value, 1, 900), reason: 'timeoutSeconds must be an integer from 1 to 900' },
   { key: 'origin', applies: isGiven, valid: value => matches(value, ORIGIN), reason: "origin must be an absolute http(s) origin such as 'https://cms.example.com'" }

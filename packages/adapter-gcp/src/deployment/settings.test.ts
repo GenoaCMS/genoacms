@@ -9,7 +9,8 @@ const full = {
   minInstances: 0,
   maxInstances: 3,
   ingress: 'internal-and-gclb' as const,
-  serviceAccount: 'cms@p.iam.gserviceaccount.com'
+  serviceAccount: 'cms@p.iam.gserviceaccount.com',
+  allowUnauthenticated: false
 }
 
 describe('function settings', () => {
@@ -20,24 +21,40 @@ describe('function settings', () => {
 
   it('DEP-4: names each invalid setting with its own reason', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
-      [{ runtime: 'node22' }, "runtime must be a Node.js runtime such as 'nodejs22'"],
+      [{ runtime: 'node22' }, "runtime must be a Node.js runtime such as 'nodejs24'"],
       [{ memory: '512MB' }, "memory must be a size such as '512Mi' or '1Gi'"],
       [{ timeoutSeconds: 0 }, 'timeoutSeconds must be an integer from 1 to 3600'],
       [{ minInstances: -1 }, 'minInstances must be an integer of at least 0'],
       [{ maxInstances: 0 }, 'maxInstances must be an integer of at least 1'],
       [{ ingress: 'public' }, "ingress must be 'all', 'internal' or 'internal-and-gclb'"],
-      [{ serviceAccount: 'cms' }, 'serviceAccount must be a service account email']
+      [{ serviceAccount: 'cms' }, 'serviceAccount must be a service account email'],
+      [{ allowUnauthenticated: 'false' }, 'allowUnauthenticated must be a boolean'],
+      [{ allowUnauthenticated: 0 }, 'allowUnauthenticated must be a boolean'],
+      [{ allowUnauthenticated: null }, 'allowUnauthenticated must be a boolean']
     ]
     for (const [settings, reason] of cases) expect(validateSettings(settings)).toEqual([reason])
+  })
+
+  it('DEP-4: orders allowUnauthenticated after serviceAccount and before origin', () => {
+    expect(validateSettings({ origin: 'x', allowUnauthenticated: 'no', serviceAccount: 'cms' })).toEqual([
+      'serviceAccount must be a service account email',
+      'allowUnauthenticated must be a boolean',
+      "origin must be an absolute http(s) origin such as 'https://cms.example.com'"
+    ])
+  })
+
+  it('DEP-3, DEP-4: accepts allowUnauthenticated true and false', () => {
+    expect(validateSettings({ allowUnauthenticated: true })).toEqual([])
+    expect(validateSettings({ allowUnauthenticated: false })).toEqual([])
   })
 
   it('DEP-4: refuses more minimum than maximum instances', () => {
     expect(validateSettings({ minInstances: 2, maxInstances: 1 })).toEqual(['minInstances must not exceed maxInstances'])
   })
 
-  it('DEP-3: builds on nodejs22 unless a runtime is named', () => {
-    expect(buildConfig({}, source)).toEqual({ entryPoint: 'genoacms', runtime: 'nodejs22', source: { storageSource: source } })
-    expect(buildConfig({ runtime: 'nodejs24' }, source)).toMatchObject({ runtime: 'nodejs24' })
+  it('DEP-3: builds on nodejs24 unless a runtime is named', () => {
+    expect(buildConfig({}, source)).toEqual({ entryPoint: 'genoacms', runtime: 'nodejs24', source: { storageSource: source } })
+    expect(buildConfig({ runtime: 'nodejs22' }, source)).toMatchObject({ runtime: 'nodejs22' })
   })
 
   it('DEP-3, DEP-10: keeps the service settings the adapter always had when none are set', () => {

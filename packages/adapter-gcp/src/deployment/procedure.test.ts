@@ -6,7 +6,9 @@ import procedure from './procedure.js'
 
 const calls: string[] = []
 const functionExists = { value: false }
-const operation = (result: () => Promise<unknown[]> = async () => [{ url: 'https://fn.example' }]) => ({ promise: result })
+const SERVICE = 'projects/p/locations/r/services/genoacms-service'
+const deployedFunction = { url: 'https://fn.example', serviceConfig: { service: SERVICE } }
+const operation = (result: () => Promise<unknown[]> = async () => [deployedFunction]) => ({ promise: result })
 const notFound = Object.assign(new Error('not found'), { code: 5 })
 const client = {
   locationPath: (project: string, region: string) => `projects/${project}/locations/${region}`,
@@ -19,6 +21,26 @@ const client = {
 const clientOptions: unknown[] = []
 vi.mock('@google-cloud/functions', () => ({ v2: { FunctionServiceClient: vi.fn(function (options: unknown) { clientOptions.push(options); return client }) } }))
 
+const CLOUD_RUN = 'https://run.googleapis.com/v2/'
+interface IamRequest { url: string, method: string, headers: Headers, policy?: any }
+const iamRequests: IamRequest[] = []
+const iam: { policy: unknown, failure?: { method: string, response: () => Response } } = { policy: {} }
+const authOptions: unknown[] = []
+vi.mock('google-auth-library', () => ({
+  GoogleAuth: class {
+    constructor (options: unknown) { authOptions.push(options) }
+    async getAccessToken (): Promise<string> { return 'operator-token' }
+  }
+}))
+
+function answerIam (url: string, init: { method?: string, headers?: HeadersInit, body?: string }): Response {
+  const method = url.includes(':setIamPolicy') ? 'setIamPolicy' : 'getIamPolicy'
+  const policy = init.body === undefined ? undefined : JSON.parse(init.body).policy
+  iamRequests.push({ url, method: init.method ?? 'GET', headers: new Headers(init.headers), policy })
+  if (iam.failure?.method === method) return iam.failure.response()
+  return Response.json(method === 'getIamPolicy' ? iam.policy : policy)
+}
+
 async function consumeUploadBody (body: AsyncIterable<unknown>): Promise<void> {
   for await (const _chunk of body) continue
 }
@@ -29,7 +51,12 @@ beforeEach(() => {
   calls.length = 0
   vi.spyOn(console, 'info').mockImplementation(() => {})
   uploads.length = 0
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init: { method: string, body: AsyncIterable<unknown>, headers?: HeadersInit }) => {
+  iamRequests.length = 0
+  authOptions.length = 0
+  iam.policy = { etag: 'ACAB' }
+  iam.failure = undefined
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: { method: string, body: any, headers?: HeadersInit }) => {
+    if (url.startsWith(CLOUD_RUN)) return answerIam(url, init)
     await consumeUploadBody(init.body)
     calls.push(`${init.method} ${url}`)
     uploads.push({ url, method: init.method, headers: new Headers(init.headers) })
@@ -101,12 +128,12 @@ describe('the GCP deploy procedure', () => {
     expect(console.info).toHaveBeenCalledWith('Function URL: https://fn.example')
   })
 
-  it('DEP-10: builds on nodejs22 and runs as the configured service account', async () => {
+  it('DEP-10: builds on nodejs24 and runs as the configured service account', async () => {
     functionExists.value = false
     await procedure({ projectId: 'p', region: 'r', serviceAccount: 'cms@p.iam.gserviceaccount.com' }, context())
     expect(client.createFunction).toHaveBeenLastCalledWith(expect.objectContaining({
       function: expect.objectContaining({
-        buildConfig: expect.objectContaining({ runtime: 'nodejs22' }),
+        buildConfig: expect.objectContaining({ runtime: 'nodejs24' }),
         serviceConfig: expect.objectContaining({ serviceAccountEmail: 'cms@p.iam.gserviceaccount.com' })
       })
     }))
@@ -155,7 +182,7 @@ describe('the GCP deploy procedure', () => {
       parent: 'projects/p/locations/r',
       function: {
         name: 'projects/p/locations/r/functions/genoacms',
-        buildConfig: { entryPoint: 'genoacms', runtime: 'nodejs22', source: { storageSource: { bucket: 'b', object: 'o' } } },
+        buildConfig: { entryPoint: 'genoacms', runtime: 'nodejs24', source: { storageSource: { bucket: 'b', object: 'o' } } },
         serviceConfig: { minInstanceCount: 0, maxInstanceCount: 1, ingressSettings: 1, environmentVariables: expect.objectContaining({ NODE_ENV: 'production' }) }
       }
     })
@@ -195,5 +222,121 @@ describe('the GCP deploy procedure', () => {
     expect(await deployReturning({ serviceConfig: { uri: 'https://uri.example' } })).toEqual(['Function URL: https://uri.example'])
     expect(await deployReturning({ serviceConfig: {} })).toEqual([])
     expect(await deployReturning({})).toEqual([])
+  })
+})
+
+describe('public access to the deployed function', () => {
+  const BASE = { projectId: 'p', region: 'r' }
+  const PUBLIC_BINDING = { role: 'roles/run.invoker', members: ['allUsers'] }
+  const GET_URL = `https://run.googleapis.com/v2/${SERVICE}:getIamPolicy?options.requestedPolicyVersion=3`
+  const SET_URL = `https://run.googleapis.com/v2/${SERVICE}:setIamPolicy`
+  const methods = (): string[] => iamRequests.map(request => new URL(request.url).pathname.split(':')[1])
+  const sentPolicy = (): unknown => iamRequests.find(request => request.method === 'POST')?.policy
+
+  beforeEach(() => { functionExists.value = false })
+
+  it('DEP-15: reads the policy of the backing service and grants allUsers the invoker role', async () => {
+    await procedure(BASE, context())
+    expect(iamRequests.map(({ method, url }) => [method, url])).toEqual([['GET', GET_URL], ['POST', SET_URL]])
+    for (const request of iamRequests) expect(request.headers.get('authorization')).toBe('Bearer operator-token')
+    expect(iamRequests[1].headers.get('content-type')).toBe('application/json')
+    expect(sentPolicy()).toEqual({ etag: 'ACAB', bindings: [PUBLIC_BINDING] })
+  })
+
+  it('DEP-15: grants access after an update too, and when allowUnauthenticated is true', async () => {
+    functionExists.value = true
+    await procedure({ ...BASE, allowUnauthenticated: true }, context())
+    expect(client.updateFunction).toHaveBeenCalled()
+    expect(methods()).toEqual(['getIamPolicy', 'setIamPolicy'])
+  })
+
+  it('DEP-15: preserves every other binding, conditional ones included, the etag and the version', async () => {
+    const other = { role: 'roles/run.admin', members: ['user:op@example.com'] }
+    const conditional = { role: 'roles/run.invoker', members: ['user:temp@example.com'], condition: { title: 't', expression: 'true' } }
+    const invoker = { role: 'roles/run.invoker', members: ['serviceAccount:ci@p.iam.gserviceaccount.com'] }
+    iam.policy = { version: 3, etag: 'BwX', bindings: [other, conditional, invoker] }
+    await procedure(BASE, context())
+    expect(sentPolicy()).toEqual({
+      version: 3,
+      etag: 'BwX',
+      bindings: [other, conditional, { role: 'roles/run.invoker', members: ['serviceAccount:ci@p.iam.gserviceaccount.com', 'allUsers'] }]
+    })
+  })
+
+  it('DEP-15: appends its own binding rather than joining a conditional one or another role', async () => {
+    const conditional = { role: 'roles/run.invoker', members: ['allUsers'], condition: { title: 't', expression: 'false' } }
+    const other = { role: 'roles/run.viewer', members: ['allUsers'] }
+    iam.policy = { etag: 'BwX', bindings: [conditional, other] }
+    await procedure(BASE, context())
+    expect(sentPolicy()).toEqual({ etag: 'BwX', bindings: [conditional, other, PUBLIC_BINDING] })
+  })
+
+  it('DEP-15: sends no policy when allUsers already holds the unconditional invoker role', async () => {
+    iam.policy = {
+      etag: 'BwX',
+      bindings: [
+        { role: 'roles/run.admin', members: ['user:op@example.com'] },
+        { role: 'roles/run.invoker', members: ['user:a@example.com', 'allUsers'] }
+      ]
+    }
+    await procedure(BASE, context())
+    expect(methods()).toEqual(['getIamPolicy'])
+  })
+
+  it('DEP-15: makes no IAM call when allowUnauthenticated is false', async () => {
+    await procedure({ ...BASE, allowUnauthenticated: false }, context())
+    expect(iamRequests).toEqual([])
+    expect(authOptions).toEqual([])
+    expect(console.info).toHaveBeenCalledWith('Function URL: https://fn.example')
+  })
+
+  it('DEP-15: falls back to the service named after the function', async () => {
+    for (const serviceConfig of [undefined, {}, { service: '' }]) {
+      iamRequests.length = 0
+      client.createFunction.mockResolvedValueOnce([operation(async () => [{ serviceConfig }])])
+      await procedure({ ...BASE, functionName: 'cms' }, context())
+      expect(iamRequests[0].url).toBe('https://run.googleapis.com/v2/projects/p/locations/r/services/cms:getIamPolicy?options.requestedPolicyVersion=3')
+    }
+  })
+
+  it('DEP-11, DEP-15: touches no policy until the operation has succeeded', async () => {
+    let requestsBeforeCompletion: number | undefined
+    client.createFunction.mockResolvedValueOnce([operation(async () => {
+      await new Promise(resolve => setImmediate(resolve))
+      requestsBeforeCompletion = iamRequests.length
+      return [deployedFunction]
+    })])
+    await procedure(BASE, context())
+    expect(requestsBeforeCompletion).toBe(0)
+    expect(iamRequests).toHaveLength(2)
+
+    iamRequests.length = 0
+    client.createFunction.mockResolvedValueOnce([operation(async () => { throw new Error('Build failed') })])
+    await expect(procedure(BASE, context())).rejects.toThrow(/^deploy\/function-failed: /)
+    expect(iamRequests).toEqual([])
+  })
+
+  it('DEP-13, DEP-15: authenticates the IAM calls with the credentials of the target, else ADC', async () => {
+    const scopes = ['https://www.googleapis.com/auth/cloud-platform']
+    await procedure({ ...BASE, credentials: { client_email: 'op' } as any }, context())
+    await procedure(BASE, context())
+    expect(authOptions).toStrictEqual([{ scopes, credentials: { client_email: 'op' } }, { scopes }])
+  })
+
+  it('DEP-15: fails with deploy/iam-failed when the policy cannot be read, and writes none', async () => {
+    iam.failure = { method: 'getIamPolicy', response: () => new Response('{"error":"denied"}', { status: 403, statusText: 'Forbidden' }) }
+    await expect(procedure(BASE, context())).rejects.toThrow(new Error('deploy/iam-failed: getIamPolicy failed (403 Forbidden): {"error":"denied"}'))
+    expect(methods()).toEqual(['getIamPolicy'])
+  })
+
+  it('DEP-15, DEP-12: fails with deploy/iam-failed when the policy cannot be written and prints no Function URL', async () => {
+    iam.failure = { method: 'setIamPolicy', response: () => new Response('FAILED_PRECONDITION', { status: 400, statusText: 'Bad Request' }) }
+    await expect(procedure(BASE, context())).rejects.toThrow(new Error('deploy/iam-failed: setIamPolicy failed (400 Bad Request): FAILED_PRECONDITION'))
+    expect(vi.mocked(console.info).mock.calls.map(call => String(call[0]))).not.toContainEqual(expect.stringMatching(/^Function URL:/))
+  })
+
+  it('DEP-15: names only the status when a refused IAM call has no body', async () => {
+    iam.failure = { method: 'setIamPolicy', response: () => new Response(null, { status: 409, statusText: 'Conflict' }) }
+    await expect(procedure(BASE, context())).rejects.toThrow(new Error('deploy/iam-failed: setIamPolicy failed (409 Conflict)'))
   })
 })

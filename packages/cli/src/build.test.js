@@ -16,6 +16,12 @@ const manifestWith = (deployment) => ({ config: { deployment } })
 
 beforeEach(() => { vi.clearAllMocks() })
 
+/** What the load was asked for, apart from how it reports warnings. */
+const loadRequest = (call) => {
+  const { onWarning, ...request } = loadConfig.mock.calls[call][0]
+  return request
+}
+
 describe('chooseTarget', () => {
   test('CLI-7: chooses the given target, else deployment.default, else the first', () => {
     const targets = { aws: { adapter: 'a', options: {} }, gcp: { adapter: 'g', options: {} } }
@@ -55,9 +61,9 @@ describe('build', () => {
     const built = await build({ root, file, coreDir: '/core', target: undefined, mode: 'production', noInline: true })
 
     assert.deepEqual(order, ['load', 'vite', 'package'])
-    assert.deepEqual(loadConfig.mock.calls[0][0], { root, file, mode: 'production', forbidInline: true })
+    assert.deepEqual(loadRequest(0), { root, file, mode: 'production', forbidInline: true })
     assert.deepEqual(spawnVite.mock.calls[0], ['/core', ['build'], {
-      GENOA_PROJECT: root, GENOA_MODE: 'production', GENOA_CONFIG: file, GENOA_TARGET: 'gcp'
+      GENOA_PROJECT: root, GENOA_MODE: 'production', GENOA_CONFIG: file, GENOA_TARGET: 'gcp', GENOA_NO_INLINE: '1', GENOA_SILENT_INLINE: '1'
     }])
     const buildDir = join(root, '.genoacms', 'build')
     assert.deepEqual(createRuntimePackage.mock.calls[0][0], { buildDir, coreDir: '/core', root, manifest })
@@ -66,7 +72,21 @@ describe('build', () => {
     assert.ok(log.info.mock.calls.some(([message]) => message.includes('local-adapter')))
 
     await build({ root, file: undefined, coreDir: '/core', target: 'gcp', mode: 'development', noInline: false })
-    assert.deepEqual(loadConfig.mock.calls[1][0], { root, file: undefined, mode: 'development', forbidInline: false })
-    assert.deepEqual(spawnVite.mock.calls[1][2], { GENOA_PROJECT: root, GENOA_MODE: 'development', GENOA_TARGET: 'gcp' })
+    assert.deepEqual(loadRequest(1), { root, file: undefined, mode: 'development', forbidInline: false })
+    assert.deepEqual(spawnVite.mock.calls[1][2], { GENOA_PROJECT: root, GENOA_MODE: 'development', GENOA_TARGET: 'gcp', GENOA_SILENT_INLINE: '1' })
+  })
+
+  test('CLI-7, LDR-14: build prints inline warnings once on its own load and forwards GENOA_SILENT_INLINE=1 (and GENOA_NO_INLINE=1 with --no-inline)', async () => {
+    loadConfig.mockResolvedValue(manifestWith({ targets: { gcp: { adapter: 'g', options: {} } } }))
+    createRuntimePackage.mockResolvedValue({ blind: [], vendored: [] })
+
+    await build({ root: '/project', file: undefined, coreDir: '/core', target: undefined, mode: 'production', noInline: false })
+    assert.equal(Object.hasOwn(loadConfig.mock.calls[0][0], 'onWarning'), false)
+    assert.equal(spawnVite.mock.calls[0][2].GENOA_SILENT_INLINE, '1')
+    assert.equal(Object.hasOwn(spawnVite.mock.calls[0][2], 'GENOA_NO_INLINE'), false)
+
+    await build({ root: '/project', file: undefined, coreDir: '/core', target: undefined, mode: 'production', noInline: true })
+    assert.equal(spawnVite.mock.calls[1][2].GENOA_SILENT_INLINE, '1')
+    assert.equal(spawnVite.mock.calls[1][2].GENOA_NO_INLINE, '1')
   })
 })

@@ -31,13 +31,26 @@ const testSecurityPolicy = {
   maxFuel: 1_000_000,
   maxDepth: 100,
   maxAllocation: 10_000_000,
+  signInFailuresPerPair: 5,
+  signInFailuresPerAddress: 50,
+  signInWindowMinutes: 15,
   fetchOrigins: []
 }
 
 /** The policy readers of `policy.server`, answering a trusted `testSecurityPolicy`. */
 const testAccessPolicy = async () => {
-  const { accessTokenMinutes, refreshTokenDays, grantCacheSeconds } = testSecurityPolicy
-  return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
+  const {
+    accessTokenMinutes, refreshTokenDays, grantCacheSeconds,
+    signInFailuresPerPair, signInFailuresPerAddress, signInWindowMinutes
+  } = testSecurityPolicy
+  return {
+    accessTokenMinutes,
+    refreshTokenDays,
+    grantCacheSeconds,
+    signInFailuresPerPair,
+    signInFailuresPerAddress,
+    signInWindowMinutes
+  }
 }
 
 const testPolicyReaders = {

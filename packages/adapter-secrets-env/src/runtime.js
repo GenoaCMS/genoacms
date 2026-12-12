@@ -1,4 +1,5 @@
-import { readFile, writeFile, unlink, mkdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { chmod, link, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { resolve, dirname } from 'node:path'
 import { defineRuntime } from '@genoacms/contracts'
 import { assertValidSecretKey } from '@genoacms/contracts/secrets'
@@ -19,6 +20,7 @@ const FILE_MODE = 0o600
 const DIRECTORY_MODE = 0o700
 const LOCK_TIMEOUT_MS = 5_000
 const LOCK_POLL_MS = 20
+const STALE_LOCK_MS = 30_000
 const DELETED = Symbol('deleted')
 
 /**
@@ -30,6 +32,104 @@ function requireProjectRoot (ctx) {
         throw new Error('secrets-env/no-project-root: this adapter is for development only; configure a secret manager for deployment')
     }
     return ctx.projectRoot
+}
+
+/**
+ * @template T
+ * @param {Promise<T>} operation
+ * @returns {Promise<T | undefined>} `undefined` when the file the operation names does not exist
+ */
+async function unlessMissing (operation) {
+    try {
+        return await operation
+    } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw error
+        return undefined
+    }
+}
+
+/** @param {import('node:fs').Stats} lock */
+const isStale = (lock) => Date.now() - lock.mtimeMs >= STALE_LOCK_MS
+
+/**
+ * @param {import('node:fs').Stats} a
+ * @param {import('node:fs').Stats} b
+ */
+const isSameLock = (a, b) => a.ino === b.ino && a.mtimeMs === b.mtimeMs
+
+/**
+ * Puts back a moved lock, unless another claim has created one since.
+ *
+ * @param {string} movedPath
+ * @param {string} lockPath
+ */
+async function restoreLock (movedPath, lockPath) {
+    try {
+        await link(movedPath, lockPath)
+    } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST') throw error
+    }
+}
+
+/**
+ * Removes a lock its holder abandoned. Another waiter may replace it between the check and the
+ * rename, so what was moved aside is compared with what was judged stale.
+ *
+ * @param {string} lockPath
+ */
+async function breakStaleLock (lockPath) {
+    // DST-6
+    const before = await unlessMissing(stat(lockPath))
+    if (before === undefined || !isStale(before)) return
+    const movedPath = `${lockPath}.stale.${process.pid}.${randomUUID()}`
+    await unlessMissing(rename(lockPath, movedPath))
+    const moved = await unlessMissing(stat(movedPath))
+    if (moved === undefined) return
+    if (!isSameLock(before, moved)) await restoreLock(movedPath, lockPath)
+    await unlessMissing(unlink(movedPath))
+}
+
+/**
+ * @param {string} lockPath
+ * @param {string} token
+ * @returns {Promise<boolean>} whether the lock was free and is now held under `token`
+ */
+async function tryCreateLock (lockPath, token) {
+    try {
+        await writeFile(lockPath, token, { flag: 'wx', mode: FILE_MODE })
+        return true
+    } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST') throw error
+        return false
+    }
+}
+
+/**
+ * @param {string} lockPath
+ * @returns {Promise<string>} the token that releases the lock
+ */
+async function claimLock (lockPath) {
+    const token = `${process.pid}:${randomUUID()}`
+    const deadline = Date.now() + LOCK_TIMEOUT_MS
+    while (!await tryCreateLock(lockPath, token)) {
+        await breakStaleLock(lockPath)
+        if (Date.now() > deadline) {
+            throw new Error(`secrets-env/lock-timeout: ${lockPath} is held; remove it if no process owns it`)
+        }
+        await new Promise(resolveDelay => setTimeout(resolveDelay, LOCK_POLL_MS))
+    }
+    return token
+}
+
+/**
+ * Leaves a lock another claim has taken over since.
+ *
+ * @param {string} lockPath
+ * @param {string} token
+ */
+async function releaseLock (lockPath, token) {
+    if (await unlessMissing(readFile(lockPath, 'utf-8')) !== token) return
+    await unlessMissing(unlink(lockPath))
 }
 
 /**
@@ -57,12 +157,7 @@ function createStore (envPath) {
      * @returns {Promise<string>}
      */
     async function readEnvFile () {
-        try {
-            return await readFile(envPath, 'utf-8')
-        } catch (error) {
-            if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return ''
-            throw error
-        }
+        return await unlessMissing(readFile(envPath, 'utf-8')) ?? ''
     }
 
     /** The default path lives in a directory that may not exist yet. */
@@ -75,6 +170,8 @@ function createStore (envPath) {
      */
     async function writeEnvFile (content) {
         await ensureDirectory()
+        // DST-3
+        await unlessMissing(chmod(envPath, FILE_MODE))
         await writeFile(envPath, content, { encoding: 'utf-8', mode: FILE_MODE })
     }
 
@@ -92,27 +189,7 @@ function createStore (envPath) {
 
     async function acquireLock () {
         await ensureDirectory()
-        const deadline = Date.now() + LOCK_TIMEOUT_MS
-        for (;;) {
-            try {
-                await writeFile(lockPath, String(process.pid), { flag: 'wx', mode: FILE_MODE })
-                return
-            } catch (error) {
-                if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST') throw error
-                if (Date.now() > deadline) {
-                    throw new Error(`secrets-env/lock-timeout: ${lockPath} is held; remove it if no process owns it`)
-                }
-                await new Promise(resolveDelay => setTimeout(resolveDelay, LOCK_POLL_MS))
-            }
-        }
-    }
-
-    async function releaseLock () {
-        try {
-            await unlink(lockPath)
-        } catch (error) {
-            if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw error
-        }
+        return await claimLock(lockPath)
     }
 
     /** Whether this instance's own writes hold a live value for `key`. */
@@ -169,7 +246,7 @@ function createStore (envPath) {
         async setSecretIfAbsent (key, value) {
             assertValidSecretKey(key)
             return await enqueue(async () => {
-                await acquireLock()
+                const token = await acquireLock()
                 try {
                     const content = await readEnvFile()
                     if (parseEntries(content).has(key) || overlayHolds(key) || environmentHolds(key)) return false
@@ -177,7 +254,7 @@ function createStore (envPath) {
                     overlay.set(key, value)
                     return true
                 } finally {
-                    await releaseLock()
+                    await releaseLock(lockPath, token)
                 }
             })
         }

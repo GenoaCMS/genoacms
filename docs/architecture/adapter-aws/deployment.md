@@ -68,6 +68,10 @@ context has no client address, and adapter-node's `getClientAddress()` then thro
 function URL every request carries the Web Adapter's context, and a client's own
 `x-amzn-request-context` does not reach the server as sent (LMB-15's contract test).
 
+**WD12. Lambda runtime defaults to `nodejs24.x` and is configurable via `runtime` (WU8; WF29; LMB-2, LMB-3, LMB-9).** `runtime?: string` matches `/^nodejs\d+\.x$/`, defaults to `nodejs24.x` (supported on Amazon Linux 2023 through 2028-04-30, matching CI's Node 24), and is passed to `CreateFunction` and `UpdateFunctionConfiguration`.
+*Why:* WF29. Hardcoding `nodejs22.x` pinned every deployment to a maintenance runtime CI no longer tests on, and prevented operators from moving to a newer Lambda runtime without waiting for an adapter release. Matching GCP's optional `runtime` setting (`adapter-gcp/deployment.md` GD3, DEP-3) keeps both cloud targets consistent.
+*Cost:* a well-formed but retired or not-yet-available runtime string passes descriptor validation and is refused by Lambda at deploy time.
+
 ### Findings
 
 | # | Finding | State |
@@ -78,13 +82,13 @@ function URL every request carries the Web Adapter's context, and a client's own
 | WF18 | **Dependencies are installed for the operator's platform.** `npm install --omit=dev` runs on the operator's machine, so a native binary is the host's, which Lambda (Linux x64) cannot load. | fixed, RFC-0026 |
 | WF20 | **Empty and non-string options passed LMB-3** (WS5). `functionName`, `memory`, `timeoutSeconds` and `origin` set to `""` were accepted: an empty `functionName` named the archive `.genoacms/deployment/.zip`, and an empty `origin` set `ORIGIN=""` without the forwarded headers. A `role` that was not a string got two reasons, where LMB-3 allows one. | fixed, RFC-0026 |
 | WF25 | **The client address can be forged** (LMB-10, WS2). With `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, RFC-0026's contract test sent `X-Forwarded-For: 203.0.113.9` and the server received exactly `203.0.113.9`: the function URL does not append the client's address, so `getClientAddress()` returned the forged one. | fixed, RFC-0026 |
-| WF29 | **Every function is created on `nodejs22.x` (LMB-9).** The runtime is fixed, not an option, and is one the project no longer tests on: CI runs Node 24 (raised to 26 on 2026-11-01, back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`), and Node 22 reaches its end of life on 2027-04-30. Which runtimes Lambda offers now was not checked. Found 2026-11-01 while raising CI's Node. | open |
+| WF29 | *History.* **Every function is created on `nodejs22.x` (LMB-9).** The runtime is fixed, not an option, and is one the project no longer tests on: CI runs Node 24 (raised to 26 on 2026-11-01, back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`), and Node 22 reaches its end of life on 2027-04-30. Verified 2026-12-12 that AWS Lambda supports `nodejs24.x` (Amazon Linux 2023, security/bugfix support through 2028-04-30; callback-based handler removal does not affect GenoaCMS because Lambda Web Adapter runs `run.sh` / `genoacms-lambda.js`). Found 2026-11-01 while raising CI's Node. | fixed, RFC-0063 (`9882f21d`) |
 
 ### History
 
 *History.* The first AWS deploy (2024-05) created a Lambda function behind an API Gateway REST API,
 with `aws-serverless-express` as the entry. RFC-0007 moved it to the artifact deploy and made its
-settings target options, keeping every step (`configuration.md` History). RFC-0026 (2026-10-01) rebuilt the deploy on the Lambda Web Adapter and a function URL, with the client address from the request context (WF15 to WF18, WF20, WF25).
+settings target options, keeping every step (`configuration.md` History). RFC-0026 (2026-10-01) rebuilt the deploy on the Lambda Web Adapter and a function URL, with the client address from the request context (WF15 to WF18, WF20, WF25). RFC-0063 (2026-12-12) raised the default runtime from `nodejs22.x` to `nodejs24.x` and made it the `runtime` option (WF29).
 
 ### Verification
 
@@ -105,14 +109,14 @@ Kind `deployment`. It imports no SDK. `svelteKitAdapter()` loads `@sveltejs/adap
 
 #### LMB-2 · Options
 
-Options: `region: string`, `role: string` (the execution role's ARN) and `artifactBucket: string`, all required non-empty (AWS-3); `functionName?: string`, default `genoacms`; `memory?: number`, megabytes, default 1024; `timeoutSeconds?: number`, default 30; `origin?: string`; `credentials?: Secret<AwsCredentials>`, the operator identity, resolved on the operator's machine and never embedded in the build. Any other key is refused (AWS-2), including the former `accountId`.
+Options: `region: string`, `role: string` (the execution role's ARN) and `artifactBucket: string`, all required non-empty (AWS-3); `functionName?: string`, default `genoacms`; `runtime?: string`, default `nodejs24.x`; `memory?: number`, megabytes, default 1024; `timeoutSeconds?: number`, default 30; `origin?: string`; `credentials?: Secret<AwsCredentials>`, the operator identity, resolved on the operator's machine and never embedded in the build. Any other key is refused (AWS-2), including the former `accountId`.
 
 - Test: `packages/adapter-aws/src/deployment/descriptor.test.ts`, `packages/adapter-aws/src/deployment/procedure.test.ts`
 - Level: unit
 
 #### LMB-3 · Option validation
 
-An invalid present option yields exactly one reason, in this order: `role must be an IAM role ARN` unless it matches `/^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/`; `functionName must be 1 to 64 letters, digits, '-' or '_'`; `memory must be an integer from 128 to 10240`; `timeoutSeconds must be an integer from 1 to 900`; `origin must be an absolute http(s) origin such as 'https://cms.example.com'` unless it matches `/^https?:\/\/[^/\s]+$/`.
+An invalid present option yields exactly one reason, in this order: `role must be an IAM role ARN` unless it matches `/^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/`; `functionName must be 1 to 64 letters, digits, '-' or '_'`; `runtime must be a Node.js Lambda runtime such as 'nodejs24.x'` unless it matches `/^nodejs\d+\.x$/`; `memory must be an integer from 128 to 10240`; `timeoutSeconds must be an integer from 1 to 900`; `origin must be an absolute http(s) origin such as 'https://cms.example.com'` unless it matches `/^https?:\/\/[^/\s]+$/`.
 
 - Test: `packages/adapter-aws/src/deployment/descriptor.test.ts`
 - Level: unit
@@ -166,7 +170,7 @@ A zip (level 9) of exactly the staged directory, at its root: no globbing, no ig
 
 #### LMB-9 · Creating
 
-`CreateFunction` with `FunctionName`, `Role: role`, `Runtime: 'nodejs22.x'`, `Architectures: ['x86_64']`, `Handler: 'run.sh'`, `MemorySize: memory`, `Timeout: timeoutSeconds`, `Code: { S3Bucket: artifactBucket, S3Key }` of LMB-7, `Layers: ['arn:aws:lambda:<region>:753240598075:layer:LambdaAdapterLayerX86:30']`, the Lambda Web Adapter (WS1), and `Environment` of LMB-10. The procedure waits until the function is `Active`. It then sends `CreateFunctionUrlConfig` with `AuthType: 'NONE'` and `InvokeMode: 'BUFFERED'`, and two `AddPermission` calls with the principal `*` (WS3): `StatementId: 'FunctionURLAllowPublicAccess'`, `Action: 'lambda:InvokeFunctionUrl'`, `FunctionUrlAuthType: 'NONE'`; and `StatementId: 'FunctionURLInvokeAllowPublicAccess'`, `Action: 'lambda:InvokeFunction'`, `InvokedViaFunctionUrl: true`. `ResourceConflictException` from any of the three, because the URL or the statement already exists, is not an error.
+`CreateFunction` with `FunctionName`, `Role: role`, `Runtime: options.runtime ?? 'nodejs24.x'`, `Architectures: ['x86_64']`, `Handler: 'run.sh'`, `MemorySize: memory`, `Timeout: timeoutSeconds`, `Code: { S3Bucket: artifactBucket, S3Key }` of LMB-7, `Layers: ['arn:aws:lambda:<region>:753240598075:layer:LambdaAdapterLayerX86:30']`, the Lambda Web Adapter (WS1), and `Environment` of LMB-10. The procedure waits until the function is `Active`. It then sends `CreateFunctionUrlConfig` with `AuthType: 'NONE'` and `InvokeMode: 'BUFFERED'`, and two `AddPermission` calls with the principal `*` (WS3): `StatementId: 'FunctionURLAllowPublicAccess'`, `Action: 'lambda:InvokeFunctionUrl'`, `FunctionUrlAuthType: 'NONE'`; and `StatementId: 'FunctionURLInvokeAllowPublicAccess'`, `Action: 'lambda:InvokeFunction'`, `InvokedViaFunctionUrl: true`. `ResourceConflictException` from any of the three, because the URL or the statement already exists, is not an error.
 
 - Test: `packages/adapter-aws/src/deployment/procedure.test.ts`, `packages/adapter-aws/test/contract/deployment.test.ts`
 - Level: unit, contract
@@ -180,7 +184,7 @@ The function's environment variables are exactly: `NODE_ENV=production`, `AWS_LA
 
 #### LMB-11 · Updating
 
-`UpdateFunctionCode` with the `S3Bucket` and `S3Key` of LMB-7, then a wait until the update succeeded, then `UpdateFunctionConfiguration` with every setting of LMB-9 except `FunctionName`, `Architectures` and `Code`, then a wait again. The function URL and permission are then ensured as in LMB-9.
+`UpdateFunctionCode` with the `S3Bucket` and `S3Key` of LMB-7, then a wait until the update succeeded, then `UpdateFunctionConfiguration` with every setting of LMB-9 (including `Runtime: options.runtime ?? 'nodejs24.x'`) except `FunctionName`, `Architectures` and `Code`, then a wait again. The function URL and permission are then ensured as in LMB-9.
 
 - Test: `packages/adapter-aws/src/deployment/procedure.test.ts`, `packages/adapter-aws/test/contract/deployment.test.ts`
 - Level: unit, contract

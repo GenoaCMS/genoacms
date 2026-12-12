@@ -29,12 +29,27 @@ function storedAs (key: string, deps: ResolveDeps): string {
   return stored === undefined ? '' : ` It is stored as '${stored}'.`
 }
 
-async function readSecret (key: string, path: string, deps: ResolveDeps): Promise<string> {
-  const value = await deps.cache.get(key, async () => await withTimeout(
-    deps.secrets().then(async store => await store.getSecret(key)),
+// REF-4
+async function openStore (deps: ResolveDeps): Promise<SecretsAdapter> {
+  return await withTimeout(
+    deps.secrets(),
+    deps.timeoutMs,
+    () => new HostError('provider/secrets-unavailable', `secrets store did not initialize within ${deps.timeoutMs} ms`)
+  )
+}
+
+// REF-4
+async function readFromStore (store: SecretsAdapter, key: string, path: string, deps: ResolveDeps): Promise<string | undefined> {
+  return await withTimeout(
+    store.getSecret(key),
     deps.timeoutMs,
     () => new HostError('provider/secret-unavailable', `${path} → ${key}: no answer within ${deps.timeoutMs} ms`)
-  ))
+  )
+}
+
+async function readSecret (key: string, path: string, deps: ResolveDeps): Promise<string> {
+  const store = await openStore(deps)
+  const value = await deps.cache.get(key, async () => await readFromStore(store, key, path, deps))
   if (value === undefined) {
     throw new HostError('secrets/missing', `${path} points at '${key}', which the configured secret store does not hold. Set it before starting GenoaCMS.${storedAs(key, deps)}`)
   }

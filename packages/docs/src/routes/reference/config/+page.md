@@ -86,7 +86,7 @@ from `loadConfig` and `load: specifier => import(specifier)`.
 `genoa()` is the Vite plugin core's `vite.config.ts` uses. It loads the config, exposes the runtime
 manifest to core as a virtual module, restarts the dev server when the config or anything it imports
 changes, and leaves adapter runtimes external to the bundle. The CLI passes it what to load through
-four environment variables, the only facts that cross from the CLI into Vite:
+six environment variables, the only facts that cross from the CLI into Vite:
 
 | Variable | Holds |
 | :--- | :--- |
@@ -94,6 +94,8 @@ four environment variables, the only facts that cross from the CLI into Vite:
 | `GENOA_CONFIG` | the absolute config file; unset, the default lookup |
 | `GENOA_TARGET` | the deployment target, when building |
 | `GENOA_MODE` | `development` or `production` |
+| `GENOA_NO_INLINE` | `1` to refuse `inline()` values in a production build (`--no-inline`); unset otherwise |
+| `GENOA_SILENT_INLINE` | `1` to suppress duplicate `config/inline` warnings in Vite and SvelteKit workers; set by `genoa build` |
 
-A relative path in `GENOA_PROJECT` or `GENOA_CONFIG` is an error. The CLI never lets Vite inherit
+A relative path in `GENOA_PROJECT` or `GENOA_CONFIG`, or any other non-empty `GENOA_NO_INLINE` or `GENOA_SILENT_INLINE`, is an error. The CLI never lets Vite inherit
 these from your shell: it sets each one itself.

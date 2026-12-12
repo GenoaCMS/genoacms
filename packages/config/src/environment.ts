@@ -12,6 +12,10 @@ interface GenoaEnvironment {
   target?: string
   /** GENOA_MODE, else `fallbackMode`. */
   mode: Mode
+  /** GENOA_NO_INLINE: `genoa build --no-inline`. Absent when unset. */
+  forbidInline?: boolean
+  /** GENOA_SILENT_INLINE: suppress duplicate inline warnings in Vite/workers. Absent when unset. */
+  silentInline?: boolean
 }
 
 function absolute (name: string, value: string | undefined): string | undefined {
@@ -24,6 +28,13 @@ function mode (value: string | undefined, fallbackMode: Mode): Mode {
   if (value === undefined || value === '') return fallbackMode
   if (value !== 'development' && value !== 'production') throw new Error(`genoa/invalid-mode: GENOA_MODE must be development or production, not ${value}`)
   return value
+}
+
+// BLD-1
+function flag (name: string, value: string | undefined): boolean {
+  if (value === undefined || value === '') return false
+  if (value !== '1') throw new Error(`genoa/invalid-flag: ${name} must be 1 when set`)
+  return true
 }
 
 /**
@@ -43,6 +54,8 @@ function readGenoaEnvironment (fallbackMode: Mode, env: NodeJS.ProcessEnv = proc
     root: absolute('GENOA_PROJECT', env.GENOA_PROJECT) ?? process.cwd(),
     ...(file === undefined ? {} : { file }),
     ...(target === undefined ? {} : { target }),
+    ...(flag('GENOA_NO_INLINE', env.GENOA_NO_INLINE) ? { forbidInline: true } : {}),
+    ...(flag('GENOA_SILENT_INLINE', env.GENOA_SILENT_INLINE) ? { silentInline: true } : {}),
     mode: mode(env.GENOA_MODE, fallbackMode)
   }
 }

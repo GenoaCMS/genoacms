@@ -109,8 +109,9 @@ Every method first checks the reference's bucket against `ctx.resources`. An unl
 
 `getObject({ bucket, name })` reads the object's metadata, then returns `{ data, version }`: `data`
 is the object's read stream, and `version` its generation as a decimal string. When the metadata
-call fails with 404, it rejects with `ObjectNotFoundError`; when it fails otherwise, `version` is
-`undefined` and the read still proceeds.
+call fails with 404, it rejects with `ObjectNotFoundError`; when it fails with HTTP 403 (STO-13),
+it rejects with `StorageAccessDeniedError` before creating a read stream; when it fails otherwise,
+`version` is `undefined` and the read still proceeds.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -124,14 +125,21 @@ call fails with 404, it rejects with `ObjectNotFoundError`; when it fails otherw
 
 #### STO-6 · Conditional writes
 
-`uploadObject(ref, stream, options)`: `ifAbsent: true` writes with `ifGenerationMatch: 0`; otherwise `ifVersion` writes with `ifGenerationMatch: Number(ifVersion)`; otherwise the write is unconditional. `save` receives only the precondition. HTTP 412 throws the contract's `PreconditionFailedError`, whose message is `storage/precondition-failed: <bucket>/<name>: <reason>`, with the reason `object already exists` when `ifAbsent` was set, else `object changed since it was read`. Other errors propagate.
+`uploadObject(ref, stream, options)`: `ifAbsent: true` writes with `ifGenerationMatch: 0`; otherwise
+`ifVersion` writes with `ifGenerationMatch: Number(ifVersion)`; otherwise the write is
+unconditional. `save` receives only the precondition. HTTP 412 throws the contract's
+`PreconditionFailedError`, whose message is `storage/precondition-failed: <bucket>/<name>: <reason>`,
+with the reason `object already exists` when `ifAbsent` was set, else `object changed since it was
+read`. HTTP 403 rejects with `StorageAccessDeniedError` (STO-13). Other errors propagate.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
 
 #### STO-7 · Moving and deleting an object
 
-`moveObject(ref, newName)` renames within the same bucket. `deleteObject(ref)` deletes; a delete answered with 404 rejects with `ObjectNotFoundError`. Errors propagate.
+`moveObject(ref, newName)` renames within the same bucket. `deleteObject(ref)` deletes; a delete
+answered with 404 rejects with `ObjectNotFoundError`. HTTP 403 from either rejects with
+`StorageAccessDeniedError` (STO-13). Other errors propagate.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -177,3 +185,14 @@ response's next page token, when there is one. `limit: 0` lists nothing and send
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
+
+#### STO-13 · Access denied
+
+When Cloud Storage answers any service call (including `file.getMetadata()` in `getObject` and
+`file.getSignedUrl()` under ADC) with HTTP 403 (`error.code === 403`, `error.status === 403`, or
+`error.response?.status === 403`) or with a `SigningError` whose message names `signBlob` or
+`PERMISSION_DENIED`, the adapter rejects with `StorageAccessDeniedError(reference, { cause: error })`
+(`contracts/storage.md` STOR-17). In `getObject`, this rejects before returning a read stream.
+
+- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`
+- Level: unit

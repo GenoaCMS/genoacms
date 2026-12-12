@@ -601,7 +601,7 @@ it was given, and by every rule of REG-1, refusing it whole otherwise.
 #### POL-1 · The policy document
 
 `.genoacms/security/policy.json` holds the security policy: an envelope signed by the root
-with the type `genoacms.securityPolicy.v2`, whose payload has exactly these members, each an
+with the type `genoacms.securityPolicy.v2`, whose payload has these members and no other, each an
 integer within its bounds except `fetchOrigins`:
 
 | Member | Bounds | Governs |
@@ -615,6 +615,13 @@ integer within its bounds except `fetchOrigins`:
 | `maxDepth` | 8 to 10,000 | |
 | `maxAllocation` | 1000 to 1,000,000,000 | |
 | `fetchOrigins` | at most 64 origins, each scheme, host and optional port | the origins a dynamic component may fetch from |
+| `signInFailuresPerPair` | 1 to 100, default 5 | the failed sign-ins of one email from one address before refusal (`contracts/authentication.md` AUTHN-8) |
+| `signInFailuresPerAddress` | 1 to 10,000, default 50 | the failed sign-ins from one address before refusal |
+| `signInWindowMinutes` | 1 to 1,440, default 15 | how long a failed sign-in counts |
+
+A stored document that omits any of `signInFailuresPerPair`, `signInFailuresPerAddress` or
+`signInWindowMinutes` remains valid and takes the omitted values from `host.security` or the
+defaults (`contracts/authentication.md` AUTHN-11).
 
 When nothing is stored at the path and the mark (POL-2) is absent or 0, the instance writes the
 policy of the `security` stanza of `genoa.config`, with sequence 1, only if still nothing is there.
@@ -659,6 +666,12 @@ or secrets are unreachable for `accessPolicy()`:
   below are the defaults from genoa.config. Saving here replaces the stored document.`, offers those
   defaults to edit, and saving writes a policy by POL-2 (overwriting a malformed mark above any
   verified sequence), which ends the damage.
+
+When the stored policy is damaged or unreachable, `accessPolicy()` returns `STRICTEST_ACCESS`:
+`accessTokenMinutes: 1`, `refreshTokenDays: 1`, `grantCacheSeconds: 0`, `signInFailuresPerPair: 5`,
+`signInFailuresPerAddress: 50`, and `signInWindowMinutes: 15`, so sign-in remains rate-limited
+without locking an administrator out on a single mistyped password during recovery;
+`governingPolicy()` fails closed.
 
 - Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/signing/keyResolution.server.test.ts`, `packages/core/e2e/securityPolicy.test.ts`
 - Level: unit, e2e

@@ -54,6 +54,7 @@ flowchart LR
 | KU8 | GCP deployment of core uses a separate production config. | `packages/core/genoa.config/production.ts`. |
 | KU9 | `--config` is optional on every command, `genoa deploy` included. | Without it the default lookup applies (CFG-1). A development config chosen by mistake for a production build fails LDR-13, and the CLI names the production config (CLI-19). |
 | KU12 | A project's configuration lives in **one place**: a single root file `genoa.config.ts`, or one directory `genoa.config/` holding every config file, the modules they share and local credential files. In the directory form the files are named after their environment: `development.ts` and `production.ts`. | The default lookup (CFG-1) never finds a production config, which is always named with `--config genoa.config/production.ts`. Core and `genoa init` use the directory form. *Cost:* `genoa.config/index.ts` is not a config; two layouts stay supported; the symmetric names suggest a mode-based default that does not exist; when both forms exist the root file wins silently; the KU9 guard works only when the development config holds a `developmentOnly` adapter. Core's `.npmignore` covers `/genoa.config`, so anything moved out of it must be listed again. |
+| KU13 | 2026-12-12: close all three open loader findings (`KF29` to `KF31`): reject missing or empty `secrets.providers`, `authentication.providers` and `languages.providers`; reject `-0` and own symbol-keyed properties in `LDR-2`; propagate `GENOA_NO_INLINE` into Vite and emit each production `inline()` warning once per `genoa build` (RFC-0061). | LDR-1, LDR-2, LDR-9, LDR-14, BLD-1, CLI-5, CLI-7 |
 
 **KD1. The config is data.** A config file is a module that evaluates to a plain, JSON-serializable
 object. It may import helpers, shared modules and collection files. It does not import adapters, and
@@ -118,9 +119,9 @@ RFC-0020), kept short. KF21 to KF28 are facts about the tools that the design re
 | KF26 | `@genoacms/adapter-secrets-env` is development only (`adapter-secrets-env/README.md`). | holds; DST-1 |
 | KF27 | The `authorization` stanza is authority, re-read on every resolution, and `security` seeds the signed policy; the stanzas' doc comments say so and are kept verbatim. | holds; CFG-3, HST-6 |
 | KF28 | Core's `build` script builds `language-adapter-ts` through pnpm and works only in the monorepo, so the CLI does not run core's npm scripts. | holds; CLI-5 |
-| KF29 | **A config without a secrets store, or without authentication or language providers, loads** (LDR-1, LDR-9). `secrets: {}`, `authentication: {}` and `languages: {}` pass every rule. The missing store surfaces only at the first request, as `secrets/provider-count` from REF-7, which the bootstrap logs and swallows. Found by LS3 (D13). | open |
-| KF30 | **`-0` and symbol-keyed properties pass the data rule** (LDR-2). The rule walks the values rather than comparing a JSON round trip: `-0` becomes `0` in the build, and a symbol-keyed property is dropped without an issue. Found by LS3 (D14). | open |
-| KF31 | **`genoa build` prints each inline warning twice** (LDR-14). The CLI loads the config, then Vite's plugin loads it again in its own process with the default warning sink. The plugin never receives `--no-inline`, so a bare `vite build` warns where the CLI refuses. Found by LS3 (D16). | open |
+| KF29 | *History.* **A config without a secrets store, or without authentication or language providers, loads** (LDR-1, LDR-9). `secrets: {}`, `authentication: {}` and `languages: {}` pass every rule. The missing store surfaces only at the first request, as `secrets/provider-count` from REF-7, which the bootstrap logs and swallows. Found by LS3 (D13). | fixed, RFC-0061 (`5b69234a`) |
+| KF30 | *History.* **`-0` and symbol-keyed properties pass the data rule** (LDR-2). The rule walks the values rather than comparing a JSON round trip: `-0` becomes `0` in the build, and a symbol-keyed property is dropped without an issue. Found by LS3 (D14). | fixed, RFC-0061 (`5b69234a`) |
+| KF31 | *History.* **`genoa build` printed each inline warning multiple times and did not pass `--no-inline` to Vite** (LDR-14, CLI-7). Both the CLI and Vite's process (plus SvelteKit's post-build workers, each in its own module instance) loaded the config and printed `config/inline` warnings, while `--no-inline` was checked only in the CLI. Fixed by letting `genoa build` print warnings once during its own load and passing `GENOA_SILENT_INLINE=1` (and `GENOA_NO_INLINE=1` with `--no-inline`) into Vite so Vite and SvelteKit's workers stay silent on duplicates and enforce `--no-inline`. Found by LS3 (D16). | fixed, RFC-0061 (`5b69234a`) |
 
 ### History
 
@@ -264,22 +265,31 @@ entry is each value of `authentication.providers`, `database.providers`, `storag
 
 #### LDR-1 · Stanzas and provider entries
 
-`authentication`, `database`, `storage`, `secrets`, `languages`, `authorization` and `security`
-are plain objects, or the issue `config/missing-stanza` at the stanza's name reads `is required and
-must be an object`. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`,
-or the issue `config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor
-specifier>', options: { … } }`.
+`authentication`, `database`, `storage`, `secrets`, `languages`, `authorization` and `security` are
+plain objects, or the issue `config/missing-stanza` at the stanza's name reads `is required and must
+be an object`. When `authentication` is a plain object, `authentication.providers` is a plain object
+with at least one key, or `config/missing-providers` at `authentication.providers` reads `at least
+one provider is required`; the same holds for `languages.providers` when `languages` is a plain
+object. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
+`config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor specifier>',
+options: { … } }`.
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
 
 #### LDR-2 · Data only
 
-Every value of the config, at any depth, is `null`, a boolean, a string, a finite number, an array
-or a plain object. Any other value gives the issue `config/not-serializable` at its path, reading
-`is undefined: remove the key or give it a value`, `is <value>, which JSON cannot represent` for a
-non-finite number, `is a function: the config must evaluate to data`, `is a <bigint or symbol>,
-which JSON cannot represent`, or `is an instance of <class name>, which does not survive JSON`.
+Every value of the config, at any depth, is `null`, a boolean, a string, a finite number other than
+`-0`, an array (with no own symbol keys) or a plain object with string keys only. Any other value
+gives the issue `config/not-serializable` at its path, reading:
+- `is undefined: remove the key or give it a value`,
+- `is -0, which JSON cannot represent` for `-0` (`Object.is(value, -0)`),
+- `is <value>, which JSON cannot represent` for a non-finite number,
+- `is a function: the config must evaluate to data`,
+- `is a <bigint or symbol>, which JSON cannot represent`,
+- `is an instance of <class name>, which does not survive JSON`,
+- and for each own symbol-keyed property `sym` on a plain object or array, at `<path>.<String(sym)>`
+  (or `<String(sym)>` at the root): `has a symbol key, which JSON cannot represent`.
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
@@ -342,9 +352,9 @@ Every `secret()` key in the config matches the portable key rule (REF-8), or the
 
 #### LDR-9 · One secrets store
 
-When `secrets.providers` is a plain object, it has exactly one key, or the issue
-`config/secrets-provider-count` at `secrets.providers` reads `exactly one provider is allowed,
-found <n>` (KF29).
+When `secrets` is a plain object, `secrets.providers` is a plain object with exactly one key, or the
+issue `config/secrets-provider-count` at `secrets.providers` reads `exactly one provider is allowed,
+found <n>` (`0` when `secrets.providers` is absent or not a plain object).
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
@@ -404,9 +414,12 @@ at `<path>.adapter`: `<specifier> is for development only; a production build ca
 In `production` mode, each `inline()` reference outside the `deployment` stanza is reported at its
 path as `is inline: this value is written into the build`: as the warning `config/inline`, or, with
 `forbidInline`, as the error `config/inline-forbidden`. In `development` mode, and under
-`deployment`, an `inline()` reference is neither (KF31).
+`deployment`, an `inline()` reference is neither. `genoa build` prints each warning once during its
+own `loadConfig` check and passes `GENOA_SILENT_INLINE=1` into Vite so Vite and SvelteKit's build
+workers suppress duplicate inline warnings, and passes `GENOA_NO_INLINE=1` when `--no-inline` is set
+so Vite also refuses inline values.
 
-- Test: `packages/config/src/load/loader.test.ts`
+- Test: `packages/config/src/load/loader.test.ts`, `packages/config/src/vite/plugin.test.ts`, `packages/cli/src/build.test.js`
 - Level: unit
 
 ### Issues and the manifest

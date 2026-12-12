@@ -175,6 +175,36 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
     })
   })
 
+  describe('with failures piling up', () => {
+    const INVALID = { outcome: 'failed', status: 400, reason: 'invalid-credentials' }
+    const REFUSED = { outcome: 'failed', status: 400, reason: 'too-many-attempts' }
+
+    const failTimes = async (times: number, user: User): Promise<void> => {
+      for (let failure = 0; failure < times; failure++) {
+        expect(await signIn(server, user.email, `${user.password}-wrong`)).toEqual(INVALID)
+      }
+    }
+
+    beforeAll(async () => { await serve({ primary: [ada], secondary: [bob] }) }, BUILD_TIMEOUT_MS)
+
+    it('CJ1d, AUTHN-9: a successful sign-in clears the failures of its email and address', async () => {
+      await failTimes(4, bob)
+      expect((await signIn(server, bob.email, bob.password)).outcome).toBe('signed-in')
+      await failTimes(4, bob)
+
+      expect((await signIn(server, bob.email, bob.password)).outcome).toBe('signed-in')
+    })
+
+    it('CJ1d, AUTHN-8: after 5 failures of an email from an address, the right password is refused too', async () => {
+      expect((await signIn(server, ada.email, ada.password)).outcome).toBe('signed-in')
+      await failTimes(5, ada)
+
+      expect(await signIn(server, ada.email, ada.password)).toEqual(REFUSED)
+      expect(await signIn(server, ` ${ada.email.toUpperCase()} `, ada.password)).toEqual(REFUSED)
+      expect((await signIn(server, bob.email, bob.password)).outcome).toBe('signed-in')
+    })
+  })
+
   describe('with the user gone from the second provider only', () => {
     beforeAll(async () => { await serve({ primary: [ada], secondary: [bob] }) }, BUILD_TIMEOUT_MS)
 

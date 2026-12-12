@@ -21,6 +21,7 @@ vi.mock('#lib/script/storage/storage.server.js', () => ({
 vi.mock('#lib/script/host.server.js', () => ({ host: { defaultBucket: 'media', pathDelimiter: '|->', logging: async () => undefined } }))
 
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
+const { StorageAccessDeniedError } = await import('@genoacms/contracts/storage')
 const { actions, load } = await import('./+page.server')
 
 const grant = (permission: Permission): Grant => ({ permission, resource: { scope: 'bucket', id: 'media' } } as Grant)
@@ -141,6 +142,41 @@ describe('the storage browser actions', () => {
     const denied = await submit('move', { contents: contents('photos/d/') }, { path: '|->photos/|->d/|->x/', auth: reader })
     expect(denied).toMatchObject({ status: 403, data: { reason: 'permission-denied' } })
     expect(everyServiceCall()).toEqual([])
+  })
+
+  it('BRW-16: StorageAccessDeniedError propagates from load and returns 403 with storage-access-denied from actions', async () => {
+    const denied = new StorageAccessDeniedError({ bucket: 'media', name: 'photos/' }, { cause: new Error('provider detail') })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    service.listDirectory.mockRejectedValue(denied)
+    for (const name of ['createDirectory', 'moveDirectory'] as const) service[name].mockRejectedValue(denied)
+    const event = {
+      params: { bucketId: 'media', path: '|->photos/' },
+      url: new URL('http://localhost/storage/media/|->photos//contents'),
+      locals: { auth: administrator }
+    }
+
+    await expect((load as unknown as Action)(event)).rejects.toBe(denied)
+    expect(log).not.toHaveBeenCalled()
+
+    const actionsRefused: Array<[string, Record<string, string>]> = [['createDirectory', { directoryName: 'x' }], ['rename', { name: '2024/', newName: '2025' }]]
+    for (const [action, fields] of actionsRefused) {
+      log.mockClear()
+
+      const result = await submit(action, fields)
+
+      expect(result, action).toMatchObject({ status: 403, data: { reason: 'storage-access-denied' } })
+      expect(log.mock.calls[0][0], action).toMatch(/^\[genoacms:error\] \[[0-9a-f-]{36}\]$/)
+      expect(log.mock.calls.flat().join('\n'), action).toContain('provider detail')
+    }
+
+    log.mockClear()
+    service.createDirectory.mockRejectedValueOnce(new Error('wrapped', { cause: denied }))
+    const wrapped = await submit('createDirectory', { directoryName: 'y' })
+    expect(wrapped).toMatchObject({ status: 403, data: { reason: 'storage-access-denied' } })
+    expect(log.mock.calls[0][0]).toMatch(/^\[genoacms:error\] \[[0-9a-f-]{36}\]$/)
+    expect(log.mock.calls.flat().join('\n')).toContain('provider detail')
+
+    log.mockRestore()
   })
 
   it('BRW-16: a listing the principal may not read is 403', async () => {

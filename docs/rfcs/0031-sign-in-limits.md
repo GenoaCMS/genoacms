@@ -2,33 +2,54 @@
 type: rfc
 number: 31
 title: Core limits failed sign-ins
-status: draft
-commits: []
-depends: [30]
-architecture: [architecture/contracts/authentication.md, architecture/contracts/README.md]
-changes: [AUTHN-5 compatible, AUTHN-8 added, AUTHN-9 added, AUTHN-10 added, AUTHN-11 added]
-commit-subject: "feat(core): limit failed sign-ins per email and address, and per address (AUTHN-8 to AUTHN-11)"
+status: auditing
+commits: [a0d23228, a3d92c4f]
+audit: [CS11]
+depends: [30, 49, 52, 56, 57]
+architecture: [architecture/contracts/authentication.md, architecture/contracts/README.md, architecture/signing.md, architecture/authorization.md]
+changes: [AUTHN-5 compatible, AUTHN-8 added, AUTHN-9 added, AUTHN-10 added, AUTHN-11 added, POL-1 compatible, POL-3 compatible, TIR-3 compatible]
+commit-subject: "feat(core,config): limit failed sign-ins per email and address, and per address (RFC-0031, AUTHN-8 to AUTHN-11)"
 ---
 
 # RFC-0031: Core limits failed sign-ins
 
 ## Summary
 
-Nothing limits failed sign-ins (CF1). Every attempt reaches every provider, the array adapter and
-self-owned stores have no protection of their own, and a managed provider sees one abusive client:
-the server. CU4 and CD7 decided the fix:
+Refreshed against current `main` (post RFC-0049 fail-closed security policy, RFC-0052 activity
+recording with `clientAddressOf`, RFC-0056 outage boundaries, RFC-0057 provider-scoped principals,
+and `CS6`'s review readings).
 
-1. before any provider is called, core counts recent failures for the pair of normalized email and
-   client address, and for the address alone, and refuses the attempt with `too-many-attempts` at 5
-   and 50 failures within 15 minutes (AUTHN-8);
-2. an `invalid-credentials` failure is recorded for both keys; a successful sign-in clears the pair
-   (AUTHN-9);
-3. the counters are small objects in the default bucket, written with generation preconditions
-   (AUTHN-10);
-4. the three numbers are security-policy values, seeded by the config's `security` stanza (AUTHN-11).
+Nothing limits failed sign-ins (`CF1`, blocking `ACT-7` failed sign-in logging and `MCP-3` token
+limits). Every attempt reaches every provider, the array adapter and self-owned stores have no
+protection of their own, and a managed provider sees one abusive client: the server. `CU4` and `CD7`
+decided the fix:
 
-AUTHN-5 regains the clauses RFC-0030 left out: the limits come first, and a refusal by the limits is
-`too-many-attempts`.
+1. Before any provider is called, core counts recent failures for the pair of normalized email and
+   client address, and for the address alone, within the half-open window
+   `(now − signInWindowMinutes, now]`, and refuses the attempt with `too-many-attempts` at 5 and 50
+   failures within 15 minutes (`AUTHN-8`). Storage read errors other than `ObjectNotFoundError` fail
+   closed with `sign-in-unavailable`; malformed counter JSON/shape reads as empty (`CD7`).
+2. An `invalid-credentials` failure (including an unknown `<provider>:<subject>` principal) is
+   recorded for both keys; a successful sign-in clears the pair and keeps the address; `too-many-attempts`
+   and `sign-in-unavailable` record nothing; a failure to record or clear is logged without naming
+   the email or password and does not change the sign-in's outcome (`AUTHN-9`).
+3. The counters are small unsigned JSON objects in the default bucket
+   (`.genoacms/security/sign-in/<key>.json`), written with `ifAbsent` / `ifVersion` preconditions and
+   up to three write attempts per object (`AUTHN-10`).
+4. The three numbers (`signInFailuresPerPair`, `signInFailuresPerAddress`, `signInWindowMinutes`)
+   are security-policy values seeded by `security` in `genoa.config`, completed on older stored
+   `genoacms.securityPolicy.v2` documents without breaking them, editable on `/configuration/security`,
+   read through `cachedAccessPolicy()` during sign-in, and backed by defaults (`5`, `50`, `15`) in
+   `STRICTEST_ACCESS` during policy damage or secret-store outage recovery (`AUTHN-11`, `POL-1`,
+   `POL-3`, `TIR-3`).
+
+`AUTHN-5` regains the clauses RFC-0030 left out: the limits come first, a refusal by the limits is
+`too-many-attempts`, and an unreadable counter is `sign-in-unavailable`. `TIR-3` is clarified to
+state that `accessPolicy()`'s fallback keeps declared principals able to sign in during a policy-damage
+or secret-store outage, while during a default-bucket storage outage (where neither sign-in counters
+nor session families can be reached) new sign-ins fail closed with `sign-in-unavailable` and
+existing valid sessions continue on Tier-1 declarations. Note: `routes/login/+page.server.ts`
+already passes `clientAddressOf(event)` (`unknown` when unavailable) to `login` since RFC-0052.
 
 ## Files
 
@@ -36,23 +57,102 @@ AUTHN-5 regains the clauses RFC-0030 left out: the limits come first, and a refu
 
 | File | Change |
 | :-- | :-- |
-| `packages/config/src/config.ts` | `SecurityConfig` gains the three optional fields, with doc comments |
-| `packages/core/src/lib/script/securityPolicy/policy.ts` | three numeric fields, their bounds, and optional parsing (§Specification) |
-| `packages/core/src/lib/script/securityPolicy/policy.server.ts` | defaults; a stored policy without the fields is completed |
-| `packages/core/src/lib/script/securityPolicy/policy.test.ts` | §Tests |
-| `packages/core/src/lib/script/auth/limits.ts` | create: pure functions: email normalization, keys, the window |
-| `packages/core/src/lib/script/auth/limits.test.ts` | create |
-| `packages/core/src/lib/script/auth/limits.server.ts` | create: reading and writing the counter objects |
-| `packages/core/src/lib/script/auth/limits.server.test.ts` | create |
-| `packages/core/src/lib/script/auth/auth.server.ts` | `login(email, password, cookies, address)` applies the limits |
-| `packages/core/src/lib/script/auth/auth.server.test.ts` | §Tests |
-| `packages/core/src/routes/login/+page.server.ts` | passes `getClientAddress()`, or `unknown` when it throws |
-| `docs/architecture/contracts/authentication.md`, `README.md` | statements current (step 6) |
+| `packages/config/src/config.ts` | Add optional `signInFailuresPerPair`, `signInFailuresPerAddress`, and `signInWindowMinutes` to `SecurityConfig` with doc comments |
+| `packages/core/src/lib/script/securityPolicy/policy.ts` | Add the three numeric fields to `SecurityPolicy`, `BOUNDS`, `STRICTEST_ACCESS` (defaults `5`, `50`, `15`), export `DEFAULT_SIGN_IN_LIMITS` and `SignInLimitDefaults`, and allow `parseSecurityPolicy` / `parseStoredPolicy` to complete omitted sign-in limit fields from `limitDefaults` |
+| `packages/core/src/lib/script/securityPolicy/policy.server.ts` | Seed the three fields in `defaultPolicy()`; pass `defaultPolicy()`'s sign-in limits as completion defaults when judging stored policies (`AUTHN-11`); include all three in `AccessPolicy` and `accessPolicy()` |
+| `packages/core/src/routes/(admin)/configuration/security/fields.ts` | Add `DESCRIPTIONS` entries for `signInFailuresPerPair`, `signInFailuresPerAddress`, and `signInWindowMinutes` |
+| `packages/core/src/lib/script/auth/limits.ts` | **New:** pure functions (`normalizeEmail`, `pairKey`, `addressKey`, `parseFailures`, `recent`, `withFailure`, `isExceeded`, `counterPath`) |
+| `packages/core/src/lib/script/auth/limits.test.ts` | **New:** unit tests for `limits.ts` (`AUTHN-8`, `AUTHN-10`) |
+| `packages/core/src/lib/script/auth/limits.server.ts` | **New:** storage-backed `checkLimits`, `recordFailure`, and `clearPair` using `cachedAccessPolicy()` and conditional writes |
+| `packages/core/src/lib/script/auth/limits.server.test.ts` | **New:** unit/integration tests for `limits.server.ts` over `memoryStorage` with real preconditions (`AUTHN-8`, `AUTHN-9`, `AUTHN-10`) |
+| `packages/core/src/lib/script/auth/auth.server.ts` | Apply `checkLimits`, `recordFailure`, and `clearPair` in `login(email, password, cookies, address)` (`AUTHN-5`, `AUTHN-8`, `AUTHN-9`) |
+| `packages/core/src/lib/script/auth/auth.server.test.ts` | Unit tests for `login` with mocked `./limits.server` (`AUTHN-5`, `AUTHN-8`, `AUTHN-9`) |
+| `packages/core/src/lib/script/securityPolicy/policy.test.ts` | Unit tests for `AUTHN-11` (completion of omitted fields, bounds, invalid values) |
+| `packages/core/src/lib/script/securityPolicy/policy.server.test.ts` | Unit tests for `AUTHN-11` (stanza seeding, stored policy completion, `STRICTEST_ACCESS`, `accessPolicy`) and updated policy fixtures |
+| `packages/core/src/lib/script/securityPolicy/user.server.test.ts` | Update complete `SecurityPolicy` test fixtures with the three sign-in limit fields |
+| `packages/core/src/lib/script/testing/securityPolicies.ts` | Add the three sign-in limit fields to shared `SecurityPolicy` test fixtures |
+| `packages/core/src/lib/script/testing/signingKeys.ts` | Add the three sign-in limit fields to `testSecurityPolicy` and `testAccessPolicy` |
+| `packages/core/src/lib/script/signing/user.server.test.ts` | Add the three sign-in limit fields to `SecurityPolicy` fixture |
+| `packages/core/src/lib/script/components/publication/index.test.ts` | Add the three sign-in limit fields to `SecurityPolicy` fixture |
+| `packages/core/src/lib/script/evidence/permissionMatrix.test.ts` | Add the three sign-in limit fields to `POLICY` fixture |
+| `packages/core/src/lib/script/agents/administration.server.test.ts` | Add the three sign-in limit fields to mocked `cachedAccessPolicy` |
+| `packages/core/src/lib/script/configuration/accounts.server.test.ts` | Add the three sign-in limit fields to mocked `cachedAccessPolicy` |
+| `packages/core/src/lib/script/activity/sessions.server.test.ts` | Mock `./limits.server` (allowing sign-in) so `ACT-3` session tests without a storage adapter continue to pass |
+| `packages/core/src/lib/script/agents/declared.server.test.ts` | Verify sign-in over `memoryStorage` remains clean with counter writes enabled (no assertion regressions) |
+| `packages/core/e2e/signIn.test.ts` | End-to-end tests for `AUTHN-8` (refusing after `signInFailuresPerPair` failures) and `AUTHN-9` (successful sign-in clearing pair counter) |
 
 ## Specification
 
-AUTHN-8 to AUTHN-11 stand as written in `contracts/authentication.md`. AUTHN-5 becomes its full text
-there. The implementation:
+### Normative statement changes
+
+#### AUTHN-5 · Sign-in (`docs/architecture/contracts/authentication.md`)
+
+Before calling any provider, core checks the sign-in failure limits for the pair of normalized email
+and client address and for the address alone (AUTHN-8). If either limit is reached, sign-in fails
+with `too-many-attempts` without calling any provider or recording a failure; if either counter
+cannot be read from storage, sign-in fails with `sign-in-unavailable`.
+
+Otherwise core calls `authenticate` on the providers one at a time, in key order. An answer that is
+neither an `Identity`, an object with a non-empty string `subject` and a string `email`, nor a
+`Rejection`, an object whose `rejected` is one of the three reasons, counts as a thrown failure. It
+stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`; a
+`credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
+only if the authorization data knows its provider-scoped principal key `<provider>:<subject>`
+(`authorization.md` RES-1). An `Identity` whose subject starts with `agent:` is never admitted
+(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of
+three messages, the only ones the user sees:
+
+| Message | When |
+| :-- | :-- |
+| `too-many-attempts` | the limits of AUTHN-8 refused the attempt; or no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
+| `sign-in-unavailable` | the counters of AUTHN-8 could not be read; or as above, no provider was throttled, and at least one threw; or no provider is configured |
+| `invalid-credentials` | every other failure: rejections only, or an `Identity` the authorization data does not know |
+
+A `Rejection` that stops the trial fails as `invalid-credentials`, whatever earlier providers threw.
+Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each
+failure with the provider's key and its message; a provider that cannot be constructed is a failure.
+With no provider configured, it logs an error saying so. No line core writes during a sign-in, to the
+console or to the process's standard output or error, contains the email or the password.
+
+Core passes the admitted `Identity` on as the provider returned it: the session family carries its
+raw `subject`, its `email`, and `provider`, and the access token carries `sub` (raw subject),
+`email`, and `provider`.
+
+#### AUTHN-8 to AUTHN-11 (`docs/architecture/contracts/authentication.md`)
+
+Stand as written in `docs/architecture/contracts/authentication.md` (half-open window
+`(now − signInWindowMinutes, now]`, storage read error vs malformed unsigned counter, failing
+`clearPair` logged without failing sign-in, and `STRICTEST_ACCESS` defaults `5, 50, 15`).
+
+#### POL-1 · The stored policy (`docs/architecture/signing.md`)
+
+Adds `signInFailuresPerPair` (integer 1–100, default 5), `signInFailuresPerAddress` (integer
+1–10,000, default 50), and `signInWindowMinutes` (integer 1–1,440, default 15) to the signed
+`genoacms.securityPolicy.v2` document alongside the existing fields (`subordinateKeyRotationDays`,
+`accessTokenMinutes`, `grantCacheSeconds`, `refreshTokenDays`, `maxFuel`, `maxDepth`,
+`maxAllocation`, `fetchOrigins`, `sequence`). A stored document that omits any of those three keys
+remains valid and takes the omitted values from `host.security` or the defaults (`AUTHN-11`).
+
+#### POL-3 · Damaged or unreachable policy (`docs/architecture/signing.md`)
+
+When the stored policy is damaged or unreachable, `accessPolicy()` returns `STRICTEST_ACCESS`:
+`accessTokenMinutes: 1`, `refreshTokenDays: 1`, `grantCacheSeconds: 0`, `signInFailuresPerPair: 5`,
+`signInFailuresPerAddress: 50`, and `signInWindowMinutes: 15`, so sign-in remains rate-limited
+without locking an administrator out on a single mistyped password during recovery; `governingPolicy()`
+fails closed as before.
+
+#### TIR-3 · Declarations alone when the stored data is rejected or unreachable (`docs/architecture/authorization.md`)
+
+When `roles.json` or `users.json` is rejected (MAN-3), or when `resolvePrincipal` encounters a
+storage, secret-store or key-registry outage reading them (MAN-2), resolution uses the declarations
+alone: no stored role, account or agent is known. It logs `stored-authorization-unavailable: <reason>.
+Only Tier-1 declarations are in effect.` `users.json` is not read when `roles.json` was rejected or
+unreachable. An outage resolution sets `outage: true` and is not cached by RES-4. During a
+policy-damage or secret-store outage reading the security policy, `accessPolicy()` falls back to the
+strictest access settings (POL-3) so declared principals can still sign in and hold sessions; during
+a default-bucket storage outage where sign-in counters or session storage cannot be reached, new
+sign-ins fail closed with `sign-in-unavailable` (`contracts/authentication.md` AUTHN-8) while
+existing valid sessions continue on Tier-1 declarations.
 
 ### `limits.ts` (pure)
 
@@ -61,59 +161,68 @@ there. The implementation:
 declare function normalizeEmail (email: string): string
 declare function pairKey (email: string, address: string): string      // 'pair-' + sha256hex(normalizeEmail(email) + '\n' + address)
 declare function addressKey (address: string): string                  // 'address-' + sha256hex(address)
-interface Failures { failures: number[] }                             // ms since the epoch, oldest first
+declare function counterPath (key: string): string                     // `.genoacms/security/sign-in/${key}.json`
+interface Failures { failures: number[] }                              // ms since the epoch, oldest first
 declare function parseFailures (raw: unknown): Failures                // anything malformed reads as { failures: [] }
-declare function recent (f: Failures, now: number, windowMinutes: number): number[]  // within (now - window, now]
+declare function recent (f: Failures, now: number, windowMinutes: number): number[]  // strictly within (now - window, now]
 declare function withFailure (f: Failures, now: number, windowMinutes: number, limit: number): Failures
-                                                                      // recent(f) + [now], keeping the last `limit`
+                                                                       // recent(f) + [now], keeping the last `limit`
 declare function isExceeded (f: Failures, now: number, windowMinutes: number, limit: number): boolean
-                                                                      // recent(f).length >= limit
+                                                                       // recent(f).length >= limit
 ```
 
-`normalizeEmail` is `email.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').normalize('NFC').toLowerCase()`.
-A malformed counter object reads as empty rather than failing the sign-in: the counters are not
-signed (CD7), and an unreadable one is no evidence of an attack.
+- `normalizeEmail`: `email.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').normalize('NFC').toLowerCase()`.
+- `parseFailures(raw)`: returns `{ failures: [] }` unless `raw` is a plain object whose `failures`
+  is an array of finite numbers (`typeof n === 'number' && Number.isFinite(n)`).
+- `recent(f, now, windowMinutes)`: `const cutoff = now - windowMinutes * 60_000`; returns entries
+  `t` where `t > cutoff && t <= now`.
 
 ### `limits.server.ts`
 
 ```ts
-declare function checkLimits (email: string, address: string): Promise<'allowed' | 'too-many-attempts'>
-declare function recordFailure (email: string, address: string): Promise<void>
+declare function checkLimits (email: string, address: string, now?: number): Promise<'allowed' | 'too-many-attempts'>
+declare function recordFailure (email: string, address: string, now?: number): Promise<void>
 declare function clearPair (email: string, address: string): Promise<void>
 ```
 
-- Objects are `.genoacms/security/sign-in/<key>.json` in the default bucket, read with their version.
-  An absent object is `{ failures: [] }`.
-- `checkLimits` reads both objects; any read error other than absence throws, and `login` turns it
-  into `sign-in-unavailable` (AUTHN-8).
-- `recordFailure` updates each object with `withFailure`, conditional on the version read
-  (`ifVersion`) or on absence (`ifAbsent`); on a precondition failure it reads again and retries, at
-  most three attempts per object. When an object still cannot be written, it logs
-  `console.warn('[genoacms:auth] could not record a failed sign-in: <message>')` and returns. It never
-  throws (AUTHN-9).
-- `clearPair` deletes the pair's object; absence is success; an error is logged as above and swallowed.
+- Reads policy limits via `cachedAccessPolicy()` (`signInFailuresPerPair`,
+  `signInFailuresPerAddress`, `signInWindowMinutes`), reusing the 60 s access-policy cache and
+  immediate local invalidation (`RES-4`).
+- `readCounter(key)`: calls `getInternalObjectStringVersioned(counterPath(key))`.
+  - When `isNotFound(error)`: returns `{ failures: { failures: [] }, version: undefined }`.
+  - Any other error propagates (making `checkLimits` reject and `login` fail with
+    `sign-in-unavailable`).
+  - When found, parses JSON inside `try/catch`; invalid JSON or invalid shape returns
+    `{ failures: { failures: [] }, version }` (keeping `version` so a subsequent conditional write
+    can overwrite the corrupt counter).
+- `checkLimits(email, address, now = Date.now())`: reads both `pairKey(email, address)` and
+  `addressKey(address)` concurrently; returns `'too-many-attempts'` if either `isExceeded` is true,
+  else `'allowed'`.
+- `recordFailure(email, address, now = Date.now())`: updates both `pairKey` and `addressKey` with
+  their respective limits. For each key, attempts up to 3 conditional writes (`ifAbsent: true` when
+  `version === undefined`, else `ifVersion: version`); on `isPreconditionFailed(error)` re-reads and
+  retries. If all 3 attempts fail or another error occurs, logs
+  `console.warn('[genoacms:auth] could not record a failed sign-in: <message>')` (never naming the
+  email or password) and resolves without throwing (`AUTHN-9`).
+- `clearPair(email, address)`: calls `deleteInternalObject(counterPath(pairKey(email, address)))`.
+  Swallows `isNotFound(error)` silently; logs any other error with
+  `console.warn('[genoacms:auth] could not clear sign-in failures: <message>')` (never naming the
+  email or password) and resolves without throwing (`AUTHN-9`).
 
-### `login`
+### `login` (`packages/core/src/lib/script/auth/auth.server.ts`)
 
-```ts
-declare function login (email: string, password: string, cookies: Cookies, address: string): Promise<void>
-```
+1. Check limits (`checkLimits(email, address)`): on rejection, log without email/password and throw
+   `new SignInError('sign-in-unavailable')`; on `'too-many-attempts'`, throw
+   `new SignInError('too-many-attempts')`.
+2. Call `const result = await signIn(email, password)`:
+   - If `result.outcome === 'failed'`: if `result.failure === 'invalid-credentials'`,
+     `await recordFailure(email, address)`; throw `new SignInError(result.failure)`.
+3. Resolve principal `formatHumanPrincipal(result.provider, result.identity.subject)`:
+   - If `!known`: `await recordFailure(email, address)`; throw `new SignInError('invalid-credentials')`.
+4. Start session, write session cookie, `await clearPair(email, address)`, and record `session.sign-in`
+   activity (`ACT-3`).
 
-```pseudo
-if await checkLimits(email, address) is 'too-many-attempts': throw SignInError('too-many-attempts')
-   (a throw of checkLimits: throw SignInError('sign-in-unavailable'))
-result = signIn(email, password)                      // RFC-0030
-if result failed with invalid-credentials, or the identity is not a known principal:
-  await recordFailure(email, address); throw SignInError('invalid-credentials')
-if result failed: throw SignInError(result.failure)  // nothing recorded
-await clearPair(email, address)
-start the session, as RFC-0030
-```
-
-The login route calls `login(username, password, cookies, address)`, where `address` is
-`getClientAddress()`, or `'unknown'` when it throws.
-
-### The policy
+### Policy parsing (`policy.ts` and `policy.server.ts`)
 
 | Field | Default | Bounds |
 | :-- | :-- | :-- |
@@ -121,92 +230,84 @@ The login route calls `login(username, password, cookies, address)`, where `addr
 | `signInFailuresPerAddress` | 50 | 1 to 10,000 |
 | `signInWindowMinutes` | 15 | 1 to 1,440 |
 
-`parseSecurityPolicy` accepts a payload without these three fields and completes them from the
-Tier-1 values (the stanza, else the defaults); present, they are validated like the other numeric
-fields, with `policy.<field> must be between <min> and <max>`. The other fields stay required.
-`policyBounds()` includes the three. `defaultPolicy()` seeds them from the stanza.
+- `parseSecurityPolicy(payload, limitDefaults = DEFAULT_SIGN_IN_LIMITS)` and
+  `parseStoredPolicy(payload, limitDefaults = DEFAULT_SIGN_IN_LIMITS)` substitute
+  `limitDefaults[field]` only when `!Object.hasOwn(payload, field)`; an explicit key with an invalid
+  value (`undefined`, `null`, non-integer, out of range) is refused.
+- `defaultPolicy()` seeds the three fields from `host.security`; `judge()` passes them as
+  `limitDefaults` into `parseStoredPolicy`.
 
 ## Non-goals
 
-- A sweep of old counter objects. CD7's cost asks operators for a lifecycle rule; `genoa` does not set one.
-- Changing the security-policy screen. It shows what `policyBounds()` lists, if it lists it generically; making it show the new fields well is a separate change.
-- Normalizing IPv6 addresses beyond what the hosting layer reports.
-- Limiting anything but password sign-in, such as refreshes.
+- Automatic lifecycle sweep of old counter objects (operators configure a bucket lifecycle rule per
+  `CD7`).
+- Recording failed sign-in activity logs (`ACT-7`) or MCP token rate limits (`MCP-3`) — follow-up
+  wave.
+- HMAC-keyed counter filenames (unsalted SHA-256 is kept per `CD7` so counter checks require no
+  secret-store dependency).
+- Normalizing IPv6 / IPv4-mapped IPv6 address strings beyond what `clientAddressOf(event)` reports.
+- Rate-limiting session refreshes.
 
 ## Tests
 
-**`packages/core/src/lib/script/auth/limits.test.ts`** (unit):
-- `AUTHN-8: normalizes the email as IDS-1 does`: *given* `'  Ada@Example.COM　'` and `'ada@example.com'`, *then* both normalize to `'ada@example.com'`; *given* a decomposed `'ä'` and the composed `'ä'`, *then* the same; a property-based test over arbitrary strings: normalizing twice equals normalizing once.
-- `AUTHN-10: derives the object keys`: *given* `ada@example.com` and `203.0.113.9`, *then* the pair key is `pair-` plus the SHA-256 of `ada@example.com\n203.0.113.9` and the address key `address-` plus the SHA-256 of `203.0.113.9`, both lowercase hexadecimal, computed independently in the test with `node:crypto`.
-- `AUTHN-8: counts only failures within the window`: *given* failures at now − 16 min, now − 14 min and now, a 15-minute window, *then* `recent` holds the last two; at exactly now − 15 min, the failure is out.
-- `AUTHN-8: a limit is reached at the limit, not after it`: *given* 4 recent failures and limit 5, *then* not exceeded; 5, exceeded.
-- `AUTHN-10: keeps at most the limit, oldest dropped`: *given* 5 recent failures and limit 5, *when* one is added, *then* 5 remain and the oldest is gone.
-- `AUTHN-10: a malformed counter reads as empty`: *given* `null`, `{}`, `{ failures: 'x' }`, `{ failures: [1, 'x'] }`, *then* each parses to `{ failures: [] }`.
-
-**`packages/core/src/lib/script/auth/limits.server.test.ts`** (unit; integration: the in-memory storage provider of `session.server.test.ts`, with real preconditions):
-- `AUTHN-8: refuses at the pair's limit`: *given* 5 recorded failures for one email and address, *then* `checkLimits` returns `too-many-attempts`; for the same email from another address, `allowed`.
-- `AUTHN-8: refuses at the address's limit`: *given* 50 failures from one address across 50 emails, *then* a 51st email from that address is refused, and the same email from another address is allowed.
-- `AUTHN-8: an unreadable counter fails closed`: *given* storage failing reads with an error other than absence, *then* `checkLimits` rejects.
-- `AUTHN-10: writes the objects where the document says`: *given* one recorded failure, *then* the bucket holds exactly `.genoacms/security/sign-in/pair-<h>.json` and `address-<h>.json`, each `{ "failures": [<now>] }`.
-- `AUTHN-10: concurrent failures are all recorded`: *given* 4 `recordFailure` calls at once for one key on storage that enforces preconditions, *then* the object holds 4 failures.
-- `AUTHN-10: gives up after three attempts without throwing`: *given* storage that fails every conditional write with a precondition failure, *then* `recordFailure` resolves, made exactly three write attempts per object, and logged one warning.
-- `AUTHN-9: clearing removes the pair and keeps the address`: *given* recorded failures, *when* `clearPair` runs, *then* the pair's object is gone and the address's remains.
-
-**`packages/core/src/lib/script/auth/auth.server.test.ts`** (unit), `./limits.server` and `./providers.server` mocked:
-- `AUTHN-8: a refused attempt reaches no provider`: *given* `checkLimits` refusing, *then* `login` throws `too-many-attempts`, `signIn` was not called, and nothing was recorded.
-- `AUTHN-8: an unreadable counter makes sign-in unavailable`: *given* `checkLimits` rejecting, *then* `sign-in-unavailable`, and `signIn` was not called.
-- `AUTHN-9: a wrong password is recorded`: *given* `signIn` failing `invalid-credentials`, *then* `recordFailure` ran once with the email and address.
-- `AUTHN-9: an unknown principal is recorded as a wrong password`: *given* an identity authorization does not know, *then* `invalid-credentials` and `recordFailure` ran.
-- `AUTHN-9: an outage or a throttled provider records nothing`: *given* `sign-in-unavailable`, and then `too-many-attempts`, *then* `recordFailure` did not run.
-- `AUTHN-9: a success clears the pair`: *given* a successful sign-in, *then* `clearPair` ran once and `recordFailure` did not.
-- `AUTHN-9: a failure to record does not change the outcome`: *given* `recordFailure` logging and resolving, *then* `login` still throws `invalid-credentials`.
-
-**`packages/core/src/lib/script/securityPolicy/policy.test.ts`** (unit):
-- `AUTHN-11: a stored policy without the limits is valid and completed`: *given* a payload with every older field and none of the three, *then* it parses, with 5, 50 and 15.
-- `AUTHN-11: each limit is bounded`: for each field, *given* its min and max, *then* valid; min − 1, max + 1 and a non-integer, *then* refused with `policy.<field> must be between <min> and <max>` or `is not an integer`.
-- `AUTHN-11: the stanza seeds the limits`: *given* a stanza with `signInFailuresPerPair: 7`, *then* the default policy holds 7.
-
-The login route's address fallback is checked by the e2e-level statement AUTHN-8 once core's
-end-to-end tests run in CI; until then, AUTHN-8 and AUTHN-9 keep `e2e` only if the author keeps it
-(as RFC-0030 asks for AUTHN-5).
+- `packages/core/src/lib/script/auth/limits.test.ts` (unit): `AUTHN-8`, `AUTHN-10` — IDS-1 email normalization (with `fast-check` idempotence), SHA-256 key derivation, `(now - window, now]` boundary (exact `now - window` excluded, future `> now` excluded), limit boundary, retention cap dropping oldest, malformed counter parsing to empty.
+- `packages/core/src/lib/script/auth/limits.server.test.ts` (unit, integration): `AUTHN-8`, `AUTHN-9`, `AUTHN-10` — pair limit, address limit across emails, non-`ObjectNotFoundError` read error rejecting (`checkLimits`), malformed JSON reading as empty, exact object paths & JSON, 4 concurrent `recordFailure` calls under preconditions, 3-attempt exhaustion logging warning without email/password and resolving, `clearPair` deleting pair only and swallowing errors after logging.
+- `packages/core/src/lib/script/auth/auth.server.test.ts` (unit): `AUTHN-5`, `AUTHN-8`, `AUTHN-9` — refused attempt skips providers and recording, unreadable counter throws `sign-in-unavailable` without calling providers, wrong password and unknown principal record failure, provider outage/throttling records nothing, success clears pair only, recording failure does not alter outcome.
+- `packages/core/src/lib/script/securityPolicy/policy.test.ts` & `policy.server.test.ts` (unit): `AUTHN-11`, `POL-1`, `POL-3` — stored policy omitting the three fields completes from stanza/defaults, bounds & non-integers enforced, `STRICTEST_ACCESS` and `accessPolicy()` return `5, 50, 15` on damaged/unreachable policy.
+- `packages/core/e2e/signIn.test.ts` (e2e): `AUTHN-8`, `AUTHN-9` — 5 failed sign-ins trigger `too-many-attempts`; successful sign-in clears the pair counter.
 
 ## Steps
 
-1. Baseline: as RFC-0030's, after RFC-0030 is implemented.
-2. Tests, written from this RFC by an agent that has not seen the implementation, marked `it.fails`, committed: `test(core): sign-in limits' tests, expected to fail until implemented (RFC-0031)`.
-3. `config.ts`, then the policy (`policy.ts`, `policy.server.ts`).
-4. `limits.ts`, `limits.server.ts`, then `login` and the route.
-5. Remove the markers without changing an assertion; run §Verification.
-6. Documents, separately: AUTHN-5 and AUTHN-8 to AUTHN-11 current with their test files; CF1 fixed; `verified`; this RFC `implemented`.
-7. A falsification audit of AUTHN-5 and AUTHN-8 to AUTHN-11, recorded as a `CS` entry.
+1. Baseline: run `@genoacms/config` build/test and `@genoacms/core` unit tests + check.
+2. Add config fields (`packages/config/src/config.ts`), rebuild `@genoacms/config`, update `policy.ts`, `policy.server.ts`, `fields.ts`, and shared test fixtures.
+3. Implement `limits.ts`, `limits.server.ts`, and wire `auth.server.ts`, together with all unit/integration/e2e tests in §Tests.
+4. Run §Verification (`config` build, `core` unit tests, `svelte-check`, `docs:check`).
+5. Update `docs/architecture/contracts/authentication.md`, `contracts/README.md`, `docs/architecture/signing.md`, and `docs/architecture/authorization.md` (`AUTHN-5`, `AUTHN-8`–`AUTHN-11`, `POL-1`, `POL-3`, `TIR-3` current; `CF1` fixed) and mark this RFC `auditing` with `commits`.
+6. Run cross-provider falsification audit of `AUTHN-5`, `AUTHN-8`–`AUTHN-11`, fix any findings, record `CS` entry, and mark `implemented`.
 
 ## Verification
 
 ```bash
 pnpm --filter @genoacms/config run build
-# builds
-node scripts/test-level.mjs unit
-# passes; core's report holds the AUTHN-8 to AUTHN-11 tests
+# builds cleanly
+pnpm --filter @genoacms/core run test:unit
+# passes including limits.test.ts, limits.server.test.ts, auth.server.test.ts, policy.test.ts, policy.server.test.ts, sessions.server.test.ts, declared.server.test.ts
 pnpm --filter @genoacms/core run check
 # 0 errors
-pnpm run docs:check
-# 0 errors
+node docs/tools/map.mjs docs && node docs/tools/check-docs.mjs docs
+# 0 error(s), 0 warning(s)
 ```
+
+A falsification audit of `AUTHN-5`, `AUTHN-8` to `AUTHN-11`, and `TIR-3` by an agent from a
+different model family that did not write the code, recorded as a `CS` entry and named in `audit`.
 
 ## Critique
 
 **Pros**
-- One limit covers every adapter, without adapters knowing.
-- A stranger cannot lock an owner out from another address; one address cannot spray many accounts.
-- Existing stored policies stay valid; the limits are tunable without a deploy.
+- One uniform rate limiter covers every authentication adapter before any provider is called,
+  closing `CF1` and unblocking `ACT-7` and `MCP-3`.
+- Resolves all four `CS6` review ambiguities cleanly and aligns `TIR-3` with `AUTHN-8` during
+  default-bucket outages.
+- Reading limits via `cachedAccessPolicy()` avoids an extra signed-policy read and root-signature
+  verification on every sign-in attempt.
 
 **Cons & trade-offs**
-- Two storage reads per sign-in, and two conditional writes per failure.
-- A distributed guess against one account is bounded per address only (CD7).
-- Counter objects accumulate until an operator sets a lifecycle rule.
+- Adds two storage reads on every sign-in attempt and up to two conditional writes on every failed
+  attempt (`CD7`).
+- Counter objects accumulate until an operator configures a bucket lifecycle rule on
+  `.genoacms/security/sign-in/`.
+- Unsalted SHA-256 of IPv4 addresses is brute-force reversible ($2^{32}$ space) by anyone granted
+  default-bucket read access (`storage.md` `BU1` already accepts that default-bucket readers can
+  inspect `.genoacms/` operational state; kept unsalted per `CD7` so counter checks need no secret
+  store).
 
 **Blindspots & missed edge cases**
-- A burst of concurrent attempts is checked before any is recorded, so it can pass the limit by its own size.
-- The `unknown` address is shared by every client a platform cannot identify; behind such a platform, 50 failures anywhere refuse everyone for 15 minutes.
-- An older core reading a policy written with the new fields refuses it as unexpected fields and falls back to its defaults; rolling back across this RFC resets the live policy to the Tier-1 values until it is edited again.
-- Address strings are compared as reported: an IPv4-mapped IPv6 address and its IPv4 form are two keys.
+- A burst of concurrent attempts is checked before any failure is recorded, so a parallel burst can
+  exceed the limit by its concurrency width.
+- Behind a hosting layer where `getClientAddress()` throws, every client shares the `unknown`
+  address key, so 50 failures anywhere block everyone for `signInWindowMinutes`.
+- Rolling back to an older core version after saving a policy containing the three new fields causes
+  the older core to reject the stored policy as having unexpected fields and enter fail-closed
+  `POL-3` recovery mode until the policy is rewritten.
+- Address strings are keyed verbatim as reported: IPv4-mapped IPv6 (`::ffff:1.2.3.4`) and IPv4
+  (`1.2.3.4`) hash to distinct keys.
