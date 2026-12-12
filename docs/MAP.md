@@ -418,6 +418,7 @@ flowchart LR
 | DEP-12 · Function URL | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| DEP-15 · Public access by default (new) | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DOC-1 · Permission per operation | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-2 · Reads return only readable fields | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |

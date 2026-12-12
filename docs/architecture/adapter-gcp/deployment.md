@@ -70,13 +70,14 @@ sequenceDiagram
   A->>A: write <out>/index.js exporting handler (ADP-4)
 ```
 
-**GJ2a. An operator deploys the function.** DEP-6, DEP-7, DEP-8, DEP-9, DEP-10, DEP-11, DEP-12.
+**GJ2a. An operator deploys the function.** DEP-6, DEP-7, DEP-8, DEP-9, DEP-10, DEP-11, DEP-12, DEP-15.
 
 ```mermaid
 sequenceDiagram
   actor O as Operator
   participant P as Deploy procedure
   participant F as Cloud Functions API
+  participant R as Cloud Run IAM API
   O->>P: genoa deploy gcp
   P->>P: stage the build in <workDir>/app, with function.js (DEP-6)
   P->>P: zip exactly the staged directory (DEP-7)
@@ -88,6 +89,9 @@ sequenceDiagram
     P->>F: create, the same settings (DEP-10)
   end
   F-->>P: the operation, awaited (DEP-11)
+  opt allowUnauthenticated is not false (default true)
+    P->>R: getIamPolicy, add roles/run.invoker for allUsers if absent (DEP-15)
+  end
   P-->>O: Function URL: <url> (DEP-12)
 ```
 
@@ -162,6 +166,10 @@ the framework's documented way to filter no route.
 *Cost:* every request for those paths now reaches the handler and costs an invocation, as any other
 path does. The framework a deployed function runs is the one the buildpack installs, not the one the
 end-to-end tests run, since the artifact does not depend on it (GS7).
+
+**GD15. Public unauthenticated access is enabled by default on deploy (GU15; DEP-2, DEP-3, DEP-4, DEP-13, DEP-15).** After `createFunction` / `updateFunction` completes, unless `allowUnauthenticated` is explicitly `false`, the procedure reads the backing Cloud Run service's IAM policy (`run.googleapis.com/v2/<service>:getIamPolicy`) using the operator's credentials (`DEP-13`), preserves all existing bindings and `etag`, and adds `allUsers` to an unconditional `roles/run.invoker` binding via `:setIamPolicy` when not already present.
+*Why:* GenoaCMS is a web application with its own authentication layer. Cloud Run functions (2nd gen) default to requiring a Google Cloud IAM token, returning 403/400 errors to every browser visitor after a fresh deploy unless `roles/run.invoker` is granted to `allUsers` on the backing Cloud Run service (not `roles/cloudfunctions.invoker`, which is 1st gen only). Most operators expect a freshly deployed CMS URL to be reachable from a browser right away, matching AWS Lambda's public function URL (`adapter-aws/deployment.md` LMB-9).
+*Cost:* the operator identity needs `run.services.getIamPolicy` and `run.services.setIamPolicy` on the Cloud Run service (README, IAM), and GCP projects with an Organization Policy restricting `allUsers` (`constraints/iam.allowedPolicyMemberDomains`) must set `allowUnauthenticated: false` (which skips the Cloud Run IAM step; revoking an existing `allUsers` binding is done in Cloud Run IAM).
 
 **The whole configuration is written on every deploy (DEP-10).** No field mask. The config is
 therefore the source of truth, and a setting changed in the console is reverted by the next deploy.
@@ -325,6 +333,25 @@ Two more optional settings (GD5). `origin`: an absolute `http` or `https` origin
 
 - Test: `packages/adapter-gcp/src/deployment/settings.test.ts`
 - Level: unit
+
+#### DEP-15 · Public access by default
+
+Unless `allowUnauthenticated` is `false`, after `createFunction` or `updateFunction` completes
+(DEP-11), the deploy procedure reads the backing Cloud Run service's IAM policy via
+`GET https://run.googleapis.com/v2/<service>:getIamPolicy` (using `result.serviceConfig.service`,
+falling back to `projects/<projectId>/locations/<region>/services/<functionName>`), authenticated
+with the operator credentials of DEP-13 (`https://www.googleapis.com/auth/cloud-platform` scope).
+If an unconditional binding for `roles/run.invoker` already includes `allUsers`, it sends nothing
+further. Otherwise it adds `allUsers` to that binding (or appends
+`{ role: 'roles/run.invoker', members: ['allUsers'] }`), preserving every other binding and `etag`,
+and sends `POST https://run.googleapis.com/v2/<service>:setIamPolicy` with `{ policy }`. A non-ok
+response from either call throws `deploy/iam-failed: <getIamPolicy|setIamPolicy> failed (<status>
+<statusText>)` (including any error body). When `allowUnauthenticated` is `false`, neither IAM call
+is made.
+
+- Test: none yet
+- Level: unit, contract
+- State: new (RFC-0063)
 
 The entry module of DEP-6, byte for byte. The export name is the function's entry point (DEP-10):
 
