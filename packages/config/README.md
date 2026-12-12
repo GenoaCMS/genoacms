@@ -8,9 +8,11 @@ GenoaCMS configuration.
 - `@genoacms/config/vite`: the `genoa()` plugin, which serves the runtime manifest as `virtual:genoa/manifest` (types: `@genoacms/config/client`).
 - `@genoacms/config/build`: `createRuntimePackage()`, which writes a build artifact's `package.json` from what its server output imports.
 
-The CLI passes four facts into Vite and SvelteKit: `GENOA_PROJECT` (absolute project root),
-`GENOA_CONFIG` (absolute config file, optional), `GENOA_TARGET` (deployment target) and `GENOA_MODE`
-(`development` or `production`).
+The CLI passes six facts into Vite and SvelteKit: `GENOA_PROJECT` (absolute project root),
+`GENOA_CONFIG` (absolute config file, optional), `GENOA_TARGET` (deployment target), `GENOA_MODE`
+(`development` or `production`), `GENOA_NO_INLINE` (`1` to refuse `inline()` values in a
+production build, optional) and `GENOA_SILENT_INLINE` (`1` to suppress duplicate `config/inline`
+warnings in Vite and SvelteKit build workers, optional).
 
 ## A config file
 
@@ -58,6 +60,7 @@ const manifest = await loadConfig({ root: process.cwd(), mode: 'production' })
 ```
 
 `loadConfig` rejects with a `ConfigError` listing every problem at once. Each issue has a stable `code`
-and a config `path`, and never includes an option's value.
+and a config `path`, and never includes an option's value. An `authentication` or `languages` stanza
+without a provider, for instance, is `config/missing-providers`.
 
 See [`docs/architecture/configuration.md`](../../docs/architecture/configuration.md).

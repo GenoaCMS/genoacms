@@ -13,6 +13,15 @@ describe('genoaEnvironment', () => {
     })
   })
 
+  test('CLI-5: genoaEnvironment sets GENOA_NO_INLINE only when noInline is true and GENOA_SILENT_INLINE only when silentInline is true', () => {
+    assert.equal(genoaEnvironment({ root: '/p', mode: 'production', noInline: true }).GENOA_NO_INLINE, '1')
+    assert.equal(genoaEnvironment({ root: '/p', mode: 'production', silentInline: true }).GENOA_SILENT_INLINE, '1')
+    for (const value of [false, undefined]) {
+      assert.equal(Object.hasOwn(genoaEnvironment({ root: '/p', mode: 'production', noInline: value }), 'GENOA_NO_INLINE'), false)
+      assert.equal(Object.hasOwn(genoaEnvironment({ root: '/p', mode: 'production', silentInline: value }), 'GENOA_SILENT_INLINE'), false)
+    }
+  })
+
   test('CLI-5: never sets an empty value', () => {
     const facts = [
       { root: '/p', mode: 'development' },

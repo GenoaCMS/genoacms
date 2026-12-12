@@ -134,6 +134,13 @@ describe('upsertEntry', () => {
         expect(parseEntries(upsertEntry(once, 'A', '2')).size).toBe(1)
     })
 
+    it('DST-7: upsertEntry replaces the first occurrence and drops later duplicate keys', () => {
+        const content = '# head\nA=1\nB=2\n\nexport A=3\n# tail\nA="4"\nC=5\n'
+        const written = upsertEntry(content, 'A', '9')
+        expect(written).toBe('# head\nA=9\nB=2\n\n# tail\nC=5\n')
+        expect(parseEntries(written).get('A')).toBe('9')
+    })
+
     it('DST-7: writes into an empty file', () => {
         expect(upsertEntry('', 'A', '1')).toBe('A=1\n')
     })

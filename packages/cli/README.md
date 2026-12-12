@@ -114,7 +114,7 @@ Runs `build`, then resolves the target's options on your machine, including the 
 genoa database [--config <file>] [--mode <mode>]
 ```
 
-Opens the default bucket's storage provider and offers a menu: delete a collection, continue (shows the menu again) or exit. Deleting lists the collections stored in `.genoacms/databases/<database>/collections/` of that bucket, for each database of the config, offers each as `<database>/<file name>`, and deletes the one you choose. The menu also offers to add a collection; that does nothing yet.
+Opens the default bucket's storage provider and offers a menu: delete a collection, continue (shows the menu again) or exit. Deleting lists the collections stored in `.genoacms/databases/<database>/collections/` of that bucket, for each database of the config, offers each as `<database>/<file name>`, deletes the one you choose and returns to the menu. Cancelling the list deletes nothing; cancelling the menu ends the command. The menu also offers to add a collection; that does nothing yet.
 
 ### `genoa roles`
 
@@ -142,6 +142,8 @@ Warns what rotating the root trust anchor does and asks for confirmation, `No` b
 | `GENOA_MODE` | `development` or `production` |
 | `GENOA_CONFIG` | the resolved `--config`, only when `--config` is given |
 | `GENOA_TARGET` | the deployment target, only for `build` |
+| `GENOA_SILENT_INLINE` | `1`, only for `build` (suppresses duplicate inline warnings in Vite and SvelteKit workers) |
+| `GENOA_NO_INLINE` | `1`, only for `build` with `--no-inline` |
 
 A `GENOA_*` variable in your own shell does not reach Vite. When `dev` or `build` spawns Vite and it exits non-zero, the command fails with `cli/vite-failed: vite <arguments> exited with <code>`.
 

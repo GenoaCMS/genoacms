@@ -11,6 +11,10 @@ interface KitAdapterRequest {
   mode: 'development' | 'production'
   /** Target name. Fallback: deployment.default, then the first key of deployment.targets. */
   target?: string
+  /** GENOA_NO_INLINE: inline() becomes an error in production mode. */
+  forbidInline?: boolean
+  /** GENOA_SILENT_INLINE: suppress duplicate config/inline warnings. */
+  silentInline?: boolean
 }
 
 type KitAdapter = ReturnType<SvelteKitAdapterFactory>
@@ -43,7 +47,13 @@ async function adapterOf (descriptor: Descriptor, options: unknown, root: string
  * the build (build.md PD10, PD11).
  */
 async function resolveKitTarget (request: KitAdapterRequest): Promise<KitTarget> {
-  const manifest = await loadConfig({ root: request.root, file: request.file, mode: request.mode })
+  const manifest = await loadConfig({
+    root: request.root,
+    file: request.file,
+    mode: request.mode,
+    forbidInline: request.forbidInline,
+    ...(request.silentInline === true ? { onWarning: () => {} } : {})
+  })
   const targets = manifest.config.deployment?.targets ?? {}
   if (Object.keys(targets).length === 0) {
     if (request.target !== undefined) throw singleIssueError('config/no-deployment-target', 'deployment.targets', `target ${request.target} was requested and the config declares none`)

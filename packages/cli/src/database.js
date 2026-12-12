@@ -1,16 +1,20 @@
-import { select } from '@clack/prompts'
+import { isCancel, select } from '@clack/prompts'
 import { loadConfig, importFromProject } from '@genoacms/config/load'
 import { createHost } from '@genoacms/config/host'
 
 const collectionsDirectoryOf = database => `.genoacms/databases/${database}/collections/`
 
 /**
- * The default bucket's storage provider, constructed through a host like the runtime's. Everything
- * happens inside the command, so importing this module does no I/O.
+ * A host like the runtime's. Everything happens inside the command, so importing this module does no
+ * I/O.
  */
-async function openStorage ({ root, file, mode }) {
+async function createProjectHost ({ root, file, mode }) {
   const manifest = await loadConfig({ root, file, mode })
-  const host = createHost({ manifest, load: s => importFromProject(s, root), projectRoot: root })
+  return createHost({ manifest, load: s => importFromProject(s, root), projectRoot: root })
+}
+
+/** The default bucket's storage provider. */
+async function openStorage (host) {
   const storage = await host.storageForBucket(host.defaultBucket)
   return { host, storage, bucket: host.defaultBucket }
 }
@@ -79,30 +83,29 @@ function addCollection() {
 
 async function deleteCollection(session) {
   const collection = await selectCollection(session)
-  if (!collection) return
+  if (isCancel(collection) || !collection) return
   await session.storage.deleteObject({ name: collection, bucket: session.bucket })
 }
 
+async function runMode (mode, session) {
+  if (mode === 'add') addCollection()
+  if (mode === 'delete') await deleteCollection(session)
+}
+
+// CLI-10
 async function menu (session) {
-  const mode = await selectMode()
-  switch (mode) { case 'add':
-      addCollection()
-      break
-    case 'delete':
-      await deleteCollection(session)
-      break
-    case 'exit':
-      return
-    default:
-      await menu(session)
+  for (;;) {
+    const mode = await selectMode()
+    if (isCancel(mode) || mode === 'exit') return
+    await runMode(mode, session)
   }
 }
 
 export default async function database(ctx) {
-  const session = await openStorage(ctx)
+  const host = await createProjectHost(ctx)
   try {
-    await menu(session)
+    await menu(await openStorage(host))
   } finally {
-    await session.host.close()
+    await host.close()
   }
 }

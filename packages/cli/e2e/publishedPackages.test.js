@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url'
 
 const REPOSITORY = fileURLToPath(new URL('../../..', import.meta.url))
 const PACKAGES = join(REPOSITORY, 'packages')
-const INSTALLED = ['@genoacms/cli', '@genoacms/core', '@genoacms/config', '@genoacms/adapter-node', '@genoacms/adapter-gcp', '@genoacms/authentication-adapter-array']
+const INSTALLED = ['@genoacms/cli', '@genoacms/core', '@genoacms/config', '@genoacms/adapter-node', '@genoacms/adapter-gcp', '@genoacms/authentication-adapter-array', '@genoacms/language-adapter-ts']
 const TEST_TOOLING = ['@vitest+browser-playwright@', '@playwright+test@']
 const MINUTE = 60000
 
 const CONFIG = `import {
-  defineConfig, storageProvider, databaseProvider, authenticationProvider, secretsProvider, deploymentTarget, inline
+  defineConfig, storageProvider, databaseProvider, authenticationProvider, secretsProvider, languageProvider, deploymentTarget, inline
 } from '@genoacms/config'
 
 export default defineConfig({
@@ -31,7 +31,7 @@ export default defineConfig({
     providers: { firestore: databaseProvider('@genoacms/adapter-gcp/database', { projectId: 'consumer', databaseId: '(default)' }) },
     databases: { main: { provider: 'firestore', collections: [] } }
   },
-  languages: {},
+  languages: { providers: { ts: languageProvider('@genoacms/language-adapter-ts', {}) } },
   deployment: {
     targets: {
       node: deploymentTarget('@genoacms/adapter-node', {}),

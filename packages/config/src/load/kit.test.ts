@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { join } from 'node:path'
 import * as kit from './kit.js'
 import { clearLoadCache } from './index.js'
@@ -76,6 +76,24 @@ describe('resolveKitTarget', () => {
     const target = await resolveKitTarget({ root, mode: 'development' })
     expect(target.origin).toBeUndefined()
     expect(target.adapter.name).toBe('fake-kit')
+  })
+
+  it('BLD-2: resolveKitTarget forwards forbidInline and silentInline to loadConfig', async () => {
+    const { root } = project(baseConfig())
+    await expect(resolveKitTarget({ root, mode: 'production', forbidInline: true })).rejects.toMatchObject({
+      issues: [expect.objectContaining({ code: 'config/inline-forbidden' })]
+    })
+    clearLoadCache()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await resolveKitTarget({ root, mode: 'production', silentInline: true })
+      expect(warn).not.toHaveBeenCalled()
+      clearLoadCache()
+      await resolveKitTarget({ root, mode: 'production' })
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('BLD-2: returns neither adapter nor origin without targets', async () => {

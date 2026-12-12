@@ -106,7 +106,8 @@ function joinLines (lines) {
 }
 
 /**
- * Replaces the entry in place when present, so surrounding comments and ordering survive a rewrite.
+ * Replaces the first entry of the key in place and drops its later ones, so surrounding comments and
+ * ordering survive a rewrite and the written value is the one read back.
  *
  * @param {string} content
  * @param {string} key
@@ -119,7 +120,8 @@ function upsertEntry (content, key, value) {
     const lines = splitLines(content)
     const index = lines.findIndex(line => readEntryKey(line) === key)
     if (index === -1) return joinLines([...lines, entry])
-    return joinLines(lines.map((line, position) => position === index ? entry : line))
+    const later = lines.slice(index + 1).filter(line => readEntryKey(line) !== key)
+    return joinLines([...lines.slice(0, index), entry, ...later])
 }
 
 /**

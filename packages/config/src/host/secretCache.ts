@@ -1,5 +1,5 @@
 interface SecretCache {
-  /** One fetch per key per host. Concurrent callers share the promise; a rejected fetch is dropped. */
+  /** Concurrent callers share one fetch per key; only a fetch that resolves to a value is kept. */
   get: (key: string, fetch: () => Promise<string | undefined>) => Promise<string | undefined>
   clear: () => void
 }
@@ -7,8 +7,8 @@ interface SecretCache {
 /**
  * Resolved option secrets, for the life of the host.
  *
- * `undefined` is cached too: a key missing now stays missing until the process restarts, which is
- * the unit of rotation. A rejection is not, so a store that was briefly unreachable is asked again.
+ * A missing key and a rejected read are not kept, so a secret added later, or a store that was
+ * briefly unreachable, is asked again.
  */
 function createSecretCache (): SecretCache {
   const entries = new Map<string, Promise<string | undefined>>()
@@ -18,7 +18,9 @@ function createSecretCache (): SecretCache {
       if (cached !== undefined) return await cached
       const fetching = fetch()
       entries.set(key, fetching)
-      fetching.catch(() => { if (entries.get(key) === fetching) entries.delete(key) })
+      // REF-5
+      const forget = (): void => { if (entries.get(key) === fetching) entries.delete(key) }
+      fetching.then(value => { if (value === undefined) forget() }, forget)
       return await fetching
     },
     clear () { entries.clear() }

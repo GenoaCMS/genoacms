@@ -412,6 +412,7 @@ The loader reports every problem at once, each with the path of the offending fi
 | `config/evaluation-failed` | the file throws while it is evaluated, or imports something missing |
 | `config/not-an-object` | the default export is not a plain object |
 | `config/missing-stanza` | a required stanza is absent or not an object |
+| `config/missing-providers` | `authentication.providers` or `languages.providers` holds no provider |
 | `config/invalid-provider-entry` | a provider entry is not `{ adapter, options }`; use the helpers |
 | `config/descriptor-not-found` | the adapter specifier cannot be loaded; is the package installed? |
 | `config/descriptor-invalid` | the module at the specifier is not an adapter descriptor |

@@ -24,6 +24,7 @@ interface ResolvedSlot {
 }
 
 const REQUIRED_STANZAS = ['authentication', 'database', 'storage', 'secrets', 'languages', 'authorization', 'security']
+const REQUIRED_PROVIDER_STANZAS = ['authentication', 'languages'] as const
 const INTEGER_KEY = /^(0|[1-9][0-9]*)$/
 
 const join = (path: string, key: string): string => path === '' ? key : `${path}.${key}`
@@ -64,10 +65,18 @@ const recordAt = (config: Record<string, unknown>, stanza: string, key: string):
   return isPlainObject(parent[key]) ? parent[key] : undefined
 }
 
+const providerCount = (config: Record<string, unknown>, stanza: string): number =>
+  Object.keys(recordAt(config, stanza, 'providers') ?? {}).length
+
 // LDR-1
 const missingStanzas = (ctx: RuleContext): ConfigIssue[] => REQUIRED_STANZAS
   .filter(stanza => !isPlainObject(ctx.config[stanza]))
   .map(stanza => issue('config/missing-stanza', stanza, 'is required and must be an object'))
+
+// LDR-1
+const missingProviders = (ctx: RuleContext): ConfigIssue[] => REQUIRED_PROVIDER_STANZAS
+  .filter(stanza => isPlainObject(ctx.config[stanza]) && providerCount(ctx.config, stanza) === 0)
+  .map(stanza => issue('config/missing-providers', `${stanza}.providers`, 'at least one provider is required'))
 
 // LDR-1
 const invalidProviderEntries = (ctx: RuleContext): ConfigIssue[] => ctx.slots
@@ -75,10 +84,16 @@ const invalidProviderEntries = (ctx: RuleContext): ConfigIssue[] => ctx.slots
   .map(slot => issue('config/invalid-provider-entry', slot.path, "must be { adapter: '<descriptor specifier>', options: { … } }"))
 
 // LDR-2
+function numberProblem (value: number): string | undefined {
+  if (Object.is(value, -0)) return 'is -0, which JSON cannot represent'
+  return Number.isFinite(value) ? undefined : `is ${value}, which JSON cannot represent`
+}
+
+// LDR-2
 function serializationProblem (value: unknown): string | undefined {
   if (value === undefined) return 'is undefined: remove the key or give it a value'
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return undefined
-  if (typeof value === 'number') return Number.isFinite(value) ? undefined : `is ${value}, which JSON cannot represent`
+  if (typeof value === 'number') return numberProblem(value)
   if (typeof value === 'function') return 'is a function: the config must evaluate to data'
   if (typeof value === 'bigint' || typeof value === 'symbol') return `is a ${typeof value}, which JSON cannot represent`
   if (Array.isArray(value) || isPlainObject(value)) return undefined
@@ -86,9 +101,25 @@ function serializationProblem (value: unknown): string | undefined {
   return `is an instance of ${name}, which does not survive JSON`
 }
 
-const unserializableValues = (ctx: RuleContext): ConfigIssue[] =>
-  collect(ctx.config, '', value => serializationProblem(value) !== undefined)
-    .map(({ value, path }) => issue('config/not-serializable', path, serializationProblem(value) as string))
+const symbolKeys = (value: unknown): symbol[] =>
+  Array.isArray(value) || isPlainObject(value) ? Object.getOwnPropertySymbols(value) : []
+
+// LDR-2
+function serializationIssues (value: unknown, path: string): ConfigIssue[] {
+  const problem = serializationProblem(value)
+  if (problem !== undefined) return [issue('config/not-serializable', path, problem)]
+  return symbolKeys(value)
+    .map(key => issue('config/not-serializable', join(path, String(key)), 'has a symbol key, which JSON cannot represent'))
+}
+
+function unserializableValues (ctx: RuleContext): ConfigIssue[] {
+  const found: ConfigIssue[] = []
+  walk(ctx.config, '', (value, path) => {
+    found.push(...serializationIssues(value, path))
+    return undefined
+  })
+  return found
+}
 
 // LDR-3
 const kindMismatches = (ctx: RuleContext): ConfigIssue[] => resolvedSlots(ctx)
@@ -155,10 +186,10 @@ const invalidSecretKeys = (ctx: RuleContext): ConfigIssue[] => collect(ctx.confi
 
 // LDR-9
 function secretsProviderCount (ctx: RuleContext): ConfigIssue[] {
-  const providers = recordAt(ctx.config, 'secrets', 'providers')
-  if (providers === undefined || Object.keys(providers).length === 1) return []
-  return [issue('config/secrets-provider-count', 'secrets.providers',
-    `exactly one provider is allowed, found ${Object.keys(providers).length}`)]
+  if (!isPlainObject(ctx.config.secrets)) return []
+  const count = providerCount(ctx.config, 'secrets')
+  if (count === 1) return []
+  return [issue('config/secrets-provider-count', 'secrets.providers', `exactly one provider is allowed, found ${count}`)]
 }
 
 // LOG-4
@@ -250,6 +281,7 @@ const principalRules = (ctx: RuleContext): ConfigIssue[] => principalIssues(ctx)
 
 const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   missingStanzas,
+  missingProviders,
   invalidProviderEntries,
   unserializableValues,
   kindMismatches,

@@ -14,6 +14,7 @@ const { evaluateConfigModule } = await import('../load/evaluate.js')
 const cleanups: Array<() => Promise<void> | void> = []
 afterEach(async () => {
   clearLoadCache()
+  vi.unstubAllEnvs()
   vi.mocked(evaluateConfigModule).mockClear()
   while (cleanups.length > 0) await cleanups.pop()?.()
 })
@@ -58,6 +59,25 @@ describe('the genoa() plugin', () => {
     plugin.config({}, { command: 'build', mode: 'production' })
     for (let i = 0; i < 5; i++) await plugin.configResolved({})
     expect(evaluateConfigModule).toHaveBeenCalledTimes(1)
+  })
+
+  it('LDR-14, BLD-1: genoa plugin refuses inline credentials when GENOA_NO_INLINE=1 and suppresses inline warnings when GENOA_SILENT_INLINE=1', async () => {
+    vi.stubEnv('GENOA_NO_INLINE', '1')
+    const { root, file } = project()
+    await expect(resolved(root, file, 'build')).rejects.toMatchObject({
+      issues: [expect.objectContaining({ code: 'config/inline-forbidden', path: 'authentication.providers.array.options.credentials' })]
+    })
+    vi.unstubAllEnvs()
+    clearLoadCache()
+    vi.stubEnv('GENOA_SILENT_INLINE', '1')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await resolved(root, file, 'build')
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+      vi.unstubAllEnvs()
+    }
   })
 
   it('BLD-1, LDR-20: takes the mode from GENOA_MODE rather than from the Vite command', async () => {
