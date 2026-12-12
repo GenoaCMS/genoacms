@@ -1,5 +1,23 @@
 # @genoacms/cli
 
+## 0.4.0
+
+### Minor Changes
+
+- [#43](https://github.com/GenoaCMS/genoacms/pull/43) [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Human principals are keyed by provider, as `<provider>:<subject>`, in `users.json`, in `authorization.assignments`, in access tokens and in activity entries (RFC-0057). The configuration refuses an authentication provider key equal to `agent` or containing `:`, an assignment naming an unconfigured provider, and an assignment naming an undeclared role. Grant caching follows the live `grantCacheSeconds`, and role and account changes take effect at once in the instance that made them. The unused `config:adapters:manage` permission and the `SuperAdmin` guard are removed. A principal holding only `config:users:manage` can manage accounts and agents.
+
+  Before deploying: delete `.genoacms/authorization/users.json`, or migrate its keys to `<provider>:<subject>`, remove any `config:adapters:manage` grant from `roles.json`, and prefix human assignments in `genoa.config` with their provider key. A `users.json` with bare subjects is quarantined and replaced, and sessions issued before the upgrade are renewed on their next request.
+
+- [#43](https://github.com/GenoaCMS/genoacms/pull/43) [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Secrets, configuration and CLI hygiene (RFC-0061). A missing secret is no longer cached, and creating the secrets store and reading a secret each have their own timeout (`provider/secrets-unavailable`, `provider/secret-unavailable`). `.genoacms/secrets.env` gets mode `0600` before anything is written to it, a stale lock is recovered only by the claim that moved it, and a repeated key is written once. `genoa build` prints each inline-configuration warning once and passes `--no-inline` through to the build. `genoa database` closes its host and handles cancel.
+
+  Breaking: the configuration refuses an empty `secrets`, `authentication` or `languages` section, the value `-0`, and symbol-keyed values.
+
+### Patch Changes
+
+- Updated dependencies [[`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee)]:
+  - @genoacms/internal@0.3.0
+  - @genoacms/config@0.3.0
+
 ## 0.3.3
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @genoacms/adapter-aws
 
+## 0.12.0
+
+### Minor Changes
+
+- [#43](https://github.com/GenoaCMS/genoacms/pull/43) [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Deploys default to Node 24: `nodejs24` on Cloud Run functions and `nodejs24.x` on Lambda, which also gains an optional `runtime` setting (RFC-0063).
+
+  A GCP deploy now makes the function public by default, granting `roles/run.invoker` to `allUsers` on its Cloud Run service, so a fresh deploy answers instead of failing Cloud Run's IAM check. Set `allowUnauthenticated: false` to keep it private. The deploying identity needs `run.services.getIamPolicy` and `run.services.setIamPolicy`, for example through `roles/run.admin`, unless `allowUnauthenticated` is `false`.
+
+- [#43](https://github.com/GenoaCMS/genoacms/pull/43) [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A storage request the provider refuses fails with the new `StorageAccessDeniedError` (`storage/access-denied`) from `@genoacms/contracts/storage`, keeping the provider's error as its `cause` (RFC-0060). The Cloud Storage, S3 and MinIO adapters map their 403 and `AccessDenied` answers, and Cloud Storage its signing denials, to it. Core answers such a denial with 403, and every error page shows an error ID that matches the server log line holding the full cause.
+
+### Patch Changes
+
+- Updated dependencies [[`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee)]:
+  - @genoacms/contracts@0.4.0
+
 ## 0.11.0
 
 ### Minor Changes
