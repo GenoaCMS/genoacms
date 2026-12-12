@@ -305,6 +305,7 @@ Every `G` ID, where it lives, and its state.
 | GS13 | Falsification audit of AUTH-1 to AUTH-10 | run at `9f43931`; finding GF34 | README |
 | GS14 | Drift audit of the GCP documents | run at `9f43931`; findings GF35 to GF37, the rest in its report | README |
 | GS15 | Review and falsification audit of ADP-5 and ADP-6 as changed by RFC-0033 | run 2026-10-09; gaps closed before `c357deb` | README |
+| GS16 | Falsification audit of RFC-0063 (`DEP-*`, `LMB-*`) | run 2026-12-12 at `9882f21d`; gaps closed in `a3d92c4f` | [`deployment.md`](deployment.md) |
 | GQ1 | Which function settings become options | answered by GD3 | [`deployment.md`](deployment.md) |
 | GQ2 | Should the deploy check IAM grants? | recommendation: no | [`deployment.md`](deployment.md) |
 | GJ1 | Build the function | current | [`deployment.md`](deployment.md) |

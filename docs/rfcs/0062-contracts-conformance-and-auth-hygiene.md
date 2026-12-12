@@ -3,8 +3,8 @@ type: rfc
 number: 62
 title: Contracts, conformance, and authentication hygiene
 status: auditing
-commits: [4dcc3bbc]
-audit: []
+commits: [4dcc3bbc, a3d92c4f]
+audit: [CS11]
 depends: []
 architecture: [architecture/contracts/adapter-model.md, architecture/contracts/authentication.md, architecture/contracts/conformance.md, architecture/contracts/README.md, architecture/adapter-gcp/authentication-identity-platform.md]
 changes: [AUTHN-2 compatible, AUTHN-13 breaking, CONF-1 editorial, CONF-4 compatible, CONF-6 compatible, AUTH-8 editorial]

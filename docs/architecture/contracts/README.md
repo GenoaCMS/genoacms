@@ -158,6 +158,7 @@ Every `C` ID, where it lives, and its state.
 | CS8 | Falsification audit of the database contract | current | [`database.md`](database.md) |
 | CS9 | The adapter model's Specification from the types | current | [`adapter-model.md`](adapter-model.md) |
 | CS10 | Falsification audit of RFC-0051's statements | run 2026-11-29 at `6626c366`; CF68 to CF70 and findings in five other documents | [`logging.md`](logging.md) |
+| CS11 | Falsification audit of RFC-0031 and RFC-0062 | run 2026-12-12 at `a0d23228` and `4dcc3bbc`; test gaps closed in `a3d92c4f` | [`authentication.md`](authentication.md) |
 | CF12 | Parts of the sign-in trial that no test checks | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF13 | Revalidation of a family without a provider is checked with no failure | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF14 | The array adapter's `getIdentity` is tested only with its own subject and an unknown one | fixed, RFC-0030 | [`authentication.md`](authentication.md) |

@@ -292,6 +292,14 @@ by reading it, and RFC-0038 fixed them (BF7 mitigated).
 the storage service, a manifest and twenty MCP page edits, and `streamToString` itself, under any split
 (property-based). No test reads a large non-ASCII object through a real provider's stream. A falsification audit on 2026-10-28, by an agent that did not write the code, found no counterexample. It found the session store unpinned, its own tests stubbing the decoding; a session-family test now covers it. Not stated, and not tested: chunk types other than strings and byte arrays, which `Buffer.concat` refuses; a stream closed without an error, which fails the read with `ERR_STREAM_PREMATURE_CLOSE`; a stream that never ends, which never answers; and a size limit.
 
+**BS2.** 2026-12-12, falsification audit of STOR-15, STOR-17, STO-4, STO-6, STO-7, STO-13, OBJ-3,
+OBJ-10, OBJ-11, OBJ-12, MIO-11, MIO-13, BRW-16, SHL-2 and ACT-4 as RFC-0060 changed them (`7b70d835`),
+by a fresh agent on another model family that wrote none of the code, with 33 targeted mutations
+(29 killed, 0 equivalent, 4 test gaps, 0 code defects). Closed all 4 surviving gaps in `a3d92c4f`:
+non-`SigningError` `PERMISSION_DENIED` propagation (`adapter-gcp/src/storage/runtime.test.ts`),
+plain-object batch `cause` JSON logging (`hooks.server.test.ts`), `null` error fallback on `+error.svelte`
+(`+error.browser.test.ts`), and wrapped `StorageAccessDeniedError` in storage actions (`actions.test.ts`).
+
 ## Specification
 
 ### The user layer

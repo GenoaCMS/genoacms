@@ -3,8 +3,8 @@ type: rfc
 number: 63
 title: Node 24 cloud deploy runtimes, AWS runtime option, and GCP public access by default
 status: auditing
-commits: [9882f21d]
-audit: []
+commits: [9882f21d, a3d92c4f]
+audit: [GS16]
 depends: []
 architecture: [architecture/adapter-gcp/deployment.md, architecture/adapter-gcp/README.md, architecture/adapter-aws/deployment.md, architecture/adapter-aws/README.md]
 changes: [DEP-2 compatible, DEP-3 breaking, DEP-4 compatible, DEP-13 compatible, DEP-15 added, LMB-2 compatible, LMB-3 compatible, LMB-9 breaking, LMB-11 breaking]

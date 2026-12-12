@@ -195,10 +195,10 @@ property with `runs` generated cases (default 50).
   inserted before `@`, `#suffix` appended, a dot inserted into (or dots removed from) the local
   part, and Unicode lookalikes of the local part (zero-width space prefix, combining acute accent,
   fullwidth ASCII letter).
-- `getIdentity` returns `null` for any non-empty string other than the fixture's subject: generated
-  at random, as near misses of the fixture's subject, and every fixture identity's email. As
-  examples, it also returns `null` for the subject with a zero-width space before it, with a
-  combining mark after its first character, and with its first ASCII letter, if any, in its
+- `getIdentity` returns `null` for any non-empty string other than the fixture's or `secondFactor`'s
+  subject: generated at random, as near misses of the fixture's subject, and every fixture identity's
+  email. As examples, it also returns `null` for the subject with a zero-width space before it, with
+  a combining mark after its first character, and with its first ASCII letter, if any, in its
   fullwidth form.
 - With `disabled`, its correct password returns `{ rejected: 'disabled' }` or
   `{ rejected: 'credentials' }`, and `getIdentity` returns `null` for its subject.
@@ -209,9 +209,9 @@ property with `runs` generated cases (default 50).
   `credentials` on each call independently), and every wrong password returns
   `{ rejected: 'credentials' }`.
 
-For a wrong password or an unknown email, and anywhere in a property, an error whose message starts
-with `authentication/throttled` is also an accepted answer, except that at least one wrong-password
-call and at least one unknown-email call in each rejection test must return
+For a wrong password, an unknown email, or an unknown subject, and anywhere in a property, an error
+whose message starts with `authentication/throttled` is also an accepted answer, except that at least
+one wrong-password call and at least one unknown-email call in each rejection test must return
 `{ rejected: 'credentials' }` rather than throttling every wrong input. Each test allows two
 minutes, because a real provider answers each of its calls over the network. Each test carries the
 IDs it checks (CD4). The fixture's identities exist before the suite runs; the suite creates none,

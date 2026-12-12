@@ -3,8 +3,8 @@ type: rfc
 number: 60
 title: StorageAccessDeniedError contract, adapter mapping, and core error page
 status: auditing
-commits: [7b70d835]
-audit: []
+commits: [7b70d835, a3d92c4f]
+audit: [BS2]
 depends: []
 architecture: [architecture/contracts/storage.md, architecture/storage.md, architecture/shell.md, architecture/activity.md, architecture/adapter-gcp/storage.md, architecture/adapter-aws/storage.md, architecture/adapter-minio.md]
 changes: [STOR-15 compatible, STOR-17 added, STO-4 compatible, STO-6 compatible, STO-7 compatible, STO-13 added, OBJ-3 compatible, OBJ-6 compatible, OBJ-7 compatible, OBJ-10 compatible, OBJ-11 compatible, OBJ-12 added, MIO-4 compatible, MIO-7 compatible, MIO-11 compatible, MIO-13 compatible, BRW-16 compatible, ACT-4 compatible, SHL-2 added]

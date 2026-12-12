@@ -3,8 +3,8 @@ type: rfc
 number: 31
 title: Core limits failed sign-ins
 status: auditing
-commits: [a0d23228]
-audit: []
+commits: [a0d23228, a3d92c4f]
+audit: [CS11]
 depends: [30, 49, 52, 56, 57]
 architecture: [architecture/contracts/authentication.md, architecture/contracts/README.md, architecture/signing.md, architecture/authorization.md]
 changes: [AUTHN-5 compatible, AUTHN-8 added, AUTHN-9 added, AUTHN-10 added, AUTHN-11 added, POL-1 compatible, POL-3 compatible, TIR-3 compatible]

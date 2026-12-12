@@ -175,6 +175,7 @@ D5 became SD5, and U3 and U11 SU3 and SU11.
 ### Verification
 
 - **SS1, drift audit and Specification from the code, at `f18f6205`, 2026-11-26.** The Specification was written from `packages/config/src/references.ts`, `src/host/` and `packages/adapter-secrets-env/src/`. LS3 (`cli.md`) had audited the earlier text at `9f43931`; its D23 to D25 are SF1 to SF3 and SF5. No falsification audit of these statements has run.
+- **SS2, falsification audit of REF-4, REF-5, DST-3, DST-6, DST-7, `configuration.md` LDR-1, LDR-2, LDR-9, LDR-14, `build.md` BLD-1, BLD-2, and `cli.md` CLI-5, CLI-7, CLI-10 as RFC-0061 changed them (`5b69234a`), 2026-12-12.** Run by a fresh agent on another model family that wrote none of the code, with 37 targeted mutations (28 killed, 0 equivalent, 9 test gaps, 0 code defects). Closed all 9 surviving gaps in `a3d92c4f`: stale-fetch identity guard after `clear()` (`host.test.ts`), 30 s non-stale lock boundary, exact `lock-timeout` error text, and `ino`/`mtimeMs` restore interleavings (`adapter-secrets-env/src/runtime.test.js`), missing-stanza isolation and `+0` acceptance (`loader.test.ts`), and `forbidInline`/`silentInline` forwarding in `packages/core/vite.config.ts` (`packages/core/src/vite.config.test.ts`).
 
 ## Specification
 

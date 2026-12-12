@@ -3,8 +3,8 @@ type: rfc
 number: 61
 title: Secrets, config loader, and CLI hygiene
 status: auditing
-commits: [5b69234a]
-audit: []
+commits: [5b69234a, a3d92c4f]
+audit: [SS2]
 depends: []
 architecture: [architecture/secrets.md, architecture/configuration.md, architecture/build.md, architecture/cli.md]
 changes: [REF-4 compatible, REF-5 compatible, DST-3 compatible, DST-6 compatible, DST-7 compatible, LDR-1 breaking, LDR-2 breaking, LDR-9 breaking, LDR-14 compatible, BLD-1 compatible, BLD-2 compatible, CLI-5 compatible, CLI-7 compatible, CLI-10 compatible]

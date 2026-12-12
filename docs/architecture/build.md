@@ -229,7 +229,7 @@ the SvelteKit adapter its `svelteKitAdapter()` loader's factory makes from
 options unresolved. Core's `vite.config.ts` passes `forbidInline` and `silentInline` from
 `readGenoaEnvironment` to `resolveKitTarget`, and passes the origin to SvelteKit as `paths.origin`.
 
-- Test: `packages/config/src/load/kit.test.ts`
+- Test: `packages/config/src/load/kit.test.ts`, `packages/core/src/vite.config.test.ts`
 - Level: unit
 
 #### BLD-3 · No provider while SvelteKit analyses the build
