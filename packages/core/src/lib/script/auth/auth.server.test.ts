@@ -28,11 +28,36 @@ vi.mock('#lib/script/signing/rootKey.server.js', () => ({
 }))
 
 const access = vi.hoisted(() => ({
-  answer: { accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: 30 } as unknown
+  answer: {
+    accessTokenMinutes: 15,
+    refreshTokenDays: 14,
+    grantCacheSeconds: 30,
+    signInFailuresPerPair: 5,
+    signInFailuresPerAddress: 50,
+    signInWindowMinutes: 15
+  } as unknown
 }))
 
 vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
-  accessPolicy: async () => access.answer
+  accessPolicy: async () => access.answer,
+  cachedAccessPolicy: async () => access.answer
+}))
+
+/** What `login` asked of the limits and the providers, in order. */
+const limited = vi.hoisted(() => ({
+  verdict: 'allowed' as 'allowed' | 'too-many-attempts',
+  unreadable: undefined as Error | undefined,
+  journal: [] as unknown[][]
+}))
+
+vi.mock('./limits.server', () => ({
+  checkLimits: async (...args: unknown[]) => {
+    limited.journal.push(['check', ...args])
+    if (limited.unreadable !== undefined) throw limited.unreadable
+    return limited.verdict
+  },
+  recordFailure: async (...args: unknown[]) => { limited.journal.push(['record', ...args]) },
+  clearPair: async (...args: unknown[]) => { limited.journal.push(['clear', ...args]) }
 }))
 
 const identity = { subject: 'subject-1', email: 'admin@example.com' }
@@ -43,9 +68,12 @@ const revalidated: unknown[][] = []
 const revalidation: { answer: () => Promise<{ subject: string, email: string } | null> } = { answer: async () => identity }
 
 vi.mock('./providers.server', () => ({
-  signIn: async () => credentials.valid
-    ? { outcome: 'signed-in', provider: admitted.provider, identity: admitted.value }
-    : { outcome: 'failed', failure: credentials.failure },
+  signIn: async () => {
+    limited.journal.push(['providers'])
+    return credentials.valid
+      ? { outcome: 'signed-in', provider: admitted.provider, identity: admitted.value }
+      : { outcome: 'failed', failure: credentials.failure }
+  },
   revalidate: async (...args: unknown[]) => { revalidated.push(args); return await revalidation.answer() }
 }))
 
@@ -130,6 +158,9 @@ beforeEach(() => {
   admitted.value = identity
   admitted.provider = 'b'
   currentFamily.value = { subject: identity.subject, email: identity.email, provider: 'b' }
+  limited.verdict = 'allowed'
+  limited.unreadable = undefined
+  limited.journal.length = 0
 })
 
 describe('login', () => {
@@ -208,6 +239,10 @@ describe('login', () => {
     credentials.valid = true
     principal.known = false
     await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1').catch(() => undefined)
+    limited.verdict = 'too-many-attempts'
+    await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1').catch(() => undefined)
+    limited.unreadable = new Error('storage/unavailable')
+    await login(identity.email, PASSWORD, cookieJar().cookies, '127.0.0.1').catch(() => undefined)
     vi.restoreAllMocks()
 
     for (const line of lines) {
@@ -257,6 +292,84 @@ describe('login', () => {
     await login(identity.email, 'password', cookies, '127.0.0.1')
 
     expect(startedWith).toEqual([[identity, 'b']])
+  })
+})
+
+describe('the sign-in limits', () => {
+  const ADDRESS = '127.0.0.1'
+  const CHECKED = ['check', identity.email, ADDRESS]
+  const RECORDED = ['record', identity.email, ADDRESS]
+
+  const attempt = async (): Promise<{ code?: string, jar: Map<string, string> }> => {
+    const { login } = await authModule()
+    const { cookies, jar } = cookieJar()
+    try {
+      await login(identity.email, 'password', cookies, ADDRESS)
+      return { jar }
+    } catch (error) {
+      return { code: (error as { code?: string }).code, jar }
+    }
+  }
+
+  it('AUTHN-5, AUTHN-8, AUTHN-9: an attempt over a limit reaches no provider and records nothing', async () => {
+    limited.verdict = 'too-many-attempts'
+
+    const { code, jar } = await attempt()
+
+    expect(code).toBe('too-many-attempts')
+    expect(limited.journal).toEqual([CHECKED])
+    expect(startedWith).toEqual([])
+    expect(jar.size).toBe(0)
+  })
+
+  it('AUTHN-5, AUTHN-8: a counter that cannot be read makes the sign-in unavailable, before any provider', async () => {
+    limited.unreadable = new Error('storage/unavailable')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const { code, jar } = await attempt()
+
+    expect(code).toBe('sign-in-unavailable')
+    expect(limited.journal).toEqual([CHECKED])
+    expect(logged.mock.calls).toEqual([['[genoacms:auth] could not read the sign-in failures: storage/unavailable']])
+    expect(jar.size).toBe(0)
+    logged.mockRestore()
+  })
+
+  it('AUTHN-9: credentials the providers reject are recorded', async () => {
+    credentials.valid = false
+
+    expect((await attempt()).code).toBe('invalid-credentials')
+    expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
+  })
+
+  it('AUTHN-9: a principal authorization does not know is recorded', async () => {
+    principal.known = false
+
+    expect((await attempt()).code).toBe('invalid-credentials')
+    expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
+  })
+
+  it.each(['too-many-attempts', 'sign-in-unavailable'] as const)('AUTHN-9: a sign-in the providers fail with %s records nothing', async (failure) => {
+    credentials.valid = false
+    credentials.failure = failure
+
+    expect((await attempt()).code).toBe(failure)
+    expect(limited.journal).toEqual([CHECKED, ['providers']])
+  })
+
+  it('AUTHN-9: a sign-in whose authorization check fails records nothing', async () => {
+    principal.failure = new Error('storage/unavailable')
+
+    expect((await attempt()).jar.size).toBe(0)
+    expect(limited.journal).toEqual([CHECKED, ['providers']])
+  })
+
+  it('AUTHN-9: a successful sign-in clears the pair and records nothing', async () => {
+    const { code, jar } = await attempt()
+
+    expect(code).toBeUndefined()
+    expect(jar.size).toBe(1)
+    expect(limited.journal).toEqual([CHECKED, ['providers'], ['clear', identity.email, ADDRESS]])
   })
 })
 
@@ -521,36 +634,96 @@ describe('a damaged security policy', () => {
   })
 })
 
+/** The real limits over memory storage, except where `fault` makes the bucket fail. */
+async function withRealLimits (fault: (operation: 'read' | 'write' | 'delete', name: string) => boolean): Promise<void> {
+  vi.resetModules()
+  vi.doUnmock('./limits.server')
+  vi.doMock('#lib/script/host.server.js', async (importOriginal) => {
+    const { withDeclarations } = await import('#lib/script/testing/host.js')
+    const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+    return { host: withDeclarations(host) }
+  })
+  vi.doMock('#lib/script/storage/providers.server.js', async () => {
+    const { memoryProviders, memory } = await import('#lib/script/testing/memoryStorage.js')
+    memory.clear()
+    type Reference = Parameters<typeof memoryProviders.getObject>[0]
+    const failing = (operation: 'read' | 'write' | 'delete', { name }: Reference): void => {
+      if (fault(operation, name)) throw new Error('storage/outage')
+    }
+    return {
+      ...memoryProviders,
+      getObject: async (reference: Reference) => { failing('read', reference); return await memoryProviders.getObject(reference) },
+      uploadObject: async (reference: Reference, data: string) => { failing('write', reference); await memoryProviders.uploadObject(reference, data) },
+      deleteObject: async (reference: Reference) => { failing('delete', reference); await memoryProviders.deleteObject(reference) }
+    }
+  })
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+}
+
+describe('a counter that cannot be written', () => {
+  it('AUTHN-9: a failure that cannot be recorded still fails as invalid credentials', async () => {
+    await withRealLimits(operation => operation === 'write')
+    credentials.valid = false
+    const { login } = await authModule()
+    const { cookies } = cookieJar()
+
+    await expect(login(identity.email, 'wrong', cookies, '127.0.0.1')).rejects.toMatchObject({ code: 'invalid-credentials' })
+
+    expect(console.warn).toHaveBeenCalledWith('[genoacms:auth] could not record a failed sign-in: storage/outage')
+  })
+
+  it('AUTHN-9: a pair that cannot be cleared still signs in', async () => {
+    await withRealLimits(operation => operation === 'delete')
+    const { login } = await authModule()
+    const { cookies, jar } = cookieJar()
+
+    await login(identity.email, 'password', cookies, '127.0.0.1')
+
+    expect(jar.size).toBe(1)
+    expect(console.warn).toHaveBeenCalledWith('[genoacms:auth] could not clear sign-in failures: storage/outage')
+  })
+})
+
 describe('a storage outage during sign-in', () => {
   const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
+  const isSignInCounter = (name: string): boolean => name.startsWith('.genoacms/security/sign-in/')
 
-  it('TIR-3, POL-3: a declared administrator can sign in during a storage outage', async () => {
-    vi.resetModules()
+  /** The declared administrator's sign-in with the real policy and resolution, over a failing bucket. */
+  async function signInAsDeclared (fault: (name: string) => boolean): Promise<{ login: Promise<void>, session: () => ReturnType<typeof unpackSessionCookie> }> {
+    await withRealLimits((operation, name) => operation === 'read' && fault(name))
     vi.doUnmock('#lib/script/securityPolicy/policy.server.js')
     vi.doUnmock('../authorization/resolution.server')
-    vi.doMock('#lib/script/host.server.js', async (importOriginal) => {
-      const { withDeclarations } = await import('#lib/script/testing/host.js')
-      const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
-      return { host: withDeclarations(host) }
-    })
     vi.doMock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-    vi.doMock('#lib/script/storage/providers.server.js', async () => {
-      const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
-      return { ...memoryProviders, getObject: async () => { throw new Error('storage/outage') } }
-    })
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     admitted.value = { subject: DECLARED_ADMINISTRATOR, email: 'admin@example.com' }
     admitted.provider = 'array'
     const { host } = await import('#lib/script/host.server.js')
     const { login } = await authModule()
     const { cookies, jar } = cookieJar()
+    return {
+      login: login('admin@example.com', 'password', cookies, '127.0.0.1'),
+      session: () => unpackSessionCookie(jar.get(host.cookieName))
+    }
+  }
 
-    await login('admin@example.com', 'password', cookies, '127.0.0.1')
+  it('TIR-3, POL-3: a declared administrator can sign in while the stored policy and authorization data cannot be read', async () => {
+    const { login, session } = await signInAsDeclared(name => !isSignInCounter(name))
 
-    const session = unpackSessionCookie(jar.get(host.cookieName))
-    const { exp, iat, sub } = decodeJwt(session?.accessToken as string)
+    await login
+
+    const { exp, iat, sub } = decodeJwt(session()?.accessToken as string)
     expect(sub).toBe(DECLARED_ADMINISTRATOR)
     expect((exp as number) - (iat as number)).toBe(60)
     expect(startedWith).toHaveLength(1)
+  })
+
+  it('TIR-3, AUTHN-8: while the default bucket cannot be reached, a new sign-in is unavailable', async () => {
+    const { login, session } = await signInAsDeclared(() => true)
+
+    await expect(login).rejects.toMatchObject({ code: 'sign-in-unavailable' })
+
+    expect(limited.journal).toEqual([])
+    expect(session()).toBeUndefined()
+    expect(startedWith).toEqual([])
   })
 })

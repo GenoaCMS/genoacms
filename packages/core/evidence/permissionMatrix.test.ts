@@ -200,6 +200,9 @@ const POLICY = {
   maxFuel: 1_000_000,
   maxDepth: 100,
   maxAllocation: 10_000_000,
+  signInFailuresPerPair: 5,
+  signInFailuresPerAddress: 50,
+  signInWindowMinutes: 15,
   fetchOrigins: []
 }
 

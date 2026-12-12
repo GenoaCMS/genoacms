@@ -35,6 +35,11 @@ vi.mock('#lib/script/auth/session.server.js', () => ({
   refreshSession: async () => ({ outcome: 'rejected', reason: 'identity-gone' }),
   revokeSession: async () => undefined
 }))
+vi.mock('#lib/script/auth/limits.server.js', () => ({
+  checkLimits: async () => 'allowed',
+  recordFailure: async () => undefined,
+  clearPair: async () => undefined
+}))
 
 const { login, logout } = await import('#lib/script/auth/auth.server.js')
 

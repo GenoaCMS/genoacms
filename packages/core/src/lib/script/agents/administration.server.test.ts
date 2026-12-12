@@ -35,7 +35,7 @@ vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
   ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders,
-  cachedAccessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: hooks.grantCacheSeconds })
+  cachedAccessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: hooks.grantCacheSeconds, signInFailuresPerPair: 5, signInFailuresPerAddress: 50, signInWindowMinutes: 15 })
 }))
 
 vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({

@@ -100,6 +100,18 @@ interface SecurityConfig {
    * indistinguishable from no bridge at all for as long as nobody noticed.
    */
   fetchOrigins?: string[]
+  /**
+   * Failed sign-ins of one email from one client address, within the window, after which the next
+   * attempt is refused. An integer from 1 to 100; 5 when omitted.
+   */
+  signInFailuresPerPair?: number
+  /**
+   * Failed sign-ins from one client address across all emails, within the window, after which the
+   * next attempt is refused. An integer from 1 to 10,000; 50 when omitted.
+   */
+  signInFailuresPerAddress?: number
+  /** How long a failed sign-in counts against the limits, in minutes. From 1 to 1,440; 15 when omitted. */
+  signInWindowMinutes?: number
 }
 
 interface Config<AP extends Providers, DP extends Providers, SP extends Providers,

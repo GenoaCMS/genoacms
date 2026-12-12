@@ -42,6 +42,18 @@ const DESCRIPTIONS: Record<string, FieldDescription> = {
   maxAllocation: {
     label: 'Allocation',
     describe: 'Total elements, strings, and buffer allocations allowed per render.'
+  },
+  signInFailuresPerPair: {
+    label: 'Failed sign-ins per email and address',
+    describe: 'Failed sign-ins of one email from one client address, within the window, before further attempts are refused.'
+  },
+  signInFailuresPerAddress: {
+    label: 'Failed sign-ins per address',
+    describe: 'Failed sign-ins from one client address across all emails, within the window, before further attempts are refused.'
+  },
+  signInWindowMinutes: {
+    label: 'Sign-in failure window',
+    describe: 'Minutes a failed sign-in counts against the two limits.'
   }
 }
 

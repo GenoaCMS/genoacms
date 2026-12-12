@@ -2,8 +2,10 @@ import { host } from '#lib/script/host.server.js'
 import { type Cookies } from '@sveltejs/kit'
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import { randomUUID } from 'node:crypto'
+import type { Identity } from '@genoacms/contracts/authentication'
 import { signIn, revalidate } from './providers.server'
 import type { SignInFailure } from './providers.server'
+import { checkLimits, recordFailure, clearPair } from './limits.server'
 import { resolvePrincipal } from '../authorization/resolution.server'
 import { formatHumanPrincipal } from '../authorization/principals'
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
@@ -67,27 +69,64 @@ class SignInError extends Error {
   }
 }
 
-async function login (email: string, password: string, cookies: Cookies, address: string) {
+/** AUTHN-8: refuses the attempt before any provider is called. */
+async function requireWithinLimits (email: string, address: string): Promise<void> {
+  const verdict = await checkLimits(email, address).catch((error: unknown) => {
+    console.error(`[genoacms:auth] could not read the sign-in failures: ${error instanceof Error ? error.message : String(error)}`)
+    return 'sign-in-unavailable' as const
+  })
+  if (verdict !== 'allowed') throw new SignInError(verdict)
+}
+
+/** AUTHN-9: only `invalid-credentials` counts against the limits. */
+async function refuse (failure: SignInFailure, email: string, address: string): Promise<never> {
+  if (failure === 'invalid-credentials') await recordFailure(email, address)
+  throw new SignInError(failure)
+}
+
+interface Admission {
+  identity: Identity
+  provider: string
+  principal: string
+}
+
+/**
+ * The identity the providers and the authorization data both accept.
+ *
+ * Valid credentials are not admission: the provider-scoped principal must also be known to the
+ * authorization data. A known user holding no roles may sign in and will simply be denied every
+ * operation.
+ */
+async function admit (email: string, password: string, address: string): Promise<Admission> {
   const result = await signIn(email, password)
-  if (result.outcome === 'failed') throw new SignInError(result.failure)
-  // Valid credentials are not admission: the provider-scoped principal must also be known to the
-  // authorization data. A known user holding no roles may sign in and will simply be denied every
-  // operation.
+  if (result.outcome === 'failed') return await refuse(result.failure, email, address)
   const principal = formatHumanPrincipal(result.provider, result.identity.subject)
   const { known } = await resolvePrincipal(principal)
-  if (!known) throw new SignInError('invalid-credentials')
+  if (!known) return await refuse('invalid-credentials', email, address)
+  return { identity: result.identity, provider: result.provider, principal }
+}
 
-  // Identity only. Grants are resolved per request and cached, so the cookie stays a few hundred
-  // bytes however many permissions the principal holds — and a revoked permission stops being
-  // honored at the cache window rather than at token expiry.
-  const session = await startSession(result.identity, result.provider)
+/**
+ * Identity only. Grants are resolved per request and cached, so the cookie stays a few hundred bytes
+ * however many permissions the principal holds — and a revoked permission stops being honored at the
+ * cache window rather than at token expiry.
+ */
+async function openSession (cookies: Cookies, { identity, provider }: Admission): Promise<void> {
+  const session = await startSession(identity, provider)
   writeSessionCookie(cookies, {
-    accessToken: await issueAccessToken(result.identity.subject, result.identity.email, result.provider),
+    accessToken: await issueAccessToken(identity.subject, identity.email, provider),
     refreshToken: session.token,
     familyId: session.familyId
   }, session.expiresAt)
-  const actor: Actor = { kind: 'person', subject: principal, email: result.identity.email, address }
-  await recordActivity(actor, 'session.sign-in', { provider: result.provider }, 'succeeded') // ACT-3
+}
+
+async function login (email: string, password: string, cookies: Cookies, address: string) {
+  await requireWithinLimits(email, address)
+  const admission = await admit(email, password, address)
+  await openSession(cookies, admission)
+  await clearPair(email, address) // AUTHN-9
+  const actor: Actor = { kind: 'person', subject: admission.principal, email: admission.identity.email, address }
+  await recordActivity(actor, 'session.sign-in', { provider: admission.provider }, 'succeeded') // ACT-3
 }
 
 function writeSessionCookie (cookies: Cookies, session: SessionCookie, expiresAt: number): void {

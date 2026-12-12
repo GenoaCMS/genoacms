@@ -62,7 +62,16 @@ interface SecurityPolicy {
    * constrains what a component may ask for, and it does not: it constrains who it may ask.
    */
   fetchOrigins: string[]
+  /** Failures of one email from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
+  signInFailuresPerPair: number
+  /** Failures from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
+  signInFailuresPerAddress: number
+  /** How long a failed sign-in counts against the two limits, in minutes (AUTHN-8). */
+  signInWindowMinutes: number
 }
+
+/** The values a policy that leaves a sign-in limit out is completed with (AUTHN-11). */
+type SignInLimitDefaults = Pick<SecurityPolicy, 'signInFailuresPerPair' | 'signInFailuresPerAddress' | 'signInWindowMinutes'>
 
 /** The policy as stored: the policy and its sequence (POL-1, POL-2). */
 interface StoredSecurityPolicy extends SecurityPolicy {
@@ -118,12 +127,27 @@ const MAX_ALLOCATION = 1_000_000_000
  */
 const MAX_FETCH_ORIGINS = 64
 
+// AUTHN-11
+const DEFAULT_SIGN_IN_LIMITS: Readonly<SignInLimitDefaults> = {
+  signInFailuresPerPair: 5,
+  signInFailuresPerAddress: 50,
+  signInWindowMinutes: 15
+}
+const SIGN_IN_LIMIT_FIELDS = Object.keys(DEFAULT_SIGN_IN_LIMITS) as (keyof SignInLimitDefaults)[]
+
+const MIN_SIGN_IN_FAILURES_PER_PAIR = 1
+const MAX_SIGN_IN_FAILURES_PER_PAIR = 100
+const MIN_SIGN_IN_FAILURES_PER_ADDRESS = 1
+const MAX_SIGN_IN_FAILURES_PER_ADDRESS = 10_000
+const MIN_SIGN_IN_WINDOW_MINUTES = 1
+const MAX_SIGN_IN_WINDOW_MINUTES = 1_440
+
 /**
  * Every field, and the range it is meaningful in.
  *
  * A table rather than a check per field: the parser reads a signed document and every field is
- * validated identically, so writing the comparison seven times would be seven chances to write it
- * differently. **The key order is the order faults are reported in**, which is why the fields a
+ * validated identically, so writing the comparison once per field would be as many chances to write
+ * it differently. **The key order is the order faults are reported in**, which is why the fields a
  * document has always had come first.
  */
 const BOUNDS = {
@@ -133,7 +157,10 @@ const BOUNDS = {
   refreshTokenDays: { min: MIN_REFRESH_TOKEN_DAYS, max: MAX_REFRESH_TOKEN_DAYS },
   maxFuel: { min: MIN_FUEL, max: MAX_FUEL },
   maxDepth: { min: MIN_DEPTH, max: MAX_DEPTH },
-  maxAllocation: { min: MIN_ALLOCATION, max: MAX_ALLOCATION }
+  maxAllocation: { min: MIN_ALLOCATION, max: MAX_ALLOCATION },
+  signInFailuresPerPair: { min: MIN_SIGN_IN_FAILURES_PER_PAIR, max: MAX_SIGN_IN_FAILURES_PER_PAIR },
+  signInFailuresPerAddress: { min: MIN_SIGN_IN_FAILURES_PER_ADDRESS, max: MAX_SIGN_IN_FAILURES_PER_ADDRESS },
+  signInWindowMinutes: { min: MIN_SIGN_IN_WINDOW_MINUTES, max: MAX_SIGN_IN_WINDOW_MINUTES }
 } as const satisfies Record<string, { min: number, max: number }>
 
 /** The fields that are a bounded whole number, and the one that is not. */
@@ -200,7 +227,21 @@ function rejectOrigins (value: unknown): string | undefined {
 const reject = (field: keyof SecurityPolicy, value: unknown): string | undefined =>
   field === 'fetchOrigins' ? rejectOrigins(value) : rejectNumber(field, value)
 
-function parseSecurityPolicy (payload: unknown): PolicyParseResult {
+/** Whether `payload` is a policy that needs a default for one of its sign-in limits (AUTHN-11). */
+function omitsSignInLimit (payload: unknown): boolean {
+  return isPlainObject(payload) && SIGN_IN_LIMIT_FIELDS.some(field => !Object.hasOwn(payload, field))
+}
+
+// AUTHN-11
+function completed (payload: Record<string, unknown>, limitDefaults: SignInLimitDefaults): Record<string, unknown> {
+  const defaults = Object.fromEntries(SIGN_IN_LIMIT_FIELDS.map(field => [field, limitDefaults[field]]))
+  return { ...defaults, ...payload }
+}
+
+function parseSecurityPolicy (
+  payload: unknown,
+  limitDefaults: SignInLimitDefaults = DEFAULT_SIGN_IN_LIMITS
+): PolicyParseResult {
   if (!isPlainObject(payload)) return { ok: false, reason: 'policy is not an object' }
 
   // A field this version does not know is a document from a version that does. Guessing at it would
@@ -210,15 +251,16 @@ function parseSecurityPolicy (payload: unknown): PolicyParseResult {
     return { ok: false, reason: `policy has unexpected fields: ${unexpected.join(', ')}` }
   }
 
+  const whole = completed(payload, limitDefaults)
   const policy = {} as SecurityPolicy
   for (const field of POLICY_FIELDS) {
-    const reason = reject(field, payload[field])
+    const reason = reject(field, whole[field])
     if (reason !== undefined) return { ok: false, reason }
     // Copied rather than referenced, so the parsed policy does not alias the payload it was read
     // from — a caller mutating the list afterwards would otherwise change what was validated.
     policy[field] = (field === 'fetchOrigins'
-      ? [...(payload[field] as string[])]
-      : payload[field]) as never
+      ? [...(whole[field] as string[])]
+      : whole[field]) as never
   }
 
   return { ok: true, policy }
@@ -229,11 +271,14 @@ function isPositiveInteger (value: unknown): value is number {
 }
 
 /** POL-1: the stored payload, its sequence checked before everything `parseSecurityPolicy` checks. */
-function parseStoredPolicy (payload: unknown): StoredPolicyParseResult {
+function parseStoredPolicy (
+  payload: unknown,
+  limitDefaults: SignInLimitDefaults = DEFAULT_SIGN_IN_LIMITS
+): StoredPolicyParseResult {
   if (!isPlainObject(payload)) return { ok: false, reason: 'policy is not an object' }
   const { sequence, ...rest } = payload
   if (!isPositiveInteger(sequence)) return { ok: false, reason: 'policy.sequence is not a positive integer' }
-  const parsed = parseSecurityPolicy(rest)
+  const parsed = parseSecurityPolicy(rest, limitDefaults)
   if (!parsed.ok) return parsed
   return { ok: true, policy: { ...parsed.policy, sequence } }
 }
@@ -242,7 +287,8 @@ function parseStoredPolicy (payload: unknown): StoredPolicyParseResult {
 const STRICTEST_ACCESS = {
   accessTokenMinutes: MIN_ACCESS_TOKEN_MINUTES,
   refreshTokenDays: MIN_REFRESH_TOKEN_DAYS,
-  grantCacheSeconds: MIN_GRANT_CACHE_SECONDS
+  grantCacheSeconds: MIN_GRANT_CACHE_SECONDS,
+  ...DEFAULT_SIGN_IN_LIMITS
 } as const
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -300,8 +346,10 @@ export {
   MAX_DEPTH,
   MIN_ALLOCATION,
   MAX_ALLOCATION,
+  DEFAULT_SIGN_IN_LIMITS,
   DAY_MS,
   guardCeilings,
+  omitsSignInLimit,
   parseSecurityPolicy,
   parseStoredPolicy,
   STRICTEST_ACCESS,
@@ -312,6 +360,7 @@ export {
 export type {
   SecurityPolicy,
   StoredSecurityPolicy,
+  SignInLimitDefaults,
   PolicyParseResult,
   StoredPolicyParseResult
 }
