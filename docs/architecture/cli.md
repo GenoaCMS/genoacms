@@ -134,8 +134,8 @@ carry no hint.
 | LF14 | *History.* **`init` refuses an existing config only after initializing the project and installing every package** (CLI-12, LS3). It runs `<package manager> init -y` and the installs first, and looks for an existing config only when it writes it, so "before writing anything" holds only for `genoa.config/` and `.gitignore`. The test calls the check directly, so it cannot see the order. || fixed, RFC-0033 |
 | LF15 | *History.* **`roles` prints invalid JavaScript for a role name that is not an identifier** (CLI-11, LS3). The name is printed bare, so `Content editor` prints `Content editor: [...]`. Keys inside the grants are quoted; the role name is not. || fixed, RFC-0033 |
 | LF16 | *History.* **The installed command is `cli`, not `genoa`** (CLI-20). `package.json` gives `bin` as a bare path, which npm and pnpm link under the unscoped package name, so after `npm install -D @genoacms/cli` the project has `node_modules/.bin/cli` and `npx genoa` fails with `could not determine executable to run`. The getting-started guide and this document name the command `genoa`. Found by a smoke install of packed tarballs (author, 2026-10-09). || fixed, RFC-0034 |
-| LF17 | **`database` does not close the host when the storage cannot be opened** (CLI-10). The host is created and `storageForBucket` awaited before the `try` whose `finally` closes it, so a rejection leaves the host open. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
-| LF18 | **Cancelling a `database` menu is not handled** (CLI-10). Cancelling the mode menu shows it again, like continue; cancelling the collection menu passes clack's cancel symbol to `deleteObject` as a name. After a deletion the command ends instead of showing the menu again, which CLI-10 does not say. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
+| LF17 | *History.* **`database` does not close the host when the storage cannot be opened** (CLI-10). The host is created and `storageForBucket` awaited before the `try` whose `finally` closes it, so a rejection leaves the host open. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
+| LF18 | *History.* **Cancelling a `database` menu is not handled** (CLI-10). Cancelling the mode menu shows it again, like continue; cancelling the collection menu passes clack's cancel symbol to `deleteObject` as a name. After a deletion the command ends instead of showing the menu again, which CLI-10 does not say. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
 | LF19 | *History.* **`genoa build` fails in every project that installs core 0.5.0** (CLI-21). Two causes, both from RFC-0043, each enough on its own. Core's `vite.config.ts`, which every `vite build`, `vite dev` and `rotate-root` loads, imports `@vitest/browser-playwright`, a devDependency of core that no install outside the repository has: `failed to load config from …/@genoacms/core/vite.config.ts`, `ERR_MODULE_NOT_FOUND`, `cli/vite-failed: vite build exited with 1`. Without that import, SvelteKit refuses the client build with `server_only_import` for every `*.remote.ts` route module, because it treats a remote module under `node_modules` as one only when its package lists `@sveltejs/kit` in `peerDependencies` (`build.md` PF31), and core lists it only in `dependencies`. CI did not see either: the repository builds core where it is checked out, with its devDependencies installed and outside any `node_modules`. Found by the author deploying the central instance of `business-framework` (core 0.5.0, cli 0.3.2, pnpm), 2026-10-30, and reproduced with `pnpm pack` tarballs in a fresh project. | fixed, RFC-0043 amendment |
 
 ### History
@@ -187,7 +187,13 @@ Any error of a command is printed to standard error as its message alone, and th
 
 #### CLI-5 · Environment for Vite
 
-`dev`, `build` and `rotate-root` hand Vite `GENOA_PROJECT` (the root) and `GENOA_MODE`, plus `GENOA_CONFIG` (the resolved `--config`) only when `--config` is given and `GENOA_TARGET` only for `build`; an unset value is never an empty string (`build.md` D7). No `GENOA_*` variable of the CLI's own environment reaches Vite: those it does not set are removed (LF12). Vite runs from core's own installation, with core as its working directory; a non-zero exit fails with `cli/vite-failed: vite <arguments> exited with <code>`.
+`dev`, `build` and `rotate-root` hand Vite `GENOA_PROJECT` (the root) and `GENOA_MODE`, plus
+`GENOA_CONFIG` (the resolved `--config`) only when `--config` is given, `GENOA_TARGET` and
+`GENOA_SILENT_INLINE=1` only for `build`, and `GENOA_NO_INLINE=1` only for `build` with `--no-inline`;
+an unset value is never an empty string (`build.md` PD7). No `GENOA_*` variable of the CLI's own
+environment reaches Vite: those it does not set are removed (LF12). Vite runs from core's own
+installation, with core as its working directory; a non-zero exit fails with
+`cli/vite-failed: vite <arguments> exited with <code>`.
 
 - Test: `packages/cli/src/environment.test.js`, `packages/cli/src/vite.test.js`
 - Level: unit
@@ -203,7 +209,16 @@ Runs `vite dev --host` in core.
 
 #### CLI-7 · build
 
-Loads the config with the mode, refusing inline values with `--no-inline` (`configuration.md` §5.5). The target is the positional target, else `deployment.default`, else the first declared target. A config without targets fails with the `ConfigError` `config/no-deployment-target`, and an undeclared target with `config/unknown-target`, whose issue at `deployment.targets` reads `<target> is not a deployment target; known: <names>`. It runs `vite build` in core, then writes the artifact's `package.json` into `<root>/.genoacms/build` (`build.md` D9), warning about every import the dependency scan cannot see and listing the packages packed into the artifact.
+Loads the config with the mode, printing any production `config/inline` warnings once and refusing
+inline values with `--no-inline` (`configuration.md` LDR-14). The target is the positional target,
+else `deployment.default`, else the first declared target. A config without targets fails with the
+`ConfigError` `config/no-deployment-target`, and an undeclared target with `config/unknown-target`,
+whose issue at `deployment.targets` reads `<target> is not a deployment target; known: <names>`. It
+runs `vite build` in core with the environment of CLI-5 (passing `GENOA_SILENT_INLINE=1` so Vite and
+SvelteKit's build workers do not repeat inline warnings, and `GENOA_NO_INLINE=1` when `--no-inline`
+was passed), then writes the artifact's `package.json` into `<root>/.genoacms/build` (`build.md`
+PD9), warning about every import the dependency scan cannot see and listing the packages packed into
+the artifact.
 
 - Test: `packages/cli/src/build.test.js`
 - Level: unit
@@ -224,12 +239,15 @@ Warns what rotating the root trust anchor does and asks for confirmation, `No` b
 
 #### CLI-10 · database
 
-Loads the config, opens the default bucket's storage provider through a host, and offers a menu:
-delete a collection, which lists the objects in `.genoacms/databases/<database>/collections/` of
-that bucket, following every page, for each database of the configuration, in key order, offers each as
-`<database>/<file name>`, and deletes the one chosen; continue, which shows the menu again; and
-exit. The host is closed when the command ends. Adding a collection is offered but does nothing
-(LF7).
+Loads the config, creates the host, and inside `try / finally` (always closing the host even when
+opening storage fails) opens the default bucket's storage provider and runs the menu in a loop:
+- delete a collection: lists the objects in `.genoacms/databases/<database>/collections/` of that
+  bucket, following every page, for each database of the configuration in key order, offers each as
+  `<database>/<file name>` plus `Exit`, deletes the one chosen (doing nothing if cancelled via
+  `isCancel` or `Exit`), and returns to the mode menu;
+- continue: shows the mode menu again;
+- exit or prompt cancellation (`isCancel`): ends the loop and closes the host.
+Adding a collection is offered but does nothing (LF7) and returns to the mode menu.
 
 - Test: `packages/cli/src/database.test.js`
 - Level: unit

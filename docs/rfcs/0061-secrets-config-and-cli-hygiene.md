@@ -2,8 +2,8 @@
 type: rfc
 number: 61
 title: Secrets, config loader, and CLI hygiene
-status: draft
-commits: []
+status: auditing
+commits: [5b69234a]
 audit: []
 depends: []
 architecture: [architecture/secrets.md, architecture/configuration.md, architecture/build.md, architecture/cli.md]
@@ -56,12 +56,12 @@ configuration loading (`KF29`–`KF31`, clearing `docs/architecture/configuratio
    - Reject `-0` (`Object.is(value, -0)` → `is -0, which JSON cannot represent`) and own
      symbol-keyed properties on plain objects and arrays (`has a symbol key, which JSON cannot
      represent`) in `LDR-2` (`KF30`).
-   - Add `GENOA_NO_INLINE` (`'1'` → `forbidInline: true`) to `GenoaEnvironment` /
-     `readGenoaEnvironment`, forward it from CLI `build` (`genoaEnvironment`) into Vite, forward it
-     through `resolveKitTarget` and the `genoa()` Vite plugin to `loadConfig`, silence duplicate
-     `config/inline` warnings on the CLI's pre-build `loadConfig` check (`onWarning: () => {}`) so
-     `genoa build` prints each warning once (during Vite), and document `GENOA_NO_INLINE` (`KF31`,
-     `LDR-14`, `BLD-1`, `BLD-2`, `CLI-5`, `CLI-7`).
+   - Add `GENOA_NO_INLINE` (`'1'` → `forbidInline: true`) and `GENOA_SILENT_INLINE` (`'1'` →
+     `silentInline: true`) to `GenoaEnvironment` / `readGenoaEnvironment`, forward both from CLI
+     `build` (`genoaEnvironment`) into Vite, forward both through `resolveKitTarget` and the
+     `genoa()` Vite plugin to `loadConfig`, and let CLI's own `loadConfig` print each production
+     `config/inline` warning once while Vite and SvelteKit's build workers suppress duplicates via
+     `GENOA_SILENT_INLINE=1` (`KF31`, `LDR-14`, `BLD-1`, `BLD-2`, `CLI-5`, `CLI-7`).
 4. **CLI `database` command (`LF17`, `LF18`).**
    - Move `await host.storageForBucket(host.defaultBucket)` inside the `try / finally` block that
      closes `host`, so a failure opening storage still closes the host (`LF17`, `CLI-10`).
@@ -189,58 +189,62 @@ found <n>` (`0` when `secrets.providers` is absent or not a plain object).
 In `production` mode, each `inline()` reference outside the `deployment` stanza is reported at its
 path as `is inline: this value is written into the build`: as the warning `config/inline`, or, with
 `forbidInline`, as the error `config/inline-forbidden`. In `development` mode, and under
-`deployment`, an `inline()` reference is neither. `genoa build` passes `onWarning: () => {}` to its
-pre-build `loadConfig` check so Vite's load prints each warning once, and passes `GENOA_NO_INLINE=1`
-when `--no-inline` is set so Vite also refuses inline values.
+`deployment`, an `inline()` reference is neither. `genoa build` prints each warning once during its
+own `loadConfig` check and passes `GENOA_SILENT_INLINE=1` into Vite so Vite and SvelteKit's build
+workers suppress duplicate inline warnings, and passes `GENOA_NO_INLINE=1` when `--no-inline` is set
+so Vite also refuses inline values.
 
 #### BLD-1 · The facts Vite receives (`docs/architecture/build.md`)
 
 `readGenoaEnvironment(fallbackMode, environment)` reads the facts of a build or a dev server: the
 project root from `GENOA_PROJECT`, else the working directory; the config file from `GENOA_CONFIG`,
 absent when unset; the target from `GENOA_TARGET`, absent when unset; the mode from `GENOA_MODE`,
-else `fallbackMode`; and `forbidInline` from `GENOA_NO_INLINE`, `true` when `'1'` and absent when
-unset or empty. An empty variable counts as unset. A relative `GENOA_PROJECT` or `GENOA_CONFIG`
-fails with `genoa/relative-path: <variable> must be absolute`, a mode other than `development` or
-`production` with `genoa/invalid-mode: GENOA_MODE must be development or production, not <mode>`,
-and any non-empty `GENOA_NO_INLINE` other than `'1'` with
-`genoa/invalid-flag: GENOA_NO_INLINE must be 1 when set`. Vite's own `mode` is never read: the
-`genoa()` plugin falls back to `development` for `vite dev` and `production` for `vite build`, and
-core's `vite.config.ts` to `development`.
+else `fallbackMode`; `forbidInline` from `GENOA_NO_INLINE`, `true` when `'1'` and absent when unset
+or empty; and `silentInline` from `GENOA_SILENT_INLINE`, `true` when `'1'` and absent when unset or
+empty. An empty variable counts as unset. A relative `GENOA_PROJECT` or `GENOA_CONFIG` fails with
+`genoa/relative-path: <variable> must be absolute`, a mode other than `development` or `production`
+with `genoa/invalid-mode: GENOA_MODE must be development or production, not <mode>`, and any
+non-empty `GENOA_NO_INLINE` or `GENOA_SILENT_INLINE` other than `'1'` with
+`genoa/invalid-flag: <variable> must be 1 when set`. Vite's own `mode` is never read: the `genoa()`
+plugin falls back to `development` for `vite dev` and `production` for `vite build`, and core's
+`vite.config.ts` to `development`.
 
 #### BLD-2 · The SvelteKit adapter and origin (`docs/architecture/build.md`)
 
-`resolveKitTarget({ root, file?, mode, target?, forbidInline? })` loads the config (LDR-18),
-forwarding `forbidInline` to `loadConfig`. When it declares no deployment target, it returns neither
-an adapter nor an origin, or fails with `config/no-deployment-target` when a target was requested.
-Otherwise the target is the requested one, else `deployment.default`, else the first key of
-`deployment.targets`; an undeclared one fails as CLI-7 states. It loads the target's descriptor from
-the project (LDR-16) and returns the SvelteKit adapter its `svelteKitAdapter()` loader's factory
-makes from `svelteKitOptions(options, { outDir: <root>/.genoacms/build })`, or from `{}` without
+`resolveKitTarget({ root, file?, mode, target?, forbidInline?, silentInline? })` loads the config
+(LDR-18), forwarding `forbidInline` and (when `silentInline` is `true`) `onWarning: () => {}` to
+`loadConfig`. When it declares no deployment target, it returns neither an adapter nor an origin, or
+fails with `config/no-deployment-target` when a target was requested. Otherwise the target is the
+requested one, else `deployment.default`, else the first key of `deployment.targets`; an undeclared
+one fails as CLI-7 states. It loads the target's descriptor from the project (LDR-16) and returns
+the SvelteKit adapter its `svelteKitAdapter()` loader's factory makes from
+`svelteKitOptions(options, { outDir: <root>/.genoacms/build })`, or from `{}` without
 `svelteKitOptions`, and the origin `origin(options)` returns, or none. Both receive the target's
-options unresolved. Core's `vite.config.ts` passes `forbidInline` from `readGenoaEnvironment` to
-`resolveKitTarget`, and passes the origin to SvelteKit as `paths.origin`.
+options unresolved. Core's `vite.config.ts` passes `forbidInline` and `silentInline` from
+`readGenoaEnvironment` to `resolveKitTarget`, and passes the origin to SvelteKit as `paths.origin`.
 
 #### CLI-5 · Environment for Vite (`docs/architecture/cli.md`)
 
 `dev`, `build` and `rotate-root` hand Vite `GENOA_PROJECT` (the root) and `GENOA_MODE`, plus
-`GENOA_CONFIG` (the resolved `--config`) only when `--config` is given, `GENOA_TARGET` only for
-`build`, and `GENOA_NO_INLINE=1` only for `build` with `--no-inline`; an unset value is never an
-empty string (`build.md` PD7). No `GENOA_*` variable of the CLI's own environment reaches Vite:
-those it does not set are removed (LF12). Vite runs from core's own installation, with core as its
-working directory; a non-zero exit fails with `cli/vite-failed: vite <arguments> exited with <code>`.
+`GENOA_CONFIG` (the resolved `--config`) only when `--config` is given, `GENOA_TARGET` and
+`GENOA_SILENT_INLINE=1` only for `build`, and `GENOA_NO_INLINE=1` only for `build` with `--no-inline`;
+an unset value is never an empty string (`build.md` PD7). No `GENOA_*` variable of the CLI's own
+environment reaches Vite: those it does not set are removed (LF12). Vite runs from core's own
+installation, with core as its working directory; a non-zero exit fails with
+`cli/vite-failed: vite <arguments> exited with <code>`.
 
 #### CLI-7 · build (`docs/architecture/cli.md`)
 
-Loads the config with the mode, suppressing duplicate warning output (`onWarning: () => {}`) while
-refusing inline values with `--no-inline` (`configuration.md` LDR-14). The target is the positional
-target, else `deployment.default`, else the first declared target. A config without targets fails
-with the `ConfigError` `config/no-deployment-target`, and an undeclared target with
-`config/unknown-target`, whose issue at `deployment.targets` reads
-`<target> is not a deployment target; known: <names>`. It runs `vite build` in core with the
-environment of CLI-5 (so Vite prints any production `config/inline` warning once and enforces
-`GENOA_NO_INLINE=1` when `--no-inline` was passed), then writes the artifact's `package.json` into
-`<root>/.genoacms/build` (`build.md` PD9), warning about every import the dependency scan cannot see
-and listing the packages packed into the artifact.
+Loads the config with the mode, printing any production `config/inline` warnings once and refusing
+inline values with `--no-inline` (`configuration.md` LDR-14). The target is the positional target,
+else `deployment.default`, else the first declared target. A config without targets fails with the
+`ConfigError` `config/no-deployment-target`, and an undeclared target with `config/unknown-target`,
+whose issue at `deployment.targets` reads `<target> is not a deployment target; known: <names>`. It
+runs `vite build` in core with the environment of CLI-5 (passing `GENOA_SILENT_INLINE=1` so Vite and
+SvelteKit's build workers do not repeat inline warnings, and `GENOA_NO_INLINE=1` when `--no-inline`
+was passed), then writes the artifact's `package.json` into `<root>/.genoacms/build` (`build.md`
+PD9), warning about every import the dependency scan cannot see and listing the packages packed into
+the artifact.
 
 #### CLI-10 · database (`docs/architecture/cli.md`)
 
@@ -341,11 +345,11 @@ Adding a collection is offered but does nothing (LF7) and returns to the mode me
 - `packages/adapter-secrets-env/src/runtime.test.js` (unit) › `DST-6: expires a stale lock, refuses to steal a concurrently replaced fresh lock, and only releases its own token`: includes a test forcing the stale-check → replacement interleaving and confirming `releaseLock` does not unlink a lock owned by another token.
 - `packages/adapter-secrets-env/src/envFile.test.js` (unit) › `DST-7: upsertEntry replaces the first occurrence and drops later duplicate keys`.
 - `packages/config/src/load/loader.test.ts` (unit) › `LDR-1, LDR-9: empty secrets, authentication, and languages stanzas are refused` & `LDR-2: -0 and own symbol-keyed properties on objects and arrays are refused as not serializable`.
-- `packages/config/src/environment.test.ts` (unit) › `BLD-1: GENOA_NO_INLINE sets forbidInline when 1 and rejects other non-empty values`.
-- `packages/config/src/load/kit.test.ts` (unit) › `BLD-2: resolveKitTarget forwards forbidInline to loadConfig`.
-- `packages/config/src/vite/plugin.test.ts` (unit) › `LDR-14, BLD-1: genoa plugin refuses inline credentials in production when GENOA_NO_INLINE=1`.
-- `packages/cli/src/environment.test.js` (unit) › `CLI-5: genoaEnvironment sets GENOA_NO_INLINE only when noInline is true`.
-- `packages/cli/src/build.test.js` (unit) › `CLI-7, LDR-14: build suppresses duplicate warnings on its own load and forwards GENOA_NO_INLINE=1`.
+- `packages/config/src/environment.test.ts` (unit) › `BLD-1: GENOA_NO_INLINE and GENOA_SILENT_INLINE set forbidInline and silentInline when 1 and reject other non-empty values`.
+- `packages/config/src/load/kit.test.ts` (unit) › `BLD-2: resolveKitTarget forwards forbidInline and silentInline to loadConfig`.
+- `packages/config/src/vite/plugin.test.ts` (unit) › `LDR-14, BLD-1: genoa plugin refuses inline credentials when GENOA_NO_INLINE=1 and suppresses inline warnings when GENOA_SILENT_INLINE=1`.
+- `packages/cli/src/environment.test.js` (unit) › `CLI-5: genoaEnvironment sets GENOA_NO_INLINE only when noInline is true and GENOA_SILENT_INLINE only when silentInline is true`.
+- `packages/cli/src/build.test.js` (unit) › `CLI-7, LDR-14: build prints inline warnings once on its own load and forwards GENOA_SILENT_INLINE=1 (and GENOA_NO_INLINE=1 with --no-inline)`.
 - `packages/cli/src/database.test.js` (unit) › `CLI-10: closes the host when storageForBucket rejects, handles cancellation on mode and collection menus, and returns to menu after deletion`.
 
 ## Steps
