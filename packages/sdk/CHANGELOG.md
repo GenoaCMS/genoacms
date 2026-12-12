@@ -1,5 +1,12 @@
 # @genoacms/sdk
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee), [`2fe1129`](https://github.com/GenoaCMS/genoacms/commit/2fe1129e578b6ba2548deba11cc1b10bcff85cee)]:
+  - @genoacms/internal@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

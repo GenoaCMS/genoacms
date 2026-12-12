@@ -1,6 +1,6 @@
 {
   "name": "@genoacms/demo-support",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "What the four consumer demos share: reading the instance's bucket, and the components they render",
   "type": "module",
