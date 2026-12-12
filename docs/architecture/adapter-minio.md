@@ -135,7 +135,8 @@ bucket. The directory methods then check the name (`contracts/storage.md` STOR-3
 
 `getObject(ref)` calls `statObject` and then `getObject`, and returns `{ data, version }`: the body
 stream, and the ETag `statObject` reported. An S3 error code `NoSuchKey` or `NotFound` from either
-call rejects with `ObjectNotFoundError` (STOR-16); other errors propagate unchanged (MD2).
+call rejects with `ObjectNotFoundError` (STOR-16); `AccessDenied` rejects with
+`StorageAccessDeniedError` (STOR-17); other errors propagate unchanged (MD2).
 
 - Test: `packages/adapter-minio/src/runtime.test.js`, `packages/adapter-minio/test/conformance.test.js`
 - Level: unit, conformance
@@ -163,8 +164,8 @@ that the object is public.
 otherwise `ifVersion` writes with `If-Match: <ifVersion>`; otherwise the write is unconditional. A
 conditional write of a stream reads it into a buffer first (MD1). A conditional write refused with
 the S3 code `PreconditionFailed`, or an `ifVersion` write answered `NoSuchKey` because the object
-is gone, throws `PreconditionFailedError` with the reasons of STOR-7 (MS1); other errors propagate
-unchanged.
+is gone, throws `PreconditionFailedError` with the reasons of STOR-7 (MS1); `AccessDenied` rejects
+with `StorageAccessDeniedError` (STOR-17); other errors propagate unchanged.
 
 - Test: `packages/adapter-minio/src/runtime.test.js`, `packages/adapter-minio/test/conformance.test.js`
 - Level: unit, conformance
@@ -201,9 +202,12 @@ are the returned prefixes other than `name`, as `{ bucket, name }`. `next` is th
 
 `deleteDirectory({ bucket, name })` lists every object whose name starts with `name`, at every
 depth, page by page, and removes each page's objects with `removeObjects` before listing the next.
-The first error, of a listing or of a removal, rejects with that error and nothing further is
-listed or removed. A key `removeObjects` reports as failed in its answer rejects with
-`storage/delete-failed: <bucket>/<key>: <code>`, as on AWS (`adapter-aws/storage.md` OBJ-10). It resolves only after every object is removed.
+The first error, of a listing or of a removal, rejects with `StorageAccessDeniedError` on
+`AccessDenied` (STOR-17) or with that error unchanged otherwise, and nothing further is listed or
+removed. A key `removeObjects` reports as failed in its answer rejects with
+`StorageAccessDeniedError({ bucket, name: failure.Key ?? name }, { cause: failure })` when
+`failure.Code === 'AccessDenied'`, or `storage/delete-failed: <bucket>/<key>: <code>` otherwise, as
+on AWS (`adapter-aws/storage.md` OBJ-10). It resolves only after every object is removed.
 
 - Test: `packages/adapter-minio/src/runtime.test.js`, `packages/adapter-minio/test/conformance.test.js`
 - Level: unit, conformance
@@ -220,8 +224,9 @@ and nothing further is moved.
 
 #### MIO-13 · Failures propagate
 
-Apart from MIO-3, MIO-4, MIO-7 and MIO-8, an error of the client library rejects the call
-unchanged. The adapter writes nothing to the console.
+Apart from MIO-3, MIO-4, MIO-7, MIO-8 and `AccessDenied` mapped to `StorageAccessDeniedError`
+(`contracts/storage.md` STOR-17), an error of the client library rejects the call unchanged. The
+adapter writes nothing to the console.
 
 - Test: `packages/adapter-minio/src/runtime.test.js`
 - Level: unit

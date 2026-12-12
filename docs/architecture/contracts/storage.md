@@ -371,7 +371,7 @@ starts, and the directory is left partly moved. (STO-12, OBJ-11.)
 #### STOR-15 · Failures propagate
 
 Apart from `bucket-unregistered` (STOR-4), `NotADirectoryError` (STOR-3), `PreconditionFailedError`
-(STOR-7) and `ObjectNotFoundError` (STOR-16), a method that
+(STOR-7), `ObjectNotFoundError` (STOR-16) and `StorageAccessDeniedError` (STOR-17), a method that
 fails rejects with its service's error unchanged. It does not resolve in place of failing, does not
 replace the error with one of its own, and writes nothing to the console.
 
@@ -418,6 +418,5 @@ returning a stream. `@genoacms/contracts/storage` exports both `StorageAccessDen
 `StorageAccessDeniedError` (or whose `cause` chain holds one), and false for everything else (CD11).
 This is an exception to STOR-15.
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-minio/src/runtime.test.js`, `packages/contracts/src/storage.test.js`
 - Level: unit
-- State: new (RFC-0060)

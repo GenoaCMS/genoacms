@@ -81,7 +81,10 @@ Every method first checks the reference's bucket against `ctx.resources`. An unl
 
 #### OBJ-3 · Reading an object
 
-`getObject({ bucket, name })` sends `GetObject` and returns `{ data, version }`: `data` is the response body stream, and `version` is the response's `ETag`, quotes included, as S3 sends it. S3's `NoSuchKey` rejects with `ObjectNotFoundError`, and every other error propagates unchanged (WD2).
+`getObject({ bucket, name })` sends `GetObject` and returns `{ data, version }`: `data` is the
+response body stream, and `version` is the response's `ETag`, quotes included, as S3 sends it. S3's
+`NoSuchKey` rejects with `ObjectNotFoundError`, HTTP 403 / `AccessDenied` rejects with
+`StorageAccessDeniedError` (OBJ-12), and every other error propagates unchanged (WD2).
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -102,7 +105,13 @@ Every method first checks the reference's bucket against `ctx.resources`. An unl
 
 #### OBJ-6 · Conditional writes
 
-`uploadObject(ref, data, options)`: `ifAbsent: true` sends `PutObject` with `IfNoneMatch: '*'`; otherwise `ifVersion` sends `PutObject` with `IfMatch: ifVersion`; otherwise the write is unconditional, through the SDK's multipart `Upload`. HTTP 412 or 409 on a conditional write throws the contract's `PreconditionFailedError`, whose message is `storage/precondition-failed: <bucket>/<name>: <reason>`, with the reason `object already exists` when `ifAbsent` was set, else `object changed since it was read`. Other errors propagate unchanged.
+`uploadObject(ref, data, options)`: `ifAbsent: true` sends `PutObject` with `IfNoneMatch: '*'`;
+otherwise `ifVersion` sends `PutObject` with `IfMatch: ifVersion`; otherwise the write is
+unconditional, through the SDK's multipart `Upload`. HTTP 412 or 409 on a conditional write throws
+the contract's `PreconditionFailedError`, whose message is
+`storage/precondition-failed: <bucket>/<name>: <reason>`, with the reason `object already exists`
+when `ifAbsent` was set, else `object changed since it was read`. HTTP 403 / `AccessDenied` rejects
+with `StorageAccessDeniedError` (OBJ-12). Other errors propagate unchanged.
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -112,7 +121,8 @@ Every method first checks the reference's bucket against `ctx.resources`. An unl
 `moveObject(ref, newName)` sends `CopyObject` to `newName` in the same bucket, with `CopySource`
 `<bucket>/<encodeURIComponent(name)>`, then `DeleteObject` of the original; a failed copy deletes
 nothing. `deleteObject(ref)` sends `HeadObject` first: HTTP 404 rejects with `ObjectNotFoundError`
-and sends nothing more; otherwise it sends `DeleteObject`. Other errors propagate unchanged.
+and sends nothing more; otherwise it sends `DeleteObject`. HTTP 403 / `AccessDenied` rejects with
+`StorageAccessDeniedError` (OBJ-12). Other errors propagate unchanged.
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -133,14 +143,24 @@ and sends nothing more; otherwise it sends `DeleteObject`. Other errors propagat
 
 #### OBJ-10 · Deleting a directory
 
-`deleteDirectory({ bucket, name })` lists every object whose name starts with `name`, at every depth, following continuation tokens, and deletes them with `DeleteObjects`, at most 1000 keys per request. The first key the response reports in `Errors` throws `storage/delete-failed: <bucket>/<key>: <code>` after the request; other errors propagate unchanged. A failure part-way leaves the directory partly deleted.
+`deleteDirectory({ bucket, name })` lists every object whose name starts with `name`, at every
+depth, following continuation tokens, and deletes them with `DeleteObjects`, at most 1000 keys per
+request. When `Errors` reports a key with `Code === 'AccessDenied'`, it rejects with
+`StorageAccessDeniedError({ bucket, name: failure.Key ?? name }, { cause: failure })` (OBJ-12); any
+other key in `Errors` throws `storage/delete-failed: <bucket>/<key>: <code>`. HTTP 403 /
+`AccessDenied` on listing or deleting rejects with `StorageAccessDeniedError` (OBJ-12); other errors
+propagate unchanged. A failure part-way leaves the directory partly deleted.
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
 
 #### OBJ-11 · Moving a directory
 
-`moveDirectory({ bucket, name }, newName)` moves, as OBJ-7 does, every object whose name starts with `name`, at every depth, to `newName` followed by the rest of its name after `name`. It lists them first, following continuation tokens, and stops at the first failure, which propagates unchanged and leaves the directory partly moved.
+`moveDirectory({ bucket, name }, newName)` moves, as OBJ-7 does, every object whose name starts with
+`name`, at every depth, to `newName` followed by the rest of its name after `name`. It lists them
+first, following continuation tokens, and stops at the first failure, which rejects with
+`StorageAccessDeniedError` on HTTP 403 / `AccessDenied` (OBJ-12) or propagates unchanged otherwise,
+leaving the directory partly moved.
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -153,6 +173,5 @@ the adapter rejects with `StorageAccessDeniedError(reference, { cause: error })`
 STOR-17). Note: on S3, `HeadObject` and `GetObject` return HTTP 403 instead of 404 for absent keys
 unless the caller holds `s3:ListBucket` on the bucket (README, IAM).
 
-- Test: none yet
+- Test: `packages/adapter-aws/src/storage/runtime.test.ts`
 - Level: unit
-- State: new (RFC-0060)

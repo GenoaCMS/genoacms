@@ -12,8 +12,9 @@ verified: 7493f44f
 
 ### Role
 
-What every page core serves has in common, whatever screen it shows: today only the mark that
-says the page is interactive, which the end-to-end tests wait for.
+What every page core serves has in common, whatever screen it shows: the hydration mark that says
+the page is interactive (SHL-1), and the root error boundary that renders status, message and
+correlation ID on server faults and storage access denials (SHL-2).
 
 ```
 server HTML ── <html> without data-hydrated
@@ -107,22 +108,24 @@ keeps it.
 `App.Error` extends SvelteKit's error body with optional `errorId?: string`. When `handleError`
 catches an error:
 
-- a CMS `PermissionDeniedError` records the denial once (`activity.md` ACT-4), logs no server fault,
-  and returns `{ status: 403, message: 'Forbidden' }` (`authorization.md` GRT-5);
-- a `StorageAccessDeniedError` (`contracts/storage.md` STOR-17) generates a UUID `errorId`, logs the
-  full error chain (including `cause`) prefixed with `[genoacms:error] [<errorId>]`, and returns
+- a CMS `PermissionDeniedError` (`kind: 'unknown'`) records the denial once (`activity.md` ACT-4),
+  logs no server fault, and returns `{ status: 403, message: 'Forbidden' }` (`authorization.md`
+  GRT-5);
+- a `StorageAccessDeniedError` (`kind: 'unknown'`, matched by `isStorageAccessDenied` including
+  wrapped `cause` chains, `contracts/storage.md` STOR-17) generates a UUID `errorId`, logs the full
+  error chain (including `cause`) prefixed with `[genoacms:error] [<errorId>]`, and returns
   `{ status: 403, message: 'The storage service refused access. Ask an administrator to check the storage permissions.', errorId }`,
   with no bucket name, account, role or provider message in the returned body;
-- any other unknown error generates a UUID `errorId`, logs the full error chain prefixed with
-  `[genoacms:error] [<errorId>]`, and returns
+- any other `kind: 'unknown'` error generates a UUID `errorId`, logs the full error chain prefixed
+  with `[genoacms:error] [<errorId>]`, and returns
   `{ status: 500, message: 'An unexpected error occurred.', errorId }`;
-- a `validation` error generates a UUID `errorId`, logs the validation issues prefixed with
-  `[genoacms:error] [<errorId>]`, and returns `{ errorId }`;
-- `app` and `framework` errors pass through unchanged without extra error logging.
+- a `kind: 'validation'` error generates a UUID `errorId`, logs
+  `[genoacms:error] [<errorId>] Remote function schema validation failed:` with `caught.issues`, and
+  returns `{ errorId }`;
+- `kind: 'app'` and `kind: 'framework'` errors pass through unchanged without extra error logging.
 
 The root error page (`packages/core/src/routes/+error.svelte`) displays the HTTP status, the error
 message, and — whenever `errorId` is present — the correlation ID (`Reference: <errorId>`).
 
-- Test: none yet
+- Test: `packages/core/src/hooks.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/+error.browser.test.ts`
 - Level: unit
-- State: new (RFC-0060)

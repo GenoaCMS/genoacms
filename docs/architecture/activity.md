@@ -380,11 +380,12 @@ revocation complete, so the entry is signed by the newly minted current key.
 Each `PermissionDeniedError` (`authorization.md` GRT-5) that a request or MCP tool call meets
 writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource` omitted
 for an instance-scoped permission, once however many boundaries it passes: a request that meets two
-denials records two, and a selection records its first. A gate that hides an
-element (ENF-4) is not a denial. The write is awaited and fail-open, and the request is answered,
-and its error logged, as it would be without the record: an unexpected error is logged with its
-stack and the stack of each of its causes, and a remote function's invalid arguments with their
-issues.
+denials records two, and a selection records its first. A gate that hides an element (ENF-4) is not
+a denial. The write is awaited and fail-open, and the request is answered, and its error logged, as
+it would be without the record (`shell.md` SHL-2): an unexpected error or storage-service access
+denial is logged with a correlation ID header (`[genoacms:error] [<errorId>]`) followed by its stack
+and the stack of each of its causes, and a remote function's invalid arguments with that correlation
+ID prefix and their issues.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts`
 - Level: unit, e2e

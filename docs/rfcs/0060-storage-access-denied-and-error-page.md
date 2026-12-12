@@ -2,8 +2,8 @@
 type: rfc
 number: 60
 title: StorageAccessDeniedError contract, adapter mapping, and core error page
-status: draft
-commits: []
+status: auditing
+commits: [7b70d835]
 audit: []
 depends: []
 architecture: [architecture/contracts/storage.md, architecture/storage.md, architecture/shell.md, architecture/activity.md, architecture/adapter-gcp/storage.md, architecture/adapter-aws/storage.md, architecture/adapter-minio.md]

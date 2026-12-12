@@ -238,7 +238,7 @@ empty name inside `a/`. With `/` between levels, the path `a//b` could not tell 
 the empty one included.
 *Cost:* a level whose name contains the delimiter cannot be opened (BF7), and the URLs look unusual.
 
-**BD9. Storage-service access denials map to HTTP 403 with a correlation ID, and keep provider detail in server logs only (BU6, BF11, STOR-17, BRW-16, SHL-2).** Core's `handleError` and storage form actions recognize `isStorageAccessDenied(error)` (`contracts/storage.md` STOR-17): they log the full error chain (including the provider `cause` carrying bucket, role or account detail) tagged with a per-request UUID `errorId`, answer HTTP 403 with a generic readable message (or `{ reason: 'storage-access-denied', errorId }` for single-item storage form actions), and do not record a CMS `permission.denied` activity entry (`activity.md` ACT-4 records CMS authorization denials, not infrastructure IAM misconfigurations).
+**BD9. Storage-service access denials map to HTTP 403 with a correlation ID, and keep provider detail in server logs only (BU6, BF11, STOR-17, BRW-16, SHL-2).** Core's `handleError` and storage form actions recognize `isStorageAccessDenied(error)` (`contracts/storage.md` STOR-17): they log the full error chain (including the provider `cause` carrying bucket, role or account detail) tagged with a per-request UUID `errorId`, answer HTTP 403 with a generic readable message plus `errorId` on page/remote errors (or `{ reason: 'storage-access-denied' }` for storage form actions), and do not record a CMS `permission.denied` activity entry (`activity.md` ACT-4 records CMS authorization denials, not infrastructure IAM misconfigurations).
 *Why:* exposing raw cloud IAM errors to browser users leaks infrastructure names (bucket names, service accounts, ARN roles), while showing SvelteKit's bare `Internal Error` hides a permission problem behind what looks like an outage or load bug (BF11).
 *Cost:* operators must match the correlation ID in the server logs to diagnose which bucket or IAM role failed.
 
@@ -256,7 +256,7 @@ the empty one included.
 | BF8 | *History.* **Only the first page of a directory is listed (BRW-3).** The browser passes no `limit` or `startAfter`, and a directory of more than 1000 entries shows the first 1000 with no sign that more exist (`contracts/storage.md` CF46, `collections.md` OF24). | fixed, RFC-0038 |
 | BF9 | *History.* **Several items are acted on at once, and a failure hides what succeeded (BRW-6, BRW-9, BRW-10).** Uploads, moves and deletes of several items start together; the first failure fails the action, the others go on, and the user sees only `Upload failed`, `Move failed` or `Deletion failed`, with the selection kept. Found 2026-10-18 by reading. | fixed, RFC-0038 |
 | BF10 | *History.* **The picker's confirm button is named `Select all` (BRW-12).** It sends the selection and closes the tab; the button that selects everything has the same name. Found 2026-10-18 by reading. | fixed, RFC-0038 |
-| BF11 | **A denial by the storage service is an unexplained server error (BRW-3, BRW-16).** BU3 and RFC-0038 map only core's own `PermissionDeniedError` to 403. What a provider refuses, the adapter lets escape as its raw error: core has no `handleError` and no `+error.svelte`, so opening a directory the service account may not list shows SvelteKit's `Internal Error` page, and only the server log names the cause. The contract has no error for it. Found 2026-10-28 in use, on a directory of about 2000 objects, first suspected to be load; the log showed a permission error. Which adapter and the provider's exact error are not recorded. | open; decided in BU6, RFC-0060 |
+| BF11 | *History.* **A denial by the storage service is an unexplained server error (BRW-3, BRW-16).** BU3 and RFC-0038 map only core's own `PermissionDeniedError` to 403. What a provider refuses, the adapter lets escape as its raw error: core has no `handleError` and no `+error.svelte`, so opening a directory the service account may not list shows SvelteKit's `Internal Error` page, and only the server log names the cause. The contract has no error for it. Found 2026-10-28 in use, on a directory of about 2000 objects, first suspected to be load; the log showed a permission error. Which adapter and the provider's exact error are not recorded. | fixed, RFC-0060 (`7b70d835`) |
 | BF12 | *History.* **Text the CMS reads from an object is corrupted when a multibyte character spans two chunks (STS-6).** The storage service, the session store and the authorization manifests read an object as text by turning each chunk of its stream into a string on its own and joining the strings. The two halves of a UTF-8 character split across chunks each become U+FFFD. Whether it happens depends on how the provider chunks the stream, not on the content alone: the memory storage of the unit tests yields one chunk and never shows it. A page edit reads its entry, changes it and writes it back, so the damage is written into the entry and grows with each save. Found 2026-10-28 in use, on core 0.3.0 on Cloud Storage: a Slovak page built with about 280 MCP edits stored 2,731 U+FFFD characters, `Návod na používanie aplikácie` having become `Návod na pou��ívanie aplik��������cie`. The MCP client sent correct UTF-8. | fixed, RFC-0040 |
 | BF13 | **The object named `.genoacms` is not protected (STS-5).** The rule matches `.genoacms/` and names under it, so an upload or a move to the bare name `.genoacms` passes; on a store with real directories it collides with the CMS's directory. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 
@@ -560,11 +560,16 @@ files to those shown. Select all (BRW-5) selects what is shown.
 
 #### BRW-16 · Denials
 
-A listing the principal may not read answers 403. An action that the user layer refuses, for a
+A listing the principal may not read answers 403. A storage-service access denial
+(`StorageAccessDeniedError`, `contracts/storage.md` STOR-17) during a listing or remote page load
+answers HTTP 403 through `handleError` (`shell.md` SHL-2) with a readable message and correlation
+`errorId`, keeping provider details in the server log. An action that the user layer refuses, for a
 missing permission (STS-2) or for `.genoacms/` (STS-5), fails with 403 and the reason
 `permission-denied` or `internal-read-only`, and acts on nothing: an action on several items checks
-every item before acting on any. The browser shows the action's failure message, as for any failure.
+every item before acting on any. An action that meets a `StorageAccessDeniedError` outside a
+per-item bulk loop logs the full error chain with a correlation ID and fails with 403 and the reason
+`storage-access-denied`. The browser shows the action's failure message, as for any failure.
 
-- Test: `packages/core/e2e/storage.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts`
+- Test: `packages/core/e2e/storage.test.ts`, `packages/core/src/hooks.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts`
 - Level: unit, e2e
 
