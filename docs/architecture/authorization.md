@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: bf11936f
+verified: 8f3747a9
 ---
 
 # Authorization in core
@@ -313,6 +313,17 @@ through the services and the IAM routes over the memory adapters. The comparison
 decision against the stored record, the demand when roles are removed, the reissue check, the
 conditional write of the users manifest, and the routes held. Counterexamples: ZF15 to ZF17,
 `agent-access.md` TF5 and TF6.
+
+**ZS2.** 2026-12-12, falsification audit of GRT-1, GRT-5, MAN-1 to MAN-3, TIR-1, TIR-3, TIR-4,
+RES-1, RES-3, RES-4, ADM-2, ADM-3, ENF-3, `agent-access.md` AGT-3 and AGT-5, `activity.md` ACT-6,
+and `contracts/authentication.md` AUTHN-5 and AUTHN-7 as RFC-0056 and RFC-0057 changed them
+(`5aff13e1`), by an agent that wrote none of the code, with 97 mutations across both RFCs (74
+killed, 4 equivalent, 19 gaps). Found one authorization UI defect: `AgentCard.svelte` gated stored
+agent edit/reissue/revoke controls on `!agent.declared` instead of the Tier-1 lock (`TIR-4`).
+Fixed in `8f3747a9` by adding `AgentListing.editable` (`!declared && !isAdministrationLocked()`)
+and closing the surviving test gaps (`hooks.server.test.ts`, `denials.server.test.ts`,
+`auth.server.test.ts`, `accounts.server.test.ts`, `agents/administration.server.test.ts`,
+`iam/page.server.test.ts`, `pages/actions.test.ts`).
 
 ## Specification
 

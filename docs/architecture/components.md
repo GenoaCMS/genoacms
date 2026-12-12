@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: dcf00bcd
+verified: 8f3747a9
 ---
 
 # Components and pages
@@ -461,6 +461,15 @@ either screen, hiding a single composable component in `CreatePage`, and swallow
 `agents.json` outage into `[]` when `roles.json` and `users.json` verify). Counterexamples: NF33,
 NF34, `authorization.md` ZF19. It also found TIR-3, ADM-1 and KEY-2 still not naming the tests that
 carry their IDs.
+
+**NS3.** 2026-12-12, falsification audit of CMP-3, CMP-4, CMP-7, CMP-9 to CMP-11, PUB-2, PUB-5,
+PUB-6, PGE-3, PGE-8, TRE-1, and TRE-3 as RFC-0056 and RFC-0059 changed them (`5aff13e1`), by an
+agent that wrote none of the code (part of the 97-mutation RFC-0056/0057 and 59-mutation
+RFC-0058/0059 passes). Found one draft-reader defect in `dependents.server.ts`: `readDraftNodes`
+threw `TypeError` instead of treating a draft with a `null`/non-object node or attribute entry as
+unreadable (`CMP-10`, `PGE-8`). Fixed in `8f3747a9` and closed the surviving test gaps
+(`dependents.server.test.ts`, `catalog.test.ts`, `tree/index.test.ts`, `publication/io.server.test.ts`,
+`pages/actions.test.ts`).
 
 ## Specification
 

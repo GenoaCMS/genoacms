@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 prefix: O
 codes: [COL, DOC, LST, EDT, PCK]
-verified: 16273916
+verified: 8f3747a9
 ---
 
 # Collections
@@ -469,6 +469,14 @@ Older tests that check statements without carrying their IDs:
 The editor redesign was checked on 2026-10-10 in a throwaway Vite page rendering the editor with a
 mock schema: rendering of every kind, collapsing, adding and removing items, reordering by
 step-wise mouse events, the item summary, the save state, and a phone-width layout.
+
+**OS1.** 2026-12-12, falsification audit of COL-5, DOC-5, DOC-8, LST-3, EDT-2, EDT-4 to EDT-8,
+and EDT-11 as RFC-0058 changed them (`5aff13e1`), by an agent that wrote none of the code (part of
+the 59-mutation RFC-0058/0059 pass: 38 killed, 5 equivalent/unreachable, 16 gaps). Found one schema
+stripping defect in `stripXReference`: `dependentSchemas`, `dependencies`, and `dependentRequired`
+were not treated as schema-map / data-keyword boundaries, so a user property named `x-reference`
+inside them was stripped (`COL-5`). Fixed in `8f3747a9` and closed the surviving unit and browser
+test gaps (`user.server.test.ts`, `validationIssues.test.ts`, `Editor.browser.test.ts`).
 
 ## Specification
 

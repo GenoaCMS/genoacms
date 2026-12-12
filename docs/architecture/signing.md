@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 08a98222
+verified: 8f3747a9
 ---
 
 # Signing in core
@@ -319,6 +319,14 @@ key in the entry and was the only document of the chain besides the policy.
 `KeyResolver` clearing its own `#inFlight`). Counterexamples: YF11, YF12. It also found REG-7 saying
 "older than" and "more than" where the code reads "at least", corrected in `e2491a58`, and a clause
 no signing can observe (YU5).
+
+**YS2.** 2026-12-12, falsification audit of REG-3, VFY-1, POL-2, POL-3, and `collections.md` COL-7
+as RFC-0056 changed them (`5aff13e1`), by an agent that wrote none of the code (part of the
+97-mutation RFC-0056/0057 pass). Found one cache defect in `KeyResolver.#refreshedEntry`: a lookup
+for a newly rotated key that joined an already in-flight refresh begun before rotation could be
+negatively cached as absent (`VFY-1`, `COL-7`). Fixed in `8f3747a9` by retrying once on a fresh
+refresh begun after arrival before recording absence, and closing the default-timing and
+`accessPolicy()` configuration-fault test gaps (`keyResolver.test.ts`, `policy.server.test.ts`).
 
 ## Specification
 
