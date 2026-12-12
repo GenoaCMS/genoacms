@@ -240,8 +240,8 @@ manifest from an unknown key or bad signature.
 case a forensic trail exists for.
 *Cost:* each costs a signature (5 to 15 ms of CPU) and a billed write at the provider, triggered by
 anyone who can reach the instance. The limits bound it: `contracts/authentication.md` AUTHN-8 to
-AUTHN-11 (RFC-0031) and `agent-access.md` MCP-3, all **New**. ACT-7 is therefore implemented only
-with those limits or after them.
+AUTHN-11, and `agent-access.md` MCP-3, which is **New**. ACT-7 is therefore implemented only with
+those limits or after them.
 
 ### Findings
 

@@ -620,9 +620,12 @@ When `roles.json` or `users.json` is rejected (MAN-3), or when `resolvePrincipal
 storage, secret-store or key-registry outage reading them (MAN-2), resolution uses the declarations
 alone: no stored role, account or agent is known. It logs `stored-authorization-unavailable: <reason>.
 Only Tier-1 declarations are in effect.` `users.json` is not read when `roles.json` was rejected or
-unreachable. An outage resolution sets `outage: true` and is not cached by RES-4. During an outage
-reading the security policy, `accessPolicy()` falls back to the strictest access settings (POL-3) so
-declared principals can still sign in and hold sessions.
+unreachable. An outage resolution sets `outage: true` and is not cached by RES-4. During a
+policy-damage or secret-store outage reading the security policy, `accessPolicy()` falls back to the
+strictest access settings (POL-3) so declared principals can still sign in and hold sessions; during
+a default-bucket storage outage where sign-in counters or session storage cannot be reached, new
+sign-ins fail closed with `sign-in-unavailable` (`contracts/authentication.md` AUTHN-8) while
+existing valid sessions continue on Tier-1 declarations.
 
 - Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)

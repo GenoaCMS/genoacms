@@ -83,6 +83,31 @@ server writes holds the email or the password.
 **CJ1c. A provider fails.** AUTHN-5. When no provider admits the user and one of them failed, the
 sign-in is unavailable, not invalid.
 
+**CJ1d. Too many failed sign-ins.** AUTHN-5, AUTHN-8, AUTHN-9. Failures of one email from one address
+up to the limit refuse the next attempt, the right password included, without calling a provider. A
+sign-in that succeeds before the limit is reached clears them.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant C as Core
+  participant P as Authentication providers
+  U->>C: email and password on /login
+  C->>C: read the failures of the pair and of the address (AUTHN-8)
+  alt a limit is reached
+    C-->>U: too-many-attempts, no provider asked (AUTHN-8)
+  else below both limits
+    C->>P: authenticate (AUTHN-5)
+    alt invalid credentials
+      C->>C: record the failure for the pair and the address (AUTHN-9)
+      C-->>U: invalid-credentials
+    else signed in
+      C->>C: clear the pair's failures (AUTHN-9)
+      C-->>U: signed in
+    end
+  end
+```
+
 **CJ2a. A refresh revalidates with the provider that signed the user in.** AUTHN-6, AUTHN-7.
 
 ```mermaid
@@ -165,7 +190,7 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| CF1 | **Nothing limits failed sign-ins.** Core calls every authentication provider for every attempt, with no count per email or per client. Behind a managed provider, the provider's own abuse protection sees one client, the server, so it either throttles everyone together or nobody (`adapter-gcp/authentication-identity-platform.md` GS1c). Moved from the 2026-09 redesign's F20 (`configuration.md` History). | open, fixed by CD7 |
+| CF1 | *History.* **Nothing limited failed sign-ins.** Core called every authentication provider for every attempt, with no count per email or per client. Behind a managed provider, the provider's own abuse protection sees one client, the server, so it either throttles everyone together or nobody (`adapter-gcp/authentication-identity-platform.md` GS1c). Moved from the 2026-09 redesign's F20 (`configuration.md` History). | fixed, RFC-0031 (`a0d23228`) |
 | CF2 | **The array adapter compares plain-text passwords, not in constant time.** Its credentials are a JSON secret with passwords in clear (`authentication-adapter-array/src/runtime.js`). Recorded as a non-goal of the 2026-09 redesign. | open |
 | CF3 | **Every password is sent to every provider.** Core calls `authenticate` on all providers at once and takes the first `Identity` in key order (`core/src/lib/script/providers.server.ts`, `callProvidersFunction`). A user of one provider therefore sends their password to every other, and each provider's own lockout counts attempts meant for another. Found 2026-10-02. AUTHN-5 tries the providers one at a time and stops at the first that knows the user, so a user of a later provider still reaches every earlier one. | mitigated, RFC-0030 |
 | CF4 | *History.* **A provider failure reads as a wrong password.** Core keeps only the results of providers that did not throw, and `authenticateAndAuthorize` turns any error into no identity (`core/src/lib/script/auth/auth.server.ts`). An outage of the only provider is reported as `invalid-credentials`, which defeats AUTH-7 and IDS-5. Found 2026-10-02. | fixed, RFC-0030 |
@@ -217,7 +242,9 @@ credential and, where the adapter can hold one, a disabled identity. It checks A
 AUTHN-3 needs a failing service, so each adapter checks it by fault injection in its own tests, and the
 array adapter has none. Core's part (AUTHN-5 to AUTHN-7) is tested at `unit`, with the host and the
 storage replaced, and at `e2e`, through the login form and the session cookie of core built and
-served with two array providers, the users of each server run given in its environment. AUTHN-12 is tested at `e2e` by requesting the admin area's pages without a cookie (RFC-0045). The `e2e` run
+served with two array providers, the users of each server run given in its environment. The sign-in
+limits (AUTHN-8 to AUTHN-11) are tested at `unit`, the counters against memory storage that honors the
+write preconditions, and AUTHN-8 and AUTHN-9 also at `e2e`. AUTHN-12 is tested at `e2e` by requesting the admin area's pages without a cookie (RFC-0045). The `e2e` run
 cannot make a provider throttle (`too-many-attempts`), and does not remove a provider from the config.
 
 **CS1, falsification audit of RFC-0030's statements (WORKFLOW §6.3), AUTHN-2 to AUTHN-7 and CONF-4,
@@ -355,27 +382,32 @@ current email, and `null` for a subject that is unknown, deleted or disabled.
 
 #### AUTHN-5 · Sign-in
 
-Core calls `authenticate` on the providers one at a time, in key
-order. An answer that is neither an `Identity`, an object with a non-empty string `subject` and a
-string `email`, nor a `Rejection`, an object whose `rejected` is one of the three reasons, counts
-as a thrown failure. It stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`;
-a `credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
+Before calling any provider, core checks the sign-in failure limits for the pair of normalized email
+and client address and for the address alone (AUTHN-8). If either limit is reached, sign-in fails
+with `too-many-attempts` without calling any provider or recording a failure; if either counter
+cannot be read from storage, sign-in fails with `sign-in-unavailable`.
+
+Otherwise core calls `authenticate` on the providers one at a time, in key order. An answer that is
+neither an `Identity`, an object with a non-empty string `subject` and a string `email`, nor a
+`Rejection`, an object whose `rejected` is one of the three reasons, counts as a thrown failure. It
+stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`; a
+`credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
 only if the authorization data knows its provider-scoped principal key `<provider>:<subject>`
 (`authorization.md` RES-1). An `Identity` whose subject starts with `agent:` is never admitted
-(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of three
-messages, the only ones the user sees:
+(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of
+three messages, the only ones the user sees:
 
 | Message | When |
 | :-- | :-- |
-| `too-many-attempts` | no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
-| `sign-in-unavailable` | as above, but no provider was throttled, and at least one threw; or no provider is configured |
+| `too-many-attempts` | the limits of AUTHN-8 refused the attempt; or no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
+| `sign-in-unavailable` | the counters of AUTHN-8 could not be read; or as above, no provider was throttled, and at least one threw; or no provider is configured |
 | `invalid-credentials` | every other failure: rejections only, or an `Identity` the authorization data does not know |
 
 A `Rejection` that stops the trial fails as `invalid-credentials`, whatever earlier providers threw.
-Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each failure with the
-provider's key and its message; a provider that cannot be constructed is a failure. With no provider
-configured, it logs an error saying so. No line core writes during a sign-in, to the console or to
-the process's standard output or error, contains the email or the password.
+Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each
+failure with the provider's key and its message; a provider that cannot be constructed is a failure.
+With no provider configured, it logs an error saying so. No line core writes during a sign-in, to the
+console or to the process's standard output or error, contains the email or the password.
 
 Core passes the admitted `Identity` on as the provider returned it: the session family carries its
 raw `subject`, its `email`, and `provider`, and the access token carries `sub` (raw subject),
@@ -425,9 +457,8 @@ cannot be read from storage (any error other than `ObjectNotFoundError`), the si
 `sign-in-unavailable`; a counter object that exists with malformed JSON or shape is treated as empty
 (`{ failures: [] }`) because counter objects are not signed (CD7).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/auth/limits.test.ts`, `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0031)
 
 #### AUTHN-9 · Recording failures
 
@@ -437,9 +468,8 @@ with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to 
 the pair counter (other than `ObjectNotFoundError` on clear, which is a no-op) is logged without
 naming the email or password and does not change the sign-in's outcome.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0031)
 
 #### AUTHN-10 · The counter objects
 
@@ -457,9 +487,8 @@ the key's limit. A write is conditional on the object's version as read, or on i
 precondition failure the object is read again and the write retried, at most three attempts in all.
 The objects are not signed.
 
-- Test: none yet
-- Level: unit, integration
-- State: new (RFC-0031)
+- Test: `packages/core/src/lib/script/auth/limits.test.ts`, `packages/core/src/lib/script/auth/limits.server.test.ts`
+- Level: unit (wanted integration: no live storage integration suite for sign-in counters yet)
 
 #### AUTHN-11 · The limits are security policy
 
@@ -473,9 +502,8 @@ unreachable (`signing.md` POL-3), `accessPolicy()` falls back to the default sig
 15) so sign-in remains rate-limited without locking an administrator out on a single mistyped
 password during recovery.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`
 - Level: unit
-- State: new (RFC-0031)
 
 #### AUTHN-12 · The admin area needs a session
 

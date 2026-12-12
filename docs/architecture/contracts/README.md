@@ -95,7 +95,7 @@ Every `C` ID, where it lives, and its state.
 | CD1 | What only some adapters can do is an optional capability | decided, none yet | README |
 | CD2 | Sessions are revalidated with `getIdentity` at each refresh | new | [`authentication.md`](authentication.md) |
 | CD3 | A rejection carries its reason; users see one message | new | [`authentication.md`](authentication.md) |
-| CD7 | Core limits failed sign-ins per email and address, and per address | new | [`authentication.md`](authentication.md) |
+| CD7 | Core limits failed sign-ins per email and address, and per address | decided | [`authentication.md`](authentication.md) |
 | CD4 | A suite test checks only contract statements, and carries their IDs | new | [`conformance.md`](conformance.md) |
 | CD5 | Each suite assertion is shown to fail against a mutant | current | [`conformance.md`](conformance.md) |
 | CD6 | Suites use per-run names and clean up | new | [`conformance.md`](conformance.md) |
@@ -103,7 +103,7 @@ Every `C` ID, where it lives, and its state.
 | CD9 | A version is an opaque token | current | [`storage.md`](storage.md) |
 | CD10 | A directory is a prefix ending in `/`; how an empty one is kept is the adapter's | current | [`storage.md`](storage.md) |
 | CD11 | A refused conditional write is recognized by the error's name | current | [`storage.md`](storage.md) |
-| CF1 | Nothing limits failed sign-ins | open, fixed by CD7 | [`authentication.md`](authentication.md) |
+| CF1 | Nothing limits failed sign-ins | fixed, RFC-0031 (`a0d23228`) | [`authentication.md`](authentication.md) |
 | CF2 | The array adapter compares plain-text passwords, not in constant time | open | [`authentication.md`](authentication.md) |
 | CF3 | Every password is sent to every provider | mitigated, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF4 | A provider failure reads as a wrong password | fixed, RFC-0030 | [`authentication.md`](authentication.md) |

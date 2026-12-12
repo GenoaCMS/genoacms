@@ -2,8 +2,8 @@
 type: rfc
 number: 31
 title: Core limits failed sign-ins
-status: draft
-commits: []
+status: auditing
+commits: [a0d23228]
 audit: []
 depends: [30, 49, 52, 56, 57]
 architecture: [architecture/contracts/authentication.md, architecture/contracts/README.md, architecture/signing.md, architecture/authorization.md]

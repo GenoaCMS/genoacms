@@ -284,13 +284,13 @@ flowchart LR
 | AUTHN-2 · authenticate | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-7 · A refresh revalidates the session | unit, e2e | CJ2a, CJ2b, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-8 · Limits before any provider (new) | unit, e2e | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-9 · Recording failures (new) | unit, e2e | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-10 · The counter objects (new) | unit, integration | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-11 · The limits are security policy (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-9 · Recording failures | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-13 · The array adapter (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -745,6 +745,7 @@ flowchart LR
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
