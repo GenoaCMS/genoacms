@@ -292,7 +292,7 @@ flowchart LR
 | AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-13 · The array adapter (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -760,11 +760,6 @@ flowchart LR
 | MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MOD-1 · A service adapter | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-2 · A deployment target | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-3 · References and resolved options | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-4 · Registries | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-6 · The bootstrap rule in the types | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | RES-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |

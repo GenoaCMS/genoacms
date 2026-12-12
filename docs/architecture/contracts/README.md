@@ -46,7 +46,7 @@ flowchart LR
 
 | Document | Codes | Covers | State |
 | :-- | :-- | :-- | :-- |
-| [`adapter-model.md`](adapter-model.md) | MOD | descriptors and runtimes, references, registries, packages and their dependency direction | conforming since 2026-11-26; the types unverified (CF67) |
+| [`adapter-model.md`](adapter-model.md) | MOD | descriptors and runtimes, references, registries, packages and their dependency direction | conforming since 2026-11-26; current (RFC-0062) |
 | [`authentication.md`](authentication.md) | AUTHN | `authenticate`, `getIdentity`, and what core does with them: sign-in, session revalidation | conforming |
 | [`storage.md`](storage.md) | STOR | the ten storage methods, names and directories, conditional writes and versions, failures | conforming; every statement `unverified` |
 | [`conformance.md`](conformance.md) | CONF | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
@@ -150,7 +150,7 @@ Every `C` ID, where it lives, and its state.
 | CF64 | DATA-8 is partly enforced | fixed, RFC-0042 (`eeabe194`) | [`database.md`](database.md) |
 | CF65 | Values DATA-2 permits fail in a store | fixed, RFC-0042 (`eeabe194`) | [`database.md`](database.md) |
 | CF66 | The suite leaves orderings and paging paths unpinned | fixed, RFC-0042 (tests `1ca2c2eb`) | [`database.md`](database.md) |
-| CF67 | No release proves the adapter model's types | open | [`adapter-model.md`](adapter-model.md) |
+| CF67 | No release proves the adapter model's types | fixed, RFC-0062 (`4dcc3bbc`) | [`adapter-model.md`](adapter-model.md) |
 | CF68 | No test pins the logging types or that `defineLoggingAdapter` leaves its argument alone | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | CF69 | The logging mutants miss `at`, `severity` and escaping, and do not pin 64 KiB | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
 | CF70 | CONF-6 promises one failing test per mutant; mutants name several | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
@@ -173,23 +173,23 @@ Every `C` ID, where it lives, and its state.
 | CF24 | A refresh that loses its write race carries the old email | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF25 | A provider that answers `null` to `authenticate` crashes the sign-in | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF26 | A malformed rejection stopped the trial | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
-| CF27 | Parts of the third amendment that CS4 found untested | open | [`authentication.md`](authentication.md) |
-| CF28 | The authentication suite catches some faults only by chance, and others not at all | open | [`conformance.md`](conformance.md) |
+| CF27 | Parts of the third amendment that CS4 found untested | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
+| CF28 | The authentication suite catches some faults only by chance, and others not at all | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF29 | The authentication suite's tests outlast vitest's default timeout against a real provider | fixed, RFC-0030 | [`conformance.md`](conformance.md) |
 | CF30 | A user with a second factor enrolled cannot sign in | open | [`authentication.md`](authentication.md) |
 | CF31 | The array adapter's construction errors carry no `authentication/` prefix, and one names emails | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF32 | The array adapter's `getIdentity` finds an entry that cannot sign in | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF33 | `@genoacms/contracts`' tests and type checks do not run in CI | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
-| CF34 | `isRejection` is exported, unspecified, and accepts any `rejected` value | open | [`authentication.md`](authentication.md) |
-| CF35 | No test checks that `second-factor-required` is reported only for the right password | open | [`authentication.md`](authentication.md) |
-| CF36 | The array adapter's behavior that no statement covers | open | [`authentication.md`](authentication.md) |
+| CF34 | `isRejection` is exported, unspecified, and accepts any `rejected` value | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
+| CF35 | No test checks that `second-factor-required` is reported only for the right password | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
+| CF36 | The array adapter's behavior that no statement covers | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
 | CF37 | The authentication suite refuses a throttled `getIdentity` | fixed, RFC-0033 | [`conformance.md`](conformance.md) |
-| CF38 | The authentication suite requires the same answer on every call | open | [`conformance.md`](conformance.md) |
-| CF39 | The mutant test is titled CONF-4, whose text does not state it | open | [`conformance.md`](conformance.md) |
+| CF38 | The authentication suite requires the same answer on every call | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
+| CF39 | The mutant test is titled CONF-4, whose text does not state it | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF40 | The mutant test can fail its run with an unhandled vitest timeout | fixed | [`conformance.md`](conformance.md) |
-| CF41 | The conformance package's behavior that no statement covers, and a stale README | open | [`conformance.md`](conformance.md) |
+| CF41 | The conformance package's behavior that no statement covers, and a stale README | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF42 | Parts of sign-in and revalidation that CS6 found untested | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
-| CF43 | The authentication suite ignores the answers to wrong passwords in its sequence, and tries no transforms | partly fixed, RFC-0033; open: the throttling reading | [`conformance.md`](conformance.md) |
+| CF43 | The authentication suite ignores the answers to wrong passwords in its sequence, and tries no transforms | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF44 | A missing object is not told apart from a failure, and adapters differ | fixed, RFC-0037 | [`storage.md`](storage.md) |
 | CF45 | Deleting a missing object succeeds on AWS and fails on GCP | fixed, RFC-0037 | [`storage.md`](storage.md) |
 | CF46 | A listing cannot be continued | fixed, RFC-0037 | [`storage.md`](storage.md) |

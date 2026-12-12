@@ -208,14 +208,14 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CF22 | *History.* **Parts of sign-in and revalidation that CS3 found untested.** Each of these passes every test. (1) A message that contains `authentication/throttled` without starting with it read as throttled. (2) The email or password written to `process.stdout` or `process.stderr`, or through `console.dir` or `console.table`, or logged by `login`, which the tests do not watch at all. (3) `login` lowercasing the admitted identity's email before the token, and the renewed token's email trimmed. (4) `refreshSession` handing the revalidation another family, or another subject, than the one it read: core's tests replace either `refreshSession` or `revalidate`, so the whole chain is never run. (5) Revalidation skipped after a few rotations: only the first two are tested. (6) With no provider configured, a family without a provider failing instead of revalidating as `null`. Shown 2026-10-02 by CS3. AUTHN-5, AUTHN-7. | fixed, RFC-0030 |
 | CF24 | *History.* **A refresh that loses its write race carries the old email.** After `revalidate` returned an `Identity`, a conditional write that fails makes `refreshSession` answer `concurrent` with the email of the family it read, not the one `getIdentity` returned; the renewed access token carries that email until the next refresh. AUTHN-7 says the renewed token carries the email `getIdentity` returned. No test makes the write fail after a successful revalidation. Found 2026-10-02 by CS3. | fixed, RFC-0030 |
 | CF26 | *History.* **A malformed rejection stopped the trial.** `{ rejected: 'bogus' }`, or a `rejected` that is not a string, passed as a `Rejection`: the trial stopped and the sign-in failed as `invalid-credentials`, where AUTHN-5 makes it a failure that moves on. The provider's value was also logged. Found 2026-10-02 by CS4. | fixed, RFC-0030 |
-| CF27 | **Parts of the third amendment that CS4 found untested.** Each passes every test: `isIdentity` loosened (an empty or non-string subject, a non-string email); an invalid `getIdentity` answer in the lookup in order skipped or ending the lookup; the email logged on other branches than the tested ones; the identity or the renewed email normalized (NFKC, whitespace collapsed, trimmed, lowercased) on paths whose test emails have nothing to normalize; revalidation skipped after the sixth rotation, or on every seventh; the family's subject trimmed before revalidation. Shown 2026-10-02 by CS4. AUTHN-5, AUTHN-7. | open |
+| CF27 | *History.* **Parts of the third amendment that CS4 found untested.** Each passes every test: `isIdentity` loosened (an empty or non-string subject, a non-string email); an invalid `getIdentity` answer in the lookup in order skipped or ending the lookup; the email logged on other branches than the tested ones; the identity or the renewed email normalized (NFKC, whitespace collapsed, trimmed, lowercased) on paths whose test emails have nothing to normalize; revalidation skipped after the sixth rotation, or on every seventh; the family's subject trimmed before revalidation. Shown 2026-10-02 by CS4. AUTHN-5, AUTHN-7. | fixed, RFC-0062 (`4dcc3bbc`) |
 | CF30 | **A user with a second factor enrolled cannot sign in.** The contract has one step: `authenticate` answers an identity or a rejection, and core has no screen for a code. An adapter whose provider asks for a second factor can only reject with `second-factor-required` (CD3), which the user sees as wrong credentials. With Identity Platform, a user who enrols a factor in another client of the project is locked out of the CMS (`adapter-gcp/authentication-identity-platform.md` AUTH-4, GD2). Signing such users in needs a second step in the contract, a code prompt in core, and Identity Platform's `mfaSignIn:finalize` in the adapter, which needs the Identity Platform upgrade (GU10). | open |
 | CF31 | *History.* **The array adapter's construction errors carry no `authentication/` prefix, and one names emails from its credentials.** `create` throws `missing-credentials` for a value that is not a list, and `missing-subject: <emails>` naming every entry without a subject. The host rethrows the error unchanged and tries the construction again at each sign-in, and core logs it with the provider's key, so a user who types the email of such an entry has that email written at every attempt. AUTHN-3 does not say whether construction is covered; AUTHN-5 forbids the email in a line core writes. Found by reading, not run. Found 2026-10-08 by CS5. AUTHN-3, AUTHN-5. || fixed, RFC-0033 |
 | CF32 | *History.* **The array adapter's `getIdentity` finds an entry that cannot sign in.** `create` checks only that each entry has a subject, so an entry without a string password is accepted: `authenticate` never admits it, but `getIdentity` returns its `Identity`. Removing a user's password does not end their sessions at the next refresh; removing the entry does. AUTHN-4 answers with an `Identity` only for a subject that could sign in now. Found 2026-10-08 by CS5. AUTHN-4. || fixed, RFC-0033 |
 | CF33 | *History.* **`@genoacms/contracts`' tests and type checks do not run in CI.** The `unit` level excludes `test/**`, where all of the package's tests are, no other level lists the package, and CI runs no `check` script. AUTHN-2 names `packages/contracts/test/authentication.test.js` at `unit`, and `adapter-model.md` says the types are checked with `tsc --strict`. AUTHN-2 passes the results check through the array adapter's test alone. Found 2026-10-08 by CS5. AUTHN-2. || fixed, RFC-0033 |
-| CF34 | **`isRejection` is exported, unspecified, and accepts any `rejected` value.** `isRejection({ rejected: 'bogus' })` is true. Core adds its own check of the reason (CF26); a consumer that relies on the helper alone does not. The only test in `@genoacms/contracts` carrying AUTHN-2 checks this helper, with one valid rejection and one identity. Found 2026-10-08 by CS5. AUTHN-2. | open |
-| CF35 | **No test checks that `second-factor-required` is reported only for the right password.** None of the files AUTHN-2 names holds an identity that requires a second factor: the suite's fixture has a valid and a disabled identity, and the array adapter cannot produce the reason. An adapter that answers it before checking the password passes every test. Found 2026-10-08 by CS5. AUTHN-2, CD3. | open |
-| CF36 | **The array adapter's behavior that no statement covers.** `create` refuses a value that is not a list and an entry whose subject is falsy, and accepts a subject that is not a string, such as `1`, whose `Identity` core then counts as a thrown failure. Duplicate emails and subjects are accepted and the first entry wins: with two entries sharing a subject, `authenticate` through the second returns its email and `getIdentity` the first's, so the renewed access token's email changes at the first refresh. Emails match exactly, case included. The descriptor's `validate` refuses every option other than `credentials`. The adapter has no document (*Role*). Found 2026-10-08 by CS5. AUTHN-2, AUTHN-4. | open |
+| CF34 | *History.* **`isRejection` is exported, unspecified, and accepts any `rejected` value.** `isRejection({ rejected: 'bogus' })` is true. Core adds its own check of the reason (CF26); a consumer that relies on the helper alone does not. The only test in `@genoacms/contracts` carrying AUTHN-2 checks this helper, with one valid rejection and one identity. Found 2026-10-08 by CS5. AUTHN-2. | fixed, RFC-0062 (`4dcc3bbc`) |
+| CF35 | *History.* **No test checks that `second-factor-required` is reported only for the right password.** None of the files AUTHN-2 names holds an identity that requires a second factor: the suite's fixture has a valid and a disabled identity, and the array adapter cannot produce the reason. An adapter that answers it before checking the password passes every test. Found 2026-10-08 by CS5. AUTHN-2, CD3. | fixed, RFC-0062 (`4dcc3bbc`) |
+| CF36 | *History.* **The array adapter's behavior that no statement covers.** `create` refuses a value that is not a list and an entry whose subject is falsy, and accepts a subject that is not a string, such as `1`, whose `Identity` core then counts as a thrown failure. Duplicate emails and subjects are accepted and the first entry wins: with two entries sharing a subject, `authenticate` through the second returns its email and `getIdentity` the first's, so the renewed access token's email changes at the first refresh. Emails match exactly, case included. The descriptor's `validate` refuses every option other than `credentials`. The adapter has no document (*Role*). Found 2026-10-08 by CS5. AUTHN-2, AUTHN-4. | fixed, RFC-0062 (`4dcc3bbc`) |
 | CF42 | *History.* **Parts of sign-in and revalidation that CS6 found untested.** Each passes every test. (1) A family drops its recorded provider after a few rotations, or at the first rotation that changes the email; CF11's test covers only the first rotation, with an unchanged email (AUTHN-6, AUTHN-7). (2) A failing authorization check admits the identity, because the tests only let `resolvePrincipal` resolve (AUTHN-5). (3) The throttled prefix matched ignoring case (AUTHN-5). (4) The email trimmed on the grace-window path, which CF27 does not name (AUTHN-7). Shown 2026-10-08 by CS6. || fixed, RFC-0033 |
 | CF25 | *History.* **A provider that answers `null` to `authenticate` crashes the sign-in.** `isRejection(null)` is false, so `signIn` reports `signed-in` with no identity, and `login` throws a `TypeError` reading its subject: the user sees `Login failed`, not one of AUTHN-5's three messages. The provider violates AUTHN-2, and a provider written before RFC-0030 does exactly this. Found 2026-10-02 by CS3, by reading. | fixed, RFC-0030 |
 
@@ -238,7 +238,8 @@ cannot inherit its previous holder's permissions. Until 2026-10-02 the contract 
 
 `@genoacms/conformance`'s authentication suite (CONF-4) runs against the in-memory adapter, the
 array adapter and, in contract runs, the Identity Platform adapter, each with a fixture of a valid
-credential and, where the adapter can hold one, a disabled identity. It checks AUTHN-2 and AUTHN-4;
+credential and, where the adapter can hold one, a disabled identity; the in-memory adapter also has one
+that needs a second factor. It checks AUTHN-2 and AUTHN-4;
 AUTHN-3 needs a failing service, so each adapter checks it by fault injection in its own tests, and the
 array adapter has none. Core's part (AUTHN-5 to AUTHN-7) is tested at `unit`, with the host and the
 storage replaced, and at `e2e`, through the login form and the session cookie of core built and
@@ -348,14 +349,19 @@ interface Adapter {
   authenticate (email: string, password: string): Promise<Identity | Rejection>
   getIdentity (subject: string): Promise<Identity | null>
 }
+
+declare function isRejection (result: unknown): result is Rejection
 ```
 
 `authenticate` returns the `Identity` the credentials belong to, or a `Rejection`. `credentials`
 covers an unknown email and a wrong password alike, and is the reason whenever the adapter cannot
 tell. `disabled` and `second-factor-required` are reported only when the password is known to be
-right. Whether two emails that differ only in case belong to one identity is the adapter's to decide.
+right. Whether two emails that differ only in case belong to one identity is the adapter's to
+decide. `@genoacms/contracts/authentication` exports `isRejection(result)`, which returns `true` if
+and only if `result` is a non-null object whose `rejected` property is `'credentials'`, `'disabled'`,
+or `'second-factor-required'`.
 
-- Test: `packages/contracts/src/authentication.test.js`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
+- Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
 
 #### AUTHN-3 · Failures throw
@@ -375,7 +381,7 @@ or a password, from its arguments or from its configuration.
 `getIdentity(subject)` returns the `Identity` of a subject that exists and could sign in now, with its
 current email, and `null` for a subject that is unknown, deleted or disabled.
 
-- Test: `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
+- Test: `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
 
 ### Core
@@ -531,6 +537,5 @@ follows:
   (AUTHN-3).
 - `authenticate(email, password)` matches `email` and `password` strictly (`===`, case-sensitive).
 
-- Test: none yet
+- Test: `packages/authentication-adapter-array/src/runtime.test.js`, `packages/authentication-adapter-array/src/descriptor.test.js`
 - Level: unit
-- State: new (RFC-0062)

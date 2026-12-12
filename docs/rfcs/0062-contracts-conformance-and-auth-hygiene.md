@@ -2,8 +2,8 @@
 type: rfc
 number: 62
 title: Contracts, conformance, and authentication hygiene
-status: draft
-commits: []
+status: auditing
+commits: [4dcc3bbc]
 audit: []
 depends: []
 architecture: [architecture/contracts/adapter-model.md, architecture/contracts/authentication.md, architecture/contracts/conformance.md, architecture/contracts/README.md, architecture/adapter-gcp/authentication-identity-platform.md]
@@ -86,11 +86,13 @@ Closes 11 open findings across `@genoacms/contracts`, `@genoacms/conformance`,
 | `packages/contracts/src/authentication.test.js` | Expand `AUTHN-2` tests for `isRejection` covering all 3 valid reasons, invalid `rejected` values, `null`/primitives, and `Identity` (`CF34`) |
 | `packages/authentication-adapter-array/src/runtime.js` | Enforce `AUTHN-13`: non-empty string `subject` and `email`, string `password`, no duplicate emails (`authentication/duplicate-email`) or duplicate subjects (`authentication/duplicate-subject`) (`CF36`) |
 | `packages/authentication-adapter-array/src/runtime.test.js`, `packages/authentication-adapter-array/src/descriptor.test.js` | Unit tests for `AUTHN-13` / `CF36` (non-string subject, missing email, duplicate email/subject, exact-match email case sensitivity, unknown descriptor options) |
+| `packages/authentication-adapter-array/README.md` | Document `AUTHN-13` validation rules and error codes (`missing-email`, `duplicate-email`, `duplicate-subject`, exact-match email) |
 | `packages/conformance/src/authentication.js` | Add `\n` whitespace near misses and `emailVariantsOf` (`CF28`), optional `secondFactor` fixture (`CF35`), remove `first` equality check in sequence property (`CF38`), require non-constant throttling on wrong inputs (`CF43`) |
 | `packages/conformance/src/index.d.ts` | Add optional `secondFactor?: AuthenticationFixtureIdentity` to `runAuthenticationConformance` fixture (`CF35`) |
 | `packages/conformance/test/memory.js` | Support optional `secondFactor: true` entries in `memoryAuthentication` (`CF35`) |
 | `packages/conformance/test/mutants/authentication.js` | Add `secondFactor` to `fixture` and `correct()`; add mutants for `CF28`, `CF35`, `CF43`; add `CONFORMING` adapter alternating `disabled`/`credentials` for `CF38` |
 | `packages/conformance/test/authentication.test.js` | Rename mutant test title from `CONF-4:` to `CONF-6:` (`CF39`) |
+| `packages/conformance/test/storage.test.js` | Add `CONF-6` to the mutant test title, which `CONF-6` names as one of its test files |
 | `packages/conformance/README.md` | Document all four conformance suites including `runAuthenticationConformance` (`secondFactor`) and `runLoggingConformance` (`CF41`) |
 | `packages/core/src/lib/script/auth/providers.server.test.ts` | Add `CF27` unit tests (`isIdentity` non-string/empty fields, invalid `getIdentity` in `lookUpInOrder`, email never logged on any branch, unnormalized identity/email preserved, untrimmed subject passed verbatim) |
 | `packages/core/src/lib/script/auth/session.server.test.ts` | Add `CF27` unit tests (8 consecutive rotations all revalidated; renewed email preserved verbatim without trimming/NFKC/lowercasing; family subject not trimmed before `revalidate`) |

@@ -281,7 +281,7 @@ Every `G` ID, where it lives, and its state.
 | GF31 | DB-5 and DB-7 are effectively unverified at `contract` | fixed, RFC-0042 (`c648abcb`); its contract run is pending | [`database.md`](database.md) |
 | GF32 | A `200` without a usable body is read as a success | fixed, RFC-0032 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GF33 | The AUTH tests miss parts of their statements | fixed, RFC-0032 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
-| GF34 | The AUTH tests miss parts of their statements | partly fixed, RFC-0033; open: AUTH-8's "never stored" | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
+| GF34 | The AUTH tests miss parts of their statements | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GF35 | A request path starting with `//` replaces the request URL's host | fixed, RFC-0033 | [`deployment.md`](deployment.md) |
 | GF36 | An empty `X-Forwarded-For` returns the socket address | fixed, RFC-0033 | [`deployment.md`](deployment.md) |
 | GF37 | STO-3 is tested through `getObject` only | fixed, RFC-0033 | [`storage.md`](storage.md) |
