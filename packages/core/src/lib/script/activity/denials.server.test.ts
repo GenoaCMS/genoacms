@@ -226,27 +226,29 @@ describe('the error that ends a request', () => {
     return await hooks.handleError({ ...caught, event: { locals: { auth: nobody } } })
   }
   const logged = (): ReturnType<typeof vi.spyOn> => vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const headerOf = (answer: unknown): string => `[genoacms:error] [${(answer as { errorId: string }).errorId}]`
+  const unexpected = { status: 500, message: 'An unexpected error occurred.', errorId: expect.any(String) }
 
-  it('ACT-4: an unexpected error is logged with the stack of each of its causes', async () => {
+  it('ACT-4, SHL-2: an unexpected error is logged under its correlation ID with the stack of each of its causes', async () => {
     const log = logged()
     const cause = new Error('storage/unavailable')
     const error = new Error('collection/unverifiable', { cause })
 
     const answer = await handleError({ kind: 'unknown', error })
 
-    expect(log.mock.calls).toEqual([[error.stack], [cause.stack]])
-    expect(answer).toBeUndefined()
+    expect(log.mock.calls).toEqual([[headerOf(answer)], [error.stack], [cause.stack]])
+    expect(answer).toEqual(unexpected)
   })
 
-  it('ACT-4: a thrown value that is not an Error is logged as a string', async () => {
+  it('ACT-4, SHL-2: a thrown value that is not an Error is logged as a string', async () => {
     const log = logged()
 
-    await handleError({ kind: 'unknown', error: 42 })
+    const answer = await handleError({ kind: 'unknown', error: 42 })
 
-    expect(log.mock.calls).toEqual([['42']])
+    expect(log.mock.calls).toEqual([[headerOf(answer)], ['42']])
   })
 
-  it('ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
+  it('ACT-4, SHL-2: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
     const log = logged()
     const unstacked = new Error('storage/unavailable', { cause: 42 })
     unstacked.stack = undefined
@@ -254,9 +256,9 @@ describe('the error that ends a request', () => {
     stackless.stack = ''
     const error = new Error('collection/unverifiable', { cause: stackless })
 
-    await handleError({ kind: 'unknown', error })
+    const answer = await handleError({ kind: 'unknown', error })
 
-    expect(log.mock.calls).toEqual([[error.stack], ['42']])
+    expect(log.mock.calls).toEqual([[headerOf(answer)], [error.stack], ['42']])
   })
 
   it('GRT-5, ACT-4: handleError returns 403 Forbidden for an uncaught PermissionDeniedError, records once, and skips console.error', async () => {
@@ -270,13 +272,14 @@ describe('the error that ends a request', () => {
     expect(answer).toEqual({ status: 403, message: 'Forbidden' })
   })
 
-  it('ACT-4: a remote function\'s invalid arguments are logged with their issues', async () => {
+  it('ACT-4, SHL-2: a remote function\'s invalid arguments are logged with their correlation ID and issues', async () => {
     const log = logged()
     const issues = [{ message: 'Expected string' }]
 
-    await handleError({ kind: 'validation', error: { status: 400, message: 'Bad Request' }, issues })
+    const answer = await handleError({ kind: 'validation', error: { status: 400, message: 'Bad Request' }, issues })
 
-    expect(log.mock.calls).toEqual([['Remote function schema validation failed:', issues]])
+    expect(log.mock.calls).toEqual([[`${headerOf(answer)} Remote function schema validation failed:`, issues]])
+    expect(answer).toEqual({ errorId: expect.any(String) })
   })
 
   it('ACT-4: an app or framework error is not logged', async () => {

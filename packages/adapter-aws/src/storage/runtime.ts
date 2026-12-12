@@ -14,6 +14,7 @@ import {
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  type _Error,
   type _Object as S3Object,
   type PutObjectCommandInput,
   type ListObjectsV2CommandInput
@@ -21,7 +22,13 @@ import {
 import { Upload } from '@aws-sdk/lib-storage'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { defineRuntime } from '@genoacms/contracts'
-import { PreconditionFailedError, ObjectNotFoundError, NotADirectoryError, isDirectoryName } from '@genoacms/contracts/storage'
+import {
+  PreconditionFailedError,
+  ObjectNotFoundError,
+  NotADirectoryError,
+  StorageAccessDeniedError,
+  isDirectoryName
+} from '@genoacms/contracts/storage'
 import { clientConfig, type AwsCredentials } from '../shared.js'
 import type { AwsStorageOptions } from './descriptor.js'
 
@@ -29,6 +36,8 @@ const PLACEHOLDER = '.folderPlaceholder'
 const DELETE_BATCH = 1000
 const PRECONDITION_STATUSES = new Set([409, 412])
 const HTTP_NOT_FOUND = 404
+const HTTP_FORBIDDEN = 403
+const ACCESS_DENIED = 'AccessDenied'
 
 const httpStatus = (error: unknown): number | undefined =>
   (error as { $metadata?: { httpStatusCode?: number } } | undefined)?.$metadata?.httpStatusCode
@@ -40,6 +49,27 @@ const isMissingKey = (error: unknown): boolean => errorName(error) === 'NoSuchKe
 
 // OBJ-7, STOR-16
 const isMissingOnHead = (error: unknown): boolean => httpStatus(error) === HTTP_NOT_FOUND
+
+// OBJ-12
+const isAccessDenied = (error: unknown): boolean =>
+  httpStatus(error) === HTTP_FORBIDDEN || errorName(error) === ACCESS_DENIED
+
+// OBJ-12, STOR-17
+async function rejectingAccessDenied<T> (reference: ObjectReference, call: () => Promise<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    if (isAccessDenied(error)) throw new StorageAccessDeniedError(reference, { cause: error })
+    throw error
+  }
+}
+
+// OBJ-10, OBJ-12
+function deletionFailure (directory: ObjectReference, failure: _Error): Error {
+  const { bucket, name } = directory
+  if (failure.Code === ACCESS_DENIED) return new StorageAccessDeniedError({ bucket, name: failure.Key ?? name }, { cause: failure })
+  return new Error(`storage/delete-failed: ${bucket}/${failure.Key}: ${failure.Code}`)
+}
 
 // OBJ-8
 function listingInput (bucket: string, name: string, params: DirectoryListingParams = {}): ListObjectsV2CommandInput {
@@ -100,13 +130,44 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: name }))
     }
 
-    const deleteBatch = async (bucket: string, keys: string[]): Promise<void> => {
+    const deleteBatch = async (directory: ObjectReference, keys: string[]): Promise<void> => {
       const response = await client.send(new DeleteObjectsCommand({
-        Bucket: bucket,
+        Bucket: directory.bucket,
         Delete: { Objects: keys.map(Key => ({ Key })), Quiet: true }
       }))
       const [failure] = response.Errors ?? []
-      if (failure !== undefined) throw new Error(`storage/delete-failed: ${bucket}/${failure.Key}: ${failure.Code}`)
+      if (failure !== undefined) throw deletionFailure(directory, failure)
+    }
+
+    const deleteEveryDepth = async (directory: ObjectReference): Promise<void> => {
+      const keys = await keysUnder(directory.bucket, directory.name)
+      for (const batch of batches(keys, DELETE_BATCH)) await deleteBatch(directory, batch)
+    }
+
+    const moveEveryDepth = async ({ bucket, name }: ObjectReference, destination: string): Promise<void> => {
+      const keys = await keysUnder(bucket, name)
+      for (const key of keys) await copyThenDelete(bucket, key, `${destination}${key.slice(name.length)}`)
+    }
+
+    // OBJ-7, STOR-16
+    const requireObject = async (reference: ObjectReference): Promise<void> => {
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: reference.bucket, Key: reference.name }))
+      } catch (error) {
+        if (isMissingOnHead(error)) throw new ObjectNotFoundError(reference)
+        throw error
+      }
+    }
+
+    // OBJ-3, STOR-16
+    const readObject = async (reference: ObjectReference): ReturnType<Adapter['getObject']> => {
+      try {
+        const response = await client.send(new GetObjectCommand({ Bucket: reference.bucket, Key: reference.name }))
+        return { data: response.Body as never, version: response.ETag }
+      } catch (error) {
+        if (isMissingKey(error)) throw new ObjectNotFoundError(reference)
+        throw error
+      }
     }
 
     const putConditionally = async ({ bucket, name }: ObjectReference, body: PutObjectCommandInput['Body'], ifAbsent: boolean, ifVersion?: string): Promise<void> => {
@@ -123,13 +184,7 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
     // OBJ-3
     const getObject: Adapter['getObject'] = async ({ bucket, name }) => {
       requireRegistered(bucket)
-      try {
-        const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: name }))
-        return { data: response.Body as never, version: response.ETag }
-      } catch (error) {
-        if (isMissingKey(error)) throw new ObjectNotFoundError({ bucket, name })
-        throw error
-      }
+      return await rejectingAccessDenied({ bucket, name }, async () => await readObject({ bucket, name }))
     }
 
     // OBJ-4
@@ -150,36 +205,36 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       requireRegistered(reference.bucket)
       const { ifAbsent, ifVersion } = options ?? {}
       const body = data as PutObjectCommandInput['Body']
-      if (ifAbsent === true || ifVersion !== undefined) {
-        await putConditionally(reference, body, ifAbsent === true, ifVersion)
-        return
-      }
-      await new Upload({ client, params: { Bucket: reference.bucket, Key: reference.name, Body: body } }).done()
+      await rejectingAccessDenied(reference, async () => {
+        if (ifAbsent === true || ifVersion !== undefined) {
+          await putConditionally(reference, body, ifAbsent === true, ifVersion)
+          return
+        }
+        await new Upload({ client, params: { Bucket: reference.bucket, Key: reference.name, Body: body } }).done()
+      })
     }
 
     // OBJ-7
     const moveObject: Adapter['moveObject'] = async ({ bucket, name }, destination) => {
       requireRegistered(bucket)
-      await copyThenDelete(bucket, name, destination)
+      await rejectingAccessDenied({ bucket, name }, async () => { await copyThenDelete(bucket, name, destination) })
     }
 
     // OBJ-7
     const deleteObject: Adapter['deleteObject'] = async ({ bucket, name }) => {
       requireRegistered(bucket)
-      try {
-        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: name }))
-      } catch (error) {
-        if (isMissingOnHead(error)) throw new ObjectNotFoundError({ bucket, name })
-        throw error
-      }
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: name }))
+      await rejectingAccessDenied({ bucket, name }, async () => {
+        await requireObject({ bucket, name })
+        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: name }))
+      })
     }
 
     // OBJ-8
     const listDirectory: Adapter['listDirectory'] = async (reference, params) => {
       requireDirectory(reference, { allowRoot: true })
       const { bucket, name } = reference
-      const response = await client.send(new ListObjectsV2Command(listingInput(bucket, name, params)))
+      const response = await rejectingAccessDenied(reference, async () =>
+        await client.send(new ListObjectsV2Command(listingInput(bucket, name, params))))
       const next = response.IsTruncated === true ? response.NextContinuationToken : undefined
       const contents: DirectoryContents = {
         ...(next === undefined ? {} : { next }),
@@ -195,24 +250,21 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
     // OBJ-9
     const createDirectory: Adapter['createDirectory'] = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
-      await client.send(new PutObjectCommand({ Bucket: reference.bucket, Key: `${reference.name}${PLACEHOLDER}`, Body: '' }))
+      await rejectingAccessDenied(reference, async () =>
+        await client.send(new PutObjectCommand({ Bucket: reference.bucket, Key: `${reference.name}${PLACEHOLDER}`, Body: '' })))
     }
 
     // OBJ-10
     const deleteDirectory: Adapter['deleteDirectory'] = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
-      const { bucket, name } = reference
-      const keys = await keysUnder(bucket, name)
-      for (const batch of batches(keys, DELETE_BATCH)) await deleteBatch(bucket, batch)
+      await rejectingAccessDenied(reference, async () => { await deleteEveryDepth(reference) })
     }
 
     // OBJ-11
     const moveDirectory: Adapter['moveDirectory'] = async (reference, destination) => {
       requireDirectory(reference, { allowRoot: false })
       requireDirectory({ bucket: reference.bucket, name: destination }, { allowRoot: false })
-      const { bucket, name } = reference
-      const keys = await keysUnder(bucket, name)
-      for (const key of keys) await copyThenDelete(bucket, key, `${destination}${key.slice(name.length)}`)
+      await rejectingAccessDenied(reference, async () => { await moveEveryDepth(reference, destination) })
     }
 
     return {

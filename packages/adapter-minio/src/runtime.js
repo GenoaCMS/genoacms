@@ -5,6 +5,7 @@ import {
   PreconditionFailedError,
   ObjectNotFoundError,
   NotADirectoryError,
+  StorageAccessDeniedError,
   isDirectoryName
 } from '@genoacms/contracts/storage'
 
@@ -15,6 +16,7 @@ import {
 const LEGACY_PLACEHOLDER = '.directoryPlaceholder'
 const PAGE_SIZE = 1000
 const MISSING_CODES = new Set(['NoSuchKey', 'NotFound'])
+const ACCESS_DENIED = 'AccessDenied'
 
 /**
  * Drops keys whose value is `undefined`, so the Minio client's own defaults apply.
@@ -28,6 +30,37 @@ const codeOf = (error) => /** @type {{ code?: unknown } | undefined} */ (error)?
 
 /** @param {unknown} error */
 const isMissing = (error) => MISSING_CODES.has(/** @type {string} */ (codeOf(error)))
+
+// MIO-13
+/** @param {unknown} error */
+const isAccessDenied = (error) => codeOf(error) === ACCESS_DENIED
+
+// MIO-13, STOR-17
+/**
+ * @template T
+ * @param {ObjectReference} reference
+ * @param {() => Promise<T>} call
+ * @returns {Promise<T>}
+ */
+async function rejectingAccessDenied (reference, call) {
+  try {
+    return await call()
+  } catch (error) {
+    if (isAccessDenied(error)) throw new StorageAccessDeniedError(reference, { cause: error })
+    throw error
+  }
+}
+
+// MIO-11
+/**
+ * @param {ObjectReference} directory
+ * @param {{ Key?: string, Code?: string }} failure
+ * @returns {Error}
+ */
+function removalFailure ({ bucket, name }, failure) {
+  if (failure.Code === ACCESS_DENIED) return new StorageAccessDeniedError({ bucket, name: failure.Key ?? name }, { cause: failure })
+  return new Error(`storage/delete-failed: ${bucket}/${failure.Key}: ${failure.Code}`)
+}
 
 /**
  * @param {string | Buffer | NodeJS.ReadableStream} data
@@ -132,12 +165,25 @@ export default defineRuntime({
 
     // MIO-11
     /**
-     * @param {string} bucket
+     * @param {ObjectReference} directory
      * @param {string[]} names
      */
-    const removeAll = async (bucket, names) => {
-      const [failure] = await client.removeObjects(bucket, names)
-      if (failure !== undefined) throw new Error(`storage/delete-failed: ${bucket}/${failure.Key}: ${failure.Code}`)
+    const removeAll = async (directory, names) => {
+      const [failure] = await client.removeObjects(directory.bucket, names)
+      if (failure !== undefined) throw removalFailure(directory, /** @type {{ Key?: string, Code?: string }} */ (failure))
+    }
+
+    // MIO-11
+    /** @param {ObjectReference} directory */
+    const removeEveryDepth = async (directory) => {
+      const { bucket, name } = directory
+      let pageToken = ''
+      do {
+        const page = await listEveryDepth(bucket, name, pageToken)
+        const names = page.objects.flatMap(entry => entry.name === undefined ? [] : [entry.name])
+        if (names.length > 0) await removeAll(directory, names)
+        pageToken = page.isTruncated ? page.nextContinuationToken : ''
+      } while (pageToken !== '')
     }
 
     // MIO-8
@@ -151,16 +197,26 @@ export default defineRuntime({
       await client.removeObject(bucket, name)
     }
 
+    // MIO-12
+    /**
+     * @param {ObjectReference} directory
+     * @param {string} destination
+     */
+    const moveEveryDepth = async ({ bucket, name }, destination) => {
+      const names = await namesUnder(bucket, name)
+      for (const source of names) await copyThenRemove(bucket, source, destination + source.slice(name.length))
+    }
+
     // MIO-4
     /** @type {Adapter['getObject']} */
     const getObject = async (reference) => {
       requireRegistered(reference.bucket)
       const { bucket, name } = reference
-      return await rejectingMissing(reference, async () => {
+      return await rejectingAccessDenied(reference, async () => await rejectingMissing(reference, async () => {
         const { etag } = await client.statObject(bucket, name)
         const data = await client.getObject(bucket, name)
         return { data, version: etag }
-      })
+      }))
     }
 
     // MIO-5
@@ -177,7 +233,7 @@ export default defineRuntime({
     const getSignedURL = async ({ bucket, name }, expires) => {
       requireRegistered(bucket)
       const seconds = Math.floor((expires.getTime() - Date.now()) / 1000)
-      return await client.presignedGetObject(bucket, name, seconds)
+      return await rejectingAccessDenied({ bucket, name }, async () => await client.presignedGetObject(bucket, name, seconds))
     }
 
     // MIO-7, MD1
@@ -187,12 +243,12 @@ export default defineRuntime({
       const { bucket, name } = reference
       const headers = conditionHeaders(options)
       if (headers === undefined) {
-        await client.putObject(bucket, name, /** @type {never} */ (data))
+        await rejectingAccessDenied(reference, async () => await client.putObject(bucket, name, /** @type {never} */ (data)))
         return
       }
       const body = await toBuffer(data)
       try {
-        await client.putObject(bucket, name, body, body.length, headers)
+        await rejectingAccessDenied(reference, async () => await client.putObject(bucket, name, body, body.length, headers))
       } catch (error) {
         throw refusal(reference, options, error)
       }
@@ -202,7 +258,7 @@ export default defineRuntime({
     /** @type {Adapter['moveObject']} */
     const moveObject = async ({ bucket, name }, destination) => {
       requireRegistered(bucket)
-      await copyThenRemove(bucket, name, destination)
+      await rejectingAccessDenied({ bucket, name }, async () => { await copyThenRemove(bucket, name, destination) })
     }
 
     // MIO-8
@@ -210,8 +266,10 @@ export default defineRuntime({
     const deleteObject = async (reference) => {
       requireRegistered(reference.bucket)
       const { bucket, name } = reference
-      await rejectingMissing(reference, async () => await client.statObject(bucket, name))
-      await client.removeObject(bucket, name)
+      await rejectingAccessDenied(reference, async () => {
+        await rejectingMissing(reference, async () => await client.statObject(bucket, name))
+        await client.removeObject(bucket, name)
+      })
     }
 
     // MIO-9, MD4
@@ -219,7 +277,8 @@ export default defineRuntime({
     const listDirectory = async (reference, { limit, startAfter, pageToken } = {}) => {
       requireDirectory(reference, { allowRoot: true })
       const { bucket, name } = reference
-      const page = await client.listObjectsV2Query(bucket, name, pageToken ?? '', '/', limit ?? PAGE_SIZE, startAfter ?? '')
+      const page = await rejectingAccessDenied(reference, async () =>
+        await client.listObjectsV2Query(bucket, name, pageToken ?? '', '/', limit ?? PAGE_SIZE, startAfter ?? ''))
       const files = []
       const directories = []
       for (const entry of page.objects) {
@@ -238,21 +297,14 @@ export default defineRuntime({
     /** @type {Adapter['createDirectory']} */
     const createDirectory = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
-      await client.putObject(reference.bucket, reference.name, Buffer.alloc(0), 0)
+      await rejectingAccessDenied(reference, async () => await client.putObject(reference.bucket, reference.name, Buffer.alloc(0), 0))
     }
 
     // MIO-11
     /** @type {Adapter['deleteDirectory']} */
     const deleteDirectory = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
-      const { bucket, name } = reference
-      let pageToken = ''
-      do {
-        const page = await listEveryDepth(bucket, name, pageToken)
-        const names = page.objects.flatMap(entry => entry.name === undefined ? [] : [entry.name])
-        if (names.length > 0) await removeAll(bucket, names)
-        pageToken = page.isTruncated ? page.nextContinuationToken : ''
-      } while (pageToken !== '')
+      await rejectingAccessDenied(reference, async () => { await removeEveryDepth(reference) })
     }
 
     // MIO-12
@@ -260,9 +312,7 @@ export default defineRuntime({
     const moveDirectory = async (reference, destination) => {
       requireDirectory(reference, { allowRoot: false })
       requireDirectory({ bucket: reference.bucket, name: destination }, { allowRoot: false })
-      const { bucket, name } = reference
-      const names = await namesUnder(bucket, name)
-      for (const source of names) await copyThenRemove(bucket, source, destination + source.slice(name.length))
+      await rejectingAccessDenied(reference, async () => { await moveEveryDepth(reference, destination) })
     }
 
     return {

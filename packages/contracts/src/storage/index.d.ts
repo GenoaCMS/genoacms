@@ -30,13 +30,25 @@ declare class NotADirectoryError extends Error {
 
 declare function isDirectoryName (name: string): boolean
 
+/** Raised when the storage service refused an operation for lack of permission. */
+declare class StorageAccessDeniedError extends Error {
+  readonly name: 'StorageAccessDeniedError'
+  readonly reference: import('./types.d.ts').ObjectReference
+  constructor (reference: import('./types.d.ts').ObjectReference, options?: ErrorOptions)
+}
+
+/** True for a `StorageAccessDeniedError`, and for any error whose `cause` chain holds one. */
+declare function isStorageAccessDenied (error: unknown): boolean
+
 export {
   PreconditionFailedError,
   isPreconditionFailed,
   ObjectNotFoundError,
   isNotFound,
   NotADirectoryError,
-  isDirectoryName
+  isDirectoryName,
+  StorageAccessDeniedError,
+  isStorageAccessDenied
 }
 
 export type {

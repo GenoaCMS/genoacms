@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   createUserDirectory,
   listUserDirectory,
@@ -24,6 +25,7 @@ import { bulkResultOf } from '#lib/script/storage/bulkResult.js'
 import type { SelectionOutcome } from '#lib/script/activity/selections.js'
 import { recordDenial } from '#lib/script/activity/record.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { logErrorWithId } from '#lib/script/serverErrors.server.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { isString } from '#lib/script/utils.js'
@@ -31,7 +33,7 @@ import { readableStreamToReadable } from '#lib/script/utils.server.js'
 import { error, fail } from '@sveltejs/kit'
 import type { Actions } from './$types'
 import { host } from '#lib/script/host.server.js'
-import type { ObjectReference } from '@genoacms/contracts/storage'
+import { isStorageAccessDenied, type ObjectReference } from '@genoacms/contracts/storage'
 
 const delimiter = host.pathDelimiter
 
@@ -41,6 +43,12 @@ const directoryOf = (path: string | undefined): string => directoryOfRoute(path 
 const backLinkOf = (bucket: string, directory: string): string =>
   directory === '' ? '/storage' : routeOfDirectory(bucket, parentOf(directory), delimiter)
 
+// BRW-16
+const refusalByStorage = (caught: unknown) => {
+  logErrorWithId(caught, randomUUID())
+  return fail(403, { reason: 'storage-access-denied' })
+}
+
 // BRW-16, ACT-4
 const refusalOf = async (ctx: AuthContext, caught: unknown) => {
   if (caught instanceof PermissionDeniedError) {
@@ -48,6 +56,7 @@ const refusalOf = async (ctx: AuthContext, caught: unknown) => {
     return fail(403, { reason: 'permission-denied' })
   }
   if (caught instanceof InternalReadOnlyError) return fail(403, { reason: 'internal-read-only' })
+  if (isStorageAccessDenied(caught)) return refusalByStorage(caught)
   throw caught
 }
 

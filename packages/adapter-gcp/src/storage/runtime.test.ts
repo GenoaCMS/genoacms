@@ -257,7 +257,7 @@ describe('the GCP storage runtime', () => {
     const deletes = deletesThatWaitForRelease()
     const page = Array.from({ length: 30 }, (_, index) => deletes.file(`d/${String(index).padStart(2, '0')}`))
     bucket.getFiles.mockImplementation(async () => [page, { prefix: 'd/', autoPaginate: false, pageToken: 'next' }, {}])
-    const failure = Object.assign(new Error('forbidden'), { code: 403 })
+    const failure = Object.assign(new Error('unavailable'), { code: 503 })
     const outcome = settlement(storage.deleteDirectory({ bucket: 'b', name: 'd/' }))
     for (let round = 0; round < 100 && deletes.state.started < 3; round++) {
       await settleTasks()
@@ -282,7 +282,7 @@ describe('the GCP storage runtime', () => {
 
   it('STO-11, STOR-13: rejects with a listing error', async () => {
     const storage = await create()
-    const failure = Object.assign(new Error('forbidden'), { code: 403 })
+    const failure = Object.assign(new Error('unavailable'), { code: 503 })
     bucket.getFiles.mockRejectedValueOnce(failure)
     await expect(storage.deleteDirectory({ bucket: 'b', name: 'd/' })).rejects.toBe(failure)
     expect([...files.values()].every(file => file.delete.mock.calls.length === 0)).toBe(true)
@@ -399,7 +399,7 @@ describe('the GCP storage runtime', () => {
   it('STO-12, STOR-14: stops at the first failed move', async () => {
     const storage = await create()
     const listed = [mockFileResolvingEveryCall('d/a'), mockFileResolvingEveryCall('d/b')]
-    const failure = Object.assign(new Error('forbidden'), { code: 403 })
+    const failure = Object.assign(new Error('unavailable'), { code: 503 })
     listed[0].move.mockRejectedValueOnce(failure)
     bucket.getFiles.mockResolvedValueOnce([listed])
     await expect(storage.moveDirectory({ bucket: 'b', name: 'd/' }, 'n/')).rejects.toBe(failure)
@@ -428,7 +428,7 @@ describe('the GCP storage runtime', () => {
 
   it('STO-7: deleteObject propagates its errors', async () => {
     const storage = await create()
-    const failure = Object.assign(new Error('forbidden'), { code: 403 })
+    const failure = Object.assign(new Error('unavailable'), { code: 503 })
     fileNamed('n').delete.mockRejectedValueOnce(failure)
     await expect(storage.deleteObject({ bucket: 'b', name: 'n' })).rejects.toBe(failure)
     const moveFailure = Object.assign(new Error('not found'), { code: 404 })
@@ -607,5 +607,102 @@ describe('the storage contract on Cloud Storage, as every adapter keeps it', () 
     const storage = await create()
     expect(await storage.moveObject({ bucket: 'b', name: 'n' }, 'm')).toBeUndefined()
     expect(await storage.deleteObject({ bucket: 'b', name: 'n' })).toBeUndefined()
+  })
+})
+
+async function realSigningError (reason: string): Promise<Error> {
+  const { Storage: RealStorage } = await vi.importActual<typeof import('@google-cloud/storage')>('@google-cloud/storage')
+  const client = new RealStorage({ projectId: 'p' })
+  client.authClient.sign = async () => { throw new Error(reason) }
+  client.authClient.getCredentials = async () => ({ client_email: 'runtime@p.iam.gserviceaccount.com' })
+  const file = client.bucket('b').file('n')
+  return await file.getSignedUrl({ action: 'read', expires: Date.now() + 60_000 })
+    .then(() => { throw new Error('expected the signing to fail') }, (error: Error) => error)
+}
+
+describe('a denial by Cloud Storage', () => {
+  const reference = { bucket: 'b', name: 'n' }
+  const directory = { bucket: 'b', name: 'd/' }
+  const rejection = async (call: () => Promise<unknown>): Promise<unknown> =>
+    await call().then(() => undefined, (caught: unknown) => caught)
+
+  const denialsOfEveryShape = () => [
+    Object.assign(new Error('forbidden'), { code: 403 }),
+    Object.assign(new Error('forbidden'), { status: 403 }),
+    Object.assign(new Error('forbidden'), { response: { status: 403 } })
+  ]
+
+  type Storage = Awaited<ReturnType<typeof create>>
+  type Case = [name: string, denied: { bucket: string, name: string }, arrange: (failure: unknown) => void, call: (storage: Storage) => Promise<unknown>]
+
+  const cases: Case[] = [
+    ['getObject', reference, failure => fileNamed('n').getMetadata.mockRejectedValueOnce(failure), async storage => await storage.getObject(reference)],
+    ['getSignedURL', reference, failure => Object.assign(fileNamed('n'), { getSignedUrl: vi.fn().mockRejectedValueOnce(failure) }), async storage => await storage.getSignedURL(reference, new Date(Date.now() + 60_000))],
+    ['uploadObject', reference, failure => fileNamed('n').save.mockRejectedValueOnce(failure), async storage => await storage.uploadObject(reference, 'x', {})],
+    ['conditional uploadObject', reference, failure => fileNamed('n').save.mockRejectedValueOnce(failure), async storage => await storage.uploadObject(reference, 'x', { ifAbsent: true })],
+    ['moveObject', reference, failure => fileNamed('n').move.mockRejectedValueOnce(failure), async storage => await storage.moveObject(reference, 'm')],
+    ['deleteObject', reference, failure => fileNamed('n').delete.mockRejectedValueOnce(failure), async storage => await storage.deleteObject(reference)],
+    ['listDirectory', directory, failure => bucket.getFiles.mockRejectedValueOnce(failure), async storage => await storage.listDirectory(directory)],
+    ['createDirectory', directory, failure => fileNamed('d/.folderPlaceholder').save.mockRejectedValueOnce(failure), async storage => await storage.createDirectory(directory)],
+    ['deleteDirectory listing', directory, failure => bucket.getFiles.mockRejectedValueOnce(failure), async storage => await storage.deleteDirectory(directory)],
+    ['deleteDirectory removal', directory, failure => {
+      const object = mockFileResolvingEveryCall('d/1')
+      object.delete.mockRejectedValueOnce(failure)
+      bucket.getFiles.mockResolvedValueOnce([[object], null, {}])
+    }, async storage => await storage.deleteDirectory(directory)],
+    ['moveDirectory listing', directory, failure => bucket.getFiles.mockRejectedValueOnce(failure), async storage => await storage.moveDirectory(directory, 'e/')],
+    ['moveDirectory move', directory, failure => {
+      const object = mockFileResolvingEveryCall('d/1')
+      object.move.mockRejectedValueOnce(failure)
+      bucket.getFiles.mockResolvedValueOnce([[object]])
+    }, async storage => await storage.moveDirectory(directory, 'e/')]
+  ]
+
+  it('STOR-17, STO-4, STO-6, STO-7, STO-13: provider 403 and SigningError reject with StorageAccessDeniedError preserving cause', async () => {
+    const storage = await create()
+    for (const [name, denied, arrange, call] of cases) {
+      for (const failure of denialsOfEveryShape()) {
+        arrange(failure)
+        const error = await rejection(async () => await call(storage))
+        expect(error, name).toBeInstanceOf(contracts.StorageAccessDeniedError)
+        expect((error as Error).message, name).toBe(`storage/access-denied: b/${denied.name}`)
+        expect((error as Error).cause, name).toBe(failure)
+      }
+    }
+  })
+
+  it('STO-4, STO-13: a denied metadata read rejects before a read stream is created', async () => {
+    const storage = await create()
+    fileNamed('n').getMetadata.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }))
+    await expect(storage.getObject(reference)).rejects.toBeInstanceOf(contracts.StorageAccessDeniedError)
+    expect(fileNamed('n').createReadStream).not.toHaveBeenCalled()
+  })
+
+  it('STO-13: a SigningError naming signBlob or PERMISSION_DENIED is a denial, and another one propagates', async () => {
+    const storage = await create()
+    const sign = vi.fn()
+    Object.assign(fileNamed('n'), { getSignedUrl: sign })
+    const signing = async () => await storage.getSignedURL(reference, new Date(Date.now() + 60_000))
+    for (const reason of ["Permission 'iam.serviceAccounts.signBlob' denied on resource (or it may not exist).", '7 PERMISSION_DENIED: the caller does not have permission']) {
+      const failure = await realSigningError(reason)
+      expect(failure.name).toBe('SigningError')
+      sign.mockRejectedValueOnce(failure)
+      const error = await rejection(signing)
+      expect(error, reason).toBeInstanceOf(contracts.StorageAccessDeniedError)
+      expect((error as Error).cause, reason).toBe(failure)
+    }
+    const unrelated = await realSigningError('request to metadata.google.internal failed')
+    sign.mockRejectedValueOnce(unrelated)
+    expect(await rejection(signing)).toBe(unrelated)
+  })
+
+  it('STOR-15, STO-13: an error that is not a denial propagates unchanged from every method', async () => {
+    const storage = await create()
+    const failure = Object.assign(new Error('unavailable'), { code: 503 })
+    for (const [name, , arrange, call] of cases) {
+      if (name === 'getObject') continue
+      arrange(failure)
+      expect(await rejection(async () => await call(storage)), name).toBe(failure)
+    }
   })
 })

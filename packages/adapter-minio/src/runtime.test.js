@@ -191,7 +191,7 @@ describe('the MinIO runtime', () => {
     expect(client.removeObject).toHaveBeenCalledWith('b', 'd/old.txt')
     expect(client.copyObject.mock.invocationCallOrder[0]).toBeLessThan(client.removeObject.mock.invocationCallOrder[0])
     client.removeObject.mockClear()
-    const failure = s3Error('AccessDenied')
+    const failure = s3Error('InternalError')
     client.copyObject.mockRejectedValueOnce(failure)
     await expect(storage.moveObject(ref('d/old.txt'), 'd/new.txt')).rejects.toBe(failure)
     expect(client.removeObject).not.toHaveBeenCalled()
@@ -278,7 +278,7 @@ describe('the MinIO runtime', () => {
     expect(settled).toBe(true)
     expect(client.listObjectsV2Query.mock.calls[0].slice(0, 2)).toEqual(['b', 'd/'])
 
-    const removalFailure = s3Error('AccessDenied')
+    const removalFailure = s3Error('InternalError')
     client.listObjectsV2Query.mockClear()
     client.removeObjects.mockClear()
     client.removeObjects.mockRejectedValue(removalFailure)
@@ -299,8 +299,8 @@ describe('the MinIO runtime', () => {
     const storage = await create()
     const client = clients[0]
     client.listObjectsV2Query.mockResolvedValueOnce(page([object('d/1')]))
-    client.removeObjects.mockResolvedValueOnce([{ Key: 'd/1', Code: 'AccessDenied', Message: 'denied' }])
-    await expect(storage.deleteDirectory(ref('d/'))).rejects.toThrow(/^storage\/delete-failed: b\/d\/1: AccessDenied$/)
+    client.removeObjects.mockResolvedValueOnce([{ Key: 'd/1', Code: 'InternalError', Message: 'failed' }])
+    await expect(storage.deleteDirectory(ref('d/'))).rejects.toThrow(/^storage\/delete-failed: b\/d\/1: InternalError$/)
   })
 
   it('MIO-12, STOR-14: lists first, then moves one at a time, literally, and stops at the first failure', async () => {
@@ -335,7 +335,7 @@ describe('the MinIO runtime', () => {
     client.copyObject.mockReset()
     client.removeObject.mockReset()
     client.removeObjects.mockReset()
-    const failure = s3Error('AccessDenied')
+    const failure = s3Error('InternalError')
     client.copyObject.mockResolvedValueOnce({}).mockRejectedValueOnce(failure).mockResolvedValue({})
     client.removeObject.mockResolvedValue(undefined)
     client.removeObjects.mockResolvedValue([])
@@ -351,7 +351,7 @@ describe('the MinIO runtime', () => {
     try {
       const storage = await create()
       const client = clients[0]
-      const failure = s3Error('AccessDenied', 'denied')
+      const failure = s3Error('InternalError', 'failed')
       const rejectsWith = async (call) => {
         try {
           await call()
@@ -436,5 +436,65 @@ describe('the MinIO runtime', () => {
     const storage = await create()
     expect(await storage.moveObject(ref('n'), 'm')).toBeUndefined()
     expect(await storage.deleteObject(ref('n'))).toBeUndefined()
+  })
+})
+
+describe('a denial by the S3-compatible server', () => {
+  const rejection = async (call) => await call().then(() => undefined, caught => caught)
+  const listed = client => client.listObjectsV2Query.mockResolvedValueOnce(page([object('d/1')]))
+
+  const cases = [
+    ['getObject stat', 'n', (client, failure) => client.statObject.mockRejectedValueOnce(failure), storage => storage.getObject(ref('n'))],
+    ['getObject body', 'n', (client, failure) => client.getObject.mockRejectedValueOnce(failure), storage => storage.getObject(ref('n'))],
+    ['getSignedURL', 'n', (client, failure) => client.presignedGetObject.mockRejectedValueOnce(failure), storage => storage.getSignedURL(ref('n'), new Date(Date.now() + 60_000))],
+    ['uploadObject', 'n', (client, failure) => client.putObject.mockRejectedValueOnce(failure), storage => storage.uploadObject(ref('n'), 'x', {})],
+    ['conditional uploadObject', 'n', (client, failure) => client.putObject.mockRejectedValueOnce(failure), storage => storage.uploadObject(ref('n'), 'x', { ifAbsent: true })],
+    ['moveObject copy', 'n', (client, failure) => client.copyObject.mockRejectedValueOnce(failure), storage => storage.moveObject(ref('n'), 'm')],
+    ['moveObject remove', 'n', (client, failure) => client.removeObject.mockRejectedValueOnce(failure), storage => storage.moveObject(ref('n'), 'm')],
+    ['deleteObject stat', 'n', (client, failure) => client.statObject.mockRejectedValueOnce(failure), storage => storage.deleteObject(ref('n'))],
+    ['deleteObject remove', 'n', (client, failure) => client.removeObject.mockRejectedValueOnce(failure), storage => storage.deleteObject(ref('n'))],
+    ['listDirectory', 'd/', (client, failure) => client.listObjectsV2Query.mockRejectedValueOnce(failure), storage => storage.listDirectory(ref('d/'))],
+    ['createDirectory', 'd/', (client, failure) => client.putObject.mockRejectedValueOnce(failure), storage => storage.createDirectory(ref('d/'))],
+    ['deleteDirectory listing', 'd/', (client, failure) => client.listObjectsV2Query.mockRejectedValueOnce(failure), storage => storage.deleteDirectory(ref('d/'))],
+    ['deleteDirectory removal', 'd/', (client, failure) => { listed(client); client.removeObjects.mockRejectedValueOnce(failure) }, storage => storage.deleteDirectory(ref('d/'))],
+    ['moveDirectory listing', 'd/', (client, failure) => client.listObjectsV2Query.mockRejectedValueOnce(failure), storage => storage.moveDirectory(ref('d/'), 'e/')],
+    ['moveDirectory copy', 'd/', (client, failure) => { listed(client); client.copyObject.mockRejectedValueOnce(failure) }, storage => storage.moveDirectory(ref('d/'), 'e/')]
+  ]
+
+  it('STOR-17, MIO-4, MIO-7, MIO-11, MIO-13: MinIO AccessDenied rejects with StorageAccessDeniedError preserving cause', async () => {
+    const storage = await create()
+    for (const [name, denied, arrange, call] of cases) {
+      const failure = s3Error('AccessDenied')
+      arrange(clients[0], failure)
+      const error = await rejection(() => call(storage))
+      expect(error, name).toBeInstanceOf(contracts.StorageAccessDeniedError)
+      expect(error.message, name).toBe(`storage/access-denied: b/${denied}`)
+      expect(error.cause, name).toBe(failure)
+    }
+  })
+
+  it('STOR-17, MIO-11: a key removeObjects denies rejects naming the key, with the failure as cause', async () => {
+    const storage = await create()
+    const client = clients[0]
+    const failure = { Key: 'd/1', Code: 'AccessDenied', Message: 'denied' }
+    listed(client)
+    client.removeObjects.mockResolvedValueOnce([failure])
+    const error = await rejection(() => storage.deleteDirectory(ref('d/')))
+    expect(error).toBeInstanceOf(contracts.StorageAccessDeniedError)
+    expect(error.message).toBe('storage/access-denied: b/d/1')
+    expect(error.cause).toBe(failure)
+
+    listed(client)
+    client.removeObjects.mockResolvedValueOnce([{ Code: 'AccessDenied' }])
+    await expect(storage.deleteDirectory(ref('d/'))).rejects.toThrow(/^storage\/access-denied: b\/d\/$/)
+  })
+
+  it('STOR-15, MIO-13: an error that is not a denial propagates unchanged from every method', async () => {
+    const storage = await create()
+    const failure = s3Error('SlowDown')
+    for (const [name, , arrange, call] of cases) {
+      arrange(clients[0], failure)
+      expect(await rejection(() => call(storage)), name).toBe(failure)
+    }
   })
 })
