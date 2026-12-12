@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReadablePageNode } from './types'
+import { PageEditError } from '../edits'
 
 /**
  * Answering what a component deletion would break.
@@ -31,6 +32,8 @@ const node = (over: Partial<ReadablePageNode> = {}): ReadablePageNode => ({
 let trees: Record<string, ReadablePageNode | null>
 /** Pages whose stored tree does not verify. `getReadablePageTree` throws for these. */
 let unverifiable: Set<string>
+/** Page name to the draft entry stored for it; an `Error` is a draft that cannot be read. */
+let drafts: Record<string, unknown>
 
 vi.mock('./io.server', () => ({
   pageReadableTreePath: '.genoacms/pages/readables',
@@ -44,19 +47,26 @@ vi.mock('#lib/script/storage/storage.server.js', () => ({
   defaultBucketId: 'bucket',
   fullyQualifiedNameToFilename: (name: string) => name.split('/').pop() as string,
   listWholeDirectory: async ({ name }: { name: string }) => {
+    if (name.includes('entries')) return { files: Object.keys(drafts).map(page => ({ name: `.genoacms/pages/entries/${page}` })) }
     listedAs = name
     return { files: Object.keys(trees).map(page => ({ name: `.genoacms/pages/readables/${page}` })) }
+  },
+  getInternalObjectFlatted: async (path: string) => {
+    const stored = drafts[path.split('/').pop() as string]
+    if (stored instanceof Error) throw stored
+    return stored
   }
 }))
 
 /** Captured so the trailing slash can be asserted — see the test that does. */
 let listedAs = ''
 
-const { listPagesPinning, requireNoPublishedDependents, ComponentInUseError, isComponentInUse } =
+const { listPagesPinning, requireNoPublishedDependents, requireNoLinkingPages, ComponentInUseError, isComponentInUse } =
   await import('./dependents.server')
 
 beforeEach(() => {
   unverifiable = new Set()
+  drafts = {}
   listedAs = ''
   trees = {
     home: node({ data: { body: [node({ uid: 'component-2' })] } as never }),
@@ -250,5 +260,92 @@ describe('recognizing the refusal at a route', () => {
   it('is what the class it names actually produces', () => {
     // Guards against the name drifting away from the class it is meant to match.
     expect(isComponentInUse(new ComponentInUseError([{ name: 'home', nodes: 1 }]))).toBe(true)
+  })
+})
+
+const draft = (nodes: Record<string, unknown>, rest: Record<string, unknown> = {}) =>
+  ({ name: 'draft', contents: { rootNodeUid: 'root', nodes }, history: [], future: [], ...rest })
+
+const draftNode = (entryReference: string, data: Record<string, unknown> = {}) => ({ uid: 'n', entryReference, data })
+
+const linkTo = (pageName: string) => ({ l: { uid: 'l', type: 'link', value: [{ isExternal: false, pageName }] } })
+
+describe('the draft entries a deletion would break', () => {
+  it('CMP-9, CMP-10: deleting a component referenced only by a current draft page is refused while unreadable drafts report under unreadable without blocking', async () => {
+    drafts = { sketch: draft({ root: draftNode('c1') }), broken: new Error('not flatted') }
+
+    await expect(requireNoPublishedDependents('c1')).rejects.toThrow(/^components\/in-use:.*sketch/)
+    await expect(requireNoPublishedDependents('c2')).resolves.toBeUndefined()
+    expect(await listPagesPinning('c2')).toEqual({ pages: [], unreadable: ['broken'] })
+  })
+
+  it('CMP-10: a draft entry is reported with the count of its current nodes that reference the component', async () => {
+    drafts = { sketch: draft({ root: draftNode('c1'), other: draftNode('c1'), third: draftNode('c3') }) }
+
+    expect((await listPagesPinning('c1')).pages).toEqual([{ name: 'sketch', nodes: 2 }])
+  })
+
+  it('CMP-10: a page with a published tree and a draft is reported once, under its name', async () => {
+    drafts = { home: draft({ root: draftNode('component-1'), second: draftNode('component-1') }) }
+
+    expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
+  })
+
+  it('CMP-10: the history and future of a draft entry are not inspected', async () => {
+    const older = [{ kind: 'N', path: ['nodes', 'gone'], rhs: draftNode('c1') }]
+    drafts = { sketch: draft({ root: draftNode('c2') }, { history: [older], future: [older] }) }
+
+    expect((await listPagesPinning('c1')).pages).toEqual([])
+  })
+
+  it('CMP-10: an entry without readable contents is unreadable', async () => {
+    drafts = { odd: { name: 'odd' }, empty: undefined }
+
+    expect((await listPagesPinning('c1')).unreadable).toEqual(['odd', 'empty'])
+  })
+
+  it('CMP-10, PGE-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
+    drafts = {
+      nullNode: draft({ root: null }),
+      nullAttr: draft({ root: draftNode('c1', { broken: null }) })
+    }
+
+    expect(await listPagesPinning('c1')).toEqual({ pages: [], unreadable: ['nullNode', 'nullAttr'] })
+    await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
+  })
+})
+
+describe('refusing to delete a page another draft links to', () => {
+  it('PGE-8: refuses a page an internal link of another page points to, naming the pages', async () => {
+    drafts = { home: draft({ root: draftNode('c1', linkTo('about')) }), news: draft({ root: draftNode('c1', linkTo('about')) }) }
+
+    const raised = await requireNoLinkingPages('about').catch(error => error)
+
+    expect(raised).toBeInstanceOf(PageEditError)
+    expect(raised.code).toBe('pages/in-use')
+    expect(raised.message).toBe('pages/in-use: linked by home, news')
+  })
+
+  it('PGE-8: a page linking to itself and the siblings of its batch do not block it', async () => {
+    drafts = {
+      about: draft({ root: draftNode('c1', linkTo('about')) }),
+      home: draft({ root: draftNode('c1', linkTo('about')) })
+    }
+
+    await expect(requireNoLinkingPages('about', new Set(['about', 'home']))).resolves.toBeUndefined()
+    delete drafts.home
+    await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
+  })
+
+  it('PGE-8: an external link, a link to another page, the undo stacks and an unreadable entry do not block', async () => {
+    const older = [{ kind: 'N', path: ['nodes', 'x'], rhs: draftNode('c1', linkTo('about')) }]
+    drafts = {
+      external: draft({ root: draftNode('c1', { l: { uid: 'l', type: 'link', value: [{ isExternal: true, url: 'about', pageName: 'about' }] } }) }),
+      other: draft({ root: draftNode('c1', linkTo('elsewhere')) }),
+      undone: draft({ root: draftNode('c1') }, { history: [older], future: [older] }),
+      broken: new Error('not flatted')
+    }
+
+    await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
   })
 })

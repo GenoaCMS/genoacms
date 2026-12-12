@@ -57,11 +57,11 @@ vi.mock('#lib/script/utils.server.js', () => ({
 const declaredRoles: { value: unknown } = { value: undefined }
 
 vi.mock('#lib/script/host.server.js', async () => {
-  const { authorization } = await import('../../../genoa.config/authorization')
+  const { authorizationFor } = await import('../../../genoa.config/authorization')
   const { security } = await import('../../../genoa.config/security')
   return {
     host: {
-      get authorization () { return { ...authorization, roles: declaredRoles.value } },
+      get authorization () { return { ...authorizationFor('array'), roles: declaredRoles.value, assignments: {} } },
       security,
       defaultBucket: 'test-bucket'
     }

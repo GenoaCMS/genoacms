@@ -1,5 +1,5 @@
 import { join } from 'path'
-import { isPreconditionFailed } from '@genoacms/contracts/storage'
+import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { ConflictError } from '#lib/script/components/conflict.js'
 import { readRawManifest, securityDirectory, writeSignedManifest } from '#lib/script/authorization/manifests.server.js'
@@ -17,15 +17,16 @@ interface StoredAgents {
 }
 
 /**
- * AGT-2: the stored agents, for an administrator. An absent manifest is empty; one that does not
- * verify is refused, never replaced, as `authorization/administration.server.ts` does for users.
+ * AGT-2, MAN-2: the stored agents, for an administrator. An absent manifest is empty and any other
+ * failure to read it propagates; one that does not verify is refused, never replaced, as `authorization/administration.server.ts` does for users.
  */
 async function readStoredAgentsForAdministration (): Promise<StoredAgents> {
   let raw
   try {
     raw = await readRawManifest(agentsManifestPath)
-  } catch {
-    return { agents: [] }
+  } catch (error) {
+    if (isNotFound(error)) return { agents: [] }
+    throw error
   }
   const read = await readSignedDocument(JSON.parse(raw.text), AGENTS_DOCUMENT)
   if (!read.ok) throw new Error(`manifest/unverified: ${agentsManifestPath}: ${read.reason}`)

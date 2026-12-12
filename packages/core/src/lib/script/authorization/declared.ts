@@ -1,5 +1,7 @@
 import { parseRolesManifest, parseUsersManifest, type UserRecord } from './manifests'
 import type { Role } from './roles'
+import { isValidHumanPrincipalKey } from './principals'
+import { isAgentSubject } from '#lib/script/agents/ceiling.js'
 
 /**
  * Tier-1 declarations, and their merge with what runtime administration has stored.
@@ -38,6 +40,20 @@ interface Declarations {
   users: UserRecord[]
 }
 
+/** TIR-1: an agent key or a provider-scoped human key. */
+const isDeclarablePrincipalKey = (key: string): boolean =>
+  isAgentSubject(key) || isValidHumanPrincipalKey(key)
+
+/** TIR-1: the first assignment naming a role that `authorization.roles` does not declare, as `<key> names <role>`. */
+function undeclaredAssignment (roles: Role[], users: UserRecord[]): string | undefined {
+  const names = new Set(roles.map(role => role.name))
+  for (const user of users) {
+    const missing = user.roles.find(name => !names.has(name))
+    if (missing !== undefined) return `${user.subject} names ${missing}`
+  }
+  return undefined
+}
+
 /**
  * Parses the Tier-1 declarations.
  *
@@ -66,9 +82,14 @@ function parseDeclarations (
     users[subject] = { email: '', roles: names }
   }
 
-  const parsedUsers = parseUsersManifest({ users })
+  const parsedUsers = parseUsersManifest({ users }, isDeclarablePrincipalKey)
   if (!parsedUsers.ok) {
     return { ok: false, reason: `authorization.assignments is not valid: ${parsedUsers.reason}` }
+  }
+
+  const undeclared = undeclaredAssignment(parsedRoles.value, parsedUsers.value)
+  if (undeclared !== undefined) {
+    return { ok: false, reason: `authorization.assignments is not valid: assignment-undeclared-role: ${undeclared}` }
   }
 
   return { ok: true, value: { roles: parsedRoles.value, users: parsedUsers.value } }

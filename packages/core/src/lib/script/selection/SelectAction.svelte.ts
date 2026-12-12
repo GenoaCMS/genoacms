@@ -60,6 +60,12 @@ class SelectAction<Item, Parameters> {
     return this.#isActive
   }
 
+  /** Closes the channel to the opener; a window that is going away is no longer reachable. */
+  destroy (): void {
+    this.#itc?.close()
+    this.#itc = undefined
+  }
+
   async #init (): Promise<void> {
     this.#itc?.send('selectionInit')
     const initData = await this.#itc?.once('selectionInitData') as SelectionInitData<Item, Parameters>

@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 120_000 })
 
 const recorded = vi.hoisted(() => ({
   log: [] as string[],
+  readFailure: undefined as undefined | ((name: string) => Error | undefined),
   afterRead: undefined as undefined | ((name: string) => void),
   beforeWrite: undefined as undefined | ((name: string, text: string) => void)
 }))
@@ -26,6 +27,8 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
     ...memoryProviders,
     getObject: async (reference: Reference) => {
       recorded.log.push(`read ${reference.name}`)
+      const failure = recorded.readFailure?.(reference.name)
+      if (failure !== undefined) throw failure
       const object = await memoryProviders.getObject(reference)
       recorded.afterRead?.(reference.name)
       return object
@@ -102,6 +105,7 @@ beforeEach(() => {
   memorySecrets.clear()
   memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
   clearLog()
+  recorded.readFailure = undefined
   recorded.afterRead = undefined
   recorded.beforeWrite = undefined
 })
@@ -117,6 +121,27 @@ const plantAtFirstKeyFileWrite = (textFor: (name: string, written: string) => st
 }
 
 describe('rotating and revoking', () => {
+  it('REG-3: a non-not-found read error on public.json propagates without minting a subordinate key or writing a key file', async () => {
+    const { loadOrBootstrapRegistry, loadRegistry } = await registry()
+    recorded.readFailure = name => name === MANIFEST_PATH ? new Error('network unreachable') : undefined
+
+    await expect(loadOrBootstrapRegistry()).rejects.toThrow('network unreachable')
+    await expect(loadRegistry()).rejects.toThrow('network unreachable')
+
+    expect(recorded.log.filter(event => event.startsWith('write ') || event.startsWith('secret '))).toEqual([])
+    expect(memory.names().filter(name => KEY_FILE_PATTERN.test(name))).toEqual([])
+    expect(memory.has(MANIFEST_PATH)).toBe(false)
+  })
+
+  it('REG-3: a read failing with ObjectNotFoundError bootstraps a new manifest, a seed and a key file', async () => {
+    const { loadOrBootstrapRegistry } = await registry()
+
+    const loaded = await loadOrBootstrapRegistry()
+
+    expect(memory.has(MANIFEST_PATH)).toBe(true)
+    expect(memory.names().filter(name => KEY_FILE_PATTERN.test(name))).toEqual([keyFilePathOf(loaded.registry.current)])
+  })
+
   it('REG-3: a rotation writes the new key\'s file before the manifest, and the mark last', async () => {
     await bootstrapped()
 

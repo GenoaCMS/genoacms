@@ -2,7 +2,7 @@ import type { Schema } from '@exodus/schemasafe'
 import { form, getRequestEvent } from '$app/server'
 import { publishUserComponent } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { validator } from '@exodus/schemasafe'
 import { componentPublicationOrderSchema } from '#lib/script/components/publication/schemas.js'
 import { formats } from '#lib/script/database/validators.js'
@@ -18,7 +18,8 @@ const validate = validator(componentPublicationOrderSchema as Schema, { formats 
  *
  * A refusal is **returned**, not thrown. Nothing has changed, the code does not compile, or the
  * principal may not release code they cannot read — all of these are things a person did, and the
- * page reports them and stays where it is.
+ * page reports them and stays where it is. A denial is the exception: it is thrown, so the boundary
+ * records it once and answers 403 (PUB-6).
  */
 export const publishComponentRemote = form('unchecked', async (data: { componentId: string, note: string }) => {
   const isValid = validate(data)
@@ -41,8 +42,7 @@ export const publishComponentRemote = form('unchecked', async (data: { component
       }))
     }
   } catch (e) {
-    console.log(e)
-    await recordIfDenied(getRequestEvent().locals.auth, e) // ACT-4
+    if (e instanceof PermissionDeniedError) throw e // PUB-6, ACT-4, GRT-5
     return { status: 'fail', text: e instanceof Error ? e.message : String(e) }
   }
 })

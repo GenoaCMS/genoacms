@@ -13,7 +13,7 @@
       <span class="size-2 rounded-full bg-warning-700-300"></span>
       Unsaved changes
     {:else}
-      <i class="bi bi-check2"></i>
+      <i class="bi bi-check2" aria-hidden="true"></i>
       Saved
     {/if}
   </span>
@@ -25,10 +25,10 @@
     disabled={isSubmitting}
   >
     {#if isSubmitting}
-      <i class="bi bi-hourglass-split"></i>
+      <i class="bi bi-hourglass-split" aria-hidden="true"></i>
       <span>Saving…</span>
     {:else}
-      <i class="bi bi-floppy"></i>
+      <i class="bi bi-floppy" aria-hidden="true"></i>
       <span>Save</span>
     {/if}
   </button>

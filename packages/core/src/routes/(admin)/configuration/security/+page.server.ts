@@ -1,5 +1,6 @@
 import { fail, error, type Actions } from '@sveltejs/kit'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { readUserSecurityPolicy, updateUserSecurityPolicy } from '#lib/script/securityPolicy/user.server.js'
 import { NUMERIC_FIELDS, MAX_FETCH_ORIGINS } from '#lib/script/securityPolicy/policy.js'
 
@@ -54,7 +55,7 @@ const version = (form: FormData): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   save: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
     const form = await request.formData()
@@ -65,4 +66,4 @@ export const actions = {
     // reason, not server faults that say nothing.
     return result.ok ? { success: true } : fail(409, { reason: result.reason })
   }
-} satisfies Actions
+} satisfies Actions)

@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit'
 import { deleteUserDocument, getUserCollectionReference, getUserDocument } from '#lib/script/database/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import type { PageServerLoad, RequestEvent } from './$types'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -25,6 +26,6 @@ async function deleteDoc ({ params, locals }: RequestEvent) {
   redirect(307, '.')
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   delete: deleteDoc
-}
+})

@@ -11,6 +11,7 @@ import {
 } from '#lib/script/testing/components.js'
 import { testSecurityPolicy, signingKey, testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -19,6 +20,7 @@ const fakes = vi.hoisted(() => ({
   adapters: {} as Record<string, unknown>,
   calls: [] as Array<[string, unknown]>,
   policyReads: 0,
+  denialsRecorded: 0,
   fetchOrigins: ['https://api.test'] as string[]
 }))
 
@@ -28,6 +30,16 @@ vi.mock('$app/server', () => ({
   query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
   getRequestEvent: () => request
 }))
+vi.mock('#lib/script/activity/record.server.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#lib/script/activity/record.server.js')>()
+  return {
+    ...original,
+    recordIfDenied: async (...args: Parameters<typeof original.recordIfDenied>) => {
+      fakes.denialsRecorded++
+      await original.recordIfDenied(...args)
+    }
+  }
+})
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
@@ -91,6 +103,7 @@ beforeEach(() => {
   fakes.adapters = {}
   fakes.calls = []
   fakes.policyReads = 0
+  fakes.denialsRecorded = 0
   fakes.fetchOrigins = ['https://api.test']
   request.locals = { auth: publisher }
 })
@@ -353,11 +366,11 @@ describe('writing a publication', () => {
     expect(publicationsOf(dynamic.uid)).toHaveLength(2)
   })
 
-  it('PUB-5: a pointer that cannot be read is no pointer; one that does not match fails the read', async () => {
+  it('PUB-5: a pointer read failing with ObjectNotFoundError is no pointer; one that is not valid flatted or does not match fails the read', async () => {
     expect(await getPublishedComponent(UUID)).toBeNull()
 
     memory.set(pointerPath(UUID), 'not flatted')
-    expect(await getPublishedComponent(UUID)).toBeNull()
+    await expect(getPublishedComponent(UUID)).rejects.toThrow(`Invalid publication record for component ${UUID}`)
 
     memory.set(pointerPath(UUID), JSON.stringify([{ uid: UUID }]))
     await expect(getPublishedComponent(UUID)).rejects.toThrow(`Invalid publication record for component ${UUID}`)
@@ -389,15 +402,19 @@ describe('what publishing answers', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('PUB-6: every failure is answered with the error\'s message, a permission denial included', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
+  it('PUB-6: publishComponentRemote throws PermissionDeniedError without double-recording ACT-4', async () => {
     storeComponent(prebuilt)
-
     request.locals = { auth: principal(['components:read']) }
-    const denied = await publishComponentRemote({ componentId: prebuilt.uid, note: '' })
-    expect(denied.status).toBe('fail')
-    expect(denied.text).toMatch(/lacks components:modify/)
 
+    const denied = await publishComponentRemote({ componentId: prebuilt.uid, note: '' }).catch((error: unknown) => error)
+
+    expect(denied).toBeInstanceOf(PermissionDeniedError)
+    expect(denied).toMatchObject({ permission: 'components:modify' })
+    expect(fakes.denialsRecorded).toBe(0)
+  })
+
+  it('PUB-6: every other refusal is answered with the error\'s message', async () => {
+    storeComponent(prebuilt)
     request.locals = { auth: publisher }
     const missing = await publishComponentRemote({ componentId: '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', note: '' })
     expect(missing).toEqual({ status: 'fail', text: 'components/no-such-component: 6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d does not exist.' })

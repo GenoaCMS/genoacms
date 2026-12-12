@@ -1,7 +1,8 @@
 import { listUserComponentHeaders } from '#lib/script/components/componentHeader/user.server.js'
 import { deleteUserComponentByReference } from '#lib/script/components/registration.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import { fail, type Actions } from '@sveltejs/kit'
 
@@ -12,7 +13,7 @@ export const load = async ({ locals }) => {
   }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   /**
    * Removes every selected component.
    *
@@ -32,7 +33,7 @@ export const actions = {
       try {
         await deleteUserComponentByReference(ctx, uid)
       } catch (error) {
-        await recordIfDenied(ctx, error) // ACT-4
+        if (error instanceof PermissionDeniedError) throw error // GRT-5
         return fail(409, {
           reason: `selection/partial: removed ${index} of ${parsed.ids.length}; ${(error as Error).message}`
         })
@@ -41,4 +42,4 @@ export const actions = {
 
     return { success: true }
   }
-} satisfies Actions
+} satisfies Actions)

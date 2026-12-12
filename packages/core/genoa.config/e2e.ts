@@ -60,7 +60,15 @@ export default defineConfig({
       StorageReader: [{ permission: 'storage:bucket:read', resource: { scope: 'bucket', id: bucket } }],
       Builder: BUILDER_PERMISSIONS.map(permission => ({ permission, resource: '*' }))
     },
-    assignments: { 'e2e-ada': ['Administrator'], 'e2e-bob': ['Administrator'], 'e2e-carol': ['TestReader'], 'e2e-dan': ['StorageReader'], 'agent:e2e-builder': ['Builder'] }
+    // <provider>:<subject>: the same subject on another provider is another principal.
+    assignments: {
+      'primary:e2e-ada': ['Administrator'],
+      'secondary:e2e-ada': ['Administrator'],
+      'secondary:e2e-bob': ['Administrator'],
+      'primary:e2e-carol': ['TestReader'],
+      'primary:e2e-dan': ['StorageReader'],
+      'agent:e2e-builder': ['Builder']
+    }
   },
   security
 })

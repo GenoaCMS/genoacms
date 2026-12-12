@@ -7,7 +7,6 @@
   import MarkdownInput from './MarkdownInput.svelte'
   import ArrayInput from './ArrayInput.svelte'
   import ObjectInput from './ObjectInput.svelte'
-  import Const from './Const.svelte'
   import Reference from './Reference/Reference.svelte'
   import References from './Reference/References.svelte'
   import StringInput from './StringInput.svelte'
@@ -15,7 +14,7 @@
   import BooleanInput from './BooleanInput.svelte'
   import TextInput from './TextInput.svelte'
   import EnumInput from './EnumInput.svelte'
-  import { fieldKindOf } from './fieldKind'
+  import { fieldKindOf, isIntegerSchema } from './fieldKind'
 
   type ReferenceValue = string | number | boolean | null
 
@@ -43,19 +42,19 @@
 {#if kind === 'reference'}
   <Reference {schema} value={value as ReferenceValue} {onvalue} />
 {:else if kind === 'uuid'}
-  <UuidInput {id} value={value as StringValue} {onvalue} />
+  <UuidInput {id} value={value as StringValue | undefined} {onvalue} />
 {:else if kind === 'text'}
-  <TextInput {id} value={value as StringValue} {onvalue} />
+  <TextInput {id} value={value as StringValue | undefined} {onvalue} />
 {:else if kind === 'markdown'}
-  <MarkdownInput value={value as StringValue} {onvalue} />
+  <MarkdownInput value={value as StringValue | undefined} {onvalue} />
 {:else if kind === 'enum'}
   <EnumInput {schema} {value} {onvalue} />
 {:else if kind === 'string'}
-  <StringInput {id} value={value as StringValue} {onvalue} />
+  <StringInput {id} value={value as StringValue | undefined} {onvalue} />
 {:else if kind === 'number'}
-  <NumberInput {id} value={value as NumberValue} {onvalue} />
+  <NumberInput {id} value={value as NumberValue | undefined} integer={isIntegerSchema(schema)} {onvalue} />
 {:else if kind === 'boolean'}
-  <BooleanInput {id} value={value as BooleanValue} {onvalue} />
+  <BooleanInput {id} value={value as BooleanValue | undefined} {onvalue} />
 {:else if kind === 'references' && items}
   <References schema={items} value={value as Array<string | number | boolean> | undefined} {onvalue} />
 {:else if kind === 'files'}
@@ -66,6 +65,4 @@
   <ArrayInput {schema} value={value as ArrayValue} {onvalue} />
 {:else if kind === 'object'}
   <ObjectInput {schema} value={value as ObjectValue} {onvalue} />
-{:else if kind === 'const'}
-  <Const constValue={schema.const as InputValue} {onvalue} />
 {/if}

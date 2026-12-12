@@ -11,7 +11,7 @@ import type {} from '@genoacms/adapter-gcp/authentication/identity-platform'
 // enter the build.
 import serviceAccount from './gcp/serviceAccount.json' with { type: 'json' }
 import { collections } from './collections.js'
-import { authorization } from './authorization.js'
+import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
@@ -57,6 +57,6 @@ export default defineConfig({
       })
     }
   },
-  authorization,
+  authorization: authorizationFor('identity-platform'),
   security
 })

@@ -45,7 +45,14 @@ const files = (...keys: Array<typeof first>) => {
 }
 
 const resolverOf = (load: ManifestLoader, read: KeyFileReader = files(first, second).read, options = {}) =>
-  new KeyResolver(load, read, options)
+  new KeyResolver(load, read, { minRefreshIntervalMs: 0, ...options })
+
+/** A clock a test advances, and the `sleep` that advances it, so a throttled refresh costs no real time. */
+const controlledClock = () => {
+  const clock = { now: 0 }
+  const sleep = vi.fn(async (milliseconds: number): Promise<void> => { clock.now += milliseconds })
+  return { clock, sleep, now: () => clock.now }
+}
 
 describe('serving from cache', () => {
   it('loads once and answers repeated lookups from memory', async () => {
@@ -155,7 +162,7 @@ describe('the negative cache', () => {
 
   it('does not grow without bound', async () => {
     const { load } = controllableLoader(manifestOf(first))
-    const resolver = resolverOf(load, files(first).read, { maxMisses: 4, maxRefreshesPerWindow: 1_000 })
+    const resolver = resolverOf(load, files(first).read, { maxMisses: 4 })
 
     for (let attempt = 0; attempt < 50; attempt++) {
       await resolver.resolve(`unknown${attempt}`)
@@ -164,43 +171,119 @@ describe('the negative cache', () => {
   })
 })
 
-describe('the refresh budget', () => {
-  it('caps reads driven by an unlimited supply of distinct unknown ids', async () => {
-    const { load } = controllableLoader(manifestOf(first))
-    const resolver = resolverOf(load, files(first).read, { maxRefreshesPerWindow: 5, refreshWindowMs: 10_000 })
+describe('the refresh interval', () => {
+  it('VFY-1, COL-7: bursts of unknown key IDs coalesce and never refuse a newly rotated key', async () => {
+    const { clock, sleep, now } = controlledClock()
+    const interval = 5_000
+    const source = controllableLoader(manifestOf(first))
+    const resolver = resolverOf(source.load, files(first, second).read, { minRefreshIntervalMs: interval, now, sleep })
 
     await resolver.resolve(first.keyId)
-    for (let attempt = 0; attempt < 100; attempt++) {
-      await resolver.resolve(`unknown${attempt}`)
-    }
-    expect(load).toHaveBeenCalledTimes(6)
+    await Promise.all(Array.from({ length: 50 }, async (_unused, index) => await resolver.resolve(`unknown${index}`)))
+    source.set(manifestOf(first, second))
+    const newlyRotated = await resolver.resolve(second.keyId)
+
+    expect(newlyRotated).toEqual(resolved(second))
+    expect(source.load).toHaveBeenCalledTimes(3)
+    expect(clock.now).toBe(2 * interval)
   })
 
-  it('recovers once the window passes', async () => {
-    let clock = 0
-    const { load } = controllableLoader(manifestOf(first))
-    const resolver = resolverOf(load, files(first).read, { maxRefreshesPerWindow: 2, refreshWindowMs: 1_000, now: () => clock })
+  it('VFY-1: a refresh is made no sooner than the interval after the last reload, and then at once', async () => {
+    const { clock, sleep, now } = controlledClock()
+    const source = controllableLoader(manifestOf(first))
+    const resolver = resolverOf(source.load, files(first, second).read, { minRefreshIntervalMs: 5_000, now, sleep })
 
     await resolver.resolve(first.keyId)
+    clock.now = 2_000
     await resolver.resolve('unknownaaaaaaaa1')
+    expect(sleep).toHaveBeenLastCalledWith(3_000)
+    clock.now = 20_000
+    sleep.mockClear()
     await resolver.resolve('unknownaaaaaaaa2')
-    await resolver.resolve('unknownaaaaaaaa3')
-    const duringWindow = load.mock.calls.length
 
-    clock += 2_000
-    await resolver.resolve('unknownaaaaaaaa4')
-
-    expect(load.mock.calls.length).toBe(duringWindow + 1)
+    expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('still serves known keys from cache while the budget is exhausted', async () => {
+  it('VFY-1: a key the manifest lists as revoked is refused without a refresh', async () => {
+    const source = controllableLoader(revoking(manifestOf(first, second), first.keyId))
+    const resolver = resolverOf(source.load)
+
+    expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
+    expect(source.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('VFY-1: still serves known keys from cache while unknown ids are refused', async () => {
     const { load } = controllableLoader(manifestOf(first))
-    const resolver = resolverOf(load, files(first).read, { maxRefreshesPerWindow: 1 })
+    const resolver = resolverOf(load, files(first).read)
 
     await resolver.resolve(first.keyId)
     for (let attempt = 0; attempt < 20; attempt++) await resolver.resolve(`unknown${attempt}`)
 
     expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+  })
+})
+
+describe('the age of the manifest', () => {
+  it('VFY-1, COL-7: a key revoked on another process stops resolving once 60 s pass', async () => {
+    const { clock, now } = controlledClock()
+    const source = controllableLoader(manifestOf(first, second))
+    const resolver = resolverOf(source.load, files(first, second).read, { manifestMaxAgeMs: 60_000, now })
+
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    source.set(revoking(manifestOf(first, second), first.keyId))
+    clock.now += 59_999
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    clock.now += 1
+
+    expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
+    expect(source.load).toHaveBeenCalledTimes(2)
+  })
+
+  it('VFY-1, COL-7: default cache age is 60,000 ms and default refresh interval is 5,000 ms', async () => {
+    const { clock, now, sleep } = controlledClock()
+    clock.now = 100_000
+    const source = controllableLoader(manifestOf(first))
+    const resolver = new KeyResolver(source.load, files(first, second).read, { now, sleep })
+
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    source.set(revoking(manifestOf(first, second), first.keyId))
+    clock.now += 59_999
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    clock.now += 1
+    expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
+
+    const start = clock.now
+    await resolver.resolve('0000000000000099')
+    expect(clock.now - start).toBe(5_000)
+  })
+
+  it('VFY-1, COL-7: a newly rotated key arriving during an in-flight unknown-key refresh resolves instead of being cached absent', async () => {
+    const { clock, now, sleep } = controlledClock()
+    clock.now = 100_000
+    let markSecondReadStarted: (() => void) | undefined
+    const secondReadStarted = new Promise<void>(resolve => { markSecondReadStarted = resolve })
+    let releaseFirstRefresh: (() => void) | undefined
+    let reads = 0
+    const load = vi.fn<ManifestLoader>(async () => {
+      reads++
+      if (reads === 1) return manifestOf(first)
+      if (reads === 2) {
+        markSecondReadStarted?.()
+        await new Promise<void>(resolve => { releaseFirstRefresh = resolve })
+        return manifestOf(first)
+      }
+      return manifestOf(first, second)
+    })
+    const resolver = new KeyResolver(load, files(first, second).read, { now, sleep, minRefreshIntervalMs: 1_000 })
+
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    const unknownLookup = resolver.resolve('00000000000000aa')
+    await secondReadStarted
+    const rotatedLookup = resolver.resolve(second.keyId)
+    releaseFirstRefresh?.()
+
+    expect(await unknownLookup).toEqual(unresolvable('00000000000000aa'))
+    expect(await rotatedLookup).toEqual(resolved(second))
   })
 })
 

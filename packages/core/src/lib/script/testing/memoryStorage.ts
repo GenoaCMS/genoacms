@@ -125,9 +125,9 @@ const memoryProviders = {
   }
 }
 
-/** What a test reads and arranges in the default bucket, `genoacms` in `genoa.config/test.ts`. */
+/** What a test reads and arranges in the default bucket, `genoacms-tests` in `genoa.config/test.ts`. */
 const memory = {
-  bucket: 'genoacms',
+  bucket: 'genoacms-tests',
   clear (): void {
     objects.clear()
     directories.clear()

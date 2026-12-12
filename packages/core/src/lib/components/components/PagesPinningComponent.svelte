@@ -40,10 +40,9 @@
     {:else}
       {#if result.pages.length > 0}
         <p class="text-sm text-error-700-300 mb-1">
-          {result.pages.length === 1 ? '1 published page uses' : `${result.pages.length} published pages use`}
+          {result.pages.length === 1 ? '1 page uses' : `${result.pages.length} pages use`}
           this component. Deleting it will leave
-          {result.pages.length === 1 ? 'that page' : 'those pages'} unable to render it, and visitors
-          will see nothing where it stood.
+          {result.pages.length === 1 ? 'that page' : 'those pages'} unable to open or render it.
         </p>
         <ul class="text-sm list-disc ps-5">
           {#each result.pages as page (page.name)}
@@ -56,12 +55,12 @@
           {/each}
         </ul>
       {:else}
-        <p class="text-sm opacity-70">No published page uses this component.</p>
+        <p class="text-sm opacity-70">No page uses this component.</p>
       {/if}
 
       {#if result.unreadable.length > 0}
         <p class="text-sm text-warning-900-100 mt-2">
-          {result.unreadable.length === 1 ? '1 published page could' : `${result.unreadable.length} published pages could`}
+          {result.unreadable.length === 1 ? '1 page could' : `${result.unreadable.length} pages could`}
           not be read, so
           {result.unreadable.length === 1 ? 'it may use' : 'they may use'}
           this component without appearing above:

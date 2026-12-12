@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 0092680d
+verified: 8f3747a9
 ---
 
 # Signing in core
@@ -154,6 +154,7 @@ in YJ4a until the administrator saves.
 | YU3 | 2026-11-25: the security policy carries a sequence with a secret mark of its own, like the manifest (YF3). A policy that cannot be trusted fails closed: sign-in keeps working with the strictest token lifetimes and grant cache, and everything else the policy governs refuses until an administrator rewrites the policy on the security screen (YF4, YF8). RFC-0049. | YD11, YD12; POL-1 to POL-4 |
 | YU4 | 2026-11-28: signing with the current key keeps the process's copy of the manifest and the policy for up to 60 s, and derives each subordinate key from its seed once per process, so that a signed write costs no secret-store or storage round trip while the copies are fresh. Up to 60 s, a process signs with the key current when it last read the manifest and notices a key fallen due that late; a rotation or revocation elsewhere reaches it within the same 60 s, where today it may never (YF10). Asked for by the activity record, which signs on every change (`activity.md` AD5). RFC-0053. | YD13; REG-7, POL-1 |
 | YU5 | 2026-11-29: a rotation or a revocation by this process counts as a change of its own once it has begun, whether it succeeds or fails, so the next signing reads the manifest and the policy again (YF12). REG-7 stops saying that a seed is read again for a key the process has revoked: a revoked key is never current again (REG-1, REG-3), so no signing observes it (YS1). RFC-0053. | REG-7 |
+| YU6 | 2026-12-11, RFC-0056. Verification shares the 60 s manifest cache with signing, so revocations from other processes take effect within 60 s and random key IDs cannot exhaust a refresh budget (`collections.md` OF27, OF28). `loadRegistry` treats only `ObjectNotFoundError` as an absent manifest (YF13). Saving on `/configuration/security` repairs a malformed `GENOACMS_SECURITY_POLICY_SEQUENCE` mark by overwriting it (YF9). `packages/core/genoa.config/development.ts` intentionally stays on the `genoacms` bucket for local dev; `test.ts` moves to the dedicated test bucket `genoacms-tests` (YF7). | YD14; REG-3, REG-7, VFY-1, POL-2, POL-3 |
 
 **YD1. One permission for seeing and for acting (KEY-1).** There is no read permission for the
 keys.
@@ -263,6 +264,10 @@ the shortest rotation interval, a day (POL-1).
 still verifies (REG-3); after another instance revokes the key this one signs with, the signatures
 of those 60 s do not verify (VFY-1). A derived key stays in memory for the life of the process.
 
+**YD14. One 60 s manifest cache serves signing and verification alike, only `ObjectNotFoundError` bootstraps a manifest, and repairing a malformed policy mark preserves the verified sequence (REG-3, REG-7, VFY-1, POL-2, POL-3).** `KeyResolver` enforces a 60 s max age on its cached manifest, replaces its hard-refusing unknown-key refresh budget with a coalesced minimum refresh interval (waiting/coalescing rather than refusing valid keys so random key IDs cannot amplify Secret Manager reads or deny a newly rotated key), and keeps the 60 s per-`keyId` negative cache. `loadRegistry` marks `absent: true` only when `isNotFound(error)`; any other read failure propagates without minting keys. When `GENOACMS_SECURITY_POLICY_SEQUENCE` is malformed (`MarkFormatError`) but the stored policy's root signature and payload verified, `StoredPolicy` carries `verifiedSequence`, and `writePolicy` writes `Math.max(verifiedSequence ?? 0, 0) + 1` (preventing sequence reset to `1` and rollback replay of older policies) before overwriting the secret mark.
+*Why:* OF27, OF28, YF9, YF13. Keeping a TTL-less verifier cache beside REG-7's 60 s cache let revocations from other instances go unseen indefinitely and let random key IDs exhaust the refresh budget; treating any storage failure as absence minted orphaned seeds and key files on every outage; resetting `sequence` to `1` when only the mark was malformed would allow replaying an older signed policy at `sequence >= 2`.
+*Cost:* verification may accept a key revoked on another instance for up to 60 s (bounded, instead of forever); unknown-key lookups arriving within the minimum refresh interval wait for the coalesced refresh; if both the stored policy AND the mark are unreadable/malformed at once, saving resets the sequence to `1` (the only case where no verified sequence exists).
+
 ### Findings
 
 | # | Finding | State |
@@ -273,13 +278,13 @@ of those 60 s do not verify (VFY-1). A derived key stays in memory for the life 
 | YF4 | *History.* **Damaging the security policy puts the instance on the configured defaults, which may be looser than the stored values.** A stored policy that is not JSON, fails its root signature or fails `parseSecurityPolicy` is left in place and `readStoredPolicy` returns `defaultPolicy()`, the `security` stanza of `genoa.config` with its own defaults, logging a warning and reporting `degraded` to the administration screen. Anyone who can write the storage can therefore undo every value an administrator tightened at runtime by corrupting one object, without any key; the module's own reason for not replacing the document (a relaxed setting the administrator did not choose) applies to the fallback as well. No statement specified the policy until YU3 (POL-3). Found 2026-11-21 by reading `policy.server.ts`. | fixed, RFC-0049 (`15f94f50`) |
 | YF5 | *History.* **Every consumer downloads every key the instance ever made, 161 KB, to verify a page signed by one.** On 2026-11-25 the live registry held 55 keys (1 current, 30 superseded, 24 revoked) at sequence 80, and measured 160,892 bytes; the root signature is 10,476 of them and the public keys, 2604 base64 characters each, almost all the rest. Rotation never removes an entry and revocation keeps one, so the document only grows, and a revoked key, which verifies nothing, costs as much as the current one. The page the demos render is signed by one key. No statement constrained the registry's form. Found 2026-11-25 profiling the demos' page load. | fixed, RFC-0048 (`0d2fa496`) |
 | YF6 | **A consumer accepts an older key registry on every fresh load, undoing every revocation made since.** The SDK keeps the highest sequence it has seen in the `Verifier` instance only (`#highWaterMark` in `packages/sdk/src/verify/client.ts`), so a browser that loads a page starts from 0 and accepts any registry the root ever signed. Anyone who can write the storage, or answer for it, and kept an older registry can serve it, and every key revoked since verifies again. Core is not affected: it checks the registry against the mark in the secrets service (`registrySequence.server.ts`). No statement specified the SDK until YU2 (VFY-2). Found 2026-11-25 while designing YU2. | narrowed, RFC-0048 (`0d2fa496`): open for a consumer that passes no mark (YD9) |
-| YF7 | **Running core with its development config rotates and revokes the production instance's keys, and leaves the production instance a current key whose seed it does not have.** `packages/core/genoa.config/development.ts` and `test.ts` name the bucket `genoacms`, which `production.ts` serves, with `@genoacms/adapter-secrets-env` as the secrets store instead of Secret Manager. A key minted from the dev server is published to the production registry while its seed is written to the developer's `.genoacms/secrets.env`, so production cannot sign with it (`signing/current-key-unavailable`) until it rotates again, and the registry sequence's mark is kept twice, in the local file and in Secret Manager, each catching up on its own. The 55 keys of YF5 were made from 2026-08-16 to 2026-08-29, rotated and then revoked 2 to 3 seconds later, the pattern of the key screen's browser test. `test.ts` reaches no service under the unit tests (`docs/README.md`, *Test levels*). No statement is contradicted. Found 2026-11-25 tracing YF5. | open |
+| YF7 | **Running core with its development config rotates and revokes the production instance's keys, and leaves the production instance a current key whose seed it does not have.** `packages/core/genoa.config/development.ts` and `test.ts` name the bucket `genoacms`, which `production.ts` serves, with `@genoacms/adapter-secrets-env` as the secrets store instead of Secret Manager. A key minted from the dev server is published to the production registry while its seed is written to the developer's `.genoacms/secrets.env`, so production cannot sign with it (`signing/current-key-unavailable`) until it rotates again, and the registry sequence's mark is kept twice, in the local file and in Secret Manager, each catching up on its own. The 55 keys of YF5 were made from 2026-08-16 to 2026-08-29, rotated and then revoked 2 to 3 seconds later, the pattern of the key screen's browser test. `test.ts` reaches no service under the unit tests (`docs/README.md`, *Test levels*). No statement is contradicted. Found 2026-11-25 tracing YF5. | narrowed, RFC-0056 (`08a98222`): `test.ts` moved to `genoacms-tests`, accepted for `development.ts` (YU6) |
 | YF8 | *History.* **A failed read of the security policy runs the instance on the configured defaults and reports nothing.** `readStoredPolicy` treats every failure of `getInternalObjectStringVersioned` as an absent document and calls `createDefaultPolicy`, which writes with `ifAbsent`; when the document exists, the write's precondition fails, the error is swallowed, and `defaultPolicy()` is returned with no `degraded` reason and no warning. A storage outage, a permission error or a timeout therefore has the effect of YF4 without its notice. Found 2026-11-25 reading `policy.server.ts` for YU3. | fixed, RFC-0049 (`15f94f50`) |
-| YF9 | **A malformed policy mark leaves the policy damaged with no repair from the security screen.** Breaks POL-3: saving on `/configuration/security` is to end the damage. Cause: when `GENOACMS_SECURITY_POLICY_SEQUENCE` does not match REG-4's format, reading the policy is damaged with `policy-sequence/unreadable`, as POL-3 says, but `writePolicy` in `packages/core/src/lib/script/securityPolicy/policy.server.ts` reads the mark to compute the next sequence (POL-2) and refuses with the same error, so the screen reports it and writes nothing; only rewriting the secret by hand ends it. No statement says what a write does with a malformed mark. Found 2026-11-26 implementing RFC-0049. | open |
+| YF9 | *History.* **A malformed policy mark leaves the policy damaged with no repair from the security screen.** Breaks POL-3: saving on `/configuration/security` is to end the damage. Cause: when `GENOACMS_SECURITY_POLICY_SEQUENCE` does not match REG-4's format, reading the policy is damaged with `policy-sequence/unreadable`, as POL-3 says, but `writePolicy` in `packages/core/src/lib/script/securityPolicy/policy.server.ts` reads the mark to compute the next sequence (POL-2) and refuses with the same error, so the screen reports it and writes nothing; only rewriting the secret by hand ends it. No statement says what a write does with a malformed mark. Found 2026-11-26 implementing RFC-0049. | fixed, RFC-0056 (`08a98222`) |
 | YF10 | *History.* **An instance whose current key is revoked by another instance fails every signed write until it restarts.** No statement is contradicted: none says how long a process keeps the manifest. Cause: `KeyResolver` in `packages/core/src/lib/script/signing/keyResolver.ts` keeps the manifest until this process rotates or revokes, or meets a `keyId` it does not know; `getCurrentSigningKey` in `keyResolution.server.ts` takes `current` from that copy, and revoking deletes the key's seed (REG-3), so `loadSubordinateKey` finds none and signing fails with `signing/current-key-unavailable`. Publishing, saving a page tree and every other signed write fail on that instance until it reads the manifest again. Found 2026-11-28 designing REG-7. | fixed, RFC-0053 (`d215483c`) |
 | YF11 | **No test would notice this process signing with a key it revoked, rotating on every signing for 60 s, or a late manifest read making a revoked key resolve again.** Breaks nothing today, and leaves REG-7 and VFY-1 unchecked where they matter. Cause: each of these mutations of `keyResolution.server.ts` and `keyResolver.ts` passes every test of `keyResolution.server.test.ts` and `keyResolver.test.ts`: dropping the invalidation in `revokeSubordinateKey`; rotating when due without marking the state stale; dropping `KeyResolver`'s guard on a read begun before an invalidation; retrying a superseded refresh once instead of until it is current; swallowing a failed manifest read. No test signs after this process revokes, signs twice after a rotation when due, answers a late read after the read that replaced it, writes the policy while a refresh is in flight, or fails a manifest read. Also unchecked: a superseded refresh clearing a newer one's handle, the policy read skipped after a superseded manifest read, `getRegistry` right after a rotation, and the manifest reads of the first two caching tests. Found 2026-11-29 by the falsification audit of RFC-0053 (YS1). REG-7, VFY-1. | fixed, RFC-0053 (`64aa40c6`, `e4513f5a`) |
 | YF12 | **A revocation that fails after writing the manifest leaves this process signing with the revoked key, and accepting its signatures, for up to 60 s.** Breaks REG-7: a process reads the manifest again once it has revoked a key. Cause: `revokeSubordinateKey` in `packages/core/src/lib/script/signing/keyResolution.server.ts` clears the resolver and marks the signing state stale only after `revokeAndPublish` resolves, and REG-3 writes the manifest before it deletes the key file and the seed, so a failed deletion rejects with the manifest already changed. A rotation that fails after writing its manifest, as when revoking the current key rotates first, is the same. Found 2026-11-29 by the falsification audit of RFC-0053 (YS1). REG-7, REG-3. | fixed, RFC-0053 (`3562472c`) |
-| YF13 | **Every failed read of the manifest leaves a key seed and a key file behind that no manifest names.** No statement is contradicted: REG-3 says when a key is minted, not what a failed read does. Cause: `loadRegistry` in `packages/core/src/lib/script/signing/registry.server.ts` reports any read error as an absent manifest, so `loadOrBootstrapRegistry` mints a subordinate key, writes its seed and its key file, then fails its `ifAbsent` manifest write and reads the stored manifest again. A storage outage or a permission error therefore writes a secret and an object for each manifest read that fails, and the read succeeds only if the second one does. Found 2026-11-29 writing the tests of YF11. REG-3. | open |
+| YF13 | *History.* **Every failed read of the manifest leaves a key seed and a key file behind that no manifest names.** No statement is contradicted: REG-3 says when a key is minted, not what a failed read does. Cause: `loadRegistry` in `packages/core/src/lib/script/signing/registry.server.ts` reports any read error as an absent manifest, so `loadOrBootstrapRegistry` mints a subordinate key, writes its seed and its key file, then fails its `ifAbsent` manifest write and reads the stored manifest again. A storage outage or a permission error therefore writes a secret and an object for each manifest read that fails, and the read succeeds only if the second one does. Found 2026-11-29 writing the tests of YF11. REG-3. | fixed, RFC-0056 (`08a98222`) |
 
 ### History
 
@@ -314,6 +319,14 @@ key in the entry and was the only document of the chain besides the policy.
 `KeyResolver` clearing its own `#inFlight`). Counterexamples: YF11, YF12. It also found REG-7 saying
 "older than" and "more than" where the code reads "at least", corrected in `e2491a58`, and a clause
 no signing can observe (YU5).
+
+**YS2.** 2026-12-12, falsification audit of REG-3, VFY-1, POL-2, POL-3, and `collections.md` COL-7
+as RFC-0056 changed them (`5aff13e1`), by an agent that wrote none of the code (part of the
+97-mutation RFC-0056/0057 pass). Found one cache defect in `KeyResolver.#refreshedEntry`: a lookup
+for a newly rotated key that joined an already in-flight refresh begun before rotation could be
+negatively cached as absent (`VFY-1`, `COL-7`). Fixed in `8f3747a9` by retrying once on a fresh
+refresh begun after arrival before recording absence, and closing the default-timing and
+`accessPolicy()` configuration-fault test gaps (`keyResolver.test.ts`, `policy.server.test.ts`).
 
 ## Specification
 
@@ -477,6 +490,10 @@ read, then the mark, then deletes the key's file and its seed; a key file alread
 error. Revoking the current key rotates first (KEY-4). A failed conditional write leaves the
 manifest as it was and fails with the storage's precondition error.
 
+Loading `.genoacms/keys/public.json` bootstraps a new manifest only when the read fails with
+`ObjectNotFoundError`. Any other failure reading the manifest propagates without minting a
+subordinate key, writing a seed or writing a key file.
+
 - Test: `packages/core/src/lib/script/signing/registry.server.test.ts`, `packages/core/e2e/configuration.test.ts`
 - Level: unit, e2e
 
@@ -540,13 +557,19 @@ derived. A missing seed for the current key fails the signing with
 
 #### VFY-1 · Resolving a key
 
-To verify a document signed by a subordinate key, a verifier, core's and the SDK's alike,
-finds the envelope's `keyId` in the manifest and refuses a key the manifest does not list or has
-revoked with `key-unresolvable: <keyId> is unknown or revoked`, and one whose `alg` differs with
-ENV-6, both before it fetches a key file. It then reads the key's file, refusing an absent one with
+To verify a document signed by a subordinate key, a verifier, core's and the SDK's alike, finds the
+envelope's `keyId` in the manifest and refuses a key the manifest does not list or has revoked with
+`key-unresolvable: <keyId> is unknown or revoked`, and one whose `alg` differs with ENV-6, both
+before it fetches a key file. It then reads the key's file, refusing an absent one with
 `key-file-absent: <keyId>` and one that does not match with REG-2, and only then checks the
-signature (ENV-5). A verifier reads each key's file at most once, and remembers its verdict, but
-not a failure to read it.
+signature (ENV-5). A verifier reads each key's file at most once, and remembers its verdict, but not
+a failure to read it.
+
+Core's verifier re-reads the manifest when its cached copy is at least 60,000 ms old, after this
+process rotates or revokes a key (REG-7), or once when it meets a `keyId` absent from its cached
+manifest that is not within its 60,000 ms per-`keyId` negative cache. Unknown-key refreshes coalesce
+and wait at most `minRefreshIntervalMs` (5,000 ms) since the last reload so bursts of unknown key
+IDs cannot amplify secret-store reads while never refusing a valid newly rotated key.
 
 - Test: `packages/core/src/lib/script/signing/keyResolver.test.ts`, `packages/core/src/lib/script/signing/registry.server.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/attacks.test.ts`, `packages/sdk/src/verify/interop.test.ts`
 - Level: unit
@@ -603,33 +626,39 @@ When nothing is stored and the mark is above 0, the policy is damaged (POL-3) wi
 
 #### POL-2 · The policy's sequence and mark
 
-Every write of the policy raises `sequence` to 1 more than the highest of the stored
-policy's sequence, when that verifies, and the mark, and is conditional on the version of the
-document it read. The secret `GENOACMS_SECURITY_POLICY_SEQUENCE` is the mark, in REG-4's format,
-written after the policy. Reading a policy whose sequence is below the mark makes it damaged
-(POL-3) with `policy-rollback: sequence <sequence> is below the highest seen (<mark>)`; a higher one
-raises the mark.
+Every write of the policy raises `sequence` to 1 more than the highest of the stored policy's
+verified sequence (whether the stored policy was trusted, or damaged solely because the mark was
+malformed) and the valid mark (treating a malformed mark as `0`), and is conditional on the version
+of the document it read. The secret `GENOACMS_SECURITY_POLICY_SEQUENCE` is the mark, in REG-4's
+format, written after the policy, overwriting a malformed value when repairing one. Reading a policy
+whose sequence is below the mark makes it damaged (POL-3) with `policy-rollback: sequence <sequence>
+is below the highest seen (<mark>)`; a higher one raises the mark.
 
 - Test: `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`, `packages/core/src/lib/script/signing/sequenceMark.server.test.ts`, `packages/core/e2e/securityPolicy.test.ts`
 - Level: unit
 
 #### POL-3 · A damaged policy
 
-A stored policy is damaged when it is not JSON, does not verify with the root, is of
-another type, `genoacms.securityPolicy.v1` included, breaks POL-1, is below the mark, is absent
-while the mark is above 0 (POL-1), or when the mark cannot be read; the reason says which. A damaged policy is left in place and never replaced
-except by an administrator. While it is damaged:
+A stored policy is damaged when it is not JSON, does not verify with the root, is of another type,
+`genoacms.securityPolicy.v1` included, breaks POL-1, is below the mark, is absent while the mark is
+above 0 (POL-1), or when the mark cannot be read; the reason says which. When the stored policy's
+root signature and payload verified and only the mark was malformed, the damaged result preserves
+the policy's verified `sequence` so repairing cannot reset the sequence to `1`. A damaged policy is
+left in place and never replaced except by an administrator. While it is damaged, or while storage
+or secrets are unreachable for `accessPolicy()`:
 
-- an access token issued lasts 1 minute and a session started lasts 1 day, and a process that
-  first resolves a subject while the policy is damaged caches grants for 0 seconds
-  (`authorization.md` RES-4);
-- publishing a component fails with
-  `security-policy/damaged: <reason>. An administrator must rewrite it on /configuration/security.`;
-- the current key does not rotate as it is used, and `/configuration/keys` says the policy could
-  not be read (KEY-2);
-- `/configuration/security` shows `The stored policy could not be read: <reason>` and
-  `Until it is rewritten, sign-in runs on the strictest token lifetimes and nothing can be published. The values below are the defaults from genoa.config. Saving here replaces the stored document.`,
-  offers those defaults to edit, and saving writes a policy by POL-2, which ends the damage.
+- an access token issued lasts 1 minute and a session started lasts 1 day, and a process resolving
+  grants while the policy is damaged or unreachable caches grants for 0 seconds (`authorization.md`
+  RES-4);
+- publishing a component fails with `security-policy/damaged: <reason>. An administrator must
+  rewrite it on /configuration/security.`;
+- the current key does not rotate as it is used, and `/configuration/keys` says the policy could not
+  be read (KEY-2);
+- `/configuration/security` shows `The stored policy could not be read: <reason>` and `Until it is
+  rewritten, sign-in runs on the strictest token lifetimes and nothing can be published. The values
+  below are the defaults from genoa.config. Saving here replaces the stored document.`, offers those
+  defaults to edit, and saving writes a policy by POL-2 (overwriting a malformed mark above any
+  verified sequence), which ends the damage.
 
 - Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/signing/keyResolution.server.test.ts`, `packages/core/e2e/securityPolicy.test.ts`
 - Level: unit, e2e

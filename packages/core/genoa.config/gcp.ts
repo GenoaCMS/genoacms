@@ -8,7 +8,7 @@ import type {} from '@genoacms/adapter-gcp/database'
 import type {} from '@genoacms/adapter-gcp/secrets'
 import type {} from '@genoacms/adapter-gcp/deployment'
 import { collections } from './collections.js'
-import { authorization } from './authorization.js'
+import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
@@ -52,6 +52,6 @@ export default defineConfig({
       })
     }
   },
-  authorization,
+  authorization: authorizationFor('firebase'),
   security
 })

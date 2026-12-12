@@ -1,6 +1,7 @@
 import { getUserCollectionReference, getUserCollection, deleteUserDocuments } from '#lib/script/database/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { isString } from '#lib/script/utils.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { fail } from '@sveltejs/kit'
 // From the route's own generated types rather than from `@sveltejs/kit`: the generic `Actions`
 // widens the params to every route's, which then disagrees with this route's `RequestEvent`.
@@ -44,6 +45,6 @@ async function deleteDocuments ({ params, request, locals }: RequestEvent) {
   if (failed.length > 0) throw failed[0].error
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   delete: deleteDocuments
-} satisfies Actions
+} satisfies Actions)

@@ -4,6 +4,7 @@
   import { SegmentedControl } from '@skeletonlabs/skeleton-svelte'
   import Fields from './Fields.svelte'
   import { extractProperties } from '../utils'
+  import { withField } from './defaults'
 
   interface Props {
     schema: SchemaObject
@@ -11,7 +12,7 @@
     onvalue: (e: ObjectValue) => void
   }
 
-  let { schema, value = {}, onvalue }: Props = $props()
+  const { schema, value = {}, onvalue }: Props = $props()
   const discriminator = $derived(schema.discriminator?.propertyName || null)
   // a discriminated schema lists its alternatives under oneOf
   const variants = $derived(
@@ -48,18 +49,22 @@
     }
   })
 
+  function discriminatorConstOf (index: number): InputValue {
+    if (!discriminator) return undefined
+    return asSchemaObject(variants[index]?.properties?.[discriminator])?.const as InputValue
+  }
+
+  // EDT-5, M16
   function selectSchema (index: number) {
     selectedSchema = index
     const nextSchema = discriminator ? variants[index] ?? schema : schema
-    const nextProperties = extractProperties(nextSchema)
-    value = removeOldProperties(value, nextProperties)
-    if (discriminator) {
-      const constVal = asSchemaObject(variants[index]?.properties?.[discriminator])?.const
-      if (constVal !== undefined) {
-        value[discriminator] = constVal
-      }
-    }
-    onvalue(value)
+    const kept = keepAllowedProperties(value, extractProperties(nextSchema))
+    onvalue(withDiscriminator(kept, index))
+  }
+
+  function withDiscriminator (v: ObjectValue, index: number): ObjectValue {
+    if (!discriminator) return v
+    return withField(v, discriminator, discriminatorConstOf(index))
   }
 
   function handleSegmentChange (segmentValue: string | null) {
@@ -82,19 +87,15 @@
     return index === -1 ? 0 : index
   }
 
-  function removeOldProperties (v: ObjectValue, allowedProps = properties): ObjectValue {
-    if (typeof v !== 'object') return v
-    for (const key in v) {
-      if (!allowedProps.find((property) => property.name === key)) {
-        delete v[key]
-      }
-    }
-    return v
+  function keepAllowedProperties (v: ObjectValue, allowedProps: typeof properties): ObjectValue {
+    const allowed = new Set(allowedProps.map((property) => property.name))
+    return Object.fromEntries(Object.entries(v).filter(([key]) => allowed.has(key)))
   }
 
   function updateValue (name: string, newVal: InputValue) {
-    value[name] = newVal
-    onvalue(value)
+    const next = withField(value, name, newVal)
+    const hasDiscriminator = discriminator === null || next[discriminator] !== undefined
+    onvalue(hasDiscriminator ? next : withDiscriminator(next, selectedSchema))
   }
 </script>
 

@@ -1,22 +1,19 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import type { NumberValue } from '#lib/components/editors/types.js'
   import { Input } from '#lib/components/ui/index.js'
 
   interface Props {
-    value: NumberValue
-    onvalue: (e: NumberValue) => void
+    value: NumberValue | undefined
+    onvalue: (e: NumberValue | undefined) => void
     id?: string
+    integer?: boolean
   }
-  const { value, onvalue, id }: Props = $props()
+  const { value, onvalue, id, integer = false }: Props = $props()
 
   const oninput = (event: Event) => {
     const element = event.currentTarget as HTMLInputElement
-    onvalue(Number(element.value))
+    onvalue(element.value === '' ? undefined : Number(element.value))
   }
-  untrack(() => {
-    if (value === undefined) onvalue(0)
-  })
 </script>
 
-<Input {id} type="number" step="any" {value} {oninput} />
+<Input {id} type="number" step={integer ? '1' : 'any'} {value} {oninput} />

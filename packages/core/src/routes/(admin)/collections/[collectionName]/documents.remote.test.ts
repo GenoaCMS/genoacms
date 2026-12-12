@@ -49,21 +49,27 @@ beforeEach(() => {
   service.updateUserDocument.mockResolvedValue({ reference: { collection, id: 'doc-1' }, data: {} })
 })
 
+describe('validation issues', () => {
+  const issues = [{ instancePath: '/title', keyword: 'required' }]
+
+  it('DOC-5: createDoc and updateDoc return validation issues on DocumentValidationError', async () => {
+    const { DocumentValidationError } = await importModule('#lib/script/database/errors.js')
+    service.createUserDocument.mockRejectedValue(new DocumentValidationError(issues))
+    service.updateUserDocument.mockRejectedValue(new DocumentValidationError(issues))
+
+    const created = await create({ collectionName: 'articles', documentData: { count: 1 } })
+    const updated = await update({ collectionName: 'articles', documentId: 'doc-1', documentData: { count: 1 } })
+
+    expect(created).toEqual({ status: 'fail', text: 'Invalid document data', errors: issues })
+    expect(updated).toEqual({ status: 'fail', text: 'Invalid document data', errors: issues })
+  })
+})
+
 describe('creating from the editor', () => {
   it('DOC-5: a missing argument answers Invalid data format', async () => {
     expect(await create({ documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(await create({ collectionName: 'articles' })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(service.createUserDocument).not.toHaveBeenCalled()
-  })
-
-  it('DOC-5: data the schema rejects answers Invalid document data, without errors, and stores nothing', async () => {
-    const { DocumentValidationError } = await importModule('#lib/script/database/errors.js')
-    service.createUserDocument.mockRejectedValue(new DocumentValidationError([{ instancePath: '/count', keyword: 'type' }]))
-
-    const answer = await create({ collectionName: 'articles', documentData: { title: 'a' } })
-
-    expect(answer).toMatchObject({ status: 'fail', text: 'Invalid document data' })
-    expect(answer.errors).toBeUndefined()
   })
 
   it('DOC-5: a created document answers Document created with its id', async () => {
@@ -90,16 +96,6 @@ describe('updating from the editor', () => {
     expect(await update({ documentId: 'doc-1', documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(await update({ collectionName: 'articles', documentId: 'doc-1' })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(service.updateUserDocument).not.toHaveBeenCalled()
-  })
-
-  it('DOC-5: data the schema rejects answers Invalid document data, without errors, and stores nothing', async () => {
-    const { DocumentValidationError } = await importModule('#lib/script/database/errors.js')
-    service.updateUserDocument.mockRejectedValue(new DocumentValidationError([{ instancePath: '/title', keyword: 'type' }]))
-
-    const answer = await update({ collectionName: 'articles', documentId: 'doc-1', documentData: { title: 'a' } })
-
-    expect(answer).toMatchObject({ status: 'fail', text: 'Invalid document data' })
-    expect(answer.errors).toBeUndefined()
   })
 
   it('DOC-5: an updated document answers Document updated', async () => {

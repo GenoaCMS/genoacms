@@ -6,7 +6,8 @@ import {
 } from '#lib/script/components/editor/user.server.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { withPermissionActions } from '#lib/script/authorization/http.server.js'
+import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { fail } from '@sveltejs/kit'
 
 export async function load ({ locals }) {
@@ -16,7 +17,7 @@ export async function load ({ locals }) {
   }
 }
 
-export const actions = {
+export const actions = withPermissionActions({
   /**
    * Removes every selected component, and everything each of them published.
    *
@@ -39,7 +40,7 @@ export const actions = {
       try {
         await deleteUserComponent(ctx, await getUserComponent(ctx, uid))
       } catch (error) {
-        await recordIfDenied(ctx, error) // ACT-4
+        if (error instanceof PermissionDeniedError) throw error // GRT-5
         return fail(409, {
           reason: `selection/partial: removed ${index} of ${parsed.ids.length}; ${(error as Error).message}`
         })
@@ -48,4 +49,4 @@ export const actions = {
 
     return { success: true }
   }
-} satisfies Actions
+} satisfies Actions)

@@ -17,14 +17,14 @@ import {
   type EntryMeta
 } from './entry'
 
-const person: Actor = { kind: 'person', subject: 'u1', email: 'u1@example.com', address: '203.0.113.7' }
+const person: Actor = { kind: 'person', subject: 'array:u1', email: 'u1@example.com', address: '203.0.113.7' }
 const meta: EntryMeta = { at: 1_000, actor: person, action: 'storage.delete', outcome: 'succeeded', alg: SUBORDINATE_ALGORITHM, keyId: signingKey.keyId }
 const utf8Bytes = (value: string): number => Buffer.byteLength(value, 'utf8')
 const hasLoneSurrogate = (value: string): boolean => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)
 
 describe('the actor', () => {
-  it('ACT-6: buildActor builds person and agent actors with fallback address', () => {
-    const cached = createAuthContext('u1', [])
+  it('ACT-6: buildActor builds person (provider-scoped principal key) and agent actors with fallback address', () => {
+    const cached = createAuthContext('array:u1', [])
     const attached = withRequestIdentity(cached, { email: 'u1@example.com', address: '203.0.113.7' })
 
     expect(buildActor(attached)).toEqual(person)
@@ -32,7 +32,7 @@ describe('the actor', () => {
       .toEqual({ kind: 'agent', subject: 'agent:editor', address: '198.51.100.1' })
     expect(buildActor(createAuthContext('agent:editor', []))).toEqual({ kind: 'agent', subject: 'agent:editor', address: 'unknown' })
     expect(buildActor(cached).address).toBe('unknown')
-    expect(cached).toEqual(createAuthContext('u1', []))
+    expect(cached).toEqual(createAuthContext('array:u1', []))
     expect(attached).not.toBe(cached)
   })
 
@@ -40,7 +40,7 @@ describe('the actor', () => {
     expect(clientAddressOf({ getClientAddress: () => '203.0.113.7' })).toBe('203.0.113.7')
     expect(clientAddressOf({ getClientAddress: () => { throw new Error('no address') } })).toBe('unknown')
     expect(clientAddressOf({})).toBe('unknown')
-    expect(Object.keys(withRequestIdentity(createAuthContext('u1', []), { email: undefined, address: '203.0.113.7' }))).not.toContain('email')
+    expect(Object.keys(withRequestIdentity(createAuthContext('array:u1', []), { email: undefined, address: '203.0.113.7' }))).not.toContain('email')
   })
 })
 
@@ -137,7 +137,7 @@ describe('the record', () => {
     const anonymousEnvelope = sign(ACTIVITY_ENTRY_TYPE, anonymous as unknown as JsonValue, signingKey)
 
     expect(toLogRecord(personEntry, personEnvelope)).toEqual({
-      at: 1_000, severity: 'notice', category: 'activity', labels: { action: 'storage.delete', subject: 'u1' }, payload: personEnvelope
+      at: 1_000, severity: 'notice', category: 'activity', labels: { action: 'storage.delete', subject: 'array:u1' }, payload: personEnvelope
     })
     expect(toLogRecord(anonymous, anonymousEnvelope)).toEqual({
       at: 1_000, severity: 'notice', category: 'activity', labels: { action: 'session.sign-in' }, payload: anonymousEnvelope

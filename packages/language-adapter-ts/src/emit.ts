@@ -62,7 +62,6 @@ const runtimeType = (type: AttributeType): string => {
     case 'string':
     case 'text':
     case 'markdown':
-    case 'richText':
       return 'string'
     // Both resolve to a list of URLs before a component is called.
     case 'link':

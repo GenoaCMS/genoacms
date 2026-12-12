@@ -1,5 +1,5 @@
 <script lang="ts">
-  import selection from '#lib/script/database/SelectionRune.svelte.js'
+  import { documentSelectionOfCollection } from '#lib/script/database/SelectionRune.svelte.js'
 
   /**
    * Selecting or clearing every document on the screen.
@@ -8,6 +8,8 @@
    * browser where one button carries both meanings. Keeping them apart leaves "unselect all"
    * reachable inside a picker, which there it is not.
    */
+
+  const selection = documentSelectionOfCollection()
 
   interface Props {
     /** The ids of the rows shown. LST-3, LST-7 */

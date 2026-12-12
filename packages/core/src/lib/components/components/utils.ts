@@ -17,8 +17,6 @@ function getAttributeTypeIcon (type: AttributeType): AttributeTypeIcon {
       return { icon: 'textarea-t', color: 'amber-600' }
     case 'markdown':
       return { icon: 'markdown', color: 'cyan-500' }
-    case 'richText':
-      return { icon: 'file-richtext', color: 'cyan-600' }
     case 'link':
       return { icon: 'link-45deg', color: 'lime-500' }
     case 'storageResource':

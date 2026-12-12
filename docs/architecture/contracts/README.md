@@ -97,7 +97,7 @@ Every `C` ID, where it lives, and its state.
 | CD3 | A rejection carries its reason; users see one message | new | [`authentication.md`](authentication.md) |
 | CD7 | Core limits failed sign-ins per email and address, and per address | new | [`authentication.md`](authentication.md) |
 | CD4 | A suite test checks only contract statements, and carries their IDs | new | [`conformance.md`](conformance.md) |
-| CD5 | Each suite assertion is shown to fail against a mutant | new | [`conformance.md`](conformance.md) |
+| CD5 | Each suite assertion is shown to fail against a mutant | current | [`conformance.md`](conformance.md) |
 | CD6 | Suites use per-run names and clean up | new | [`conformance.md`](conformance.md) |
 | CD8 | A conditional write on one object is the only concurrency primitive | current | [`storage.md`](storage.md) |
 | CD9 | A version is an opaque token | current | [`storage.md`](storage.md) |
@@ -110,7 +110,7 @@ Every `C` ID, where it lives, and its state.
 | CF5 | A disabled user keeps an open session until its family expires | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF6 | The storage suite's read check could not fail its test | fixed, `f22136c` | [`conformance.md`](conformance.md) |
 | CF7 | The database suite never checks the update or the listing | fixed, RFC-0042 (`c648abcb`) | [`conformance.md`](conformance.md) |
-| CF8 | Nothing checks that a suite fails a non-conforming adapter | open (CD5) | [`conformance.md`](conformance.md) |
+| CF8 | Nothing checks that a suite fails a non-conforming adapter | fixed, RFC-0030, RFC-0037, RFC-0042, RFC-0051 | [`conformance.md`](conformance.md) |
 | CF9 | The storage suite writes a fixed name and may leave it behind | fixed, RFC-0037 | [`conformance.md`](conformance.md) |
 | CF10 | A refresh can skip revalidation and every test still passes | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF11 | The recorded provider is tested only at sign-in, and against the conventional key | fixed, RFC-0030 | [`authentication.md`](authentication.md) |

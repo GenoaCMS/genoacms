@@ -30,6 +30,8 @@ type AuthorizationSource =
        * path as any other — and records the distinction only so recovery mode can be reported.
        */
     declarationsOnly?: boolean
+    /** TIR-3: true when the fallback to declarations was caused by an outage, not by a verdict. */
+    outage?: boolean
   }
   | { available: false, reason: string }
 
@@ -39,6 +41,8 @@ interface Resolution {
   known: boolean
   /** Conditions worth reporting that did not prevent resolution. */
   warnings: string[]
+  /** TIR-3, RES-4: set when resolution fell back to declarations on an outage; never cached. */
+  outage?: boolean
 }
 
 function findUser (users: UserRecord[], subject: string): UserRecord | undefined {

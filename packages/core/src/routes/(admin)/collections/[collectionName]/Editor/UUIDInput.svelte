@@ -1,14 +1,13 @@
 <script lang="ts">
   interface Props {
-    value: string
+    value?: string
     onvalue: (e: string) => void
     id?: string
   }
-  let { value, onvalue, id }: Props = $props()
+  const { value, onvalue, id }: Props = $props()
 
   function generateUUID () {
-    value = crypto.randomUUID()
-    onvalue(value)
+    onvalue(crypto.randomUUID())
   }
 </script>
 
@@ -17,7 +16,7 @@
     {id}
     type="text"
     class="input font-mono text-sm"
-    {value}
+    value={value ?? ''}
     oninput={(e) => onvalue((e.target as HTMLInputElement).value)}
   />
   <button
@@ -27,6 +26,6 @@
     aria-label="Generate UUID"
     class="btn preset-tonal"
   >
-    <i class="bi bi-dice-5"></i>
+    <i class="bi bi-dice-5" aria-hidden="true"></i>
   </button>
 </div>

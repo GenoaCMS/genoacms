@@ -4,6 +4,7 @@ import { deriveKeyId } from '#lib/script/signing/keyId.js'
 import { verify } from '#lib/script/signing/envelope.js'
 import { PUBLICATION_DOCUMENT } from './payload'
 import { ComponentCodeError, ComponentDiffError } from '../editor/errors'
+import { ObjectNotFoundError } from '@genoacms/contracts/storage'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -30,6 +31,8 @@ const keyId = deriveKeyId(keypair.publicKey)
 
 const governing = vi.hoisted(() => ({ answer: undefined as undefined | { ok: false, reason: string } }))
 const compilations = vi.hoisted(() => ({ count: 0 }))
+const storage = vi.hoisted(() => ({ readFlatted: async (_path: string): Promise<unknown> => undefined }))
+const signers = vi.hoisted(() => ({ revoked: new Set<string>() }))
 
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
@@ -68,7 +71,15 @@ vi.mock('#lib/script/signing/keyResolution.server.js', () => ({
     alg: SUBORDINATE_ALGORITHM,
     keyId,
     secretKey: keypair.secretKey
-  })
+  }),
+  resolveVerificationKey: async (id: string) => signers.revoked.has(id)
+    ? { ok: false, reason: `key-unresolvable: ${id} is unknown or revoked` }
+    : { ok: true, key: { alg: SUBORDINATE_ALGORITHM, publicKey: keypair.publicKey } }
+}))
+
+vi.mock('#lib/script/storage/storage.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/storage/storage.server.js')>(),
+  getInternalObjectFlatted: async (path: string) => await storage.readFlatted(path)
 }))
 
 /**
@@ -126,6 +137,9 @@ let draft = { ...definition }
 let stored = { ...header }
 /** What `getPublishedComponent` answers. `null` is a component nobody has published. */
 let published: Record<string, unknown> | null = null
+/** What `readPublicationEnvelope` answers: the stored envelope of the latest publication, or `null` when absent. */
+let latestEnvelope: unknown = null
+const signedBy = (signer: string): unknown => ({ alg: SUBORDINATE_ALGORITHM, keyId: signer, type: PUBLICATION_DOCUMENT, payload: {}, signature: 'c2ln' })
 
 vi.mock('../editor/io', () => ({
   getComponentDefiniton: async () => draft
@@ -158,6 +172,7 @@ vi.mock('./io.server', () => ({
   uploadPublication: async (e: PublicationEnvelope) => { await uploadPublication(e) },
   uploadPublishedComponent: async () => { writes.push('pointer') },
   getPublishedComponent: async () => published,
+  readPublicationEnvelope: async () => latestEnvelope,
   listPublishedComponentUids: async () => new Set<string>(),
   deleteComponentPublications: async () => {}
 }))
@@ -181,6 +196,9 @@ beforeEach(() => {
   draft = { ...definition }
   stored = { ...header }
   published = null
+  latestEnvelope = signedBy(keyId)
+  signers.revoked.clear()
+  storage.readFlatted = async () => undefined
 })
 
 describe('publishing a prebuilt component', () => {
@@ -325,6 +343,28 @@ describe('publishing a dynamic component', () => {
   })
 })
 
+describe('reading the pointer', () => {
+  const actualIo = async () => await vi.importActual<typeof import('./io.server')>('./io.server')
+
+  it('PUB-5: getPublishedComponent returns null on ObjectNotFoundError and propagates other storage errors', async () => {
+    const { getPublishedComponent } = await actualIo()
+
+    storage.readFlatted = async (path) => { throw new ObjectNotFoundError({ bucket: 'b', name: path }) }
+    expect(await getPublishedComponent('component-1')).toBeNull()
+
+    storage.readFlatted = async () => { throw new Error('network unreachable') }
+    await expect(getPublishedComponent('component-1')).rejects.toThrow('network unreachable')
+  })
+
+  it('PUB-5: a pointer that is not valid flatted fails the read with Invalid publication record', async () => {
+    const { getPublishedComponent } = await actualIo()
+
+    storage.readFlatted = async () => JSON.parse('not flatted')
+
+    await expect(getPublishedComponent('component-1')).rejects.toThrow('Invalid publication record for component component-1')
+  })
+})
+
 describe('refusing a publication', () => {
   it('PUB-1, PUB-3: writes nothing when the body does not compile', async () => {
     // An import is **inexpressible** in a body rather than refused: it is a module-level construct,
@@ -411,6 +451,38 @@ describe('refusing a publication', () => {
     await publishComponent(order, 'user-1')
 
     expect(writes).toContain('publication')
+  })
+
+  it('PUB-2: a component whose latest publication envelope is signed by a revoked key or missing can be re-published without editing it', async () => {
+    asPrebuilt()
+    published = { headerDigest: describingDigest(stored as never) }
+
+    signers.revoked.add(keyId)
+    await publishComponent(order, 'user-1')
+    expect(writes).toEqual(['publication', 'pointer'])
+    expect(published_().payload.publisherId).toBe('user-1')
+    expect(published_().payload.type).toBe('prebuilt')
+    expect(verify(published_(), PUBLICATION_DOCUMENT, { alg: SUBORDINATE_ALGORITHM, publicKey: keypair.publicKey }).valid).toBe(true)
+
+    writes.length = 0
+    signers.revoked.clear()
+    latestEnvelope = null
+    await publishComponent(order, 'user-1')
+    expect(writes).toEqual(['publication', 'pointer'])
+  })
+
+  it('PUB-2: an unparseable latest publication can be re-published, and a verifiable one cannot', async () => {
+    asPrebuilt()
+    published = { headerDigest: describingDigest(stored as never) }
+
+    latestEnvelope = { not: 'an envelope' }
+    await publishComponent(order, 'user-1')
+    expect(writes).toEqual(['publication', 'pointer'])
+
+    writes.length = 0
+    latestEnvelope = signedBy(keyId)
+    await expect(publishComponent(order, 'user-1')).rejects.toThrow(ComponentDiffError)
+    expect(writes).toEqual([])
   })
 
   it('PUB-2: publishes a code change even though the description is untouched', async () => {

@@ -443,7 +443,7 @@ flowchart LR
 | EDT-8 · Choices | unit | — | [architecture/collections.md](architecture/collections.md) |
 | EDT-9 · The editor's document | unit | — | [architecture/collections.md](architecture/collections.md) |
 | EDT-10 · Markdown | e2e | OJ3a | [architecture/collections.md](architecture/collections.md) |
-| EDT-11 · Lists | e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
+| EDT-11 · Lists | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | EDT-12 · Objects and variants | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | ENF-1 · Every operation is checked first | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-2 · No principal, no operation | integration | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -541,8 +541,8 @@ flowchart LR
 | LST-7 · Filtering the listing | unit, e2e | OJ1b | [architecture/collections.md](architecture/collections.md) |
 | LST-8 · What a cell shows | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | MAN-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-2 · An absent manifest is created signed | integration | — | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-3 · A rejected manifest is quarantined and replaced | unit, integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| MAN-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| MAN-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves | integration | — | [architecture/authorization.md](architecture/authorization.md) |
 | MCP-1 · The MCP endpoint | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
 | MCP-2 · Authenticating a request | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
@@ -630,7 +630,7 @@ flowchart LR
 | REG-7 · Signing with the current key | unit | — | [architecture/signing.md](architecture/signing.md) |
 | RES-1 · Resolving a subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| RES-3 · Every request is resolved | integration, e2e | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
+| RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
 | RES-4 · Resolutions are cached per subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-1 · The roles screen | e2e | ZJ1a, ZJ1e | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-2 · A grant row | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
@@ -693,7 +693,7 @@ flowchart LR
 | TGT-2 · Its procedure | unit | — | [architecture/build.md](architecture/build.md) |
 | TIR-1 · Declared roles and assignments | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| TIR-3 · Declarations alone when the stored data is rejected or unreachable | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-4 · The lock | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TOL-1 · Versions | e2e | TJ2b | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-2 · Reading components | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
@@ -739,35 +739,28 @@ flowchart LR
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ADM-2 · Changing roles | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | ENF-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-2 · No principal, no operation |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-4 · Interface gates | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-1 · The vocabulary | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-4 · A demand names its resource exactly when it must | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-5 · A denial | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-6 · Permitted fields | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-7 · Roles | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-1 · Two signed manifests | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-2 · An absent manifest is created signed |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-3 · A rejected manifest is quarantined and replaced | unverified | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MOD-1 · A service adapter | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | MOD-2 · A deployment target | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | MOD-3 · References and resolved options | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | MOD-4 · Registries | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | MOD-6 · The bootstrap rule in the types | unverified |  |  |  |  | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| RES-3 · Every request is resolved |  | unverified | unverified |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| RES-4 · Resolutions are cached per subject | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-1 · Declared roles and assignments | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| RES-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-4 · The lock | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| TIR-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 
 ## Collaboration
 

@@ -9,7 +9,7 @@ import {
   removeUser,
   holdersOf
 } from './administration'
-import { SUPER_ADMIN_ROLE_NAME, type Role } from './roles'
+import type { Role } from './roles'
 import { WILDCARD } from './grants'
 import type { UserRecord } from './manifests'
 import { importModule, type Parsed } from '#lib/script/testing/requests.js'
@@ -29,6 +29,8 @@ vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import
  * write and letting the merge discard it afterwards would look like success to the administrator
  * and change nothing.
  */
+
+const SUPER_ADMIN_ROLE_NAME = 'SuperAdmin'
 
 const editor: Role = { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] }
 const designer: Role = { name: 'Designer', grants: [{ permission: 'pages:structure_edit', resource: WILDCARD }] }
@@ -80,40 +82,41 @@ describe('replacing a role', () => {
     expect(replaceRole(roles(), designer, none)).toMatchObject({ ok: false, reason: 'role/not-found' })
   })
 
-  it('refuses to alter SuperAdmin', () => {
-    // Narrowing it could leave the instance with no principal holding full authority, recoverable
-    // only through a Tier-1 declaration — which is a recovery path, not a management strategy.
+  it('ADM-2: SuperAdmin can be updated, being an ordinary role', () => {
     const narrowed: Role = { name: SUPER_ADMIN_ROLE_NAME, grants: [] }
-    expect(replaceRole(roles(), narrowed, none)).toMatchObject({ ok: false, reason: 'role/super-admin-immutable' })
+    expect(unwrap(replaceRole(roles(), narrowed, none)).find(role => role.name === SUPER_ADMIN_ROLE_NAME)).toEqual(narrowed)
   })
 })
 
 describe('removing a role', () => {
   it('removes one nobody holds', () => {
-    const value = unwrap(removeRole(roles(), [user('s-1', [])], 'Editor', none))
+    const value = unwrap(removeRole(roles(), [user('array:s-1', [])], 'Editor', none))
     expect(value.map(role => role.name)).toEqual([SUPER_ADMIN_ROLE_NAME])
   })
 
   it('refuses while a user still holds it', () => {
     // Cascading would narrow someone's authority as a side effect of an unrelated action, with
     // nothing recording whose.
-    const result = removeRole(roles(), [user('s-1', ['Editor'])], 'Editor', none)
+    const result = removeRole(roles(), [user('array:s-1', ['Editor'])], 'Editor', none)
     expect(result).toMatchObject({ ok: false })
     if (result.ok) throw new Error('unreachable')
-    expect(result.reason).toContain('s-1')
+    expect(result.reason).toContain('array:s-1')
   })
 
   it('names every holder, not just the first', () => {
-    const users = [user('s-1', ['Editor']), user('s-2', ['Editor'])]
+    const users = [user('array:s-1', ['Editor']), user('array:s-2', ['Editor'])]
     const result = removeRole(roles(), users, 'Editor', none)
     if (result.ok) throw new Error('unreachable')
-    expect(result.reason).toContain('s-1')
-    expect(result.reason).toContain('s-2')
+    expect(result.reason).toContain('array:s-1')
+    expect(result.reason).toContain('array:s-2')
   })
 
-  it('refuses to remove SuperAdmin', () => {
-    expect(removeRole(roles(), [], SUPER_ADMIN_ROLE_NAME, none))
-      .toMatchObject({ ok: false, reason: 'role/super-admin-immutable' })
+  it('ADM-2: SuperAdmin can be deleted when nobody holds it, and deleting a role held by a stored agent is refused', () => {
+    expect(unwrap(removeRole(roles(), [], SUPER_ADMIN_ROLE_NAME, none)).map(role => role.name)).toEqual(['Editor'])
+
+    const bot: Role = { name: 'Bot', grants: [{ permission: 'pages:read', resource: WILDCARD }] }
+    const agent: UserRecord = { subject: 'agent:ci', email: '', roles: ['Bot'] }
+    expect(removeRole([...roles(), bot], [agent], 'Bot', none)).toEqual({ ok: false, reason: 'role/in-use: held by agent:ci' })
   })
 
   it('refuses an unknown role', () => {
@@ -123,89 +126,94 @@ describe('removing a role', () => {
 
 describe('adding and updating users', () => {
   it('adds a user holding known roles', () => {
-    const value = unwrap(upsertUser([], roles(), user('s-1', ['Editor']), none))
+    const value = unwrap(upsertUser([], roles(), user('array:s-1', ['Editor']), none))
     expect(value).toHaveLength(1)
   })
 
   it('replaces the record for a subject already present', () => {
-    const existing = [user('s-1', ['Editor'])]
-    const value = unwrap(upsertUser(existing, roles(), user('s-1', []), none))
+    const existing = [user('array:s-1', ['Editor'])]
+    const value = unwrap(upsertUser(existing, roles(), user('array:s-1', []), none))
     expect(value).toHaveLength(1)
     expect(value[0].roles).toEqual([])
   })
 
   it('refuses a role that does not exist', () => {
     // The reference would dangle, and resolution would silently grant less than the record claims.
-    const result = upsertUser([], roles(), user('s-1', ['Designer']), none)
+    const result = upsertUser([], roles(), user('array:s-1', ['Designer']), none)
     expect(result).toMatchObject({ ok: false })
     if (result.ok) throw new Error('unreachable')
     expect(result.reason).toContain('Designer')
   })
 
   it('refuses a duplicated role in one record', () => {
-    expect(upsertUser([], roles(), user('s-1', ['Editor', 'Editor']), none)).toMatchObject({ ok: false })
+    expect(upsertUser([], roles(), user('array:s-1', ['Editor', 'Editor']), none)).toMatchObject({ ok: false })
   })
 
   it('refuses an empty subject', () => {
-    expect(upsertUser([], roles(), user('', []), none)).toMatchObject({ ok: false })
+    expect(upsertUser([], roles(), user('', []), none)).toEqual({ ok: false, reason: 'user/subject-empty' })
+  })
+
+  it.each(['s-1', ':s-1', 'array:'])('ADM-3: refuses the key %s, which is no <provider>:<subject>', (key) => {
+    expect(upsertUser([], roles(), user(key, []), none)).toEqual({ ok: false, reason: 'user/invalid-principal-key' })
+    expect(setUserRoles([user(key, [])], roles(), key, [], none)).toEqual({ ok: false, reason: 'user/invalid-principal-key' })
   })
 })
 
 describe('setting a user\'s roles', () => {
   it('replaces the whole assignment', () => {
-    const users = [user('s-1', ['Editor'])]
-    const value = unwrap(setUserRoles(users, [...roles(), designer], 's-1', ['Designer'], none))
+    const users = [user('array:s-1', ['Editor'])]
+    const value = unwrap(setUserRoles(users, [...roles(), designer], 'array:s-1', ['Designer'], none))
     expect(value[0].roles).toEqual(['Designer'])
   })
 
   it('refuses an unknown user', () => {
-    expect(setUserRoles([], roles(), 's-1', [], none)).toMatchObject({ ok: false, reason: 'user/not-found' })
+    expect(setUserRoles([], roles(), 'array:s-1', [], none)).toMatchObject({ ok: false, reason: 'user/not-found' })
   })
 
   it('refuses an unknown role', () => {
-    const users = [user('s-1', ['Editor'])]
-    expect(setUserRoles(users, roles(), 's-1', ['Designer'], none)).toMatchObject({ ok: false })
+    const users = [user('array:s-1', ['Editor'])]
+    expect(setUserRoles(users, roles(), 'array:s-1', ['Designer'], none)).toMatchObject({ ok: false })
   })
 
   it('leaves the assignment untouched when it refuses', () => {
-    const users = [user('s-1', ['Editor'])]
-    setUserRoles(users, roles(), 's-1', ['Designer'], none)
+    const users = [user('array:s-1', ['Editor'])]
+    setUserRoles(users, roles(), 'array:s-1', ['Designer'], none)
     expect(users[0].roles).toEqual(['Editor'])
   })
 })
 
 describe('removing a user', () => {
   it('removes them', () => {
-    expect(unwrap(removeUser([user('s-1', [])], 's-1', none))).toEqual([])
+    expect(unwrap(removeUser([user('array:s-1', [])], 'array:s-1', none))).toEqual([])
   })
 
   it('refuses an unknown subject', () => {
-    expect(removeUser([], 's-1', none)).toMatchObject({ ok: false, reason: 'user/not-found' })
+    expect(removeUser([], 'array:s-1', none)).toMatchObject({ ok: false, reason: 'user/not-found' })
   })
 
   it('allows removing the last administrator', () => {
     // Deliberately permitted: a Tier-1 assignment resolves without these manifests, so an instance
     // cannot be locked out by emptying them. A last-admin rule would guard against something the
     // architecture already prevents.
-    const admins = [user('s-1', [SUPER_ADMIN_ROLE_NAME])]
-    expect(unwrap(removeUser(admins, 's-1', none))).toEqual([])
+    const admins = [user('array:s-1', [SUPER_ADMIN_ROLE_NAME])]
+    expect(unwrap(removeUser(admins, 'array:s-1', none))).toEqual([])
   })
 })
 
 describe('holdersOf', () => {
   it('names the users holding a role', () => {
-    const users = [user('s-1', ['Editor']), user('s-2', ['Designer']), user('s-3', ['Editor'])]
-    expect(holdersOf(users, 'Editor')).toEqual(['s-1', 's-3'])
+    const users = [user('array:s-1', ['Editor']), user('array:s-2', ['Designer']), user('array:s-3', ['Editor'])]
+    expect(holdersOf(users, 'Editor')).toEqual(['array:s-1', 'array:s-3'])
   })
 
   it('is empty when nobody holds it', () => {
-    expect(holdersOf([user('s-1', ['Editor'])], 'Designer')).toEqual([])
+    expect(holdersOf([user('array:s-1', ['Editor'])], 'Designer')).toEqual([])
   })
 })
 
 describe('Tier-1 declarations are immutable', () => {
   const declaredRole = new Set(['Declared'])
-  const declaredSubject = new Set(['declared-subject'])
+  const declaredSubject = new Set(['array:declared-subject'])
   const withDeclared = (): Role[] => [...roles(), { name: 'Declared', grants: [] }]
 
   it('refuses to alter a declared role', () => {
@@ -226,16 +234,16 @@ describe('Tier-1 declarations are immutable', () => {
   })
 
   it('refuses to change a declared assignment', () => {
-    const users = [user('declared-subject', ['Editor'])]
-    expect(setUserRoles(users, roles(), 'declared-subject', [], declaredSubject))
+    const users = [user('array:declared-subject', ['Editor'])]
+    expect(setUserRoles(users, roles(), 'array:declared-subject', [], declaredSubject))
       .toMatchObject({ ok: false, reason: 'user/declared-in-configuration' })
-    expect(upsertUser(users, roles(), user('declared-subject', []), declaredSubject))
+    expect(upsertUser(users, roles(), user('array:declared-subject', []), declaredSubject))
       .toMatchObject({ ok: false, reason: 'user/declared-in-configuration' })
   })
 
   it('refuses to remove a declared assignment', () => {
-    const users = [user('declared-subject', ['Editor'])]
-    expect(removeUser(users, 'declared-subject', declaredSubject))
+    const users = [user('array:declared-subject', ['Editor'])]
+    expect(removeUser(users, 'array:declared-subject', declaredSubject))
       .toMatchObject({ ok: false, reason: 'user/declared-in-configuration' })
   })
 
@@ -243,7 +251,7 @@ describe('Tier-1 declarations are immutable', () => {
     // The other direction: immutability must apply to declarations only, or runtime administration
     // would stop working the moment an operator declared anything.
     expect(unwrap(addRole(roles(), designer, declaredRole)).map(r => r.name)).toContain('Designer')
-    expect(unwrap(removeUser([user('s-1', [])], 's-1', declaredSubject))).toEqual([])
+    expect(unwrap(removeUser([user('array:s-1', [])], 'array:s-1', declaredSubject))).toEqual([])
   })
 })
 
@@ -272,7 +280,7 @@ describe('accounts and agent subjects', () => {
   })
 
   it('ADM-3: a stored account with an agent subject can be removed', () => {
-    expect(unwrap(removeUser([agentAccount(['Editor']), user('s-1', [])], 'agent:writer', none))).toEqual([user('s-1', [])])
+    expect(unwrap(removeUser([agentAccount(['Editor']), user('array:s-1', [])], 'agent:writer', none))).toEqual([user('array:s-1', [])])
   })
 })
 
@@ -311,32 +319,32 @@ describe('changesRoles', () => {
   it('ENF-3: a new account with no roles changes no roles', async () => {
     const { changesRoles } = await rules()
 
-    expect(changesRoles([], account('s-1', []))).toBe(false)
+    expect(changesRoles([], account('array:s-1', []))).toBe(false)
   })
 
   it('ENF-3: a new account with roles changes roles', async () => {
     const { changesRoles } = await rules()
 
-    expect(changesRoles([], account('s-1', ['Editor']))).toBe(true)
+    expect(changesRoles([], account('array:s-1', ['Editor']))).toBe(true)
   })
 
   it("ENF-3: a stored account's roles in another order change no roles", async () => {
     const { changesRoles } = await rules()
 
-    expect(changesRoles([account('s-1', ['Editor', 'Publisher'])], account('s-1', ['Publisher', 'Editor']))).toBe(false)
+    expect(changesRoles([account('array:s-1', ['Editor', 'Publisher'])], account('array:s-1', ['Publisher', 'Editor']))).toBe(false)
   })
 
   it('ENF-3: a role added or removed changes roles', async () => {
     const { changesRoles } = await rules()
-    const stored = [account('s-1', ['Editor'])]
+    const stored = [account('array:s-1', ['Editor'])]
 
-    expect(changesRoles(stored, account('s-1', ['Editor', 'Publisher']))).toBe(true)
-    expect(changesRoles(stored, account('s-1', []))).toBe(true)
+    expect(changesRoles(stored, account('array:s-1', ['Editor', 'Publisher']))).toBe(true)
+    expect(changesRoles(stored, account('array:s-1', []))).toBe(true)
   })
 
   it("ENF-3: another subject's roles do not count", async () => {
     const { changesRoles } = await rules()
 
-    expect(changesRoles([account('s-2', ['Editor'])], account('s-1', ['Editor']))).toBe(true)
+    expect(changesRoles([account('array:s-2', ['Editor'])], account('array:s-1', ['Editor']))).toBe(true)
   })
 })

@@ -13,7 +13,8 @@ import type { PageEntry } from '../entry/types'
  *   off an array, came back `undefined`, and every published link resolved to an empty URL.
  */
 
-const entries: Record<string, { type: string } | null> = {
+const entries: Record<string, { type: string, attributes?: Record<string, unknown> } | null> = {
+  'entry-slotted': { type: 'prebuilt', attributes: { slot: { uid: 'slot', schema: { minItems: 2 } } } },
   'entry-dynamic': { type: 'dynamic' },
   'entry-prebuilt': { type: 'prebuilt' },
   'entry-unpublished': { type: 'dynamic' }
@@ -196,5 +197,46 @@ describe('resolving list-valued attributes', () => {
       'https://storage.example/b/one.png',
       'https://storage.example/b/two.png'
     ])
+  })
+})
+
+describe('building a page', () => {
+  const slottedPage = (children: string[]): PageEntry => ({
+    name: 'home',
+    previewURL: '',
+    contents: {
+      rootNodeUid: 'root',
+      nodes: {
+        root: { uid: 'root', entryReference: 'entry-slotted', name: 'Slotted', data: { slot: { uid: 'slot', name: 'slot', type: 'components', value: children } } },
+        ...Object.fromEntries(children.map(uid => [uid, { uid, entryReference: 'entry-prebuilt', name: 'Leaf', data: {} }]))
+      }
+    },
+    history: [],
+    future: [],
+    lastModified: ''
+  } as unknown as PageEntry)
+
+  it('TRE-1: building a page fails when a slot has fewer children than minItems', async () => {
+    const raised = await pageEntryToReadableTree(slottedPage(['a'])).catch(error => error)
+
+    expect(raised.code).toBe('pages/slot-under-minimum')
+    expect(raised.message).toBe('pages/slot-under-minimum: root: slot needs at least 2 items')
+    expect((await pageEntryToReadableTree(slottedPage(['a', 'b']))).data.slot).toHaveLength(2)
+  })
+
+  it('TRE-1: building a page checks minItems on nested child nodes as well as the root', async () => {
+    const nested = slottedPage(['child', 'b'])
+    nested.contents.nodes.a = { uid: 'a', entryReference: 'entry-prebuilt', name: 'Leaf', data: {} } as never
+    nested.contents.nodes.child = {
+      uid: 'child',
+      entryReference: 'entry-slotted',
+      name: 'Slotted',
+      data: { slot: { uid: 'slot', name: 'slot', type: 'components', value: ['a'] } }
+    } as never
+
+    const raised = await pageEntryToReadableTree(nested).catch(error => error)
+
+    expect(raised.code).toBe('pages/slot-under-minimum')
+    expect(raised.message).toBe('pages/slot-under-minimum: child: slot needs at least 2 items')
   })
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import { randomBytes, randomUUID } from 'node:crypto'
-import type { Dialog, Locator, Page } from 'playwright'
+import type { Dialog, Locator, Page, Request } from 'playwright'
 import { startServer, type RunningServer, type User } from './server'
 import { enabled, removeInstance, writeCollectionDefinition, writeObject, deleteObjects } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, type Session } from './browser'
@@ -374,6 +374,27 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await checkbox(page, authorId).getAttribute('aria-pressed')).toBe('false')
     })
 
+    it('LST-3: selecting documents in one collection does not carry selection to another collection', async () => {
+      const { page } = adaSession
+      await visit(page, '/collections/authors')
+      await shown(checkbox(page, authorId))
+      await checkbox(page, authorId).click()
+      await shown(button(page, 'Delete'))
+
+      await page.evaluate(() => {
+        const link = document.createElement('a')
+        link.href = '/collections/articles'
+        link.textContent = 'to articles'
+        document.body.append(link)
+      })
+      await page.getByRole('link', { name: 'to articles', exact: true }).click()
+      await page.waitForURL('**/collections/articles')
+      await shown(page.getByText(/^\d+ documents$/))
+
+      expect(await button(page, 'Delete').count()).toBe(0)
+      await shown(button(page, 'Select all'))
+    })
+
     it('LST-2: a principal without write or delete is offered neither', async () => {
       const id = await fixture('test', { name: `${run} readable` })
       const { page } = carolSession
@@ -533,6 +554,35 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
 
       expect(await page.getByRole('button', { name: 'Save' }).count()).toBe(0)
       expect(await button(page, 'Delete').count()).toBe(0)
+    })
+
+    it('EDT-2: Ctrl+S does not submit when the principal lacks db:collection:write', async () => {
+      const id = await fixture('test', { name: `${run} no shortcut` })
+      const { page } = carolSession
+      const updates: string[] = []
+      const record = (request: Request): void => {
+        if (request.url().includes('/_app/remote/') && request.url().endsWith('/updateDoc')) updates.push(request.url())
+      }
+      page.on('request', record)
+      await openDocument(page, 'test', id)
+      await shown(page.getByLabel('name', { exact: true }))
+
+      await page.keyboard.press('Control+s')
+      await pause(1000)
+      page.off('request', record)
+
+      expect(updates).toEqual([])
+      expect(await page.getByText(/Failed to update document|An error occurred/).count()).toBe(0)
+    })
+
+    it('EDT-6: icons carry aria-hidden so catalog cards and list headers have clean accessible names', async () => {
+      const { page } = adaSession
+      await visit(page, '/collections')
+      await shown(page.getByRole('link', { name: 'authors', exact: true }))
+
+      await openDocument(page, 'articles', articleId)
+      await shown(page.getByRole('button', { name: /^#1\b/ }))
+      expect(await page.getByRole('button', { name: /^#\d+\b/ }).count()).toBe(2)
     })
 
     it('OJ3a, EDT-2, DOC-5: shows unsaved changes, and Ctrl+S saves them', async () => {

@@ -60,10 +60,10 @@ describe('sessions', () => {
 
   it('ACT-3: sign-in and sign-out record succeeded entries', async () => {
     const cookies = cookieJar()
-    const actor = { kind: 'person', subject: IDENTITY.subject, email: IDENTITY.email, address: ADDRESS }
+    const actor = { kind: 'person' as const, subject: `array:${IDENTITY.subject}`, email: IDENTITY.email, address: ADDRESS } // ACT-6
 
     await login(IDENTITY.email, 'password', cookies, ADDRESS)
-    await logout(cookies, { kind: 'person', subject: IDENTITY.subject, email: IDENTITY.email, address: ADDRESS })
+    await logout(cookies, actor)
     await logout(cookieJar(), undefined)
 
     expect(await Promise.all(logged.records.map(verifiedEntry))).toEqual([

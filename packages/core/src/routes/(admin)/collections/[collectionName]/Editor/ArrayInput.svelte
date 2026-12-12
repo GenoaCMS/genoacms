@@ -8,6 +8,7 @@
   import { dragHandleZone } from 'svelte-dnd-action'
   import { flip } from 'svelte/animate'
   import { confirmationModal } from '#lib/script/alert.svelte.js'
+  import { seedItemValue } from './defaults'
 
   type wrappedT = { id: string; value: InputValue }
   interface Props {
@@ -25,7 +26,7 @@
   const isFull = $derived(schema.maxItems !== undefined && items.length >= schema.maxItems)
 
   function addItem () {
-    items.push({ id: crypto.randomUUID(), value: undefined })
+    items.push({ id: crypto.randomUUID(), value: seedItemValue(itemSchema) })
     updateValue()
   }
   async function deleteItem (index: number) {
@@ -99,7 +100,7 @@
     disabled={isFull}
     class="btn w-full border border-dashed border-surface-300-700 text-surface-700-300 hover:preset-tonal-primary hover:border-primary-500"
   >
-    <i class="bi bi-plus-lg"></i>
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
     <span>Add item</span>
   </button>
 </div>

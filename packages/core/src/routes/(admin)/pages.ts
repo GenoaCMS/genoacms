@@ -46,11 +46,12 @@ export const pages: AdminPage[] = [
     icon: 'folder2'
   },
   {
-    // An index over sections governed by different permissions. Demanding both would hide it from
-    // every administrator who is not both; the cards inside are gated one by one.
+    // An index over sections governed by different permissions. Demanding all would hide it from
+    // every administrator who is not all of them; the cards inside are gated one by one. An account
+    // manager holding only config:users:manage reaches the IAM screen (ENF-3).
     name: 'Configuration',
     route: '/configuration',
     icon: 'toggles',
-    permission: { anyOf: ['config:roles:manage', 'config:keys:manage'] }
+    permission: { anyOf: ['config:roles:manage', 'config:users:manage', 'config:keys:manage', 'config:security:manage'] }
   }
 ]

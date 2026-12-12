@@ -17,19 +17,19 @@
 
 <Label>
   Default:
-  <ConstraintInput {schema} constraint="default" />
+  <ConstraintInput {schema} constraint="default" step="any" />
 </Label>
 <ParalelInputs>
   <Label>
     Minimum value:
-    <ConstraintInput {schema} constraint="minimum" />
+    <ConstraintInput {schema} constraint="minimum" step="any" />
   </Label>
   <Label>
     Maximum value:
-    <ConstraintInput {schema} constraint="maximum" />
+    <ConstraintInput {schema} constraint="maximum" step="any" />
   </Label>
   <Label>
     Steps:
-    <ConstraintInput {schema} constraint="multipleOf" />
+    <ConstraintInput {schema} constraint="multipleOf" step="any" />
   </Label>
 </ParalelInputs>

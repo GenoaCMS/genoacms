@@ -1,4 +1,5 @@
-import { SUPER_ADMIN_ROLE_NAME, type Role } from './roles'
+import type { Role } from './roles'
+import { isValidHumanPrincipalKey } from './principals'
 import type { UserRecord } from './manifests'
 import { ceilingMessage, exceedsAgentCeiling, isAgentSubject } from '#lib/script/agents/ceiling.js'
 
@@ -17,8 +18,7 @@ import { ceilingMessage, exceedsAgentCeiling, isAgentSubject } from '#lib/script
  * declarations at startup would let an administrator edit a declared role, watch it work, and find
  * it undone after the next deployment with nothing having explained why.
  *
- * The second is **referential integrity**: a user must never name a role that does
- * not exist. `resolveSubject` tolerates a dangling reference by warning and resolving the rest,
+ * The second is **referential integrity**: a user must never name a role that does not exist. `resolveSubject` tolerates a dangling reference by warning and resolving the rest,
  * because at *read* time refusing would be a lockout. At *write* time there is no such excuse — the
  * administrator is here, and can be told.
  */
@@ -46,17 +46,9 @@ function addRole (roles: Role[], role: Role, declared: Set<string>): Administrat
   return { ok: true, value: [...roles, role] }
 }
 
-/**
- * Replaces a role's grants.
- *
- * `SuperAdmin` is refused. It is the role the instance provisions on first run, and the one an
- * administrator recovers through; letting it be narrowed would allow an instance to be left with no
- * principal holding full authority — recoverable only through the Tier-1 seed administrator, which
- * is a recovery path, not a management strategy.
- */
+/** Replaces a role's grants. */
 function replaceRole (roles: Role[], role: Role, declared: Set<string>, users: UserRecord[] = []): AdministrationResult<Role[]> {
   if (declared.has(role.name)) return { ok: false, reason: 'role/declared-in-configuration' }
-  if (role.name === SUPER_ADMIN_ROLE_NAME) return { ok: false, reason: 'role/super-admin-immutable' }
   if (findRole(roles, role.name) === undefined) return { ok: false, reason: 'role/not-found' }
   const agent = users.find(user => isAgentSubject(user.subject) && user.roles.includes(role.name))
   if (agent !== undefined && exceedsAgentCeiling(role.grants)) return { ok: false, reason: ceilingMessage(agent.subject, role.name) }
@@ -78,7 +70,6 @@ function removeRole (
 ): AdministrationResult<Role[]> {
   // Declared roles are removed by deleting the declaration, which revokes them everywhere at once.
   if (declared.has(name)) return { ok: false, reason: 'role/declared-in-configuration' }
-  if (name === SUPER_ADMIN_ROLE_NAME) return { ok: false, reason: 'role/super-admin-immutable' }
   if (findRole(roles, name) === undefined) return { ok: false, reason: 'role/not-found' }
 
   const holders = holdersOf(users, name)
@@ -113,6 +104,13 @@ function validateAssignment (roles: Role[], names: string[]): AdministrationResu
 
 // ADM-3, ZU14
 const AGENT_SUBJECT = { ok: false, reason: 'user/agent-subject' } as const
+const INVALID_PRINCIPAL_KEY = { ok: false, reason: 'user/invalid-principal-key' } as const
+
+/** ADM-3: the refusal for a key that is no person's principal key, or undefined when it is one. */
+function refusedPrincipalKey (key: string): typeof AGENT_SUBJECT | typeof INVALID_PRINCIPAL_KEY | undefined {
+  if (isAgentSubject(key)) return AGENT_SUBJECT
+  return isValidHumanPrincipalKey(key) ? undefined : INVALID_PRINCIPAL_KEY
+}
 
 /** Adds a user, or replaces the record for a subject already present. */
 function upsertUser (
@@ -122,8 +120,9 @@ function upsertUser (
   declared: Set<string>
 ): AdministrationResult<UserRecord[]> {
   if (record.subject.length === 0) return { ok: false, reason: 'user/subject-empty' }
+  const refusedKey = refusedPrincipalKey(record.subject)
+  if (refusedKey !== undefined) return refusedKey
   if (declared.has(record.subject)) return { ok: false, reason: 'user/declared-in-configuration' }
-  if (isAgentSubject(record.subject)) return AGENT_SUBJECT
 
   const assignment = validateAssignment(roles, record.roles)
   if (!assignment.ok) return assignment
@@ -140,10 +139,9 @@ function setUserRoles (
   names: string[],
   declared: Set<string>
 ): AdministrationResult<UserRecord[]> {
-  // The declared assignment is the authority for this subject; changing it here would produce a
-  // stored record the merge then discards.
+  const refusedKey = refusedPrincipalKey(subject)
+  if (refusedKey !== undefined) return refusedKey
   if (declared.has(subject)) return { ok: false, reason: 'user/declared-in-configuration' }
-  if (isAgentSubject(subject)) return AGENT_SUBJECT
   const user = findUser(users, subject)
   if (user === undefined) return { ok: false, reason: 'user/not-found' }
 
@@ -159,9 +157,9 @@ function setUserRoles (
 /**
  * Removes a user.
  *
- * No check for "the last administrator" is made here, and that is deliberate: the Tier-1 seed
- * administrator is resolved from configuration without consulting these manifests, so an instance
- * cannot be locked out by emptying them. Inventing a last-admin rule would add a special case that
+ * No check for "the last administrator" is made here, and that is deliberate: Tier-1 assignments
+ * are resolved from configuration without consulting these manifests, so an instance cannot be
+ * locked out by emptying them. Inventing a last-admin rule would add a special case that
  * protects against something the architecture already prevents.
  */
 function removeUser (

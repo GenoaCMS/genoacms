@@ -13,7 +13,8 @@ import {
   MarkFormatError,
   readMark,
   checkAndAdvanceMark,
-  recordMark
+  recordMark,
+  overwriteMark
 } from '#lib/script/signing/sequenceMark.server.js'
 import {
   parseSecurityPolicy,
@@ -40,7 +41,7 @@ const EARLIER_DOCUMENT = 'genoacms.securityPolicy.v1'
 /** The stored document as read: trusted, or damaged and why (POL-3). */
 type StoredPolicy =
   | { state: 'trusted', policy: StoredSecurityPolicy, version?: string }
-  | { state: 'damaged', reason: string, version?: string }
+  | { state: 'damaged', reason: string, version?: string, verifiedSequence?: number }
 
 type AccessPolicy = Pick<SecurityPolicy, 'accessTokenMinutes' | 'refreshTokenDays' | 'grantCacheSeconds'>
 
@@ -87,7 +88,8 @@ async function signedPolicy (policy: StoredSecurityPolicy, signingKey?: Paramete
   return sign(POLICY_DOCUMENT, policy as unknown as JsonValue, signingKey ?? await getRootSigningKey())
 }
 
-function damaged (reason: string, version?: string): StoredPolicy {
+/** POL-3: `verifiedSequence` is given only when the signature and payload verified and the mark alone was malformed. */
+function damaged (reason: string, version?: string, verifiedSequence?: number): StoredPolicy {
   if (!reportedDamage.has(reason)) {
     reportedDamage.add(reason)
     console.warn(
@@ -95,7 +97,12 @@ function damaged (reason: string, version?: string): StoredPolicy {
       'lifetimes and publishing is refused until an administrator rewrites the policy on /configuration/security.'
     )
   }
-  return version === undefined ? { state: 'damaged', reason } : { state: 'damaged', reason, version }
+  return {
+    state: 'damaged',
+    reason,
+    ...(version === undefined ? {} : { version }),
+    ...(verifiedSequence === undefined ? {} : { verifiedSequence })
+  }
 }
 
 function trusted (policy: StoredSecurityPolicy, version?: string): StoredPolicy {
@@ -112,11 +119,11 @@ async function readStoredText (): Promise<StoredText | undefined> {
   }
 }
 
-async function markOrDamage<T> (read: () => Promise<T>, version?: string): Promise<T | StoredPolicy> {
+async function markOrDamage<T> (read: () => Promise<T>, version?: string, verifiedSequence?: number): Promise<T | StoredPolicy> {
   try {
     return await read()
   } catch (error) {
-    if (error instanceof MarkFormatError) return damaged(error.message, version)
+    if (error instanceof MarkFormatError) return damaged(error.message, version, verifiedSequence)
     throw error
   }
 }
@@ -162,7 +169,8 @@ function isEarlierDocument (candidate: unknown): boolean {
 async function checkedAgainstMark (policy: StoredSecurityPolicy, version?: string): Promise<StoredPolicy> {
   const verdict = await markOrDamage(
     async () => await checkAndAdvanceMark(POLICY_SEQUENCE_SECRET, policy.sequence, unreadableMark),
-    version
+    version,
+    policy.sequence
   )
   if (isStoredPolicy(verdict)) return verdict
   if (!verdict.ok) return damaged(`policy-rollback: sequence ${verdict.seen} is below the highest seen (${verdict.mark})`, version)
@@ -197,12 +205,54 @@ async function readStoredPolicy (): Promise<StoredPolicy> {
   return second
 }
 
-/** POL-3: the values sign-in reads, the strictest while the policy is damaged. */
+const isConfigurationFault = (error: unknown): boolean =>
+  error instanceof Error && error.message.startsWith('security-policy/invalid-default')
+
+/** POL-3: storage or secrets unreachable reads as the strictest access; a fault in the configuration does not. */
+async function readStoredPolicyOrOutage (): Promise<StoredPolicy | undefined> {
+  try {
+    return await readStoredPolicy()
+  } catch (error) {
+    if (isConfigurationFault(error)) throw error
+    console.warn(
+      `[genoacms:security] the security policy could not be read (${(error as Error).message}). ` +
+      'Sign-in runs on the strictest token lifetimes until it can be.'
+    )
+    return undefined
+  }
+}
+
+/** POL-3: the values sign-in reads, the strictest while the policy is damaged or unreachable. */
 async function accessPolicy (): Promise<AccessPolicy> {
-  const stored = await readStoredPolicy()
-  if (stored.state === 'damaged') return { ...STRICTEST_ACCESS }
+  const stored = await readStoredPolicyOrOutage()
+  if (stored === undefined || stored.state === 'damaged') return { ...STRICTEST_ACCESS }
   const { accessTokenMinutes, refreshTokenDays, grantCacheSeconds } = stored.policy
   return { accessTokenMinutes, refreshTokenDays, grantCacheSeconds }
+}
+
+const ACCESS_POLICY_REFRESH_MS = 60_000
+
+interface CachedAccessPolicy {
+  policy: AccessPolicy
+  readAt: number
+}
+
+let cachedAccess: CachedAccessPolicy | undefined
+
+const isFresh = (cached: CachedAccessPolicy, now: number): boolean =>
+  now - cached.readAt < ACCESS_POLICY_REFRESH_MS
+
+/** RES-4: the access policy re-read at least every 60,000 ms, so a shortened `grantCacheSeconds` takes effect without a restart. */
+async function cachedAccessPolicy (now: number = Date.now()): Promise<AccessPolicy> {
+  if (cachedAccess !== undefined && isFresh(cachedAccess, now)) return { ...cachedAccess.policy }
+  const policy = await accessPolicy()
+  cachedAccess = { policy, readAt: now }
+  return { ...policy }
+}
+
+/** RES-4: called when this process writes the policy, so the new window applies at once. */
+function invalidateAccessPolicyCache (): void {
+  cachedAccess = undefined
 }
 
 /** POL-3: the policy everything but sign-in reads, or why there is none to read. */
@@ -213,17 +263,40 @@ async function governingPolicy (): Promise<GoverningPolicy> {
   return { ok: true, policy }
 }
 
-/** POL-2: writes the policy one above the stored sequence and the mark, then records the mark. */
+interface CurrentMark {
+  value: number
+  malformed: boolean
+}
+
+/** POL-2: the mark, or 0 flagged malformed when it does not match REG-4's format. */
+async function currentMark (): Promise<CurrentMark> {
+  try {
+    return { value: await readMark(POLICY_SEQUENCE_SECRET, unreadableMark), malformed: false }
+  } catch (error) {
+    if (error instanceof MarkFormatError) return { value: 0, malformed: true }
+    throw error
+  }
+}
+
+const verifiedSequenceOf = (stored: StoredPolicy): number =>
+  stored.state === 'trusted' ? stored.policy.sequence : stored.verifiedSequence ?? 0
+
+/** POL-2: a malformed mark is overwritten, since recording over it would refuse. */
+async function recordWrittenSequence (sequence: number, mark: CurrentMark): Promise<void> {
+  if (mark.malformed) await overwriteMark(POLICY_SEQUENCE_SECRET, sequence)
+  else await recordMark(POLICY_SEQUENCE_SECRET, sequence, unreadableMark)
+}
+
+/** POL-2: writes the policy one above the stored policy's verified sequence and the mark, then records the mark. */
 async function writePolicy (policy: SecurityPolicy, stored: StoredPolicy): Promise<StoredSecurityPolicy> {
-  const mark = await readMark(POLICY_SEQUENCE_SECRET, unreadableMark)
-  const previous = stored.state === 'trusted' ? stored.policy.sequence : 0
-  const written: StoredSecurityPolicy = { ...policy, sequence: Math.max(previous, mark) + 1 }
+  const mark = await currentMark()
+  const written: StoredSecurityPolicy = { ...policy, sequence: Math.max(verifiedSequenceOf(stored), mark.value) + 1 }
   await uploadInternalObjectJSON(
     policyPath,
     await signedPolicy(written),
     stored.version === undefined ? { ifAbsent: true } : { ifVersion: stored.version }
   )
-  await recordMark(POLICY_SEQUENCE_SECRET, written.sequence, unreadableMark)
+  await recordWrittenSequence(written.sequence, mark)
   return written
 }
 
@@ -235,6 +308,8 @@ export {
   unreadableMark,
   readStoredPolicy,
   accessPolicy,
+  cachedAccessPolicy,
+  invalidateAccessPolicyCache,
   governingPolicy,
   writePolicy
 }

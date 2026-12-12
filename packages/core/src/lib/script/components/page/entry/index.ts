@@ -6,6 +6,7 @@ import type {
   ComponentHeaderReference
 } from '#lib/script/components/componentHeader/component/types.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
+import { NoSuchComponentError } from '../../editor/errors'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import { defaultValueOf, newNode, PageEditError } from '../edits'
 import type {
@@ -213,7 +214,7 @@ const deserializeComponentNode = async (
   readHeader: ComponentHeaderReader = getComponentHeader
 ): Promise<ComponentNode> => {
   const componentHeader = await readHeader(node.entryReference)
-  if (!componentHeader) throw new Error('no-component')
+  if (!componentHeader) throw new NoSuchComponentError(node.entryReference, `components/no-such-component: ${node.entryReference} does not exist.`) // PGE-3
 
   return {
     ...node,

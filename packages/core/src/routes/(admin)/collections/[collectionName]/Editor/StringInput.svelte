@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import type { StringValue } from '#lib/components/editors/types.js'
   import { Input } from '#lib/components/ui/index.js'
 
   interface Props {
-    value: StringValue
+    value: StringValue | undefined
     onvalue: (e: StringValue) => void
     id?: string
   }
@@ -14,9 +13,6 @@
     const element = event.currentTarget as HTMLInputElement
     onvalue(element.value)
   }
-  untrack(() => {
-    if (value === undefined) onvalue('')
-  })
 </script>
 
 <Input {id} {value} {oninput} />

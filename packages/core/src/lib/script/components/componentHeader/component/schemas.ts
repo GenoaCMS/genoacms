@@ -1,4 +1,6 @@
 import type { Schema } from '@exodus/schemasafe'
+import { linkValueSchema, storageResourceValueSchema } from '../attribute/schemas'
+import type { ComponentHeader } from './types'
 
 const booleanMetaSchema: Schema = {
   type: 'object',
@@ -22,7 +24,7 @@ const numberMetaSchema: Schema = {
     description: { type: 'string' },
     minimum: { type: 'number' },
     maximum: { type: 'number' },
-    multipleOf: { type: 'number' },
+    multipleOf: { type: 'number', exclusiveMinimum: 0 },
     decimalPlaces: { type: 'number' },
     required: { type: 'boolean' },
     default: { type: 'number' }
@@ -104,7 +106,7 @@ const linksMetaSchema: Schema = {
     title: { type: 'string' },
     description: { type: 'string' },
     items: linkMetaSchema,
-    default: { type: 'array', items: linkMetaSchema },
+    default: { type: 'array', items: linkValueSchema },
     minItems: { type: 'number' },
     maxItems: { type: 'number' },
     required: { type: 'boolean' }
@@ -148,7 +150,7 @@ const storageResourcesMetaSchema: Schema = {
     title: { type: 'string' },
     description: { type: 'string' },
     items: storageResourceMetaSchema,
-    default: { type: 'array', items: storageResourceMetaSchema },
+    default: { type: 'array', items: storageResourceValueSchema },
     minItems: { type: 'number' },
     maxItems: { type: 'number' },
     required: { type: 'boolean' }
@@ -239,18 +241,6 @@ const markdownAttributeSchema: Schema = {
   required: ['uid', 'name', 'type', 'schema']
 }
 
-const richTextAttributeSchema: Schema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    uid: { type: 'string' },
-    name: { type: 'string' },
-    type: { type: 'string', const: 'richText' },
-    schema: stringMetaSchema
-  },
-  required: ['uid', 'name', 'type', 'schema']
-}
-
 const linkAttributeSchema: Schema = {
   type: 'object',
   additionalProperties: false,
@@ -304,7 +294,6 @@ const componentHeaderAttributesSchema: Schema = {
       stringAttributeSchema,
       textAttributeSchema,
       markdownAttributeSchema,
-      richTextAttributeSchema,
       linkAttributeSchema,
       storageResourceAttributeSchema,
       componentsAttributeSchema
@@ -327,6 +316,20 @@ const componentHeaderSchema: Schema = {
   },
   required: ['uid', 'name', 'type', 'attributes', 'attributeOrder']
 }
+
+const hasKeyedUid = (header: ComponentHeader): boolean =>
+  Object.entries(header.attributes).every(([key, attribute]) => attribute.uid === key)
+
+const listsEveryAttributeOnce = (header: ComponentHeader): boolean => {
+  const order = header.attributeOrder
+  return order.length === Object.keys(header.attributes).length &&
+    new Set(order).size === order.length &&
+    order.every(uid => Object.hasOwn(header.attributes, uid))
+}
+
+// CMP-4
+const isHeaderConsistent = (header: ComponentHeader): boolean =>
+  hasKeyedUid(header) && listsEveryAttributeOnce(header)
 
 const componentHeaderCreationSchema: Schema = {
   type: 'object',
@@ -352,7 +355,7 @@ export {
   stringAttributeSchema,
   textAttributeSchema,
   markdownAttributeSchema,
-  richTextAttributeSchema,
+  isHeaderConsistent,
   linkAttributeSchema,
   storageResourceAttributeSchema,
   componentsAttributeSchema,

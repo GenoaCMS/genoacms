@@ -7,21 +7,23 @@ import { sharedHeaderReader } from '#lib/script/components/page/page.server.js'
 import { listUserComposableComponents } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
-import { settledValue, type Settled } from '#lib/script/utils.js'
+import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
+import { settle, settledValue, type Settled } from '#lib/script/utils.js'
+import { isNotFound } from '@genoacms/contracts/storage'
 import { error } from '@sveltejs/kit'
 import { pageEditorData } from '#lib/script/components/page/editorData.js'
 
 type OpenedPage = Awaited<ReturnType<typeof openUserPageEntry>>
 
-const openOrRecordDenial = async (
+// PGE-3
+const openOrNullWhenAbsent = async (
   ctx: AuthContext,
   pageName: string,
   readHeader: ComponentHeaderReader
 ): Promise<OpenedPage | null> =>
-  await openUserPageEntry(ctx, pageName, readHeader).catch(async (cause: unknown) => {
-    console.log(cause)
-    await recordIfDenied(ctx, cause) // ACT-4
-    return null
+  await openUserPageEntry(ctx, pageName, readHeader).catch((cause: unknown) => {
+    if (isNotFound(cause) || cause instanceof NoSuchComponentError) return null
+    throw cause
   })
 
 // PGE-10, ND14
@@ -52,13 +54,19 @@ export const load: LayoutServerLoad = async ({ params, locals, depends }) => {
   const { pageName } = params
   const readHeader = sharedHeaderReader()
 
-  const opening = openOrRecordDenial(ctx, pageName, readHeader)
+  const opening = settle(openOrNullWhenAbsent(ctx, pageName, readHeader))
   const listing = startComposableListing(ctx, readHeader)
-  const opened = await opening // ACT-4
+  const opened = await opening
+  // ACT-4, AU16: a denial the listing's one overtakes still ends a request that met it
+  if (!listing.ok && !opened.ok) await recordIfDenied(ctx, opened.error)
   const composableComponents = settledValue(listing)
-  if (opened === null) {
+  if (!opened.ok) {
+    composableComponents.catch(() => undefined)
+    throw opened.error
+  }
+  if (opened.value === null) {
     composableComponents.catch(() => undefined)
     return error(404, { message: `No page named "${pageName}"` })
   }
-  return editorData(opened, composableComponents)
+  return editorData(opened.value, composableComponents)
 }

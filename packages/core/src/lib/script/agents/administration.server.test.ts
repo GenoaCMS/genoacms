@@ -9,6 +9,8 @@ import { importModule, principal, type Parsed } from '#lib/script/testing/reques
 import type { ObjectReference } from '@genoacms/contracts/storage'
 
 const hooks = vi.hoisted(() => ({
+  locked: false,
+  grantCacheSeconds: 0,
   afterRead: undefined as ((reference: ObjectReference) => Promise<void>) | undefined
 }))
 
@@ -32,7 +34,13 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders,
+  cachedAccessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: hooks.grantCacheSeconds })
+}))
+
+vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/authorization/declared.server.js')>(),
+  isAdministrationLocked: () => hooks.locked
 }))
 
 const AGENTS_PATH = '.genoacms/security/agents.json'
@@ -57,6 +65,8 @@ beforeEach(() => {
   memory.clear()
   clearDeclarations()
   hooks.afterRead = undefined
+  hooks.locked = false
+  hooks.grantCacheSeconds = 0
   declared.roles.Builder = [{ permission: 'pages:read', resource: '*' }, { permission: 'components:read', resource: '*' }]
   declareAgent('agent:e2e-builder', DECLARED_TOKEN, ['Builder'])
 })
@@ -126,6 +136,36 @@ describe('administering agents', () => {
     await expect(updateAgent(others, 'agent:writer', { label: 'O', roles: [] })).rejects.toBeInstanceOf(PermissionDeniedError)
     await expect(revokeAgent(others, 'agent:writer')).rejects.toBeInstanceOf(PermissionDeniedError)
     expect(memory.snapshot()).toEqual(before)
+  })
+})
+
+describe('the Tier-1 lock', () => {
+  it('TIR-4, AGT-3: agent mutations are refused when authorization.lockRoles is true', async () => {
+    const { createAgent, updateAgent, reissueAgentToken, revokeAgent } = await administration()
+    await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
+    const before = memory.snapshot()
+    hooks.locked = true
+
+    const locked = 'administration/locked-by-configuration'
+    await expect(createAgent(bothAdministrator, { name: 'other', label: 'O', roles: [] })).rejects.toThrow(locked)
+    await expect(updateAgent(bothAdministrator, 'agent:writer', { label: 'W', roles: [] })).rejects.toThrow(locked)
+    await expect(reissueAgentToken(bothAdministrator, 'agent:writer')).rejects.toThrow(locked)
+    await expect(revokeAgent(bothAdministrator, 'agent:writer')).rejects.toThrow(locked)
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('TIR-4: the permission check comes before the lock', async () => {
+    const { createAgent } = await administration()
+    hooks.locked = true
+
+    await expect(createAgent(nobody, { name: 'other', label: 'O', roles: [] })).rejects.toBeInstanceOf(PermissionDeniedError)
+  })
+
+  it('TIR-4, AGT-3: the lock comes before config:roles:manage', async () => {
+    const { createAgent } = await administration()
+    hooks.locked = true
+
+    await expect(createAgent(administrator, { name: 'other', label: 'O', roles: ['Builder'] })).rejects.toThrow('administration/locked-by-configuration')
   })
 })
 
@@ -304,5 +344,21 @@ describe('the roles of agents, after the audit', () => {
 
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
     await expectDenied('config:roles:manage', updateAgent(administrator, 'agent:writer', { label: 'W', roles: ['NoSuchRole'] }))
+  })
+
+  it('RES-4: updateAgent and revokeAgent invalidate the local grant cache immediately', async () => {
+    const { createAgent, updateAgent, revokeAgent } = await administration()
+    const { getAuthContext, forgetAllSubjects } = await importModule('#lib/script/authorization/grants.server.js')
+    hooks.grantCacheSeconds = 300
+    forgetAllSubjects()
+    await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
+
+    expect((await getAuthContext('agent:writer'))?.grants.map((grant: Parsed) => grant.permission)).toContain('pages:read')
+
+    await updateAgent(bothAdministrator, 'agent:writer', { label: 'W', roles: [] })
+    expect((await getAuthContext('agent:writer'))?.grants).toEqual([])
+
+    await revokeAgent(bothAdministrator, 'agent:writer')
+    expect(await getAuthContext('agent:writer')).toBeUndefined()
   })
 })

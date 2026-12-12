@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 prefix: A
 codes: [ACT, LOG]
-verified: 995d411e
+verified: c2f814b3
 ---
 
 # The activity record
@@ -410,9 +410,10 @@ type Actor =
 ```
 
 `AuthContext` carries optional `email` and `address`, populated at request entry and on `/mcp`
-(AD4). A person's subject and email are those of the session's access token. An agent's subject
-starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of the entries of ACT-7,
-which says when it carries `email`. `address` is the client address as
+(AD4). A person's `subject` is their provider-scoped principal key `<provider>:<sub>`
+(`authorization.md` RES-1) and their `email` is that of the session's access token. An agent's
+subject starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of the entries of
+ACT-7, which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
 - Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`

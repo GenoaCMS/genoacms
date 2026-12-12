@@ -1,7 +1,7 @@
 import { validator } from '@exodus/schemasafe'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { requirePermission } from '#lib/script/authorization/enforce.js'
-import { componentHeaderSchema } from '#lib/script/components/componentHeader/component/schemas.js'
+import { componentHeaderSchema, isHeaderConsistent } from '#lib/script/components/componentHeader/component/schemas.js'
 import type { Attribute, ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import { getComponentHeaderVersioned } from '#lib/script/components/componentHeader/io.server.js'
 import {
@@ -27,7 +27,11 @@ interface AttributeInput {
   schema: Attribute['schema']
 }
 
-const validateHeader = validator(componentHeaderSchema, { includeErrors: true })
+const matchesHeaderSchema = validator(componentHeaderSchema, { includeErrors: true })
+
+// CMP-4
+const isValidHeader = (header: ComponentHeader): boolean =>
+  matchesHeaderSchema(header as never) && isHeaderConsistent(header)
 
 const absent = (uid: string): NoSuchComponentError =>
   new NoSuchComponentError(uid, `components/no-such-component: ${uid} does not exist.`)
@@ -97,7 +101,7 @@ async function updateComponent (ctx: AuthContext, { uid, version, name, attribut
   const existing = (await getComponentHeaderVersioned(uid as string))?.header
   if (existing === undefined) throw absent(uid as string)
   const header = headerWith(existing, name as string, attributes as AttributeInput[])
-  if (!validateHeader(header as never)) throw new Error(`components/invalid-header: ${JSON.stringify(validateHeader.errors ?? [])}`)
+  if (!isValidHeader(header)) throw new Error(`components/invalid-header: ${JSON.stringify(matchesHeaderSchema.errors ?? [])}`)
   const saved = await updateUserComponentHeader(ctx, header, version as string)
   return { version: saved.version }
 }

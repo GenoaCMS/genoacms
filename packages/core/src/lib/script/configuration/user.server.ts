@@ -1,4 +1,6 @@
-import { requirePermission } from '#lib/script/authorization/enforce.js'
+import { hasPermission, requirePermission } from '#lib/script/authorization/enforce.js'
+import { isPermitted } from '#lib/script/authorization/gate.js'
+import { forgetAllSubjects, forgetSubject } from '#lib/script/authorization/grants.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordResultChange } from '#lib/script/activity/record.server.js'
 import type { Role } from '#lib/script/authorization/roles.js'
@@ -47,14 +49,27 @@ import {
  * **No barrier against that is attempted here, deliberately.** Refusing to grant what the actor does
  * not already hold would be a partial containment: it would still permit delegating existing
  * authority to a new account, and it would prevent an administrator from ever provisioning a
- * SuperAdmin — leaving the Tier-1 seed administrator as the only way to create one.
+ * role with full authority.
  *
- * The honest statement is therefore that `config:roles:manage` **is** SuperAdmin by another route,
+ * The honest statement is therefore that `config:roles:manage` **is** full authority by another route,
  * and it should be granted as sparingly as `components:code`. A guard that looked like
  * containment but was not would be worse than the documented truth.
  */
 
 const LOCKED: AdministrationResult<never> = { ok: false, reason: 'administration/locked-by-configuration' }
+
+const LISTING_PERMISSIONS = ['config:roles:manage', 'config:users:manage'] as const
+
+/** ENF-3: either permission lists; a principal holding neither is refused as lacking `config:roles:manage`. */
+function requireListingPermission (ctx: AuthContext): void {
+  if (!isPermitted(ctx, { anyOf: [...LISTING_PERMISSIONS] })) requirePermission(ctx, 'config:roles:manage')
+}
+
+/** RES-4, ZF10: this instance stops honoring the previous roles at once, not at the end of the window. */
+function forgetOnSuccess (result: AdministrationResult<void>, forget: () => void): AdministrationResult<void> {
+  if (result.ok) forget()
+  return result
+}
 
 /**
  * One entry as an administration screen needs to see it.
@@ -87,12 +102,15 @@ interface AdministrationView {
  * **Declared entries are included and marked uneditable**, rather than omitted. Omitting them would
  * show a fresh instance as having no roles while a Tier-1 declaration was governing it, and would
  * leave an administrator unable to see why a subject has authority.
+ *
+ * Roles are marked editable only for a principal who may manage them: one holding `config:users:manage`
+ * alone sees them read-only (ENF-3).
  */
 const listUserRolesAndAccounts = async (
   ctx: AuthContext
 ): Promise<AdministrationResult<AdministrationView>> => {
   // Reading the assignment reveals who holds what, which is administrative information in itself.
-  requirePermission(ctx, 'config:roles:manage')
+  requireListingPermission(ctx)
 
   const state = await loadAdministrationState()
   if (!state.ok) return state
@@ -100,13 +118,14 @@ const listUserRolesAndAccounts = async (
   // Nothing is editable on a locked instance, declared or not.
   const locked = isAdministrationLocked()
   const editable = !locked
+  const rolesEditable = editable && hasPermission(ctx, 'config:roles:manage')
 
   return {
     ok: true,
     value: {
       roles: [
         ...state.value.declared.roles.map(role => ({ role, editable: false })),
-        ...state.value.roles.map(role => ({ role, editable }))
+        ...state.value.roles.map(role => ({ role, editable: rolesEditable }))
       ],
       accounts: [
         ...state.value.declared.users.map(account => ({ account, editable: false })),
@@ -176,21 +195,21 @@ const createUserRole = async (ctx: AuthContext, role: Role): Promise<Administrat
   await recordResultChange(ctx, 'role.create', { role: role.name }, async () => {
     requirePermission(ctx, 'config:roles:manage')
     if (isAdministrationLocked()) return LOCKED
-    return await createRole(role)
+    return forgetOnSuccess(await createRole(role), forgetAllSubjects)
   })
 
 const updateUserRole = async (ctx: AuthContext, role: Role): Promise<AdministrationResult<void>> =>
   await recordResultChange(ctx, 'role.update', { role: role.name }, async () => {
     requirePermission(ctx, 'config:roles:manage')
     if (isAdministrationLocked()) return LOCKED
-    return await updateRole(role)
+    return forgetOnSuccess(await updateRole(role), forgetAllSubjects)
   })
 
 const deleteUserRole = async (ctx: AuthContext, name: string): Promise<AdministrationResult<void>> =>
   await recordResultChange(ctx, 'role.delete', { role: name }, async () => {
     requirePermission(ctx, 'config:roles:manage')
     if (isAdministrationLocked()) return LOCKED
-    return await deleteRole(name)
+    return forgetOnSuccess(await deleteRole(name), forgetAllSubjects)
   })
 
 /**
@@ -205,10 +224,11 @@ const upsertUserAccount = async (
   return await recordResultChange(ctx, () => existed ? 'account.update' : 'account.create', { account: record.subject }, async () => {
     requirePermission(ctx, 'config:users:manage')
     if (isAdministrationLocked()) return LOCKED
-    return await upsertAccount(record, (changes, wasStored) => {
+    const result = await upsertAccount(record, (changes, wasStored) => {
       existed = wasStored
       if (changes) requirePermission(ctx, 'config:roles:manage')
     })
+    return forgetOnSuccess(result, () => { forgetSubject(record.subject) })
   })
 }
 
@@ -228,7 +248,7 @@ const assignUserAccountRoles = async (
     requirePermission(ctx, 'config:users:manage')
     if (isAdministrationLocked()) return LOCKED
     requirePermission(ctx, 'config:roles:manage')
-    return await assignAccountRoles(subject, names)
+    return forgetOnSuccess(await assignAccountRoles(subject, names), () => { forgetSubject(subject) })
   })
 
 const removeUserAccount = async (
@@ -238,7 +258,7 @@ const removeUserAccount = async (
   await recordResultChange(ctx, 'account.delete', { account: subject }, async () => {
     requirePermission(ctx, 'config:users:manage')
     if (isAdministrationLocked()) return LOCKED
-    return await removeAccount(subject)
+    return forgetOnSuccess(await removeAccount(subject), () => { forgetSubject(subject) })
   })
 
 export {

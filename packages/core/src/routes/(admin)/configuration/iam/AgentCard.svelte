@@ -7,6 +7,7 @@
     label: string
     roles: string[]
     declared: boolean
+    editable: boolean
   }
 
   interface Props {
@@ -39,7 +40,7 @@
     {/if}
   </div>
 
-  {#if !agent.declared && actions}
+  {#if agent.editable && actions}
     <div class="mt-4 pt-3 border-t border-surface-200-800 flex justify-between items-center">
       {@render actions(agent)}
     </div>

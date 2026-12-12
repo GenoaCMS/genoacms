@@ -9,7 +9,10 @@ vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
   return { host: withDeclarations(host) }
 })
-vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/storage/providers.server.js', async () => {
+  const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+  return { ...memoryProviders, getObject: async (reference: Parameters<typeof memoryProviders.getObject>[0]) => await memoryProviders.getObject(reference) }
+})
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
@@ -31,6 +34,20 @@ beforeEach(() => {
 })
 
 describe('the agents manifest', () => {
+  it('MAN-2: readStoredAgentsForAdministration returns empty only on ObjectNotFoundError and propagates outages', async () => {
+    const { readStoredAgentsForAdministration } = await importModule('#lib/script/agents/manifest.server.js')
+    const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+
+    expect(await readStoredAgentsForAdministration()).toEqual({ agents: [] })
+
+    const outage = vi.spyOn(memoryProviders, 'getObject').mockRejectedValue(new Error('network unreachable'))
+    try {
+      await expect(readStoredAgentsForAdministration()).rejects.toThrow('network unreachable')
+    } finally {
+      outage.mockRestore()
+    }
+  })
+
   it('AGT-2: the agents manifest round-trips, signed, and a tampered one is not trusted', async () => {
     captureConsole()
     const { createAgent } = await administration()

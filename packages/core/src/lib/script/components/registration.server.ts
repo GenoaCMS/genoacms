@@ -1,4 +1,5 @@
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { requirePermission } from '#lib/script/authorization/enforce.js'
 import type { ComponentHeaderCreation, ComponentHeaderReference } from './componentHeader/component/types'
 import { getComponentHeader } from './componentHeader/io.server'
 import { deleteUserComponentHeader, registerUserComponentHeader } from './componentHeader/user.server'
@@ -64,6 +65,7 @@ const deleteUserComponentByReference = async (
   ctx: AuthContext,
   reference: ComponentHeaderReference
 ): Promise<void> => {
+  requirePermission(ctx, 'components:register') // CMP-11
   const header = await getComponentHeader(reference)
   if (header?.type === 'dynamic') {
     // Deleting needs the component's name as well as its uid, and the header is where it lives.

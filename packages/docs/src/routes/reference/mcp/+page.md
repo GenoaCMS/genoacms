@@ -33,7 +33,7 @@ attributes' order. Each item is:
 | Field | |
 | :--- | :--- |
 | `uid` | *optional*. Keeps the attribute, and its values on pages; omit it for a new attribute. A `uid` the component does not have, or one given twice, fails with `components/unknown-attribute:` |
-| `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `richText`, `link`, `storageResource`, `components` |
+| `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `link`, `storageResource`, `components` |
 | `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; the attribute is named after its `title` |
 
 `get_component` returns the attributes in this same shape, so a read can be edited and saved back.

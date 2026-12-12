@@ -31,6 +31,13 @@ const stored = {
   declared: { roles: [declaredRole], users: [declaredAccount] }
 }
 
+const forgotten: string[] = []
+
+vi.mock('#lib/script/authorization/grants.server.js', () => ({
+  forgetAllSubjects: () => { forgotten.push('all') },
+  forgetSubject: (subject: string) => { forgotten.push(subject) }
+}))
+
 vi.mock('#lib/script/authorization/declared.server.js', () => ({
   isAdministrationLocked: () => locked.value
 }))
@@ -86,6 +93,7 @@ const account = { subject: 's-1', email: 's-1@example.com', roles: [] }
 
 beforeEach(() => {
   calls.length = 0
+  forgotten.length = 0
   locked.value = false
 })
 
@@ -112,12 +120,27 @@ describe('administering roles', () => {
     await configuration.deleteUserRole(roleAdmin(), 'Editor')
     expect(calls).toEqual(['createRole:Editor', 'updateRole:Editor', 'deleteRole:Editor'])
   })
+
+  it('ZF10, RES-4: every successful role change drops every cached resolution', async () => {
+    await configuration.createUserRole(roleAdmin(), role)
+    await configuration.updateUserRole(roleAdmin(), role)
+    await configuration.deleteUserRole(roleAdmin(), 'Editor')
+    expect(forgotten).toEqual(['all', 'all', 'all'])
+  })
 })
 
 describe('reading the assignment', () => {
-  it('needs config:roles:manage, because who holds what is administrative information', async () => {
+  it('needs config:roles:manage or config:users:manage, because who holds what is administrative information', async () => {
     await expectDenied(() => configuration.listUserRolesAndAccounts(nobody()))
-    await expectDenied(() => configuration.listUserRolesAndAccounts(accountAdmin()))
+    await expectDenied(() => configuration.listUserRolesAndAccounts(contextWith(['config:keys:manage'])))
+  })
+
+  it('ENF-3: an account manager sees accounts, with the roles read-only', async () => {
+    const result = await configuration.listUserRolesAndAccounts(accountAdmin())
+    if (!result.ok) throw new Error('unreachable')
+
+    expect(result.value.accounts.find(e => e.account.subject === 'stored-1')?.editable).toBe(true)
+    expect(result.value.roles.every(entry => !entry.editable)).toBe(true)
   })
 
   it('is allowed to a role administrator', async () => {
@@ -207,6 +230,13 @@ describe('administering accounts', () => {
     await configuration.upsertUserAccount(accountAdmin(), account)
     await configuration.removeUserAccount(accountAdmin(), 's-1')
     expect(calls).toEqual(['upsert:s-1', 'remove:s-1'])
+  })
+
+  it('ZF10, RES-4: every successful account change drops that principal\'s cached resolution', async () => {
+    await configuration.upsertUserAccount(accountAdmin(), account)
+    await configuration.assignUserAccountRoles(bothAdmin(), 's-1', ['Editor'])
+    await configuration.removeUserAccount(accountAdmin(), 's-1')
+    expect(forgotten).toEqual(['s-1', 's-1', 's-1'])
   })
 })
 

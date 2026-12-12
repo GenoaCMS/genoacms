@@ -197,7 +197,7 @@ const updateRole = async (role: Role): Promise<AdministrationResult<void>> =>
   await applyToRoles(state => replaceRole(state.roles, role, declaredRoleNames(state.declared), [...state.users, ...state.agents]))
 
 const deleteRole = async (name: string): Promise<AdministrationResult<void>> =>
-  await applyToRoles(state => removeRole(state.roles, state.users, name, declaredRoleNames(state.declared)))
+  await applyToRoles(state => removeRole(state.roles, [...state.users, ...state.agents], name, declaredRoleNames(state.declared)))
 
 // ENF-3
 const upsertAccount = async (

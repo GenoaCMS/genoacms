@@ -1,10 +1,12 @@
 <script lang="ts">
-  import SelectActionRune from '#lib/script/database/SelectActionRune.svelte.js'
-  import { setContext, untrack } from 'svelte'
+  import { page } from '$app/state'
+  import CollectionScope from './CollectionScope.svelte'
 
   const { data, children } = $props()
-  const selection = new SelectActionRune(untrack(() => data.selectionId))
-  setContext('select', selection)
 </script>
 
-{@render children?.()}
+{#key page.params.collectionName}
+  <CollectionScope selectionId={data.selectionId}>
+    {@render children?.()}
+  </CollectionScope>
+{/key}

@@ -2,7 +2,7 @@
 type: architecture
 title: Authentication contract
 codes: [AUTHN]
-verified: 7f69446f
+verified: c2f814b3
 ---
 
 # Authentication contract
@@ -359,7 +359,8 @@ order. An answer that is neither an `Identity`, an object with a non-empty strin
 string `email`, nor a `Rejection`, an object whose `rejected` is one of the three reasons, counts
 as a thrown failure. It stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`;
 a `credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
-only if the authorization data knows its subject. An `Identity` whose subject starts with `agent:` is never admitted
+only if the authorization data knows its provider-scoped principal key `<provider>:<subject>`
+(`authorization.md` RES-1). An `Identity` whose subject starts with `agent:` is never admitted
 (`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of three
 messages, the only ones the user sees:
 
@@ -375,8 +376,9 @@ provider's key and its message; a provider that cannot be constructed is a failu
 configured, it logs an error saying so. No line core writes during a sign-in, to the console or to
 the process's standard output or error, contains the email or the password.
 
-Core passes the admitted `Identity` on as the provider returned it: the session family and the access
-token carry its subject and its email unchanged.
+Core passes the admitted `Identity` on as the provider returned it: the session family carries its
+raw `subject`, its `email`, and `provider`, and the access token carries `sub` (raw subject),
+`email`, and `provider`.
 
 - Test: `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
@@ -390,22 +392,23 @@ The session family created at sign-in records the key of the provider whose `Ide
 
 #### AUTHN-7 · A refresh revalidates the session
 
-Before it rotates a refresh token, core calls `getIdentity` with the family's subject on the provider
-the family records, and on no other: its `null` is the result. A family whose provider the config no
-longer holds revalidates as `null`. For a family that records none, core calls `getIdentity` on the
-providers one at a time, in key order, and stops at the first that returns an `Identity`; a provider
-that throws moves on to the next. An answer that is neither an `Identity` nor `null` counts as a
-thrown failure. Every rotation is revalidated, however many came before. The result is that `Identity`; when there is none, it is a failure
-if a provider threw, and `null` otherwise.
+Before it rotates a refresh token, core checks that the session family records a `provider`; a
+family recording none is revoked (`provider-unknown`) because a provider-scoped access token cannot
+be minted without one (`authorization.md` RES-3). Otherwise core calls `getIdentity` with the
+family's subject on the provider the family records, and on no other: its `null` is the result. A
+family whose provider the config no longer holds revalidates as `null`. An answer that is neither an
+`Identity` nor `null` counts as a thrown failure. Every rotation is revalidated, however many came
+before. The result is that `Identity`; when there is none, it is a failure if the provider threw,
+and `null` otherwise.
 
 When the result is `null`, core revokes the family and clears the cookie, and the user signs in
 again. When the result is a failure, or the family cannot be removed, the request fails and the family
-and the cookie are left unchanged. Otherwise the renewed access token carries the email `getIdentity`
-returned, as returned, also when another request rotated the family first and the rotation is not
-written.
+and the cookie are left unchanged. Otherwise the renewed access token carries the session family's
+`provider` and the email `getIdentity` returned, as returned, also when another request rotated the
+family first and the rotation is not written.
 
 A request presenting the token that was just superseded, within the grace window, rotates nothing:
-it is not revalidated, and its access token carries the email the family holds.
+it is not revalidated, and its access token carries the provider and email the family holds.
 
 - Test: `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e

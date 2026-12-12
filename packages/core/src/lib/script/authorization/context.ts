@@ -3,12 +3,13 @@ import type { Grant } from './grants'
 /**
  * The authorization context of a single principal.
  *
- * Grants are resolved once — at login or token refresh — and carried here, so an ordinary
+ * Grants are resolved per request, from a per-principal cache, and carried here, so an ordinary
  * permission check performs no I/O. The context is threaded explicitly through service functions
  * rather than read from ambient state, which is what makes omitting it a type error instead of an
  * unauthenticated call that happens to succeed.
  */
 interface AuthContext {
+  /** The principal key: `<provider>:<subject>` for a person, `agent:<name>` for an agent (RES-1). */
   subject: string
   grants: Grant[]
   /**

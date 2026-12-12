@@ -11,8 +11,9 @@ const SITE_MEDIA_PERMISSIONS: Permission[] = ['storage:bucket:read', 'storage:bu
 const SITE_MEDIA_BUCKET = 'genoacms-public'
 
 // Authority: immutable at runtime, merged when authorization is read rather than written into
-// the manifests, and deleting one revokes what it granted.
-export const authorization: AuthorizationConfig = {
+// the manifests, and deleting one revokes what it granted. Each person is keyed
+// <provider>:<subject>, the provider being a key of the config's authentication.providers.
+export const authorizationFor = (adminProvider: string): AuthorizationConfig => ({
   roles: {
     Administrator: [{ permission: '*', resource: '*' }],
     'Site builder': [
@@ -21,7 +22,7 @@ export const authorization: AuthorizationConfig = {
     ]
   },
   assignments: {
-    cc0Xb1senAPCfF7oKfErZjXSeT03: ['Administrator'],
+    [`${adminProvider}:cc0Xb1senAPCfF7oKfErZjXSeT03`]: ['Administrator'],
     'agent:claude': ['Site builder']
   }
-}
+})

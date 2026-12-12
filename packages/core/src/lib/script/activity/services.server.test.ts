@@ -181,11 +181,11 @@ describe('changes', () => {
     const role = { name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] }
     await expectSucceeded(async () => await configuration.createUserRole(person, role), 'role.create', { role: 'Editor' })
     await expectSucceeded(async () => await configuration.updateUserRole(person, { ...role, grants: [] }), 'role.update', { role: 'Editor' })
-    const account = { subject: 's-1', email: 's-1@example.com', roles: [] }
-    await expectSucceeded(async () => await configuration.upsertUserAccount(person, account), 'account.create', { account: 's-1' })
-    await expectSucceeded(async () => await configuration.upsertUserAccount(person, { ...account, email: 's-2@example.com' }), 'account.update', { account: 's-1' })
-    await expectSucceeded(async () => await configuration.assignUserAccountRoles(person, 's-1', ['Editor']), 'account.update', { account: 's-1' })
-    await expectSucceeded(async () => await configuration.removeUserAccount(person, 's-1'), 'account.delete', { account: 's-1' })
+    const account = { subject: 'array:s-1', email: 's-1@example.com', roles: [] }
+    await expectSucceeded(async () => await configuration.upsertUserAccount(person, account), 'account.create', { account: 'array:s-1' })
+    await expectSucceeded(async () => await configuration.upsertUserAccount(person, { ...account, email: 's-2@example.com' }), 'account.update', { account: 'array:s-1' })
+    await expectSucceeded(async () => await configuration.assignUserAccountRoles(person, 'array:s-1', ['Editor']), 'account.update', { account: 'array:s-1' })
+    await expectSucceeded(async () => await configuration.removeUserAccount(person, 'array:s-1'), 'account.delete', { account: 'array:s-1' })
     await expectSucceeded(async () => await configuration.deleteUserRole(person, 'Editor'), 'role.delete', { role: 'Editor' })
 
     await expectSucceeded(async () => await agents.createAgent(person, { name: 'bot', label: 'Bot', roles: [] }), 'agent.create', { agent: 'agent:bot' })

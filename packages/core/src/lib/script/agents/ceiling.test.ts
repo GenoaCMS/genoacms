@@ -6,7 +6,7 @@ import { importModule } from '#lib/script/testing/requests.js'
 
 const ceiling = async () => await importModule('#lib/script/agents/ceiling.js')
 
-const CONFIGURATION_PERMISSIONS = ['config:users:manage', 'config:roles:manage', 'config:keys:manage', 'config:security:manage', 'config:adapters:manage']
+const CONFIGURATION_PERMISSIONS = ['config:users:manage', 'config:roles:manage', 'config:keys:manage', 'config:security:manage']
 
 const grantsOf = (...permissions: string[]): Grant[] => permissions.map(permission => ({ permission, resource: '*' }) as Grant)
 

@@ -13,8 +13,11 @@ Every authorization decision is made against a **subject** — the stable identi
 authentication provider issues. Email addresses are display metadata: they change hands, they get
 reassigned, and a permission that rested on one would move with it.
 
-So the key in `authorization.assignments` is a subject, the key in `users.json` is a subject, and the
-email beside it is there to render a name on screen.
+A subject is only unique within the provider that issued it, so a person is keyed
+`<provider>:<subject>`: the key in `authorization.assignments` and the key in `users.json` (a
+`genoacms.users.v1` document) are both that principal key, and the email beside it is there to render a
+name on screen. The access token carries `sub` and `provider`; a token issued before upgrading carries
+no `provider`, so it is renewed from the session on the next request.
 
 ## Signing in across providers
 
@@ -26,7 +29,7 @@ sign-in GenoaCMS tries them **one at a time, in the order of their keys**:
 - a provider that knows the user and refuses them — a disabled account, a second factor GenoaCMS cannot ask for — stops the trial;
 - a provider that fails — unreachable, throttled, misconfigured — is logged, and passes to the next.
 
-An identity is admitted only if the authorization data knows its subject. A user sees one of three
+An identity is admitted only if the authorization data knows its `<provider>:<subject>` principal key. A user sees one of three
 messages, and never which provider answered or why:
 
 | Message | When |

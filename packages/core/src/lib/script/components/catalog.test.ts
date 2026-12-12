@@ -26,6 +26,7 @@ const { createComponent: createComponentCommand } = await import('../../../route
 const { saveComponentRemote: saveComponentForm } = await import('../../../routes/(admin)/components/editor/[componentId]/save.remote')
 const { deleteComponentRemote: deleteComponentForm } = await import('../../../routes/(admin)/components/editor/[componentId]/delete.remote')
 const { pagesPinningComponent: pagesPinningQuery } = await import('./dependents.remote')
+const { updateComponent: updateComponentCommand } = await import('../../../routes/(admin)/components/registrar/[componentId]/update.remote')
 const registrarList = await import('../../../routes/(admin)/components/registrar/+page.server')
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const editorList = await import('../../../routes/(admin)/components/editor/+page.server')
@@ -108,6 +109,34 @@ describe('a valid header', () => {
       const outcome = await outcomeOf(async () => await registrarOne.load({ params: { componentId: uid }, locals: request.locals } as never))
       expect(outcome.thrown, uid).toMatchObject({ status: 404 })
     }
+  })
+})
+
+describe('a consistent header', () => {
+  const inconsistent: Array<[string, Parsed]> = [
+    ['an attribute whose uid is not its key', { ...card, attributes: { a: { ...attribute.string('b', 'b') } }, attributeOrder: ['a'] }],
+    ['an attributeOrder that omits a key', { ...card, attributes: { a: attribute.string('a', 'a'), b: attribute.string('b', 'b') }, attributeOrder: ['a'] }],
+    ['an attributeOrder that repeats a key', { ...card, attributes: { a: attribute.string('a', 'a') }, attributeOrder: ['a', 'a'] }],
+    ['an attributeOrder with a same-length duplicate', { ...card, attributes: { a: attribute.string('a', 'a'), b: attribute.string('b', 'b') }, attributeOrder: ['a', 'a'] }],
+    ['an attributeOrder that names an unknown key', { ...card, attributes: { a: attribute.string('a', 'a') }, attributeOrder: ['z'] }]
+  ]
+
+  it.each(inconsistent)('CMP-4: header validation rejects %s on reading', async (_what, stored) => {
+    memory.set(headerPath(stored.uid), JSON.stringify(stored))
+
+    const outcome = await outcomeOf(async () => await registrarOne.load({ params: { componentId: stored.uid }, locals: request.locals } as never))
+
+    expect(outcome.thrown).toMatchObject({ status: 404 })
+  })
+
+  it.each(inconsistent)('CMP-4: header validation rejects %s on saving through the registrar', async (_what, stored) => {
+    storeComponent(card)
+    const before = memory.snapshot()
+
+    const outcome = await call(updateComponentCommand, { header: stored, version: 'v1' })
+
+    expect(outcome).toEqual({ status: 'fail', text: 'Invalid data' })
+    expect(memory.snapshot()).toEqual(before)
   })
 })
 
@@ -240,6 +269,19 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
+  it('CMP-9: a current draft page referencing the component refuses the deletion with components/in-use, and nothing is removed', async () => {
+    storeEverythingOf(card)
+    storePage(pageEntry('sketch', 'n1', [node('n1', card)]))
+    const before = memory.snapshot()
+
+    const outcome = await runAction(registrarOne.actions, 'delete', {}, { auth: everything, params: { componentId: card.uid } })
+
+    expect(outcome.status).toBe(409)
+    expect(outcome.data.reason.startsWith('components/in-use:')).toBe(true)
+    expect(outcome.data.reason).toContain('sketch')
+    expect(memory.snapshot()).toEqual(before)
+  })
+
   it('CMP-9: deleteSelected answers 400 for a malformed, empty, mismatched or unconfirmed selection', async () => {
     storeComponent(card)
     const fields = { ids: JSON.stringify([card.uid]), names: JSON.stringify(['Card']), confirmation: 'Card' }
@@ -321,12 +363,13 @@ describe('deleting a component', () => {
 })
 
 describe('the pages that pin a component', () => {
-  it('CMP-10: every published page with a node of the component at any depth is reported with its node count', async () => {
+  it('CMP-10: every published page and current draft entry with a node of the component at any depth is reported with its node count', async () => {
     storeComponent(card)
     storeTree('shallow', pinning(card.uid))
     storeTree('deep', other([other([pinning(card.uid), pinning(card.uid)]), pinning(card.uid)]))
     storeTree('elsewhere', other([pinning('another-component')]))
     storePage(pageEntry('draft-only', 'n1', [node('n1', card)]))
+    storePage(pageEntry('draft-elsewhere', 'n1', [node('n1', hero)]))
 
     const answer = await pagesPinningComponent(card.uid)
 
@@ -334,6 +377,7 @@ describe('the pages that pin a component', () => {
     expect(answer.unreadable).toEqual([])
     expect([...answer.pages].sort((a: Parsed, b: Parsed) => a.name.localeCompare(b.name))).toEqual([
       { name: 'deep', nodes: 3 },
+      { name: 'draft-only', nodes: 1 },
       { name: 'shallow', nodes: 1 }
     ])
   })

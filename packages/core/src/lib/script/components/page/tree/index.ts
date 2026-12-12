@@ -12,7 +12,7 @@ import type {
   LinksAttributeValue,
   StorageResourcesAttributeValue
 } from '#lib/script/components/componentHeader/attribute/types.js'
-import type { ComponentType } from '#lib/script/components/componentHeader/component/types.js'
+import type { ComponentHeader, ComponentType } from '#lib/script/components/componentHeader/component/types.js'
 import { JSDOM } from 'jsdom'
 import dompurify from 'dompurify'
 import { parse } from 'marked'
@@ -21,6 +21,7 @@ import { getPageEntry } from '#lib/script/components/page/page.server.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import type { ComponentHeaderReader } from '#lib/script/components/page/entry/index.js'
+import { PageEditError } from '#lib/script/components/page/edits.js'
 import { readingOnceEach, settle, settledValue } from '#lib/script/utils.js'
 
 /** The reads one build makes, each made at most once per key. */
@@ -99,8 +100,6 @@ const attributeDataToNodeValue = async (
       return data.value as string
     case 'markdown':
       return await parseMarkdown(data.value as string)
-    case 'richText':
-      return ''
     case 'link':
       return await linksToURLs(data.value as LinksAttributeValue, reads)
     case 'storageResource':
@@ -168,6 +167,25 @@ const componentNodeToReadablePageNode = async (node: ComponentNode,
   return readableNode
 }
 
+const requireSlotsAtMinimum = (node: ComponentNode, header: ComponentHeader): void => {
+  for (const data of Object.values(node.data)) {
+    if (data.type !== 'components') continue
+    const minItems = (header.attributes[data.uid]?.schema as { minItems?: number } | undefined)?.minItems
+    const children = data.value as Array<ComponentNodeReference>
+    if (minItems !== undefined && children.length < minItems) {
+      throw new PageEditError('pages/slot-under-minimum', `pages/slot-under-minimum: ${node.uid}: ${data.uid} needs at least ${minItems} items`)
+    }
+  }
+}
+
+// TRE-1
+const requireEverySlotAtMinimum = async (componentNodes: ComponentNodes, reads: BuildReads): Promise<void> => {
+  for (const node of Object.values(componentNodes)) {
+    const header = await reads.header(node.entryReference)
+    if (header !== null) requireSlotsAtMinimum(node, header)
+  }
+}
+
 const pageEntryToReadableTree = async (
   page: PageEntry,
   readHeader?: ComponentHeaderReader
@@ -175,7 +193,9 @@ const pageEntryToReadableTree = async (
   const componentNodes = page.contents.nodes
   const rootNode = componentNodes[page.contents.rootNodeUid]
 
-  return await componentNodeToReadablePageNode(rootNode, componentNodes, readsOfOneBuild(readHeader))
+  const reads = readsOfOneBuild(readHeader)
+  await requireEverySlotAtMinimum(componentNodes, reads)
+  return await componentNodeToReadablePageNode(rootNode, componentNodes, reads)
 }
 
 export {

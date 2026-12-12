@@ -8,7 +8,7 @@ import type {} from '@genoacms/adapter-aws/database'
 import type {} from '@genoacms/adapter-aws/secrets'
 import type {} from '@genoacms/adapter-aws/deployment'
 import { collections } from './collections.js'
-import { authorization } from './authorization.js'
+import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
@@ -52,6 +52,6 @@ export default defineConfig({
       })
     }
   },
-  authorization,
+  authorization: authorizationFor('admins'),
   security
 })

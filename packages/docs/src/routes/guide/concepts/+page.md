@@ -63,7 +63,8 @@ nothing. Collections live in `genoa.config/collections.ts`. See [services](/guid
 ### Subject
 
 The stable identifier your authentication provider issues for a user. Every permission is granted to
-a subject, never to an email address, because addresses change hands. See
+a principal, `<provider>:<subject>`, never to an email address, because addresses change hands; the
+provider prefix keeps two providers' identical subjects apart. See
 [identity and sessions](/guide/sessions/).
 
 ### Permission, grant and role

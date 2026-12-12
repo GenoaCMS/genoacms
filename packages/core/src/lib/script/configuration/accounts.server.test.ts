@@ -9,6 +9,7 @@ import { importModule, principal, type Parsed } from '#lib/script/testing/reques
 
 const hooks = vi.hoisted(() => ({
   locked: false,
+  grantCacheSeconds: 0,
   afterRead: undefined as ((reference: ObjectReference) => Promise<void>) | undefined
 }))
 
@@ -32,7 +33,8 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders,
+  cachedAccessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: hooks.grantCacheSeconds })
 }))
 vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/authorization/declared.server.js')>(),
@@ -49,6 +51,7 @@ const configuration = async () => await importModule('#lib/script/configuration/
 const manifests = async () => await importModule('#lib/script/authorization/manifests.server.js')
 const agents = async () => await importModule('#lib/script/agents/administration.server.js')
 const resolution = async () => await importModule('#lib/script/authorization/resolution.server.js')
+const grantsServer = async () => await importModule('#lib/script/authorization/grants.server.js')
 
 const accountAdmin = principal(['config:users:manage'], 'admin-1')
 const bothAdmin = principal(['config:users:manage', 'config:roles:manage'], 'admin-2')
@@ -81,13 +84,14 @@ beforeEach(async () => {
   memory.clear()
   clearDeclarations()
   hooks.locked = false
+  hooks.grantCacheSeconds = 0
   hooks.afterRead = undefined
   const { writeRolesManifest, writeUsersManifest } = await manifests()
   await writeRolesManifest([
     { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] },
     { name: 'Publisher', grants: [{ permission: 'pages:publish', resource: '*' }] }
   ])
-  await writeUsersManifest([{ subject: 's-1', email: 's-1@example.com', roles: ['Editor'] }])
+  await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: ['Editor'] }])
 })
 
 describe('creating and replacing accounts', () => {
@@ -95,7 +99,7 @@ describe('creating and replacing accounts', () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
-    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 's-2', email: 's-2@example.com', roles: ['Editor'] }))
+    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['Editor'] }))
 
     expect(memory.snapshot()).toEqual(before)
   })
@@ -104,7 +108,7 @@ describe('creating and replacing accounts', () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
-    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 's-1', email: 's-1@example.com', roles: ['Editor', 'Publisher'] }))
+    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 'array:s-1', email: 's-1@example.com', roles: ['Editor', 'Publisher'] }))
 
     expect(memory.snapshot()).toEqual(before)
   })
@@ -113,7 +117,7 @@ describe('creating and replacing accounts', () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
-    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 's-1', email: 's-1@example.com', roles: [] }))
+    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 'array:s-1', email: 's-1@example.com', roles: [] }))
 
     expect(memory.snapshot()).toEqual(before)
   })
@@ -121,25 +125,25 @@ describe('creating and replacing accounts', () => {
   it('ENF-3: an account manager creates an account with no roles', async () => {
     const { upsertUserAccount } = await configuration()
 
-    expect(await upsertUserAccount(accountAdmin, { subject: 's-2', email: 's-2@example.com', roles: [] })).toEqual({ ok: true, value: undefined })
+    expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: [] })).toEqual({ ok: true, value: undefined })
 
-    expect((await storedUsers())['s-2']).toEqual({ email: 's-2@example.com', roles: [] })
+    expect((await storedUsers())['array:s-2']).toEqual({ email: 's-2@example.com', roles: [] })
   })
 
   it('ENF-3: an account manager replaces an email when the roles stay', async () => {
     const { upsertUserAccount } = await configuration()
 
-    expect(await upsertUserAccount(accountAdmin, { subject: 's-1', email: 'new@example.com', roles: ['Editor'] })).toEqual({ ok: true, value: undefined })
+    expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-1', email: 'new@example.com', roles: ['Editor'] })).toEqual({ ok: true, value: undefined })
 
-    expect((await storedUsers())['s-1']).toEqual({ email: 'new@example.com', roles: ['Editor'] })
+    expect((await storedUsers())['array:s-1']).toEqual({ email: 'new@example.com', roles: ['Editor'] })
   })
 
   it('ENF-3: a holder of both creates an account with roles', async () => {
     const { upsertUserAccount } = await configuration()
 
-    expect(await upsertUserAccount(bothAdmin, { subject: 's-2', email: 's-2@example.com', roles: ['Publisher'] })).toEqual({ ok: true, value: undefined })
+    expect(await upsertUserAccount(bothAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['Publisher'] })).toEqual({ ok: true, value: undefined })
 
-    expect((await storedUsers())['s-2']).toEqual({ email: 's-2@example.com', roles: ['Publisher'] })
+    expect((await storedUsers())['array:s-2']).toEqual({ email: 's-2@example.com', roles: ['Publisher'] })
   })
 
   it('ENF-3: the role change is decided against the accounts the write replaces', async () => {
@@ -148,20 +152,20 @@ describe('creating and replacing accounts', () => {
     hooks.afterRead = async (reference) => {
       if (reference.name !== USERS_PATH) return
       hooks.afterRead = undefined
-      await writeUsersManifest([{ subject: 's-1', email: 's-1@example.com', roles: [] }], memory.versionOf(USERS_PATH))
+      await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: [] }], memory.versionOf(USERS_PATH))
     }
 
-    expect(await upsertUserAccount(accountAdmin, { subject: 's-1', email: 's-1@example.com', roles: ['Editor'] }))
+    expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-1', email: 's-1@example.com', roles: ['Editor'] }))
       .toEqual({ ok: false, reason: 'manifest/conflict' })
 
-    expect((await storedUsers())['s-1'].roles).toEqual([])
+    expect((await storedUsers())['array:s-1'].roles).toEqual([])
   })
 
   it('ENF-3, TIR-4: the lock is reported before the role check', async () => {
     const { upsertUserAccount } = await configuration()
     hooks.locked = true
 
-    expect(await upsertUserAccount(accountAdmin, { subject: 's-2', email: 's-2@example.com', roles: ['Editor'] }))
+    expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['Editor'] }))
       .toEqual({ ok: false, reason: 'administration/locked-by-configuration' })
   })
 })
@@ -189,20 +193,22 @@ describe('accounts and agents', () => {
     expect(Object.keys(await storedUsers()).filter(subject => subject.startsWith('agent:'))).toEqual([])
   })
 
-  it('RES-1, RES-2, ZF15: a stored account with an agent subject is ignored and reported', async () => {
+  it('RES-1, RES-2, MAN-1, ZF15: a stored account with an agent subject is no <provider>:<subject>, so the manifest is rejected and nothing from it is honored', async () => {
     const { createAgent } = await agents()
     const { writeUsersManifest } = await manifests()
     const { resolvePrincipal } = await resolution()
     await createAgent(bothAdmin, { name: 'writer', label: 'W', roles: [] })
     await writeUsersManifest([
-      { subject: 's-1', email: 's-1@example.com', roles: ['Editor'] },
+      { subject: 'array:s-1', email: 's-1@example.com', roles: ['Editor'] },
       { subject: 'agent:writer', email: '', roles: ['Editor'] }
     ], memory.versionOf(USERS_PATH))
 
     const resolved = await resolvePrincipal('agent:writer')
+    const person = await resolvePrincipal('array:s-1')
 
     expect(resolved.context.grants).toEqual([])
-    expect(resolved.warnings).toContain("account-agent-subject: 'agent:writer' in users.json is ignored; agents are stored in agents.json.")
+    expect(person.known).toBe(false)
+    expect(resolved.warnings.join('\n')).toContain('users-manifest-invalid-principal-key: agent:writer')
   })
 })
 
@@ -211,7 +217,7 @@ describe('the order of the checks', () => {
     const { assignUserAccountRoles } = await configuration()
     hooks.locked = true
 
-    expect(await assignUserAccountRoles(accountAdmin, 's-1', ['Editor']))
+    expect(await assignUserAccountRoles(accountAdmin, 'array:s-1', ['Editor']))
       .toEqual({ ok: false, reason: 'administration/locked-by-configuration' })
   })
 
@@ -219,13 +225,55 @@ describe('the order of the checks', () => {
     const { upsertUserAccount, assignUserAccountRoles } = await configuration()
     hooks.locked = true
 
-    await expectDeniedFor('config:users:manage', upsertUserAccount(nobody, { subject: 's-2', email: 's-2@example.com', roles: [] }))
-    await expectDeniedFor('config:users:manage', assignUserAccountRoles(nobody, 's-1', []))
+    await expectDeniedFor('config:users:manage', upsertUserAccount(nobody, { subject: 'array:s-2', email: 's-2@example.com', roles: [] }))
+    await expectDeniedFor('config:users:manage', assignUserAccountRoles(nobody, 'array:s-1', []))
   })
 
   it('ENF-3, ZF17: the role check comes before the refusals of ADM-3', async () => {
     const { upsertUserAccount } = await configuration()
 
-    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 's-2', email: 's-2@example.com', roles: ['NoSuchRole'] }))
+    await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['NoSuchRole'] }))
+  })
+})
+
+describe('this instance honors a change at once', () => {
+  const grants = async (subject: string) => (await (await grantsServer()).getAuthContext(subject))?.grants.map((grant: Parsed) => grant.permission)
+
+  it('RES-4: role and account mutations invalidate the local grant cache immediately', async () => {
+    const { updateUserRole, assignUserAccountRoles } = await configuration()
+    hooks.grantCacheSeconds = 300
+    ;(await grantsServer()).forgetAllSubjects()
+    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+
+    await updateUserRole(bothAdmin, { name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] })
+    expect(await grants('array:s-1')).toEqual(['pages:read'])
+
+    await assignUserAccountRoles(bothAdmin, 'array:s-1', ['Publisher'])
+    expect(await grants('array:s-1')).toEqual(['pages:publish'])
+  })
+
+  it('RES-4: getAuthContext honors cachedAccessPolicy().grantCacheSeconds (caches when positive, re-resolves when 0)', async () => {
+    const { writeUsersManifest } = await manifests()
+    hooks.grantCacheSeconds = 300
+    ;(await grantsServer()).forgetAllSubjects()
+    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+
+    // Mutate storage directly (simulating another instance) — cached value is returned while window > 0.
+    await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: ['Publisher'] }], memory.versionOf(USERS_PATH))
+    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+
+    // Dropping the policy window to 0 re-resolves immediately on the next read.
+    hooks.grantCacheSeconds = 0
+    expect(await grants('array:s-1')).toEqual(['pages:publish'])
+  })
+
+  it('ADM-2: deleting a role held only by a stored agent is refused with role/in-use', async () => {
+    const { deleteUserRole } = await configuration()
+    const { createAgent } = await agents()
+    await createAgent(bothAdmin, { name: 'publisher-bot', label: 'Bot', roles: ['Publisher'] })
+
+    const outcome = await deleteUserRole(bothAdmin, 'Publisher')
+
+    expect(outcome).toEqual({ ok: false, reason: 'role/in-use: held by agent:publisher-bot' })
   })
 })

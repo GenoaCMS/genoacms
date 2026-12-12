@@ -2,23 +2,16 @@ import { SUPER_ADMIN_GRANT, type Grant } from './grants'
 
 /**
  * Roles are freely composable: a role is a name and a set of grants, with no fixed hierarchy and
- * no built-in role beyond `SuperAdmin`. A principal holds several roles and the union of their
- * grants.
+ * no built-in role. A principal holds several roles and the union of their grants.
  */
 interface Role {
   name: string
   grants: Grant[]
 }
 
-const SUPER_ADMIN_ROLE_NAME = 'SuperAdmin'
-
-/**
- * The role provisioned on first run. It is an ordinary role holding the wildcard grant, not a
- * special case in the matcher — so the permissions of an administrator are inspectable in the
- * same terms as everyone else's.
- */
+/** An ordinary role holding the wildcard grant, as a declared administrator role is. */
 const superAdminRole: Role = {
-  name: SUPER_ADMIN_ROLE_NAME,
+  name: 'SuperAdmin',
   grants: [SUPER_ADMIN_GRANT]
 }
 
@@ -46,7 +39,6 @@ function composeGrants (roles: Role[]): Grant[] {
 }
 
 export {
-  SUPER_ADMIN_ROLE_NAME,
   superAdminRole,
   composeGrants
 }

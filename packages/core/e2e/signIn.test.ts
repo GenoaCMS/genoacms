@@ -66,7 +66,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
 
       expect(answer.outcome).toBe('signed-in')
       if (answer.outcome === 'signed-in') viaPrimary = answer.cookie
-      expect(accessClaims(viaPrimary)).toMatchObject({ sub: ada.subject, email: ada.email })
+      expect(accessClaims(viaPrimary)).toMatchObject({ sub: ada.subject, email: ada.email, provider: 'primary' })
       expect((await openLoginPage(server, viaPrimary)).signedIn).toBe(true)
     })
 
@@ -104,7 +104,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect(page.signedIn).toBe(true)
       expect(typeof page.cookie).toBe('string')
       viaSecondary = page.cookie as string
-      expect(accessClaims(viaSecondary)).toMatchObject({ sub: ada.subject, email: ada.email })
+      expect(accessClaims(viaSecondary)).toMatchObject({ sub: ada.subject, email: ada.email, provider: 'secondary' })
     })
   })
 
@@ -171,7 +171,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
 
       expect(page.signedIn).toBe(true)
       viaSecondary = page.cookie as string
-      expect(accessClaims(viaSecondary)).toMatchObject({ sub: ada.subject, email: adaRenamed.email })
+      expect(accessClaims(viaSecondary)).toMatchObject({ sub: ada.subject, email: adaRenamed.email, provider: 'secondary' })
     })
   })
 
@@ -190,7 +190,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       const page = await refreshed(viaPrimary)
 
       expect(page.signedIn).toBe(true)
-      expect(accessClaims(page.cookie as string)).toMatchObject({ sub: ada.subject, email: ada.email })
+      expect(accessClaims(page.cookie as string)).toMatchObject({ sub: ada.subject, email: ada.email, provider: 'primary' })
     })
 
     it('AUTHN-5: no line the server wrote contains an email or a password', () => {

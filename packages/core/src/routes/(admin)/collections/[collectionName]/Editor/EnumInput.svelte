@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import type { InputValue } from '#lib/components/editors/types.js'
   import type { SchemaObject } from '#lib/script/schema.js'
   import { Combobox } from '#lib/components/ui/index.js'
@@ -49,16 +48,31 @@
     onvalue(castValue(next))
   }
 
-  untrack(() => {
-    if (value === undefined && schema.default !== undefined) {
-      onvalue(schema.default as InputValue)
-    }
-  })
+  const isChosen = $derived(value !== undefined && value !== null)
+
+  function clear (): void {
+    onvalue(undefined)
+  }
 </script>
 
-<Combobox
-  {items}
-  value={selected}
-  onselect={handleSelect}
-  placeholder="Select an option..."
-/>
+<div class="flex items-center gap-2">
+  <div class="min-w-0 flex-1">
+    <Combobox
+      {items}
+      value={selected}
+      onselect={handleSelect}
+      placeholder="Select an option..."
+    />
+  </div>
+  {#if isChosen}
+    <button
+      type="button"
+      onclick={clear}
+      aria-label="Clear selection"
+      title="Clear selection"
+      class="btn-icon btn-icon-sm text-surface-600-400 hover:preset-tonal-error"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  {/if}
+</div>

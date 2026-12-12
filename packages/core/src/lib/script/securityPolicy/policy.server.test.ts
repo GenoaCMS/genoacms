@@ -171,6 +171,36 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('4')
   })
 
+  it('POL-2, POL-3: writePolicy repairs a malformed mark above the verified stored sequence so an older policy cannot replay', async () => {
+    memory.set(POLICY_PATH, policyAt(5))
+    memorySecrets.set(MARK, 'bad')
+    const { readStoredPolicy, writePolicy } = await policyServer()
+    const stored = await readStoredPolicy()
+    expect(stored).toMatchObject({ state: 'damaged', verifiedSequence: 5 })
+
+    const written = await writePolicy({ ...CONFIGURED, maxDepth: 50 }, stored)
+
+    expect(written).toEqual({ ...CONFIGURED, maxDepth: 50, sequence: 6 })
+    expect(storedPayload().sequence).toBe(6)
+    expect(memorySecrets.get(MARK)).toBe('6')
+    memory.set(POLICY_PATH, policyAt(4))
+    expect(await readStoredPolicy())
+      .toMatchObject({ state: 'damaged', reason: 'policy-rollback: sequence 4 is below the highest seen (6)' })
+  })
+
+  it('POL-2, POL-3: a damaged policy that did not verify carries no verified sequence, and a malformed mark restarts above 0', async () => {
+    memory.set(POLICY_PATH, 'not json {')
+    memorySecrets.set(MARK, 'bad')
+    const { readStoredPolicy, writePolicy } = await policyServer()
+    const stored = await readStoredPolicy()
+
+    const written = await writePolicy(CONFIGURED, stored)
+
+    expect(stored).not.toHaveProperty('verifiedSequence')
+    expect(written.sequence).toBe(1)
+    expect(memorySecrets.get(MARK)).toBe('1')
+  })
+
   it('POL-2: a policy above the mark raises it', async () => {
     memorySecrets.set(MARK, '2')
     memory.set(POLICY_PATH, policyAt(3))
@@ -214,10 +244,66 @@ describe('a damaged policy', () => {
     expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
   })
 
+  it('TIR-3, POL-3: unreachable storage gives the strictest access values with a warning, and creates nothing', async () => {
+    recorded.failRead = new Error('storage unreachable')
+    const { accessPolicy } = await policyServer()
+
+    expect(await accessPolicy()).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0 })
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('storage unreachable'))
+    expect(memory.has(POLICY_PATH)).toBe(false)
+    expect(writes()).toEqual([])
+  })
+
+  it('POL-3: a policy that cannot be read still governs nothing, and the failure propagates', async () => {
+    recorded.failRead = new Error('storage unreachable')
+    const { governingPolicy } = await policyServer()
+
+    await expect(governingPolicy()).rejects.toThrow('storage unreachable')
+  })
+
   it('POL-3: a damaged policy governs nothing else', async () => {
     memory.set(POLICY_PATH, 'not json {')
     const { governingPolicy } = await policyServer()
 
     expect(await governingPolicy()).toEqual({ ok: false, reason: 'not JSON' })
+  })
+
+  it('POL-3: accessPolicy propagates a configuration fault instead of falling back to the strictest access', async () => {
+    recorded.failRead = new Error('security-policy/invalid-default: policy.maxDepth must be between 8 and 10000')
+    const { accessPolicy } = await policyServer()
+
+    await expect(accessPolicy()).rejects.toThrow('security-policy/invalid-default')
+  })
+})
+
+describe('the cached access policy', () => {
+  const GRANT_CACHE_SECONDS = 30
+
+  it('RES-4: is reused for 60,000 ms and read again after, so a shortened window takes effect', async () => {
+    memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
+    const { cachedAccessPolicy } = await policyServer()
+
+    expect((await cachedAccessPolicy(0)).grantCacheSeconds).toBe(300)
+    memory.set(POLICY_PATH, policyAt(2, { grantCacheSeconds: GRANT_CACHE_SECONDS }))
+    expect((await cachedAccessPolicy(59_999)).grantCacheSeconds).toBe(300)
+    expect((await cachedAccessPolicy(60_000)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
+  })
+
+  it('RES-4: is read again at once after this process invalidates it', async () => {
+    memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
+    const { cachedAccessPolicy, invalidateAccessPolicyCache } = await policyServer()
+    await cachedAccessPolicy(0)
+
+    memory.set(POLICY_PATH, policyAt(2, { grantCacheSeconds: GRANT_CACHE_SECONDS }))
+    invalidateAccessPolicyCache()
+
+    expect((await cachedAccessPolicy(1)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
+  })
+
+  it('RES-4, POL-3: gives the strictest window while the policy is damaged', async () => {
+    memory.set(POLICY_PATH, 'not json {')
+    const { cachedAccessPolicy } = await policyServer()
+
+    expect((await cachedAccessPolicy(0)).grantCacheSeconds).toBe(0)
   })
 })

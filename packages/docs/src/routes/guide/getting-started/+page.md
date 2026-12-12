@@ -81,11 +81,12 @@ from the development secrets store, `.genoacms/secrets.env`. Put one line of JSO
 GENOACMS_ADMIN_CREDENTIALS=[{"email":"admin@example.com","password":"…","subject":"admin"}]
 ```
 
-and give that subject a role in `genoa.config/authorization.ts`:
+and give that subject a role in `genoa.config/authorization.ts`, keyed by the provider's key in
+`authentication.providers` and the subject, as `<provider>:<subject>`:
 
 ```ts
 assignments: {
-  admin: ['Administrator']
+  'array:admin': ['Administrator']
 }
 ```
 

@@ -4,8 +4,10 @@ import type { ReadablePageNode } from './types'
 import {
   defaultBucketId,
   fullyQualifiedNameToFilename,
+  getInternalObjectFlatted,
   listWholeDirectory
 } from '#lib/script/storage/storage.server.js'
+import { PageEditError } from '../edits'
 import { pageReadableTreePath, getReadablePageTree } from './io.server'
 
 /**
@@ -27,11 +29,11 @@ import { pageReadableTreePath, getReadablePageTree } from './io.server'
  * so both the warning and the refusal are a scan rather than a new record to keep in step with the
  * truth.
  *
- * ## Published trees, not drafts
+ * ## Published trees and current drafts
  *
- * A draft page referencing the component is not broken by the deletion — it simply cannot be built
- * afterwards, which the page editor says at the time. A **published** tree is the one already being
- * served to visitors, and it is what that accepted cost was about.
+ * A **published** tree is the one already being served to visitors. A **current draft** entry is
+ * checked too (ND18): deleting the component would leave a page that cannot be opened or built.
+ * Only an entry's current `contents.nodes` count — not the `history` and `future` undo stacks.
  *
  * ## A tree that cannot be read is reported, never skipped
  *
@@ -39,8 +41,16 @@ import { pageReadableTreePath, getReadablePageTree } from './io.server'
  * reading of a document whose plausible tampering is repointing a node at another component. But a
  * scan must not fail because one page is in that state, and it equally must not quietly leave that
  * page out — an author would be told nothing depends on the component when the truth is that nobody
- * can say. So those pages come back under a separate heading and the caller shows both.
+ * can say. So those pages come back under a separate heading and the caller shows both. That holds
+ * for a draft entry as for a tree.
  */
+
+const pageEntriesPath = '.genoacms/pages/entries/'
+
+interface StoredNode {
+  entryReference?: unknown
+  data?: Record<string, { type?: unknown, value?: unknown }>
+}
 
 /** A published page that pins the component, and how much of it does. */
 interface PinnedPage {
@@ -116,9 +126,7 @@ const readTree = async (name: string): Promise<ReadablePageNode | null | undefin
  * Read in parallel: this runs when someone opens a deletion dialog and is waited on, and the pages
  * are independent of one another.
  */
-const listPagesPinning = async (
-  uid: ComponentHeaderReference
-): Promise<ComponentDependents> => {
+const scanPublishedTrees = async (uid: ComponentHeaderReference): Promise<ComponentDependents> => {
   const names = await listPublishedPageNames()
   const trees = await Promise.all(names.map(readTree))
 
@@ -140,11 +148,85 @@ const listPagesPinning = async (
   return { pages, unreadable }
 }
 
+/** Every page that has a draft entry, by name. */
+const listDraftPageNames = async (): Promise<string[]> => {
+  const listing = await listWholeDirectory({ bucket: defaultBucketId, name: pageEntriesPath })
+  return listing.files.map(file => fullyQualifiedNameToFilename(file.name))
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isStoredNode = (value: unknown): value is StoredNode =>
+  isRecord(value) &&
+  (value.data === undefined || (isRecord(value.data) && Object.values(value.data).every(isRecord)))
+
+/** ND18: the current nodes of a stored draft entry, or `undefined` when it cannot be read as one. */
+const readDraftNodes = async (name: string): Promise<StoredNode[] | undefined> => {
+  try {
+    const entry = await getInternalObjectFlatted(`${pageEntriesPath}${name}`) as { contents?: { nodes?: unknown } } | null
+    const nodes = entry?.contents?.nodes
+    if (!isRecord(nodes)) return undefined
+    const values = Object.values(nodes)
+    if (!values.every(isStoredNode)) return undefined
+    return values
+  } catch {
+    return undefined
+  }
+}
+
+interface DraftReads {
+  names: string[]
+  nodes: Array<StoredNode[] | undefined>
+}
+
+const readDrafts = async (names: string[]): Promise<DraftReads> =>
+  ({ names, nodes: await Promise.all(names.map(readDraftNodes)) })
+
+/** CMP-10, ND18: draft entries whose current nodes reference the component. */
+const scanDraftEntries = async (uid: ComponentHeaderReference): Promise<ComponentDependents> => {
+  const drafts = await readDrafts(await listDraftPageNames())
+  const pages: PinnedPage[] = []
+  const unreadable: string[] = []
+
+  drafts.names.forEach((name, index) => {
+    const nodes = drafts.nodes[index]
+    if (nodes === undefined) {
+      unreadable.push(name)
+      return
+    }
+    const pinned = nodes.filter(node => node.entryReference === uid).length
+    if (pinned > 0) pages.push({ name, nodes: pinned })
+  })
+
+  return { pages, unreadable }
+}
+
+const mergePinnedPages = (published: PinnedPage[], drafts: PinnedPage[]): PinnedPage[] => {
+  const byName = new Map(published.map(page => [page.name, page]))
+  for (const draft of drafts) {
+    const known = byName.get(draft.name)
+    byName.set(draft.name, known === undefined ? draft : { name: draft.name, nodes: Math.max(known.nodes, draft.nodes) })
+  }
+  return [...byName.values()]
+}
+
+/** CMP-10, ND12, ND18: the published trees and the current draft entries that pin the component. */
+const listPagesPinning = async (
+  uid: ComponentHeaderReference
+): Promise<ComponentDependents> => {
+  const [published, drafts] = await Promise.all([scanPublishedTrees(uid), scanDraftEntries(uid)])
+  return {
+    pages: mergePinnedPages(published.pages, drafts.pages),
+    unreadable: [...new Set([...published.unreadable, ...drafts.unreadable])]
+  }
+}
+
 /** Raised instead of breaking a published page. Carries the pages, so a caller can name them. */
 class ComponentInUseError extends Error {
   constructor (readonly pages: PinnedPage[]) {
     super(
-      `components/in-use: this component is used by ${pages.length === 1 ? 'a published page' : `${pages.length} published pages`} ` +
+      `components/in-use: this component is used by ${pages.length === 1 ? 'a page' : `${pages.length} pages`} ` +
       `(${pages.map(page => page.name).join(', ')}). Remove it from ` +
       `${pages.length === 1 ? 'that page' : 'those pages'} and rebuild ` +
       `${pages.length === 1 ? 'it' : 'them'}, or delete the ${pages.length === 1 ? 'page' : 'pages'}, and then delete the component.`
@@ -165,12 +247,31 @@ class ComponentInUseError extends Error {
 const isComponentInUse = (error: unknown): boolean =>
   error instanceof Error && error.name === 'ComponentInUseError'
 
-/** Refuses to delete a component a published page is built on (CMP-9, CMP-10, ND12). */
+/** Refuses to delete a component a published page or a current draft is built on (CMP-9, CMP-10, ND12, ND18). */
 const requireNoPublishedDependents = async (uid: ComponentHeaderReference): Promise<void> => {
   const { pages } = await listPagesPinning(uid)
   if (pages.length === 0) return
   throw new ComponentInUseError(pages)
 }
 
-export { listPagesPinning, requireNoPublishedDependents, ComponentInUseError, isComponentInUse }
+const linksTo = (node: StoredNode, pageName: string): boolean =>
+  Object.values(node.data ?? {}).some(attribute =>
+    attribute.type === 'link' && Array.isArray(attribute.value) &&
+    attribute.value.some((link: { isExternal?: unknown, pageName?: unknown }) => link?.isExternal === false && link.pageName === pageName))
+
+/** PGE-8, ND18: the other draft pages, outside `excludingBatch`, whose current nodes link to `pageName`. Unreadable entries are left out. */
+const listPagesLinking = async (pageName: string, excludingBatch: ReadonlySet<string>): Promise<string[]> => {
+  const names = (await listDraftPageNames()).filter(name => name !== pageName && !excludingBatch.has(name))
+  const drafts = await readDrafts(names)
+  return drafts.names.filter((_name, index) => drafts.nodes[index]?.some(node => linksTo(node, pageName)))
+}
+
+/** Refuses to delete a page another draft page links to (PGE-8, ND18). */
+const requireNoLinkingPages = async (pageName: string, excludingBatch: ReadonlySet<string> = new Set()): Promise<void> => {
+  const linking = await listPagesLinking(pageName, excludingBatch)
+  if (linking.length === 0) return
+  throw new PageEditError('pages/in-use', `pages/in-use: linked by ${linking.join(', ')}`)
+}
+
+export { listPagesPinning, requireNoPublishedDependents, requireNoLinkingPages, ComponentInUseError, isComponentInUse }
 export type { ComponentDependents, PinnedPage }

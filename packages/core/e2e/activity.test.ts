@@ -27,6 +27,9 @@ let server: RunningServer
 const createdAuthors: string[] = []
 let nextId = 1
 
+/** ACT-6: a person's subject is the provider-scoped principal key; every user here signs in on the primary provider. */
+const principalOf = (user: User): string => `primary:${user.subject}`
+
 const bySubject = (subject: string) => (payload: ActivityPayload): boolean => payload.actor.subject === subject
 
 function expectRecordedFromTheRequest (entry: ActivityEntry): void {
@@ -94,9 +97,9 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     const answer = await signIn(server, ada.email, ada.password)
 
     expect(answer.outcome).toBe('signed-in')
-    const [entry] = await verifiedEntries('session.sign-in', since, bySubject(ada.subject))
+    const [entry] = await verifiedEntries('session.sign-in', since, bySubject(principalOf(ada)))
     expect(entry).toMatchObject({
-      actor: { kind: 'person', subject: ada.subject, email: ada.email },
+      actor: { kind: 'person', subject: principalOf(ada), email: ada.email },
       action: 'session.sign-in',
       target: { provider: 'primary' },
       outcome: 'succeeded'
@@ -111,9 +114,9 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     const component = await callTool('create_component', { name: `Recorded${run}`, type: 'prebuilt' })
 
     expect(component.isError).toBe(false)
-    const [created] = await verifiedEntries('document.create', since, bySubject(ada.subject))
+    const [created] = await verifiedEntries('document.create', since, bySubject(principalOf(ada)))
     expect(created).toMatchObject({
-      actor: { kind: 'person', subject: ada.subject, email: ada.email },
+      actor: { kind: 'person', subject: principalOf(ada), email: ada.email },
       target: { collection: 'authors', document },
       outcome: 'succeeded'
     })
@@ -149,10 +152,10 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
 
     expect(storageAnswer).toMatchObject({ type: 'failure', status: 403 })
     expect(toolAnswer.isError).toBe(true)
-    const byDan = await settledEntries('permission.denied', since, bySubject(dan.subject))
+    const byDan = await settledEntries('permission.denied', since, bySubject(principalOf(dan)))
     const byAgent = await settledEntries('permission.denied', since, bySubject(AGENT), 0)
     expect(byDan).toHaveLength(1)
-    expect(byDan[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied', target: { permission: 'storage:bucket:delete', resource: BUCKET } })
+    expect(byDan[0]).toMatchObject({ actor: { kind: 'person', subject: principalOf(dan) }, outcome: 'denied', target: { permission: 'storage:bucket:delete', resource: BUCKET } })
     expect(byAgent).toHaveLength(1)
     expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: 'db:collection:read', resource: 'test' } })
   })
@@ -164,9 +167,9 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
 
     expect(answer?.ok()).toBe(false)
     const denied = await verifiedEntries('permission.denied', since, payload =>
-      bySubject(dan.subject)(payload) && payload.target.permission === 'db:collection:read' && payload.target.resource === 'authors')
+      bySubject(principalOf(dan))(payload) && payload.target.permission === 'db:collection:read' && payload.target.resource === 'authors')
     expect(denied).toHaveLength(1)
-    expect(denied[0]).toMatchObject({ actor: { kind: 'person', subject: dan.subject }, outcome: 'denied' })
+    expect(denied[0]).toMatchObject({ actor: { kind: 'person', subject: principalOf(dan) }, outcome: 'denied' })
   })
 
   it('AJ2c, ACT-3: signing out records a verified session.sign-out entry', async () => {
@@ -177,8 +180,8 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     const answer = await signOut(server, signedIn.cookie)
 
     expect(answer.cookie).toBeNull()
-    const [entry] = await verifiedEntries('session.sign-out', since, bySubject(ada.subject))
-    expect(entry).toMatchObject({ actor: { kind: 'person', subject: ada.subject, email: ada.email }, outcome: 'succeeded' })
+    const [entry] = await verifiedEntries('session.sign-out', since, bySubject(principalOf(ada)))
+    expect(entry).toMatchObject({ actor: { kind: 'person', subject: principalOf(ada), email: ada.email }, outcome: 'succeeded' })
     expect(entry.target).toEqual({})
     expectRecordedFromTheRequest(entry)
   })

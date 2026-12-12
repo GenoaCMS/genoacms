@@ -9,6 +9,7 @@ import {
   listWholeDirectory,
   fullyQualifiedNameToFilename,
   uploadInternalObjectJSON,
+  getInternalObjectJSON,
   getInternalObjectFlatted,
   uploadInternalObjectFlatted
 } from '#lib/script/storage/storage.server.js'
@@ -121,17 +122,33 @@ const validatePublishedComponent = validator(publishedComponentSchema)
  * would otherwise read as "never published" and the next publication would be refused or allowed on
  * the strength of a comparison against nothing.
  */
+const invalidPublicationRecord = (uid: string): Error =>
+  new Error(`Invalid publication record for component ${uid}`)
+
 const getPublishedComponent = async (uid: string): Promise<PublishedComponent | null> => {
   let stored
   try {
     stored = await getInternalObjectFlatted(publishedComponentPath(uid))
-  } catch {
-    return null
+  } catch (error) {
+    if (isNotFound(error)) return null
+    if (error instanceof SyntaxError) throw invalidPublicationRecord(uid)
+    throw error
   }
-  if (!validatePublishedComponent(stored)) {
-    throw Error(`Invalid publication record for component ${uid}`)
-  }
+  if (!validatePublishedComponent(stored)) throw invalidPublicationRecord(uid)
   return stored as PublishedComponent
+}
+
+/**
+ * The stored publication envelope, unverified, or `null` when it is absent or not JSON (PUB-2).
+ * Any other storage failure propagates.
+ */
+const readPublicationEnvelope = async (uid: string, publicationId: string): Promise<unknown> => {
+  try {
+    return await getInternalObjectJSON(publishedPublicationPath(uid, publicationId))
+  } catch (error) {
+    if (isNotFound(error) || error instanceof SyntaxError) return null
+    throw error
+  }
 }
 
 /**
@@ -193,6 +210,7 @@ export {
   uploadPublication,
   uploadPublishedComponent,
   getPublishedComponent,
+  readPublicationEnvelope,
   deleteComponentPublications,
   PublicationExistsError
 }

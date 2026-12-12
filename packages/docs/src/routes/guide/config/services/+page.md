@@ -104,6 +104,8 @@ export const collections: CollectionReference[] = [
 `@genoacms/contracts/schemas` adds fields that point outside the document: `storageResource` and
 `nullableStorageResource` for an object in a bucket, and `reference({ collection })` for a document
 of another collection.
+A reference records its target collection in the `x-reference` keyword, leaving `description` free for
+documenting the field; a schema written by hand sets `title: 'reference'` and `'x-reference': '<collection>'`.
 
 :::note[Composed key]
 Composed keys are not supported.
@@ -355,8 +357,9 @@ Two stanzas rather than one, because they behave oppositely: everything in `auth
 **authority**, re-read on every resolution, while everything in `security` is a **seed** consumed
 once at first start.
 
-`roles` declares roles by name; `assignments` maps a **subject** to the roles it holds. A subject is
-the provider-issued identifier from the authentication service, never an email address.
+`roles` declares roles by name; `assignments` maps a principal key to the roles it holds: `<provider>:<subject>` for a person, with the
+key of an authentication provider and the provider-issued identifier from it (never an email address),
+and `agent:<name>` for an agent. Every role named must be declared in `roles`.
 
 A new instance needs at least one assignment, or nobody can administer it:
 
@@ -366,7 +369,7 @@ authorization: {
     Administrator: [{ permission: '*', resource: '*' }]
   },
   assignments: {
-    'the-subject-of-your-first-administrator': ['Administrator']
+    '<provider>:<subject-of-your-first-administrator>': ['Administrator']
   }
 }
 ```

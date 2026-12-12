@@ -7,8 +7,9 @@ export const authorization: AuthorizationConfig = {
     Administrator: [{ permission: '*', resource: '*' }]
   },
   assignments: {
-    // TODO: the subject of your first administrator, as issued by the authentication
-    // adapter — never an email address. This bootstraps the permission system.
-    // '<subject-from-your-authentication-provider>': ['Administrator']
+    // TODO: the principal key of your first administrator, <provider>:<subject>, the provider being
+    // a key of authentication.providers and the subject as it issues it — never an email address.
+    // This bootstraps the permission system.
+    // '<provider>:<subject-from-your-authentication-provider>': ['Administrator']
   }
 }

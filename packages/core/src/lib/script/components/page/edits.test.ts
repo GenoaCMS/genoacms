@@ -107,7 +107,6 @@ describe('setting values', () => {
     attribute.string('s', 's', { minLength: 2 }),
     attribute.string('t', 't', {}, 'text'),
     attribute.string('m', 'm', {}, 'markdown'),
-    attribute.string('r', 'r', {}, 'richText'),
     attribute.link('l', 'l', { maxItems: 1 }),
     attribute.storageResource('sr', 'sr'),
     attribute.components('slot', 'slot')
@@ -121,7 +120,6 @@ describe('setting values', () => {
     s: 'ab',
     t: 'plain',
     m: '# heading',
-    r: 'rich',
     l: [{ isExternal: true, url: 'https://example.com' }],
     sr: [{ bucket: 'genoacms', name: 'a.png' }]
   }
@@ -134,7 +132,6 @@ describe('setting values', () => {
     ['s', 'a'],
     ['t', 5],
     ['m', false],
-    ['r', 1],
     ['l', [{ isExternal: true, url: 'https://a.example' }, { isExternal: false, pageName: 'home' }]],
     ['l', [{ isExternal: 'no' }]],
     ['sr', [{ bucket: 'genoacms' }]],

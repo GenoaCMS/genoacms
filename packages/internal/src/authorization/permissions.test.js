@@ -39,8 +39,7 @@ const declared = [
   'config:users:manage',
   'config:roles:manage',
   'config:keys:manage',
-  'config:security:manage',
-  'config:adapters:manage'
+  'config:security:manage'
 ]
 
 describe('the permission table', () => {
@@ -70,6 +69,11 @@ describe('the permission table', () => {
 })
 
 describe('isPermission', () => {
+  it('GRT-1: config:adapters:manage is not a valid permission', () => {
+    expect(isPermission('config:adapters:manage')).toBe(false)
+    expect(permissions).toHaveLength(19)
+  })
+
   it('accepts every declared permission', () => {
     for (const permission of permissions) expect(isPermission(permission)).toBe(true)
   })

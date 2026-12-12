@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SignJWT, decodeJwt } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
+import { unpackSessionCookie } from './sessionCookie'
 
 /**
  * The cookie seam: what a caller observes across login, renewal and logout.
@@ -35,7 +36,7 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
 }))
 
 const identity = { subject: 'subject-1', email: 'admin@example.com' }
-const admitted: { value: { subject: string, email: string } } = { value: identity }
+const admitted: { value: { subject: string, email: string }, provider: string } = { value: identity, provider: 'b' }
 const credentials: { valid: boolean, failure: 'invalid-credentials' | 'too-many-attempts' | 'sign-in-unavailable' } = { valid: true, failure: 'invalid-credentials' }
 
 const revalidated: unknown[][] = []
@@ -43,13 +44,18 @@ const revalidation: { answer: () => Promise<{ subject: string, email: string } |
 
 vi.mock('./providers.server', () => ({
   signIn: async () => credentials.valid
-    ? { outcome: 'signed-in', provider: 'b', identity: admitted.value }
+    ? { outcome: 'signed-in', provider: admitted.provider, identity: admitted.value }
     : { outcome: 'failed', failure: credentials.failure },
   revalidate: async (...args: unknown[]) => { revalidated.push(args); return await revalidation.answer() }
 }))
 
+vi.mock('#lib/script/activity/record.server.js', () => ({
+  recordActivity: async (actor: unknown, action: string) => { activity.push({ actor, action }) }
+}))
+
 const principal: { known: boolean, failure?: Error } = { known: true }
 const askedAbout: string[] = []
+const activity: Array<{ actor: unknown, action: string }> = []
 
 vi.mock('../authorization/resolution.server', () => ({
   resolvePrincipal: async (subject: string) => { askedAbout.push(subject); if (principal.failure !== undefined) throw principal.failure; return { known: principal.known, warnings: [] } }
@@ -71,7 +77,7 @@ const currentFamily: { value: { subject: string, email: string, provider?: strin
 async function refreshingCurrent (revalidate: Revalidate): Promise<unknown> {
   const answer = await revalidate(currentFamily.value)
   if (answer === null) return { outcome: 'rejected', reason: 'identity-gone' }
-  return { outcome: 'refreshed', subject: identity.subject, email: answer.email, token: 'refresh-token-2', expiresAt: EXPIRY }
+  return { outcome: 'refreshed', subject: identity.subject, email: answer.email, provider: 'b', token: 'refresh-token-2', expiresAt: EXPIRY }
 }
 
 vi.mock('./session.server', () => ({
@@ -93,7 +99,7 @@ function cookieJar (initial: Record<string, string> = {}) {
 }
 
 const accessTokenFor = async (expiresIn: string): Promise<string> =>
-  await new SignJWT({ email: identity.email })
+  await new SignJWT({ email: identity.email, provider: 'b' })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(identity.subject)
     .setIssuedAt()
@@ -120,7 +126,9 @@ beforeEach(() => {
   revalidated.length = 0
   revalidation.answer = async () => identity
   askedAbout.length = 0
+  activity.length = 0
   admitted.value = identity
+  admitted.provider = 'b'
   currentFamily.value = { subject: identity.subject, email: identity.email, provider: 'b' }
 })
 
@@ -225,7 +233,7 @@ describe('login', () => {
 
     await login(identity.email, 'password', cookies, '127.0.0.1')
 
-    expect(askedAbout).toEqual([identity.subject])
+    expect(askedAbout).toEqual(['b:subject-1'])
   })
 
   it('AUTHN-5: each failure reaches the caller as its code', async () => {
@@ -249,6 +257,60 @@ describe('login', () => {
     await login(identity.email, 'password', cookies, '127.0.0.1')
 
     expect(startedWith).toEqual([[identity, 'b']])
+  })
+})
+
+describe('provider-scoped principals', () => {
+  const expiredCookie = async (provider?: string): Promise<string> => {
+    const { packSessionCookie } = await import('./sessionCookie')
+    const withoutProvider = await new SignJWT({ email: identity.email })
+      .setProtectedHeader({ alg: 'HS256' }).setSubject(identity.subject).setIssuedAt().setExpirationTime('15m').sign(SESSION_KEY)
+    return packSessionCookie({
+      accessToken: provider === undefined ? withoutProvider : await accessTokenFor('15m'),
+      refreshToken: started.token,
+      familyId: started.familyId
+    })
+  }
+
+  it('RES-3, AUTHN-5, AUTHN-7, ACT-6: login and renewal emit provider in JWT, missing-provider JWT triggers renewal, and activity records provider-scoped actor', async () => {
+    admitted.value = { subject: 'u1', email: identity.email }
+    admitted.provider = 'array'
+    const { login, authenticateRequest } = await authModule()
+    const { cookies, jar } = cookieJar()
+
+    await login(identity.email, 'password', cookies, '127.0.0.1')
+
+    expect(askedAbout).toEqual(['array:u1'])
+    expect(decodeJwt((await sessionIn(jar))?.accessToken as string)).toMatchObject({ sub: 'u1', provider: 'array' })
+    expect(activity).toEqual([{ actor: expect.objectContaining({ kind: 'person', subject: 'array:u1' }), action: 'session.sign-in' }])
+
+    const legacy = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
+    refreshOutcome.value = { outcome: 'refreshed', subject: 'u1', email: identity.email, provider: 'array', token: 'refresh-token-2', expiresAt: EXPIRY }
+    const renewed = await authenticateRequest(legacy.cookies)
+    expect(renewed).toMatchObject({ sub: 'u1', provider: 'array' })
+  })
+
+  it('RES-3: a token without provider is no session when no refresh is possible', async () => {
+    refreshOutcome.value = { outcome: 'rejected', reason: 'unknown-session' }
+    const { authenticateRequest } = await authModule()
+    const { cookies, jar } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
+
+    expect(await authenticateRequest(cookies)).toBeUndefined()
+    expect(jar.size).toBe(0)
+  })
+
+  it('RES-3: a token with an empty provider string is rejected rather than accepted as a live session', async () => {
+    const { packSessionCookie } = await import('./sessionCookie')
+    const emptyProvider = await new SignJWT({ email: identity.email, provider: '' })
+      .setProtectedHeader({ alg: 'HS256' }).setSubject(identity.subject).setIssuedAt().setExpirationTime('15m').sign(SESSION_KEY)
+    refreshOutcome.value = { outcome: 'rejected', reason: 'unknown-session' }
+    const { authenticateRequest } = await authModule()
+    const { cookies, jar } = cookieJar({
+      [COOKIE_NAME]: packSessionCookie({ accessToken: emptyProvider, refreshToken: started.token, familyId: started.familyId })
+    })
+
+    expect(await authenticateRequest(cookies)).toBeUndefined()
+    expect(jar.size).toBe(0)
   })
 })
 
@@ -286,7 +348,7 @@ describe('authenticating a request', () => {
   })
 
   it('is anonymous for a token signed with another key', async () => {
-    const foreign = await new SignJWT({ email: identity.email })
+    const foreign = await new SignJWT({ email: identity.email, provider: 'b' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('intruder')
       .setExpirationTime('15m')
@@ -314,6 +376,7 @@ describe('renewing an expired session', () => {
       outcome: 'refreshed',
       subject: identity.subject,
       email: identity.email,
+      provider: 'b',
       token: 'refresh-token-2',
       expiresAt: EXPIRY
     }
@@ -334,6 +397,7 @@ describe('renewing an expired session', () => {
       outcome: 'concurrent',
       subject: identity.subject,
       email: identity.email,
+      provider: 'b',
       expiresAt: EXPIRY
     }
     const { authenticateRequest } = await authModule()
@@ -405,16 +469,6 @@ describe('revalidating at renewal (CS1)', () => {
     expect((await authenticateRequest(cookies))?.email).toBe(' Ada@New.Example.com ')
   })
 
-  it('AUTHN-7: a family without a provider is revalidated without one', async () => {
-    currentFamily.value = { subject: identity.subject, email: identity.email }
-    const { authenticateRequest } = await authModule()
-    const { cookies } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
-
-    await authenticateRequest(cookies)
-
-    expect(revalidated).toEqual([[identity.subject, undefined]])
-  })
-
   it('AUTHN-7: a gone identity clears the session', async () => {
     revalidation.answer = async () => null
     const { authenticateRequest } = await authModule()
@@ -464,5 +518,39 @@ describe('a damaged security policy', () => {
     } finally {
       access.answer = healthy
     }
+  })
+})
+
+describe('a storage outage during sign-in', () => {
+  const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
+
+  it('TIR-3, POL-3: a declared administrator can sign in during a storage outage', async () => {
+    vi.resetModules()
+    vi.doUnmock('#lib/script/securityPolicy/policy.server.js')
+    vi.doUnmock('../authorization/resolution.server')
+    vi.doMock('#lib/script/host.server.js', async (importOriginal) => {
+      const { withDeclarations } = await import('#lib/script/testing/host.js')
+      const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+      return { host: withDeclarations(host) }
+    })
+    vi.doMock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+    vi.doMock('#lib/script/storage/providers.server.js', async () => {
+      const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+      return { ...memoryProviders, getObject: async () => { throw new Error('storage/outage') } }
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    admitted.value = { subject: DECLARED_ADMINISTRATOR, email: 'admin@example.com' }
+    admitted.provider = 'array'
+    const { host } = await import('#lib/script/host.server.js')
+    const { login } = await authModule()
+    const { cookies, jar } = cookieJar()
+
+    await login('admin@example.com', 'password', cookies, '127.0.0.1')
+
+    const session = unpackSessionCookie(jar.get(host.cookieName))
+    const { exp, iat, sub } = decodeJwt(session?.accessToken as string)
+    expect(sub).toBe(DECLARED_ADMINISTRATOR)
+    expect((exp as number) - (iat as number)).toBe(60)
+    expect(startedWith).toHaveLength(1)
   })
 })

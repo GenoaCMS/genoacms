@@ -117,4 +117,4 @@ Every stanza is described under [services](/guide/config/services), and every `s
 [secrets](/guide/config/secrets).
 
 A new instance needs at least one assignment in `authorization`, or nobody can administer it. The key
-is a **subject**, not an email address — see [identity and sessions](/guide/sessions).
+is `<provider>:<subject>`, a provider of `authentication.providers` and a **subject**, never an email address — see [identity and sessions](/guide/sessions).

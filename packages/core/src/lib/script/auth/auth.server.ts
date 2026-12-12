@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { signIn, revalidate } from './providers.server'
 import type { SignInFailure } from './providers.server'
 import { resolvePrincipal } from '../authorization/resolution.server'
+import { formatHumanPrincipal } from '../authorization/principals'
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { getSessionKey } from '#lib/script/signing/rootKey.server.js'
 import { startSession, refreshSession, revokeSession } from './session.server'
@@ -43,10 +44,10 @@ function secondsUntil (expiresAt: number): number {
   return Math.max(0, Math.floor((expiresAt - Date.now()) / 1_000))
 }
 
-/** Mints an access token for a subject. Identity only; grants are resolved per request. */
-async function issueAccessToken (subject: string, email: string): Promise<string> {
+/** Mints an access token for a subject and the provider that issued it. Identity only; grants are resolved per request (RES-3). */
+async function issueAccessToken (subject: string, email: string, provider: string): Promise<string> {
   const { accessTokenMinutes } = await accessPolicy()
-  return await new SignJWT({ email })
+  return await new SignJWT({ email, provider })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(subject)
     .setIssuedAt()
@@ -69,10 +70,11 @@ class SignInError extends Error {
 async function login (email: string, password: string, cookies: Cookies, address: string) {
   const result = await signIn(email, password)
   if (result.outcome === 'failed') throw new SignInError(result.failure)
-  // Valid credentials are not admission: the identity must also be a principal of this instance,
-  // which is the seed administrator or a user the authorization data names. A known user holding
-  // no roles may sign in and will simply be denied every operation.
-  const { known } = await resolvePrincipal(result.identity.subject)
+  // Valid credentials are not admission: the provider-scoped principal must also be known to the
+  // authorization data. A known user holding no roles may sign in and will simply be denied every
+  // operation.
+  const principal = formatHumanPrincipal(result.provider, result.identity.subject)
+  const { known } = await resolvePrincipal(principal)
   if (!known) throw new SignInError('invalid-credentials')
 
   // Identity only. Grants are resolved per request and cached, so the cookie stays a few hundred
@@ -80,11 +82,11 @@ async function login (email: string, password: string, cookies: Cookies, address
   // honored at the cache window rather than at token expiry.
   const session = await startSession(result.identity, result.provider)
   writeSessionCookie(cookies, {
-    accessToken: await issueAccessToken(result.identity.subject, result.identity.email),
+    accessToken: await issueAccessToken(result.identity.subject, result.identity.email, result.provider),
     refreshToken: session.token,
     familyId: session.familyId
   }, session.expiresAt)
-  const actor: Actor = { kind: 'person', subject: result.identity.subject, email: result.identity.email, address }
+  const actor: Actor = { kind: 'person', subject: principal, email: result.identity.email, address }
   await recordActivity(actor, 'session.sign-in', { provider: result.provider }, 'succeeded') // ACT-3
 }
 
@@ -118,7 +120,7 @@ async function renewSession (cookies: Cookies): Promise<string | undefined> {
     return undefined
   }
 
-  const accessToken = await issueAccessToken(result.subject, result.email)
+  const accessToken = await issueAccessToken(result.subject, result.email, result.provider)
   // On 'concurrent' the refresh half is written back unchanged: another request has already rotated
   // it, and replacing the winner's token with the superseded one would undo that rotation.
   const refreshToken = result.outcome === 'refreshed' ? result.token : presented.refreshToken
@@ -142,10 +144,14 @@ async function verifyAuthCookie (cookies: Cookies): Promise<JWTPayload | false> 
 }
 
 /** Verifies the access cookie, or `undefined` when it is absent, expired or not ours. */
+const hasProvider = (payload: JWTPayload): boolean =>
+  typeof payload.provider === 'string' && payload.provider.length > 0
+
+/** RES-3: a token without `provider` is no session, so renewal mints one from the session family. */
 async function verifiedPayload (cookies: Cookies): Promise<JWTPayload | undefined> {
   try {
     const payload = await verifyAuthCookie(cookies)
-    return payload === false ? undefined : payload
+    return payload !== false && hasProvider(payload) ? payload : undefined
   } catch {
     return undefined
   }

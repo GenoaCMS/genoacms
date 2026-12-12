@@ -46,12 +46,18 @@ async function recordMark (secret: string, sequence: number, unreadable: Unreada
   await setSecret(secret, String(sequence))
 }
 
+/** POL-2: replaces the mark unconditionally, only to repair one that does not match REG-4's format. */
+async function overwriteMark (secret: string, value: number): Promise<void> {
+  await setSecret(secret, String(value))
+}
+
 export {
   MarkFormatError,
   MARK_FORMAT,
   readMark,
   checkAndAdvanceMark,
-  recordMark
+  recordMark,
+  overwriteMark
 }
 
 export type {

@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { CollectionReference } from '@genoacms/contracts/database'
-  import type { InputValue } from '#lib/components/editors/types.js'
+  import type { InputValue, ObjectValue } from '#lib/components/editors/types.js'
   import { asSchemaObject } from '#lib/script/schema.js'
   import { extractDocumentProperties } from '../utils'
   import Fields from './Fields.svelte'
+  import { withField } from './defaults'
 
   interface Props {
     collectionReference: CollectionReference;
@@ -19,8 +20,7 @@
   )
 
   function updateProperty (name: string, propValue: InputValue) {
-    value[name] = propValue
-    onvalue(value)
+    onvalue(withField(value as ObjectValue, name, propValue))
   }
 </script>
 

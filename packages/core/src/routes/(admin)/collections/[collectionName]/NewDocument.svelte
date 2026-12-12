@@ -5,17 +5,20 @@
   import { createDoc } from './create.remote'
   import { goto } from '$app/navigation'
   import { toastError, toastSuccess } from '#lib/script/alert.svelte.js'
+  import { seedDocumentDefaults } from './Editor/defaults'
+  import { failureMessage } from './validationIssues'
 
   interface Props {
     collectionReference: CollectionReference;
   }
   const { collectionReference }: Props = $props()
-  let newDocument = $state({})
+  let newDocument: Record<string, unknown> = $state({})
 
   let isModalOpen = $state(false)
   let isSubmitting = $state(false)
 
   function toggleModal () {
+    if (!isModalOpen) newDocument = seedDocumentDefaults(collectionReference.schema)
     isModalOpen = !isModalOpen
   }
 
@@ -37,8 +40,7 @@
         isModalOpen = false
         goto(`./${collectionReference.name}/${result.id}`)
       } else {
-        toastError(result.text || 'Failed to create document')
-        if (result.errors) console.error(result.errors)
+        toastError(failureMessage(result.text, 'Failed to create document', result.errors))
       }
     } catch (e) {
       toastError((e as { message?: string }).message || 'An error occurred')
@@ -55,11 +57,12 @@
 >
   <i
     class="bi bi-plus-square text-2xl hover:text-warning-800-200 transition-all"
+    aria-hidden="true"
   ></i>
 </button>
 
 <Modal bind:open={isModalOpen} title="New document">
-  <Editor {collectionReference} {onvalue} />
+  <Editor {collectionReference} value={newDocument} {onvalue} />
   <Button preset="filled" class="w-full mt-4"
     type="button"
     onclick={submit}

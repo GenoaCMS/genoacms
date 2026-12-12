@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte'
-    import selection from '#lib/script/database/SelectionRune.svelte.js'
+    import { documentSelectionOfCollection } from '#lib/script/database/SelectionRune.svelte.js'
     import SelectionCheckbox from '#lib/components/selection/SelectionCheckbox.svelte'
 
     type Props = {
@@ -8,6 +8,7 @@
       children: Snippet
     }
     const { id, children }: Props = $props()
+    const selection = documentSelectionOfCollection()
     // Selectable on an ordinary visit as well as inside a picker, matching the storage browser: the
     // listing has a bulk deletion of its own, so a selection made here leads somewhere.
     //

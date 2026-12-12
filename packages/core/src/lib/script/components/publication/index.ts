@@ -14,8 +14,11 @@ import { guardCeilings, type SecurityPolicy } from '#lib/script/securityPolicy/p
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { signComponentPublication } from './payload.server'
 import { describingDigest } from './payload'
+import { peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
+import { resolveVerificationKey } from '#lib/script/signing/keyResolution.server.js'
 import {
   getPublishedComponent,
+  readPublicationEnvelope,
   listPublishedComponentUids,
   uploadPublication,
   uploadPublishedComponent
@@ -102,11 +105,23 @@ const hasChanged = async (subject: PublicationSubject): Promise<boolean> => {
   const { header, definition, published } = subject
   if (published === null) return true
   if (published.headerDigest !== describingDigest(header)) return true
+  if (await isLatestPublicationUnverifiable(header.uid, published)) return true
   if (definition === undefined) return false
 
   if (definition.body !== definition.publishedBody) return true
   const { text } = await signatureFor(definition.language, shapeOf(header))
   return text !== definition.publishedSignature
+}
+
+/**
+ * PUB-2: the latest publication is absent, unparseable, or signed by a key that no longer resolves.
+ * The signer is read from the stored envelope; the unsigned pointer is never trusted for it.
+ */
+const isLatestPublicationUnverifiable = async (uid: string, published: PublishedComponent): Promise<boolean> => {
+  const envelope = await readPublicationEnvelope(uid, published.publicationId)
+  const signer = envelope === null ? undefined : peekUnverifiedHeader(envelope)
+  if (signer === undefined) return true
+  return !(await resolveVerificationKey(signer.keyId)).ok
 }
 
 const requireSomethingToPublish = async (subject: PublicationSubject): Promise<void> => {

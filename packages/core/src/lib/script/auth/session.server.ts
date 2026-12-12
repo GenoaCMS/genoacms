@@ -115,9 +115,9 @@ async function startSession (identity: Identity, provider: string): Promise<Issu
 type Revalidate = (family: SessionFamily) => Promise<Identity | null>
 
 type RefreshResult =
-  | { outcome: 'refreshed', subject: string, email: string, token: string, expiresAt: number }
+  | { outcome: 'refreshed', subject: string, email: string, provider: string, token: string, expiresAt: number }
   /** The client's own concurrent request; it should adopt the token that superseded its own. */
-  | { outcome: 'concurrent', subject: string, email: string, expiresAt: number }
+  | { outcome: 'concurrent', subject: string, email: string, provider: string, expiresAt: number }
   /** Expired, unknown, or reuse — in every case the client must sign in again. */
   | { outcome: 'rejected', reason: string }
 
@@ -132,6 +132,12 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
   const loaded = await loadFamily(familyId)
   if (loaded === undefined) return { outcome: 'rejected', reason: 'unknown-session' }
 
+  const { provider } = loaded.family
+  if (provider === undefined) {
+    await revokeSession(familyId) // AUTHN-6: a family that recorded no provider cannot mint a token carrying one
+    return { outcome: 'rejected', reason: 'provider-unknown' }
+  }
+
   const verdict = assessToken(loaded.family, token, Date.now())
 
   if (verdict.outcome === 'concurrent') {
@@ -139,6 +145,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
       outcome: 'concurrent',
       subject: loaded.family.subject,
       email: loaded.family.email,
+      provider,
       expiresAt: loaded.family.expiresAt
     }
   }
@@ -170,6 +177,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
       outcome: 'concurrent',
       subject: loaded.family.subject,
       email: identity.email, // AUTHN-7
+      provider,
       expiresAt: loaded.family.expiresAt
     }
   }
@@ -177,6 +185,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
     outcome: 'refreshed',
     subject: loaded.family.subject,
     email: identity.email,
+    provider,
     token: next,
     expiresAt: loaded.family.expiresAt
   }

@@ -126,6 +126,29 @@ describe('failure handling', () => {
     expect((await cache.get('s')).known).toBe(true)
   })
 
+  it('TIR-3, RES-4: an outage fallback resolution is not cached', async () => {
+    const fallback: Resolution = {
+      context: createAuthContext('s', [], true),
+      known: false,
+      warnings: ['stored-authorization-unavailable: storage/outage. Only Tier-1 declarations are in effect.'],
+      outage: true
+    }
+    const resolve = vi.fn<(subject: string) => Promise<Resolution>>()
+      .mockResolvedValueOnce(fallback)
+      .mockImplementation(async (subject) => resolutionFor(subject))
+    const cache = new GrantCache(resolve, { ttlSeconds: 300 })
+
+    const first = await cache.get('s')
+    const second = await cache.get('s')
+    const third = await cache.get('s')
+
+    expect(first.outage).toBe(true)
+    expect(second.known).toBe(true)
+    expect(second.context.grants).toEqual([{ permission: 'pages:publish', resource: WILDCARD }])
+    expect(third).toBe(second)
+    expect(resolve).toHaveBeenCalledTimes(2)
+  })
+
   it('propagates rather than reporting the subject unknown', async () => {
     // An outage is not a verdict. Reporting "no permissions" would deny a legitimate user.
     const resolve = vi.fn(async () => { throw new Error('bucket unreachable') })
@@ -143,5 +166,21 @@ describe('bounded size', () => {
     // 'a' was evicted when 'd' arrived, so asking again re-resolves.
     await cache.get('a')
     expect(resolve).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe('a live window', () => {
+  it('RES-4: shortening grantCacheSeconds in the policy takes effect without restart', async () => {
+    let clock = 0
+    const { resolve } = controllable()
+    const cache = new GrantCache(resolve, { now: () => clock })
+
+    await cache.get('array:u1', 300)
+    clock += 6_000
+    await cache.get('array:u1', 300)
+    expect(resolve).toHaveBeenCalledTimes(1)
+
+    await cache.get('array:u1', 5)
+    expect(resolve).toHaveBeenCalledTimes(2)
   })
 })

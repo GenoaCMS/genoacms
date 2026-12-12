@@ -75,7 +75,7 @@ the config loads with `authentication/agent-subject-prefix:`.
 ## What an agent can hold
 
 An agent never holds a configuration permission (`config:users:manage`, `config:roles:manage`,
-`config:keys:manage`, `config:security:manage`, `config:adapters:manage`) nor a grant of `*`. An
+`config:keys:manage`, `config:security:manage`) nor a grant of `*`. An
 agent able to administer users or keys could make itself, or anyone, anything. A role exceeding this
 ceiling is **refused, never trimmed**:
 

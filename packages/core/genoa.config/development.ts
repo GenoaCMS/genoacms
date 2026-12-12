@@ -11,7 +11,7 @@ import type {} from '@genoacms/adapter-node'
 import serviceAccount from './gcp/serviceAccount.json' with { type: 'json' }
 import authCredentials from './gcp/authCredentials.js'
 import { collections } from './collections.js'
-import { authorization } from './authorization.js'
+import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
@@ -43,6 +43,6 @@ export default defineConfig({
   },
   languages,
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', {}) } },
-  authorization,
+  authorization: authorizationFor('array'),
   security
 })

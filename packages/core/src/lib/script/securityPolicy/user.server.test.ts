@@ -27,12 +27,14 @@ type Stored =
 
 const readStoredPolicy = vi.fn(async (): Promise<Stored> => ({ state: 'trusted', policy: { ...POLICY, sequence: 1 }, version: 'v1' }))
 const writePolicy = vi.fn(async (_policy: unknown, _expected?: string) => undefined)
+const invalidateAccessPolicyCache = vi.fn()
 
 class PreconditionFailed extends Error {}
 
 vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
   defaultPolicy: () => POLICY,
   readStoredPolicy: async () => await readStoredPolicy(),
+  invalidateAccessPolicyCache: () => { invalidateAccessPolicyCache() },
   writePolicy: async (policy: unknown, stored: { version?: string }) => await writePolicy(policy, stored.version)
 }))
 
@@ -106,6 +108,14 @@ describe('writing it back', () => {
 
     expect(result.ok).toBe(true)
     expect(writePolicy).toHaveBeenCalledWith({ ...POLICY, maxDepth: 50 }, 'v1')
+  })
+
+  it('RES-4: a stored policy invalidates the cached access policy, and a refused one does not', async () => {
+    await updateUserSecurityPolicy(administrator(), { ...POLICY, maxDepth: 1 }, 'v1')
+    expect(invalidateAccessPolicyCache).not.toHaveBeenCalled()
+
+    await updateUserSecurityPolicy(administrator(), { ...POLICY, grantCacheSeconds: 5 }, 'v1')
+    expect(invalidateAccessPolicyCache).toHaveBeenCalledTimes(1)
   })
 
   it.each([
