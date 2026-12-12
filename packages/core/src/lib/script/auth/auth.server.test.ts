@@ -298,6 +298,20 @@ describe('provider-scoped principals', () => {
     expect(await authenticateRequest(cookies)).toBeUndefined()
     expect(jar.size).toBe(0)
   })
+
+  it('RES-3: a token with an empty provider string is rejected rather than accepted as a live session', async () => {
+    const { packSessionCookie } = await import('./sessionCookie')
+    const emptyProvider = await new SignJWT({ email: identity.email, provider: '' })
+      .setProtectedHeader({ alg: 'HS256' }).setSubject(identity.subject).setIssuedAt().setExpirationTime('15m').sign(SESSION_KEY)
+    refreshOutcome.value = { outcome: 'rejected', reason: 'unknown-session' }
+    const { authenticateRequest } = await authModule()
+    const { cookies, jar } = cookieJar({
+      [COOKIE_NAME]: packSessionCookie({ accessToken: emptyProvider, refreshToken: started.token, familyId: started.familyId })
+    })
+
+    expect(await authenticateRequest(cookies)).toBeUndefined()
+    expect(jar.size).toBe(0)
+  })
 })
 
 describe('authenticating a request', () => {

@@ -67,16 +67,18 @@ interface AgentListing {
   label: string
   roles: string[]
   declared: boolean
+  editable: boolean
 }
 
-/** AGT-3: every agent, declared and stored. */
+/** AGT-3, TIR-4: every agent, declared and stored. */
 async function listAgents (ctx: AuthContext): Promise<AgentListing[]> {
   requireAdministrator(ctx)
+  const locked = isAdministrationLocked()
   const assignments = host.authorization.assignments ?? {}
   const declared = Object.entries(host.agents).map(([subject, entry]) =>
-    ({ subject, label: entry.label, roles: assignments[subject] ?? [], declared: true }))
+    ({ subject, label: entry.label, roles: assignments[subject] ?? [], declared: true, editable: false }))
   const { agents } = await readStoredAgentsForAdministration()
-  return [...declared, ...agents.map(agent => ({ subject: agent.subject, label: agent.label, roles: agent.roles, declared: false }))]
+  return [...declared, ...agents.map(agent => ({ subject: agent.subject, label: agent.label, roles: agent.roles, declared: false, editable: !locked }))]
 }
 
 /** AGT-3: a stored agent and its first token, which is returned once and never stored. */

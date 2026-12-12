@@ -303,6 +303,16 @@ describe('the draft entries a deletion would break', () => {
 
     expect((await listPagesPinning('c1')).unreadable).toEqual(['odd', 'empty'])
   })
+
+  it('CMP-10, PGE-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
+    drafts = {
+      nullNode: draft({ root: null }),
+      nullAttr: draft({ root: draftNode('c1', { broken: null }) })
+    }
+
+    expect(await listPagesPinning('c1')).toEqual({ pages: [], unreadable: ['nullNode', 'nullAttr'] })
+    await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
+  })
 })
 
 describe('refusing to delete a page another draft links to', () => {

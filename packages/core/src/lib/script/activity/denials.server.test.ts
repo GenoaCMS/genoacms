@@ -119,6 +119,22 @@ describe('denials a route answers itself', () => {
     expect(answer).toBeInstanceOf(PermissionDeniedError)
     expect(denials()).toHaveLength(1)
   })
+
+  it('GRT-5: form actions on keys, security, iam, document, and editor routes answer 403 on denial', async () => {
+    const cases: Array<{ file: string, action: string, fields: Record<string, string>, params?: Record<string, string>, path: string }> = [
+      { file: 'configuration/keys/+page.server.ts', action: 'rotate', fields: {}, path: '/configuration/keys' },
+      { file: 'configuration/security/+page.server.ts', action: 'save', fields: {}, path: '/configuration/security' },
+      { file: 'configuration/iam/+page.server.ts', action: 'createAgent', fields: { name: 'bot', label: 'Bot', roles: '[]' }, path: '/configuration/iam' },
+      { file: 'collections/[collectionName]/[documentId]/+page.server.ts', action: 'delete', fields: {}, params: { collectionName: 'test', documentId: 'd1' }, path: '/collections/test/d1' },
+      { file: 'components/editor/[componentId]/+page.server.ts', action: 'undo', fields: { version: 'v1' }, params: { componentId: source.uid }, path: `/components/editor/${source.uid}` }
+    ]
+
+    for (const entry of cases) {
+      const { actions } = await route(entry.file)
+      const outcome = await runAction(actions, entry.action, entry.fields, { auth: reader, params: entry.params, path: entry.path })
+      expect(outcome, entry.file).toEqual({ status: 403, data: { reason: 'permission-denied' } })
+    }
+  })
 })
 
 describe('denials that end a request', () => {

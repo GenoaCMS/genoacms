@@ -251,4 +251,29 @@ describe('this instance honors a change at once', () => {
     await assignUserAccountRoles(bothAdmin, 'array:s-1', ['Publisher'])
     expect(await grants('array:s-1')).toEqual(['pages:publish'])
   })
+
+  it('RES-4: getAuthContext honors cachedAccessPolicy().grantCacheSeconds (caches when positive, re-resolves when 0)', async () => {
+    const { writeUsersManifest } = await manifests()
+    hooks.grantCacheSeconds = 300
+    ;(await grantsServer()).forgetAllSubjects()
+    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+
+    // Mutate storage directly (simulating another instance) — cached value is returned while window > 0.
+    await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: ['Publisher'] }], memory.versionOf(USERS_PATH))
+    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+
+    // Dropping the policy window to 0 re-resolves immediately on the next read.
+    hooks.grantCacheSeconds = 0
+    expect(await grants('array:s-1')).toEqual(['pages:publish'])
+  })
+
+  it('ADM-2: deleting a role held only by a stored agent is refused with role/in-use', async () => {
+    const { deleteUserRole } = await configuration()
+    const { createAgent } = await agents()
+    await createAgent(bothAdmin, { name: 'publisher-bot', label: 'Bot', roles: ['Publisher'] })
+
+    const outcome = await deleteUserRole(bothAdmin, 'Publisher')
+
+    expect(outcome).toEqual({ ok: false, reason: 'role/in-use: held by agent:publisher-bot' })
+  })
 })

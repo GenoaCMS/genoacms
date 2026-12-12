@@ -4,7 +4,7 @@ import { memory } from '#lib/script/testing/memoryStorage.js'
 import { clearDeclarations } from '#lib/script/testing/host.js'
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 
-const database = vi.hoisted(() => ({ unavailable: false }))
+const database = vi.hoisted(() => ({ unavailable: false, locked: false }))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
@@ -13,6 +13,10 @@ vi.mock('#lib/script/host.server.js', async (importOriginal) => {
 })
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/authorization/declared.server.js')>(),
+  isAdministrationLocked: () => database.locked
+}))
 vi.mock('#lib/script/database/database.server.js', () => ({
   getCollectionReferences: () => {
     if (database.unavailable) throw new Error('database/unavailable')
@@ -41,6 +45,7 @@ beforeEach(() => {
   memory.clear()
   clearDeclarations()
   database.unavailable = false
+  database.locked = false
   memory.set(ROLES_PATH, 'not json')
 })
 
@@ -79,5 +84,22 @@ describe('an account manager opening the IAM screen', () => {
     const denied = await thrownBy(async () => await load({ locals: { auth: principal(['config:keys:manage']) } } as never))
 
     expect(denied).toBeInstanceOf(PermissionDeniedError)
+  })
+
+  it('TIR-4: when authorization.lockRoles is true, stored agents are listed as non-editable', async () => {
+    memory.clear()
+    const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
+    const { createAgent } = await importModule('#lib/script/agents/administration.server.js')
+    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }])
+    await writeUsersManifest([])
+    await createAgent(administrator, { name: 'writer', label: 'Writer', roles: ['Editor'] })
+
+    const unlocked = await load({ locals: { auth: administrator } } as never) as Parsed
+    expect(unlocked.agents.find((agent: Parsed) => agent.subject === 'agent:writer')?.editable).toBe(true)
+
+    database.locked = true
+    const locked = await load({ locals: { auth: administrator } } as never) as Parsed
+    expect(locked.locked).toBe(true)
+    expect(locked.agents.find((agent: Parsed) => agent.subject === 'agent:writer')?.editable).toBe(false)
   })
 })

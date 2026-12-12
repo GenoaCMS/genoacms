@@ -25,21 +25,23 @@ function adopt (value: Data, reported: Data): Data {
   return Object.assign(value, reported)
 }
 
-function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): { latest: () => Data } {
+function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): { latest: () => Data, raw: () => Data } {
   let latest: Data = snapshot(value)
+  let raw: Data = { ...value }
   mounted = mount(Editor, {
     target: document.body,
     props: {
       collectionReference: collectionOf(properties),
       value,
       onvalue: (next: Data) => {
+        raw = { ...next }
         latest = snapshot(next)
         return adopt(value, next)
       }
     }
   })
   flushSync()
-  return { latest: () => latest }
+  return { latest: () => latest, raw: () => raw }
 }
 
 describe('defaults on mount', () => {
@@ -127,6 +129,19 @@ describe('lists', () => {
     await userEvent.click(page.getByRole('button', { name: 'Add item' }))
     expect(flags.latest()).toStrictEqual({ flags: [false] })
   })
+
+  it('EDT-11: an added item applies schema.default and seeds nested arrays as []', async () => {
+    const defaulted = openEditor({ labels: { type: 'array', items: { type: 'string', default: 'untitled' } } })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(defaulted.latest()).toStrictEqual({ labels: ['untitled'] })
+
+    unmount(mounted as ReturnType<typeof mount>)
+    document.body.innerHTML = ''
+
+    const matrix = openEditor({ rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } })
+    await userEvent.click(page.getByRole('button', { name: 'Add item' }))
+    expect(matrix.latest()).toStrictEqual({ rows: [[]] })
+  })
 })
 
 describe('numbers', () => {
@@ -139,6 +154,7 @@ describe('numbers', () => {
   it('EDT-7: clearing a number field removes the key instead of storing 0', async () => {
     const editor = openEditor({ count: { type: 'number' } }, { count: 5 })
     await userEvent.clear(page.getByLabelText('count', { exact: true }))
+    expect('count' in editor.raw()).toBe(false)
     expect(editor.latest()).not.toHaveProperty('count')
   })
 })
@@ -159,6 +175,7 @@ describe('choices', () => {
   it('EDT-8: clearing a chosen enum removes the key', async () => {
     const editor = openEditor({ status: { type: 'string', enum: ['draft', 'published'] } }, { status: 'draft' })
     await userEvent.click(page.getByRole('button', { name: 'Clear selection' }))
+    expect('status' in editor.raw()).toBe(false)
     expect(editor.latest()).not.toHaveProperty('status')
   })
 
@@ -238,16 +255,30 @@ describe('the control of each field', () => {
 })
 
 describe('integer, nullable and reference schemas', () => {
-  it('EDT-4: integer and nullable type lists render editable controls and reference reads x-reference', async () => {
+  it('EDT-4, EDT-6, EDT-7: integer, number, nullable type lists, and reference hints behave as specified', async () => {
     openEditor({
       age: { type: 'integer' },
+      optionalAge: { type: ['integer', 'null'] },
+      ratio: { type: 'number' },
       bio: { type: ['string', 'null'] },
-      author: { type: 'string', title: 'reference', 'x-reference': 'authors', description: 'Post author' }
+      nickname: { type: ['null', 'string'] },
+      author: { type: 'string', title: 'reference', 'x-reference': 'authors', description: 'Post author' },
+      coauthors: { type: 'array', items: { type: 'string', title: 'reference', 'x-reference': 'authors' } }
     })
 
     expect(page.getByLabelText('age', { exact: true }).element().getAttribute('step')).toBe('1')
+    expect(page.getByLabelText('optionalAge', { exact: true }).element().getAttribute('step')).toBe('1')
+    expect(page.getByLabelText('ratio', { exact: true }).element().getAttribute('step')).toBe('any')
     expect(page.getByLabelText('bio', { exact: true }).element().tagName).toBe('INPUT')
-    await expect.element(page.getByText('→ authors')).toBeVisible()
+    expect(page.getByLabelText('nickname', { exact: true }).element().tagName).toBe('INPUT')
+    expect(page.getByText('→ authors').elements()).toHaveLength(1)
+    await expect.element(page.getByText('0 documents · authors')).toBeVisible()
+  })
+
+  it('EDT-6: a reference schema with only description and no x-reference is rejected rather than reading description', () => {
+    expect(() => openEditor({
+      untypedRef: { type: 'string', title: 'reference', description: 'Should not become target' }
+    })).toThrow('For reference use helper function')
   })
 })
 
@@ -286,5 +317,12 @@ describe('objects and variants', () => {
     await userEvent.click(page.getByText('hero', { exact: true }))
 
     expect(editor.latest()).toStrictEqual({ block: { type: 'hero' } })
+  })
+
+  it('EDT-5, EDT-12: editing a field inside an absent discriminated object sets the displayed variant discriminator', async () => {
+    const editor = openEditor({ block })
+    await userEvent.fill(page.getByLabelText('headline', { exact: true }), 'Hello')
+
+    expect(editor.latest()).toStrictEqual({ block: { type: 'hero', headline: 'Hello' } })
   })
 })

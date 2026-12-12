@@ -117,6 +117,7 @@ describe('a consistent header', () => {
     ['an attribute whose uid is not its key', { ...card, attributes: { a: { ...attribute.string('b', 'b') } }, attributeOrder: ['a'] }],
     ['an attributeOrder that omits a key', { ...card, attributes: { a: attribute.string('a', 'a'), b: attribute.string('b', 'b') }, attributeOrder: ['a'] }],
     ['an attributeOrder that repeats a key', { ...card, attributes: { a: attribute.string('a', 'a') }, attributeOrder: ['a', 'a'] }],
+    ['an attributeOrder with a same-length duplicate', { ...card, attributes: { a: attribute.string('a', 'a'), b: attribute.string('b', 'b') }, attributeOrder: ['a', 'a'] }],
     ['an attributeOrder that names an unknown key', { ...card, attributes: { a: attribute.string('a', 'a') }, attributeOrder: ['z'] }]
   ]
 

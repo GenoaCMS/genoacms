@@ -267,6 +267,13 @@ describe('a damaged policy', () => {
 
     expect(await governingPolicy()).toEqual({ ok: false, reason: 'not JSON' })
   })
+
+  it('POL-3: accessPolicy propagates a configuration fault instead of falling back to the strictest access', async () => {
+    recorded.failRead = new Error('security-policy/invalid-default: policy.maxDepth must be between 8 and 10000')
+    const { accessPolicy } = await policyServer()
+
+    await expect(accessPolicy()).rejects.toThrow('security-policy/invalid-default')
+  })
 })
 
 describe('the cached access policy', () => {

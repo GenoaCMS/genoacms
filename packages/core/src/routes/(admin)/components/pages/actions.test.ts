@@ -144,4 +144,39 @@ describe('the page form actions', () => {
     expect(content.status).toBeLessThan(400)
     expect(storedPage('home').contents.nodes.c1.data[HEADING].value).toBe('edited')
   })
+
+  it('GRT-5: deleting selected pages without permission answers 403 instead of 409 partial selection', async () => {
+    const before = memory.snapshot()
+    const outcome = await runAction(pagesActions, 'deleteSelected', {
+      ids: JSON.stringify(['home']),
+      names: JSON.stringify(['home']),
+      confirmation: 'home'
+    }, { auth: contentEditor, path: '/components/pages' })
+
+    expect(outcome).toEqual({ status: 403, data: { reason: 'permission-denied' } })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('TRE-1: updateAndGenerateTree below a slot minimum answers 400 and writes no readable tree', async () => {
+    const publisher = principal(['components:read', 'pages:read', 'pages:structure_edit', 'pages:content_edit', 'pages:publish'])
+    const requiredSection = header('9f1e2d3c-4b5a-4c6d-8e7f-0a1b2c3d4e5f', 'RequiredSection', [
+      attribute.components('8e2d3c4b-5a6f-4d7e-9f8a-1b2c3d4e5f6a', 'children', ['Card'], { minItems: 1 })
+    ])
+    const SLOT = requiredSection.attributeOrder[0]
+    storePublishedComponent(requiredSection)
+    storePage(pageEntry('constrained', 'root', [
+      node('root', requiredSection, { [SLOT]: ['c1'] }),
+      node('c1', card, { [HEADING]: 'only' })
+    ]))
+
+    const emptied = node('root', requiredSection, { [SLOT]: [] })
+    const outcome = await runAction(nodeActions, 'updateAndGenerateTree', {
+      componentNode: JSON.stringify(emptied),
+      version: pageVersion('constrained')
+    }, { auth: publisher, params: { pageName: 'constrained', nodeUid: 'root' }, path: '/components/pages/constrained/root' })
+
+    expect(outcome.status).toBe(400)
+    expect(outcome.data.reason).toContain('pages/slot-under-minimum')
+    expect(memory.has('.genoacms/pages/readables/constrained')).toBe(false)
+  })
 })

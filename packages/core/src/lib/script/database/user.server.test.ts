@@ -408,4 +408,21 @@ describe('the validator cache and x-reference', () => {
     expect((schema as Data).properties).toHaveProperty('author.x-reference', 'authors')
     expect(() => validateDocument(typo as never, { title: 'x' }, WILDCARD)).toThrow(/maxLen/)
   })
+
+  it('DOC-8: stripping x-reference preserves properties, dependentRequired, and enum/const/default values named x-reference', async () => {
+    const { validateDocument } = await import('./validation')
+    const schema = {
+      type: 'object',
+      properties: {
+        'x-reference': { type: 'string' },
+        b: { type: 'string' },
+        fixed: { type: 'object', const: { 'x-reference': 'kept' } }
+      },
+      dependentRequired: { 'x-reference': ['b'] }
+    } as never
+
+    expect(() => validateDocument(schema, { 'x-reference': 'a' }, WILDCARD)).toThrow(/documents\/invalid/)
+    expect(() => validateDocument(schema, { 'x-reference': 'a', b: 'ok', fixed: {} }, WILDCARD)).toThrow(/documents\/invalid/)
+    expect(() => validateDocument(schema, { 'x-reference': 'a', b: 'ok', fixed: { 'x-reference': 'kept' } }, WILDCARD)).not.toThrow()
+  })
 })

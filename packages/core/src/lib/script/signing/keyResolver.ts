@@ -191,9 +191,17 @@ class KeyResolver {
 
   async #refreshedEntry (keyId: string): Promise<RegisteredKey | undefined> {
     if (this.#isKnownAbsent(keyId)) return undefined
-    const found = usableEntry(await this.#coalescedRefresh(), keyId)
-    if (found === undefined) this.#recordAbsent(keyId)
-    return found
+    const joined = this.#inFlight !== undefined
+    const first = usableEntry(await this.#coalescedRefresh(), keyId)
+    if (first !== undefined) return first
+    if (!joined) {
+      this.#recordAbsent(keyId)
+      return undefined
+    }
+    // Joined a read begun before this lookup arrived; wait for one fresh refresh before caching absence.
+    const second = usableEntry(await this.#coalescedRefresh(), keyId)
+    if (second === undefined) this.#recordAbsent(keyId)
+    return second
   }
 
   #forgetRevoked (manifest: KeyManifest): void {

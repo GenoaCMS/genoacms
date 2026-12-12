@@ -223,4 +223,20 @@ describe('building a page', () => {
     expect(raised.message).toBe('pages/slot-under-minimum: root: slot needs at least 2 items')
     expect((await pageEntryToReadableTree(slottedPage(['a', 'b']))).data.slot).toHaveLength(2)
   })
+
+  it('TRE-1: building a page checks minItems on nested child nodes as well as the root', async () => {
+    const nested = slottedPage(['child', 'b'])
+    nested.contents.nodes.a = { uid: 'a', entryReference: 'entry-prebuilt', name: 'Leaf', data: {} } as never
+    nested.contents.nodes.child = {
+      uid: 'child',
+      entryReference: 'entry-slotted',
+      name: 'Slotted',
+      data: { slot: { uid: 'slot', name: 'slot', type: 'components', value: ['a'] } }
+    } as never
+
+    const raised = await pageEntryToReadableTree(nested).catch(error => error)
+
+    expect(raised.code).toBe('pages/slot-under-minimum')
+    expect(raised.message).toBe('pages/slot-under-minimum: child: slot needs at least 2 items')
+  })
 })

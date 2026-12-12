@@ -238,6 +238,53 @@ describe('the age of the manifest', () => {
     expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
     expect(source.load).toHaveBeenCalledTimes(2)
   })
+
+  it('VFY-1, COL-7: default cache age is 60,000 ms and default refresh interval is 5,000 ms', async () => {
+    const { clock, now, sleep } = controlledClock()
+    clock.now = 100_000
+    const source = controllableLoader(manifestOf(first))
+    const resolver = new KeyResolver(source.load, files(first, second).read, { now, sleep })
+
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    source.set(revoking(manifestOf(first, second), first.keyId))
+    clock.now += 59_999
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    clock.now += 1
+    expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
+
+    const start = clock.now
+    await resolver.resolve('0000000000000099')
+    expect(clock.now - start).toBe(5_000)
+  })
+
+  it('VFY-1, COL-7: a newly rotated key arriving during an in-flight unknown-key refresh resolves instead of being cached absent', async () => {
+    const { clock, now, sleep } = controlledClock()
+    clock.now = 100_000
+    let markSecondReadStarted: (() => void) | undefined
+    const secondReadStarted = new Promise<void>(resolve => { markSecondReadStarted = resolve })
+    let releaseFirstRefresh: (() => void) | undefined
+    let reads = 0
+    const load = vi.fn<ManifestLoader>(async () => {
+      reads++
+      if (reads === 1) return manifestOf(first)
+      if (reads === 2) {
+        markSecondReadStarted?.()
+        await new Promise<void>(resolve => { releaseFirstRefresh = resolve })
+        return manifestOf(first)
+      }
+      return manifestOf(first, second)
+    })
+    const resolver = new KeyResolver(load, files(first, second).read, { now, sleep, minRefreshIntervalMs: 1_000 })
+
+    expect(await resolver.resolve(first.keyId)).toEqual(resolved(first))
+    const unknownLookup = resolver.resolve('00000000000000aa')
+    await secondReadStarted
+    const rotatedLookup = resolver.resolve(second.keyId)
+    releaseFirstRefresh?.()
+
+    expect(await unknownLookup).toEqual(unresolvable('00000000000000aa'))
+    expect(await rotatedLookup).toEqual(resolved(second))
+  })
 })
 
 describe('invalidate', () => {

@@ -154,13 +154,22 @@ const listDraftPageNames = async (): Promise<string[]> => {
   return listing.files.map(file => fullyQualifiedNameToFilename(file.name))
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isStoredNode = (value: unknown): value is StoredNode =>
+  isRecord(value) &&
+  (value.data === undefined || (isRecord(value.data) && Object.values(value.data).every(isRecord)))
+
 /** ND18: the current nodes of a stored draft entry, or `undefined` when it cannot be read as one. */
 const readDraftNodes = async (name: string): Promise<StoredNode[] | undefined> => {
   try {
     const entry = await getInternalObjectFlatted(`${pageEntriesPath}${name}`) as { contents?: { nodes?: unknown } } | null
     const nodes = entry?.contents?.nodes
-    if (typeof nodes !== 'object' || nodes === null) return undefined
-    return Object.values(nodes) as StoredNode[]
+    if (!isRecord(nodes)) return undefined
+    const values = Object.values(nodes)
+    if (!values.every(isStoredNode)) return undefined
+    return values
   } catch {
     return undefined
   }

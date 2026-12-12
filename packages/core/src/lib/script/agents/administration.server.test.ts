@@ -10,6 +10,7 @@ import type { ObjectReference } from '@genoacms/contracts/storage'
 
 const hooks = vi.hoisted(() => ({
   locked: false,
+  grantCacheSeconds: 0,
   afterRead: undefined as ((reference: ObjectReference) => Promise<void>) | undefined
 }))
 
@@ -33,7 +34,8 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders,
+  cachedAccessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: hooks.grantCacheSeconds })
 }))
 
 vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
@@ -64,6 +66,7 @@ beforeEach(() => {
   clearDeclarations()
   hooks.afterRead = undefined
   hooks.locked = false
+  hooks.grantCacheSeconds = 0
   declared.roles.Builder = [{ permission: 'pages:read', resource: '*' }, { permission: 'components:read', resource: '*' }]
   declareAgent('agent:e2e-builder', DECLARED_TOKEN, ['Builder'])
 })
@@ -341,5 +344,21 @@ describe('the roles of agents, after the audit', () => {
 
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
     await expectDenied('config:roles:manage', updateAgent(administrator, 'agent:writer', { label: 'W', roles: ['NoSuchRole'] }))
+  })
+
+  it('RES-4: updateAgent and revokeAgent invalidate the local grant cache immediately', async () => {
+    const { createAgent, updateAgent, revokeAgent } = await administration()
+    const { getAuthContext, forgetAllSubjects } = await importModule('#lib/script/authorization/grants.server.js')
+    hooks.grantCacheSeconds = 300
+    forgetAllSubjects()
+    await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
+
+    expect((await getAuthContext('agent:writer'))?.grants.map((grant: Parsed) => grant.permission)).toContain('pages:read')
+
+    await updateAgent(bothAdministrator, 'agent:writer', { label: 'W', roles: [] })
+    expect((await getAuthContext('agent:writer'))?.grants).toEqual([])
+
+    await revokeAgent(bothAdministrator, 'agent:writer')
+    expect(await getAuthContext('agent:writer')).toBeUndefined()
   })
 })
