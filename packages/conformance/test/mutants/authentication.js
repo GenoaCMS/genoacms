@@ -2,9 +2,44 @@ import { memoryAuthentication } from '../memory.js'
 
 const identity = { subject: 's-ada', email: 'ada@example.com', password: 'lovelace' }
 const disabled = { subject: 's-bob', email: 'bob@example.com', password: 'babbage' }
-const fixture = { identity, disabled }
-const correct = () => memoryAuthentication([identity, { ...disabled, disabled: true }])
+const secondFactor = { subject: 's-cy', email: 'cy@example.com', password: 'colossus' }
+const fixture = { identity, disabled, secondFactor }
+const correct = () => memoryAuthentication([identity, { ...disabled, disabled: true }, { ...secondFactor, secondFactor: true }])
 const identityOf = ({ subject, email }) => ({ subject, email })
+const rightCredentials = (email, password) => [identity, disabled, secondFactor].some(who => who.email === email && who.password === password)
+/** An extra property whose value is `undefined`, which a lenient comparison does not see. */
+const withExtraProperty = (answer) => answer !== null && 'subject' in answer ? { ...answer, token: undefined } : answer
+
+async function throttledUnlessRight (email, password) {
+  if (!rightCredentials(email, password)) throw new Error('authentication/throttled')
+  return await correct().authenticate(email, password)
+}
+
+/** Answers every second right password of `who` with `credentials`. */
+function alternating (who) {
+  let asked = 0
+  return {
+    ...correct(),
+    authenticate: async (email, password) => {
+      const answer = await correct().authenticate(email, password)
+      if (email !== who.email || password !== who.password) return answer
+      return asked++ % 2 === 0 ? answer : { rejected: 'credentials' }
+    }
+  }
+}
+
+/** Throttles an email once it has been tried with a wrong password `attempts` times. */
+function locking (attempts) {
+  const failures = new Map()
+  return {
+    ...correct(),
+    authenticate: async (email, password) => {
+      if ((failures.get(email) ?? 0) >= attempts) throw new Error('authentication/throttled')
+      if (!rightCredentials(email, password)) failures.set(email, (failures.get(email) ?? 0) + 1)
+      return await correct().authenticate(email, password)
+    }
+  }
+}
 
 /** One adapter per suite test, each violating exactly that test's assertion (CONF-4). */
 const MUTANTS = {
@@ -18,7 +53,7 @@ const MUTANTS = {
   },
   'an unknown email answers null': {
     tests: ['AUTHN-2: an unknown email is rejected for credentials'],
-    adapter: () => ({ ...correct(), authenticate: async (email, password) => [identity.email, disabled.email].includes(email) ? correct().authenticate(email, password) : null })
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => [identity.email, disabled.email, secondFactor.email].includes(email) ? correct().authenticate(email, password) : null })
   },
   'a disabled identity signs in': {
     tests: ['AUTHN-2: a disabled identity\'s correct password is rejected', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
@@ -77,7 +112,7 @@ const MUTANTS = {
   },
   'an unknown email signs in with another password': {
     tests: ['AUTHN-2: an unknown email is rejected for credentials'],
-    adapter: () => ({ ...correct(), authenticate: async (email, password) => ![identity.email, disabled.email].includes(email) && password !== identity.password ? identityOf(identity) : correct().authenticate(email, password) })
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => ![identity.email, disabled.email, secondFactor.email].includes(email) && password !== identity.password ? identityOf(identity) : correct().authenticate(email, password) })
   },
   'getIdentity accepts a suffix': {
     tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
@@ -97,7 +132,7 @@ const MUTANTS = {
   },
   'an unknown subject is found': {
     tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
-    adapter: () => ({ ...correct(), getIdentity: async (subject) => [identity.subject, disabled.subject].includes(subject) ? correct().getIdentity(subject) : { subject, email: 'x@example.com' } })
+    adapter: () => ({ ...correct(), getIdentity: async (subject) => [identity.subject, disabled.subject, secondFactor.subject].includes(subject) ? correct().getIdentity(subject) : { subject, email: 'x@example.com' } })
   },
   'a disabled subject is found': {
     tests: ['AUTHN-4: getIdentity returns null for a disabled subject', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
@@ -152,6 +187,59 @@ const MUTANTS = {
   'a fullwidth subject is found': {
     tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => correct().getIdentity(subject.normalize('NFKC')) })
+  },
+  'a tag after + in the email is ignored': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replace(/\+[^@]*(?=@)/, ''), password) })
+  },
+  'a suffix after # in the email is ignored': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replace(/#[^@]*/, ''), password) })
+  },
+  'dots in the local part are ignored': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replace(/\.(?=[^@]*@)/g, ''), password) })
+  },
+  'a fullwidth email is found': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.normalize('NFKC'), password) })
+  },
+  'a combining mark in the email is ignored': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replaceAll('́', ''), password) })
+  },
+  'an invisible prefix in the email is ignored': {
+    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => correct().authenticate(email.replace(/^​/, ''), password) })
+  },
+  'a trailing newline is ignored': {
+    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => email === identity.email && password.replace(/\n+$/, '') === identity.password ? identityOf(identity) : correct().authenticate(email, password) })
+  },
+  'a second-factor identity signs in': {
+    tests: ['AUTHN-2: a second-factor identity\'s correct password is rejected', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => email === secondFactor.email && password === secondFactor.password ? identityOf(secondFactor) : correct().authenticate(email, password) })
+  },
+  'the second factor is asked for before the password': {
+    tests: ['AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials', 'AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => email === secondFactor.email ? { rejected: 'second-factor-required' } : correct().authenticate(email, password) })
+  },
+  'every wrong input throttles': {
+    tests: [
+      'AUTHN-2: a wrong password is rejected for credentials',
+      'AUTHN-2: an unknown email is rejected for credentials',
+      'AUTHN-2: a disabled identity\'s wrong password is rejected for credentials',
+      'AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials'
+    ],
+    adapter: () => ({ ...correct(), authenticate: throttledUnlessRight })
+  },
+  'the identity carries an extra property': {
+    tests: ['AUTHN-2: the fixture\'s credentials return its identity'],
+    adapter: () => ({ ...correct(), authenticate: async (email, password) => withExtraProperty(await correct().authenticate(email, password)) })
+  },
+  'the looked up identity carries an extra property': {
+    tests: ['AUTHN-4: getIdentity returns the fixture\'s identity'],
+    adapter: () => ({ ...correct(), getIdentity: async (subject) => withExtraProperty(await correct().getIdentity(subject)) })
   }
 }
 
@@ -165,6 +253,15 @@ const CONFORMING = {
         throw new Error('authentication/throttled')
       }
     })
+  },
+  'a disabled identity alternates between disabled and credentials': {
+    adapter: () => alternating(disabled)
+  },
+  'a second-factor identity alternates between second-factor-required and credentials': {
+    adapter: () => alternating(secondFactor)
+  },
+  'an account locks after three wrong passwords': {
+    adapter: () => locking(3)
   }
 }
 

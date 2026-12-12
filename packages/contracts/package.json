@@ -54,7 +54,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "check": "tsc -p test/types/tsconfig.json"
+    "check": "tsc -p tsconfig.test-d.json --noEmit"
   },
   "dependencies": {
     "@genoacms/internal": "workspace:^"

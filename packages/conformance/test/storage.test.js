@@ -42,7 +42,7 @@ async function inBatches (items, size, work) {
 }
 
 describe('the storage suite', () => {
-  it('CONF-2: each assertion fails against its mutant', async () => {
+  it('CONF-2, CONF-6: each assertion fails against its mutant', async () => {
     const outcomes = await inBatches(Object.entries(MUTANTS), PARALLEL_CHILDREN, async ([mutant, { tests }]) =>
       ({ mutant, failed: (await runAgainst(mutant)).failed, expected: [...tests].sort() }))
     expect(outcomes.map(({ mutant, failed }) => ({ mutant, failed })))

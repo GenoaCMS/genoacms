@@ -44,6 +44,26 @@ const heldValues = (target: object): string[] => {
   }
   return values
 }
+/** Every string reachable from a value: its own properties at any depth, those of functions, and the entries of maps and sets. */
+const reachableStrings = (value: unknown, seen = new Set<unknown>()): string[] => {
+  if (typeof value === 'string') return [value]
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null || seen.has(value)) return []
+  seen.add(value)
+  const entries = value instanceof Map || value instanceof Set ? [...value].flat() : []
+  const properties = Reflect.ownKeys(value).map(key => Reflect.getOwnPropertyDescriptor(value, key)?.value as unknown)
+  return [...entries, ...properties].flatMap(held => reachableStrings(held, seen))
+}
+const captureOutput = (): string[] => {
+  const written: string[] = []
+  for (const key of Object.keys(console) as Array<keyof Console>) {
+    if (typeof console[key] !== 'function') continue
+    vi.spyOn(console, key as 'log').mockImplementation((...line: unknown[]) => { written.push(line.map(stringOf).join(' ')) })
+  }
+  for (const stream of [process.stdout, process.stderr]) {
+    vi.spyOn(stream, 'write').mockImplementation((chunk: unknown) => { written.push(String(chunk)); return true })
+  }
+  return written
+}
 const replaceTimeout = (): AbortController[] => {
   const controllers: AbortController[] = []
   vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
@@ -156,6 +176,32 @@ describe('signing in', () => {
 
     expect(JSON.stringify(result)).not.toMatch(/id-token|refresh-token/)
     for (const spy of logged) expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('AUTH-8: tokens are discarded (never returned, logged, stored on the adapter, or resent)', async () => {
+    const tokens = { idToken: 'secret-id-token', refreshToken: 'secret-refresh-token' }
+    const holdingToken = (value: string): boolean => Object.values(tokens).some(token => value.includes(token))
+    for (const options of [{}, { apiKey: 'api-key' }]) {
+      sent = []
+      const written = captureOutput()
+      const adapter = provider(options)
+      const keys = Reflect.ownKeys(adapter)
+      reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', ...tokens })
+
+      const result = await adapter.authenticate('ada@example.com', 'lovelace')
+      await adapter.authenticate('ada@example.com', 'lovelace')
+      reply = json(200, { users: [{ localId: 'uid-ada', email: 'ada@example.com' }] })
+      const found = await adapter.getIdentity('uid-ada')
+
+      expect(Reflect.ownKeys(result)).toEqual(['subject', 'email'])
+      expect(Reflect.ownKeys(found as object)).toEqual(['subject', 'email'])
+      expect(Reflect.ownKeys(adapter)).toEqual(keys)
+      expect(reachableStrings(adapter).filter(holdingToken)).toEqual([])
+      expect(sent).toHaveLength(3)
+      const requests = sent.map(({ url, init }) => `${url.href} ${JSON.stringify(init.headers)} ${String(init.body)}`)
+      expect(requests.filter(holdingToken)).toEqual([])
+      expect(written.filter(holdingToken)).toEqual([])
+    }
   })
 
   it('AUTH-2: sends the JSON content type with and without an API key', async () => {

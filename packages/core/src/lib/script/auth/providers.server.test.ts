@@ -355,3 +355,101 @@ describe('agent subjects at sign-in', () => {
     expect([...warnings, ...errors].some(line => line.includes('idp'))).toBe(true)
   })
 })
+
+describe('the cases CS4 found untested', () => {
+  /** An email and a subject that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
+  const UNNORMALIZED = { subject: '  S-Ａdá  ', email: '  Ａda  Lóve\t@Example.COM ' }
+  const malformed: unknown[] = [
+    { subject: '', email: EMAIL },
+    { subject: 1, email: EMAIL },
+    { subject: ['s-ada'], email: EMAIL },
+    { email: EMAIL },
+    { subject: 's-ada' },
+    { subject: 's-ada', email: 1 },
+    { subject: 's-ada', email: null },
+    'ada',
+    true
+  ]
+  const answering = (answer: unknown): Partial<Adapter> => ({ authenticate: async () => answer as Identity, getIdentity: async () => answer as Identity })
+  const written = (): string[] => [...warnings, ...errors, ...others]
+
+  it('AUTHN-5: an identity needs a non-empty string subject and a string email', async () => {
+    for (const answer of malformed) {
+      errors.length = 0
+      configured.providers = { a: answering(answer), b: returning(ada) }
+
+      expect(await signIn(EMAIL, PASSWORD), JSON.stringify(answer)).toEqual({ outcome: 'signed-in', provider: 'b', identity: ada })
+      expect(errors, JSON.stringify(answer)).toEqual(['[genoacms:auth] provider a failed: authentication/invalid-answer'])
+    }
+    const emptyEmail = { subject: 's-ada', email: '' }
+    configured.providers = { a: answering(emptyEmail) }
+    expect(await signIn(EMAIL, PASSWORD)).toEqual({ outcome: 'signed-in', provider: 'a', identity: emptyEmail })
+  })
+
+  it('AUTHN-7: a getIdentity answer that is not an identity fails the revalidation', async () => {
+    for (const answer of malformed) {
+      configured.providers = { a: answering(answer) }
+
+      await expect(revalidate(ada.subject, 'a'), JSON.stringify(answer)).rejects.toThrow('session/revalidation-failed: a: authentication/invalid-answer')
+    }
+  })
+
+  it('AUTHN-7: an invalid answer in the lookup in order is a failure that moves on to the next provider', async () => {
+    const invalid = answering({ subject: '', email: EMAIL })
+
+    configured.providers = { a: invalid, b: knowing(ada) }
+    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
+    expect(calls).toEqual(['a.getIdentity', 'b.getIdentity'])
+
+    configured.providers = { a: invalid, b: knowing(null) }
+    await expect(revalidate(ada.subject, undefined)).rejects.toThrow('session/revalidation-failed: a: authentication/invalid-answer')
+
+    configured.providers = { a: knowing(null), b: invalid }
+    await expect(revalidate(ada.subject, undefined)).rejects.toThrow('session/revalidation-failed: b: authentication/invalid-answer')
+  })
+
+  it('AUTHN-5: no branch of the trial logs the email or the password', async () => {
+    const trials: Array<Record<string, Provider>> = [
+      { a: returning(ada) },
+      { a: rejecting('credentials') },
+      { a: rejecting('disabled') },
+      { a: rejecting('second-factor-required') },
+      { a: throwing('authentication/throttled') },
+      { a: throwing('authentication/provider-failed: 503 down') },
+      { a: new Error('provider/secret-unavailable: a') },
+      { a: answering({ subject: '', email: EMAIL }) },
+      { a: answering({ rejected: 'bogus', email: EMAIL, password: PASSWORD }) },
+      { a: answering(null) },
+      { a: returning({ subject: 'agent:x', email: EMAIL }) },
+      {}
+    ]
+    for (const providers of trials) {
+      configured.providers = providers
+
+      await signIn(EMAIL, PASSWORD)
+    }
+
+    for (const line of written()) {
+      expect(line.toLowerCase()).not.toContain(EMAIL.toLowerCase())
+      expect(line).not.toContain(PASSWORD)
+    }
+  })
+
+  it('AUTHN-5, AUTHN-7: an identity is passed on exactly as the provider returned it', async () => {
+    configured.providers = { a: returning(UNNORMALIZED) }
+
+    expect(await signIn(EMAIL, PASSWORD)).toStrictEqual({ outcome: 'signed-in', provider: 'a', identity: UNNORMALIZED })
+    expect(await revalidate(UNNORMALIZED.subject, 'a')).toStrictEqual(UNNORMALIZED)
+    expect(await revalidate(UNNORMALIZED.subject, undefined)).toStrictEqual(UNNORMALIZED)
+  })
+
+  it('AUTHN-7: the subject reaches getIdentity verbatim', async () => {
+    const asked: string[] = []
+    configured.providers = { a: { getIdentity: async subject => { asked.push(subject); return null } } }
+
+    await revalidate(UNNORMALIZED.subject, 'a')
+    await revalidate(UNNORMALIZED.subject, undefined)
+
+    expect(asked).toStrictEqual([UNNORMALIZED.subject, UNNORMALIZED.subject])
+  })
+})

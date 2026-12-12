@@ -58,6 +58,46 @@ describe('the array authentication runtime', () => {
         expect(await provider.getIdentity('ada@example.com')).toBeNull()
     })
 
+    it('AUTHN-13, AUTHN-3: a subject that is not a string is refused by index', () => {
+        const credentials = [ada, ...[1, true, {}, ['s-ada']].map((subject, index) => ({ ...ada, subject, email: `${index}@x` }))]
+        expect(() => runtime.create({ credentials }, ctx)).toThrow(/^authentication\/missing-subject: at index 1, 2, 3, 4$/)
+    })
+
+    it('AUTHN-13, AUTHN-3: an entry whose email is missing, empty or not a string is refused by index', () => {
+        const { email, ...withoutEmail } = ada
+        const credentials = [ada, { ...withoutEmail, subject: 's-1' }, ...['', 7, null, ['a@x']].map((email, index) => ({ ...ada, subject: `s-${index + 2}`, email }))]
+        expect(() => runtime.create({ credentials }, ctx)).toThrow(/^authentication\/missing-email: at index 1, 2, 3, 4, 5$/)
+    })
+
+    it('AUTHN-13: a hole in the list is an entry without a subject', () => {
+        const credentials = [ada]
+        credentials[2] = { ...ada, subject: 's-2', email: 'two@x' }
+        expect(() => runtime.create({ credentials }, ctx)).toThrow(/^authentication\/missing-subject: at index 1$/)
+    })
+
+    it('AUTHN-13, AUTHN-3: a duplicate email is refused, naming indices only', () => {
+        const credentials = [ada, { ...ada, subject: 's-1' }, { ...ada, subject: 's-2', email: 'two@x' }, { ...ada, subject: 's-3' }]
+        expect(() => runtime.create({ credentials }, ctx)).toThrow(/^authentication\/duplicate-email: at index 1, 3$/)
+    })
+
+    it('AUTHN-13, AUTHN-3: a duplicate subject is refused, naming indices only', () => {
+        const credentials = [ada, { ...ada, email: 'one@x' }, { ...ada, subject: 's-two', email: 'two@x' }, { ...ada, email: 'three@x' }]
+        expect(() => runtime.create({ credentials }, ctx)).toThrow(/^authentication\/duplicate-subject: at index 1, 3$/)
+    })
+
+    it('AUTHN-13: emails that differ in case or surrounding whitespace are different entries', () => {
+        const credentials = [ada, { ...ada, subject: 's-1', email: 'Ada@example.com' }, { ...ada, subject: 's-2', email: ' ada@example.com' }]
+        expect(() => runtime.create({ credentials }, ctx)).not.toThrow()
+    })
+
+    it('AUTHN-13: email and password match exactly', async () => {
+        const provider = runtime.create({ credentials: [{ ...ada, password: 'Lovelace' }] }, ctx)
+        expect(await provider.authenticate(ada.email, 'Lovelace')).toEqual({ subject: ada.subject, email: ada.email })
+        for (const [email, password] of [['Ada@example.com', 'Lovelace'], [' ada@example.com', 'Lovelace'], ['ada@example.com ', 'Lovelace'], [ada.email, 'lovelace'], [ada.email, 'Lovelace ']]) {
+            expect(await provider.authenticate(email, password)).toEqual({ rejected: 'credentials' })
+        }
+    })
+
     it('keeps two providers independent', async () => {
         const first = runtime.create({ credentials: [ada] }, ctx)
         const second = runtime.create({ credentials: [{ subject: 's-bob', email: 'bob@example.com', password: 'b' }] }, ctx)

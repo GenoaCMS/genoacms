@@ -93,6 +93,7 @@ const EXPIRY = Date.now() + 14 * 24 * 60 * 60 * 1_000
 
 const started = { familyId: 'family-1', token: 'refresh-token-1', expiresAt: EXPIRY }
 const startedWith: unknown[][] = []
+const sessionStore: { failure?: Error } = {}
 const refreshOutcome: { value: unknown } = { value: undefined }
 const revoked: string[] = []
 
@@ -109,7 +110,7 @@ async function refreshingCurrent (revalidate: Revalidate): Promise<unknown> {
 }
 
 vi.mock('./session.server', () => ({
-  startSession: async (...args: unknown[]) => { startedWith.push(args); return started },
+  startSession: async (...args: unknown[]) => { startedWith.push(args); if (sessionStore.failure !== undefined) throw sessionStore.failure; return started },
   refreshSession: async (_familyId: string, _token: string, revalidate: Revalidate) =>
     refreshOutcome.value ?? await refreshingCurrent(revalidate),
   revokeSession: async (familyId: string) => { revoked.push(familyId) }
@@ -147,6 +148,7 @@ beforeEach(() => {
   credentials.valid = true
   credentials.failure = 'invalid-credentials'
   startedWith.length = 0
+  sessionStore.failure = undefined
   principal.known = true
   principal.failure = undefined
   refreshOutcome.value = undefined
@@ -630,6 +632,87 @@ describe('a damaged security policy', () => {
       expect((exp as number) - (iat as number)).toBe(60)
     } finally {
       access.answer = healthy
+    }
+  })
+})
+
+describe('the cases CS4 found untested', () => {
+  /** A subject and emails that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
+  const subject = '  S-Ａdá  '
+  const email = '  Ａda  Lóve\t@Example.COM '
+  const renewed = '  Ｂob  Rénee\t@New.Example.COM '
+
+  const expiredCookie = async (): Promise<string> => {
+    const { packSessionCookie } = await import('./sessionCookie')
+    return packSessionCookie({ accessToken: await accessTokenFor('-1s'), refreshToken: started.token, familyId: started.familyId })
+  }
+
+  const captureOutput = (): string[] => {
+    const lines: string[] = []
+    for (const channel of Object.keys(console) as Array<keyof Console>) {
+      if (typeof console[channel] !== 'function') continue
+      vi.spyOn(console, channel as 'log').mockImplementation((...line: unknown[]) => { lines.push(line.map(part => part instanceof Error ? part.message : typeof part === 'string' ? part : JSON.stringify(part)).join(' ')) })
+    }
+    for (const stream of [process.stdout, process.stderr]) {
+      vi.spyOn(stream, 'write').mockImplementation((chunk: unknown) => { lines.push(String(chunk)); return true })
+    }
+    return lines
+  }
+
+  it('AUTHN-5: an unnormalized identity reaches the session and the access token unchanged', async () => {
+    admitted.value = { subject, email }
+    const { login } = await authModule()
+    const { cookies, jar } = cookieJar()
+
+    await login(identity.email, 'password', cookies, '127.0.0.1')
+
+    expect(startedWith).toStrictEqual([[{ subject, email }, 'b']])
+    expect(decodeJwt((await sessionIn(jar))?.accessToken as string)).toMatchObject({ sub: subject, email })
+  })
+
+  it('AUTHN-7: a renewal revalidates the subject verbatim and carries the email as given', async () => {
+    currentFamily.value = { subject, email, provider: 'b' }
+    revalidation.answer = async () => ({ subject, email: renewed })
+    const { authenticateRequest } = await authModule()
+
+    const refreshed = await authenticateRequest(cookieJar({ [COOKIE_NAME]: await expiredCookie() }).cookies)
+    expect(revalidated).toStrictEqual([[subject, 'b']])
+    expect(refreshed?.email).toBe(renewed)
+
+    refreshOutcome.value = { outcome: 'concurrent', subject, email, provider: 'b', expiresAt: EXPIRY }
+    const concurrent = await authenticateRequest(cookieJar({ [COOKIE_NAME]: await expiredCookie() }).cookies)
+    expect(concurrent).toMatchObject({ sub: subject, email })
+  })
+
+  it('AUTHN-5: no branch of a sign-in logs the typed or the returned email', async () => {
+    const typed = 'Typed.Person@Example.test'
+    const returned = 'Returned.Person@Example.test'
+    admitted.value = { subject: identity.subject, email: returned }
+    const lines = captureOutput()
+    const { login } = await authModule()
+    const attempt = async (): Promise<void> => { await login(typed, 'password', cookieJar().cookies, '127.0.0.1').catch(() => undefined) }
+
+    await attempt()
+    sessionStore.failure = new Error('storage/unavailable')
+    await attempt()
+    principal.failure = new Error('storage/unavailable')
+    await attempt()
+    principal.failure = undefined
+    principal.known = false
+    await attempt()
+    for (const failure of ['invalid-credentials', 'too-many-attempts', 'sign-in-unavailable'] as const) {
+      credentials.valid = false
+      credentials.failure = failure
+      await attempt()
+    }
+    limited.verdict = 'too-many-attempts'
+    await attempt()
+    limited.unreadable = new Error('storage/unavailable')
+    await attempt()
+    vi.restoreAllMocks()
+
+    for (const line of lines) {
+      for (const secret of [typed, returned]) expect(line.toLowerCase()).not.toContain(secret.toLowerCase())
     }
   })
 })
