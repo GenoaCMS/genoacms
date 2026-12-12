@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
-    chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync
+    chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync
 } from 'node:fs'
 import { chmod, link, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -159,6 +159,7 @@ describe('the secrets-env runtime', () => {
             leaveLock(lockB, 'abandoned', 60_000)
             const preservedMtime = new Date(statSync(lockB).mtimeMs)
             vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+                linkSync(lockB, join(rootB, 'held-inode'))
                 unlinkSync(lockB)
                 writeFileSync(lockB, 'new-ino-same-mtime')
                 utimesSync(lockB, preservedMtime, preservedMtime)

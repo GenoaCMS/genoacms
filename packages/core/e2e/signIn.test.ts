@@ -196,6 +196,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
     })
 
     it('CJ1d, AUTHN-8: after 5 failures of an email from an address, the right password is refused too', async () => {
+      expect((await signIn(server, ada.email, ada.password)).outcome).toBe('signed-in')
       await failTimes(5, ada)
 
       expect(await signIn(server, ada.email, ada.password)).toEqual(REFUSED)
