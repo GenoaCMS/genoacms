@@ -46,6 +46,7 @@ bucket's configuration.
 | CU7 | 2026-10-18: `gzip` is removed from `UploadOptions`. No caller passes it, and only one adapter honors it (CF47, CU1). It may return as an optional capability (CD1). | STOR-1, STOR-7, RFC-0037 |
 | CU9 | 2026-10-18: a directory's name is `''`, the root, or ends in `/`, everywhere in the contract, as listings already return it. The four directory methods refuse any other name, and `createDirectory('photos/')` writes `photos/.folderPlaceholder` (CF48). | STOR-3, STOR-12, RFC-0037 |
 | CU10 | 2026-10-18: a listing is continued with an opaque page token: `DirectoryContents.next`, absent when the listing is complete, passed back as `DirectoryListingParams.pageToken`. A last name passed as `startAfter` cannot continue a listing, because the store folds the objects under a listed directory back into it (CF46). | STOR-1, STOR-11, RFC-0037 |
+| CU21 | 2026-12-12: a permission denial by the storage service itself is a typed contract error, `StorageAccessDeniedError`, `storage/access-denied`, recognized by name via `isStorageAccessDenied` as `PreconditionFailedError` and `ObjectNotFoundError` are (CD11), preserving the provider's error as `cause` (`storage.md` BU6, BF11). | STOR-17, RFC-0060 |
 
 **CD8. A conditional write on one object is the contract's only concurrency primitive (STOR-6,
 STOR-7).** `uploadObject` takes `ifAbsent` or `ifVersion`, and a refused write throws
@@ -396,3 +397,27 @@ exception to STOR-15.
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`, `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`, `packages/adapter-minio/src/runtime.test.js`, `packages/conformance/src/storage.js`, `packages/contracts/src/storage.test.js`
 - Level: unit, conformance, contract
+
+#### STOR-17 · Access denied by the storage service
+
+```ts
+declare class StorageAccessDeniedError extends Error {
+  readonly name: 'StorageAccessDeniedError'
+  readonly reference: ObjectReference
+  constructor (reference: ObjectReference, options?: ErrorOptions)
+}
+declare function isStorageAccessDenied (error: unknown): boolean
+```
+
+When a storage service refuses an operation with HTTP 403 (`AccessDenied`, GCS HTTP 403, or a GCS
+IAM `SigningError` naming `signBlob` or `PERMISSION_DENIED`), every adapter method that reaches the
+service rejects with `StorageAccessDeniedError`, message `storage/access-denied: <bucket>/<name>`,
+with the provider's error (or batch failure entry) preserved as `cause`. `getObject` rejects before
+returning a stream. `@genoacms/contracts/storage` exports both `StorageAccessDeniedError` and
+`isStorageAccessDenied`, which is true for any non-null object whose `name` is
+`StorageAccessDeniedError` (or whose `cause` chain holds one), and false for everything else (CD11).
+This is an exception to STOR-15.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0060)

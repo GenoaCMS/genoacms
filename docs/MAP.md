@@ -292,6 +292,7 @@ flowchart LR
 | AUTHN-10 · The counter objects (new) | unit, integration | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-11 · The limits are security policy (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-13 · The array adapter (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -578,6 +579,7 @@ flowchart LR
 | OBJ-9 · Creating a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-10 · Deleting a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| OBJ-12 · Access denied (new) | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | PCK-1 · Opening a picker | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PCK-2 · The picker protocol | e2e | BJ3a, OJ5a, OJ5b, OJ5c | [architecture/collections.md](architecture/collections.md) |
 | PCK-3 · Applying a selection | unit | OJ5a | [architecture/collections.md](architecture/collections.md) |
@@ -649,6 +651,7 @@ flowchart LR
 | SEC-10 · Claims do not clean up | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-11 · Deleting a secret | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SHL-1 · The page marks when it is interactive | e2e | VJ1a | [architecture/shell.md](architecture/shell.md) |
+| SHL-2 · Error page and correlation ID (new) | unit | — | [architecture/shell.md](architecture/shell.md) |
 | SRC-1 · A source definition | unit | — | [architecture/components.md](architecture/components.md) |
 | SRC-2 · Opening a component's source | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
 | SRC-3 · The signature preview | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
@@ -666,6 +669,7 @@ flowchart LR
 | STO-10 · Creating a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| STO-13 · Access denied (new) | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STOR-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
@@ -682,6 +686,7 @@ flowchart LR
 | STOR-14 · Moving a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-15 · Failures propagate | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-16 · A missing object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| STOR-17 · Access denied by the storage service (new) | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STS-1 · The buckets a principal sees | unit | BJ1a | [architecture/storage.md](architecture/storage.md) |
 | STS-2 · A permission per operation | unit, e2e | BJ1a, BJ2a, BJ2e, BJ2g | [architecture/storage.md](architecture/storage.md) |
 | STS-3 · Grants do not carry | unit | — | [architecture/storage.md](architecture/storage.md) |

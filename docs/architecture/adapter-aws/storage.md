@@ -144,3 +144,15 @@ and sends nothing more; otherwise it sends `DeleteObject`. Other errors propagat
 
 - Test: `packages/adapter-aws/src/storage/runtime.test.ts`, `packages/adapter-aws/test/contract/storage.test.ts`
 - Level: unit, contract
+
+#### OBJ-12 · Access denied
+
+When S3 answers any service call with HTTP 403 (`error.$metadata?.httpStatusCode === 403`) or
+`error.name === 'AccessDenied'`, or when `DeleteObjects` reports a key with `Code === 'AccessDenied'`,
+the adapter rejects with `StorageAccessDeniedError(reference, { cause: error })` (`contracts/storage.md`
+STOR-17). Note: on S3, `HeadObject` and `GetObject` return HTTP 403 instead of 404 for absent keys
+unless the caller holds `s3:ListBucket` on the bucket (README, IAM).
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0060)

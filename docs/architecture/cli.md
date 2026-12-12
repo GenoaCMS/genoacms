@@ -81,6 +81,7 @@ sequenceDiagram
 | LU2 | 2026-10-02: the CLI answers `-h`/`--help` with the usage of every command, `<command> --help` with that command's, and `-v`/`--version` with its version; an unknown command is an error with the usage, not the menu. A terminal without a command still opens the menu. | LD1 to LD3 |
 | LU3 | 2026-10-02: when a production run refuses a development-only adapter of the config the default lookup found, the CLI names that file and says how to name the production config. The default lookup itself is unchanged (`configuration.md` KU12). | LD4 |
 | LU4 | 2026-10-02: `-c` is short for `--config` and `-m` for `--mode`, and `--mode` also takes `dev` for `development` and `prod` for `production`. | CLI-1 |
+| LU5 | 2026-12-12: `genoa database` opens the storage provider inside `try/finally` so the host always closes on failure (`LF17`), handles `@clack/prompts` cancellation cleanly on both menus, and returns to the mode menu after deleting a collection (`LF18`, RFC-0061). | CLI-10 |
 
 **LD1. One command table drives the menu, the help and the dispatch (LU2; CLI-2, CLI-14,
 CLI-15).** Each command's name, summary, usage, flags, default mode and examples are declared once.

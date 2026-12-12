@@ -126,16 +126,17 @@ An interrupted CLI leaves the operation running on Google's side, and a deploy s
 fail with a conflict until it ends. The client library's polling timeout bounds how long a build may
 take before the CLI reports a failure, while the deploy may still succeed on Google's side.
 
-**GD3. Function settings are target options (GF3, GQ1).** DEP-2 to DEP-4. The runtime default is
-`nodejs22`, the oldest Node runtime still in support at the time of writing. Every other default
-keeps the adapter's earlier behavior.
+**GD3. Function settings are target options (GF3, GQ1, GU14).** DEP-2 to DEP-4. The runtime default
+is `nodejs24` (GU14; originally `nodejs22`, GF40), matching CI's Node 24. Every other default keeps
+the adapter's earlier behavior.
 *Why:* instance limits, memory and the runtime identity are per-instance operational decisions, not
 the adapter's. The service account is the practical fix for GF4, because it lets an operator run the
 function as a dedicated, narrowly-granted account (README, IAM).
 *Cost:* seven more options to validate and document. A well-formed but unsupported `memory` or
 `runtime` value is refused by the platform during the operation, which GD1 reports, not by the
-descriptor at build time. The `nodejs22` default changes the next deploy of every existing instance,
-and goes stale in turn: the platform refuses a decommissioned runtime at deploy time, loudly but late.
+descriptor at build time. Raising the default runtime changes the next deploy of every existing
+instance that omits `runtime`, and goes stale in turn: the platform refuses a decommissioned runtime
+at deploy time, loudly but late.
 Changing `serviceAccount` moves every runtime grant to the new account; the deploy succeeds and the
 instance fails at runtime until the grants follow (GQ2). `minInstances > 0` bills idle instances, and
 ingress `internal` makes the CMS unreachable from a browser without a load balancer or VPC path; the
@@ -186,7 +187,7 @@ leave the machine (`configuration.md` KF9, KF15).
 | GF26 | **The deploy and SvelteKit adapter tests miss parts of their statements** (GS6). Tests pass when: the upload uses a wrong parent or content type, or a missing `storageSource` does not throw (DEP-8); an update sends an `updateMask`, or unset settings are sent (DEP-10); the original error is dropped as `cause` (DEP-11); the URL fallback or its priority changes (DEP-12); the defaults of `out`, `precompress` and `envPrefix` change (ADP-1); `out` is not emptied, or `base` is dropped (ADP-2); deep imports are bundled, sourcemaps or `chunks/` are dropped (ADP-3); the shims or `env: process.env` are dropped (ADP-4); a 308 loses the query string, `cache-control: immutable` is set on every client file, array headers are joined differently, or an unparsable URL answers 500 (ADP-5); `platform` is empty, or empty `X-Forwarded-For` entries are kept (ADP-6); `<envPrefix>XFF_DEPTH` is not read (ADP-7). | fixed, RFC-0027 |
 | GF35 | *History.* **A request path starting with `//` replaces the request URL's host** (ADP-5, GS14). The URL is resolved with `new URL(path, origin)`, so `//evil.example/x` with `ORIGIN=https://cms.example.com` becomes `https://evil.example/x`, and `http://evil.example/x` without `ORIGIN`. The Functions Framework passes such a path through unchanged (local run, 5.0.5). SvelteKit's CSRF check compares the `Origin` header with the URL's origin, so a form on `evil.example` posted to `https://cms.example.com//evil.example/<action>` would pass it. Inferred, not run end to end; whether Google's front end normalizes `//` is unknown. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
 | GF36 | *History.* **An empty `X-Forwarded-For` returns the socket address** (ADP-6, GS14). A header that is present but empty falls back to the socket's address as if it were absent, while one holding only `,` throws. Both have 0 entries, and ADP-6 lets only a missing header fall back. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
-| GF40 | **The runtime default `nodejs22` is one the project no longer tests on (GD3, DEP-2).** CI runs Node 24 (raised to 26, the Active LTS, on 2026-11-01, and back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`); Node 22 is in maintenance and reaches its end of life on 2027-04-30, after which a deploy with the default fails late, as GD3's cost says. Which runtimes Cloud Run functions offers now was not checked. Found 2026-11-01 while raising CI's Node. | open; decided to raise, RFC to come |
+| GF40 | **The runtime default `nodejs22` is one the project no longer tests on (GD3, DEP-2).** CI runs Node 24 (raised to 26, the Active LTS, on 2026-11-01, and back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`); Node 22 is in maintenance and reaches its end of life on 2027-04-30, after which a deploy with the default fails late, as GD3's cost says. Verified 2026-12-12 that Cloud Run functions supports `nodejs24` (deprecation 2028-04-30, decommission 2028-10-31). Found 2026-11-01 while raising CI's Node. | open; decided in GU14, RFC-0063 |
 
 ### History
 

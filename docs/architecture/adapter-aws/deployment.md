@@ -68,6 +68,10 @@ context has no client address, and adapter-node's `getClientAddress()` then thro
 function URL every request carries the Web Adapter's context, and a client's own
 `x-amzn-request-context` does not reach the server as sent (LMB-15's contract test).
 
+**WD12. Lambda runtime defaults to `nodejs24.x` and is configurable via `runtime` (WU8; WF29; LMB-2, LMB-3, LMB-9).** `runtime?: string` matches `/^nodejs\d+\.x$/`, defaults to `nodejs24.x` (supported on Amazon Linux 2023 through 2028-04-30, matching CI's Node 24), and is passed to `CreateFunction` and `UpdateFunctionConfiguration`.
+*Why:* WF29. Hardcoding `nodejs22.x` pinned every deployment to a maintenance runtime CI no longer tests on, and prevented operators from moving to a newer Lambda runtime without waiting for an adapter release. Matching GCP's optional `runtime` setting (`adapter-gcp/deployment.md` GD3, DEP-3) keeps both cloud targets consistent.
+*Cost:* a well-formed but retired or not-yet-available runtime string passes descriptor validation and is refused by Lambda at deploy time.
+
 ### Findings
 
 | # | Finding | State |
@@ -78,7 +82,7 @@ function URL every request carries the Web Adapter's context, and a client's own
 | WF18 | **Dependencies are installed for the operator's platform.** `npm install --omit=dev` runs on the operator's machine, so a native binary is the host's, which Lambda (Linux x64) cannot load. | fixed, RFC-0026 |
 | WF20 | **Empty and non-string options passed LMB-3** (WS5). `functionName`, `memory`, `timeoutSeconds` and `origin` set to `""` were accepted: an empty `functionName` named the archive `.genoacms/deployment/.zip`, and an empty `origin` set `ORIGIN=""` without the forwarded headers. A `role` that was not a string got two reasons, where LMB-3 allows one. | fixed, RFC-0026 |
 | WF25 | **The client address can be forged** (LMB-10, WS2). With `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, RFC-0026's contract test sent `X-Forwarded-For: 203.0.113.9` and the server received exactly `203.0.113.9`: the function URL does not append the client's address, so `getClientAddress()` returned the forged one. | fixed, RFC-0026 |
-| WF29 | **Every function is created on `nodejs22.x` (LMB-9).** The runtime is fixed, not an option, and is one the project no longer tests on: CI runs Node 24 (raised to 26 on 2026-11-01, back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`), and Node 22 reaches its end of life on 2027-04-30. Which runtimes Lambda offers now was not checked. Found 2026-11-01 while raising CI's Node. | open |
+| WF29 | **Every function is created on `nodejs22.x` (LMB-9).** The runtime is fixed, not an option, and is one the project no longer tests on: CI runs Node 24 (raised to 26 on 2026-11-01, back to 24 the same day because `cloudevents@10.0.0`, which `@google-cloud/functions-framework` needs, declares Node `<=24`), and Node 22 reaches its end of life on 2027-04-30. Verified 2026-12-12 that AWS Lambda supports `nodejs24.x` (Amazon Linux 2023, security/bugfix support through 2028-04-30; callback-based handler removal does not affect GenoaCMS because Lambda Web Adapter runs `run.sh` / `genoacms-lambda.js`). Found 2026-11-01 while raising CI's Node. | open; decided in WU8, RFC-0063 |
 
 ### History
 

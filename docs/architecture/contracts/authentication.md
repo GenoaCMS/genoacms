@@ -118,6 +118,7 @@ area answers 303 to `/` and renders nothing; `/` and `/login` answer 200.
 | CU2 | Credentials are **user** credentials, not administrator credentials: any user of an instance may have them. The array adapter's conventional secret is `GENOACMS_CREDENTIALS`, and the provider key in the templates is `users`. Moved from the 2026-09 redesign's U14 (`configuration.md` History). | the CLI templates, the config README, core's configs |
 | CU3 | 2026-10-02: every adapter implements `getIdentity`, and a rejected sign-in carries its reason. Both are within CU1: every adapter can implement them. | CD2, CD3 |
 | CU4 | 2026-10-02: core tries providers one at a time and tells an outage from a wrong password (CF3, CF4). It limits failed sign-ins itself (CQ1): counters in the default bucket, keyed on the pair of email and client address and on the address alone, 5 failures per pair and 50 per address within 15 minutes, as security-policy defaults. | AUTHN-5, CD7 |
+| CU22 | 2026-12-12: close remaining contracts, conformance and authentication hygiene findings (`CF67`, `CF34`, `CF27`, `CF28`, `CF35`, `CF36`, `CF38`, `CF39`, `CF41`, `CF43`, `GF34`): move adapter-model type tests into Vitest `.test-d.ts`, specify and tighten `isRejection` to the three valid reasons, validate array-adapter entries strictly (string subject/email, no duplicate emails/subjects), strengthen the authentication conformance suite (deterministic email/newline variants, optional `secondFactor` fixture, non-constant throttling requirement, allow alternating `disabled`/`credentials`, rename mutant test to `CONF-6`, update README), and close the remaining core and GCP auth test gaps (RFC-0062). | AUTHN-2, AUTHN-3, AUTHN-4, AUTHN-5, AUTHN-7, CONF-1, CONF-4, CONF-6, MOD-1 to MOD-4, MOD-6, AUTH-8 |
 
 **CD2. Core revalidates a session with `getIdentity` at each refresh (CF5).** AUTHN-4, AUTHN-6,
 AUTHN-7.
@@ -417,10 +418,12 @@ it is not revalidated, and its access token carries the provider and email the f
 
 Before it calls any provider, core reads the failures recorded for the **pair**, the email normalized
 as `identities.md` IDS-1 together with the client address, and for the **address** alone. When the
-pair holds at least `signInFailuresPerPair` failures within the last `signInWindowMinutes`, or the
-address at least `signInFailuresPerAddress`, the sign-in fails with `too-many-attempts`: no provider
-is called and nothing is recorded. When the failures cannot be read, the sign-in fails with
-`sign-in-unavailable`.
+pair holds at least `signInFailuresPerPair` failures within the half-open window
+`(now − signInWindowMinutes, now]`, or the address at least `signInFailuresPerAddress`, the sign-in
+fails with `too-many-attempts`: no provider is called and nothing is recorded. When either counter
+cannot be read from storage (any error other than `ObjectNotFoundError`), the sign-in fails with
+`sign-in-unavailable`; a counter object that exists with malformed JSON or shape is treated as empty
+(`{ failures: [] }`) because counter objects are not signed (CD7).
 
 - Test: none yet
 - Level: unit, e2e
@@ -430,8 +433,9 @@ is called and nothing is recorded. When the failures cannot be read, the sign-in
 
 A sign-in that fails with `invalid-credentials` records its time as a failure of the pair and of the
 address. A successful sign-in removes the pair's failures; the address's stay. A sign-in that fails
-with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to record is logged and
-does not change the sign-in's outcome.
+with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to record or to clear
+the pair counter (other than `ObjectNotFoundError` on clear, which is a no-op) is logged without
+naming the email or password and does not change the sign-in's outcome.
 
 - Test: none yet
 - Level: unit, e2e
@@ -447,10 +451,11 @@ Failures are kept in the default bucket, one object per key:
 | address | `.genoacms/security/sign-in/address-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the address's UTF-8 bytes |
 
 The address is what the hosting layer reports as the client address, or `unknown` when it reports
-none. An object holds `{ "failures": [<milliseconds since the epoch>, …] }`, oldest first, keeping only
-failures within the window and at most as many as the key's limit. A write is conditional on the
-object's version as read, or on its absence; on a precondition failure the object is read again and
-the write retried, at most three times in all. The objects are not signed.
+none (`activity.md` ACT-6). An object holds `{ "failures": [<milliseconds since the epoch>, …] }`,
+oldest first, keeping only failures within `(now − signInWindowMinutes, now]` and at most as many as
+the key's limit. A write is conditional on the object's version as read, or on its absence; on a
+precondition failure the object is read again and the write retried, at most three attempts in all.
+The objects are not signed.
 
 - Test: none yet
 - Level: unit, integration
@@ -460,9 +465,13 @@ the write retried, at most three times in all. The objects are not signed.
 
 The security policy carries `signInFailuresPerPair` (default 5, an integer from 1 to 100),
 `signInFailuresPerAddress` (default 50, from 1 to 10,000) and `signInWindowMinutes` (default 15, from
-1 to 1,440). The `security` stanza of the config seeds them like the policy's other values. A stored
-policy without them is valid, and takes them from the stanza or the defaults; a value outside its
-range is refused as the policy's other values are.
+1 to 1,440). The `security` stanza of the config seeds them like the policy's other values, and the
+security policy screen (`/configuration/security`) edits them alongside the other numeric fields. A
+stored policy without them is valid, and takes them from the stanza or the defaults; a value outside
+its range is refused as the policy's other values are. While the stored policy is damaged or
+unreachable (`signing.md` POL-3), `accessPolicy()` falls back to the default sign-in limits (5, 50,
+15) so sign-in remains rate-limited without locking an administrator out on a single mistyped
+password during recovery.
 
 - Test: none yet
 - Level: unit
@@ -476,3 +485,24 @@ redirect to `/`, and renders nothing of the page. `/` and `/login` are served wi
 
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
+
+#### AUTHN-13 · The array adapter
+
+`@genoacms/authentication-adapter-array` validates its options and resolved `credentials` list as
+follows:
+
+- Its descriptor refuses any option other than `credentials` (`unknown option '<key>'`) and refuses
+  a missing `credentials` option (`credentials is required`).
+- Its runtime `create` requires `credentials` to be an array (`authentication/missing-credentials`).
+- Each entry must be an object with a non-empty string `subject`
+  (`authentication/missing-subject: at index <indices>`), a non-empty string `email`
+  (`authentication/missing-email: at index <indices>`), and a string `password`
+  (`authentication/missing-password: at index <indices>`).
+- Duplicate `email` values throw `authentication/duplicate-email: at index <indices>`, and duplicate
+  `subject` values throw `authentication/duplicate-subject: at index <indices>`, naming indices only
+  (AUTHN-3).
+- `authenticate(email, password)` matches `email` and `password` strictly (`===`, case-sensitive).
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0062)

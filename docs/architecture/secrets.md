@@ -85,6 +85,7 @@ sequenceDiagram
 | SU3 | Inline credentials stay allowed, but only when written explicitly. | `inline()` exists, and a production build warns once per inline field (LDR-14). |
 | SU11 | `packages/core/.env` held the dev instance's signing seeds. The author moved it once, by hand, to `packages/core/.genoacms/secrets.env` when core switched stores. | No path override and no fallback in code. Agents never read or move secret files. |
 | SU12 | Several instances share one secrets store, each under a prefix of its own: `secrets.prefix`, joined to a key as `<prefix>__<key>`, applied to every key the host gives the store and never to an `env()` variable. A prefix set on an instance that already holds secrets is not migrated. Decided 2026-11-26, issue #28; RFC-0050. | REF-9, LDR-22. An instance that sets or changes its prefix meets an empty store: it mints a new root key, and nothing signed before verifies. |
+| SU13 | 2026-12-12: close all five open secrets findings (`SF1` to `SF5`): do not cache missing secret reads, exclude secrets-store construction from the per-secret read timeout, expire stale `.lock` files safely, collapse duplicate keys on rewrite, and tighten existing dev secrets file permissions to `0600` (RFC-0061). | SD9, REF-4, REF-5, DST-3, DST-6, DST-7 |
 
 **SD5. Secrets are typed references, resolved by the host just before construction.**
 `secret('KEY')`, `env('VAR')` and `inline(value)` are the only ways to fill a credential option.
@@ -115,7 +116,8 @@ next cold start reads the new version; a long-running Node server applies it on 
 deploy does.
 *Why:* reconstructing live clients under load is a source of bugs, and a reload endpoint is an
 attack surface.
-*Cost:* no live rotation, and a key missing at the first read stays missing until restart (SF1).
+*Cost:* no live rotation for secrets that already resolved (missing keys are not cached once SD9 is
+implemented, SF1).
 
 **SD8. The host applies the prefix, not the adapters.** `host.secrets()` returns
 the configured store wrapped, so that each key its caller names reaches the adapter as
@@ -130,6 +132,13 @@ another instance changes in one line.
 *Cost:* whatever reaches the store without the host, a cloud console, a script or a consumer
 reading the key manifest's mark (`signing.md` VFY-2), must write the prefixed name. An instance
 without a prefix still shares names with any `secret()` key that contains `__`.
+
+**SD9. Missing secrets are not cached, store construction has its own deadline, and the dev store self-heals stale locks, duplicate keys and loose file modes (SU13; SF1 to SF5; REF-4, REF-5, DST-3, DST-6, DST-7).**
+- `SecretCache` keeps only resolved string values; an `undefined` resolution is evicted once settled (concurrent callers still coalesce on the in-flight read), so a secret provisioned after a failed attempt is seen without restarting the process (SF1).
+- `readSecret` bounds `host.secrets()` construction with its own `secretTimeoutMs` deadline failing with `provider/secrets-unavailable: secrets store did not initialize within <ms> ms`, and then bounds `store.getSecret(key)` with a separate `secretTimeoutMs` deadline failing with `provider/secret-unavailable: <path> → <key>: no answer within <ms> ms`, so slow store construction neither consumes a secret's read deadline nor wedges startup indefinitely (SF2).
+- `adapter-secrets-env` writes a unique per-claim token into `<path>.lock`. A lock file whose `mtime` is at least 30 s old is treated as stale: a waiter atomically renames it to a unique sibling, re-`stat`s the renamed file to verify its `ino` and `mtimeMs` still match the stale entry (restoring it with `link` if a concurrent waiter already replaced the lock with a fresh one), and unlinks it only when confirmed stale; `releaseLock` unlinks `<path>.lock` only when it still holds the caller's own token (SF3). `upsertEntry` replaces the first occurrence of a key and drops all later duplicate lines so reads and writes agree (SF4). `writeEnvFile` tightens an existing file's permissions to `0600` before writing its content so a pre-existing hand-created file never briefly holds new secrets under wider permissions (SF5).
+*Why:* each of SF1 to SF5 is a self-inflicted operational trap (sticky missing secrets, misleading timeouts, wedged dev lockfiles after a crash, silent value reversion after restart, and leaked dev permissions).
+*Cost:* repeated failed constructions referencing an absent secret ask the store again; a process paused for more than 30 s while holding the dev lockfile could have its lock broken by another process.
 
 **Recommended production form.** The cloud's secrets adapter with `credentials` omitted, which uses
 the platform's own identity (on Cloud Run, the function's service account). Every other credential

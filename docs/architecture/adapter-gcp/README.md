@@ -87,6 +87,7 @@ flowchart LR
 | GU12 | 2026-10-02: AUTH-4 and AUTH-6 are verified at `unit` only. A second factor needs the Identity Platform upgrade with multi-factor enabled, which the author defers, and provoking throttling could throttle CI's address for the other contract tests. A contract test is added when either changes. | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GU4 | 2026-09-28: the SvelteKit adapter honors `ORIGIN` and `XFF_DEPTH` rather than dropping `env.js` or adopting all of adapter-node's variables (GF7, GF14). | [`deployment.md`](deployment.md) GD5 |
 | GU13 | 2026-10-30: on SvelteKit 3 the SvelteKit adapter takes the origin from the build (`paths.origin`) instead of `ORIGIN`, bundles the server in Vite's own build, and supports SvelteKit 3 only, as 2.0.0 ([`build.md`](../build.md) PU16, PU18, PU19). | [`deployment.md`](deployment.md) GD5, ADP-3, ADP-4 |
+| GU14 | 2026-12-12: raise the default Cloud Run functions runtime from `nodejs22` to `nodejs24` ahead of Node 22 EOL (2027-04-30), matching CI's Node 24 (`deployment.md` GF40). | [`deployment.md`](deployment.md) GD3, DEP-3, DEP-4, RFC-0063 |
 
 **GD6. Every current runtime statement has a unit test (GF12, GF13, and SEC and DEP gaps).**
 RFC-0024. STO-4 to STO-12, DB-3 to DB-7, SEC-3, SEC-5, SEC-10, SEC-11 and DEP-13 get unit
@@ -220,6 +221,7 @@ Every `G` ID, where it lives, and its state.
 | GU3 | Deployment and secrets fixes approved | decided | README |
 | GU4 | `ORIGIN` and `XFF_DEPTH` over the alternatives | decided | README |
 | GU13 | SvelteKit 3: origin from the build, one bundling pass, 2.0.0 | decided | README |
+| GU14 | Raise default Cloud Run functions runtime to `nodejs24` | decided, RFC-0063 | [`deployment.md`](deployment.md) |
 | GU5 | SEC-9 and SEC-10 at `unit` only | decided | [`secrets.md`](secrets.md) |
 | GU6 | Contract tests in production's project, confined per run | decided | README |
 | GU7 | A real deploy on every push to `main` | decided | [`deployment.md`](deployment.md) |
@@ -281,7 +283,7 @@ Every `G` ID, where it lives, and its state.
 | GF37 | STO-3 is tested through `getObject` only | fixed, RFC-0033 | [`storage.md`](storage.md) |
 | GF38 | Deleting a directory of more than one page never ends | fixed | [`storage.md`](storage.md) |
 | GF39 | A read right after an overwrite can return the previous value | open | [`secrets.md`](secrets.md) |
-| GF40 | The runtime default `nodejs22` is one CI no longer tests on | open; decided to raise, RFC to come | [`deployment.md`](deployment.md) |
+| GF40 | The runtime default `nodejs22` is one CI no longer tests on | open; decided in GU14, RFC-0063 | [`deployment.md`](deployment.md) |
 | GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |

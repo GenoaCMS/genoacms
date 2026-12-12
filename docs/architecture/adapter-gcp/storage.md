@@ -177,3 +177,15 @@ response's next page token, when there is one. `limit: 0` lists nothing and send
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
+
+#### STO-13 · Access denied
+
+When Cloud Storage answers any service call (including `file.getMetadata()` in `getObject` and
+`file.getSignedUrl()` under ADC) with HTTP 403 (`error.code === 403`, `error.status === 403`, or
+`error.response?.status === 403`) or with a `SigningError` whose message names `signBlob` or
+`PERMISSION_DENIED`, the adapter rejects with `StorageAccessDeniedError(reference, { cause: error })`
+(`contracts/storage.md` STOR-17). In `getObject`, this rejects before returning a read stream.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0060)

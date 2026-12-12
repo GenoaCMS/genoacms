@@ -130,6 +130,8 @@ Every `C` ID, where it lives, and its state.
 | CD17 | Adapter runtimes are loaded by bare specifier, not bundled | current | [`adapter-model.md`](adapter-model.md) |
 | CU19 | The logging contract is write-only (`write` only) | current, RFC-0051 | [`logging.md`](logging.md) |
 | CU20 | A logging adapter's retention option applies only where the provider has none | current, RFC-0051 | [`logging.md`](logging.md) |
+| CU21 | A storage service permission denial is `StorageAccessDeniedError`, `storage/access-denied` | decided, RFC-0060 | [`storage.md`](storage.md) |
+| CU22 | Contracts, conformance and authentication hygiene (type tests, `isRejection`, array adapter, suite gaps) | decided, RFC-0062 | [`authentication.md`](authentication.md) |
 | CD18 | A log record carries `at`, `severity`, `category` and optional `labels` beside an opaque JSON `payload` | current, RFC-0051 | [`logging.md`](logging.md) |
 | CD19 | Records are written one at a time, bounded to 64 KiB | current, RFC-0051 | [`logging.md`](logging.md) |
 | CF51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
