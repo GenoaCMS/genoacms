@@ -42,7 +42,7 @@ quotes; the language adapter contract and the static analysis ruleset (`@genoacm
 RFC-0011); the security policy that supplies the guard ceilings and the allowed origins; signing
 keys, the key registry and the envelope (no document yet; [`collections.md`](collections.md) COL-7
 uses the same envelope); the grant model behind the permissions named here (no document yet); the
-consumer SDK's verification and rendering (no document yet); the storage browser that answers file
+consumer SDK's verification and rendering ([`sdk.md`](sdk.md)); the storage browser that answers file
 pickers ([`storage.md`](storage.md)).
 
 ### Use cases

@@ -73,6 +73,7 @@ flowchart LR
   click collections "architecture/collections.md"
   click storage "architecture/storage.md"
   click components "architecture/components.md"
+  click sdk "architecture/sdk.md"
   click mcp "architecture/agent-access.md"
   click activity "architecture/activity.md"
   click host "architecture/host.md"
@@ -87,7 +88,7 @@ flowchart LR
   click minio "architecture/adapter-minio.md"
 ```
 
-The SDK and the demos have no document yet (see Coverage).
+The SDK is [`architecture/sdk.md`](architecture/sdk.md); the demos have no document (see Coverage).
 
 ## Placement
 
@@ -139,6 +140,7 @@ functions and verify every signature in the browser (`packages/demo-deploy/READM
 | [`architecture/authorization.md`](architecture/authorization.md) | `Z` | `ROL`, `GRT`, `MAN`, `TIR`, `RES`, `ADM`, `ENF` | authorization in core: the permission model, the signed manifests, Tier-1 declarations, resolution, administration, enforcement, the roles screen | yes. ROL's 5 statements name a test at `e2e` (RFC-0045); the other 26, written from the code on 2026-11-20, are `unverified`; ZF3 to ZF13 open. |
 | [`architecture/signing.md`](architecture/signing.md) | `Y` | `KEY` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: KEY at `e2e` (RFC-0045), ENV, REG and VFY at `unit` (RFC-0048), POL at `unit` and `e2e` (RFC-0049), REG-7 at `unit` (RFC-0053 `auditing`). |
 | [`architecture/shell.md`](architecture/shell.md) | `V` | `SHL` | the page shell in core: the mark that a page is interactive only | yes. 1 statement, naming a test at `e2e` (RFC-0046 `auditing`). |
+| [`architecture/sdk.md`](architecture/sdk.md) | `F` | `TRD`, `PBL`, `RSL`, `RND` | the consumer SDK: reading a page tree and the publications it pins, resolving and rendering a page | yes, written from the code at `dfc17c18`: 8 current statements, `unverified` until the tests carry their IDs; open finding FF1. |
 | [`architecture/agent-access.md`](architecture/agent-access.md) | `T` | `AGT`, `MCP`, `TOL` | agents: their declaration, tokens and ceiling, the MCP endpoint, and the tools for components, pages, documents and objects | yes. 38 current statements, all naming a test (RFC-0039; TOL-18 to TOL-29 RFC-0041 `auditing`); MCP-3 is **New** (no RFC yet). |
 | [`architecture/activity.md`](architecture/activity.md) | `A` | `ACT`, `LOG` | the activity record: what is recorded post-write in the service layer and written as signed entries through the logging contract | yes. 11 statements: 10 naming tests (LOG-4 in RFC-0051; ACT-1 to ACT-6 and LOG-1 to LOG-3 in RFC-0052, `auditing`; their e2e level not yet run); ACT-7, failed sign-ins and refused tokens, is **New** (no RFC yet). |
 | [`rfcs/`](rfcs/README.md) | — | — | implementation specifications, in implementation order. RFC-0001 to RFC-0024 predate the workflow (`sections: legacy`). | — |
@@ -168,7 +170,7 @@ What the Specifications cover, measured against the reproducibility principle
 | MinIO | `adapter-minio` | `adapter-minio.md` | specified; conforms (RFC-0037), tested against RustFS, in CI too |
 | Core: pages, components, publication, editor | `core` (`components/`, routes) | `components.md` | specified from the code; all 40 statements name tests; open findings NF3, NF9, NF10, NF12 to NF16, NF18 and NF21; NF1, NF2, NF4 to NF8, NF11 and NF17 fixed (RFC-0039) |
 | Core: the activity record | `core`, `contracts` | `activity.md`, `contracts/logging.md` | specified, **New**: write-only signed forensic trail over the `logging` contract; dashboard keeps its client-side recent-items list |
-| Consumer SDK and demos | `sdk`, `demo-*` | `signing.md`: verification by a consumer (VFY); `demo-deploy/README.md` (deployment only) | partial: VFY at `unit` (RFC-0048); rendering, resolution and publications: none |
+| Consumer SDK and demos | `sdk`, `demo-*` | `sdk.md` (TRD, PBL, RSL, RND); `signing.md`: verification by a consumer (VFY); `demo-deploy/README.md` (deployment only) | specified: VFY at `unit` (RFC-0048); `sdk.md` `unverified` until its tests carry its IDs; the demos' framework wrappers: none |
 
 ## Testing and release
 

@@ -1,0 +1,263 @@
+---
+type: architecture
+title: Consumer SDK
+prefix: F
+codes: [TRD, PBL, RSL, RND]
+verified: dfc17c18
+---
+
+# Consumer SDK
+
+## Design
+
+### Role
+
+`@genoacms/sdk` is what a consuming site runs to show a page built in GenoaCMS. It reads the signed
+page tree and the publications it pins from the bucket, verifies both, joins each node's values to
+its component's parameters, and renders: a prebuilt component from the site's own code, a dynamic
+one from the bundle the CMS compiled.
+
+```mermaid
+flowchart LR
+  site[Consuming site]
+  subgraph sdk [SDK]
+    verify[Verifier: fetch and verify]
+    resolve[Resolution]
+    render[Rendering]
+  end
+  bucket[(Default bucket)]
+  site --> render --> resolve --> verify --> bucket
+  click verify "signing.md"
+```
+
+The package has two halves. `@genoacms/sdk/verify` fetches and verifies, assumes no browser, and is
+what another platform's SDK mirrors. The package root adds resolution and rendering, which need an
+ES module host and a DOM. This document covers what the SDK does with a page tree and the
+publications it pins. Out of scope, and specified elsewhere: resolving keys, the key manifest and
+the consumer's mark ([`signing.md`](signing.md) VFY); the envelope ([`signing.md`](signing.md) ENV);
+what core writes into a tree and a publication ([`components.md`](components.md) TRE, PUB); the
+framework wrappers of the demos (no document).
+
+### Use cases
+
+```mermaid
+flowchart LR
+  site[Consuming site]
+  subgraph sdk [SDK]
+    FJ1([Render a page])
+  end
+  site --- FJ1
+```
+
+| # | Use case | Actors | Statements |
+| :-- | :-- | :-- | :-- |
+| FJ1 | Render a page | Consuming site | |
+
+### Scenarios
+
+**FJ1a. A site renders a verified page.** TRD-1, TRD-2, PBL-1, PBL-2, RSL-1, RND-1, RND-2.
+
+```mermaid
+sequenceDiagram
+  participant C as Consuming site
+  participant E as SDK
+  participant S as Default bucket
+  C->>E: verifier.pageTree(name) (TRD-1)
+  E->>S: read the tree, verify it, read its nodes (TRD-2)
+  C->>E: renderPage(verifier, tree, { components }) (RND-1)
+  E->>S: every pinned publication at once, each once (RSL-1)
+  E->>E: verify each against its pin, order the values (PBL-1, PBL-2, RSL-1)
+  E->>E: render children first, then their parents (RND-1, RND-2)
+  E-->>C: the rendered page, and the nodes left out (RND-1)
+```
+
+### Decisions
+
+| # | Decision | Where |
+| :-- | :-- | :-- |
+| FU1 | 2026-12-13: the SDK gets an architecture document of its own, written from the code at `dfc17c18`. Its statements stay `unverified` until the tests carry their IDs. | this document |
+
+**FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
+everything that fetches and verifies; the root adds resolution and rendering.
+*Why:* verifying is portable and rendering is not: a `web-esmodule` bundle needs an ES module host,
+and rendering needs a DOM. A consumer that only wants a verdict ships no executor.
+*Cost:* two entry points to keep apart.
+
+**FD2. A fault in the documents fails the page; a fault in a component's code is contained (RSL-1,
+RND-1).** A publication that is absent, does not verify, is not the one pinned, or lacks a value
+refuses the whole page. A component that throws, trips a guard or returns no node is left out, and
+its parent renders without it.
+*Why:* a fault in a signed document is tampering or two signed documents disagreeing, and a page
+that degrades around it would look ordinary. A fault in code that verified is the author's bug in
+one node.
+*Cost:* one bad publication anywhere hides the whole page.
+
+**FD3. Each publication is fetched and verified once, and all at once (RSL-1).** Every pin of a
+tree is requested before any node is resolved, and nodes of one publication share it.
+*Why:* a page is one wave of fetches, not one per node or per depth.
+*Cost:* a page that fails early may already have requested publications it then discards.
+
+### Findings
+
+| # | Finding | State |
+| :-- | :-- | :-- |
+| FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | open, issue #48 |
+
+### History
+
+None. Until this document, the SDK's behavior was described only by its doc comments, and its
+verification by `signing.md` VFY.
+
+### Verification
+
+The tests are `unit`, in Node with vitest, in `packages/sdk/src/`. Rendering is tested with jsdom.
+The demos render pages the CMS signed (`components.md` Verification), outside every level. No test
+yet carries an ID of this document.
+
+## Specification
+
+### Reading the tree
+
+#### TRD-1 · Reading documents
+
+A `Source` is `{ read(path) }`, answering a document's text, or `undefined` when there is none.
+`httpSource(baseURL, fetch?)` reads `<baseURL without trailing slashes>/<path>` with `fetch`, or the
+global `fetch`: a 404 answers `undefined`, another status that is not OK throws
+`UnreachableError('fetch-failed', '<path>: HTTP <status>')`. A document that is not JSON throws
+`UnreachableError('not-json', '<path> is not JSON')`. The paths are those of
+[`components.md`](components.md) CMP-1: a page tree at `.genoacms/pages/readables/<name>`, a
+publication at `.genoacms/components/public/<uid>/<publicationId>.json`.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+#### TRD-2 · Reading a page tree
+
+`verifier.pageTree(name)` answers `undefined` when no tree is stored, `{ valid: false, reason }` when
+it does not verify as `genoacms.pageTree.v1` (`signing.md` VFY-1) or is not a tree, and
+`{ valid: true, value }` otherwise. A node is a tree when, refused in this order with the reason
+shown:
+
+| Rule | Reason |
+| :-- | :-- |
+| it is an object | `node-not-an-object` |
+| `component` is a non-empty string | `node-missing-component` |
+| `type` is `prebuilt` or `dynamic` | `node-unknown-type` |
+| `publicationId` and `uid` are each a string or absent | `node-publication-id-not-a-string`, `node-uid-not-a-string` |
+| `uid` and `publicationId` are both present or both absent | `node-half-pinned` |
+| `data` is an object | `node-missing-data` |
+| every value of `data` is a boolean, a number, a string, an array of strings, or an array of nodes | `node-attribute-not-a-value (at '<name>')`, or a child's reason followed by ` (at '<name>')` |
+
+An empty array reads as an array of strings.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+### Publications
+
+#### PBL-1 · Reading a publication
+
+`verifier.component({ uid, publicationId, type? })` answers `undefined` when nothing is published
+there, and otherwise verifies it as `genoacms.componentPublication.v1` and refuses, with the reason
+shown:
+
+| Rule | Reason |
+| :-- | :-- |
+| `uid`, `publicationId`, `publisherId` and `name` are non-empty strings, `publishedAt` a number, `note` a string, `attributes` an object, `attributeOrder` an array of strings | `publication-missing-<member in kebab case>`, such as `publication-missing-publication-id` (`publication-not-an-object` for a payload that is not one) |
+| `type` is `prebuilt` or `dynamic` | `publication-unknown-type` |
+| a prebuilt one has no `executables` | `publication-unexpected-executables: …` |
+| a dynamic one has a non-empty `executables`, each with a non-empty `platform` and `executableCode`, a number `compiledAt` and guard `ceilings`, no two of one platform | `publication-missing-executables`, `executable-…`, `publication-duplicate-platforms: …` |
+| `uid`, `publicationId` and, when given, `type` equal the pin's | `publication-wrong-component: …`, `publication-wrong-publication: …`, `publication-wrong-type: …` |
+| a dynamic one has a bundle for one of the verifier's `platforms` (default `['web-esmodule']`), the first in its own order | `publication-unsupported-platform: this SDK runs <platforms>, and this publication was built for <platforms>` |
+
+A valid answer carries the publication, and the bundle selected when it is dynamic.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+#### PBL-2 · A publication's parameters
+
+A component's parameters are the `schema.title` of each attribute in `attributeOrder`, in that
+order. A publication is refused when the order names an attribute it does not describe
+(`publication-unknown-attribute: …`), an attribute has no `schema` object
+(`publication-attribute-missing-schema: <uid>`) or no string `title`
+(`publication-attribute-unnamed: …`), or two titles are equal once trimmed
+(`publication-duplicate-attribute-name: …`).
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+### Resolution
+
+#### RSL-1 · Resolving a page
+
+`resolvePage(verifier, tree)` answers `{ ok: true, value }`, the root as a `ResolvedNode`, or
+`{ ok: false, reason }`:
+
+```ts
+interface ResolvedNode {
+  component: string                 // what the page calls it
+  name: string                      // what the publication calls it
+  type: 'prebuilt' | 'dynamic'
+  publication: ComponentPublication
+  values: ResolvedValue[]           // in parameter order (PBL-2)
+  executable?: PublishedExecutable  // present exactly when dynamic
+}
+type ResolvedValue = boolean | number | string | readonly string[] | readonly ResolvedNode[]
+```
+
+Every publication the tree pins is requested before any node is resolved, and each `uid` and
+`publicationId` is fetched and verified once. A slot's value becomes its nodes resolved, in order.
+Resolution refuses the page with the first fault in depth-first page order: a node never published
+(`node-unpublished: …`), nothing published at a pin (`node-publication-absent: …`), a publication
+PBL-1 or PBL-2 refuses (its reason), or a parameter the node holds no value for
+(`node-missing-attribute: …`). A failure to read a document rejects.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+#### RSL-2 · The prebuilt components a page needs
+
+`componentsUsed(root)` lists the publication names of a resolved tree, each once, in the order first
+met. `missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks.
+`isChildren(value)` is true for an array whose members are all objects, as a slot's are, and for
+an empty array.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+### Rendering
+
+#### RND-1 · Rendering a page
+
+`renderPage(verifier, tree, options)` resolves the page (RSL-1) and renders it; `renderResolved(root,
+options)` renders a resolved one. `options.components` maps a publication name to the site's
+function for a prebuilt component. Before anything renders, a page is refused when a prebuilt
+component is supplied as something other than a function (`component-not-a-function: '<name>' is
+<type>`) or not supplied (`component-not-supplied: this page uses '<name>', …`). A component is
+called with its values in parameter order, a slot as its children rendered first, in order. A node
+whose component throws (`component-threw: <error>`), trips a guard (`guard-exhausted: <guard>
+(limit <limit>)`) or returns no DOM node (`component-returned-not-a-node: …`) is left out, nothing
+in its place, and reported in `failures` as `{ component, reason }`; when it is the root, the page
+fails with that reason. The answer is `{ ok: true, value, failures }` or `{ ok: false, reason }`.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit
+
+#### RND-2 · Running a dynamic component
+
+A dynamic component's bundle is evaluated by `options.loader`, by default as a module from a blob
+URL, or a data URL where blob URLs cannot be imported, once per publication within a render. Its
+default export is called with its values, then `options.fetch` (or the global `fetch`),
+`undefined`, the DOM facade and `options.passthrough` (or `{}`, the same object for every
+component). A bundle that does not evaluate (`module-evaluation-failed: …`), has no default export
+(`executable-missing-export: …`), or exports something other than a function
+(`executable-export-not-a-function: …`) fails its node as RND-1 does.
+
+The facade builds elements, text and fragments in an inert document made from the host's, and
+refuses the tags `script`, `iframe`, `object`, `embed`, `link`, `base`, `meta`, `frame`,
+`frameset` and `style`, in any case (`dom-refused-tag: …`). Without a host document every call throws `no-document: …`. The
+rendered page is adopted into the host document.
+
+- Test: unverified (written from the code; no test carries the ID yet)
+- Level: unit

@@ -85,9 +85,13 @@ flowchart LR
     NJ3(["Publish a component"])
     NJ6(["Build a page"])
   end
-  actor --- NJ3 & NJ6
+  subgraph doc2 ["Consumer SDK"]
+    FJ1(["Render a page"])
+  end
+  actor --- NJ3 & NJ6 & FJ1
   click NJ3 "architecture/components.md"
   click NJ6 "architecture/components.md"
+  click FJ1 "architecture/sdk.md"
 ```
 
 ### Document editor
@@ -581,6 +585,8 @@ flowchart LR
 | OBJ-10 · Deleting a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-12 · Access denied | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| PBL-1 · Reading a publication | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| PBL-2 · A publication's parameters | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | PCK-1 · Opening a picker | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PCK-2 · The picker protocol | e2e | BJ3a, OJ5a, OJ5b, OJ5c | [architecture/collections.md](architecture/collections.md) |
 | PCK-3 · Applying a selection | unit | OJ5a | [architecture/collections.md](architecture/collections.md) |
@@ -635,11 +641,15 @@ flowchart LR
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
 | RES-4 · Resolutions are cached per subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| RND-1 · Rendering a page | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| RND-2 · Running a dynamic component | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | ROL-1 · The roles screen | e2e | ZJ1a, ZJ1e | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-2 · A grant row | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-3 · From rows to grants | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-4 · Adding and removing rows | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-5 · Creating, editing and deleting a role | e2e | ZJ1a, ZJ1b, ZJ1c, ZJ1d | [architecture/authorization.md](architecture/authorization.md) |
+| RSL-1 · Resolving a page | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | SEC-1 · Descriptor | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-3 · Reading the latest version | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
@@ -730,6 +740,8 @@ flowchart LR
 | TOL-27 · Moving and deleting an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| TRD-1 · Reading documents | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| TRD-2 · Reading a page tree | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | TRE-1 · Building a page | unit, e2e | NJ6a, TJ3a | [architecture/components.md](architecture/components.md) |
 | TRE-2 · A node of the tree | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
 | TRE-3 · Values in the tree | unit | — | [architecture/components.md](architecture/components.md) |
@@ -760,9 +772,17 @@ flowchart LR
 | MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| PBL-1 · Reading a publication | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| PBL-2 · A publication's parameters | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | RES-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| RND-1 · Rendering a page | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| RND-2 · Running a dynamic component | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-1 · Resolving a page | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-2 · The prebuilt components a page needs | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| TRD-1 · Reading documents | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| TRD-2 · Reading a page tree | unverified |  |  |  |  | [architecture/sdk.md](architecture/sdk.md) |
 
 ## Collaboration
 
