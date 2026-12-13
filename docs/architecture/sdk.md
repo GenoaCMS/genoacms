@@ -326,7 +326,9 @@ refusals and rejections surface in depth-first page order, as in RSL-1.
 
 A reference value becomes, in `ResolvedNode.values`, the documents its resolvers answered, in the
 order of the references; every node referencing one document is given the same value, as
-`passthrough` is (RND-2). `isChildren` is false for a list of documents, an empty one too (RSL-2).
+`passthrough` is (RND-2). `isChildren` is false for a list of documents resolution built, an empty one too (RSL-2). A value the
+tree stores empty is an empty array, whatever its attribute's type, and reaches the component as
+one either way.
 
 - Test: none yet
 - Level: unit
