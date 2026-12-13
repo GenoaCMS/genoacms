@@ -1243,8 +1243,8 @@ collection's absence (`collection/not-found`, COL-2), or the failure's message.
 
 The node editor shows, for a `documentReference` attribute, a button `Choose from <collection>` for
 each accepted collection (`enum`, or the whole catalog when absent) of the catalog on which the
-user holds `db:collection:read`, in the catalog's order. It shows none when there is none, or when
-`maxItems` is set and the references into other collections number at least `maxItems`. Each button
+user holds `db:collection:read`, in the catalog's order. It hides a collection's button when
+`maxItems` is set and the references into the other collections number at least `maxItems`. Each button
 opens the picker of `collections.md` PCK-1 at `/collections/<collection>?selectionId=<id>`, with an
 `<id>` of its own, and answers PCK-2's `selectionInit` with:
 
@@ -1264,8 +1264,8 @@ order selected. An empty one changes nothing.
 
 The node editor shows each reference of a `documentReference` attribute with its collection, its
 `id` in a monospace font, and a remove button named `Remove <collection>/<id>`. Below them it shows
-`Loading <collection>/<id>…` until its document is read, and then the document: every field, in the
-collection's field order (`collections.md` COL-4), each labelled with its name and shown as a cell of
+`Loading <collection>/<id>…` until its document is read, and then the document: each field it holds, in
+the collection's field order (`collections.md` COL-4), a field it lacks left out, each labelled with its name and shown as a cell of
 the listing shows it (LST-8). A stored reference shows the document PGE-15 read. A reference picked
 and not yet saved shows the document read as the user, through the document service (DOC-1,
 DOC-2). A link named `Open <id>`, opening the document's page in a new tab, shows only to a user
