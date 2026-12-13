@@ -129,15 +129,17 @@ sequenceDiagram
   C-->>A: Delivery failed for 1 of 1 URLs, the card showing status 503 (HKS-6)
 ```
 
-**WHJ2c. An administrator deletes a failed delivery whose receiver is gone.** HKS-6, DLV-4.
+**WHJ2c. An administrator deletes a failed delivery whose receiver is gone.** HKS-6, DLV-3, DLV-4.
 
 ```mermaid
 sequenceDiagram
   actor A as Administrator
   participant C as Core
   participant S as Default bucket
-  A->>C: GET /configuration/webhooks
-  C-->>A: the failed delivery, its URL failing with origin-not-allowed (HKS-6)
+  A->>C: Resend (?/resend deliveryId) (HKS-6)
+  C->>C: the origin is no longer listed: nothing is sent (DLV-3, DLV-1)
+  C->>S: rewrite the record with origin-not-allowed (DLV-3)
+  C-->>A: Delivery failed for 1 of 1 URLs, the card showing origin-not-allowed (HKS-6)
   A->>C: Delete (?/delete deliveryId) (HKS-6)
   C->>S: delete the record's file (DLV-4)
   C-->>A: Delivery deleted; the card leaves the list (HKS-6)

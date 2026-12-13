@@ -439,9 +439,9 @@ flowchart LR
 | DEP-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-15 · Public access by default | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DLV-1 · Delivering an event (new) | unit, e2e | NJ6b, NJ6c, WHJ2a, WHJ2b | [architecture/webhooks.md](architecture/webhooks.md) |
+| DLV-1 · Delivering an event (new) | unit, e2e | NJ6b, NJ6c, WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DLV-2 · The delivery record (new) | unit | NJ6b, NJ6c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DLV-3 · Resending (new) | unit, e2e | WHJ2a, WHJ2b | [architecture/webhooks.md](architecture/webhooks.md) |
+| DLV-3 · Resending (new) | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DLV-4 · Deleting a failed delivery (new) | unit, e2e | WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DOC-1 · Permission per operation | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-2 · Reads return only readable fields | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
