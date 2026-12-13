@@ -31,6 +31,7 @@ type TextAttributeType = 'text'
 type MarkdownAttributeType = 'markdown'
 type LinkAttributeType = 'link'
 type StorageResourceAttributeType = 'storageResource'
+type DocumentReferenceAttributeType = 'documentReference'
 type ComponentsAttributeType = 'components'
 
 type AttributeType =
@@ -41,6 +42,7 @@ type AttributeType =
   | MarkdownAttributeType
   | LinkAttributeType
   | StorageResourceAttributeType
+  | DocumentReferenceAttributeType
   | ComponentsAttributeType
 
 interface AttributeBase {
@@ -172,6 +174,38 @@ interface StorageResourcesMetaSchema {
   required: boolean
 }
 
+/** A document of a collection, as a documentReference attribute value names one. */
+interface DocumentReferenceValue {
+  collection: string,
+  id: string
+}
+
+interface DocumentReferenceMetaSchema {
+  type: 'array',
+  title: string,
+  description: string,
+  required: boolean,
+  items: {
+    type: 'object',
+    properties: {
+      collection: {
+        type: 'string',
+        minLength: 1,
+        enum?: Array<string>
+      },
+      id: {
+        type: 'string',
+        minLength: 1
+      }
+    },
+    required: ['collection', 'id'],
+    additionalProperties: false
+  },
+  uniqueItems: true,
+  minItems?: number,
+  maxItems?: number
+}
+
 interface ComponentsAttributeMetaSchema {
   type: 'array',
   title: string,
@@ -223,6 +257,11 @@ interface StorageResourceAttribute extends AttributeBase {
   schema: StorageResourcesMetaSchema
 }
 
+interface DocumentReferenceAttribute extends AttributeBase {
+  type: DocumentReferenceAttributeType,
+  schema: DocumentReferenceMetaSchema
+}
+
 // maxComponents and allowedComponents lived here alongside maxItems and
 // items.enum, which say the same things; component named the accepted component
 // and nothing read it. All three are gone
@@ -239,6 +278,7 @@ type Attribute =
   | MarkdownAttribute
   | LinkAttribute
   | StorageResourceAttribute
+  | DocumentReferenceAttribute
   | ComponentsAttribute
 
 /** Attributes keyed by their stable uid, which is how a page node refers to one. */
@@ -253,6 +293,7 @@ export type {
   MarkdownAttributeType,
   LinkAttributeType,
   StorageResourceAttributeType,
+  DocumentReferenceAttributeType,
   ComponentsAttributeType,
   AttributeType,
   AttributeBase,
@@ -267,6 +308,8 @@ export type {
   StorageResourceValue,
   StorageResourceMetaSchema,
   StorageResourcesMetaSchema,
+  DocumentReferenceValue,
+  DocumentReferenceMetaSchema,
   ComponentsAttributeMetaSchema,
   BooleanAttribute,
   NumberAttribute,
@@ -275,6 +318,7 @@ export type {
   MarkdownAttribute,
   LinkAttribute,
   StorageResourceAttribute,
+  DocumentReferenceAttribute,
   ComponentsAttribute,
   Attribute,
   ComponentHeaderAttributes

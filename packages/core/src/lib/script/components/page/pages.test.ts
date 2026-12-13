@@ -267,7 +267,7 @@ describe('document references on a page', () => {
     storePage(pageEntry('library', 'n1', [node('n1', library, { 'any-uid': [{ collection: 'test', id: 'd1' }] })]))
   })
 
-  it.fails('PGE-14, TOL-11: a node edit refuses a new reference the user cannot read, and writes nothing', async () => {
+  it('PGE-14, TOL-11: a node edit refuses a new reference the user cannot read, and writes nothing', async () => {
     const user = onPage([everywhere('pages:read'), everywhere('pages:content_edit'), onCollection('authors')])
     const before = storedPage('library')
     const sent = { uid: 'n1', data: { 'any-uid': { value: [{ collection: 'test', id: 'd1' }, { collection: 'articles', id: 'a1' }] } } }
@@ -279,7 +279,7 @@ describe('document references on a page', () => {
     expect(storedPage('library')).toEqual(before)
   })
 
-  it.fails('PGE-14: the checks run row by row, enum before permission', async () => {
+  it('PGE-14: the checks run row by row, enum before permission', async () => {
     const restricted = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Restricted', [
       attribute.documentReference('r1', 'refs', { enum: ['authors', 'test'] })
     ])
@@ -296,7 +296,7 @@ describe('document references on a page', () => {
     expect(storedPage('restricted')).toEqual(before)
   })
 
-  it.fails('PGE-13, PGE-15: opening a page does not wait for the referenced documents', async () => {
+  it('PGE-13, PGE-15: opening a page does not wait for the referenced documents', async () => {
     vi.spyOn(memoryDatabase, 'getDocument').mockImplementation(async () => await new Promise<never>(() => {}))
 
     const opened = await openNode()
@@ -310,7 +310,7 @@ describe('document references on a page', () => {
     expect(settled).toBe('pending')
   })
 
-  it.fails('PGE-15, PGE-10: a reader with pages:read alone sees the referenced documents whole', async () => {
+  it('PGE-15, PGE-10: a reader with pages:read alone sees the referenced documents whole', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
     const reader = onPage([everywhere('pages:read'), everywhere('components:read')])
 
@@ -330,7 +330,7 @@ describe('document references on a page', () => {
     }])
   })
 
-  it.fails('PGE-16: pickable holds the accepted collections the user can read, in the catalog\'s order', async () => {
+  it('PGE-16: pickable holds the accepted collections the user can read, in the catalog\'s order', async () => {
     const reader = onPage([everywhere('pages:read'), everywhere('components:read'), onCollection('authors'), onCollection('test')])
 
     const opened = await openNode(reader)

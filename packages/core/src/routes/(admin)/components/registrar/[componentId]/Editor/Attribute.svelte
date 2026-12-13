@@ -10,6 +10,7 @@
   import MarkdownAttribute from './Markdown.svelte'
   import LinkAttribute from './Link.svelte'
   import StorageResourceAttribute from './StorageResource.svelte'
+  import DocumentReferenceAttribute from './DocumentReference.svelte'
   import ComponentsAttribute from './Components.svelte'
 
   interface Props {
@@ -84,6 +85,8 @@
     <LinkAttribute schema={value.schema} />
   {:else if value.type === 'storageResource'}
     <StorageResourceAttribute schema={value.schema} />
+  {:else if value.type === 'documentReference'}
+    <DocumentReferenceAttribute schema={value.schema} />
   {:else if value.type === 'components'}
     <ComponentsAttribute schema={value.schema} />
   {/if}

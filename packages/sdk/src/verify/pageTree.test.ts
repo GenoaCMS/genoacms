@@ -162,7 +162,7 @@ describe('walking a tree', () => {
 })
 
 describe('references in a tree', () => {
-  it.fails('TRD-3: reads a list of references', () => {
+  it('TRD-3: reads a list of references', () => {
     const references = [{ collection: 'a', id: '1' }]
     const result = read(node({ data: { authors: references } as never }))
 

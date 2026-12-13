@@ -318,7 +318,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => await page.getByLabel('Minimum value:').inputValue(), { timeout: SLOW_MS }).toBe('')
   })
 
-  it.fails('NJ1c, CMP-14: a document reference is limited to the collections chosen', async () => {
+  it('NJ1c, CMP-14: a document reference is limited to the collections chosen', async () => {
     const { page } = session
     const uid = await registerPrebuilt(page, `E2EPrebuilt${run}r`)
     const acceptedCollections = async (): Promise<Record<string, unknown>> => {

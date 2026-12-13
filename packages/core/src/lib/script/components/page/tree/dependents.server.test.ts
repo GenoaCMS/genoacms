@@ -117,6 +117,12 @@ describe('finding the pages a deletion would break', () => {
     expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
   })
 
+  it('CMP-10, TRE-5: does not mistake a list of document references for nested nodes', async () => {
+    trees.home = node({ data: { authors: [{ collection: 'authors', id: '1' }], body: [node()] } as never })
+
+    expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
+  })
+
   it('ignores a page that was never published', async () => {
     // It has no tree, so it is serving nothing that could break.
     const { pages } = await listPagesPinning('component-1')

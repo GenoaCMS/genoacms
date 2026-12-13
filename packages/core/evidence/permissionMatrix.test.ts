@@ -155,8 +155,8 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   savePageEntry: async () => 'v2',
   createPageIfAbsent: async () => 'v1',
   // Stands for an edit of a value: the outcome is handed to the authorization the service passes.
-  applyPageEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void) => {
-    authorize?.({ ok: true, content: true, structure: false })
+  applyPageEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
+    await authorize?.({ ok: true, content: true, structure: false, addedReferences: [] })
     return { version: 'v2', result: { ok: true, node: 'n' } }
   },
   uploadPageEntry: async () => {},

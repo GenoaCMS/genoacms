@@ -1,5 +1,5 @@
 import type { Schema } from '@exodus/schemasafe'
-import { linkValueSchema, storageResourceValueSchema } from '../attribute/schemas'
+import { linkValueSchema, storageResourceValueSchema, documentReferenceValueSchema } from '../attribute/schemas'
 import type { ComponentHeader } from './types'
 
 const booleanMetaSchema: Schema = {
@@ -158,6 +158,67 @@ const storageResourcesMetaSchema: Schema = {
   required: ['type', 'title']
 }
 
+const acceptedCollectionsSchema: Schema = {
+  type: 'array',
+  items: { type: 'string', minLength: 1 },
+  minItems: 1,
+  uniqueItems: true
+}
+
+const documentReferenceItemsMetaSchema: Schema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    type: { type: 'string', const: 'object' },
+    properties: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        collection: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            type: { type: 'string', const: documentReferenceValueSchema.properties.collection.type },
+            minLength: { type: 'number', const: documentReferenceValueSchema.properties.collection.minLength },
+            enum: acceptedCollectionsSchema
+          },
+          required: ['type', 'minLength']
+        },
+        id: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            type: { type: 'string', const: documentReferenceValueSchema.properties.id.type },
+            minLength: { type: 'number', const: documentReferenceValueSchema.properties.id.minLength }
+          },
+          required: ['type', 'minLength']
+        }
+      },
+      required: ['collection', 'id']
+    },
+    required: { type: 'array', const: documentReferenceValueSchema.required },
+    additionalProperties: { type: 'boolean', const: documentReferenceValueSchema.additionalProperties }
+  },
+  required: ['type', 'properties', 'required', 'additionalProperties']
+}
+
+// CMP-13
+const documentReferenceMetaSchema: Schema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    type: { type: 'string', const: 'array' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    required: { type: 'boolean' },
+    items: documentReferenceItemsMetaSchema,
+    uniqueItems: { type: 'boolean', const: true },
+    minItems: { type: 'number' },
+    maxItems: { type: 'number' }
+  },
+  required: ['type', 'title', 'description', 'required', 'items', 'uniqueItems']
+}
+
 const componentsAttributeMetaSchema: Schema = {
   type: 'object',
   additionalProperties: false,
@@ -268,6 +329,21 @@ const storageResourceAttributeSchema: Schema = {
   required: ['uid', 'name', 'type', 'schema']
 }
 
+const documentReferenceAttributeSchema: Schema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    uid: { type: 'string' },
+    name: { type: 'string' },
+    type: {
+      type: 'string',
+      const: 'documentReference'
+    },
+    schema: documentReferenceMetaSchema
+  },
+  required: ['uid', 'name', 'type', 'schema']
+}
+
 const componentsAttributeSchema: Schema = {
   type: 'object',
   additionalProperties: false,
@@ -296,6 +372,7 @@ const componentHeaderAttributesSchema: Schema = {
       markdownAttributeSchema,
       linkAttributeSchema,
       storageResourceAttributeSchema,
+      documentReferenceAttributeSchema,
       componentsAttributeSchema
     ]
   },
@@ -358,6 +435,7 @@ export {
   isHeaderConsistent,
   linkAttributeSchema,
   storageResourceAttributeSchema,
+  documentReferenceAttributeSchema,
   componentsAttributeSchema,
   componentHeaderAttributesSchema,
   componentHeaderSchema,

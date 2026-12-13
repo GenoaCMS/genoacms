@@ -222,13 +222,13 @@ describe('document references', () => {
 
   const refusedWith = (problem: string): Parsed => ({ ok: false, code: 'pages/invalid-value', message: `pages/invalid-value: r1: ${problem}` })
 
-  it.fails('PGE-2: a new node holds an empty list for a document reference', async () => {
+  it('PGE-2: a new node holds an empty list for a document reference', async () => {
     const { newNode } = await edits()
 
     expect(newNode(referencing()).data.r1.value).toEqual([])
   })
 
-  it.fails('PGE-14: an unchanged value is kept without a check', async () => {
+  it('PGE-14: an unchanged value is kept without a check', async () => {
     const stored = [reference('gone', '1')]
 
     const results = await expectEachWay({ enum: ['a'], minItems: 2 }, stored, { r1: structuredClone(stored), heading: 'changed' }, { ok: true, addedReferences: [] })
@@ -239,7 +239,7 @@ describe('document references', () => {
     }
   })
 
-  it.fails('PGE-14: a changed value must be references, each once', async () => {
+  it('PGE-14: a changed value must be references, each once', async () => {
     const refused: Array<[unknown, string]> = [
       ['x', 'must be a list'],
       [[{ collection: 'a' }], 'must be a { collection, id } object'],
@@ -251,7 +251,7 @@ describe('document references', () => {
     for (const [value, problem] of refused) await expectEachWay({}, [], { r1: value }, refusedWith(problem))
   })
 
-  it.fails('PGE-14: minItems is checked only when the value shrinks, maxItems only when it grows', async () => {
+  it('PGE-14: minItems is checked only when the value shrinks, maxItems only when it grows', async () => {
     const three = [reference('a', '1'), reference('a', '2'), reference('a', '3')]
     const five = [...three, reference('a', '4'), reference('a', '5')]
 
@@ -265,7 +265,7 @@ describe('document references', () => {
     await expectEachWay({ maxItems: 3 }, five, { r1: [...five.slice(0, 4), reference('a', '9')] }, { ok: true, addedReferences: [{ attributeUid: 'r1', collection: 'a', id: '9' }] })
   })
 
-  it.fails('PGE-14: only a new reference must be accepted, and each carries its attribute', async () => {
+  it('PGE-14: only a new reference must be accepted, and each carries its attribute', async () => {
     const stored = [reference('b', '1')]
 
     const accepted = await expectEachWay({ enum: ['a'] }, stored, { r1: [reference('b', '1'), reference('a', '2')] }, { ok: true })

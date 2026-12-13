@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { flushSync, mount, unmount, type Component } from 'svelte'
+import DocumentReference from './DocumentReference.svelte'
 import { page } from 'vitest/browser'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { reactive } from '#lib/script/testing/reactive.svelte.js'
@@ -27,13 +28,6 @@ const pickedDocument = vi.hoisted(() => vi.fn(async (reference: { collection: st
 
 vi.mock('$app/state', () => ({ page: mockedPage }))
 vi.mock('../../documents.remote', () => ({ pickedDocument }))
-
-const controls = import.meta.glob<{ default: Component<Record<string, unknown>> }>('./DocumentReference.svelte')
-async function control (): Promise<Component<Record<string, unknown>>> {
-  const load = controls['./DocumentReference.svelte']
-  if (load === undefined) throw new Error('DocumentReference.svelte does not exist')
-  return (await load()).default
-}
 
 let mounted: ReturnType<typeof mount> | undefined
 const channels: BroadcastChannel[] = []
@@ -97,7 +91,7 @@ async function open (opening: Opening): Promise<{ sent: () => Reference[][] }> {
     grants: opening.grants ?? []
   }
   const data = reactive(attributeData(opening))
-  mounted = mount(await control(), {
+  mounted = mount(DocumentReference as unknown as Component<Record<string, unknown>>, {
     target: document.body,
     props: {
       data,
@@ -147,7 +141,7 @@ const deferred = <T>(): { promise: Promise<T>, resolve: (value: T) => void } => 
 }
 
 describe('picking documents', () => {
-  it.fails('PGE-16: one Choose button per accepted collection the user can read, none when it is full', async () => {
+  it('PGE-16: one Choose button per accepted collection the user can read, none when it is full', async () => {
     await open({ value: [], pickable: ['a', 'b'], maxItems: 2 })
     expect(chooseLinks().map(link => link.textContent?.trim())).toEqual(['Choose from a', 'Choose from b'])
     for (const link of chooseLinks()) expect(link.getAttribute('href')).toMatch(/^\/collections\/[ab]\?selectionId=[0-9a-f-]{36}$/)
@@ -161,7 +155,7 @@ describe('picking documents', () => {
     expect(chooseLinks()).toEqual([])
   })
 
-  it.fails('PGE-16: the picker gets the room left and that collection\'s ids; the selection replaces that collection\'s references', async () => {
+  it('PGE-16: the picker gets the room left and that collection\'s ids; the selection replaces that collection\'s references', async () => {
     const value = [reference('a', '1'), reference('b', '2'), reference('a', '3')]
     pickedDocument.mockImplementation(async picked => ({ ...picked, state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Picked four' }] }))
     const editor = await open({ value, pickable: ['a', 'b'], maxItems: 3 })
@@ -182,7 +176,26 @@ describe('picking documents', () => {
     expect(untouched.sent()).toEqual([])
   })
 
-  it.fails('PGE-16: each button has its own selectionId', async () => {
+  it('PGE-16, PCK-2: a picker opened before its collection lost its room is closed, never given a limit', async () => {
+    await open({ value: [], pickable: ['a', 'b'], maxItems: 2 })
+    const stale = new BroadcastChannel(selectionIdOf(page.getByRole('link', { name: 'Choose from b' }).element()))
+    channels.push(stale)
+    await pick('a', ['1', '2'])
+    const answers: Message[] = []
+    const killed = new Promise<void>(resolve => {
+      stale.addEventListener('message', (event: MessageEvent<Message>) => {
+        answers.push(event.data)
+        if (event.data.eventName === 'selectionKill') resolve()
+      })
+    })
+
+    stale.postMessage({ eventName: 'selectionInit' })
+    await Promise.race([killed, new Promise(resolve => setTimeout(resolve, 1000))])
+
+    expect(answers.map(answer => answer.eventName)).toEqual(['selectionKill'])
+  })
+
+  it('PGE-16: each button has its own selectionId', async () => {
     await open({ value: [], pickable: ['a', 'b'] })
 
     const ids = chooseLinks().map(selectionIdOf)
@@ -196,7 +209,7 @@ describe('picking documents', () => {
 const TAGS = ['x', 'y', 'z', 'w', 'v']
 
 describe('the referenced documents', () => {
-  it.fails('PGE-17: a reference shows loading, then its document, or a warning', async () => {
+  it('PGE-17: a reference shows loading, then its document, or a warning', async () => {
     const documents = deferred<ReferencedDocument[]>()
     await open({
       value: [reference('a', '1'), reference('a', '2'), reference('c', '3'), reference('a', '4')],
@@ -224,7 +237,7 @@ describe('the referenced documents', () => {
     expect(page.getByText('Loading a/1…').elements()).toHaveLength(0)
   })
 
-  it.fails('PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked', async () => {
+  it('PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked', async () => {
     await open({
       value: [reference('b', '1'), reference('a', '2')],
       accepted: ['a'],
@@ -243,7 +256,7 @@ describe('the referenced documents', () => {
     expect(page.getByRole('link', { name: 'Open 2' }).elements()).toHaveLength(0)
   })
 
-  it.fails('PGE-17: Remove takes one reference out', async () => {
+  it('PGE-17: Remove takes one reference out', async () => {
     const editor = await open({ value: [reference('a', '1'), reference('b', '2'), reference('a', '3')] })
 
     await page.getByRole('button', { name: 'Remove a/1' }).click()

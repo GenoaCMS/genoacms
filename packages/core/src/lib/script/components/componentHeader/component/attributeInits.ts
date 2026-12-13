@@ -1,5 +1,7 @@
+import { documentReferenceValueSchema } from '../attribute/schemas'
 import type {
   AttributeType,
+  DocumentReferenceMetaSchema,
   LinkMetaSchema,
   LinksMetaSchema,
   StorageResourceMetaSchema,
@@ -86,6 +88,15 @@ const storageResourcesSchemaInit: StorageResourcesMetaSchema = {
   required: false
 }
 
+const documentReferenceSchemaInit: DocumentReferenceMetaSchema = {
+  type: 'array',
+  title: '',
+  description: '',
+  items: documentReferenceValueSchema as DocumentReferenceMetaSchema['items'],
+  uniqueItems: true,
+  required: false
+}
+
 const componentsSchemaInit = {
   type: 'array',
   title: '',
@@ -109,6 +120,7 @@ const attributeTypeInits: Array<AttributeTypeInit> = [
   { name: 'markdown', schema: stringSchemaInit },
   { name: 'link', schema: linksSchemaInit },
   { name: 'storageResource', schema: storageResourcesSchemaInit },
+  { name: 'documentReference', schema: documentReferenceSchemaInit },
   { name: 'components', schema: componentsSchemaInit }
 ]
 
@@ -120,6 +132,7 @@ export {
   linksSchemaInit,
   storageResourceSchemaInit,
   storageResourcesSchemaInit,
+  documentReferenceSchemaInit,
   componentsSchemaInit,
   attributeTypeInits
 }

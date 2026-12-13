@@ -49,6 +49,7 @@ ways, and neither signature is wrong.
 | `markdown` | `string` | `StringMetaSchema` |
 | `link` | `string[]` | `LinksMetaSchema` |
 | `storageResource` | `string[]` | `StorageResourcesMetaSchema` |
+| `documentReference` | `DocumentReference[]` | `DocumentReferenceMetaSchema` |
 | `components` | `ReadablePageNode[]` | `ComponentsAttributeMetaSchema` |
 
 `string`, `text` and `markdown` share one schema and differ in how the CMS **edits** them — a
@@ -133,6 +134,43 @@ interface StorageResourceValue {
 
 Declared structurally rather than imported from `@genoacms/contracts`, which depends on this
 package — importing back would be a cycle.
+
+### Document references
+
+Documents of your own database, chosen by the author. The value in a page's `data` names them and
+holds none of their contents:
+
+```ts
+interface DocumentReference {
+  collection: string
+  id: string
+}
+
+interface DocumentReferenceMetaSchema {
+  type: 'array'
+  title: string
+  description: string
+  items: {
+    type: 'object'
+    properties: {
+      collection: { type: 'string', minLength: 1, enum?: string[] }
+      id: { type: 'string', minLength: 1 }
+    }
+    required: ['collection', 'id']
+    additionalProperties: false
+  }
+  uniqueItems: true
+  minItems?: number
+  maxItems?: number
+  required: boolean
+}
+```
+
+`items.properties.collection.enum`, when present, is the set of collections the attribute accepts.
+
+A component is handed the **documents**, not the references: you give `hoistGenoa` one resolver per
+collection, and the SDK calls it. See
+[pages that reference documents](/guide/consumer/#Pages-that-reference-documents).
 
 ### Components
 

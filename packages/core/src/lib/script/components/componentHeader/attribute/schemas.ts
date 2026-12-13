@@ -34,6 +34,16 @@ const storageResourceValueSchema: Schema = {
   required: ['bucket', 'name']
 }
 
+const documentReferenceValueSchema = {
+  type: 'object',
+  properties: {
+    collection: { type: 'string', minLength: 1 },
+    id: { type: 'string', minLength: 1 }
+  },
+  required: ['collection', 'id'],
+  additionalProperties: false
+} satisfies Schema
+
 const componentsValueSchema: Schema = {
   type: 'array',
   items: {
@@ -50,5 +60,6 @@ export {
   markdownValueSchema,
   linkValueSchema,
   storageResourceValueSchema,
+  documentReferenceValueSchema,
   componentsValueSchema
 }

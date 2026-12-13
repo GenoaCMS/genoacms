@@ -5,6 +5,7 @@ import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
+import { pickedDocument as remotePickedDocument } from './documents.remote'
 
 const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 
@@ -18,10 +19,7 @@ vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
   ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
 }))
 
-const PICKED_DOCUMENT_MODULE = './documents.remote'
-type PickedDocument = (reference: { collection: string, id: string }) => Promise<Parsed>
-const pickedDocument: PickedDocument = async (reference) =>
-  await ((await import(/* @vite-ignore */ PICKED_DOCUMENT_MODULE)) as { pickedDocument: PickedDocument }).pickedDocument(reference)
+const pickedDocument = remotePickedDocument as unknown as (reference: { collection: string, id: string }) => Promise<Parsed>
 
 const authorsNamesOnly = createAuthContext('subject-1', [
   { permission: 'db:collection:read', resource: { scope: 'collection', id: 'authors' }, fields: ['name'] } as Grant
@@ -44,7 +42,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('a picked document', () => {
-  it.fails('PGE-17, DOC-1, DOC-2: a picked document is read as the user', async () => {
+  it('PGE-17, DOC-1, DOC-2: a picked document is read as the user', async () => {
     memoryDatabase.set('authors', 'a1', { name: 'Ada', role: 'editor' })
 
     const picked = await pickedDocument({ collection: 'authors', id: 'a1' })
@@ -58,7 +56,15 @@ describe('a picked document', () => {
     expect(everyCollection.thrown).toMatchObject({ resource: '*' })
   })
 
-  it.fails('PGE-17: a picked document answers absent, no collection, or the failure', async () => {
+  it('PGE-17: a malformed reference is refused with 400', async () => {
+    const malformed = [null, {}, { collection: '', id: 'a1' }, { collection: 'authors', id: 1 }, { collection: 'authors', id: '' }]
+
+    const refusals = await Promise.all(malformed.map(async argument => await outcomeOf(async () => await pickedDocument(argument as never))))
+
+    for (const refusal of refusals) expect(refusal.thrown).toMatchObject({ status: 400, body: { message: 'pages/invalid-reference' } })
+  })
+
+  it('PGE-17: a picked document answers absent, no collection, or the failure', async () => {
     request.locals = {
       auth: createAuthContext('subject-1', [
         { permission: 'db:collection:read', resource: { scope: 'collection', id: 'authors' } } as Grant,

@@ -137,7 +137,7 @@ describe('the runtime type an author receives', () => {
     expect(runtimeType('components')).toBe('readonly Node[]')
   })
 
-  it.fails('SRC-3: a document reference parameter is a read-only list of documents', async () => {
+  it('SRC-3: a document reference parameter is a read-only list of documents', async () => {
     const { text } = signatureOf(shapeOf(attribute('a', 'authors', 'documentReference' as Attribute['type'])))
 
     expect(text).toContain('authors: readonly unknown[]')

@@ -2,27 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { Verifier, UnreachableError, pageTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
 import type { ReadablePageNode } from './verify/pageTree.js'
-import type { RenderOptions, Rendered } from './execute/render.js'
-import type { Resolved } from './execute/resolve.js'
+import { hoistGenoa } from './index.js'
 import * as keys from '../test/keyManifests.js'
-
-interface HoistOptions {
-  rootPublicKey: Uint8Array
-  storage: Source
-  documents?: Record<string, (id: string) => Promise<unknown>>
-  platforms?: readonly string[]
-  minimumRegistrySequence?: number
-}
-interface Genoa {
-  verifier: Verifier
-  pageTree: (name: string) => ReturnType<Verifier['pageTree']>
-  resolve: (tree: ReadablePageNode) => Promise<Resolved>
-  render: (tree: ReadablePageNode, options?: RenderOptions) => Promise<Rendered>
-}
-
-const HOIST_MODULE = './index.js'
-const hoistGenoa = async (options: HoistOptions): Promise<Genoa> =>
-  await ((await import(/* @vite-ignore */ HOIST_MODULE)) as { hoistGenoa: (options: HoistOptions) => Promise<Genoa> }).hoistGenoa(options)
 
 const SIGNING_MS = 60_000
 const root = keys.rootKeypair(1)
@@ -88,7 +69,7 @@ const bucket = (): Record<string, unknown> => ({
 const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
 
 describe('hoisting the SDK', () => {
-  it.fails('INI-1: hoisting verifies the key manifest before it answers', async () => {
+  it('INI-1: hoisting verifies the key manifest before it answers', async () => {
     const { source, reads } = keys.recordingSource(bucket())
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, platforms: [ELSEWHERE_PLATFORM] })
@@ -101,7 +82,7 @@ describe('hoisting the SDK', () => {
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
   }, SIGNING_MS)
 
-  it.fails('INI-1: hoisting rejects an absent, unreachable or refused manifest', async () => {
+  it('INI-1: hoisting rejects an absent, unreachable or refused manifest', async () => {
     const { [keys.MANIFEST_PATH]: _manifest, ...withoutManifest } = bucket()
     const absent = keys.recordingSource(withoutManifest).source
     const outage = new Error('storage-down')
@@ -120,7 +101,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it.fails('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
+  it('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []

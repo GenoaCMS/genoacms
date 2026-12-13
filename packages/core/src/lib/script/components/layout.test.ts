@@ -254,7 +254,7 @@ describe('attributes', () => {
     }
   })
 
-  it.fails('CMP-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
+  it('CMP-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
     const schemaTypes: Record<string, string> = {
       boolean: 'boolean',
       number: 'number',
@@ -311,7 +311,7 @@ describe('attributes', () => {
     expect(withAttribute(attribute.components('a', 't'))).toBe(true)
   })
 
-  it.fails('CMP-13, CMP-4: a document reference header is valid only as CMP-13 declares it', () => {
+  it('CMP-13, CMP-4: a document reference header is valid only as CMP-13 declares it', () => {
     const accepting = (accepted: string[]): Parsed => attribute.documentReference('a', 't', { enum: accepted })
     const closed = attribute.documentReference('a', 't')
     const { additionalProperties: _closed, ...openItems } = closed.schema.items

@@ -130,14 +130,14 @@ const applyPageEdit = async <R extends EditResult>(
   version: string | undefined,
   extraHeaders: string[],
   edit: (contents: PageEntry['contents'], headers: Map<string, ComponentHeader>) => R,
-  authorize: (result: R) => void = () => {},
+  authorize: (result: Extract<R, { ok: true }>) => void | Promise<void> = () => {},
   preloadedHeaders: ComponentHeader[] = []
 ): Promise<AppliedEdit<R>> => {
   const readHeader = sharedHeaderReader(preloadedHeaders)
   const { page } = await readPageEntry(name, readHeader)
   const result = edit(page.contents, await headersOfContents(page.contents, extraHeaders, readHeader))
   if (!result.ok) throwRefusal(result)
-  authorize(result)
+  await authorize(result as Extract<R, { ok: true }>)
   const saved = recordPageEdit(page, result.contents)
   return { version: await savePageEntry(saved, version), result, page: saved, readHeader }
 }

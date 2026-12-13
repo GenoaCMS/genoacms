@@ -286,6 +286,49 @@ interface ResolvedNode {
 Writing that wrapper for your framework is about thirty lines. `packages/sdk/WRAPPERS.md` documents
 the five rules it must follow, and includes a prompt for an LLM to write it for you.
 
+## Pages that reference documents
+
+An attribute of type `documentReference` holds `{ collection, id }` references to documents of your
+own database. The CMS signs the references, never the documents. You tell the SDK how to read them
+once, when your application starts:
+
+```js
+import { hoistGenoa } from '@genoacms/sdk'
+import { httpSource } from '@genoacms/sdk/verify'
+
+const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage: httpSource('https://cdn.example.com'),
+  documents: {
+    articles: async id => await db.articles.find(id),   // one resolver per collection
+    authors: async id => await db.authors.find(id)
+  }
+})
+
+const page = await genoa.pageTree('home')
+if (page === undefined) throw new Error('never published')
+if (!page.valid) throw new Error(page.reason)
+
+const rendered = await genoa.render(page.value, { components: { Hero, Card } })
+```
+
+`hoistGenoa` reads and verifies the key manifest before it answers, and rejects when it cannot. It
+also takes `platforms` and `minimumRegistrySequence`, as a `Verifier` does. The answer holds the
+`verifier`, `pageTree`, `render`, and `resolve` for
+[resolving without rendering](#Resolving-without-rendering).
+
+A component receives the documents its resolvers answered, in the order of the references. Each
+document is requested once per page, and every component referencing it is handed the same value.
+
+| Situation | Result |
+| :--- | :--- |
+| A resolver answers `undefined` | The reference is left out of the list |
+| A resolver rejects | The resolution rejects |
+| The page references a collection with no resolver | The page is refused: `document-resolver-missing: 'articles'` |
+
+`renderPage` and `resolvePage` called directly have no resolvers, so they refuse a page that
+references documents.
+
 ## Verifying without executing
 
 ```js

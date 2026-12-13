@@ -5,8 +5,9 @@ import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
+import { principal, type Parsed } from '#lib/script/testing/requests.js'
 import { PageEditError } from './edits'
+import { requireReadableNewReferences, readReferencedDocuments as readNodeDocuments } from './references.server'
 
 const database = vi.hoisted(() => ({
   resolved: [] as string[],
@@ -40,7 +41,7 @@ vi.mock('#lib/script/database/database.server.js', async (importOriginal) => {
   }
 })
 
-const references = async () => await importModule('#lib/script/components/page/references.server.js')
+const readReferencedDocuments = readNodeDocuments as (node: Parsed) => ReturnType<typeof readNodeDocuments>
 
 const reading = (...collections: string[]) => createAuthContext('subject-1', collections.map(id =>
   ({ permission: 'db:collection:read', resource: { scope: 'collection', id } }) as Grant))
@@ -66,9 +67,7 @@ beforeEach(() => {
 })
 
 describe('requiring the new references to be readable', () => {
-  it.fails('PGE-14: every collection\'s read is checked before any collection is resolved', async () => {
-    const { requireReadableNewReferences } = await references()
-
+  it('PGE-14: every collection\'s read is checked before any collection is resolved', async () => {
     const outcome = await outcomeOf(async () => await requireReadableNewReferences(reading('gone'), [added('r1', 'gone', '1'), added('r1', 'secret', '2')]))
 
     expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
@@ -76,8 +75,7 @@ describe('requiring the new references to be readable', () => {
     expect(database.resolved).toEqual([])
   })
 
-  it.fails('PGE-14: a collection that is not found is refused, any other failure propagates', async () => {
-    const { requireReadableNewReferences } = await references()
+  it('PGE-14: a collection that is not found is refused, any other failure propagates', async () => {
     const outage = new Error('storage-down')
     database.resolutionFailures.set('broken', outage)
     const ctx = reading('gone', 'broken')
@@ -90,9 +88,7 @@ describe('requiring the new references to be readable', () => {
     expect(broken.thrown).toBe(outage)
   })
 
-  it.fails('PGE-14: a reference into \'*\' is a permission denial', async () => {
-    const { requireReadableNewReferences } = await references()
-
+  it('PGE-14: a reference into \'*\' is a permission denial', async () => {
     const outcome = await outcomeOf(async () => await requireReadableNewReferences(principal(['*']), [added('r1', '*', '1')]))
 
     expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
@@ -102,8 +98,7 @@ describe('requiring the new references to be readable', () => {
 })
 
 describe('reading the referenced documents', () => {
-  it.fails('PGE-15: the documents of a node are read whole, without the user\'s permissions', async () => {
-    const { readReferencedDocuments } = await references()
+  it('PGE-15: the documents of a node are read whole, without the user\'s permissions', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
 
     const read = await readReferencedDocuments(node('n1', referencing, { r1: [reference('test', 'd1')] }))
@@ -121,8 +116,7 @@ describe('reading the referenced documents', () => {
     }])
   })
 
-  it.fails('PGE-15: each reference answers found, absent, no collection, or the failure', async () => {
-    const { readReferencedDocuments } = await references()
+  it('PGE-15: each reference answers found, absent, no collection, or the failure', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first' })
     memoryDatabase.set('authors', 'a1', { name: 'Ada' })
     database.readFailures.set('authors/a1', new Error('boom'))
@@ -141,8 +135,7 @@ describe('reading the referenced documents', () => {
     expect(read.map((each: Parsed) => each.state)).toEqual(['found', 'absent', 'no-collection', 'failed'])
   })
 
-  it.fails('PGE-15: only the stored references of the node are read', async () => {
-    const { readReferencedDocuments } = await references()
+  it('PGE-15: only the stored references of the node are read', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first' })
     memoryDatabase.set('test', 'd2', { name: 'second' })
     const page = pageEntry('home', 'n1', [

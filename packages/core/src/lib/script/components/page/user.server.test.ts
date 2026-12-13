@@ -25,6 +25,8 @@ vi.mock('./page.server', () => ({
   generateReadablePageTree: async (page: { name: string }) => { calls.push(`generate:${page.name}`) }
 }))
 
+vi.mock('./references.server', () => ({ requireReadableNewReferences: async () => {} }))
+
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
 const { PermissionDeniedError } = await import('#lib/script/authorization/enforce.js')
 const pages = await import('./user.server')

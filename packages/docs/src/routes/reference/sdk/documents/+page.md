@@ -112,8 +112,17 @@ type ReadableAttributeValue =
   | number
   | string
   | string[]
+  | DocumentReference[]    // documents of your database, by collection and id
   | ReadablePageNode[]     // a slot: nested components
+
+interface DocumentReference {
+  collection: string
+  id: string
+}
 ```
+
+A non-empty array of references has exactly the members `collection` and `id` in every element, both
+non-empty strings. An empty array reads as a list of strings.
 
 `uid` and `publicationId` are present exactly together — either alone is a pin that cannot be
 resolved. Both absent means a component that was never published, which is a node nothing can be

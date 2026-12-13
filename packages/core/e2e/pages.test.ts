@@ -498,7 +498,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await Promise.all(Object.entries(created).map(async ([collection, ids]) => { await deleteDocuments(collection, ids) }))
     }, TEARDOWN_TIMEOUT_MS)
 
-    it.fails('NJ5d, PGE-16, PGE-14, PGE-17, TRE-5: a user picks documents, saves, and builds', async () => {
+    it('NJ5d, PGE-16, PGE-14, PGE-17, TRE-5: a user picks documents, saves, and builds', async () => {
       await prepared()
       const { page } = session
       await visit(page, `/components/pages/${encodeURIComponent(name)}/${fixture.nodeUid}`)
@@ -519,7 +519,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       ])
     })
 
-    it.fails('PGE-14: a new reference the user cannot read is refused with 403', async () => {
+    it('PGE-14: a new reference the user cannot read is refused with 403', async () => {
       await prepared()
       const { page } = session
       const refusedName = `e2e-${run}-refused`
@@ -544,7 +544,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await objectText(entry)).toBe(before)
     })
 
-    it.fails('PGE-17: a deleted document shows a warning', async () => {
+    it('PGE-17: a deleted document shows a warning', async () => {
       await prepared()
       const { page } = session
       const doomedId = await store('authors', { name: `Doomed ${run}`, role: 'gone' })

@@ -8,6 +8,7 @@ import type { ReadableAttributeValue, ReadablePageNode } from '#lib/script/compo
 import type { ObjectReference } from '@genoacms/contracts/storage'
 import type {
   ComponentNodeReference,
+  DocumentReferencesAttributeValue,
   LinkAttributeValue,
   LinksAttributeValue,
   StorageResourcesAttributeValue
@@ -104,6 +105,8 @@ const attributeDataToNodeValue = async (
       return await linksToURLs(data.value as LinksAttributeValue, reads)
     case 'storageResource':
       return await storageResourcesToURLs(data.value as StorageResourcesAttributeValue)
+    case 'documentReference': // TRE-5
+      return data.value as DocumentReferencesAttributeValue
     case 'components':
       return await componentNodesToReadableNodes(data.value as Array<ComponentNodeReference>, componentNodes, reads)
   }

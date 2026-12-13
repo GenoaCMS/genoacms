@@ -71,15 +71,17 @@ interface ComponentDependents {
   unreadable: string[]
 }
 
+// TRE-3, TRE-5
+const isNode = (member: unknown): member is ReadablePageNode =>
+  typeof member === 'object' && member !== null && 'data' in member
+
 /** Every node in a tree, parents before children. */
 const walkTree = function * (root: ReadablePageNode): Generator<ReadablePageNode> {
   yield root
   for (const value of Object.values(root.data)) {
     if (!Array.isArray(value)) continue
     for (const member of value) {
-      // A list of URLs and a list of nodes are both arrays; only the latter has nodes in it.
-      if (typeof member === 'string') continue
-      yield * walkTree(member)
+      if (isNode(member)) yield * walkTree(member)
     }
   }
 }

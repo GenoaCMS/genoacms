@@ -13,6 +13,7 @@ import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { fail, type Actions, type RequestEvent, redirect, error } from '@sveltejs/kit'
 import { isString, settle, settledValue } from '#lib/script/utils.js'
 import { isConflict } from '#lib/script/components/conflict.js'
+import { getCollectionReferences } from '#lib/script/database/database.server.js'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const { componentId } = params
@@ -34,6 +35,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   return {
     id: componentId,
     componentHeader: read.header,
+    collections: getCollectionReferences(), // CMP-14
     version: read.version ?? '',
     publishedAt: settledValue(published)?.publishedAt,
     ...settledValue(depth)

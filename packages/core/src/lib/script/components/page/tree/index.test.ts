@@ -200,7 +200,7 @@ describe('resolving list-valued attributes', () => {
     expect(tree.data.field).toEqual([])
   })
 
-  it.fails('TRE-5, TRE-3: references are in the tree as stored, and no document is read', async () => {
+  it('TRE-5, TRE-3: references are in the tree as stored, and no document is read', async () => {
     const references = [{ collection: 'authors', id: 'a1' }, { collection: 'articles', id: 'b2' }]
     databaseReads.length = 0
 

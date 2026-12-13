@@ -3,7 +3,7 @@ import type {
   AttributeType,
   ComponentHeader
 } from '#lib/script/components/componentHeader/component/types.js'
-import type { AttributeValue } from '#lib/script/components/componentHeader/attribute/types.js'
+import type { AttributeValue, DocumentReferenceValue } from '#lib/script/components/componentHeader/attribute/types.js'
 import type { ComponentNode, ComponentNodeData, IsSerializable, PageContents } from './entry/types'
 
 type Contents = PageContents<boolean>
@@ -12,6 +12,11 @@ type Headers = Map<string, ComponentHeader>
 
 type Refusal = { ok: false, code: string, message: string }
 type EditResult = { ok: true, contents: Contents } | Refusal
+
+/** A reference a save adds to a documentReference value, with the attribute that holds it. */
+interface AddedReference { attributeUid: string, collection: string, id: string }
+type ValueEditResult = { ok: true, contents: Contents, addedReferences: AddedReference[] } | Refusal
+interface ReferenceEdit { problem?: string, added: AddedReference[] }
 
 interface Schema {
   minimum?: number
@@ -23,7 +28,7 @@ interface Schema {
   pattern?: string
   minItems?: number
   maxItems?: number
-  items?: { enum?: string[] }
+  items?: { enum?: string[], properties?: { collection?: { enum?: string[] } } }
 }
 
 const refusal = (code: string, detail: string): Refusal => ({ ok: false, code, message: `${code}: ${detail}` })
@@ -44,12 +49,12 @@ const slotUids = (node: Node): string[] =>
   Object.values(node.data).filter(data => data.type === 'components').flatMap(data => data.value as string[])
 
 function defaultValueOf (attribute: Attribute): AttributeValue {
-  if (attribute.schema.default) return attribute.schema.default as AttributeValue
+  if ('default' in attribute.schema && attribute.schema.default) return attribute.schema.default as AttributeValue
   switch (attribute.type) {
     case 'boolean': return false
     case 'number': return 0
     case 'string': case 'text': case 'markdown': return ''
-    case 'link': case 'storageResource': case 'components': return []
+    case 'link': case 'storageResource': case 'documentReference': case 'components': return []
   }
 }
 
@@ -204,6 +209,55 @@ function storageResourceProblem (item: unknown): string | undefined {
   return complete ? undefined : 'must be a { bucket, name } object'
 }
 
+const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value !== ''
+
+function isReference (item: unknown): item is DocumentReferenceValue {
+  return isObject(item) && Object.keys(item).length === 2 && isNonEmptyString(item.collection) && isNonEmptyString(item.id)
+}
+
+const referenceKey = ({ collection, id }: DocumentReferenceValue): string => JSON.stringify([collection, id])
+
+function repetitionProblem (references: DocumentReferenceValue[]): string | undefined {
+  const keys = references.map(referenceKey)
+  const repeated = references.find((_, index) => keys.indexOf(keys[index]) !== index)
+  return repeated === undefined ? undefined : `${repeated.collection}/${repeated.id} is referenced twice`
+}
+
+function shapeProblem (value: unknown): string | undefined {
+  if (!Array.isArray(value)) return 'must be a list'
+  if (!value.every(isReference)) return 'must be a { collection, id } object'
+  return repetitionProblem(value)
+}
+
+function limitProblem (stored: number, sent: number, schema: Schema): string | undefined {
+  if (sent < stored && schema.minItems !== undefined && sent < schema.minItems) return `must have at least ${schema.minItems} items`
+  if (sent > stored && schema.maxItems !== undefined && sent > schema.maxItems) return `must have at most ${schema.maxItems} items`
+  return undefined
+}
+
+function acceptanceProblem (added: DocumentReferenceValue[], schema: Schema): string | undefined {
+  const accepted = schema.items?.properties?.collection?.enum
+  const refused = accepted === undefined ? undefined : added.find(({ collection }) => !accepted.includes(collection))
+  return refused === undefined ? undefined : `${refused.collection} is not accepted`
+}
+
+function newReferences (stored: unknown[], sent: DocumentReferenceValue[]): DocumentReferenceValue[] {
+  const held = new Set(stored.filter(isObject).map(item => referenceKey(item as unknown as DocumentReferenceValue)))
+  return sent.filter(reference => !held.has(referenceKey(reference)))
+}
+
+/** PGE-14: what is wrong with a changed documentReference value, or the references it adds. */
+function referenceEdit (attributeUid: string, stored: unknown, sent: unknown, schema: Schema): ReferenceEdit {
+  const malformed = shapeProblem(sent)
+  if (malformed !== undefined) return { problem: malformed, added: [] }
+  const references = sent as DocumentReferenceValue[]
+  const held = Array.isArray(stored) ? stored : []
+  const added = newReferences(held, references)
+  const problem = limitProblem(held.length, references.length, schema) ?? acceptanceProblem(added, schema)
+  if (problem !== undefined) return { problem, added: [] }
+  return { added: added.map(({ collection, id }) => ({ attributeUid, collection, id })) }
+}
+
 /** TOL-11: what is wrong with a value for an attribute of a non-slot type, or `undefined`. */
 function checkValue (attribute: Attribute, value: unknown): string | undefined {
   const schema = attribute.schema as unknown as Schema
@@ -214,33 +268,45 @@ function checkValue (attribute: Attribute, value: unknown): string | undefined {
     case 'string': case 'text': case 'markdown': return stringProblem(value, schema)
     case 'link': return listProblem(value, schema, linkProblem)
     case 'storageResource': return listProblem(value, schema, storageResourceProblem)
+    case 'documentReference': return referenceEdit(attribute.uid, [], value, schema).problem
     case 'components': return 'is a slot'
   }
 }
 
-function valueRefusal (header: ComponentHeader, node: Node, uid: string, value: unknown): Refusal | undefined {
+const sameValue = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right)
+
+// PGE-14
+function changeOf (attribute: Attribute, stored: unknown, value: unknown): ReferenceEdit {
+  if (attribute.type !== 'documentReference') return { problem: checkValue(attribute, value), added: [] }
+  if (sameValue(stored, value)) return { added: [] }
+  return referenceEdit(attribute.uid, stored, value, attribute.schema as unknown as Schema)
+}
+
+type ValueCheck = { ok: true, added: AddedReference[] } | Refusal
+
+function checkedValue (header: ComponentHeader, node: Node, uid: string, value: unknown): ValueCheck {
   const attribute = header.attributes[uid]
   if (attribute === undefined || node.data[uid] === undefined) return refusal('pages/invalid-value', `${uid}: is not an attribute of the node`)
   if (attribute.type === 'components') return refusal('pages/slot-not-a-value', uid)
-  const problem = checkValue(attribute, value)
-  return problem === undefined ? undefined : refusal('pages/invalid-value', `${uid}: ${problem}`)
+  const { problem, added } = changeOf(attribute, node.data[uid].value, value)
+  return problem === undefined ? { ok: true, added } : refusal('pages/invalid-value', `${uid}: ${problem}`)
 }
 
-function setValues (contents: Contents, node: string, values: Record<string, unknown>, headers: Headers): EditResult {
+function setValues (contents: Contents, node: string, values: Record<string, unknown>, headers: Headers): ValueEditResult {
   const copy = structuredClone(contents)
   const target = copy.nodes[node]
   if (target === undefined) return refusal('pages/no-such-node', node)
   const header = headers.get(target.entryReference)
   if (header === undefined) return refusal('components/no-such-component', target.entryReference)
+  const addedReferences: AddedReference[] = []
   for (const [uid, value] of Object.entries(values)) {
-    const refused = valueRefusal(header, target, uid, value)
-    if (refused !== undefined) return refused
+    const checked = checkedValue(header, target, uid, value)
+    if (!checked.ok) return checked
+    addedReferences.push(...checked.added)
     target.data[uid].value = value as AttributeValue
   }
-  return { ok: true, contents: copy }
+  return { ok: true, contents: copy, addedReferences }
 }
-
-const sameValue = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right)
 
 function reorderingOf (stored: string[], sent: unknown): string[] | undefined {
   if (!Array.isArray(sent) || sent.some(uid => typeof uid !== 'string')) return undefined
@@ -248,7 +314,7 @@ function reorderingOf (stored: string[], sent: unknown): string[] | undefined {
   return distinct.size === sent.length && sent.every(uid => stored.includes(uid)) ? sent as string[] : undefined
 }
 
-interface NodeEditOutcome { content: boolean, structure: boolean }
+interface NodeEditOutcome { content: boolean, structure: boolean, addedReferences: AddedReference[] }
 
 function applySlotEdit (copy: Contents, node: Node, uid: string, sent: unknown, outcome: NodeEditOutcome): Refusal | undefined {
   const stored = node.data[uid].value as string[]
@@ -262,8 +328,9 @@ function applySlotEdit (copy: Contents, node: Node, uid: string, sent: unknown, 
 }
 
 function applyValueEdit (header: ComponentHeader, node: Node, uid: string, sent: unknown, outcome: NodeEditOutcome): Refusal | undefined {
-  const refused = valueRefusal(header, node, uid, sent)
-  if (refused !== undefined) return refused
+  const checked = checkedValue(header, node, uid, sent)
+  if (!checked.ok) return checked
+  outcome.addedReferences.push(...checked.added)
   if (sameValue(node.data[uid].value, sent)) return undefined
   outcome.content = true
   node.data[uid].value = sent as AttributeValue
@@ -278,7 +345,7 @@ function sentValues (sent: unknown): { uid: string, values: Record<string, unkno
 
 /** PGE-4: only the values of the sent node are read; the result says whether content or structure changed. */
 function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): EditResult & NodeEditOutcome {
-  const outcome: NodeEditOutcome = { content: false, structure: false }
+  const outcome: NodeEditOutcome = { content: false, structure: false, addedReferences: [] }
   const read = sentValues(sent)
   const copy = structuredClone(contents)
   const node = read === undefined ? undefined : copy.nodes[read.uid]
@@ -295,5 +362,5 @@ function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): Ed
   return { ok: true, contents: copy, ...outcome }
 }
 
-export { defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, checkValue, newNode, subtreeOf, PageEditError, throwRefusal }
-export type { EditResult, Refusal }
+export { defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, checkValue, referenceEdit, newNode, subtreeOf, PageEditError, throwRefusal }
+export type { EditResult, ValueEditResult, Refusal, AddedReference }

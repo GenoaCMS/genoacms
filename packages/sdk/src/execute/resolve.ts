@@ -1,9 +1,10 @@
 import { attributeNames } from '../verify/publication.js'
+import { walkTree, isNodeList, isReferenceList } from '../verify/pageTree.js'
 import type { Verifier } from '../verify/client.js'
 import type {
   ComponentPublication, ComponentType, PublishedExecutable
 } from '../verify/publication.js'
-import type { ReadablePageNode, ReadableAttributeValue } from '../verify/pageTree.js'
+import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
 
 /**
  * A verified page, prepared for rendering — by anything.
@@ -52,6 +53,10 @@ type ResolvedValue =
   | string
   | readonly string[]
   | readonly ResolvedNode[]
+  | readonly unknown[]
+
+/** How the consumer reads a referenced document: one resolver per collection, called with its id. */
+type DocumentResolvers = Record<string, (id: string) => Promise<unknown>>
 
 /**
  * One node, verified and ready to be rendered by anything.
@@ -101,13 +106,39 @@ const refuse = (reason: string): Resolved => ({ ok: false, reason })
 
 const ignoreUntilAwaited = (): void => {}
 
-/** Whether a resolved value is a slot — children — rather than text or a list of URLs. */
-const isChildren = (value: ResolvedValue): value is readonly ResolvedNode[] =>
-  Array.isArray(value) && value.every(member => typeof member === 'object' && member !== null)
+// RSL-2, RSL-3
+const documentLists = new WeakSet<readonly unknown[]>()
 
-/** Whether a page's attribute value is a slot rather than a list of resolved URLs. */
-const isSlot = (value: ReadableAttributeValue): value is ReadablePageNode[] =>
-  Array.isArray(value) && !value.every(member => typeof member === 'string')
+/** Whether a resolved value is a slot — children — rather than text, URLs or documents. */
+const isChildren = (value: ResolvedValue): value is readonly ResolvedNode[] =>
+  Array.isArray(value) && !documentLists.has(value) &&
+  value.every(member => typeof member === 'object' && member !== null)
+
+const documentList = (documents: unknown[]): readonly unknown[] => {
+  const list = Object.freeze(documents.filter(document => document !== undefined))
+  documentLists.add(list)
+  return list
+}
+
+// RSL-3
+const missingResolvers = (tree: ReadablePageNode, documents: DocumentResolvers): string[] => {
+  const referenced = [...walkTree(tree)]
+    .flatMap(node => Object.values(node.data).filter(isReferenceList).flat())
+    .map(reference => reference.collection)
+  return [...new Set(referenced)]
+    .filter(collection => !Object.hasOwn(documents, collection) || typeof documents[collection] !== 'function')
+}
+
+// RSL-3
+const documentRequests = (documents: DocumentResolvers): (reference: DocumentReference) => Promise<unknown> => {
+  const requests = new Map<string, Promise<unknown>>()
+  return async ({ collection, id }) => {
+    const key = JSON.stringify([collection, id])
+    const request = requests.get(key) ?? (async () => await documents[collection](id))()
+    requests.set(key, request)
+    return await request
+  }
+}
 
 /** Every published name a resolved tree asks for, each once, in the order first met. */
 const componentsUsed = (root: ResolvedNode): string[] => {
@@ -149,7 +180,7 @@ const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): stri
 }
 
 /**
- * Verifies every node of a page and puts its values in parameter order.
+ * Verifies every node of a page, resolves its references, and puts its values in parameter order.
  *
  * The tree must already be verified — `Verifier.pageTree` returns one, and refuses an unverifiable
  * page rather than degrading to it. What this adds is the *second* signature on every node: the
@@ -162,7 +193,23 @@ const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): stri
  * of fetches rather than one per node. The answer does not depend on which arrives first: a page with
  * several faults reports the first in depth-first page order.
  */
-const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<Resolved> => {
+const resolvePageWith = async (
+  verifier: Verifier, tree: ReadablePageNode, documents: DocumentResolvers
+): Promise<Resolved> => {
+  const missing = missingResolvers(tree, documents)
+  if (missing.length > 0) {
+    return refuse(`document-resolver-missing: ${missing.map(collection => `'${collection}'`).join(', ')}`)
+  }
+
+  const documentFor = documentRequests(documents)
+
+  // RSL-3
+  const documentsFor = async (references: DocumentReference[]): Promise<readonly unknown[]> => {
+    const answered: unknown[] = []
+    for (const reference of references) answered.push(await documentFor(reference))
+    return documentList(answered)
+  }
+
   /**
    * The verified publication for each pin, fetched once.
    *
@@ -193,8 +240,13 @@ const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<
   const startFetching = (node: ReadablePageNode): void => {
     publicationFor(node).catch(ignoreUntilAwaited)
     for (const value of Object.values(node.data)) {
-      if (isSlot(value)) value.forEach(startFetching)
+      if (isNodeList(value)) value.forEach(startFetching)
+      if (isReferenceList(value)) value.forEach(requestDocument)
     }
+  }
+
+  const requestDocument = (reference: DocumentReference): void => {
+    documentFor(reference).catch(ignoreUntilAwaited)
   }
 
   const fetchPublication = async (
@@ -231,7 +283,11 @@ const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<
         }
       }
       const value = node.data[name]
-      if (!isSlot(value)) {
+      if (isReferenceList(value)) {
+        values.push(await documentsFor(value))
+        continue
+      }
+      if (!isNodeList(value)) {
         values.push(value)
         continue
       }
@@ -272,5 +328,9 @@ const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<
   return await resolveNode(tree)
 }
 
-export { resolvePage, isChildren, componentsUsed, missingComponents }
-export type { ResolvedNode, ResolvedValue, Resolved }
+/** Resolves a page for a consumer with no documents: a page holding references is refused (RSL-3). */
+const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<Resolved> =>
+  await resolvePageWith(verifier, tree, {})
+
+export { resolvePage, resolvePageWith, isChildren, componentsUsed, missingComponents }
+export type { ResolvedNode, ResolvedValue, Resolved, DocumentResolvers }

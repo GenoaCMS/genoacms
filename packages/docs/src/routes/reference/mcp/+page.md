@@ -33,7 +33,7 @@ attributes' order. Each item is:
 | Field | |
 | :--- | :--- |
 | `uid` | *optional*. Keeps the attribute, and its values on pages; omit it for a new attribute. A `uid` the component does not have, or one given twice, fails with `components/unknown-attribute:` |
-| `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `link`, `storageResource`, `components` |
+| `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `link`, `storageResource`, `documentReference`, `components` |
 | `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; the attribute is named after its `title` |
 
 `get_component` returns the attributes in this same shape, so a read can be edited and saved back.
@@ -47,7 +47,7 @@ The component's `type` cannot change.
 | `get_page` | Reads a page's nodes, their values and its version | `name` | `{ name, previewURL, root, nodes, version }` | `pages:read` |
 | `create_page` | Creates a page whose root is a new node of a published component | `name`, `component` | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `add_node` | Adds a node of a published component to a slot of a node | `page`, `version`, `parent`, `slot`, `component`, `position` (*optional*) | `{ node, version }` | `pages:read`, `pages:structure_edit` |
-| `set_values` | Sets values of a node by attribute uid | `page`, `version`, `node`, `values` | `{ version }` | `pages:read`, `pages:content_edit` |
+| `set_values` | Sets values of a node by attribute uid | `page`, `version`, `node`, `values` | `{ version }` | `pages:read`, `pages:content_edit`, and `db:collection:read` on the collection of each added document reference |
 | `move_node` | Moves a node into a slot of a node | `page`, `version`, `node`, `parent`, `slot`, `position` (*optional*) | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `remove_node` | Removes a node and every node below it | `page`, `version`, `node` | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `set_preview_url` | Sets the page's preview URL | `page`, `version`, `url` | `{ version }` | `pages:read`, `pages:content_edit` |

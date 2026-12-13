@@ -14,15 +14,32 @@ import { PageEditError } from '#lib/script/components/page/edits.js'
 import { isConflict } from '#lib/script/components/conflict.js'
 import { isString } from '#lib/script/utils.js'
 import type { AppliedEdit } from '#lib/script/components/page/page.server.js'
+import { readReferencedDocuments } from '#lib/script/components/page/references.server.js'
+import { getCollectionReferences } from '#lib/script/database/database.server.js'
+import { hasPermission } from '#lib/script/authorization/enforce.js'
+import type { ComponentNode } from '#lib/script/components/page/entry/types.js'
+import type { DocumentReferenceMetaSchema } from '#lib/script/components/componentHeader/component/types.js'
 
-export const load = async ({ params, parent }) => {
+// PGE-16
+const pickableCollections = (ctx: AuthContext, node: ComponentNode): Record<string, string[]> => {
+  const readable = getCollectionReferences().filter(name => hasPermission(ctx, 'db:collection:read', name))
+  const attributes = Object.values(node.data).filter(data => data.type === 'documentReference')
+  return Object.fromEntries(attributes.map(({ uid, schema }) => {
+    const accepted = (schema as DocumentReferenceMetaSchema).items.properties.collection.enum
+    return [uid, accepted === undefined ? readable : readable.filter(name => accepted.includes(name))]
+  }))
+}
+
+export const load = async ({ params, parent, locals }) => {
   const { page } = await parent()
   const { nodeUid } = params
   const node = page.contents.nodes[nodeUid]
   if (!node) return redirect(307, page.contents.rootNodeUid)
 
   return {
-    node
+    node,
+    pickable: pickableCollections(requireAuthContext(locals), node),
+    referencedDocuments: readReferencedDocuments(node) // PGE-15, PGE-13
   }
 }
 

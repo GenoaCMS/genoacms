@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { resolvePage, isChildren, componentsUsed, missingComponents } from './resolve.js'
-import { renderPage } from './render.js'
-import type { ResolvedNode, Resolved } from './resolve.js'
-import type { RenderOptions, Rendered } from './render.js'
+import { resolvePage, resolvePageWith as resolveWith, isChildren, componentsUsed, missingComponents } from './resolve.js'
+import { renderPage, renderPageWith as renderWith } from './render.js'
+import type { ResolvedNode } from './resolve.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
 
@@ -462,15 +461,6 @@ describe('fetching a page\'s publications at once', () => {
 })
 
 describe('resolving documents', () => {
-  type Documents = Record<string, (id: string) => Promise<unknown>>
-  type ResolveWith = (verifier: Verifier, tree: ReadablePageNode, documents: Documents) => Promise<Resolved>
-  type RenderWith = (verifier: Verifier, tree: ReadablePageNode, documents: Documents, options: RenderOptions) => Promise<Rendered>
-
-  const resolveWith: ResolveWith = async (...args) =>
-    await ((await import('./resolve.js')) as unknown as { resolvePageWith: ResolveWith }).resolvePageWith(...args)
-  const renderWith: RenderWith = async (...args) =>
-    await ((await import('./render.js')) as unknown as { renderPageWith: RenderWith }).renderPageWith(...args)
-
   const settle = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 0)) }
   const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
   const reference = (collection: string, id: string) => ({ collection, id })
@@ -478,7 +468,7 @@ describe('resolving documents', () => {
   const authorsNode = (uid: string, authors: Array<{ collection: string, id: string }>): ReadablePageNode =>
     node({ uid, data: { Authors: authors } as never })
 
-  it.fails('RSL-3: a reference without a resolver refuses the page before anything is fetched', async () => {
+  it('RSL-3: a reference without a resolver refuses the page before anything is fetched', async () => {
     published(publicationOf({ uid: 'root', attributes: [{ reference: 'r', title: 'Authors' }, { reference: 'b', title: 'Body' }] }))
     published(publicationOf({ uid: 'child', attributes: [{ reference: 'r', title: 'Authors' }, { reference: 'c', title: 'Others' }] }))
     const called: string[] = []
@@ -500,7 +490,7 @@ describe('resolving documents', () => {
     expect(asked).toEqual([])
   })
 
-  it.fails('RSL-3: every document is resolved once and all at once, with the publications', async () => {
+  it('RSL-3: every document is resolved once and all at once, with the publications', async () => {
     const pins: string[] = []
     const requested: string[] = []
     const pubResolvers = new Map<string, (value: unknown) => void>()
@@ -546,7 +536,7 @@ describe('resolving documents', () => {
     expect((first.values[0] as readonly unknown[])[0]).toBe((second.values[0] as readonly unknown[])[0])
   })
 
-  it.fails('RSL-3: documents arrive in reference order, an undefined answer left out', async () => {
+  it('RSL-3: documents arrive in reference order, an undefined answer left out', async () => {
     published(withAuthors('root'))
     const doc1 = { name: 'one' }
     const doc3 = { name: 'three' }
@@ -574,7 +564,7 @@ describe('resolving documents', () => {
     expect(Object.isFrozen(doc1)).toBe(false)
   })
 
-  it.fails('RSL-3, RSL-2: a list of documents is never children, whatever it holds', async () => {
+  it('RSL-3, RSL-2: a list of documents is never children, whatever it holds', async () => {
     published(withAuthors('root'))
     const planted = {
       component: 'Planted',
@@ -607,7 +597,7 @@ describe('resolving documents', () => {
     expect(isChildren(emptyList)).toBe(false)
   })
 
-  it.fails('RSL-3: a rejecting resolver rejects, after a refusal earlier in the page', async () => {
+  it('RSL-3: a rejecting resolver rejects, after a refusal earlier in the page', async () => {
     published(withAuthors('child'))
     published(withAuthors('root'))
     const failing = { a: async () => { throw new Error('database-down') } }
@@ -626,7 +616,7 @@ describe('resolving documents', () => {
     await expect(resolveWith(verifier, authorsNode('root', [reference('a', '1')]), failing)).rejects.toThrow('database-down')
   })
 
-  it.fails('RSL-3: resolvePage and renderPage called directly refuse a page with references', async () => {
+  it('RSL-3: resolvePage and renderPage called directly refuse a page with references', async () => {
     published(withAuthors('root'))
     const tree = authorsNode('root', [reference('a', '1')])
 

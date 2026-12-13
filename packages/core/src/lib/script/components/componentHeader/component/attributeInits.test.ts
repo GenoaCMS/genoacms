@@ -55,7 +55,7 @@ describe('attribute inits', () => {
     expect(validate(roundTrip(withNulls))).toBe(false)
   })
 
-  it.fails('CMP-13: a document reference attribute starts with the fixed items, uniqueItems and no default', () => {
+  it('CMP-13: a document reference attribute starts with the fixed items, uniqueItems and no default', () => {
     const init = attributeTypeInits.find(({ name }) => name === ('documentReference' as AttributeType))
 
     expect(roundTrip(init?.schema)).toEqual({

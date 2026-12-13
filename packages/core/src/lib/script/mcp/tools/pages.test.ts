@@ -122,7 +122,7 @@ describe('page tools', () => {
     expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
     expect(memory.has(entryPath('home'))).toBe(true)
   })
-  it.fails('TOL-17, PGE-14: set_values needs read on the collection of a reference it adds', async () => {
+  it('TOL-17, PGE-14: set_values needs read on the collection of a reference it adds', async () => {
     const library = header('2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c', 'Library', [attribute.documentReference('5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', 'authors')])
     const AUTHORS = library.attributeOrder[0]
     storePublishedComponent(library)
