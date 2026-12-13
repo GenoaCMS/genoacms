@@ -76,8 +76,7 @@ sequenceDiagram
   E-->>C: the rendered page, and the nodes left out (RND-1)
 ```
 
-**FJ1b. A site renders a page that references documents.** INI-1, TRD-3, RSL-3, RND-1. **New** (no RFC
-yet).
+**FJ1b. A site renders a page that references documents.** INI-1, TRD-3, RSL-3, RND-1. **New** (RFC-0064).
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +124,7 @@ tree is requested before any node is resolved, and nodes of one publication shar
 *Why:* a page is one wave of fetches, not one per node or per depth.
 *Cost:* a page that fails early may already have requested publications it then discards.
 
-**FD4. The site resolves documents, one resolver per collection (RSL-3).** **New** (no RFC yet).
+**FD4. The site resolves documents, one resolver per collection (RSL-3).** **New** (RFC-0064).
 The SDK holds no database access; the site gives `documents`, a callback per collection name, when it
 hoists the SDK (INI-1).
 *Why:* a document is the site's own data, read where it lives (`components.md` ND23), and each
@@ -139,8 +138,7 @@ component is (RSL-2), and is refused for the same reason. A missing document is 
 allows (`components.md` NU16), so a page has to survive it.
 *Cost:* a component may receive fewer documents than its attribute's `minItems`.
 
-**FD6. Initialization fails when the key manifest cannot be trusted (INI-1).** **New** (no RFC
-yet). `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
+**FD6. Initialization fails when the key manifest cannot be trusted (INI-1).** **New** (RFC-0064). `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
 *Why:* the CMS and its bucket are not trusted, and every document is verified against the manifest:
 a site that cannot verify the manifest can verify nothing, and should learn it when it starts, not
 once per page.
@@ -191,7 +189,7 @@ interface Genoa {
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 ### Reading the tree
 
@@ -239,7 +237,7 @@ nodes otherwise. Walking a tree (`walkTree`, `pinnedPublications`) visits nodes 
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 ### Publications
 
@@ -328,11 +326,11 @@ refusals and rejections surface in depth-first page order, as in RSL-1.
 
 A reference value becomes, in `ResolvedNode.values`, the documents its resolvers answered, in the
 order of the references; every node referencing one document is given the same value, as
-`passthrough` is (RND-2). `isChildren` is false for a non-empty list of documents.
+`passthrough` is (RND-2). `isChildren` is false for a list of documents, an empty one too (RSL-2).
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 ### Rendering
 

@@ -100,7 +100,7 @@ the save answers; undo and redo step the stored header without leaving the page,
 just created has nothing to step.
 
 **NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. **New**
-(no RFC yet). The attribute offers every collection of the catalog; choosing none accepts any.
+(RFC-0064). The attribute offers every collection of the catalog; choosing none accepts any.
 
 **NJ2a. A user codes a dynamic component.** SRC-2, SRC-3, SRC-4, HIS-1.
 
@@ -208,7 +208,7 @@ sequenceDiagram
 restores it, on the screen and in storage.
 
 **NJ5d. A user references documents on a page.** CMP-13, PGE-16, PGE-14, PGE-15, PGE-17, TRE-5. **New**
-(no RFC yet).
+(RFC-0064).
 
 ```mermaid
 sequenceDiagram
@@ -397,7 +397,7 @@ rule of ours. A default would place references on every new node without anyone 
 collection having picked them (PGE-14), and the registrar would need a picker of its own.
 *Cost:* every reference repeats its collection's name. An author picks the documents on every node.
 
-**ND23. The tree carries references, not documents (TRE-5).** **New** (no RFC yet). Building does
+**ND23. The tree carries references, not documents (TRE-5).** **New** (RFC-0064). Building does
 not read the referenced documents, nor check that they exist.
 *Why:* a document is the site's own data (`collections.md`), and the site reads it where it lives,
 so a changed document shows without rebuilding the page. Building stays independent of the
@@ -406,7 +406,7 @@ databases and of the builder's collection permissions.
 ([`sdk.md`](sdk.md) RSL-3), and a verified tree does not prove that the documents it references
 exist.
 
-**ND24. Only a reference that a save adds is checked (PGE-14).** **New** (no RFC yet). A reference
+**ND24. Only a reference that a save adds is checked (PGE-14).** **New** (RFC-0064). A reference
 already stored is kept as it is, even when its collection is no longer accepted, no longer exists,
 or the user cannot read it.
 *Why:* picking is where a user exercises access to a collection. Checking stored references again
@@ -415,16 +415,14 @@ grant is revoked, for a user who may be changing another attribute.
 *Cost:* a stored value may break the attribute's current `enum`, and the tree then carries it. The
 node editor shows it (PGE-15); only removing it fixes it.
 
-**ND25. Whoever opens a node sees the documents it references whole (PGE-15, PGE-17).** **New** (no RFC
-yet). The server reads each referenced document without the user's collection permissions.
+**ND25. Whoever opens a node sees the documents it references whole (PGE-15, PGE-17).** **New** (RFC-0064). The server reads each referenced document without the user's collection permissions.
 *Why:* NU17. A user editing a page has to see what it shows. Only stored references are read, so
 the read reveals nothing a page does not already reference. A user who cannot read the collection
 cannot add a reference into it (PGE-14), so the reference is there by someone else's choice.
 *Cost:* `pages:read` reveals, field by field, every document a page references, also of a
 collection the user holds no grant on, and fields DOC-2 would hide.
 
-**ND26. The page editor picks documents through the collection listing (PGE-16).** **New** (no RFC
-yet). It opens the picker of `collections.md` PCK-1 once per collection, and the picker replaces
+**ND26. The page editor picks documents through the collection listing (PGE-16).** **New** (RFC-0064). It opens the picker of `collections.md` PCK-1 once per collection, and the picker replaces
 the references into that collection.
 *Why:* the listing is already the picker of reference fields (LST-5); one picker serves both.
 *Cost:* references into several collections are picked one collection at a time, and the
@@ -768,7 +766,7 @@ a member the interface does not declare is not valid (CMP-4).
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 #### CMP-14 · Choosing the accepted collections
 
@@ -781,7 +779,7 @@ unchosen. `minItems` and `maxItems` are edited as for `storageResource`.
 
 - Test: none yet
 - Level: e2e
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 ### Source
 
@@ -1216,7 +1214,7 @@ the save, with nothing written:
 | Check | Refusal |
 | :-- | :-- |
 | it matches CMP-13 without `enum`, `minItems` and `maxItems`: an array of `{ collection, id }`, each a non-empty string with no other member, no reference twice | `pages/invalid-value: <attribute uid>: <what does not match>` |
-| when it holds a reference fewer than stored, it holds at least `minItems`; when it holds a new reference, at most `maxItems` | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| when it holds fewer references than the stored value, it holds at least `minItems`; when it holds more, at most `maxItems` | `pages/invalid-value: <attribute uid>: <what does not match>` |
 | `enum`, when present, holds the collection of each new reference | `pages/invalid-value: <attribute uid>: <collection> is not accepted` |
 | the user holds `db:collection:read` on the collection of each new reference | a permission denial |
 | the collection of each new reference resolves (`collections.md` COL-2) | `pages/invalid-value: <attribute uid>: no collection <collection>` for `collection/not-found`; any other failure propagates |
@@ -1226,7 +1224,7 @@ Whether a document of that `id` exists is not checked. The form actions answer a
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 #### PGE-15 · Reading the referenced documents
 
@@ -1239,7 +1237,7 @@ collection's absence (`collection/not-found`, COL-2), or the failure's message.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 #### PGE-16 · Picking documents
 
@@ -1260,7 +1258,7 @@ order selected. An empty one changes nothing.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 #### PGE-17 · The referenced documents in the node editor
 
@@ -1286,7 +1284,7 @@ longer accepted by this attribute`.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0064)
 
 ### Published page tree
 
@@ -1347,4 +1345,4 @@ exists. A consumer reads the references as [`sdk.md`](sdk.md) TRD-3 says.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0064)
