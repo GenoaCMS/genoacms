@@ -356,10 +356,12 @@ flowchart LR
 | CMP-5 · Attribute names | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-6 · Registering a component | unit, e2e | NJ1a, TJ2a | [architecture/components.md](architecture/components.md) |
 | CMP-7 · Reading the catalog | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-8 · Saving a header | unit, e2e | NJ1a, NJ1b | [architecture/components.md](architecture/components.md) |
+| CMP-8 · Saving a header | unit, e2e | NJ1a, NJ1b, NJ1c | [architecture/components.md](architecture/components.md) |
 | CMP-9 · Deleting a component | unit, e2e | NJ4a, NJ4b, NJ4c | [architecture/components.md](architecture/components.md) |
 | CMP-10 · The pages that pin a component | unit, e2e | NJ4b | [architecture/components.md](architecture/components.md) |
 | CMP-11 · Component permissions | unit | — | [architecture/components.md](architecture/components.md) |
+| CMP-13 · Document reference attributes (new) | unit | NJ1c, NJ5d | [architecture/components.md](architecture/components.md) |
+| CMP-14 · Choosing the accepted collections (new) | e2e | NJ1c | [architecture/components.md](architecture/components.md) |
 | COL-1 · Where collections come from | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
 | COL-2 · Resolving a definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
 | COL-3 · The catalog a principal sees | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
@@ -489,6 +491,7 @@ flowchart LR
 | IDS-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| INI-1 · Hoisting the SDK (new) | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | KEY-1 · The screen | e2e | YJ1a, YJ1b | [architecture/signing.md](architecture/signing.md) |
 | KEY-2 · What it shows | unit, e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
 | KEY-3 · Rotating | e2e | YJ2a, YJ3b | [architecture/signing.md](architecture/signing.md) |
@@ -594,7 +597,7 @@ flowchart LR
 | PGE-1 · A page entry | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-2 · Creating a page | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
 | PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b | [architecture/components.md](architecture/components.md) |
-| PGE-4 · Editing a node | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
+| PGE-4 · Editing a node | unit, e2e | NJ5b, NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-5 · Adding a child node | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
 | PGE-6 · The preview URL and files | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
 | PGE-7 · Undoing and redoing a page | unit, e2e | NJ5c | [architecture/components.md](architecture/components.md) |
@@ -604,6 +607,10 @@ flowchart LR
 | PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-14 · Saving document references (new) | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
+| PGE-15 · Reading the referenced documents (new) | unit | NJ5d | [architecture/components.md](architecture/components.md) |
+| PGE-16 · Picking documents (new) | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
+| PGE-17 · The referenced documents in the node editor (new) | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | POL-1 · The policy document | unit | — | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
@@ -641,15 +648,16 @@ flowchart LR
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
 | RES-4 · Resolutions are cached per subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| RND-1 · Rendering a page | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| RND-1 · Rendering a page | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | RND-2 · Running a dynamic component | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | ROL-1 · The roles screen | e2e | ZJ1a, ZJ1e | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-2 · A grant row | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-3 · From rows to grants | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-4 · Adding and removing rows | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-5 · Creating, editing and deleting a role | e2e | ZJ1a, ZJ1b, ZJ1c, ZJ1d | [architecture/authorization.md](architecture/authorization.md) |
-| RSL-1 · Resolving a page | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-1 · Resolving a page | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | RSL-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-3 · Resolving documents (new) | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | SEC-1 · Descriptor | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-3 · Reading the latest version | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
@@ -742,9 +750,11 @@ flowchart LR
 | TOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TRD-1 · Reading documents | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | TRD-2 · Reading a page tree | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| TRD-3 · References in a tree (new) | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | TRE-1 · Building a page | unit, e2e | NJ6a, TJ3a | [architecture/components.md](architecture/components.md) |
 | TRE-2 · A node of the tree | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
 | TRE-3 · Values in the tree | unit | — | [architecture/components.md](architecture/components.md) |
+| TRE-5 · Document references in the tree (new) | unit | NJ5d | [architecture/components.md](architecture/components.md) |
 | VFY-1 · Resolving a key | unit | — | [architecture/signing.md](architecture/signing.md) |
 | VFY-2 · The consumer's mark | unit | — | [architecture/signing.md](architecture/signing.md) |
 | VFY-3 · The SDK reads the manifest by REG-1 | unit | — | [architecture/signing.md](architecture/signing.md) |

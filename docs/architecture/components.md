@@ -99,6 +99,9 @@ sequenceDiagram
 the save answers; undo and redo step the stored header without leaving the page, and a component
 just created has nothing to step.
 
+**NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. **New**
+(no RFC yet). The attribute offers every collection of the catalog; choosing none accepts any.
+
 **NJ2a. A user codes a dynamic component.** SRC-2, SRC-3, SRC-4, HIS-1.
 
 ```mermaid
@@ -204,6 +207,30 @@ sequenceDiagram
 **NJ5c. A user undoes and redoes a page.** PGE-7, HIS-1. Undo removes the node added last and redo
 restores it, on the screen and in storage.
 
+**NJ5d. A user references documents on a page.** CMP-13, PGE-16, PGE-14, PGE-15, PGE-17, TRE-5. **New**
+(no RFC yet).
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Node editor
+  participant L as Listing as a picker
+  participant D as Database
+  G-->>U: a Choose button per accepted collection the user can read (PGE-16)
+  U->>G: Choose from <collection>
+  G->>L: open /collections/<collection>?selectionId=<id> (PGE-16)
+  L->>G: selectionInit
+  G-->>L: the room left, and the references of that collection (PGE-16)
+  U->>L: select, Confirm selection
+  L->>G: selectionDone (PGE-16)
+  U->>G: update componentNode, version (PGE-4)
+  G->>G: each new reference: accepted, known, readable by the user (PGE-14)
+  G->>D: read each referenced document whole (PGE-15)
+  G-->>U: the references, each with its document or a warning (PGE-17)
+  U->>G: Build
+  Note over G: the tree carries the references, not the documents (TRE-5)
+```
+
 **NJ6a. A user builds a page, and a consuming site reads it.** TRE-1, TRE-2, PGE-9.
 
 ```mermaid
@@ -235,6 +262,11 @@ sequenceDiagram
 | NU6 | 2026-10-27: every save carries the version it was read at, and a save of an object changed since is refused, on the screens and through agent tools alike (NF11). | HIS-2 |
 | NU7 | 2026-12-11, RFC-0056. Component headers, publication pointers and page entries treat only `ObjectNotFoundError` as absent and propagate other storage failures (NF12). Deleting a missing prebuilt component fails with `components/no-such-component` (NF15). `publishComponentRemote` throws `PermissionDeniedError` instead of returning `{ status: 'fail' }` (NF14). A component whose latest publication was signed by a revoked key counts as changed so it can be re-published without a dummy edit (NF27). | CMP-7, CMP-9, PUB-2, PUB-5, PUB-6, PGE-3 |
 | NU8 | 2026-12-11, RFC-0059. `richText` is removed as an attribute type (NF10). `link` and `storageResource` `default` meta-schemas validate value items (NF28). A valid header requires `attributes[k].uid === k` and `attributeOrder` to be an exact permutation of `Object.keys(attributes)` (NF3). Slot `minItems` is enforced at page build (NF25). Deleting through the registrar checks `components:register` before reading the header (NF18). Deleting a component or page checks draft page entries and internal links in addition to published trees (NF9). Number attribute schema and page value inputs accept decimals (`step="any"`, issue #1). | ND16 to ND18; CMP-3, CMP-4, CMP-9, CMP-10, CMP-11, PGE-8, TRE-1, TRE-3 |
+| NU13 | 2026-12-13, issue #45: a component attribute MAY reference documents of collections, with the attribute type `documentReference`. One array type, limited by `maxItems`, never a separate single-value type. | ND22; CMP-13 |
+| NU14 | 2026-12-13: a reference always names its collection, `{ collection, id }`, whatever the attribute accepts, and its `id` is a string. The accepted collections are a JSON Schema `enum` on the reference's `collection`, not a key of GenoaCMS's own. | ND22; CMP-13 |
+| NU15 | 2026-12-13: the published tree carries the references only. Resolving documents when the page is built ("prebuild") is left out until it is needed. | ND23; TRE-5 |
+| NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
+| NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -355,6 +387,48 @@ is fixed until the page is built again. Attribute names have to be unique in a c
 **ND18. Deletion checks current draft pages and internal page links, not only published trees (CMP-9, CMP-10, PGE-8).** Deleting a component is refused while any published tree OR current draft page entry (`entry.contents.nodes`, excluding `history`/`future`) references it; deleting a page is refused while any other draft page entry outside the current deletion batch holds an internal link to it. Unreadable draft entries are reported under `unreadable` without blocking deletion (matching `ND12`'s rule for unreadable published trees).
 *Why:* NF9. Deleting a component referenced only by a draft made that draft unopenable, and deleting a linked page broke every linking page's next build; scanning uncapped `history`/`future` would make components permanently undeletable, and excluding batch siblings lets mutually-linking pages be deleted together.
 *Cost:* deleting a component or page scans raw page entries in `.genoacms/pages/entries/` before removing anything; undoing a page back to an earlier step that used a deleted component is not prevented by delete-time checks, and published trees or header `link` defaults are not scanned for page links.
+
+**ND22. A document reference names its collection, and carries no default (CMP-13).** **New** (no
+RFC yet). A value is a list of `{ collection, id }`. The accepted collections constrain
+`collection` with `enum`; absent, any collection of the catalog is accepted.
+*Why:* a value whose form depends on the constraint would change form whenever the constraint
+changes. `enum` is how JSON Schema already says it, so a reader of the published schema needs no
+rule of ours. A default would place references on every new node without anyone who can read the
+collection having picked them (PGE-14), and the registrar would need a picker of its own.
+*Cost:* every reference repeats its collection's name. An author picks the documents on every node.
+
+**ND23. The tree carries references, not documents (TRE-5).** **New** (no RFC yet). Building does
+not read the referenced documents, nor check that they exist.
+*Why:* a document is the site's own data (`collections.md`), and the site reads it where it lives,
+so a changed document shows without rebuilding the page. Building stays independent of the
+databases and of the builder's collection permissions.
+*Cost:* the consuming site gives the SDK a resolver for each collection its pages reference
+([`sdk.md`](sdk.md) RSL-3), and a verified tree does not prove that the documents it references
+exist.
+
+**ND24. Only a reference that a save adds is checked (PGE-14).** **New** (no RFC yet). A reference
+already stored is kept as it is, even when its collection is no longer accepted, no longer exists,
+or the user cannot read it.
+*Why:* picking is where a user exercises access to a collection. Checking stored references again
+would make a node unsaveable after the accepted collections narrow, a collection is removed, or a
+grant is revoked, for a user who may be changing another attribute.
+*Cost:* a stored value may break the attribute's current `enum`, and the tree then carries it. The
+node editor shows it (PGE-15); only removing it fixes it.
+
+**ND25. Whoever opens a node sees the documents it references whole (PGE-15, PGE-17).** **New** (no RFC
+yet). The server reads each referenced document without the user's collection permissions.
+*Why:* NU17. A user editing a page has to see what it shows. Only stored references are read, so
+the read reveals nothing a page does not already reference. A user who cannot read the collection
+cannot add a reference into it (PGE-14), so the reference is there by someone else's choice.
+*Cost:* `pages:read` reveals, field by field, every document a page references, also of a
+collection the user holds no grant on, and fields DOC-2 would hide.
+
+**ND26. The page editor picks documents through the collection listing (PGE-16).** **New** (no RFC
+yet). It opens the picker of `collections.md` PCK-1 once per collection, and the picker replaces
+the references into that collection.
+*Why:* the listing is already the picker of reference fields (LST-5); one picker serves both.
+*Cost:* references into several collections are picked one collection at a time, and the
+references just picked move to the end of the value.
 
 ### Findings
 
@@ -660,6 +734,54 @@ and reading the stored kind).
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/editor/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`
 - Level: unit
+
+#### CMP-13 · Document reference attributes
+
+An attribute of the type `documentReference` references documents of collections. Its schema is:
+
+```ts
+interface DocumentReferenceMetaSchema {
+  type: 'array'
+  title: string
+  description: string
+  required: boolean
+  items: {
+    type: 'object'
+    properties: {
+      collection: { type: 'string', minLength: 1, enum?: string[] }   // the accepted collections
+      id: { type: 'string', minLength: 1 }
+    }
+    required: ['collection', 'id']
+    additionalProperties: false
+  }
+  uniqueItems: true
+  minItems?: number
+  maxItems?: number
+}
+```
+
+Its value on a page (PGE-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
+collection named `collection`, as the database stores it, in the order the user picked them.
+`enum`, when present, lists one or more collection names, each once; absent, every collection
+accepts. The schema carries no `default`, and a header whose `documentReference` attribute carries
+a member the interface does not declare is not valid (CMP-4).
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### CMP-14 · Choosing the accepted collections
+
+On `/components/registrar/<uid>`, a `documentReference` attribute offers the names of every
+collection of the catalog (`collections.md` COL-1), whatever the user's grants, under `Accepted
+collections`. Choosing none leaves `enum` absent, and the attribute shows `Any collection`.
+Choosing any sets `enum` to the chosen names, in the catalog's order. A name in the stored `enum`
+that the catalog no longer has is shown as `<name> (no longer exists)` and stays until it is
+unchosen. `minItems` and `maxItems` are edited as for `storageResource`.
+
+- Test: none yet
+- Level: e2e
+- State: new (no RFC yet)
 
 ### Source
 
@@ -1083,6 +1205,89 @@ composable components (PUB-7) included, and answers without waiting for the comp
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit
 
+#### PGE-14 · Saving document references
+
+A value of a `documentReference` attribute, saved by PGE-4 or `agent-access.md` TOL-11, is checked
+only when it differs from the stored value of that attribute on that node; an unchanged value is
+kept as stored (ND24). Its **new** references are those whose `collection` and `id` together the
+stored value does not hold. A changed value is checked in this order, and the first failure fails
+the save, with nothing written:
+
+| Check | Refusal |
+| :-- | :-- |
+| it matches CMP-13 without `enum`, `minItems` and `maxItems`: an array of `{ collection, id }`, each a non-empty string with no other member, no reference twice | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| when it holds a reference fewer than stored, it holds at least `minItems`; when it holds a new reference, at most `maxItems` | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| `enum`, when present, holds the collection of each new reference | `pages/invalid-value: <attribute uid>: <collection> is not accepted` |
+| the user holds `db:collection:read` on the collection of each new reference | a permission denial |
+| the collection of each new reference resolves (`collections.md` COL-2) | `pages/invalid-value: <attribute uid>: no collection <collection>` for `collection/not-found`; any other failure propagates |
+
+Whether a document of that `id` exists is not checked. The form actions answer a refusal as 400
+`{ reason }`, and a permission denial as 403.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PGE-15 · Reading the referenced documents
+
+Opening a node reads each document that the stored values of the node's `documentReference`
+attributes reference, and nothing a request names otherwise. It reads them with no permission
+beyond the `pages:read` that opening the page needs, and does not apply the field restrictions of
+`collections.md` DOC-2 (ND25). It reads them after the node answers, so opening a page reads what
+PGE-13 says and no more before it answers. Each read answers the document, its absence, the
+collection's absence (`collection/not-found`, COL-2), or the failure's message.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### PGE-16 · Picking documents
+
+The node editor shows, for a `documentReference` attribute, a button `Choose from <collection>` for
+each accepted collection (`enum`, or the whole catalog when absent) of the catalog on which the
+user holds `db:collection:read`, in the catalog's order. It shows none when there is none, or when
+`maxItems` is set and the references into other collections number at least `maxItems`. Each button
+opens the picker of `collections.md` PCK-1 at `/collections/<collection>?selectionId=<id>`, with an
+`<id>` of its own, and answers PCK-2's `selectionInit` with:
+
+- `maxItems`: the attribute's `maxItems` less the number of references into other collections,
+  or `0` (no limit) when it has none;
+- the current value: the `id` of each reference into `<collection>`, in order.
+
+A non-empty `selectionDone` replaces the attribute's value with its references into other
+collections, in order, followed by `{ collection: <collection>, id }` for each `id` selected, in the
+order selected. An empty one changes nothing.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PGE-17 · The referenced documents in the node editor
+
+The node editor shows each reference of a `documentReference` attribute with its collection, its
+`id` in a monospace font, and a remove button named `Remove <collection>/<id>`. Below them it shows
+`Loading <collection>/<id>…` until its document is read, and then the document: every field, in the
+collection's field order (`collections.md` COL-4), each labelled with its name and shown as a cell of
+the listing shows it (LST-8). A stored reference shows the document PGE-15 read. A reference picked
+and not yet saved shows the document read as the user, through the document service (DOC-1,
+DOC-2). A link named `Open <id>`, opening the document's page in a new tab, shows only to a user
+holding `db:collection:read` on the collection.
+
+In place of the document, a reference shows a warning:
+
+| Case | Warning |
+| :-- | :-- |
+| the collection does not exist | `Collection <collection> no longer exists` |
+| the collection has no document of that `id` | `Document <id> not found in <collection>` |
+| the read fails otherwise | `Could not load <collection>/<id>: <message>` |
+
+A reference into a collection that `enum`, when present, lacks also shows `<collection> is no
+longer accepted by this attribute`.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ### Published page tree
 
 #### TRE-1 · Building a page
@@ -1133,3 +1338,13 @@ An internal link to a page with no entry fails the build.
 
 - Test: `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
 - Level: unit
+
+#### TRE-5 · Document references in the tree
+
+A value of a `documentReference` attribute is in the tree as stored: `Array<{ collection: string,
+id: string }>`, in order. Building reads no referenced document and does not check that one
+exists. A consumer reads the references as [`sdk.md`](sdk.md) TRD-3 says.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)

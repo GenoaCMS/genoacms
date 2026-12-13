@@ -2,7 +2,7 @@
 type: architecture
 title: Consumer SDK
 prefix: F
-codes: [TRD, PBL, RSL, RND]
+codes: [INI, TRD, PBL, RSL, RND]
 verified: dfc17c18
 ---
 
@@ -26,7 +26,12 @@ flowchart LR
     render[Rendering]
   end
   bucket[(Default bucket)]
+  db[(The site's database)]
+  site -->|hoistGenoa| hoist[Hoisting]
+  hoist --> verify
   site --> render --> resolve --> verify --> bucket
+  hoist -->|document resolvers| resolve
+  resolve --> db
   click verify "signing.md"
 ```
 
@@ -71,11 +76,34 @@ sequenceDiagram
   E-->>C: the rendered page, and the nodes left out (RND-1)
 ```
 
+**FJ1b. A site renders a page that references documents.** INI-1, TRD-3, RSL-3, RND-1. **New** (no RFC
+yet).
+
+```mermaid
+sequenceDiagram
+  participant C as Consuming site
+  participant E as SDK
+  participant S as Default bucket
+  participant D as The site's database
+  C->>E: hoistGenoa({ rootPublicKey, storage, documents }) (INI-1)
+  E->>S: read and verify the key manifest, before it answers (INI-1)
+  C->>E: genoa.pageTree(name), then genoa.render(tree, { components }) (INI-1)
+  E->>E: read the references in the tree (TRD-3)
+  par
+    E->>S: the pinned publications (RSL-1)
+  and
+    E->>D: each referenced document once, through its collection's resolver (RSL-3)
+  end
+  E-->>C: the page, each component given its documents (RSL-3, RND-1)
+```
+
 ### Decisions
 
 | # | Decision | Where |
 | :-- | :-- | :-- |
 | FU1 | 2026-12-13: the SDK gets an architecture document of its own, written from the code at `dfc17c18`. Its statements stay `unverified` until the tests carry their IDs. | this document |
+| FU2 | 2026-12-13, issue #45: the site resolves the documents a page references through callbacks it gives the SDK when it initializes it, one per collection, called with the document's `id`. The SDK resolves them all at once. | FD4, FD5; INI-1, RSL-3 |
+| FU3 | 2026-12-13: the SDK gets an initialization phase, `hoistGenoa`: the site tells it once how to read storage and the database, and it reads and verifies the key manifest then; everything else is done on demand. It comes now as a thin layer over the existing entry points, carrying only what document references need. A later refactor moves the rest onto it: the prebuilt `components` and the other render options, the demos and their wrappers, and the manifest refresh of FF1; it then deprecates and removes `Verifier`, `resolvePage` and `renderPage` as entry points. | FD6; INI-1 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -97,11 +125,33 @@ tree is requested before any node is resolved, and nodes of one publication shar
 *Why:* a page is one wave of fetches, not one per node or per depth.
 *Cost:* a page that fails early may already have requested publications it then discards.
 
+**FD4. The site resolves documents, one resolver per collection (RSL-3).** **New** (no RFC yet).
+The SDK holds no database access; the site gives `documents`, a callback per collection name, when it
+hoists the SDK (INI-1).
+*Why:* a document is the site's own data, read where it lives (`components.md` ND23), and each
+collection may live in another database.
+*Cost:* a site registers a resolver for every collection its pages reference.
+
+**FD5. A missing resolver refuses the page; a missing document is left out (RSL-3).** **New** (no
+RFC yet).
+*Why:* a missing resolver is a site not given what the page is built from, as a missing prebuilt
+component is (RSL-2), and is refused for the same reason. A missing document is a deletion the CMS
+allows (`components.md` NU16), so a page has to survive it.
+*Cost:* a component may receive fewer documents than its attribute's `minItems`.
+
+**FD6. Initialization fails when the key manifest cannot be trusted (INI-1).** **New** (no RFC
+yet). `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
+*Why:* the CMS and its bucket are not trusted, and every document is verified against the manifest:
+a site that cannot verify the manifest can verify nothing, and should learn it when it starts, not
+once per page.
+*Cost:* a site whose bucket is unreachable while it starts fails to start, and retrying is the
+site's to do.
+
 ### Findings
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | open, issue #48 |
+| FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | open, issue #48; to be fixed by the refactor of FU3 |
 
 ### History
 
@@ -115,6 +165,33 @@ The demos render pages the CMS signed (`components.md` Verification), outside ev
 yet carries an ID of this document.
 
 ## Specification
+
+### Initialization
+
+#### INI-1 · Hoisting the SDK
+
+`hoistGenoa({ rootPublicKey, storage, documents?, platforms?, minimumRegistrySequence? })`, `storage`
+a `Source` (TRD-1), creates a `Verifier` of `rootPublicKey`, `storage` as its `source`, `platforms`
+and `minimumRegistrySequence`, and reads and
+verifies the key manifest (`signing.md` VFY-2, VFY-3) before it answers. It rejects with the error
+that reading the manifest raised (TRD-1; `UnreachableError('registry-absent')` when there is none), or,
+when the manifest is refused, with an `Error` whose message is the refusal's reason. Otherwise it
+answers:
+
+```ts
+interface Genoa {
+  verifier: Verifier
+  pageTree: (name: string) => ReturnType<Verifier['pageTree']>              // TRD-2
+  resolve: (tree: ReadablePageNode) => Promise<Resolved>                     // RSL-1, RSL-3
+  render: (tree: ReadablePageNode, options?: RenderOptions) => Promise<Rendered>   // RND-1, RSL-3
+}
+```
+
+`resolve` and `render` resolve with that verifier and with `documents`, `{}` when absent.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 ### Reading the tree
 
@@ -152,6 +229,17 @@ An empty array reads as an array of strings.
 
 - Test: unverified (written from the code; no test carries the ID yet)
 - Level: unit
+
+#### TRD-3 · References in a tree
+
+A value of `data` MAY also be an array of references, each an object with exactly the members
+`collection` and `id`, both non-empty strings ([`components.md`](components.md) TRE-5). A non-empty array is
+read as strings when all its members are strings, as references when all are references, and as
+nodes otherwise. Walking a tree (`walkTree`, `pinnedPublications`) visits nodes only.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 ### Publications
 
@@ -225,6 +313,26 @@ an empty array.
 
 - Test: unverified (written from the code; no test carries the ID yet)
 - Level: unit
+
+#### RSL-3 · Resolving documents
+
+A page resolves with the `documents` given to `hoistGenoa` (INI-1), `Record<string, (id: string) =>
+Promise<unknown>>`, keyed by collection name; `resolvePage` and `renderPage` called directly resolve
+with `{}`. Before any publication is requested or any resolver called, a tree holding a
+reference (TRD-3) into a collection that `documents` has no function for is refused with
+`document-resolver-missing: '<collection>', …`, each such collection once, in depth-first page
+order. Every reference the tree holds is then resolved at once, with the publications (RSL-1), each
+`collection` and `id` once, by calling that collection's resolver with the `id`. A resolver
+answering `undefined` leaves the reference out. A resolver that rejects rejects the resolution, and
+refusals and rejections surface in depth-first page order, as in RSL-1.
+
+A reference value becomes, in `ResolvedNode.values`, the documents its resolvers answered, in the
+order of the references; every node referencing one document is given the same value, as
+`passthrough` is (RND-2). `isChildren` is false for a non-empty list of documents.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 ### Rendering
 
