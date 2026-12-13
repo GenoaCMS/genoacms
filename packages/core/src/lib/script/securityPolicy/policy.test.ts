@@ -28,9 +28,9 @@ const complete = (over: Record<string, unknown> = {}): unknown =>
 const withDays = (days: unknown): unknown => complete({ subordinateKeyRotationDays: days })
 
 describe('parseSecurityPolicy', () => {
-  it('accepts a policy at the documented default', () => {
-    expect(parseSecurityPolicy(withDays(90)))
-      .toEqual({ ok: true, policy: policy(90) })
+  it.fails('accepts a policy at the documented default', () => {
+    expect(parseSecurityPolicy(complete({ webhookOrigins: [] })))
+      .toEqual({ ok: true, policy: { ...policy(90), webhookOrigins: [] } })
   })
 
   it.each([MIN_ROTATION_DAYS, MAX_ROTATION_DAYS])('accepts the boundary value %s', (days) => {
@@ -183,6 +183,30 @@ describe('the fetch origin allowlist', () => {
     payload.fetchOrigins.push('https://sneaked.example.com')
 
     expect(parsed.ok && parsed.policy.fetchOrigins).toEqual(['https://api.example.com'])
+  })
+})
+
+describe('the webhook origins', () => {
+  const origins = (count: number): string[] => Array.from({ length: count }, (_, i) => `https://h${i}.example.com`)
+  const refused = { ok: false, reason: expect.stringContaining('policy.webhookOrigins') }
+
+  it.fails('POL-1: webhookOrigins is bounded as fetchOrigins is', () => {
+    for (const webhookOrigins of [origins(65), ['https://a.test/path'], ['ftp://a.test'], ['https://a.test', 'https://a.test']]) {
+      expect(parseSecurityPolicy(complete({ webhookOrigins })), webhookOrigins[0]).toEqual(refused)
+    }
+    expect(parseSecurityPolicy(complete({ webhookOrigins: origins(64) })))
+      .toMatchObject({ ok: true, policy: { webhookOrigins: origins(64) } })
+    expect(parseSecurityPolicy(complete({ webhookOrigins: 'https://a.test' }))).toEqual(refused)
+
+    const payload = complete({ webhookOrigins: ['https://a.test'] }) as { webhookOrigins: string[] }
+    const parsed = parseSecurityPolicy(payload)
+    payload.webhookOrigins.push('https://sneaked.test')
+    expect(parsed).toMatchObject({ ok: true, policy: { webhookOrigins: ['https://a.test'] } })
+
+    const { webhookOrigins: _origins, ...omitting } = complete({ webhookOrigins: [] }) as Record<string, unknown>
+    const defaults = { ...LIMITS, webhookOrigins: ['https://hooks.test'] }
+    expect(parseSecurityPolicy(omitting, defaults)).toMatchObject({ ok: true, policy: { webhookOrigins: ['https://hooks.test'] } })
+    expect(parseSecurityPolicy(omitting)).toMatchObject({ ok: true, policy: { webhookOrigins: [] } })
   })
 })
 

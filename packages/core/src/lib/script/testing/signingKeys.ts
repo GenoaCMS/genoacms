@@ -34,7 +34,8 @@ const testSecurityPolicy = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15,
-  fetchOrigins: []
+  fetchOrigins: [],
+  webhookOrigins: [] as string[]
 }
 
 /** The policy readers of `policy.server`, answering a trusted `testSecurityPolicy`. */

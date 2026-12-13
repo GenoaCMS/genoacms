@@ -22,6 +22,12 @@ describe('the agent ceiling', () => {
     expect(isAgentSubject('writer')).toBe(false)
   })
 
+  it('AGT-5: a role granting config:webhooks:manage exceeds the ceiling', async () => {
+    const { exceedsAgentCeiling } = await ceiling()
+
+    expect(exceedsAgentCeiling(grantsOf('pages:read', 'config:webhooks:manage'))).toBe(true)
+  })
+
   it('AGT-5: an agent whose roles exceed the ceiling anyway resolves with no grants', () => {
     const roles: Role[] = [{ name: 'Keys', grants: grantsOf('pages:read', 'config:keys:manage') }]
     const source = {

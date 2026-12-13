@@ -96,6 +96,7 @@ const matrixOperations = [
   'removeUserNode',
   'setUserValues',
   'setUserPreviewURL',
+  'setUserWebhookURLs',
   'stepUserPage',
   'saveUserPageContent',
   'saveUserPageStructure',
@@ -118,7 +119,12 @@ const matrixOperations = [
   'revokeUserSubordinateKey',
   // security policy
   'readUserSecurityPolicy',
-  'updateUserSecurityPolicy'
+  'updateUserSecurityPolicy',
+  // webhooks
+  'readUserWebhookScreen',
+  'saveUserWebhookSettings',
+  'resendUserDelivery',
+  'deleteUserDelivery'
 ] as const
 
 const bucketGrant = (permission: Permission): Grant =>
@@ -240,7 +246,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     ],
     allowed: [
       'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
-      'saveUserPageContent', 'generateUserReadablePageTree',
+      'saveUserPageContent', 'generateUserReadablePageTree', 'setUserWebhookURLs',
       'editUserNode', 'setUserValues', 'setUserPreviewURL'
     ]
   },
@@ -352,6 +358,11 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   SecurityAdministrator: {
     grants: [instanceGrant('config:security:manage')],
     allowed: ['readUserSecurityPolicy', 'updateUserSecurityPolicy']
+  },
+  // HKS-4, ENF-3
+  WebhookAdministrator: {
+    grants: [instanceGrant('config:webhooks:manage' as Permission)],
+    allowed: ['readUserWebhookScreen', 'saveUserWebhookSettings', 'resendUserDelivery', 'deleteUserDelivery']
   },
   SuperAdmin: {
     grants: [{ permission: WILDCARD, resource: WILDCARD }],

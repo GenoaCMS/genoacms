@@ -52,6 +52,8 @@ export default defineConfig({
     providers: { cloudLogging: loggingProvider('@genoacms/adapter-gcp/logging', { projectId: loggingProjectId, logName }) }
   },
   languages,
+  // @ts-expect-error HST-6
+  webhooks: { budgetSeconds: 8 },
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', { origin: process.env.GENOACMS_E2E_ORIGIN }) } },
   authorization: {
     roles: {

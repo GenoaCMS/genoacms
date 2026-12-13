@@ -23,7 +23,7 @@ const testPolicy = {
 }
 
 /** Stores `testPolicy`, changed by `over`, at sequence 1 and its mark, as a written policy leaves them (POL-2). */
-const storeTestPolicy = (over: Partial<typeof testPolicy> = {}): void => {
+const storeTestPolicy = (over: Partial<typeof testPolicy & { webhookOrigins: string[] }> = {}): void => {
   const payload = { ...testPolicy, ...over, sequence: 1 }
   memory.set(POLICY_PATH, JSON.stringify(rootSigned(POLICY_DOCUMENT_TYPE, payload as unknown as JsonValue)))
   memorySecrets.set(POLICY_MARK, '1')

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { slh_dsa_sha2_128s as rootScheme } from '@noble/post-quantum/slh-dsa.js'
 import { ml_dsa65 as subordinateScheme } from '@noble/post-quantum/ml-dsa.js'
-import { Verifier, UnreachableError, REGISTRY_PATH, httpSource } from './client.js'
+import { Verifier, UnreachableError, REGISTRY_PATH, httpSource } from './index.js'
+import * as publicEntry from './index.js'
 import { digest, type JsonValue } from './canonical.js'
 import { deriveKeyId } from './registry.js'
 import * as keys from '../../test/keyManifests.js'
@@ -832,5 +833,73 @@ describe('reading documents over HTTP', () => {
     expect(bad).toBeInstanceOf(UnreachableError)
     expect(bad).toMatchObject({ reason: 'not-json', message: 'bad.json is not JSON' })
     expect(requested.filter(url => url in answers)).toEqual(['https://cdn.example/absent.json', 'https://cdn.example/broken.json', 'https://cdn.example/bad.json'])
+  })
+})
+
+
+type EventVerdict = { valid: true, value: { page: string, treeDigest: string } } | { valid: false, reason: string }
+
+const pageEventVerdict = async (client: Verifier, candidate: unknown): Promise<EventVerdict> =>
+  await (client as unknown as { pageEvent: (candidate: unknown) => Promise<EventVerdict> }).pageEvent(candidate)
+
+const signedBySubordinate = (type: string, payload: JsonValue) =>
+  sign('ML-DSA-65', subordinateId, type, payload, subordinate.secretKey, subordinateScheme)
+
+const eventPayload = (treeDigest: string) => ({
+  event: 'page.built',
+  deliveryId: '3f2b8c1a-5d6e-4f70-8a9b-0c1d2e3f4a5b',
+  page: 'home',
+  treeDigest,
+  sentAt: '2026-12-13T10:00:00.000Z'
+})
+
+describe('receiving a page event', () => {
+  const treeWith = (title: string) => ({ component: 'Page', type: 'dynamic', data: { title } })
+
+  const publishTree = (title: string): void => {
+    served['.genoacms/pages/readables/home'] = signedBySubordinate('genoacms.pageTree.v1', treeWith(title))
+  }
+
+  it.fails('WHJ3a, VFY-4, EVT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
+    const { pageTreeDigest } = publicEntry as unknown as { pageTreeDigest: (tree: unknown) => string }
+    const client = verifier()
+    publishTree('first')
+    const event = signedBySubordinate('genoacms.pageWebhook.v1', eventPayload(pageTreeDigest(treeWith('first'))))
+
+    const walk = async (): Promise<{ named: string, fetched: string }> => {
+      const received = await pageEventVerdict(client, event)
+      if (!received.valid) throw new Error(received.reason)
+      const tree = await client.pageTree(received.value.page)
+      if (tree?.valid !== true) throw new Error('the tree did not verify')
+      return { named: received.value.treeDigest, fetched: pageTreeDigest(tree.value) }
+    }
+
+    const built = await walk()
+    expect(built.fetched).toBe(built.named)
+
+    publishTree('second')
+    const rebuilt = await walk()
+    expect(rebuilt.fetched).not.toBe(rebuilt.named)
+  })
+
+  it.fails('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => {
+    const client = verifier()
+    const payload = eventPayload('ab'.repeat(32))
+    const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)
+
+    expect(await pageEventVerdict(client, event)).toEqual({ valid: true, value: payload })
+
+    expect(await pageEventVerdict(client, { ...event, payload: { ...payload, page: 'other' } }))
+      .toEqual({ valid: false, reason: 'envelope-signature-invalid' })
+
+    const unlisted = sign('ML-DSA-65', otherId, 'genoacms.pageWebhook.v1', payload, other.secretKey, subordinateScheme)
+    expect(await pageEventVerdict(client, unlisted))
+      .toEqual({ valid: false, reason: expect.stringMatching(/^key-unresolvable: /) })
+
+    expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageTree.v1', treeWith('first'))))
+      .toEqual({ valid: false, reason: expect.stringMatching(/^envelope-wrong-type: /) })
+
+    expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageWebhook.v1', { ...payload, event: 'page.deleted' })))
+      .toEqual({ valid: false, reason: expect.stringMatching(/^page-event-malformed: /) })
   })
 })

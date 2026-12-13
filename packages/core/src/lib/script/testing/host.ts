@@ -8,9 +8,10 @@ interface Declared {
   tokens: Record<string, string>
   roles: Record<string, Array<{ permission: string, resource: unknown }>>
   assignments: Record<string, string[]>
+  webhooks: Record<string, number>
 }
 
-const declared: Declared = ((globalThis as Parsed).__genoacmsDeclared ??= { agents: {}, tokens: {}, roles: {}, assignments: {} })
+const declared: Declared = ((globalThis as Parsed).__genoacmsDeclared ??= { agents: {}, tokens: {}, roles: {}, assignments: {}, webhooks: {} })
 
 function declareAgent (subject: string, token: string, roles: string[] = []): void {
   declared.agents[subject] = { label: subject, token: { $secret: `TOKEN_${Object.keys(declared.agents).length}` } }
@@ -23,6 +24,7 @@ function clearDeclarations (): void {
   declared.tokens = {}
   declared.roles = {}
   declared.assignments = {}
+  declared.webhooks = {}
 }
 
 const logging: { adapter?: LoggingAdapter } = ((globalThis as Parsed).__genoacmsLogging ??= {})
@@ -44,6 +46,7 @@ function withDeclarations<H extends object> (host: H): H {
   return new Proxy(host, {
     get (target: Parsed, key) {
       if (key === 'agents') return declared.agents
+      if (key === 'webhooks') return declared.webhooks
       if (key === 'logging') return async () => logging.adapter
       if (key === 'authorization') {
         const real = target.authorization
@@ -60,6 +63,11 @@ function withDeclarations<H extends object> (host: H): H {
   })
 }
 
+/** What `host.webhooks` declares (HKS-2). */
+function declareWebhooks (settings: Record<string, number>): void {
+  declared.webhooks = settings
+}
+
 /** Every line written to the console while it runs, an Error as its message. */
 function captureConsole (): string[] {
   const lines: string[] = []
@@ -70,4 +78,4 @@ function captureConsole (): string[] {
   return lines
 }
 
-export { declared, declareAgent, clearDeclarations, withDeclarations, captureConsole, setLoggingAdapter, clearLoggingAdapter }
+export { declared, declareAgent, declareWebhooks, clearDeclarations, withDeclarations, captureConsole, setLoggingAdapter, clearLoggingAdapter }

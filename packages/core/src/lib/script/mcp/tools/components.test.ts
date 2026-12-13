@@ -46,6 +46,21 @@ beforeEach(() => {
   storePage(pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
 })
 
+type ToolCall = [string, readonly string[], () => Record<string, unknown>]
+
+async function expectEachPermissionDemanded (calls: ToolCall[]): Promise<void> {
+  for (const [tool, required, args] of calls) {
+    for (const missing of required) {
+      const lacking = principal(EVERY_PERMISSION.filter(permission => permission !== missing), 'agent:site-builder')
+      const before = memory.snapshot()
+      const outcome = await callTool(lacking, tool, args())
+      expect(outcome.isError, `${tool} without ${missing}`).toBe(true)
+      expect(outcome.text.startsWith('permission-denied:'), `${tool} without ${missing}: ${outcome.text}`).toBe(true)
+      expect(memory.snapshot(), `${tool} without ${missing}`).toEqual(before)
+    }
+  }
+}
+
 describe('component tools', () => {
   it('TOL-2: components are listed with their publication, and one is read with its version', async () => {
     const listed = await useTool(agent, 'list_components', {})
@@ -204,7 +219,7 @@ describe('component tools', () => {
 
   it('TOL-17: every tool demands its permissions', async () => {
     const ADD = { page: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
-    const calls: Array<[string, readonly string[], () => Record<string, unknown>]> = [
+    const calls: ToolCall[] = [
       ['list_components', ['components:read'], () => ({})],
       ['get_component', ['components:read'], () => ({ uid: card.uid })],
       ['create_component', ['components:register'], () => ({ name: 'Hero', type: 'prebuilt' })],
@@ -226,15 +241,12 @@ describe('component tools', () => {
       ['delete_page', ['pages:delete'], () => ({ page: 'home' })]
     ]
 
-    for (const [tool, required, args] of calls) {
-      for (const missing of required) {
-        const lacking = principal(EVERY_PERMISSION.filter(permission => permission !== missing), 'agent:site-builder')
-        const before = memory.snapshot()
-        const outcome = await callTool(lacking, tool, args())
-        expect(outcome.isError, `${tool} without ${missing}`).toBe(true)
-        expect(outcome.text.startsWith('permission-denied:'), `${tool} without ${missing}: ${outcome.text}`).toBe(true)
-        expect(memory.snapshot(), `${tool} without ${missing}`).toEqual(before)
-      }
-    }
+    await expectEachPermissionDemanded(calls)
+  })
+
+  it.fails('TOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
+    await expectEachPermissionDemanded([
+      ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
+    ])
   })
 })

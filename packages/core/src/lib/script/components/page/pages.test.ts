@@ -5,8 +5,14 @@ import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePublication, storePage,
   storedPage, publicationIdOf, entryPath, treePath, headerPath, pointerPath
 } from '#lib/script/testing/components.js'
-import { captureConsole } from '#lib/script/testing/host.js'
-import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { captureConsole, clearDeclarations, declareWebhooks } from '#lib/script/testing/host.js'
+import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { startReceiver, closeReceivers, type Receiver } from '#lib/script/testing/receiver.js'
+import { recordNames, storeWebhookPolicy } from '#lib/script/testing/webhooks.js'
+import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
+import { POLICY_PATH } from '#lib/script/testing/securityPolicies.js'
+import { digest } from '#lib/script/signing/canonical.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
@@ -25,6 +31,12 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
     }
   }
 })
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
+vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
@@ -683,5 +695,126 @@ describe('values in the tree', () => {
     const data = await build({})
 
     expect(Object.keys(data).sort()).toEqual(['blurb', 'body', 'count', 'files', 'flag', 'links', 'slot', 'title'])
+  })
+})
+
+describe('setting webhook URLs and telling them', () => {
+  const UNPUBLISHED = '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e'
+  const LISTED = 'https://hooks.test'
+
+  beforeEach(() => {
+    memorySecrets.clear()
+    clearDeclarations()
+    declareWebhooks({ attempts: 1 })
+  })
+
+  afterEach(async () => {
+    clearDeclarations()
+    await closeReceivers()
+  })
+
+  const setURLs = async (version: string, urls: string[]): Promise<unknown> => {
+    const { setUserWebhookURLs } = await importModule('#lib/script/components/page/user.server.js')
+    return await setUserWebhookURLs(editor, 'home', version, urls)
+  }
+
+  const listing = (urls: string[]): void => {
+    storePage({ ...pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' })]), webhookURLs: urls } as never)
+  }
+
+  const answering = async (status: number): Promise<Receiver> => {
+    const receiver = await startReceiver({ status })
+    storeWebhookPolicy([receiver.origin])
+    listing([receiver.url])
+    return receiver
+  }
+
+  const build = async (): Promise<Parsed> => await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
+
+  it.fails('PGE-18, PGE-1: setting webhook URLs writes only webhookURLs, conditionally, without a step', async () => {
+    storeWebhookPolicy([LISTED])
+    const entry = pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', { uid: UNPUBLISHED, attributeOrder: [], attributes: {} } as never)])
+    storePage({ ...entry, history: [[], []] } as never)
+    const before = storedPage('home')
+    const version = versionOf()
+
+    await setURLs(version, [`${LISTED}/a`])
+
+    const after = storedPage('home')
+    expect(after).toEqual({ ...before, webhookURLs: [`${LISTED}/a`], lastModified: after.lastModified })
+    expect(after.lastModified).not.toBe(before.lastModified)
+    expect(after.history).toHaveLength(2)
+
+    const snapshot = memory.snapshot()
+    await expect(setURLs(version, [`${LISTED}/b`])).rejects.toThrow(/^conflict\/modified-since:/)
+    expect(memory.snapshot()).toEqual(snapshot)
+  })
+
+  it.fails('PGE-18: a damaged policy refuses setting webhook URLs', async () => {
+    storeWebhookPolicy([LISTED])
+    memory.set(POLICY_PATH, 'not json')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const snapshot = memory.snapshot()
+
+    await expect(setURLs(versionOf(), [`${LISTED}/a`])).rejects.toThrow(/^security-policy\/damaged:/)
+    expect(memory.snapshot()).toEqual(snapshot)
+  })
+
+  it.fails('TRE-6: building tells every webhook URL once the tree is written', async () => {
+    const receiver = await answering(200)
+    const treesAtRequest: Parsed[] = []
+    receiver.answer(() => {
+      treesAtRequest.push(memory.json(treePath('home')))
+      return { status: 200 }
+    })
+
+    const answer = await build()
+
+    expect(answer).toEqual({ webhooks: { delivered: [receiver.url], failed: [] } })
+    expect(receiver.requests).toHaveLength(1)
+    const stored = memory.json(treePath('home'))
+    expect(treesAtRequest).toEqual([stored])
+    expect(JSON.parse(receiver.requests[0].body).payload).toMatchObject({
+      event: 'page.built', page: 'home', treeDigest: bytesToHex(digest(stored.payload))
+    })
+  })
+
+  it.fails('TRE-6: a failed webhook does not fail the build', async () => {
+    const receiver = await answering(503)
+
+    const answer = await build()
+
+    expect(answer).toEqual({ webhooks: { delivered: [], failed: [{ url: receiver.url, reason: 'status 503' }] } })
+    expect(await getReadablePageTree('home')).toMatchObject({ component: 'Hero' })
+  })
+
+  it.fails('TRE-6: a page without webhook URLs is told nothing and writes no record', async () => {
+    storeWebhookPolicy([LISTED])
+
+    const answer = await build()
+
+    expect(answer).toEqual({ webhooks: { delivered: [], failed: [] } })
+    expect(recordNames()).toEqual([])
+  })
+
+  it.fails('TRE-6: a build that fails sends nothing', async () => {
+    const receiver = await startReceiver({ status: 200 })
+    storeWebhookPolicy([receiver.origin])
+    const wrap = header('5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e', 'Wrap', [attribute.components('slot-uid', 'children', undefined, { minItems: 1 })])
+    storePublishedComponent(wrap)
+    const stored = (children: string[]): void => {
+      storePage({
+        ...pageEntry('home', 'w1', [node('w1', wrap, { 'slot-uid': children }), node('n1', hero, { [HEADING]: 'first' })]),
+        webhookURLs: [receiver.url]
+      } as never)
+    }
+
+    stored([])
+    await expect(build()).rejects.toThrow(/^pages\/slot-under-minimum:/)
+    expect(receiver.requests).toEqual([])
+
+    stored(['n1'])
+    await build()
+    expect(receiver.requests).toHaveLength(1)
   })
 })

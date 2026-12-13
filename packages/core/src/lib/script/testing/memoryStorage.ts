@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream'
+import { vi } from 'vitest'
 import { ObjectNotFoundError, PreconditionFailedError } from '@genoacms/contracts/storage'
 import type { DirectoryContents, ObjectPayload, ObjectReference, UploadOptions } from '@genoacms/contracts/storage'
 import type { Parsed } from './requests'
@@ -125,6 +126,21 @@ const memoryProviders = {
   }
 }
 
+/** `memoryProviders` with each call looked up when it is made, so a test can spy on one. */
+const spyableProviders = Object.fromEntries(Object.keys(memoryProviders).map(name => [
+  name,
+  async (...args: unknown[]) => await (memoryProviders as Parsed)[name](...args)
+])) as unknown as typeof memoryProviders
+
+/** Makes every `method` call on a name starting with `prefix` fail with `message`, until the spies are restored. */
+function refuseStorage (method: keyof typeof memoryProviders, prefix: string, message: string): void {
+  const real = (memoryProviders as Parsed)[method]
+  vi.spyOn(memoryProviders as Parsed, method).mockImplementation(async (...args: unknown[]) => {
+    if ((args[0] as ObjectReference).name.startsWith(prefix)) throw new Error(message)
+    return await real(...args)
+  })
+}
+
 /** What a test reads and arranges in the default bucket, `genoacms-tests` in `genoa.config/test.ts`. */
 const memory = {
   bucket: 'genoacms-tests',
@@ -172,5 +188,5 @@ const memory = {
   }
 }
 
-export { memoryProviders, memory }
+export { memoryProviders, spyableProviders, refuseStorage, memory }
 export type { HeldRead }
