@@ -59,8 +59,9 @@ flowchart LR
     NJ5([Compose a page])
     NJ6([Build a page])
     NJ7([Delete pages])
+    NJ8([Set a page's webhooks])
   end
-  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7
+  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8
   NJ6 --- site
   NJ3 --- site
   NJ5 -. includes .-> NJ3
@@ -75,6 +76,7 @@ flowchart LR
 | NJ5 | Compose a page | User | |
 | NJ6 | Build a page | User, Consuming site | |
 | NJ7 | Delete pages | User | |
+| NJ8 | Set a page's webhooks | User | |
 
 ### Scenarios
 
@@ -248,7 +250,68 @@ sequenceDiagram
   Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (PGE-9)
 ```
 
+**NJ6b. A user builds a page that lists webhook URLs, and every consuming site is told.** TRE-6,
+`webhooks.md` DLV-1, DLV-2, EVT-1.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page screens
+  participant K as Current subordinate key
+  participant S as Default bucket
+  participant C as Consuming site
+  U->>G: Build
+  G->>S: write .genoacms/pages/readables/<name> (TRE-1)
+  G->>S: write the delivery record, every URL pending (DLV-2)
+  G->>S: read the security policy, then the delivery settings (DLV-1)
+  G->>K: sign one page.built event: page, deliveryId, treeDigest, sentAt (EVT-1)
+  par each valid webhook URL whose origin the policy lists (DLV-1)
+    G->>C: POST the event (EVT-3)
+    C-->>G: 2xx
+  end
+  G->>S: delete the delivery record (DLV-2)
+  G-->>U: built, webhooks delivered (TRE-6)
+```
+
+**NJ6c. A webhook fails, and the build succeeds and says so.** TRE-6, `webhooks.md` DLV-1, DLV-2.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page screens
+  participant S as Default bucket
+  participant C as Consuming site
+  U->>G: Build
+  G->>S: write the tree (TRE-1), then the delivery record (DLV-2)
+  loop until the attempts run out, or the next wait would reach the budget (DLV-1)
+    G->>C: POST the event
+    C-->>G: 503
+  end
+  G->>S: rewrite the record with the URL and status 503 (DLV-2)
+  G-->>U: built; a warning naming the URL and its reason, and that an administrator can resend it on /configuration/webhooks (TRE-6)
+```
+
 **NJ7a. A user deletes pages.** PGE-8. `deleteSelected` removes each entry, then its tree.
+
+**NJ8a. A publisher sets a page's webhook URLs.** PGE-18.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Node editor
+  participant S as Default bucket
+  U->>G: Webhooks, for a holder of pages:publish (PGE-18)
+  G-->>U: the dialog Webhook URLs, with the page's URLs (PGE-18)
+  U->>G: add a URL, remove one, Save: changeWebhookURLs urls, version (PGE-18)
+  G->>S: read the security policy: each URL's origin is in webhookOrigins (PGE-18)
+  G->>S: write the entry's webhookURLs if its version still matches, recording no step (PGE-18)
+  G-->>U: kept across a reload (PGE-18)
+```
+
+**NJ8b. A URL whose origin the policy does not list is refused.** PGE-18, `signing.md` POL-1. The
+dialog shows `pages/webhook-origin-not-allowed: <origin>`, and nothing is written; an administrator
+holding `config:security:manage` adds the origin to `Webhook origins` on `/configuration/security`
+first.
 
 ### Decisions
 
@@ -267,6 +330,7 @@ sequenceDiagram
 | NU15 | 2026-12-13: the published tree carries the references only. Resolving documents when the page is built ("prebuild") is left out until it is needed. | ND23; TRE-5 |
 | NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
 | NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
+| NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -427,6 +491,22 @@ the references into that collection.
 *Why:* the listing is already the picker of reference fields (LST-5); one picker serves both.
 *Cost:* references into several collections are picked one collection at a time, and the
 references just picked move to the end of the value.
+
+**ND27. Webhook URLs belong to the page, and to whoever publishes it (PGE-18, TRE-6).**
+They are a member of the entry, beside `previewURL`, outside `contents` and its history, and
+setting them needs `pages:publish`.
+*Why:* they say who is told when the page is built, which is part of publishing it, as the preview
+URL says where it is shown. Outside `contents`, undoing an edit of the page never changes who is
+told.
+*Cost:* a URL wanted for every page is set on each page. The entry is unsigned, so the policy's
+`webhookOrigins`, checked again when anything is sent, is what limits where requests go
+(`webhooks.md` WHD3).
+
+**ND28. Only a publisher sees a page's webhook URLs (PGE-18, `agent-access.md` TOL-8).** The page
+screens and `get_page` leave them out for a principal without `pages:publish`.
+*Why:* the deploy hook of a hosting platform takes any request to its URL as an order to rebuild, so
+such a URL is a secret, and `pages:read` is held by every editor.
+*Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WHU8).
 
 ### Findings
 
@@ -1286,6 +1366,31 @@ longer accepted by this attribute`.
 - Level: unit, e2e
 - State: new (RFC-0064)
 
+#### PGE-18 · A page's webhook URLs
+
+A page entry MAY hold `webhookURLs`, a list of strings; an entry without it has none. The form
+action `changeWebhookURLs` of `/components/pages/<name>/<nodeUid>` reads `urls`, a JSON array of
+strings, and `version`; without either it fails with 400 `{ reason: 'no-diff' }`, and with `urls`
+not a JSON array of strings, with 400 `{ reason: 'pages/invalid-webhook-urls' }`. The list holds at
+most 16 URLs, no two the same; each has at most 2048 characters, parses as an absolute URL whose
+scheme is `https:` or `http:` and which has no user name or password, and has an origin listed in
+the `webhookOrigins` of the governing security policy (`signing.md` POL-1). The first rule a list
+breaks, in that order, fails the action with 400 `{ reason }`: `pages/too-many-webhook-urls: at most
+16`, `pages/duplicate-webhook-url: <url>`, `pages/invalid-webhook-url: <url>` or
+`pages/webhook-origin-not-allowed: <origin>`; while the policy is damaged (POL-3), it fails with 400
+`{ reason: 'security-policy/damaged: <reason>' }`. Otherwise it writes `urls` as the entry's
+`webhookURLs`, conditionally on `version` (HIS-2), without recording a step and changing nothing
+else, as PGE-6 does. An empty list removes every URL.
+
+The page screens give a page's webhook URLs only to a principal holding `pages:publish`. To that
+principal alone, the node editor's top panel offers `Webhooks`, which opens the dialog `Webhook
+URLs`: the URLs, each with `Remove`, an input to add one, and `Save`, which submits
+`changeWebhookURLs` and shows `Webhook URLs saved` or the reason.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (RFC-0065)
+
 ### Published page tree
 
 #### TRE-1 · Building a page
@@ -1346,3 +1451,18 @@ exists. A consumer reads the references as [`sdk.md`](sdk.md) TRD-3 says.
 - Test: none yet
 - Level: unit
 - State: new (RFC-0064)
+
+#### TRE-6 · Building tells the page's webhooks
+
+After building writes the tree (TRE-1), it delivers a `page.built` event of that tree
+(`webhooks.md` EVT-1) to the entry's webhook URLs (PGE-18), as `webhooks.md` DLV-1 and DLV-2
+describe. Building succeeds whatever the delivery's outcome, and answers `{ webhooks: { delivered,
+failed } }`, the outcome of DLV-1. An entry without webhook URLs is told nothing and writes no
+record, and building it answers `{ webhooks: { delivered: [], failed: [] } }`. A build that fails
+sends nothing. When a URL failed, the page editor shows a warning `Built, but <failed> of <sent>
+webhooks failed: <url> (<reason>), …. An administrator can resend them on /configuration/webhooks.`,
+naming each URL that failed with its reason.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (RFC-0065)

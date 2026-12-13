@@ -22,12 +22,18 @@ flowchart LR
     YJ3(["Revoke a key"])
     YJ4(["Repair a damaged security policy"])
   end
-  actor --- ZJ1 & YJ1 & YJ2 & YJ3 & YJ4
+  subgraph doc3 ["Page webhooks"]
+    WHJ1(["Configure webhook delivery"])
+    WHJ2(["Resend or delete a failed delivery"])
+  end
+  actor --- ZJ1 & YJ1 & YJ2 & YJ3 & YJ4 & WHJ1 & WHJ2
   click ZJ1 "architecture/authorization.md"
   click YJ1 "architecture/signing.md"
   click YJ2 "architecture/signing.md"
   click YJ3 "architecture/signing.md"
   click YJ4 "architecture/signing.md"
+  click WHJ1 "architecture/webhooks.md"
+  click WHJ2 "architecture/webhooks.md"
 ```
 
 ### AI agent
@@ -88,10 +94,16 @@ flowchart LR
   subgraph doc2 ["Consumer SDK"]
     FJ1(["Render a page"])
   end
-  actor --- NJ3 & NJ6 & FJ1
+  subgraph doc3 ["Page webhooks"]
+    WHJ2(["Resend or delete a failed delivery"])
+    WHJ3(["Receive a page event"])
+  end
+  actor --- NJ3 & NJ6 & FJ1 & WHJ2 & WHJ3
   click NJ3 "architecture/components.md"
   click NJ6 "architecture/components.md"
   click FJ1 "architecture/sdk.md"
+  click WHJ2 "architecture/webhooks.md"
+  click WHJ3 "architecture/webhooks.md"
 ```
 
 ### Document editor
@@ -189,6 +201,7 @@ flowchart LR
     NJ5(["Compose a page"])
     NJ6(["Build a page"])
     NJ7(["Delete pages"])
+    NJ8(["Set a page's webhooks"])
   end
   subgraph doc5 ["Authentication contract"]
     CJ1(["Sign in"])
@@ -200,7 +213,7 @@ flowchart LR
     BJ2(["Manage files and directories"])
     BJ3(["Pick files for a field"])
   end
-  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
+  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
   click AJ1 "architecture/activity.md"
   click AJ2 "architecture/activity.md"
   click ZJ2 "architecture/authorization.md"
@@ -216,6 +229,7 @@ flowchart LR
   click NJ5 "architecture/components.md"
   click NJ6 "architecture/components.md"
   click NJ7 "architecture/components.md"
+  click NJ8 "architecture/components.md"
   click CJ1 "architecture/contracts/authentication.md"
   click CJ2 "architecture/contracts/authentication.md"
   click CJ3 "architecture/contracts/authentication.md"
@@ -425,6 +439,10 @@ flowchart LR
 | DEP-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | DEP-15 · Public access by default | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| DLV-1 · Delivering an event (new) | unit, e2e | NJ6b, NJ6c, WHJ2a, WHJ2b | [architecture/webhooks.md](architecture/webhooks.md) |
+| DLV-2 · The delivery record (new) | unit | NJ6b, NJ6c | [architecture/webhooks.md](architecture/webhooks.md) |
+| DLV-3 · Resending (new) | unit, e2e | WHJ2a, WHJ2b | [architecture/webhooks.md](architecture/webhooks.md) |
+| DLV-4 · Deleting a failed delivery (new) | unit, e2e | WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DOC-1 · Permission per operation | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-2 · Reads return only readable fields | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
 | DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |
@@ -463,6 +481,9 @@ flowchart LR
 | ENV-4 · Key ids | unit | — | [architecture/signing.md](architecture/signing.md) |
 | ENV-5 · Verifying an envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
 | ENV-6 · The registered algorithm | unit | — | [architecture/signing.md](architecture/signing.md) |
+| EVT-1 · A page event (new) | unit, e2e | NJ6b, WHJ2a | [architecture/webhooks.md](architecture/webhooks.md) |
+| EVT-2 · The tree digest (new) | unit | WHJ3a | [architecture/webhooks.md](architecture/webhooks.md) |
+| EVT-3 · The request (new) | unit, e2e | NJ6b | [architecture/webhooks.md](architecture/webhooks.md) |
 | FAUTH-1 · Descriptor (new) | unit | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
 | FAUTH-2 · Layout (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
 | FAUTH-3 · Sign-in and lookup (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
@@ -476,6 +497,12 @@ flowchart LR
 | GRT-7 · Roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | HIS-1 · Undo and redo | unit, e2e | NJ1b, NJ2a, NJ5b, NJ5c | [architecture/components.md](architecture/components.md) |
 | HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ2a, NJ2c, NJ5b | [architecture/components.md](architecture/components.md) |
+| HKS-1 · The delivery settings (new) | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
+| HKS-2 · Where a setting comes from (new) | unit | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
+| HKS-3 · The stored settings (new) | unit | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
+| HKS-4 · The screen (new) | unit, e2e | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
+| HKS-5 · Saving the settings (new) | unit, e2e | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
+| HKS-6 · Failed deliveries (new) | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | HST-1 · A host does no I/O when created | unit | — | [architecture/host.md](architecture/host.md) |
 | HST-2 · One construction per provider | unit | — | [architecture/host.md](architecture/host.md) |
 | HST-3 · What a construction does | unit | — | [architecture/host.md](architecture/host.md) |
@@ -518,6 +545,7 @@ flowchart LR
 | LDR-20 · The manifest in Vite | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-23 · The webhooks stanza (new) | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
@@ -611,7 +639,8 @@ flowchart LR
 | PGE-15 · Reading the referenced documents (new) | unit | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-16 · Picking documents (new) | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-17 · The referenced documents in the node editor (new) | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
-| POL-1 · The policy document | unit | — | [architecture/signing.md](architecture/signing.md) |
+| PGE-18 · A page's webhook URLs (new) | unit, e2e | NJ8a, NJ8b | [architecture/components.md](architecture/components.md) |
+| POL-1 · The policy document | unit | NJ8b | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
@@ -748,16 +777,19 @@ flowchart LR
 | TOL-27 · Moving and deleting an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-30 · The webhook URLs (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TRD-1 · Reading documents | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | TRD-2 · Reading a page tree | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | TRD-3 · References in a tree (new) | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
-| TRE-1 · Building a page | unit, e2e | NJ6a, TJ3a | [architecture/components.md](architecture/components.md) |
+| TRE-1 · Building a page | unit, e2e | NJ6a, NJ6b, NJ6c, TJ3a | [architecture/components.md](architecture/components.md) |
 | TRE-2 · A node of the tree | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
 | TRE-3 · Values in the tree | unit | — | [architecture/components.md](architecture/components.md) |
 | TRE-5 · Document references in the tree (new) | unit | NJ5d | [architecture/components.md](architecture/components.md) |
+| TRE-6 · Building tells the page's webhooks (new) | unit, e2e | NJ6b, NJ6c | [architecture/components.md](architecture/components.md) |
 | VFY-1 · Resolving a key | unit | — | [architecture/signing.md](architecture/signing.md) |
 | VFY-2 · The consumer's mark | unit | — | [architecture/signing.md](architecture/signing.md) |
 | VFY-3 · The SDK reads the manifest by REG-1 | unit | — | [architecture/signing.md](architecture/signing.md) |
+| VFY-4 · Verifying a page event (new) | unit | WHJ3a, WHJ3b | [architecture/signing.md](architecture/signing.md) |
 | VND-1 · What is packed | unit | — | [architecture/build.md](architecture/build.md) |
 | VND-2 · How it is packed | unit | — | [architecture/build.md](architecture/build.md) |
 | VND-3 · What is refused | unit | — | [architecture/build.md](architecture/build.md) |
@@ -803,14 +835,21 @@ flowchart LR
   doc3["Collections"]
   doc4["Components and pages"]
   doc5["Logging contract"]
-  doc6["Storage in core"]
+  doc6["Signing in core"]
+  doc7["Storage in core"]
+  doc8["Page webhooks"]
   doc1 ---|AJ1a, AJ1c| doc5
   doc2 ---|TJ2a, TJ3a| doc4
-  doc3 ---|BJ3a| doc6
+  doc3 ---|BJ3a| doc7
+  doc4 ---|NJ8b| doc6
+  doc4 ---|NJ6b, NJ6c| doc8
+  doc6 ---|WHJ3a, WHJ3b| doc8
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/collections.md"
   click doc4 "architecture/components.md"
   click doc5 "architecture/contracts/logging.md"
-  click doc6 "architecture/storage.md"
+  click doc6 "architecture/signing.md"
+  click doc7 "architecture/storage.md"
+  click doc8 "architecture/webhooks.md"
 ```

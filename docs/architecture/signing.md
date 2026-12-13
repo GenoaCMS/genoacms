@@ -155,6 +155,7 @@ in YJ4a until the administrator saves.
 | YU4 | 2026-11-28: signing with the current key keeps the process's copy of the manifest and the policy for up to 60 s, and derives each subordinate key from its seed once per process, so that a signed write costs no secret-store or storage round trip while the copies are fresh. Up to 60 s, a process signs with the key current when it last read the manifest and notices a key fallen due that late; a rotation or revocation elsewhere reaches it within the same 60 s, where today it may never (YF10). Asked for by the activity record, which signs on every change (`activity.md` AD5). RFC-0053. | YD13; REG-7, POL-1 |
 | YU5 | 2026-11-29: a rotation or a revocation by this process counts as a change of its own once it has begun, whether it succeeds or fails, so the next signing reads the manifest and the policy again (YF12). REG-7 stops saying that a seed is read again for a key the process has revoked: a revoked key is never current again (REG-1, REG-3), so no signing observes it (YS1). RFC-0053. | REG-7 |
 | YU6 | 2026-12-11, RFC-0056. Verification shares the 60 s manifest cache with signing, so revocations from other processes take effect within 60 s and random key IDs cannot exhaust a refresh budget (`collections.md` OF27, OF28). `loadRegistry` treats only `ObjectNotFoundError` as an absent manifest (YF13). Saving on `/configuration/security` repairs a malformed `GENOACMS_SECURITY_POLICY_SEQUENCE` mark by overwriting it (YF9). `packages/core/genoa.config/development.ts` intentionally stays on the `genoacms` bucket for local dev; `test.ts` moves to the dedicated test bucket `genoacms-tests` (YF7). | YD14; REG-3, REG-7, VFY-1, POL-2, POL-3 |
+| YU7 | 2026-12-13, RFC-0065. The security policy carries `webhookOrigins`, the origins a page webhook may be sent to, bounded as `fetchOrigins` is and empty by default, edited on the security screen in a list of its own. A stored policy without it stays valid and takes it from the `security` stanza, as AUTHN-11 does for the sign-in limits, so no new document type. The SDK verifies a page event (`webhooks.md` EVT-1) and computes the digest of a tree. | YD15; POL-1, VFY-4 |
 
 **YD1. One permission for seeing and for acting (KEY-1).** There is no read permission for the
 keys.
@@ -267,6 +268,18 @@ of those 60 s do not verify (VFY-1). A derived key stays in memory for the life 
 **YD14. One 60 s manifest cache serves signing and verification alike, only `ObjectNotFoundError` bootstraps a manifest, and repairing a malformed policy mark preserves the verified sequence (REG-3, REG-7, VFY-1, POL-2, POL-3).** `KeyResolver` enforces a 60 s max age on its cached manifest, replaces its hard-refusing unknown-key refresh budget with a coalesced minimum refresh interval (waiting/coalescing rather than refusing valid keys so random key IDs cannot amplify Secret Manager reads or deny a newly rotated key), and keeps the 60 s per-`keyId` negative cache. `loadRegistry` marks `absent: true` only when `isNotFound(error)`; any other read failure propagates without minting keys. When `GENOACMS_SECURITY_POLICY_SEQUENCE` is malformed (`MarkFormatError`) but the stored policy's root signature and payload verified, `StoredPolicy` carries `verifiedSequence`, and `writePolicy` writes `Math.max(verifiedSequence ?? 0, 0) + 1` (preventing sequence reset to `1` and rollback replay of older policies) before overwriting the secret mark.
 *Why:* OF27, OF28, YF9, YF13. Keeping a TTL-less verifier cache beside REG-7's 60 s cache let revocations from other instances go unseen indefinitely and let random key IDs exhaust the refresh budget; treating any storage failure as absence minted orphaned seeds and key files on every outage; resetting `sequence` to `1` when only the mark was malformed would allow replaying an older signed policy at `sequence >= 2`.
 *Cost:* verification may accept a key revoked on another instance for up to 60 s (bounded, instead of forever); unknown-key lookups arriving within the minimum refresh interval wait for the coalesced refresh; if both the stored policy AND the mark are unreadable/malformed at once, saving resets the sequence to `1` (the only case where no verified sequence exists).
+
+**YD15. Where a page webhook may be sent is a list of its own in the policy (POL-1).** Not
+`fetchOrigins`, and not a setting of the webhooks screen.
+*Why:* the server sends the request from inside the deployment, to a URL a publisher typed into an
+unsigned page entry, so the list is the bound on where the deployment's network can be reached from
+the CMS (SSRF), and belongs with the other bounds the root signs. `fetchOrigins` says where a
+component's code may reach from a visitor's browser: another party, another risk, and a component
+compiled against it carries the list in its signed bundle.
+*Cost:* two origin lists on one screen. A stored policy without `webhookOrigins` takes the stanza's,
+so an instance that has run before gets an allowlist nobody saved there until an administrator saves
+the policy; and a core older than RFC-0065 reads a policy saved with the member as damaged
+(`policy has unexpected fields`).
 
 ### Findings
 
@@ -595,6 +608,20 @@ it was given, and by every rule of REG-1, refusing it whole otherwise.
 
 - Test: `packages/sdk/src/verify/registry.test.ts`, `packages/sdk/src/verify/interop.test.ts`
 - Level: unit
+
+#### VFY-4 · Verifying a page event
+
+`verifier.pageEvent(candidate: unknown): Promise<Verdict<PageEvent>>` verifies `candidate` as an
+envelope of the type `genoacms.pageWebhook.v1` signed by a subordinate key (VFY-1, ENV-5, ENV-6),
+and then reads its payload by `webhooks.md` EVT-1, refusing one that does not match with
+`page-event-malformed: <what>`. It does not judge how old an event is or whether it was seen before:
+`sentAt` and `deliveryId` are the receiver's to check. `pageTreeDigest(tree)`, exported beside it,
+answers EVT-2's digest of a tree, so that a receiver compares it with `treeDigest`. Both are exported
+from `@genoacms/sdk/verify`.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0065)
 
 ### The security policy
 

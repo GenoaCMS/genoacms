@@ -150,6 +150,7 @@ sequenceDiagram
 | TU16 | 2026-10-28: `move_object` and `move_directory` refuse an existing destination with `storage/exists` unless given `overwrite: true`, as `upload_object` does; a directory is never moved into itself (TF2). | TOL-27, TOL-28 |
 | TU17 | 2026-11-20, RFC-0047: creating an agent with roles, changing its roles, and issuing a new token to an agent holding roles also need `config:roles:manage`, as for accounts (`authorization.md` ZU13). TU6 still holds for an agent with no roles. | AGT-3 |
 | TU18 | 2026-11-21, RFC-0047. An agent's roles are refused when a name repeats, with `user/duplicate-roles` as an account's are, so a stored list of roles is a set (TF5). | AGT-3 |
+| TU19 | 2026-12-13, RFC-0065. An agent sets a page's webhook URLs with `set_webhook_urls`, as a person does on the node editor and with the same permission, `pages:publish` (`components.md` PGE-18); `get_page` shows them only to an agent holding it (ND28). `config:webhooks:manage` is beyond an agent's ceiling. | TOL-8, TOL-17, TOL-30, AGT-5 |
 | TF5 | *History.* **An agent can be stored with a role named twice, and a comparison that miscounted it would let an account manager change the agent's roles with every test passing.** Breaks AGT-3: the roles are compared as sets. Cause: `createAgent` and `updateAgent` accept a repeated name, which accounts refuse (`authorization.md` ADM-3), and no test repeats one; comparing by length lets `['Editor', 'Editor']` become `['Editor', 'Publisher']` without `config:roles:manage`. Decided by TU18. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`471437ff`) |
 | TF6 | *History.* **A change to an agent that loses a race could restore its old roles or issue a token to an agent now holding roles, and no test would notice; nor would most of AGT-3's order reversed.** Breaks AGT-3: the write is conditional on the stored agents that were read, and the checks run in the stated order. Cause: no test changes `agents.json` between the read and the write, and the order is tested only for creating with an unknown role, by a principal holding `config:users:manage`. The code holds today: the write fails with `conflict/modified-since`. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`46209b50`) |
 
@@ -644,6 +645,16 @@ Each tool requires the permissions of the operation it performs, checked by the 
 
 - Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit
+
+#### TOL-30 · The webhook URLs
+
+`set_webhook_urls({ page, version, urls })` sets the page's webhook URLs as `components.md` PGE-18
+does, and returns `{ version }`. It fails with PGE-18's reasons as its error messages, and records no
+step, as `set_preview_url` does not (TOL-16).
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0065)
 
 ### Collection tools
 
