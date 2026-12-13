@@ -186,6 +186,95 @@ describe('editing a node', () => {
   })
 })
 
+describe('document references', () => {
+  const reference = (collection: string, id: string) => ({ collection, id })
+  const referencing = (constraints: Parsed = {}): Parsed =>
+    header('refs', 'Refs', [attribute.string('heading', 'heading'), attribute.documentReference('r1', 'authors', constraints)])
+  const pageOf = (of: Parsed, stored: unknown): Parsed => ({ nodes: { root: node('root', of, { r1: stored }) }, rootNodeUid: 'root' })
+
+  interface Edited { way: string, before: Parsed, result: Parsed }
+
+  async function editBothWays (constraints: Parsed, stored: unknown, values: Parsed): Promise<{ edits: Edited[], untouched: Parsed }> {
+    const { applyNodeEdit, setValues } = await edits()
+    const of = referencing(constraints)
+    const headersOf = new Map([[of.uid, of]])
+    const edited = pageOf(of, stored)
+    const sent = structuredClone(edited.nodes.root)
+    for (const [key, value] of Object.entries(values)) sent.data[key].value = value
+    const set = pageOf(of, stored)
+    return {
+      edits: [
+        { way: 'applyNodeEdit', before: edited, result: applyNodeEdit(edited, sent, headersOf) },
+        { way: 'setValues', before: set, result: setValues(set, 'root', values, headersOf) }
+      ],
+      untouched: pageOf(of, stored)
+    }
+  }
+
+  async function expectEachWay (constraints: Parsed, stored: unknown, values: Parsed, expected: Parsed): Promise<Edited[]> {
+    const { edits: results, untouched } = await editBothWays(constraints, stored, values)
+    for (const { way, before, result } of results) {
+      expect(result, `${way} ${JSON.stringify(values)}`).toMatchObject(expected)
+      if (expected.ok === false) expect(before, way).toEqual(untouched)
+    }
+    return results
+  }
+
+  const refusedWith = (problem: string): Parsed => ({ ok: false, code: 'pages/invalid-value', message: `pages/invalid-value: r1: ${problem}` })
+
+  it.fails('PGE-2: a new node holds an empty list for a document reference', async () => {
+    const { newNode } = await edits()
+
+    expect(newNode(referencing()).data.r1.value).toEqual([])
+  })
+
+  it.fails('PGE-14: an unchanged value is kept without a check', async () => {
+    const stored = [reference('gone', '1')]
+
+    const results = await expectEachWay({ enum: ['a'], minItems: 2 }, stored, { r1: structuredClone(stored), heading: 'changed' }, { ok: true, addedReferences: [] })
+
+    for (const { way, result } of results) {
+      expect(result.contents.nodes.root.data.r1.value, way).toEqual(stored)
+      expect(result.contents.nodes.root.data.heading.value, way).toBe('changed')
+    }
+  })
+
+  it.fails('PGE-14: a changed value must be references, each once', async () => {
+    const refused: Array<[unknown, string]> = [
+      ['x', 'must be a list'],
+      [[{ collection: 'a' }], 'must be a { collection, id } object'],
+      [[{ collection: 'a', id: '' }], 'must be a { collection, id } object'],
+      [[{ collection: 'a', id: '1', extra: 1 }], 'must be a { collection, id } object'],
+      [[reference('a', '1'), reference('a', '1')], 'a/1 is referenced twice']
+    ]
+
+    for (const [value, problem] of refused) await expectEachWay({}, [], { r1: value }, refusedWith(problem))
+  })
+
+  it.fails('PGE-14: minItems is checked only when the value shrinks, maxItems only when it grows', async () => {
+    const three = [reference('a', '1'), reference('a', '2'), reference('a', '3')]
+    const five = [...three, reference('a', '4'), reference('a', '5')]
+
+    await expectEachWay({ minItems: 2 }, three, { r1: [reference('a', '1')] }, refusedWith('must have at least 2 items'))
+    await expectEachWay({ minItems: 2 }, [], { r1: [reference('a', '1')] }, { ok: true, addedReferences: [{ attributeUid: 'r1', collection: 'a', id: '1' }] })
+    await expectEachWay({ maxItems: 3 }, three, { r1: [...three, reference('a', '4')] }, refusedWith('must have at most 3 items'))
+
+    const removed = await expectEachWay({ maxItems: 3 }, five, { r1: five.slice(1) }, { ok: true, addedReferences: [] })
+    for (const { way, result } of removed) expect(result.contents.nodes.root.data.r1.value, way).toEqual(five.slice(1))
+
+    await expectEachWay({ maxItems: 3 }, five, { r1: [...five.slice(0, 4), reference('a', '9')] }, { ok: true, addedReferences: [{ attributeUid: 'r1', collection: 'a', id: '9' }] })
+  })
+
+  it.fails('PGE-14: only a new reference must be accepted, and each carries its attribute', async () => {
+    const stored = [reference('b', '1')]
+
+    const accepted = await expectEachWay({ enum: ['a'] }, stored, { r1: [reference('b', '1'), reference('a', '2')] }, { ok: true })
+    for (const { way, result } of accepted) expect(result.addedReferences, way).toEqual([{ attributeUid: 'r1', collection: 'a', id: '2' }])
+
+    await expectEachWay({ enum: ['a'] }, stored, { r1: [reference('b', '1'), reference('c', '3')] }, refusedWith('c is not accepted'))
+  })
+})
+
 describe('page names', () => {
   it('PGE-11: names of one level are accepted, others refused', async () => {
     const { isPageName } = await names()

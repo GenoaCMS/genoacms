@@ -254,7 +254,7 @@ describe('attributes', () => {
     }
   })
 
-  it('CMP-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
+  it.fails('CMP-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
     const schemaTypes: Record<string, string> = {
       boolean: 'boolean',
       number: 'number',
@@ -263,6 +263,7 @@ describe('attributes', () => {
       markdown: 'string',
       link: 'array',
       storageResource: 'array',
+      documentReference: 'array',
       components: 'array'
     }
 
@@ -308,6 +309,29 @@ describe('attributes', () => {
     expect(withAttribute(attribute.components('a', 't', ['Card', 'Hero']))).toBe(true)
     expect(withAttribute(attribute.components('a', 't', []))).toBe(true)
     expect(withAttribute(attribute.components('a', 't'))).toBe(true)
+  })
+
+  it.fails('CMP-13, CMP-4: a document reference header is valid only as CMP-13 declares it', () => {
+    const accepting = (accepted: string[]): Parsed => attribute.documentReference('a', 't', { enum: accepted })
+    const closed = attribute.documentReference('a', 't')
+    const { additionalProperties: _closed, ...openItems } = closed.schema.items
+    const withoutAdditionalProperties = { ...closed, schema: { ...closed.schema, items: openItems } }
+    const { uniqueItems: _unique, ...noUniqueSchema } = closed.schema
+    const withoutUniqueItems = { ...closed, schema: noUniqueSchema }
+    const refused: Array<[string, Parsed]> = [
+      ['an empty enum', accepting([])],
+      ['a name twice', accepting(['a', 'a'])],
+      ['an empty name', accepting([''])],
+      ['a default', attribute.documentReference('a', 't', { default: [] })],
+      ['an undeclared member', attribute.documentReference('a', 't', { x: 1 })],
+      ['items without additionalProperties', withoutAdditionalProperties],
+      ['uniqueItems: false', attribute.documentReference('a', 't', { uniqueItems: false })],
+      ['no uniqueItems', withoutUniqueItems]
+    ]
+
+    expect(withAttribute(accepting(['a']))).toBe(true)
+    expect(withAttribute(attribute.documentReference('a', 't', { enum: ['a'], minItems: 1, maxItems: 2 }))).toBe(true)
+    for (const [why, item] of refused) expect(withAttribute(item), why).toBe(false)
   })
 
   it('CMP-4: matches CMP-2 with no other top-level field', () => {

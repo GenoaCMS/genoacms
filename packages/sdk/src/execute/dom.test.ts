@@ -12,7 +12,7 @@ import { facadeFor, inertDocumentFrom, hostDocument, unavailable, REFUSED_TAGS }
 const page = () => new JSDOM('<!doctype html><body></body>').window.document
 
 describe('the document a component builds into', () => {
-  it('has no window to reach', () => {
+  it('RND-2: has no window to reach', () => {
     // The bypass this exists to close: from `document`, `defaultView` is `window`, and from there
     // `eval`, `localStorage` and the network.
     const inert = inertDocumentFrom(page())
@@ -20,7 +20,7 @@ describe('the document a component builds into', () => {
     expect(inert.defaultView).toBeNull()
   })
 
-  it('leaves a node it built leading nowhere', () => {
+  it('RND-2: leaves a node it built leading nowhere', () => {
     const inert = inertDocumentFrom(page())
 
     const node = facadeFor(inert).element('div')
@@ -28,7 +28,7 @@ describe('the document a component builds into', () => {
     expect(node.ownerDocument.defaultView).toBeNull()
   })
 
-  it('is not the page own document', () => {
+  it('RND-2: is not the page own document', () => {
     const host = page()
 
     expect(inertDocumentFrom(host)).not.toBe(host)
@@ -38,36 +38,36 @@ describe('the document a component builds into', () => {
 describe('what it will build', () => {
   const dom = () => facadeFor(inertDocumentFrom(page()))
 
-  it('builds an ordinary element', () => {
+  it('RND-2: builds an ordinary element', () => {
     expect(dom().element('section').localName).toBe('section')
   })
 
-  it('builds text, coercing what it was given', () => {
+  it('RND-2: builds text, coercing what it was given', () => {
     // A component may pass anything. A text node reading `[object Object]` on the page is worse
     // than one reading what the value actually stringifies to.
     expect(dom().text(42 as unknown as string).data).toBe('42')
   })
 
-  it('builds a fragment', () => {
+  it('RND-2: builds a fragment', () => {
     expect(dom().fragment().nodeType).toBe(11)
   })
 
-  it.each([...REFUSED_TAGS])('refuses <%s>', (tag) => {
+  it.each([...REFUSED_TAGS])('RND-2: refuses <%s>', (tag) => {
     expect(() => dom().element(tag)).toThrow(/dom-refused-tag/)
   })
 
-  it('refuses a stylesheet, which would both fetch and restyle the page', () => {
+  it('RND-2: refuses a stylesheet, which would both fetch and restyle the page', () => {
     // `@import` in a stylesheet is a network request, and a rule written here applies to the whole
     // page rather than to the nodes this component built. The mechanism that would have made
     // styling safe was withdrawn, so there is no styling channel for this to be the unsafe half of.
     expect(() => dom().element('style')).toThrow(/dom-refused-tag/)
   })
 
-  it('refuses a tag however it is capitalized', () => {
+  it('RND-2: refuses a tag however it is capitalized', () => {
     expect(() => dom().element('ScRiPt')).toThrow(/dom-refused-tag/)
   })
 
-  it('cannot have its methods replaced', () => {
+  it('RND-2: cannot have its methods replaced', () => {
     // Frozen for the reason the guard object is: unreachable state is worth nothing if the methods
     // reading it can be swapped for others.
     const facade = dom()
@@ -77,7 +77,7 @@ describe('what it will build', () => {
 })
 
 describe('the escape the denylist closes', () => {
-  it('would run a script built here and inserted into the page', () => {
+  it('RND-2: would run a script built here and inserted into the page', () => {
     // Measured rather than assumed, and the reason `script` is refused: a script element created in
     // a document with no browsing context still executes once it is adopted and inserted.
     const window = new JSDOM('<!doctype html><body></body>', { runScripts: 'dangerously' }).window
@@ -103,7 +103,7 @@ describe('a child the component did not build', () => {
    *     prebuilt child ──▶ page document ──▶ defaultView ──▶ window
    *     adopted into the inert one ──▶ null
    */
-  it('reaches a window while it still belongs to the page', () => {
+  it('RND-2: reaches a window while it still belongs to the page', () => {
     const window = new JSDOM('<!doctype html><body></body>').window
 
     const child = window.document.createElement('span')
@@ -111,7 +111,7 @@ describe('a child the component did not build', () => {
     expect(child.ownerDocument.defaultView).not.toBeNull()
   })
 
-  it('reaches nothing once adopted into the inert document', () => {
+  it('RND-2: reaches nothing once adopted into the inert document', () => {
     const page = new JSDOM('<!doctype html><body></body>').window.document
     const inert = inertDocumentFrom(page)
     const child = page.createElement('span')
@@ -122,7 +122,7 @@ describe('a child the component did not build', () => {
     expect(child.ownerDocument.defaultView).toBeNull()
   })
 
-  it('is the same node afterwards, not a copy', () => {
+  it('RND-2: is the same node afterwards, not a copy', () => {
     // A consumer holding a reference to what its own component returned still holds that object.
     const page = new JSDOM('<!doctype html><body></body>').window.document
     const inert = inertDocumentFrom(page)
@@ -133,17 +133,17 @@ describe('a child the component did not build', () => {
 })
 
 describe('where there is no document at all', () => {
-  it('still hands a component the parameter', () => {
+  it('RND-2: still hands a component the parameter', () => {
     // GenoaCMS is headless. A component that arranges the children it was given, or returns
     // something built from `passthrough`, needs no document and has done nothing wrong.
     expect(Object.keys(unavailable()).sort()).toEqual(['element', 'fragment', 'text'])
   })
 
-  it.each(['element', 'text', 'fragment'] as const)('fails only when %s is used', (method) => {
+  it.each(['element', 'text', 'fragment'] as const)('RND-2: fails only when %s is used', (method) => {
     expect(() => (unavailable()[method] as () => unknown)()).toThrow(/no-document/)
   })
 
-  it('prefers a supplied document over the ambient one', () => {
+  it('RND-2: prefers a supplied document over the ambient one', () => {
     const supplied = page()
 
     expect(hostDocument(supplied)).toBe(supplied)

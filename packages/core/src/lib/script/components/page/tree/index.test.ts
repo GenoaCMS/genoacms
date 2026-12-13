@@ -54,6 +54,21 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   getPageEntry: async (name: string) => ({ previewURL: `https://site.example/${name}` })
 }))
 
+const databaseReads = vi.hoisted(() => [] as string[])
+
+vi.mock('#lib/script/database/database.server.js', () => {
+  const refuse = (operation: string) => async () => {
+    databaseReads.push(operation)
+    throw new Error(`database read: ${operation}`)
+  }
+  return {
+    getCollectionReferences: () => { databaseReads.push('getCollectionReferences'); throw new Error('database read: getCollectionReferences') },
+    getCollectionReference: refuse('getCollectionReference'),
+    getCollection: refuse('getCollection'),
+    getDocument: refuse('getDocument')
+  }
+})
+
 const { pageEntryToReadableTree } = await import('./index')
 
 const pageWith = (entryReference: string, data: Record<string, unknown> = {}): PageEntry => ({
@@ -183,6 +198,18 @@ describe('resolving list-valued attributes', () => {
     }))
 
     expect(tree.data.field).toEqual([])
+  })
+
+  it.fails('TRE-5, TRE-3: references are in the tree as stored, and no document is read', async () => {
+    const references = [{ collection: 'authors', id: 'a1' }, { collection: 'articles', id: 'b2' }]
+    databaseReads.length = 0
+
+    const tree = await pageEntryToReadableTree(pageWith('entry-dynamic', {
+      a1: attribute('documentReference', structuredClone(references))
+    }))
+
+    expect(tree.data.field).toEqual(references)
+    expect(databaseReads).toEqual([])
   })
 
   it('TRE-3: resolves every storage resource', async () => {

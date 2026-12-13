@@ -8,6 +8,10 @@ import {
 import { captureConsole } from '#lib/script/testing/host.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
+import { createAuthContext } from '#lib/script/authorization/context.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
+import { PageEditError } from './edits'
+import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
@@ -22,13 +26,17 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
   }
 })
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
+  ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
+}))
 
 const pagesList = await import('../../../../routes/(admin)/components/pages/+page.server')
 const pageLayout = await import('../../../../routes/(admin)/components/pages/[pageName]/+layout.server')
 const pageRoot = await import('../../../../routes/(admin)/components/pages/[pageName]/+page.server')
 const nodeRoute = await import('../../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
 const { getReadablePageTree } = await import('./tree/io.server')
-const { getUserPageEntry, generateUserReadablePageTree } = await import('./user.server')
+const { getUserPageEntry, generateUserReadablePageTree, editUserNode } = await import('./user.server')
 const { deletePageEntry } = await import('./page.server')
 
 const editor = principal(['*'])
@@ -110,10 +118,10 @@ describe('opening a page', () => {
     expect(isRedirect(root.thrown)).toBe(true)
     expect(root.thrown).toMatchObject({ status: 307, location: 'home/n1' })
 
-    const missing = await outcomeOf(async () => await nodeRoute.load({ params: { nodeUid: 'nowhere' }, parent: async () => ({ page }) } as never))
+    const missing = await outcomeOf(async () => await nodeRoute.load({ params: { nodeUid: 'nowhere' }, parent: async () => ({ page }), locals: { auth: editor } } as never))
     expect(missing.thrown).toMatchObject({ status: 307, location: 'n1' })
 
-    const present = await nodeRoute.load({ params: { nodeUid: 'n1' }, parent: async () => ({ page }) } as never)
+    const present = await nodeRoute.load({ params: { nodeUid: 'n1' }, parent: async () => ({ page }), locals: { auth: editor } } as never)
     expect(present.node.uid).toBe('n1')
   })
 
@@ -237,6 +245,97 @@ describe('opening a page', () => {
     const outcome = await outcomeOf(async () => await loadLayout('orphaned'))
 
     expect(outcome.thrown).toMatchObject({ status: 404, body: { message: 'No page named "orphaned"' } })
+  })
+})
+
+describe('document references on a page', () => {
+  const library = header('6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d', 'Library', [
+    attribute.documentReference('limited-uid', 'limited', { enum: ['authors', 'gone', 'test'] }),
+    attribute.documentReference('any-uid', 'any')
+  ])
+  const onPage = (permissions: Grant[]) => createAuthContext('subject-1', permissions)
+  const everywhere = (permission: string): Grant => ({ permission, resource: '*' }) as Grant
+  const onCollection = (id: string): Grant => ({ permission: 'db:collection:read', resource: { scope: 'collection', id } }) as Grant
+  const openNode = async (auth = editor): Promise<Parsed> => {
+    const { page } = await loadLayout('library', auth)
+    return await nodeRoute.load({ params: { nodeUid: 'n1' }, parent: async () => ({ page }), locals: { auth } } as never)
+  }
+
+  beforeEach(() => {
+    memoryDatabase.clear()
+    storePublishedComponent(library)
+    storePage(pageEntry('library', 'n1', [node('n1', library, { 'any-uid': [{ collection: 'test', id: 'd1' }] })]))
+  })
+
+  it.fails('PGE-14, TOL-11: a node edit refuses a new reference the user cannot read, and writes nothing', async () => {
+    const user = onPage([everywhere('pages:read'), everywhere('pages:content_edit'), onCollection('authors')])
+    const before = storedPage('library')
+    const sent = { uid: 'n1', data: { 'any-uid': { value: [{ collection: 'test', id: 'd1' }, { collection: 'articles', id: 'a1' }] } } }
+
+    const outcome = await outcomeOf(async () => await editUserNode(user, 'library', versionOf('library'), sent))
+
+    expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
+    expect(outcome.thrown).toMatchObject({ permission: 'db:collection:read', resource: 'articles' })
+    expect(storedPage('library')).toEqual(before)
+  })
+
+  it.fails('PGE-14: the checks run row by row, enum before permission', async () => {
+    const restricted = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Restricted', [
+      attribute.documentReference('r1', 'refs', { enum: ['authors', 'test'] })
+    ])
+    storePublishedComponent(restricted)
+    storePage(pageEntry('restricted', 'n1', [node('n1', restricted, { r1: [] })]))
+    const user = onPage([everywhere('pages:read'), everywhere('pages:content_edit'), onCollection('authors')])
+    const before = storedPage('restricted')
+    const sent = { uid: 'n1', data: { r1: { value: [{ collection: 'test', id: 'd1' }, { collection: 'articles', id: 'a1' }] } } }
+
+    const outcome = await outcomeOf(async () => await editUserNode(user, 'restricted', versionOf('restricted'), sent))
+
+    expect(outcome.thrown).toBeInstanceOf(PageEditError)
+    expect(outcome.thrown).toMatchObject({ code: 'pages/invalid-value', message: 'pages/invalid-value: r1: articles is not accepted' })
+    expect(storedPage('restricted')).toEqual(before)
+  })
+
+  it.fails('PGE-13, PGE-15: opening a page does not wait for the referenced documents', async () => {
+    vi.spyOn(memoryDatabase, 'getDocument').mockImplementation(async () => await new Promise<never>(() => {}))
+
+    const opened = await openNode()
+    const settled = await Promise.race([
+      Promise.resolve(opened.referencedDocuments).then(() => 'settled'),
+      new Promise(resolve => setTimeout(() => { resolve('pending') }, 50))
+    ])
+
+    expect(opened.node.uid).toBe('n1')
+    expect(typeof opened.referencedDocuments?.then).toBe('function')
+    expect(settled).toBe('pending')
+  })
+
+  it.fails('PGE-15, PGE-10: a reader with pages:read alone sees the referenced documents whole', async () => {
+    memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
+    const reader = onPage([everywhere('pages:read'), everywhere('components:read')])
+
+    const opened = await openNode(reader)
+    const documents = await opened.referencedDocuments
+
+    expect(documents).toEqual([{
+      collection: 'test',
+      id: 'd1',
+      state: 'found',
+      fields: [
+        { name: 'id', kind: 'uuid', value: 'd1' },
+        { name: 'name', kind: 'string', value: 'first' },
+        { name: 'isA', kind: 'boolean', value: true },
+        { name: 'markdown', kind: 'markdown', value: '# heading' }
+      ]
+    }])
+  })
+
+  it.fails('PGE-16: pickable holds the accepted collections the user can read, in the catalog\'s order', async () => {
+    const reader = onPage([everywhere('pages:read'), everywhere('components:read'), onCollection('authors'), onCollection('test')])
+
+    const opened = await openNode(reader)
+
+    expect(opened.pickable).toEqual({ 'limited-uid': ['test', 'authors'], 'any-uid': ['test', 'authors'] })
   })
 })
 

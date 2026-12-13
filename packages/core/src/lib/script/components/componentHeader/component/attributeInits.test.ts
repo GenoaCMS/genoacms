@@ -1,30 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { validator } from '@exodus/schemasafe'
 import { attributeTypeInits } from './attributeInits'
-import {
-  booleanAttributeSchema,
-  numberAttributeSchema,
-  stringAttributeSchema,
-  textAttributeSchema,
-  markdownAttributeSchema,
-  linkAttributeSchema,
-  storageResourceAttributeSchema,
-  componentsAttributeSchema,
-  componentHeaderSchema
-} from './schemas'
+import * as schemas from './schemas'
 import type { Json, Schema } from '@exodus/schemasafe'
 import type { AttributeType, ComponentType } from './types'
 
-const attributeSchemaByType: Record<AttributeType, Schema> = {
-  boolean: booleanAttributeSchema,
-  number: numberAttributeSchema,
-  string: stringAttributeSchema,
-  text: textAttributeSchema,
-  markdown: markdownAttributeSchema,
-  link: linkAttributeSchema,
-  storageResource: storageResourceAttributeSchema,
-  components: componentsAttributeSchema
-}
+const attributeSchemaOf = (type: AttributeType): Schema =>
+  (schemas as unknown as Record<string, Schema>)[`${type}AttributeSchema`]
 
 /** what AddAttribute.add() hands to onadd */
 function buildAttribute (type: AttributeType, schema: object) {
@@ -40,7 +22,7 @@ describe('attribute inits', () => {
   it.each(attributeTypeInits)(
     'CMP-3, CMP-4: a new $name attribute validates against its schema after a JSON round-trip',
     ({ name, schema }) => {
-      const validate = validator(attributeSchemaByType[name])
+      const validate = validator(attributeSchemaOf(name))
       expect(validate(roundTrip(buildAttribute(name, schema)))).toBe(true)
     }
   )
@@ -57,7 +39,7 @@ describe('attribute inits', () => {
   )
 
   it('CMP-3, CMP-4: rejects a number attribute whose unset fields are null', () => {
-    const validate = validator(numberAttributeSchema)
+    const validate = validator(schemas.numberAttributeSchema)
     const withNulls = buildAttribute('number', {
       type: 'number',
       title: 'MustNum',
@@ -73,10 +55,31 @@ describe('attribute inits', () => {
     expect(validate(roundTrip(withNulls))).toBe(false)
   })
 
+  it.fails('CMP-13: a document reference attribute starts with the fixed items, uniqueItems and no default', () => {
+    const init = attributeTypeInits.find(({ name }) => name === ('documentReference' as AttributeType))
+
+    expect(roundTrip(init?.schema)).toEqual({
+      type: 'array',
+      title: '',
+      description: '',
+      required: false,
+      items: {
+        type: 'object',
+        properties: {
+          collection: { type: 'string', minLength: 1 },
+          id: { type: 'string', minLength: 1 }
+        },
+        required: ['collection', 'id'],
+        additionalProperties: false
+      },
+      uniqueItems: true
+    })
+  })
+
   it('CMP-4: rejects an attribute carrying a flat sibling the schema already expresses', () => {
     // The other half of the rule: one place per fact. additionalProperties: false is
     // what stops a producer quietly reintroducing the duplication.
-    const validate = validator(componentsAttributeSchema)
+    const validate = validator(schemas.componentsAttributeSchema)
     const withSibling = {
       ...buildAttribute('components', {
         type: 'array', title: 't', description: '', items: { type: 'string' }, required: false
@@ -89,7 +92,7 @@ describe('attribute inits', () => {
 
 describe('component entry', () => {
   it('CMP-2, CMP-4: validates an entry containing one of every attribute type', () => {
-    const validate = validator(componentHeaderSchema)
+    const validate = validator(schemas.componentHeaderSchema)
     const attributes = Object.fromEntries(
       attributeTypeInits.map(({ name, schema }) => [name, buildAttribute(name, schema)])
     )
@@ -108,7 +111,7 @@ describe('component entry', () => {
     // component — which is what makes it publishable and signable. Asserted rather than assumed,
     // because additionalProperties: false is the only thing enforcing it and a schema is easy to
     // relax by accident.
-    const validate = validator(componentHeaderSchema)
+    const validate = validator(schemas.componentHeaderSchema)
     const entry = {
       uid: 'entry-uid',
       name: 'August10Test',

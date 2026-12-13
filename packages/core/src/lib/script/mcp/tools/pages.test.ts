@@ -6,9 +6,15 @@ import {
 } from '#lib/script/testing/components.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
+import { createAuthContext } from '#lib/script/authorization/context.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
+  ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
+}))
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
   ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
@@ -115,5 +121,26 @@ describe('page tools', () => {
     expect(memory.has(treePath('strict'))).toBe(false)
     expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
     expect(memory.has(entryPath('home'))).toBe(true)
+  })
+  it.fails('TOL-17, PGE-14: set_values needs read on the collection of a reference it adds', async () => {
+    const library = header('2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c', 'Library', [attribute.documentReference('5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', 'authors')])
+    const AUTHORS = library.attributeOrder[0]
+    storePublishedComponent(library)
+    storePage(pageEntry('library', 'n1', [node('n1', library)]))
+    const added = [{ collection: 'articles', id: 'a1' }]
+    const articleReader = createAuthContext('agent:site-builder', [
+      ...agent.grants,
+      { permission: 'db:collection:read', resource: { scope: 'collection', id: 'articles' } } as Grant
+    ])
+    const before = storedPage('library')
+
+    const denied = await callTool(agent, 'set_values', { page: 'library', version: pageVersion('library'), node: 'n1', values: { [AUTHORS]: added } })
+    expect(denied.isError).toBe(true)
+    expect(denied.text.startsWith('permission-denied:'), denied.text).toBe(true)
+    expect(storedPage('library')).toEqual(before)
+
+    const set = await useTool(articleReader, 'set_values', { page: 'library', version: pageVersion('library'), node: 'n1', values: { [AUTHORS]: added } })
+    expect(set.version).toBe(pageVersion('library'))
+    expect(storedPage('library').contents.nodes.n1.data[AUTHORS].value).toEqual(added)
   })
 })

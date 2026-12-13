@@ -19,6 +19,16 @@ const STORAGE_RESOURCE_ITEMS = {
   required: ['bucket', 'name']
 }
 
+const documentReferenceItems = (accepted?: string[]) => ({
+  type: 'object',
+  properties: {
+    collection: accepted === undefined ? { type: 'string', minLength: 1 } : { type: 'string', minLength: 1, enum: accepted },
+    id: { type: 'string', minLength: 1 }
+  },
+  required: ['collection', 'id'],
+  additionalProperties: false
+})
+
 const schemaBase = (title: string) => ({ title, description: '', required: false })
 
 /** A CMP-3 attribute of each type, valid under CMP-4. */
@@ -33,6 +43,8 @@ const attribute = {
     ({ uid, name: title, type: 'link', schema: { type: 'array', ...schemaBase(title), items: LINK_ITEMS, ...constraints } }),
   storageResource: (uid: string, title: string, constraints: Json = {}) =>
     ({ uid, name: title, type: 'storageResource', schema: { type: 'array', ...schemaBase(title), items: STORAGE_RESOURCE_ITEMS, ...constraints } }),
+  documentReference: (uid: string, title: string, { enum: accepted, ...constraints }: Json = {}) =>
+    ({ uid, name: title, type: 'documentReference', schema: { type: 'array', ...schemaBase(title), items: documentReferenceItems(accepted), uniqueItems: true, ...constraints } }),
   components: (uid: string, title: string, accepted?: string[], constraints: Json = {}) =>
     ({
       uid,
@@ -88,7 +100,7 @@ function emptyValue (item: Json): unknown {
   if (item.schema.default) return item.schema.default
   if (item.type === 'boolean') return false
   if (item.type === 'number') return 0
-  if (['link', 'storageResource', 'components'].includes(item.type)) return []
+  if (['link', 'storageResource', 'documentReference', 'components'].includes(item.type)) return []
   return ''
 }
 
