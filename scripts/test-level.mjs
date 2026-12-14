@@ -137,7 +137,7 @@ function main () {
   if (options.list) return listTargets()
   const runs = options.level === 'e2e' ? endToEndRuns(options.target) : RUNS[options.level]()
   const failed = runs.filter(run => !runVitest(options.level, run)).map(run => run.dir)
-  if (failed.length > 0) console.error(`${level}: failed in ${failed.join(', ')}`)
+  if (failed.length > 0) console.error(`${options.level}: failed in ${failed.join(', ')}`)
   process.exit(failed.length > 0 ? 1 : 0)
 }
 

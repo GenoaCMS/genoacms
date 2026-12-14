@@ -466,6 +466,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       const closed = picker.waitForEvent('close')
       await button(picker, 'Confirm selection').click()
       await closed
+      await shown(button(page, `Remove ${collection}/${id}`))
     }
 
     async function referencesPage (page: Page, pageName: string): Promise<string> {
@@ -507,6 +508,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await pressAndWait(page, 'Save', 'Saved')
       await pickIn(page, 'articles', fixture.articleId)
       await pressAndWait(page, 'Save', 'Saved')
+      expect(await objectText(`.genoacms/pages/entries/${name}`)).toContain(fixture.articleId)
       await page.reload()
       await hydrated(page)
       await shown(page.getByText(authorName, { exact: true }))
