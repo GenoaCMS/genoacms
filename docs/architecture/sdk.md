@@ -103,6 +103,11 @@ sequenceDiagram
 | FU1 | 2026-12-13: the SDK gets an architecture document of its own, written from the code at `dfc17c18`. Its statements stay `unverified` until the tests carry their IDs. | this document |
 | FU2 | 2026-12-13, issue #45: the site resolves the documents a page references through callbacks it gives the SDK when it initializes it, one per collection, called with the document's `id`. The SDK resolves them all at once. | FD4, FD5; INI-1, RSL-3 |
 | FU3 | 2026-12-13: the SDK gets an initialization phase, `hoistGenoa`: the site tells it once how to read storage and the database, and it reads and verifies the key manifest then; everything else is done on demand. It comes now as a thin layer over the existing entry points, carrying only what document references need. A later refactor moves the rest onto it: the prebuilt `components` and the other render options, the demos and their wrappers, and the manifest refresh of FF1; it then deprecates and removes `Verifier`, `resolvePage` and `renderPage` as entry points. | FD6; INI-1 |
+| FU4 | 2026-12-14: **New** (no RFC yet). `hoistGenoa` is the one place a site configures the SDK: storage, the document resolvers, the prebuilt components, and the grants given to components written in the CMS (`fetch`, `passthrough`, `document`), set once for every page. The site reads a page with `genoa.page(name)`, which reads, verifies and resolves it into one result with one refusal shape, and renders it through `genoa.render` or a framework package. | FU3, FD7, FF1; INI-1, TRD-2, RSL-1, RSL-3, RND-1, RND-2 |
+| FU5 | 2026-12-14: **New** (no RFC yet). a prebuilt component receives its values as named props. Each attribute of a prebuilt component carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
+| FU6 | 2026-12-14: **New** (no RFC yet). framework integrations are packages of their own (`@genoacms/svelte`, `@genoacms/react`, `@genoacms/vue`), built on a public renderer contract of the SDK that anyone can implement for another framework. The SDK holds no framework code. They replace the wrappers the demos copy. | FD1, FD9, FU4 |
+| FU7 | 2026-12-14: **New** (no RFC yet). a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10 |
+| FU8 | 2026-12-14: **New** (no RFC yet). `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -143,6 +148,96 @@ a site that cannot verify the manifest can verify nothing, and should learn it w
 once per page.
 *Cost:* a site whose bucket is unreachable while it starts fails to start, and retrying is the
 site's to do.
+
+**FD7. **New** (no RFC yet). A site configures the SDK once, and reads a page in one call (FU4).** Today a site hoists the
+SDK, reads and checks a tree, then passes its prebuilt components and grants at every render:
+
+```ts
+const genoa = await hoistGenoa({ rootPublicKey, storage, documents })
+const tree = await genoa.pageTree('home')              // undefined when no page is published
+if (tree === undefined || !tree.valid) return refuse(tree)
+const rendered = await genoa.render(tree.value, {
+  components: { Hero: (title, image) => hero(title, image) },   // positional values
+  passthrough
+})
+if (rendered.ok) main.append(rendered.value)          // rendered.failures: contained component faults
+```
+
+It then configures everything in one place, and a page is one result:
+
+```ts
+const genoa = await hoistGenoa({
+  rootPublicKey, storage,
+  documents: { authors: id => db.authors.get(id) },
+  components: svelte({ Hero, Gallery }),
+  grants: { fetch: true, passthrough: { locale } }
+})
+const page = await genoa.page('home')     // read, verify, resolve
+if (!page.ok) return refuse(page)        // page.kind: 'absent' | 'refused' | 'unreachable'
+const rendered = await genoa.render(page)   // or <GenoaPage {page} /> in a framework package
+if (rendered.ok) main.append(rendered.value)
+```
+
+*Why:* every site wrote the same steps and handled four failure shapes, and the components and grants
+never change between pages.
+A page is plain data (FU8): a server can read it and send it to a browser that renders it. A hoist
+that only reads pages takes no `components`. A refusal says which kind it is, so a site can answer
+404 for `absent`, and 503 for `unreachable`.
+
+```ts
+await genoa.render(page, { passthrough: { locale: request.locale } })   // per render, optional
+```
+
+*Cost:* `resolvePage` and `renderPage` stop being entry points; `Verifier` stays in
+`@genoacms/sdk/verify` (FU8). Grants other than `passthrough` cannot differ per render.
+
+**FD8. **New** (no RFC yet). Values arrive by prop name, not by position (FU5).** A prebuilt component no longer receives
+its values in attribute order:
+
+```ts
+// today: the site repeats the attribute order, and a reorder in the CMS swaps the props silently
+provideBindings({ Hero: { component: Hero, props: ['title', 'image'] } })
+// then: the publication signs each attribute's prop name, and the SDK passes { title, image }
+components: svelte({ Hero })
+```
+
+The prop name is the attribute's `name`, which a prebuilt attribute today fills with its `uid`; the
+`uid` keeps its role. A name is an ASCII letter followed by ASCII letters, digits or `_`, unique
+within the component, and not one a framework or JavaScript claims (`key`, `ref`, `is`,
+`passthrough`, `constructor` and the other `Object.prototype` names). A consumer in any language
+can use it as an identifier or a map key. A slot is a named prop like any other: `children` is not
+reserved, and a component may have several (`start`, `end`). Components written in the CMS keep
+receiving positional parameters.
+*Why:* the order of attributes is the CMS's to change, and the site should not depend on it.
+*Cost:* the publication format does not change, so this is breaking: every prebuilt publication must
+be published again, and a publication whose names do not qualify is refused. A publication an agent
+made, whose names are its titles, may qualify by chance. The registrar asks for one more name.
+
+**FD9. **New** (no RFC yet). A framework integration is a package of its own, on a public renderer contract (FU6).** The
+Svelte demo copies four files (`context.ts`, `GenoaComponent.svelte`, `GenoaChildren.svelte`,
+`DomSubtree.svelte`) into every site, and the React and Vue demos one wrapper each. They become
+`@genoacms/svelte`, `@genoacms/react` and `@genoacms/vue`:
+
+```svelte
+<GenoaPage page={data.page} />
+<!-- inside Gallery.svelte, which receives { images, children } -->
+<Children nodes={children} />
+```
+
+*Why:* the official packages and a third party's adapter for another framework then rest on the same
+contract, so the pattern stays visible.
+*Cost:* three packages to version and release beside the SDK.
+
+**FD10. **New** (no RFC yet). A page shown can be replaced by a signed draft, on request (FU7).** A site opts in, and the
+SDK then accepts drafts the page editor posts to the window, verifies them and renders them in place:
+
+```ts
+genoa.preview({ origin: 'https://cms.example.com' })   // only drafts of the page shown, only signed
+```
+
+A draft is refused by the ordinary page path, and a published page by the preview path.
+*Why:* an editor sees a saved, unpublished page in the real site (issue #30).
+*Cost:* the draft format is a contract shared with core, and a site that never opts in pays nothing.
 
 ### Findings
 
