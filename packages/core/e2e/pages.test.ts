@@ -5,11 +5,14 @@ import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { startServer, type RunningServer, type User } from './server'
 import { enabled, removeInstance } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
+import { createDocument, deleteDocuments } from './database'
+import { signIn, COOKIE_NAME } from './client'
 
 const password = (): string => randomBytes(18).toString('base64url')
 const run = randomBytes(4).toString('hex')
 
 const ada: User = { subject: 'e2e-ada', email: 'ada@e2e.test', password: password() }
+const erin: User = { subject: 'e2e-erin', email: 'erin@e2e.test', password: password() }
 
 const SETUP_TIMEOUT_MS = 600_000
 const TEARDOWN_TIMEOUT_MS = 120_000
@@ -44,11 +47,15 @@ async function objectsUnder (directory: string): Promise<string[]> {
   return [...files.map(file => file.name), ...directories.map(entry => entry.name)]
 }
 
-async function readTree (name: string): Promise<PageTree> {
-  const object = await (await storage()).getObject({ bucket: BUCKET, name: `.genoacms/pages/readables/${name}` })
+async function objectText (name: string): Promise<string> {
+  const object = await (await storage()).getObject({ bucket: BUCKET, name })
   const chunks: Buffer[] = []
   for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as PageTree
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+async function readTree (name: string): Promise<PageTree> {
+  return JSON.parse(await objectText(`.genoacms/pages/readables/${name}`)) as PageTree
 }
 
 async function register (page: Page, name: string, kind: 'Already coded in my app' | 'Code it here'): Promise<string> {
@@ -156,9 +163,9 @@ async function pageWithThree (page: Page, suffix: string): Promise<string[]> {
 }
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
+  await expect.poll(async () => await page.getByText(outcome).count(), { timeout: SLOW_MS }).toBe(0)
   await button(page, name).click()
   await reported(page, outcome)
-  await page.waitForLoadState('networkidle')
 }
 
 async function namesAfterReload (page: Page): Promise<string[]> {
@@ -185,7 +192,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
 
   beforeAll(async () => {
     await removeInstance()
-    server = await startServer({ primary: [ada] })
+    server = await startServer({ primary: [ada, erin] })
     await launchBrowser()
     session = await signedInSession(server, ada)
     const { page } = session
@@ -432,6 +439,127 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
         left.push(...(await objectsUnder(`.genoacms/components/${directory}/`)).filter(object => object.includes(uid)))
       }
       expect(left).toStrictEqual([])
+    })
+  })
+
+  describe('document references', () => {
+    const REFERENCES = 'authorsAndArticles'
+    const component = `E2EReferences${run}`
+    const name = `e2e-${run}-references`
+    const authorName = `Ada ${run}`
+    const articleTitle = `Article ${run}`
+    const created: Record<string, string[]> = { authors: [], articles: [] }
+    const fixture = { componentUid: '', nodeUid: '', authorId: '', articleId: '' }
+
+    const store = async (collection: string, data: Record<string, unknown>): Promise<string> => {
+      const id = await createDocument(collection, data)
+      created[collection].push(id)
+      return id
+    }
+
+    async function pickIn (page: Page, collection: string, id: string): Promise<void> {
+      const opened = session.context.waitForEvent('page')
+      await page.getByRole('link', { name: `Choose from ${collection}` }).click()
+      const picker = await opened
+      await hydrated(picker)
+      await picker.getByRole('button', { name: `Select ${id}`, exact: true }).click()
+      const closed = picker.waitForEvent('close')
+      await button(picker, 'Confirm selection').click()
+      await closed
+      await shown(button(page, `Remove ${collection}/${id}`))
+    }
+
+    async function referencesPage (page: Page, pageName: string): Promise<string> {
+      await createPage(page, pageName, component)
+      return new URL(page.url()).pathname.split('/').pop() ?? ''
+    }
+
+    async function storedAttributeUid (): Promise<string> {
+      const header = JSON.parse(await objectText(`.genoacms/components/headers/${fixture.componentUid}.json`)) as { attributeOrder: string[] }
+      return header.attributeOrder[0]
+    }
+
+    async function setUp (): Promise<void> {
+      const { page } = session
+      fixture.authorId = await store('authors', { name: authorName, role: 'editor' })
+      fixture.articleId = await store('articles', { title: articleTitle, slug: `article-${run}` })
+      fixture.componentUid = await register(page, component, 'Already coded in my app')
+      await addAttribute(page, 'documentReference', REFERENCES)
+      await page.getByRole('checkbox', { name: 'authors', exact: true }).check()
+      await page.getByRole('checkbox', { name: 'articles', exact: true }).check()
+      await submitHeader(page)
+      await publishRegistered(page)
+      fixture.nodeUid = await referencesPage(page, name)
+    }
+
+    let setting: Promise<void> | undefined
+    const prepared = async (): Promise<void> => { await (setting ??= setUp()) }
+
+    afterAll(async () => {
+      await Promise.all(Object.entries(created).map(async ([collection, ids]) => { await deleteDocuments(collection, ids) }))
+    }, TEARDOWN_TIMEOUT_MS)
+
+    it('NJ5d, PGE-16, PGE-14, PGE-17, TRE-5: a user picks documents, saves, and builds', async () => {
+      await prepared()
+      const { page } = session
+      await visit(page, `/components/pages/${encodeURIComponent(name)}/${fixture.nodeUid}`)
+
+      await pickIn(page, 'authors', fixture.authorId)
+      await pressAndWait(page, 'Save', 'Saved')
+      await pickIn(page, 'articles', fixture.articleId)
+      await pressAndWait(page, 'Save', 'Saved')
+      expect(await objectText(`.genoacms/pages/entries/${name}`)).toContain(fixture.articleId)
+      await page.reload()
+      await hydrated(page)
+      await shown(page.getByText(authorName, { exact: true }))
+      await shown(page.getByText(articleTitle, { exact: true }))
+      await build(page, name)
+
+      expect((await readTree(name)).payload.data[REFERENCES]).toEqual([
+        { collection: 'authors', id: fixture.authorId },
+        { collection: 'articles', id: fixture.articleId }
+      ])
+    })
+
+    it('PGE-14: a new reference the user cannot read is refused with 403', async () => {
+      await prepared()
+      const { page } = session
+      const refusedName = `e2e-${run}-refused`
+      const nodeUid = await referencesPage(page, refusedName)
+      const version = await page.locator('#update-form input[name="version"]').inputValue()
+      const attributeUid = await storedAttributeUid()
+      const entry = `.genoacms/pages/entries/${refusedName}`
+      const before = await objectText(entry)
+      const signedIn = await signIn(server, erin.email, erin.password)
+      if (signedIn.outcome !== 'signed-in') throw new Error(`e2e-erin could not sign in: ${signedIn.reason}`)
+      const body = new FormData()
+      body.set('version', version)
+      body.set('componentNode', JSON.stringify({ uid: nodeUid, data: { [attributeUid]: { value: [{ collection: 'articles', id: fixture.articleId }] } } }))
+
+      const response = await fetch(`${server.origin}/components/pages/${encodeURIComponent(refusedName)}/${nodeUid}?/update`, {
+        method: 'POST',
+        body,
+        headers: { origin: server.origin, accept: 'application/json', 'x-sveltekit-action': 'true', cookie: `${COOKIE_NAME}=${signedIn.cookie}` }
+      })
+
+      expect(await response.json()).toMatchObject({ type: 'failure', status: 403 })
+      expect(await objectText(entry)).toBe(before)
+    })
+
+    it('PGE-17: a deleted document shows a warning', async () => {
+      await prepared()
+      const { page } = session
+      const doomedId = await store('authors', { name: `Doomed ${run}`, role: 'gone' })
+      const doomedPage = `e2e-${run}-doomed`
+      await referencesPage(page, doomedPage)
+      await pickIn(page, 'authors', doomedId)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await deleteDocuments('authors', [doomedId])
+      await page.reload()
+      await hydrated(page)
+
+      await shown(page.getByText(`Document ${doomedId} not found in authors`))
     })
   })
 })

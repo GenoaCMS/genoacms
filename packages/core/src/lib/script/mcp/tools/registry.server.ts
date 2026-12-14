@@ -27,7 +27,7 @@ const condition = object({
   value: { type: ['string', 'number', 'boolean', 'null'] }
 }, ['field', 'operator', 'value'])
 
-const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'link', 'storageResource', 'components']
+const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'link', 'storageResource', 'documentReference', 'components']
 
 const attributeInput = object({
   uid: { ...identifier, description: 'Keeps the attribute and its values on pages; omit for a new attribute.' },
@@ -38,7 +38,7 @@ const attributeInput = object({
 const tool = (name: string, description: string, inputSchema: JsonSchema, handler: Tool['handler']): Tool =>
   ({ name, description, inputSchema, handler })
 
-/** The 34 tools of TOL-2 to TOL-15 and TOL-18 to TOL-28, in that order. */
+/** The 35 tools of TOL-2 to TOL-15, TOL-30 and TOL-18 to TOL-28, in that order. */
 const toolRegistry: Tool[] = [
   tool('list_components', 'Lists the components with their publication.', object({}, []), components.listComponents),
   tool('get_component', 'Reads a component with its attributes in order, its publication and its version.', object({ uid: identifier }, ['uid']), components.getComponent),
@@ -59,6 +59,7 @@ const toolRegistry: Tool[] = [
     object({ page: identifier, version, node: identifier, parent: identifier, slot: identifier, position }, ['page', 'version', 'node', 'parent', 'slot']), pages.moveNode),
   tool('remove_node', 'Removes a node and every node below it.', object({ page: identifier, version, node: identifier }, ['page', 'version', 'node']), pages.removeNode),
   tool('set_preview_url', 'Sets the preview URL of a page.', object({ page: identifier, version, url: text }, ['page', 'version', 'url']), pages.setPreviewUrl),
+  tool('set_webhook_urls', 'Sets the webhook URLs of a page.', object({ page: identifier, version, urls: { type: 'array', items: text } }, ['page', 'version', 'urls']), pages.setWebhookUrls),
   tool('build_page', 'Builds the stored page into its signed tree.', object({ page: identifier }, ['page']), pages.buildPage),
   tool('delete_page', 'Deletes a page and its built tree.', object({ page: identifier }, ['page']), pages.deletePage),
   tool('list_collections', 'Lists the collections you hold a grant on.', object({}, []), collections.listCollections),

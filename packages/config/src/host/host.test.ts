@@ -128,6 +128,21 @@ describe('host construction', () => {
     expect(attempts).toBe(2)
   })
 
+  it('HST-6: webhooks is the manifest\'s stanza, or {} when absent', () => {
+    const { load } = runtimes()
+    const declaring = manifest()
+    const config = declaring.config as unknown as Record<string, unknown>
+    config.webhooks = { attempts: 2 }
+    const webhooksOf = (target: unknown): unknown => (target as { webhooks?: unknown }).webhooks
+    const declared = createHost({ manifest: declaring, load })
+    const absent = createHost({ manifest: manifest(), load })
+
+    expect(webhooksOf(declared)).toEqual({ attempts: 2 })
+    expect(webhooksOf(absent)).toEqual({})
+    config.webhooks = { attempts: 4 }
+    expect(webhooksOf(declared)).toEqual({ attempts: 4 })
+  })
+
   it('HST-7: close() forgets constructed providers', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })

@@ -1,16 +1,27 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, entryPath,
   headerPath, pointerPath
 } from '#lib/script/testing/components.js'
-import { principal, runAction } from '#lib/script/testing/requests.js'
+import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { declareWebhooks, clearDeclarations } from '#lib/script/testing/host.js'
+import { startReceiver, closeReceivers } from '#lib/script/testing/receiver.js'
+import { storeWebhookPolicy } from '#lib/script/testing/webhooks.js'
+import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return { host: withDeclarations(host) }
+})
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
 const { actions: pagesActions } = await import('./+page.server')
 const { actions: nodeActions } = await import('./[pageName]/[nodeUid]/+page.server')
+const { load: loadEditorData } = await import('./[pageName]/+layout.server')
 
 const structureEditor = principal(['components:read', 'pages:read', 'pages:structure_edit', 'pages:content_edit'])
 const contentEditor = principal(['components:read', 'pages:read', 'pages:content_edit'])
@@ -178,5 +189,69 @@ describe('the page form actions', () => {
     expect(outcome.status).toBe(400)
     expect(outcome.data.reason).toContain('pages/slot-under-minimum')
     expect(memory.has('.genoacms/pages/readables/constrained')).toBe(false)
+  })
+})
+
+describe('webhooks of a page', () => {
+  const LISTED = 'https://hooks.test'
+  const publisher = principal(['components:read', 'pages:read', 'pages:publish'])
+
+  beforeEach(() => {
+    memorySecrets.clear()
+    clearDeclarations()
+    declareWebhooks({ attempts: 1 })
+  })
+
+  afterEach(async () => {
+    clearDeclarations()
+    await closeReceivers()
+  })
+
+  const listing = (urls: string[]): void => {
+    storePage({
+      ...pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'first' })]),
+      webhookURLs: urls
+    } as never)
+  }
+
+  it('PGE-18: changeWebhookURLs answers its refusals', async () => {
+    storeWebhookPolicy([LISTED])
+    const before = memory.snapshot()
+    const change = async (fields: Record<string, string>) =>
+      await onNode('changeWebhookURLs', 'root', { version: pageVersion('home'), ...fields }, publisher)
+
+    expect(await change({})).toEqual({ status: 400, data: { reason: 'no-diff' } })
+    expect(await onNode('changeWebhookURLs', 'root', { urls: JSON.stringify([`${LISTED}/h`]) }, publisher))
+      .toEqual({ status: 400, data: { reason: 'no-diff' } })
+    for (const urls of ['not-json', '[1]', '{}']) {
+      expect(await change({ urls }), urls).toEqual({ status: 400, data: { reason: 'pages/invalid-webhook-urls' } })
+    }
+    expect(await change({ urls: JSON.stringify(['https://other.test/h']) }))
+      .toEqual({ status: 400, data: { reason: 'pages/webhook-origin-not-allowed: https://other.test' } })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('PGE-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
+    listing([`${LISTED}/h`])
+    const pageFor = async (auth: typeof publisher): Promise<Parsed> => {
+      const data = await loadEditorData({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never) as Parsed
+      data.composableComponents?.catch?.(() => {})
+      return data.page
+    }
+
+    expect(await pageFor(principal(['components:read', 'pages:read']))).not.toHaveProperty('webhookURLs')
+    expect((await pageFor(publisher)).webhookURLs).toEqual([`${LISTED}/h`])
+  })
+
+  it('TRE-6: updateAndGenerateTree answers the webhooks outcome', async () => {
+    const receiver = await startReceiver({ status: 500 })
+    storeWebhookPolicy([receiver.origin])
+    listing([receiver.url])
+
+    const answer = await onNode('updateAndGenerateTree', 'c1', {
+      componentNode: JSON.stringify(node('c1', card, { [HEADING]: 'built' })), version: pageVersion('home')
+    }, principal(['*']))
+
+    expect(answer).toEqual({ status: 200, data: { webhooks: { delivered: [], failed: [{ url: receiver.url, reason: 'status 500' }] } } })
   })
 })

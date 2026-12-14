@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { resolvePage, isChildren, componentsUsed, missingComponents } from './resolve.js'
+import { resolvePage, resolvePageWith as resolveWith, isChildren, componentsUsed, missingComponents } from './resolve.js'
+import { renderPage, renderPageWith as renderWith } from './render.js'
 import type { ResolvedNode } from './resolve.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
@@ -83,7 +84,7 @@ beforeEach(() => {
 })
 
 describe('resolving one node', () => {
-  it('carries the name the publication was released under', async () => {
+  it('RSL-1: carries the name the publication was released under', async () => {
     // Not the page's, which holds whatever the component was called when the page was built. A
     // consumer's component map is keyed by the stable one.
     published(publicationOf({ name: 'Hero' }))
@@ -94,7 +95,7 @@ describe('resolving one node', () => {
     expect(resolved.ok && resolved.value.component).toBe('RenamedSince')
   })
 
-  it('puts the values in the publication\'s parameter order', async () => {
+  it('RSL-1: puts the values in the publication\'s parameter order', async () => {
     // **The join this exists for.** The page's keys are written in the opposite order on purpose: a
     // resolver reading `data` would hand them over the wrong way round, and every signature would
     // still be valid.
@@ -109,7 +110,7 @@ describe('resolving one node', () => {
     expect(resolved.ok && resolved.value.values).toEqual(['first', 'second'])
   })
 
-  it('reports which kind of component it is', async () => {
+  it('RSL-1: reports which kind of component it is', async () => {
     published(publicationOf({ type: 'dynamic', code: 'export default () => 1' }))
 
     const resolved = await resolvePage(verifier, node({ type: 'dynamic' }))
@@ -117,7 +118,7 @@ describe('resolving one node', () => {
     expect(resolved.ok && resolved.value.type).toBe('dynamic')
   })
 
-  it('carries the bundle for a dynamic component and none for a prebuilt one', async () => {
+  it('RSL-1: carries the bundle for a dynamic component and none for a prebuilt one', async () => {
     // A wrapper reads this to decide whether to render the subtree itself or hand it to the DOM
     // renderer, so its presence is the whole signal.
     published(publicationOf({ type: 'dynamic', code: 'export default () => 1' }))
@@ -131,7 +132,7 @@ describe('resolving one node', () => {
     expect(prebuilt.ok && 'executable' in prebuilt.value).toBe(false)
   })
 
-  it('does not evaluate the bundle it carries', async () => {
+  it('RSL-1: does not evaluate the bundle it carries', async () => {
     // Resolution is framework-agnostic and side-effect free. A resolver that loaded modules would
     // run an author's code before a consumer had decided to render anything.
     published(publicationOf({ type: 'dynamic', code: 'globalThis.__evaluated = true' }))
@@ -141,7 +142,7 @@ describe('resolving one node', () => {
     expect((globalThis as Record<string, unknown>).__evaluated).toBeUndefined()
   })
 
-  it('passes a list of resolved URLs through unchanged', async () => {
+  it('RSL-1: passes a list of resolved URLs through unchanged', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', title: 'Links' }] }))
 
     const resolved = await resolvePage(
@@ -161,7 +162,7 @@ describe('resolving children', () => {
   const child = (): ReadablePageNode =>
     node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
 
-  it('resolves a slot into resolved nodes rather than page nodes', async () => {
+  it('RSL-1: resolves a slot into resolved nodes rather than page nodes', async () => {
     withChild()
 
     const resolved = await resolvePage(verifier, node({ data: { Body: [child()] } as never }))
@@ -171,7 +172,7 @@ describe('resolving children', () => {
     expect((slot as ResolvedNode[])[0].name).toBe('Card')
   })
 
-  it('keeps the children in the order the page holds them', async () => {
+  it('RSL-1: keeps the children in the order the page holds them', async () => {
     withChild()
     published(publicationOf({ uid: 'component-3', publicationId: 'publication-3', name: 'Other' }))
     const other = node({ component: 'Other', uid: 'component-3', publicationId: 'publication-3' })
@@ -182,7 +183,7 @@ describe('resolving children', () => {
     expect(slot.map(one => one.name)).toEqual(['Other', 'Card'])
   })
 
-  it('resolves to whatever depth the page has', async () => {
+  it('RSL-1: resolves to whatever depth the page has', async () => {
     withChild()
     const nested = node({ data: { Body: [child()] } as never })
 
@@ -193,7 +194,7 @@ describe('resolving children', () => {
     expect(inner[0].name).toBe('Card')
   })
 
-  it('resolves an empty slot to an empty list, not to a list of URLs', async () => {
+  it('RSL-1: resolves an empty slot to an empty list, not to a list of URLs', async () => {
     withChild()
 
     const resolved = await resolvePage(verifier, node({ data: { Body: [] } as never }))
@@ -201,7 +202,7 @@ describe('resolving children', () => {
     expect(resolved.ok && resolved.value.values).toEqual([[]])
   })
 
-  it('fails the whole page for a fault in a child', async () => {
+  it('RSL-1: fails the whole page for a fault in a child', async () => {
     // A child whose publication does not verify is not a child to leave out. There is no safe
     // partial version of a tampered page.
     published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
@@ -220,7 +221,7 @@ describe('what fails the page', () => {
    * cannot arise here because nothing here runs anything.
    */
 
-  it('refuses a node that was never published', async () => {
+  it('RSL-1: refuses a node that was never published', async () => {
     const resolved = await resolvePage(
       verifier, { component: 'Hero', type: 'prebuilt', data: {} } as ReadablePageNode
     )
@@ -228,13 +229,13 @@ describe('what fails the page', () => {
     expect(!resolved.ok && resolved.reason).toContain('node-unpublished')
   })
 
-  it('refuses when nothing is published at the pin', async () => {
+  it('RSL-1: refuses when nothing is published at the pin', async () => {
     const resolved = await resolvePage(verifier, node())
 
     expect(!resolved.ok && resolved.reason).toContain('node-publication-absent')
   })
 
-  it('refuses a publication that does not verify', async () => {
+  it('RSL-1: refuses a publication that does not verify', async () => {
     answers.set('component-1/publication-1', { valid: false, reason: 'signature-invalid' })
 
     const resolved = await resolvePage(verifier, node())
@@ -242,7 +243,7 @@ describe('what fails the page', () => {
     expect(!resolved.ok && resolved.reason).toBe('signature-invalid')
   })
 
-  it('refuses a page holding no value for a parameter', async () => {
+  it('RSL-1: refuses a page holding no value for a parameter', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', title: 'Heading' }] }))
 
     const resolved = await resolvePage(verifier, node({ data: {} }))
@@ -250,7 +251,7 @@ describe('what fails the page', () => {
     expect(!resolved.ok && resolved.reason).toContain('node-missing-attribute')
   })
 
-  it('refuses a publication whose attributes share a name', async () => {
+  it('RSL-1: refuses a publication whose attributes share a name', async () => {
     published(publicationOf({
       attributes: [{ reference: 'a1', title: 'Heading' }, { reference: 'a2', title: 'Heading' }]
     }))
@@ -269,13 +270,13 @@ describe('fetching one publication once', () => {
     return node({ data: { Body: [card, card, card] } as never })
   }
 
-  it('verifies a repeated publication once', async () => {
+  it('RSL-1: verifies a repeated publication once', async () => {
     await resolvePage(verifier, threeCards())
 
     expect(asked.filter(one => one === 'component-2/publication-2')).toHaveLength(1)
   })
 
-  it('still resolves a node per placement', async () => {
+  it('RSL-1: still resolves a node per placement', async () => {
     // Caching the publication must not become caching the node: three placements are three nodes,
     // and two nodes of one component carry different values.
     const resolved = await resolvePage(verifier, threeCards())
@@ -284,7 +285,7 @@ describe('fetching one publication once', () => {
     expect(slot).toHaveLength(3)
   })
 
-  it('gives two placements their own values', async () => {
+  it('RSL-1: gives two placements their own values', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
     published(publicationOf({
       uid: 'component-2',
@@ -305,7 +306,7 @@ describe('fetching one publication once', () => {
     expect(slot.map(one => one.values[0])).toEqual(['one', 'two'])
   })
 
-  it('reaches a refusal once rather than per placement', async () => {
+  it('RSL-1: reaches a refusal once rather than per placement', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
     answers.set('component-2/publication-2', { valid: false, reason: 'signature-invalid' })
     const card = node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
@@ -332,34 +333,34 @@ describe('telling a consumer what it has not supplied', () => {
     ]]
   })
 
-  it('lists every component a tree uses, each once', () => {
+  it('RSL-2: lists every component a tree uses, each once', () => {
     expect(componentsUsed(tree())).toEqual(['Page', 'Card', 'Hero'])
   })
 
-  it('names what is missing', () => {
+  it('RSL-2: names what is missing', () => {
     expect(missingComponents(tree(), ['Page'])).toEqual(['Card'])
   })
 
-  it('says nothing when everything is supplied', () => {
+  it('RSL-2: says nothing when everything is supplied', () => {
     expect(missingComponents(tree(), ['Page', 'Card'])).toEqual([])
   })
 
-  it('does not ask a consumer for a dynamic component', () => {
+  it('RSL-2: does not ask a consumer for a dynamic component', () => {
     // Its code came from the CMS and arrives in the publication, so there is nothing to supply.
     expect(missingComponents(tree(), ['Page', 'Card'])).not.toContain('Hero')
   })
 })
 
 describe('telling a slot from a list of URLs', () => {
-  it('recognizes children', () => {
+  it('RSL-2: recognizes children', () => {
     expect(isChildren([{ name: 'Card' } as ResolvedNode])).toBe(true)
   })
 
-  it('does not mistake a list of URLs for children', () => {
+  it('RSL-2: does not mistake a list of URLs for children', () => {
     expect(isChildren(['https://example.com'])).toBe(false)
   })
 
-  it('does not mistake text for children', () => {
+  it('RSL-2: does not mistake text for children', () => {
     expect(isChildren('Heading')).toBe(false)
     expect(isChildren(42)).toBe(false)
     expect(isChildren(true)).toBe(false)
@@ -395,7 +396,7 @@ describe('fetching a page\'s publications at once', () => {
     value: { publication: publicationOf({ uid, publicationId: 'p', attributes: [{ reference: 'a', title: 'Body' }] }) }
   })
 
-  it('asks for every publication at every depth before any has answered', async () => {
+  it('RSL-1: asks for every publication at every depth before any has answered', async () => {
     const { verifier, pending } = held()
 
     void resolvePage(verifier, nested())
@@ -404,7 +405,7 @@ describe('fetching a page\'s publications at once', () => {
     expect(pending.map(one => one.pin).sort()).toEqual(['first/p', 'leaf/p', 'root/p', 'second/p'])
   })
 
-  it('asks for a publication pinned in several places once, even while it is in flight', async () => {
+  it('RSL-1: asks for a publication pinned in several places once, even while it is in flight', async () => {
     const { verifier, pending } = held()
 
     void resolvePage(verifier, nested())
@@ -413,7 +414,7 @@ describe('fetching a page\'s publications at once', () => {
     expect(pending.filter(one => one.pin === 'leaf/p')).toHaveLength(1)
   })
 
-  it('reports the first fault in page order, not the first to arrive', async () => {
+  it('RSL-1: reports the first fault in page order, not the first to arrive', async () => {
     const { verifier, pending } = held()
     const answer = (pin: string, verdict: unknown): void => { pending.find(one => one.pin === pin)?.answer(verdict) }
 
@@ -428,7 +429,7 @@ describe('fetching a page\'s publications at once', () => {
     expect(await resolving).toEqual({ ok: false, reason: 'first-fault' })
   })
 
-  it('reports a refusal earlier in the page over a fetch that throws later in it', async () => {
+  it('RSL-1: reports a refusal earlier in the page over a fetch that throws later in it', async () => {
     const { verifier, pending } = held()
     const unhandled: unknown[] = []
     const record = (reason: unknown): void => { unhandled.push(reason) }
@@ -447,7 +448,7 @@ describe('fetching a page\'s publications at once', () => {
     expect({ resolved, unhandled }).toEqual({ resolved: { ok: false, reason: 'first-fault' }, unhandled: [] })
   })
 
-  it('throws what an earlier fetch threw, as before', async () => {
+  it('RSL-1: throws what an earlier fetch threw, as before', async () => {
     const { verifier, pending } = held()
 
     const resolving = resolvePage(verifier, nested())
@@ -456,5 +457,171 @@ describe('fetching a page\'s publications at once', () => {
     pending.forEach(one => { if (one.pin !== 'root/p') one.answer(withBody(one.pin.split('/')[0])) })
 
     await expect(resolving).rejects.toThrow('storage-down')
+  })
+})
+
+describe('resolving documents', () => {
+  const settle = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 0)) }
+  const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
+  const reference = (collection: string, id: string) => ({ collection, id })
+  const withAuthors = (uid: string) => publicationOf({ uid, attributes: [{ reference: 'r', title: 'Authors' }] })
+  const authorsNode = (uid: string, authors: Array<{ collection: string, id: string }>): ReadablePageNode =>
+    node({ uid, data: { Authors: authors } as never })
+
+  it('RSL-3: a reference without a resolver refuses the page before anything is fetched', async () => {
+    published(publicationOf({ uid: 'root', attributes: [{ reference: 'r', title: 'Authors' }, { reference: 'b', title: 'Body' }] }))
+    published(publicationOf({ uid: 'child', attributes: [{ reference: 'r', title: 'Authors' }, { reference: 'c', title: 'Others' }] }))
+    const called: string[] = []
+    const counting = async (id: string) => { called.push(id); return { id } }
+    const tree = node({
+      uid: 'root',
+      data: {
+        Authors: [reference('a', '1'), reference('c', '9')],
+        Body: [node({ uid: 'child', data: { Authors: [reference('b', '2')], Others: [reference('a', '3')] } as never })]
+      } as never
+    })
+
+    expect(await resolveWith(verifier, tree, { c: counting })).toEqual({ ok: false, reason: "document-resolver-missing: 'a', 'b'" })
+    expect(asked).toEqual([])
+    expect(called).toEqual([])
+
+    expect(await resolveWith(verifier, authorsNode('root', [reference('constructor', '1')]), {}))
+      .toEqual({ ok: false, reason: "document-resolver-missing: 'constructor'" })
+    expect(asked).toEqual([])
+  })
+
+  it('RSL-3, FJ1b: every document is resolved once and all at once, with the publications', async () => {
+    const pins: string[] = []
+    const requested: string[] = []
+    const pubResolvers = new Map<string, (value: unknown) => void>()
+    const docResolvers = new Map<string, (value: unknown) => void>()
+    const held = {
+      component: async ({ uid, publicationId }: { uid: string, publicationId: string }) => {
+        const pin = `${uid}/${publicationId}`
+        pins.push(pin)
+        return await new Promise(resolve => { pubResolvers.set(pin, resolve) })
+      }
+    } as unknown as Verifier
+    const documents = {
+      a: async (id: string) => {
+        requested.push(id)
+        return await new Promise(resolve => { docResolvers.set(id, resolve) })
+      }
+    }
+    const tree = node({
+      uid: 'root',
+      data: { Body: [authorsNode('first', [reference('a', '1')]), authorsNode('second', [reference('a', '1'), reference('a', '2')])] } as never
+    })
+
+    const resolving = resolveWith(held, tree, documents)
+    resolving.catch(() => {})
+    await settle()
+
+    expect([...requested].sort()).toEqual(['1', '2'])
+    expect([...pins].sort()).toEqual(['first/publication-1', 'root/publication-1', 'second/publication-1'])
+
+    const doc1 = { name: 'one' }
+    const doc2 = { name: 'two' }
+    pubResolvers.get('root/publication-1')?.({ valid: true, value: { publication: publicationOf({ uid: 'root', attributes: [{ reference: 'b', title: 'Body' }] }) } })
+    pubResolvers.get('first/publication-1')?.({ valid: true, value: { publication: withAuthors('first') } })
+    pubResolvers.get('second/publication-1')?.({ valid: true, value: { publication: withAuthors('second') } })
+    docResolvers.get('1')?.(doc1)
+    docResolvers.get('2')?.(doc2)
+
+    const resolved = await resolving
+    expect(resolved.ok).toBe(true)
+    const [first, second] = (resolved as { ok: true, value: ResolvedNode }).value.values[0] as ResolvedNode[]
+    expect((first.values[0] as readonly unknown[])[0]).toBe(doc1)
+    expect((second.values[0] as readonly unknown[])[0]).toBe(doc1)
+    expect((first.values[0] as readonly unknown[])[0]).toBe((second.values[0] as readonly unknown[])[0])
+  })
+
+  it('RSL-3: documents arrive in reference order, an undefined answer left out', async () => {
+    published(withAuthors('root'))
+    const doc1 = { name: 'one' }
+    const doc3 = { name: 'three' }
+    const docResolvers = new Map<string, (value: unknown) => void>()
+    const documents = {
+      a: async (id: string) => await new Promise(resolve => { docResolvers.set(id, resolve) })
+    }
+
+    const resolving = resolveWith(verifier, authorsNode('root', [reference('a', '1'), reference('a', '2'), reference('a', '3')]), documents)
+    resolving.catch(() => {})
+    await settle()
+    docResolvers.get('3')?.(doc3)
+    await settle()
+    docResolvers.get('2')?.(undefined)
+    await settle()
+    docResolvers.get('1')?.(doc1)
+
+    const resolved = await resolving
+    expect(resolved.ok).toBe(true)
+    const list = (resolved as { ok: true, value: ResolvedNode }).value.values[0] as readonly unknown[]
+    expect(list).toEqual([doc1, doc3])
+    expect(list[0]).toBe(doc1)
+    expect(list[1]).toBe(doc3)
+    expect(Object.isFrozen(list)).toBe(true)
+    expect(Object.isFrozen(doc1)).toBe(false)
+  })
+
+  it('RSL-3, RSL-2: a list of documents is never children, whatever it holds', async () => {
+    published(withAuthors('root'))
+    const planted = {
+      component: 'Planted',
+      name: 'Planted',
+      type: 'dynamic',
+      publication: publicationOf({ uid: 'planted', name: 'Planted', type: 'dynamic', code: 'export default () => null' }),
+      values: [],
+      executable: { platform: 'web-esmodule', executableCode: 'export default () => null', compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }
+    }
+    const tree = authorsNode('root', [reference('a', '1')])
+    let loaded = 0
+    let received: unknown[] = []
+
+    const resolved = await resolveWith(verifier, tree, { a: async () => planted })
+    const rendered = await renderWith(verifier, tree, { a: async () => planted }, {
+      components: { Hero: (...values: unknown[]) => { received = values; return element('DIV') } },
+      loader: async () => { loaded++; return { default: () => element('PLANTED') } }
+    })
+
+    const list = (resolved as { ok: true, value: ResolvedNode }).value.values[0]
+    expect(isChildren(list)).toBe(false)
+    expect(rendered.ok).toBe(true)
+    expect(received[0]).toEqual([planted])
+    expect((received[0] as unknown[])[0]).toBe(planted)
+    expect(loaded).toBe(0)
+
+    const empty = await resolveWith(verifier, tree, { a: async () => undefined })
+    const emptyList = (empty as { ok: true, value: ResolvedNode }).value.values[0]
+    expect(emptyList).toEqual([])
+    expect(isChildren(emptyList)).toBe(false)
+  })
+
+  it('RSL-3: a rejecting resolver rejects, after a refusal earlier in the page', async () => {
+    published(withAuthors('child'))
+    published(withAuthors('root'))
+    const failing = { a: async () => { throw new Error('database-down') } }
+    const unhandled: unknown[] = []
+    const record = (reason: unknown): void => { unhandled.push(reason) }
+    process.on('unhandledRejection', record)
+
+    const unpublishedRoot = node({ uid: undefined, publicationId: undefined, data: { Body: [authorsNode('child', [reference('a', '1')])] } as never })
+    const refused = await resolveWith(verifier, unpublishedRoot, failing)
+    await settle()
+    process.off('unhandledRejection', record)
+
+    expect(refused.ok).toBe(false)
+    expect(!refused.ok && refused.reason.startsWith('node-unpublished: ')).toBe(true)
+    expect(unhandled).toEqual([])
+    await expect(resolveWith(verifier, authorsNode('root', [reference('a', '1')]), failing)).rejects.toThrow('database-down')
+  })
+
+  it('RSL-3: resolvePage and renderPage called directly refuse a page with references', async () => {
+    published(withAuthors('root'))
+    const tree = authorsNode('root', [reference('a', '1')])
+
+    expect(await resolvePage(verifier, tree)).toEqual({ ok: false, reason: "document-resolver-missing: 'a'" })
+    expect(await renderPage(verifier, tree, { components: { Hero: () => element('DIV') } }))
+      .toEqual({ ok: false, reason: "document-resolver-missing: 'a'" })
   })
 })

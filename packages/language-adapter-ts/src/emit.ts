@@ -67,6 +67,8 @@ const runtimeType = (type: AttributeType): string => {
     case 'link':
     case 'storageResource':
       return 'readonly string[]'
+    // SRC-3, RSL-3
+    case 'documentReference': return 'readonly unknown[]'
     /*
      * A slot arrives as its children, already rendered.
      *

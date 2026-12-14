@@ -21,6 +21,8 @@ function getAttributeTypeIcon (type: AttributeType): AttributeTypeIcon {
       return { icon: 'link-45deg', color: 'lime-500' }
     case 'storageResource':
       return { icon: 'cloud', color: 'sky-500' }
+    case 'documentReference':
+      return { icon: 'collection', color: 'amber-500' }
     case 'components':
       return { icon: 'box', color: 'primary-500' }
   }

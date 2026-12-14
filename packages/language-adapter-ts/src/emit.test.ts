@@ -136,6 +136,12 @@ describe('the runtime type an author receives', () => {
     // page's structure from inside one of its nodes, and the next render would not remember it.
     expect(runtimeType('components')).toBe('readonly Node[]')
   })
+
+  it('SRC-3: a document reference parameter is a read-only list of documents', async () => {
+    const { text } = signatureOf(shapeOf(attribute('a', 'authors', 'documentReference' as Attribute['type'])))
+
+    expect(text).toContain('authors: readonly unknown[]')
+  })
 })
 
 describe('turning an attribute name into a parameter name', () => {

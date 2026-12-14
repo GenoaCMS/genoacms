@@ -6,13 +6,23 @@ import {
 } from '#lib/script/testing/components.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
+import { createAuthContext } from '#lib/script/authorization/context.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
-  ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
+vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
+  ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
 }))
+vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => {
+  const { testPolicyReaders, testSecurityPolicy } = await import('#lib/script/testing/signingKeys.js')
+  return {
+    ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
+    ...testPolicyReaders,
+    governingPolicy: async () => ({ ok: true as const, policy: { ...testSecurityPolicy, webhookOrigins: ['https://hooks.test'] } })
+  }
+})
 
 const agent = principal(['components:read', 'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'], 'agent:site-builder')
 
@@ -115,5 +125,65 @@ describe('page tools', () => {
     expect(memory.has(treePath('strict'))).toBe(false)
     expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
     expect(memory.has(entryPath('home'))).toBe(true)
+  })
+  it('TOL-17, PGE-14: set_values needs read on the collection of a reference it adds', async () => {
+    const library = header('2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c', 'Library', [attribute.documentReference('5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', 'authors')])
+    const AUTHORS = library.attributeOrder[0]
+    storePublishedComponent(library)
+    storePage(pageEntry('library', 'n1', [node('n1', library)]))
+    const added = [{ collection: 'articles', id: 'a1' }]
+    const articleReader = createAuthContext('agent:site-builder', [
+      ...agent.grants,
+      { permission: 'db:collection:read', resource: { scope: 'collection', id: 'articles' } } as Grant
+    ])
+    const before = storedPage('library')
+
+    const denied = await callTool(agent, 'set_values', { page: 'library', version: pageVersion('library'), node: 'n1', values: { [AUTHORS]: added } })
+    expect(denied.isError).toBe(true)
+    expect(denied.text.startsWith('permission-denied:'), denied.text).toBe(true)
+    expect(storedPage('library')).toEqual(before)
+
+    const set = await useTool(articleReader, 'set_values', { page: 'library', version: pageVersion('library'), node: 'n1', values: { [AUTHORS]: added } })
+    expect(set.version).toBe(pageVersion('library'))
+    expect(storedPage('library').contents.nodes.n1.data[AUTHORS].value).toEqual(added)
+  })
+})
+
+describe('webhook URLs through the tools', () => {
+  const URL_LISTED = 'https://hooks.test/h'
+  const publisher = principal(['components:read', 'pages:read', 'pages:publish'], 'agent:publisher')
+  const reader = principal(['components:read', 'pages:read'], 'agent:reader')
+  const listing = (urls: string[]): void => {
+    storePage({ ...pageEntry('home', 'root', [node('root', section, { [CHILDREN]: [] })]), webhookURLs: urls } as never)
+  }
+
+  it('TOL-30: set_webhook_urls sets the URLs and returns the new version, with PGE-18\'s refusals', async () => {
+    const depth = storedPage('home').history.length
+
+    const set = await useTool(publisher, 'set_webhook_urls', { page: 'home', version: pageVersion('home'), urls: [URL_LISTED] })
+
+    expect(set).toEqual({ version: pageVersion('home') })
+    expect((await useTool(publisher, 'get_page', { name: 'home' })).webhookURLs).toEqual([URL_LISTED])
+
+    const unlisted = await callTool(publisher, 'set_webhook_urls', { page: 'home', version: set.version, urls: ['https://other.test/h'] })
+    expect(unlisted).toMatchObject({ isError: true, text: 'pages/webhook-origin-not-allowed: https://other.test' })
+
+    const tooMany = Array.from({ length: 17 }, (_, index) => `${URL_LISTED}${index}`)
+    const refused = await callTool(publisher, 'set_webhook_urls', { page: 'home', version: set.version, urls: tooMany })
+    expect(refused).toMatchObject({ isError: true, text: 'pages/too-many-webhook-urls: at most 16' })
+
+    expect(storedPage('home').history).toHaveLength(depth)
+  })
+
+  it('TOL-8: get_page shows webhookURLs only to an agent holding pages:publish', async () => {
+    listing([URL_LISTED])
+
+    expect(await useTool(reader, 'get_page', { name: 'home' })).not.toHaveProperty('webhookURLs')
+    expect((await useTool(publisher, 'get_page', { name: 'home' })).webhookURLs).toEqual([URL_LISTED])
+  })
+
+  it('TRE-6: build_page answers built and webhooks', async () => {
+    expect(await useTool(agent, 'build_page', { page: 'home' }))
+      .toEqual({ built: 'home', webhooks: { delivered: [], failed: [] } })
   })
 })

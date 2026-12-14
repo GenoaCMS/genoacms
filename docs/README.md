@@ -1,9 +1,10 @@
 ---
 type: docs-index
-workflow: 5.2.0
+workflow: 5.3.0
 levels: [unit, integration, e2e, contract, conformance]
 sources: [packages]
 audit-from: 41
+two-plane-from: 64
 scenario-levels: [e2e]
 ---
 
@@ -32,6 +33,7 @@ flowchart LR
     collections[Collections]
     storage[Storage browser]
     components[Components and pages]
+    webhooks[Page webhooks]
     mcp[MCP endpoint]
     activity[Activity record]
     host[Host]
@@ -47,17 +49,21 @@ flowchart LR
   minio[MinIO adapter]
   sdk[SDK]
   user --> shell
-  shell --> signin & authz & signing & collections & storage & components
+  shell --> signin & authz & signing & collections & storage & components & webhooks
+  components -->|on build| webhooks
+  webhooks -->|sign, allowed origins| signing
+  webhooks -->|signed page events| site
   agent -->|bearer token| mcp
   mcp --> components & collections & storage
   collections -->|file pickers| storage
+  components -->|document references| collections
   collections & components & authz -->|verify, sign| signing
   authz --> signing
-  signin & authz & collections & storage & components & mcp -->|record| activity
+  signin & authz & collections & storage & components & webhooks & mcp -->|record| activity
   activity -->|sign| signing
   activity --> host
   activity -->|write: logging contract| contracts
-  signin & collections & storage & components & signing --> host
+  signin & collections & storage & components & webhooks & signing --> host
   operator --> cli
   cli --> config & build
   build -->|deployment target| gcp
@@ -73,6 +79,8 @@ flowchart LR
   click collections "architecture/collections.md"
   click storage "architecture/storage.md"
   click components "architecture/components.md"
+  click sdk "architecture/sdk.md"
+  click webhooks "architecture/webhooks.md"
   click mcp "architecture/agent-access.md"
   click activity "architecture/activity.md"
   click host "architecture/host.md"
@@ -87,7 +95,7 @@ flowchart LR
   click minio "architecture/adapter-minio.md"
 ```
 
-The SDK and the demos have no document yet (see Coverage).
+The SDK is [`architecture/sdk.md`](architecture/sdk.md); the demos have no document (see Coverage).
 
 ## Placement
 
@@ -95,6 +103,7 @@ The SDK and the demos have no document yet (see Coverage).
 flowchart LR
   browser[Browser: core's screens, the demos]
   agentHost[AI agent: MCP over HTTPS]
+  receivers[Consuming sites' webhook receivers]
   laptop[Operator's machine: genoa build, deploy, rotate-root]
   npm[(npm: the published packages)]
   subgraph project [GCP project genoacms, europe-west3]
@@ -110,6 +119,7 @@ flowchart LR
   agentHost --> fn
   laptop -->|deploy| fn
   fn --> buckets & firestore & sm & idp
+  fn -->|signed page events, to the policy's webhookOrigins| receivers
   hosting --> demofn
   demofn -->|reads published documents| buckets
   npm -.->|installed by| laptop
@@ -123,7 +133,7 @@ functions and verify every signature in the browser (`packages/demo-deploy/READM
 
 | Document | Prefix | Codes | Subject | Conforms |
 | :-- | :-- | :-- | :-- | :-- |
-| [`architecture/configuration.md`](architecture/configuration.md) | `K` | `CFG`, `LDR` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 26 statements, 25 naming tests; open finding KF31 |
+| [`architecture/configuration.md`](architecture/configuration.md) | `K` | `CFG`, `LDR` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 27 statements, 26 naming tests (LDR-23 in RFC-0065 `auditing`); open finding KF31 |
 | [`architecture/host.md`](architecture/host.md) | `D` | `HST` | the host: provider construction, routing, the config's data | yes, since 2026-11-26: 9 statements, all naming tests |
 | [`architecture/secrets.md`](architecture/secrets.md) | `S` | `REF`, `DST` | secret references, their resolution, the secrets provider, the development store | yes, since 2026-11-26: 17 statements, all naming tests |
 | [`architecture/build.md`](architecture/build.md) | `P` | `BLD`, `ART`, `VND`, `TGT` | the facts Vite receives, the SvelteKit target, the artifact, vendoring, the Node target | yes, since 2026-11-26: 12 statements, 11 naming tests; open findings PF33, PF34 |
@@ -135,11 +145,13 @@ functions and verify every signature in the browser (`packages/demo-deploy/READM
 | [`architecture/adapter-minio.md`](architecture/adapter-minio.md) | `M` | `MIO` | the S3-compatible storage adapter, `adapter-minio` | yes. 13 statements, all naming a test (RFC-0037). |
 | [`architecture/storage.md`](architecture/storage.md) | `B` | `STS`, `BRW` | storage in core: the permission-checked user layer, the storage browser and its picker mode | yes. 23 current statements, all naming a test (RFC-0038, RFC-0040, RFC-0041 `auditing`). |
 | [`architecture/collections.md`](architecture/collections.md) | `O` | `COL`, `DOC`, `LST`, `EDT`, `PCK` | collections in core: the catalog, the document service with field masking, the listing and its selection, the document page and editor, the pickers | yes. 39 current statements, all naming a test (RFC-0041 `auditing`). |
-| [`architecture/components.md`](architecture/components.md) | `N` | `CMP`, `SRC`, `HIS`, `PUB`, `PGE`, `TRE` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries and the published page tree | yes. 40 current statements, all naming a test, 1 of them partly verified (CMP-3); RFC-0045 gave the screens' statements `e2e` tests. |
+| [`architecture/components.md`](architecture/components.md) | `N` | `CMP`, `SRC`, `HIS`, `PUB`, `PGE`, `TRE` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries and the published page tree | yes. 49 current statements, all naming a test; RFC-0045 gave the screens' statements `e2e` tests; CMP-13, CMP-14, PGE-14 to PGE-17 and TRE-5 in RFC-0064 `auditing`; PGE-18 and TRE-6 in RFC-0065 `auditing`. |
 | [`architecture/authorization.md`](architecture/authorization.md) | `Z` | `ROL`, `GRT`, `MAN`, `TIR`, `RES`, `ADM`, `ENF` | authorization in core: the permission model, the signed manifests, Tier-1 declarations, resolution, administration, enforcement, the roles screen | yes. ROL's 5 statements name a test at `e2e` (RFC-0045); the other 26, written from the code on 2026-11-20, are `unverified`; ZF3 to ZF13 open. |
-| [`architecture/signing.md`](architecture/signing.md) | `Y` | `KEY` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: KEY at `e2e` (RFC-0045), ENV, REG and VFY at `unit` (RFC-0048), POL at `unit` and `e2e` (RFC-0049), REG-7 at `unit` (RFC-0053 `auditing`). |
+| [`architecture/webhooks.md`](architecture/webhooks.md) | `WH` | `EVT`, `DLV`, `HKS` | page webhooks: the signed page event, its delivery inside the build, the record of a failed delivery and resending it, the delivery settings and their screen | yes. 13 current statements, all naming a test (RFC-0065 `auditing`). |
+| [`architecture/signing.md`](architecture/signing.md) | `Y` | `KEY` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: KEY at `e2e` (RFC-0045), ENV, REG and VFY at `unit` (RFC-0048; VFY-4 in RFC-0065 `auditing`), POL at `unit` and `e2e` (RFC-0049, RFC-0065 `auditing`), REG-7 at `unit` (RFC-0053 `auditing`). |
 | [`architecture/shell.md`](architecture/shell.md) | `V` | `SHL` | the page shell in core: the mark that a page is interactive only | yes. 1 statement, naming a test at `e2e` (RFC-0046 `auditing`). |
-| [`architecture/agent-access.md`](architecture/agent-access.md) | `T` | `AGT`, `MCP`, `TOL` | agents: their declaration, tokens and ceiling, the MCP endpoint, and the tools for components, pages, documents and objects | yes. 38 current statements, all naming a test (RFC-0039; TOL-18 to TOL-29 RFC-0041 `auditing`); MCP-3 is **New** (no RFC yet). |
+| [`architecture/sdk.md`](architecture/sdk.md) | `F` | `INI`, `TRD`, `PBL`, `RSL`, `RND` | the consumer SDK: its initialization, reading a page tree and the publications it pins, resolving and rendering a page | yes. 11 current statements, all naming a test (RFC-0064 `auditing`); open finding FF1. |
+| [`architecture/agent-access.md`](architecture/agent-access.md) | `T` | `AGT`, `MCP`, `TOL` | agents: their declaration, tokens and ceiling, the MCP endpoint, and the tools for components, pages, documents and objects | yes. 39 current statements, all naming a test (RFC-0039; TOL-18 to TOL-29 RFC-0041 `auditing`; TOL-30 RFC-0065 `auditing`); MCP-3 is **New** (no RFC yet). |
 | [`architecture/activity.md`](architecture/activity.md) | `A` | `ACT`, `LOG` | the activity record: what is recorded post-write in the service layer and written as signed entries through the logging contract | yes. 11 statements: 10 naming tests (LOG-4 in RFC-0051; ACT-1 to ACT-6 and LOG-1 to LOG-3 in RFC-0052, `auditing`; their e2e level not yet run); ACT-7, failed sign-ins and refused tokens, is **New** (no RFC yet). |
 | [`rfcs/`](rfcs/README.md) | — | — | implementation specifications, in implementation order. RFC-0001 to RFC-0024 predate the workflow (`sections: legacy`). | — |
 
@@ -167,8 +179,9 @@ What the Specifications cover, measured against the reproducibility principle
 | Core: storage browser | `core` (`storage/`, routes) | `storage.md` | specified; all 22 statements name tests; BF1 to BF6 and BF8 to BF10 fixed (RFC-0038), BF12 (RFC-0040), BF7 mitigated |
 | MinIO | `adapter-minio` | `adapter-minio.md` | specified; conforms (RFC-0037), tested against RustFS, in CI too |
 | Core: pages, components, publication, editor | `core` (`components/`, routes) | `components.md` | specified from the code; all 40 statements name tests; open findings NF3, NF9, NF10, NF12 to NF16, NF18 and NF21; NF1, NF2, NF4 to NF8, NF11 and NF17 fixed (RFC-0039) |
+| Core: page webhooks | `core` (`webhooks/`, routes), `config`, `sdk` | `webhooks.md`; `components.md` PGE-18, TRE-6; `signing.md` POL-1, VFY-4 | specified and tested at `unit` and `e2e` (RFC-0065 `auditing`) |
 | Core: the activity record | `core`, `contracts` | `activity.md`, `contracts/logging.md` | specified, **New**: write-only signed forensic trail over the `logging` contract; dashboard keeps its client-side recent-items list |
-| Consumer SDK and demos | `sdk`, `demo-*` | `signing.md`: verification by a consumer (VFY); `demo-deploy/README.md` (deployment only) | partial: VFY at `unit` (RFC-0048); rendering, resolution and publications: none |
+| Consumer SDK and demos | `sdk`, `demo-*` | `sdk.md` (INI, TRD, PBL, RSL, RND); `signing.md`: verification by a consumer (VFY); `demo-deploy/README.md` (deployment only) | specified: VFY at `unit` (RFC-0048, RFC-0065 `auditing`); `sdk.md` at `unit` (RFC-0064 `auditing`); the demos' framework wrappers: none |
 
 ## Testing and release
 
@@ -207,7 +220,7 @@ artifact is never taken from a fork's run.
 | :-- | :-- | :-- |
 | `unit` | a package's vitest tests in `src/`, through its public interface, with external SDKs mocked. Core's component tests, `*.browser.test.ts`, mount components in Chromium through Vitest browser mode | always; CI installs Chromium first |
 | `integration` | tests with real collaborators: the file system, a local database or object store, the CLI run as a process (`packages/cli/src/main.test.js`) | always |
-| `e2e` | the running system as users meet it: the CLI, a deployed function, core's UI, in the package's `e2e/` directory. Today the SvelteKit adapter's build served by the Functions Framework, and core's screens driven in Chromium through the `playwright` library from Vitest (`packages/core/e2e/`): sign-in and the admin guard, collections, storage, components, pages, roles, signing keys and the MCP endpoint, each page load waiting for the page's hydration mark (`shell.md` SHL-1), each file in an instance of its own: its `.genoacms/` and its secrets file, both emptied before and after the file. Every browser test of core is at this level; core has no Playwright Test suite (RFC-0045). Core's `e2e` tests run against core built with `genoa.config/e2e.ts` and served by `@genoacms/adapter-node`, with its instance under `.genoacms/` in the bucket the job names in `GENOACMS_TEST_GCP_BUCKET` | always, one CI job per test file (`test-level.mjs e2e --list`, `--target`), all at once. Each job creates its own bucket, `genoacms-e2e-<run>-<attempt>-<job>`, and deletes it at the end; a push to `main` deletes the ones older than a day that a job left. The CI service account may create, use and delete only buckets so named, and reaches no other bucket but `GCP_TEST_BUCKET`. Core's tests need GCP: CI authenticates on pushes and on pull requests from this repository, not on a fork's, whose core tests are skipped and fail the results check |
+| `e2e` | the running system as users meet it: the CLI, a deployed function, core's UI, in the package's `e2e/` directory. Today the SvelteKit adapter's build served by the Functions Framework, and core's screens driven in Chromium through the `playwright` library from Vitest (`packages/core/e2e/`): sign-in and the admin guard, collections, storage, components, pages, roles, signing keys, webhooks, delivered to a receiver the test runs on `127.0.0.1`, and the MCP endpoint, each page load waiting for the page's hydration mark (`shell.md` SHL-1), each file in an instance of its own: its `.genoacms/` and its secrets file, both emptied before and after the file. Every browser test of core is at this level; core has no Playwright Test suite (RFC-0045). Core's `e2e` tests run against core built with `genoa.config/e2e.ts` and served by `@genoacms/adapter-node`, with its instance under `.genoacms/` in the bucket the job names in `GENOACMS_TEST_GCP_BUCKET` | always, one CI job per test file (`test-level.mjs e2e --list`, `--target`), all at once. Each job creates its own bucket, `genoacms-e2e-<run>-<attempt>-<job>`, and deletes it at the end; a push to `main` deletes the ones older than a day that a job left. The CI service account may create, use and delete only buckets so named, and reaches no other bucket but `GCP_TEST_BUCKET`. Core's tests need GCP: CI authenticates on pushes and on pull requests from this repository, not on a fork's, whose core tests are skipped and fail the results check |
 | `contract` | tests against the real GCP and AWS services, the adapters' opt-in conformance runs among them | on `main`, with the credentials of the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_TEST_SERVICE_ACCOUNT`, `GCP_TEST_PROJECT`, `GCP_TEST_BUCKET`, `GCP_TEST_REGION` and `AWS_TEST_ROLE_ARN`, `AWS_TEST_REGION`, `AWS_TEST_BUCKET`, `AWS_TEST_LAMBDA_ROLE`; without them the tests are skipped. Deferred on pull requests. |
 | `conformance` | `@genoacms/conformance` run against a local implementation: in memory, Postgres, MinIO | always; the MinIO adapter against RustFS, which CI starts |
 

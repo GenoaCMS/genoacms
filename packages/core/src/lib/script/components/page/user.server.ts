@@ -15,13 +15,17 @@ import {
   createPageIfAbsent,
   generateReadablePageTree,
   deletePageEntry,
+  setWebhookURLs,
   type PageSummary
 } from './page.server'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, PageEditError } from './edits'
+import { requireReadableNewReferences } from './references.server'
 import type { ComponentHeaderReader } from './entry'
 import { undoPageEntryState, redoPageEntryState } from './entry'
+import { webhookURLsRefusal } from './webhookURLs'
+import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { settle, settledValue } from '#lib/script/utils.js'
 
 /**
@@ -94,9 +98,10 @@ const editUserNode = async (ctx: AuthContext, name: string, version: string, sen
   const target = editTarget(name, sentValues(sent)?.uid)
   return await recordChange(ctx, 'page.edit', target, target, async () => {
     requirePermission(ctx, 'pages:read')
-    return await applyPageEdit(name, version, [], (contents, headers) => applyNodeEdit(contents, sent, headers), result => {
+    return await applyPageEdit(name, version, [], (contents, headers) => applyNodeEdit(contents, sent, headers), async result => {
       if (result.content) requirePermission(ctx, 'pages:content_edit')
       if (result.structure) requirePermission(ctx, 'pages:structure_edit')
+      await requireReadableNewReferences(ctx, result.addedReferences) // PGE-14
     })
   })
 }
@@ -150,7 +155,8 @@ const setUserValues = async (ctx: AuthContext, name: string, version: string, no
   await recordChange(ctx, 'page.edit', editTarget(name, node), editTarget(name, node), async () => {
     requirePermission(ctx, 'pages:read')
     requirePermission(ctx, 'pages:content_edit')
-    return await applyPageEdit(name, version, [], (contents, headers) => setValues(contents, node, values, headers))
+    return await applyPageEdit(name, version, [], (contents, headers) => setValues(contents, node, values, headers),
+      async result => { await requireReadableNewReferences(ctx, result.addedReferences) }) // PGE-14
   })
 
 /** PGE-6, TOL-14, ND15: the preview URL, which records no step. */
@@ -160,6 +166,23 @@ const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string
     requirePermission(ctx, 'pages:content_edit')
     const { stored } = await readStoredPageEntry(name)
     return await savePageEntry({ ...stored, previewURL: url }, version)
+  })
+
+// PGE-18
+async function requireListableURLs (urls: string[]): Promise<void> {
+  const policy = await governingPolicy()
+  if (!policy.ok) throw new PageEditError('security-policy/damaged', `security-policy/damaged: ${policy.reason}`)
+  const refusal = webhookURLsRefusal(urls, policy.policy.webhookOrigins)
+  if (refusal !== undefined) throw new PageEditError(refusal.code, refusal.message)
+}
+
+/** PGE-18, PGE-10 */
+const setUserWebhookURLs = async (ctx: AuthContext, name: string, version: string, urls: string[]): Promise<string | undefined> =>
+  await recordChange(ctx, 'page.webhook-urls', { page: name }, { page: name }, async () => {
+    requirePermission(ctx, 'pages:read')
+    requirePermission(ctx, 'pages:publish')
+    await requireListableURLs(urls)
+    return await setWebhookURLs(name, version, urls)
   })
 
 /**
@@ -243,6 +266,7 @@ export {
   removeUserNode,
   setUserValues,
   setUserPreviewURL,
+  setUserWebhookURLs,
   stepUserPage,
   saveUserPageContent,
   saveUserPageStructure,

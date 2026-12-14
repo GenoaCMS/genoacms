@@ -2,7 +2,7 @@ import { fail, error, type Actions } from '@sveltejs/kit'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { readUserSecurityPolicy, updateUserSecurityPolicy } from '#lib/script/securityPolicy/user.server.js'
-import { NUMERIC_FIELDS, MAX_FETCH_ORIGINS } from '#lib/script/securityPolicy/policy.js'
+import { NUMERIC_FIELDS, MAX_FETCH_ORIGINS, MAX_WEBHOOK_ORIGINS } from '#lib/script/securityPolicy/policy.js'
 
 /**
  * The security policy, as a screen.
@@ -19,7 +19,7 @@ export const load = async ({ locals }) => {
   // suggest nothing is configured, when the document may simply be unreadable.
   if (!result.ok) error(503, result.reason)
 
-  return { ...result.value, maxOrigins: MAX_FETCH_ORIGINS }
+  return { ...result.value, maxOrigins: MAX_FETCH_ORIGINS, maxWebhookOrigins: MAX_WEBHOOK_ORIGINS }
 }
 
 /**
@@ -47,7 +47,8 @@ const originsFrom = (value: FormDataEntryValue | null): unknown => {
 
 const submitted = (form: FormData): Record<string, unknown> => ({
   ...Object.fromEntries(NUMERIC_FIELDS.map(field => [field, Number(form.get(field))])),
-  fetchOrigins: originsFrom(form.get('fetchOrigins'))
+  fetchOrigins: originsFrom(form.get('fetchOrigins')),
+  webhookOrigins: originsFrom(form.get('webhookOrigins'))
 })
 
 const version = (form: FormData): string | undefined => {

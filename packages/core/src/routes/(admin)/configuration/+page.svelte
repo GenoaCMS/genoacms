@@ -14,7 +14,8 @@
   const sections = [
     { href: '/configuration/iam', icon: 'person-badge', text: 'Roles and access', permission: { anyOf: ['config:roles:manage', 'config:users:manage'] }, align: 'md:m-0 md:ms-auto' },
     { href: '/configuration/keys', icon: 'key', text: 'Signing keys', permission: 'config:keys:manage', align: '' },
-    { href: '/configuration/security', icon: 'shield-lock', text: 'Security policy', permission: 'config:security:manage', align: 'md:m-0 md:me-auto' }
+    { href: '/configuration/security', icon: 'shield-lock', text: 'Security policy', permission: 'config:security:manage', align: 'md:m-0 md:me-auto' },
+    { href: '/configuration/webhooks', icon: 'broadcast', text: 'Webhooks', permission: 'config:webhooks:manage', align: '' }
   ] satisfies Array<{ href: string, icon: string, text: string, permission: PermissionDemand, align: string }>
 </script>
 

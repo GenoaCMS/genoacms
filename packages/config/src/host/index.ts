@@ -5,7 +5,7 @@ import type { Adapter as AuthenticationAdapter } from '@genoacms/contracts/authe
 import type { Adapter as SecretsAdapter } from '@genoacms/contracts/secrets'
 import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { LanguageAdapter } from '@genoacms/internal/languageAdapter'
-import type { AuthorizationConfig, ProviderEntry, SecurityConfig } from '../config.js'
+import type { AuthorizationConfig, ProviderEntry, SecurityConfig, WebhooksConfig } from '../config.js'
 import type { Manifest, RuntimeManifest } from '../manifest.js'
 import { HostError } from './errors.js'
 import { isPlainObject } from '../references.js'
@@ -48,6 +48,8 @@ interface Host {
   /** Read from the manifest on every access, never copied: authority is re-read. */
   readonly authorization: AuthorizationConfig
   readonly security: SecurityConfig
+  /** The declared webhook settings, `{}` when the stanza is absent. */
+  readonly webhooks: WebhooksConfig
   readonly cookieName: string
   /** The declared agents with their tokens still unresolved; resolve through `resolve`. */
   readonly agents: Readonly<Record<string, { label: string, token: unknown }>>
@@ -196,6 +198,7 @@ function createHost (options: HostOptions): Host {
     get authenticationProviderKeys () { return Object.keys(providersOf('authentication')) },
     get authorization () { return config.authorization },
     get security () { return config.security },
+    get webhooks () { return config.webhooks ?? {} },
     get cookieName () { return config.authentication.cookieName },
     get agents () { return config.authentication.agents ?? {} },
     get defaultBucket () { return config.storage.defaultBucket },

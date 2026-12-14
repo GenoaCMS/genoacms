@@ -115,6 +115,14 @@ async function publishedObjects (uid: string): Promise<string[]> {
   return [...files.map(file => file.name), ...directories.map(directory => directory.name)]
 }
 
+async function storedHeader (uid: string): Promise<{ attributes: Record<string, unknown> }> {
+  const storage = await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
+  const object = await storage.getObject({ bucket: BUCKET, name: `.genoacms/components/headers/${uid}.json` })
+  const chunks: Buffer[] = []
+  for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { attributes: Record<string, unknown> }
+}
+
 async function selectNamed (page: Page, names: string[]): Promise<void> {
   const boxes = page.locator(names.map(name => `button[aria-label="select-${name}"]`).join(', '))
   await expect.poll(async () => await boxes.count(), { timeout: SLOW_MS }).toBe(names.length)
@@ -308,6 +316,31 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.reload()
     await hydrated(page)
     await expect.poll(async () => await page.getByLabel('Minimum value:').inputValue(), { timeout: SLOW_MS }).toBe('')
+  })
+
+  it('NJ1c, CMP-14: a document reference is limited to the collections chosen', async () => {
+    const { page } = session
+    const uid = await registerPrebuilt(page, `E2EPrebuilt${run}r`)
+    const acceptedCollections = async (): Promise<Record<string, unknown>> => {
+      const header = await storedHeader(uid)
+      const [attribute] = Object.values(header.attributes) as Array<{ type: string, schema: { items: { properties: { collection: Record<string, unknown> } } } }>
+      expect(attribute.type).toBe('documentReference')
+      return attribute.schema.items.properties.collection
+    }
+
+    await addAttribute(page, 'documentReference')
+    await shown(page.getByText('Accepted collections'))
+    await page.getByRole('checkbox', { name: 'authors', exact: true }).check()
+    await submitHeader(page)
+    await reported(page, /updated|saved/i)
+    expect((await acceptedCollections()).enum).toEqual(['authors'])
+
+    await page.reload()
+    await hydrated(page)
+    await page.getByRole('checkbox', { name: 'authors', exact: true }).uncheck()
+    await shown(page.getByText('Any collection'))
+    await submitHeader(page)
+    await expect.poll(async () => 'enum' in await acceptedCollections(), { timeout: SLOW_MS }).toBe(false)
   })
 
   it('SRC-2: opening a component the editor has nothing to show answers 404', async () => {

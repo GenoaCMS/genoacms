@@ -26,7 +26,10 @@ export { KEY_REGISTRY_DOCUMENT, deriveKeyId, readRegistry, readKeyFile } from '.
 export type { KeyRegistry, RegistryKey, KeyFile, ResolvedKey } from './registry.js'
 
 export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications } from './pageTree.js'
-export type { ReadablePageNode, ReadableAttributeValue, PublicationPin, Read } from './pageTree.js'
+export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read } from './pageTree.js'
+
+export { PAGE_EVENT_DOCUMENT, readPageEvent, pageTreeDigest } from './pageEvent.js'
+export type { PageEvent } from './pageEvent.js'
 
 export {
   PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames

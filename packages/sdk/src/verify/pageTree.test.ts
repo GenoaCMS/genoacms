@@ -22,7 +22,7 @@ const node = (over: Partial<ReadablePageNode> = {}): unknown => ({
 const read = (candidate: unknown) => readPageTree(candidate as never)
 
 describe('reading a tree', () => {
-  it('reads a node and the publication it pins', () => {
+  it('TRD-2: reads a node and the publication it pins', () => {
     const result = read(node())
 
     expect(result).toEqual({
@@ -37,7 +37,7 @@ describe('reading a tree', () => {
     })
   })
 
-  it('reads a prebuilt node, which pins a publication of its own', () => {
+  it('TRD-2: reads a prebuilt node, which pins a publication of its own', () => {
     // A prebuilt component's *code* stays in the consuming
     // application, but its description is published and signed like any other — so it carries a pin,
     // and a reader that dropped it would leave the consumer calling the component from an unsigned
@@ -50,14 +50,14 @@ describe('reading a tree', () => {
     })
   })
 
-  it('reads a node for a component that was never published', () => {
+  it('TRD-2: reads a node for a component that was never published', () => {
     const result = read({ component: 'Card', type: 'prebuilt', data: {} })
 
     expect(result.ok && 'publicationId' in result.value).toBe(false)
     expect(result.ok && 'uid' in result.value).toBe(false)
   })
 
-  it('refuses a node pinned by halves', () => {
+  it('TRD-2: refuses a node pinned by halves', () => {
     // A publication is at `{uid}/{publicationId}`; either alone is a pin nobody can resolve.
     expect(read({ component: 'Hero', type: 'dynamic', publicationId: 'publication-1', data: {} }))
       .toEqual({ ok: false, reason: 'node-half-pinned' })
@@ -65,25 +65,25 @@ describe('reading a tree', () => {
       .toEqual({ ok: false, reason: 'node-half-pinned' })
   })
 
-  it('reads scalar attributes as themselves', () => {
+  it('TRD-2: reads scalar attributes as themselves', () => {
     const result = read(node({ data: { on: true, count: 3, heading: 'hello' } as never }))
 
     expect(result.ok && result.value.data).toEqual({ on: true, count: 3, heading: 'hello' })
   })
 
-  it('reads a list of URLs', () => {
+  it('TRD-2: reads a list of URLs', () => {
     const result = read(node({ data: { links: ['https://example.com', '/about'] } as never }))
 
     expect(result.ok && result.value.data.links).toEqual(['https://example.com', '/about'])
   })
 
-  it('reads a slot as nested nodes', () => {
+  it('TRD-2: reads a slot as nested nodes', () => {
     const result = read(node({ data: { body: [node({ component: 'Card' })] } as never }))
 
     expect(result.ok && (result.value.data.body as ReadablePageNode[])[0].component).toBe('Card')
   })
 
-  it('reads an empty list without having to know which kind it is', () => {
+  it('TRD-2: reads an empty list without having to know which kind it is', () => {
     // No links and no children look identical, and both render as nothing.
     expect(read(node({ data: { body: [] } as never }).ok)).toBeTruthy()
   })
@@ -98,25 +98,25 @@ describe('refusing a tree a renderer would have to guess about', () => {
     // Absence no longer means prebuilt, so it cannot be defaulted either way — see `readNode`.
     ['a node that does not say which kind it is', { component: 'Hero', data: {} }, 'node-unknown-type'],
     ['a node claiming a kind nobody publishes', { component: 'Hero', type: 'native', data: {} }, 'node-unknown-type']
-  ])('refuses %s', (_why, candidate, reason) => {
+  ])('TRD-2: refuses %s', (_why, candidate, reason) => {
     expect(read(candidate)).toEqual({ ok: false, reason })
   })
 
-  it('refuses a publicationId that is present but not a string', () => {
+  it('TRD-2: refuses a publicationId that is present but not a string', () => {
     // It would otherwise reach the publication lookup as something that is neither a pin nor an
     // absent one.
     expect(read(node({ publicationId: 7 as never })))
       .toEqual({ ok: false, reason: 'node-publication-id-not-a-string' })
   })
 
-  it('refuses a malformed node nested inside a slot, naming where it was', () => {
+  it('TRD-2: refuses a malformed node nested inside a slot, naming where it was', () => {
     const result = read(node({ data: { body: [{ data: {} }] } as never }))
 
     expect(result.ok).toBe(false)
     expect(!result.ok && result.reason).toContain("at 'body'")
   })
 
-  it('does not mistake a string attribute for a failure', () => {
+  it('TRD-2: does not mistake a string attribute for a failure', () => {
     // The reason a result is discriminated rather than "the value, or a string explaining it": these
     // are perfectly ordinary headings.
     for (const heading of ['node-not-an-object', 'node-missing-data']) {
@@ -140,16 +140,16 @@ describe('walking a tree', () => {
     }
   } as ReadablePageNode
 
-  it('yields every node, parents before children', () => {
+  it('TRD-3: yields every node, parents before children', () => {
     expect([...walkTree(tree)].map(n => n.component))
       .toEqual(['Page', 'Hero', 'Card', 'Unpublished'])
   })
 
-  it('does not mistake a list of URLs for nodes', () => {
+  it('TRD-3: does not mistake a list of URLs for nodes', () => {
     expect([...walkTree(tree)].every(n => typeof n.component === 'string')).toBe(true)
   })
 
-  it('lists the publications the page pinned, of both kinds', () => {
+  it('TRD-3: lists the publications the page pinned, of both kinds', () => {
     // The prebuilt node is listed. It used to contribute nothing, and a consumer that still skipped
     // it would never fetch the signed description it is now supposed to call the component by.
     // The unpublished node contributes nothing, because there is no publication to name.
@@ -158,5 +158,32 @@ describe('walking a tree', () => {
       { uid: 'uid-hero', publicationId: 'publication-hero', type: 'dynamic' },
       { uid: 'uid-card', publicationId: 'publication-card', type: 'prebuilt' }
     ])
+  })
+})
+
+describe('references in a tree', () => {
+  it('TRD-3: reads a list of references', () => {
+    const references = [{ collection: 'a', id: '1' }]
+    const result = read(node({ data: { authors: references } as never }))
+
+    expect(result).toMatchObject({ ok: true })
+    const tree = (result as { ok: true, value: ReadablePageNode }).value
+    expect(tree.data.authors).toEqual(references)
+    expect([...walkTree(tree)].map(each => each.component)).toEqual(['Hero'])
+    expect(pinnedPublications(tree)).toEqual([{ uid: 'component-1', publicationId: 'publication-1', type: 'dynamic' }])
+  })
+
+  it('TRD-3: refuses a reference with an empty member, or an array mixing kinds', () => {
+    const refused = [
+      [{ collection: '', id: '1' }],
+      [{ collection: 'a', id: '1', x: 1 }],
+      [{ collection: 'a', id: '1' }, 'https://example.com']
+    ]
+
+    for (const authors of refused) {
+      const result = read(node({ data: { authors } as never }))
+      expect(result.ok, JSON.stringify(authors)).toBe(false)
+      expect(!result.ok && result.reason.endsWith(" (at 'authors')"), JSON.stringify(result)).toBe(true)
+    }
   })
 })

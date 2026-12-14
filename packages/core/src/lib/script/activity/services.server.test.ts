@@ -29,10 +29,14 @@ vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
   ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
 }))
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
-  ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
-}))
+vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => {
+  const { testPolicyReaders, testSecurityPolicy } = await import('#lib/script/testing/signingKeys.js')
+  return {
+    ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
+    ...testPolicyReaders,
+    governingPolicy: async () => ({ ok: true as const, policy: { ...testSecurityPolicy, webhookOrigins: ['https://hooks.test'] } })
+  }
+})
 vi.mock('#lib/script/authorization/declared.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/authorization/declared.server.js')>(),
   isAdministrationLocked: () => lock.locked
@@ -411,5 +415,17 @@ describe('selections', () => {
 
     expect(entries).toHaveLength(1)
     expect(entries[0].target).toEqual({ bucket, items: names.slice(0, 50), itemsTotal: 75 })
+  })
+})
+
+describe('webhook URLs of a page', () => {
+  it('ACT-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
+    const pages = await pagesService()
+    const set = async (url: string): Promise<unknown> => await pages.setUserWebhookURLs(person, 'home', pageVersion('home'), [url])
+
+    await expectSucceeded(async () => await set('https://hooks.test/h'), 'page.webhook-urls', { page: 'home' })
+
+    const refused = await entriesOf(async () => { await set('https://other.test/h').catch(() => {}) })
+    expect(refused).toMatchObject([{ action: 'page.webhook-urls', target: { page: 'home' }, outcome: 'failed', error: 'pages/webhook-origin-not-allowed' }])
   })
 })

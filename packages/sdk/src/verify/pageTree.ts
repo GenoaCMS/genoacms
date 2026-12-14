@@ -22,12 +22,19 @@ import type { ComponentType } from './publication.js'
 
 const PAGE_TREE_DOCUMENT = 'genoacms.pageTree.v1'
 
+/** A document of one of the consumer's collections, as a page names it. */
+interface DocumentReference {
+  collection: string
+  id: string
+}
+
 type ReadableAttributeValue =
   | boolean
   | number
   | string
   | string[]
   | ReadablePageNode[]
+  | DocumentReference[]
 
 interface ReadablePageNode {
   /** The component's name. For a prebuilt node, what the consumer resolves against its own map. */
@@ -77,6 +84,19 @@ const failed = (reason: string): Read<never> => ({ ok: false, reason })
 const isRecord = (value: unknown): value is Record<string, JsonValue> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.length > 0
+
+// TRD-3
+const isReference = (value: unknown): value is DocumentReference =>
+  isRecord(value) && Object.keys(value).length === 2 && isNonEmptyString(value.collection) && isNonEmptyString(value.id)
+
+// TRD-2, TRD-3
+const isReferenceList = (value: unknown): value is DocumentReference[] =>
+  Array.isArray(value) && value.length > 0 && value.every(isReference)
+
+const isNodeList = (value: ReadableAttributeValue): value is ReadablePageNode[] =>
+  Array.isArray(value) && !value.every(member => typeof member === 'string') && !isReferenceList(value)
+
 const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
   if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
     return { ok: true, value }
@@ -89,6 +109,7 @@ const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
   if (value.every(member => typeof member === 'string')) {
     return { ok: true, value: value as string[] }
   }
+  if (isReferenceList(value)) return { ok: true, value }
 
   const nodes: ReadablePageNode[] = []
   for (const member of value) {
@@ -148,11 +169,8 @@ const readPageTree = (payload: JsonValue): Read<ReadablePageNode> => readNode(pa
 const walkTree = function * (root: ReadablePageNode): Generator<ReadablePageNode> {
   yield root
   for (const value of Object.values(root.data)) {
-    if (!Array.isArray(value)) continue
-    for (const member of value) {
-      if (typeof member === 'string') continue
-      yield * walkTree(member)
-    }
+    if (!isNodeList(value)) continue
+    for (const member of value) yield * walkTree(member)
   }
 }
 
@@ -185,5 +203,5 @@ const pinnedPublications = (root: ReadablePageNode): PublicationPin[] =>
       node.uid !== undefined && node.publicationId !== undefined)
     .map(node => ({ uid: node.uid, publicationId: node.publicationId, type: node.type }))
 
-export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications }
-export type { ReadablePageNode, ReadableAttributeValue, PublicationPin, Read }
+export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications, isNodeList, isReferenceList }
+export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read }

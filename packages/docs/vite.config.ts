@@ -108,6 +108,10 @@ const config = defineConfig({
                   to: '/guide/agents/'
                 },
                 {
+                  title: 'Page webhooks',
+                  to: '/guide/webhooks/'
+                },
+                {
                   title: 'Identity and sessions',
                   to: '/guide/sessions/'
                 },

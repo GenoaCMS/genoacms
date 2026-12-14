@@ -35,7 +35,8 @@ const loadSecurityPolicy = vi.fn(async () => ({
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15,
-  fetchOrigins: []
+  fetchOrigins: [],
+  webhookOrigins: []
 }))
 
 vi.mock('#lib/script/signing/keyResolution.server.js', () => ({

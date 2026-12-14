@@ -10,6 +10,7 @@
   import Markdown from './types/Markdown.svelte'
   import Links from './types/Links.svelte'
   import StorageResource from './types/StorageResource.svelte'
+  import DocumentReference from './types/DocumentReference.svelte'
 
   interface Props {
     attribute: AttributeData,
@@ -58,6 +59,11 @@
     />
   {:else if isOfType(attribute, 'storageResource')}
     <StorageResource
+      data={attribute}
+      onvalue={update}
+    />
+  {:else if isOfType(attribute, 'documentReference')}
+    <DocumentReference
       data={attribute}
       onvalue={update}
     />

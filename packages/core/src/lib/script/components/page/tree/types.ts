@@ -1,4 +1,4 @@
-import type { ComponentType } from '#lib/script/components/componentHeader/component/types.js'
+import type { ComponentType, DocumentReferenceValue } from '#lib/script/components/componentHeader/component/types.js'
 
 /**
  * The published page: what a consumer fetches and renders.
@@ -57,6 +57,7 @@ type ReadableAttributeValue =
   | string
   | Array<string>
   | Array<ReadablePageNode>
+  | Array<DocumentReferenceValue>
 
 interface ReadablePageNode {
   /** The component's name. What the consumer resolves against its own map for a prebuilt node. */

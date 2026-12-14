@@ -35,13 +35,14 @@ describe('the permission table', () => {
       'config:users:manage',
       'config:roles:manage',
       'config:keys:manage',
-      'config:security:manage'
+      'config:security:manage',
+      'config:webhooks:manage'
     ]))
   })
 
   it('GRT-1: config:adapters:manage is not a valid permission', () => {
     expect(isPermission('config:adapters:manage')).toBe(false)
-    expect(permissions).toHaveLength(19)
+    expect(permissions).toHaveLength(20)
   })
 
   it('declares each permission exactly once across the domain groups', () => {

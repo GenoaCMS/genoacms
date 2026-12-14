@@ -1,6 +1,6 @@
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { readingOnceEach } from '#lib/script/utils.js'
-import { requirePermission } from '#lib/script/authorization/enforce.js'
+import { hasPermission, requirePermission } from '#lib/script/authorization/enforce.js'
 import { isNotFound } from '@genoacms/contracts/storage'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
@@ -17,7 +17,8 @@ import {
   moveUserNode,
   removeUserNode,
   setUserPreviewURL,
-  setUserValues
+  setUserValues,
+  setUserWebhookURLs
 } from '#lib/script/components/page/user.server.js'
 
 type Args = Record<string, unknown>
@@ -49,6 +50,10 @@ async function viewOf (page: PageEntry, version: string | undefined) {
   return { name: page.name, previewURL: page.previewURL, root: page.contents.rootNodeUid, nodes, version }
 }
 
+// PGE-18, TOL-8
+const webhookURLsFor = (ctx: AuthContext, page: PageEntry): { webhookURLs?: string[] } =>
+  hasPermission(ctx, 'pages:publish') ? { webhookURLs: page.webhookURLs ?? [] } : {}
+
 /** TOL-8 */
 async function listPages (ctx: AuthContext) {
   return await listUserPageSummaries(ctx)
@@ -57,7 +62,7 @@ async function listPages (ctx: AuthContext) {
 /** TOL-8 */
 async function getPage (ctx: AuthContext, { name }: Args) {
   const { page, version } = await readPage(ctx, name as string)
-  return await viewOf(page, version)
+  return { ...await viewOf(page, version), ...webhookURLsFor(ctx, page) }
 }
 
 /** TOL-9 */
@@ -99,10 +104,15 @@ async function setPreviewUrl (ctx: AuthContext, { page, version, url }: Args) {
   return { version: await setUserPreviewURL(ctx, page as string, version as string, url as string) }
 }
 
+/** TOL-30 */
+async function setWebhookUrls (ctx: AuthContext, { page, version, urls }: Args) {
+  return { version: await setUserWebhookURLs(ctx, page as string, version as string, urls as string[]) }
+}
+
 /** TOL-15 */
 async function buildPage (ctx: AuthContext, { page }: Args) {
-  await generateUserReadablePageTree(ctx, await getUserPageEntry(ctx, page as string))
-  return { built: page }
+  const outcome = await generateUserReadablePageTree(ctx, await getUserPageEntry(ctx, page as string))
+  return { built: page, ...outcome }
 }
 
 /** TOL-15 */
@@ -111,4 +121,4 @@ async function deletePage (ctx: AuthContext, { page }: Args) {
   return { deleted: page }
 }
 
-export { listPages, getPage, createPage, addNode, setValues, moveNode, removeNode, setPreviewUrl, buildPage, deletePage }
+export { listPages, getPage, createPage, addNode, setValues, moveNode, removeNode, setPreviewUrl, setWebhookUrls, buildPage, deletePage }

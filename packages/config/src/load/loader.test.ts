@@ -458,3 +458,42 @@ describe('the secrets prefix', () => {
     }
   })
 })
+
+describe('the webhooks stanza', () => {
+  function withWebhooks (webhooks: unknown) {
+    const config = baseConfig() as Record<string, unknown>
+    config.webhooks = webhooks
+    return config
+  }
+
+  const invalid = (path: string, message: string): ConfigIssue => ({ code: 'config/invalid-webhooks', path, message })
+
+  it('LDR-23: a webhooks stanza within the bounds loads', async () => {
+    const { root } = project({ config: configSource(withWebhooks({ attempts: 5, budgetSeconds: 1 })) })
+
+    const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+    expect((manifest.config as { webhooks?: unknown }).webhooks).toEqual({ attempts: 5, budgetSeconds: 1 })
+  })
+
+  it('LDR-23: a webhooks stanza that is not an object, has an unknown member or a value out of bounds is refused', async () => {
+    const cases: Array<[unknown, ConfigIssue[]]> = [
+      [3, [invalid('webhooks', 'must be an object')]],
+      [null, [invalid('webhooks', 'must be an object')]],
+      [[], [invalid('webhooks', 'must be an object')]],
+      [{ budget: 10 }, [invalid('webhooks.budget', 'is not a webhook setting')]],
+      [{ attempts: 0 }, [invalid('webhooks.attempts', 'must be an integer from 1 to 5')]],
+      [{ attempts: 2.5 }, [invalid('webhooks.attempts', 'must be an integer from 1 to 5')]],
+      [{ backoffMilliseconds: 10001 }, [invalid('webhooks.backoffMilliseconds', 'must be an integer from 0 to 10000')]],
+      [{ attemptTimeoutSeconds: 0 }, [invalid('webhooks.attemptTimeoutSeconds', 'must be an integer from 1 to 30')]],
+      [{ attemptTimeoutSeconds: 31 }, [invalid('webhooks.attemptTimeoutSeconds', 'must be an integer from 1 to 30')]],
+      [{ budgetSeconds: 0 }, [invalid('webhooks.budgetSeconds', 'must be an integer from 1 to 120')]],
+      [{ budgetSeconds: 121 }, [invalid('webhooks.budgetSeconds', 'must be an integer from 1 to 120')]]
+    ]
+
+    for (const [webhooks, issues] of cases) {
+      clearLoadCache()
+      expect(await issuesOf(withWebhooks(webhooks)), JSON.stringify(webhooks)).toEqual(issues)
+    }
+  })
+})

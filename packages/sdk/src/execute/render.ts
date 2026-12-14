@@ -1,8 +1,8 @@
 import { isGuardExhausted } from '@genoacms/internal/guards'
 import { facadeFor, inertDocumentFrom, hostDocument, unavailable, type DomFacade } from './dom.js'
 import { loadModule, entryFunction, type ModuleLoader } from './module.js'
-import { resolvePage, isChildren, missingComponents } from './resolve.js'
-import type { ResolvedNode, ResolvedValue } from './resolve.js'
+import { resolvePageWith, isChildren, missingComponents } from './resolve.js'
+import type { ResolvedNode, ResolvedValue, DocumentResolvers } from './resolve.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
 
@@ -397,17 +397,25 @@ const renderResolved = async (
  * The two steps in one call, for a consumer that wants DOM and nothing else. A consumer rendering
  * with a framework calls `resolvePage` and comes back here only for dynamic subtrees.
  */
-const renderPage = async (
+const renderPageWith = async (
   verifier: Verifier,
   tree: ReadablePageNode,
+  documents: DocumentResolvers,
   options: RenderOptions = {}
 ): Promise<Rendered> => {
-  const resolved = await resolvePage(verifier, tree)
+  const resolved = await resolvePageWith(verifier, tree, documents)
   if (!resolved.ok) return { ok: false, reason: resolved.reason }
   return await renderResolved(resolved.value, options)
 }
 
-export { renderPage, renderResolved, isNode }
+/** Renders a page for a consumer with no documents: a page holding references is refused (RSL-3). */
+const renderPage = async (
+  verifier: Verifier,
+  tree: ReadablePageNode,
+  options: RenderOptions = {}
+): Promise<Rendered> => await renderPageWith(verifier, tree, {}, options)
+
+export { renderPage, renderPageWith, renderResolved, isNode }
 export type {
   Rendered, RenderOptions, PrebuiltComponents, ComponentFunction, NodeFailure, ResolvedValue
 }

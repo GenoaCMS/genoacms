@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 8f3747a9
+verified: 0bf6d1d4
 ---
 
 # Components and pages
@@ -42,7 +42,7 @@ quotes; the language adapter contract and the static analysis ruleset (`@genoacm
 RFC-0011); the security policy that supplies the guard ceilings and the allowed origins; signing
 keys, the key registry and the envelope (no document yet; [`collections.md`](collections.md) COL-7
 uses the same envelope); the grant model behind the permissions named here (no document yet); the
-consumer SDK's verification and rendering (no document yet); the storage browser that answers file
+consumer SDK's verification and rendering ([`sdk.md`](sdk.md)); the storage browser that answers file
 pickers ([`storage.md`](storage.md)).
 
 ### Use cases
@@ -59,8 +59,9 @@ flowchart LR
     NJ5([Compose a page])
     NJ6([Build a page])
     NJ7([Delete pages])
+    NJ8([Set a page's webhooks])
   end
-  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7
+  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8
   NJ6 --- site
   NJ3 --- site
   NJ5 -. includes .-> NJ3
@@ -75,6 +76,7 @@ flowchart LR
 | NJ5 | Compose a page | User | |
 | NJ6 | Build a page | User, Consuming site | |
 | NJ7 | Delete pages | User | |
+| NJ8 | Set a page's webhooks | User | |
 
 ### Scenarios
 
@@ -98,6 +100,9 @@ sequenceDiagram
 **NJ1b. A user undoes and redoes a change of the header.** HIS-1, CMP-8. Undo is enabled as soon as
 the save answers; undo and redo step the stored header without leaving the page, and a component
 just created has nothing to step.
+
+**NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. The
+attribute offers every collection of the catalog; choosing none accepts any.
 
 **NJ2a. A user codes a dynamic component.** SRC-2, SRC-3, SRC-4, HIS-1.
 
@@ -204,6 +209,29 @@ sequenceDiagram
 **NJ5c. A user undoes and redoes a page.** PGE-7, HIS-1. Undo removes the node added last and redo
 restores it, on the screen and in storage.
 
+**NJ5d. A user references documents on a page.** CMP-13, PGE-16, PGE-14, PGE-15, PGE-17, TRE-5.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Node editor
+  participant L as Listing as a picker
+  participant D as Database
+  G-->>U: a Choose button per accepted collection the user can read (PGE-16)
+  U->>G: Choose from <collection>
+  G->>L: open /collections/<collection>?selectionId=<id> (PGE-16)
+  L->>G: selectionInit
+  G-->>L: the room left, and the references of that collection (PGE-16)
+  U->>L: select, Confirm selection
+  L->>G: selectionDone (PGE-16)
+  U->>G: update componentNode, version (PGE-4)
+  G->>G: each new reference: accepted, known, readable by the user (PGE-14)
+  G->>D: read each referenced document whole (PGE-15)
+  G-->>U: the references, each with its document or a warning (PGE-17)
+  U->>G: Build
+  Note over G: the tree carries the references, not the documents (TRE-5)
+```
+
 **NJ6a. A user builds a page, and a consuming site reads it.** TRE-1, TRE-2, PGE-9.
 
 ```mermaid
@@ -221,7 +249,68 @@ sequenceDiagram
   Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (PGE-9)
 ```
 
+**NJ6b. A user builds a page that lists webhook URLs, and every consuming site is told.** TRE-6,
+`webhooks.md` DLV-1, DLV-2, EVT-1.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page screens
+  participant K as Current subordinate key
+  participant S as Default bucket
+  participant C as Consuming site
+  U->>G: Build
+  G->>S: write .genoacms/pages/readables/<name> (TRE-1)
+  G->>S: write the delivery record, every URL pending (DLV-2)
+  G->>S: read the security policy, then the delivery settings (DLV-1)
+  G->>K: sign one page.built event: page, deliveryId, treeDigest, sentAt (EVT-1)
+  par each valid webhook URL whose origin the policy lists (DLV-1)
+    G->>C: POST the event (EVT-3)
+    C-->>G: 2xx
+  end
+  G->>S: delete the delivery record (DLV-2)
+  G-->>U: built, webhooks delivered (TRE-6)
+```
+
+**NJ6c. A webhook fails, and the build succeeds and says so.** TRE-6, `webhooks.md` DLV-1, DLV-2.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page screens
+  participant S as Default bucket
+  participant C as Consuming site
+  U->>G: Build
+  G->>S: write the tree (TRE-1), then the delivery record (DLV-2)
+  loop until the attempts run out, or the next wait would reach the budget (DLV-1)
+    G->>C: POST the event
+    C-->>G: 503
+  end
+  G->>S: rewrite the record with the URL and status 503 (DLV-2)
+  G-->>U: built; a warning naming the URL and its reason, and that an administrator can resend it on /configuration/webhooks (TRE-6)
+```
+
 **NJ7a. A user deletes pages.** PGE-8. `deleteSelected` removes each entry, then its tree.
+
+**NJ8a. A publisher sets a page's webhook URLs.** PGE-18.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Node editor
+  participant S as Default bucket
+  U->>G: Webhooks, for a holder of pages:publish (PGE-18)
+  G-->>U: the dialog Webhook URLs, with the page's URLs (PGE-18)
+  U->>G: add a URL, remove one, Save: changeWebhookURLs urls, version (PGE-18)
+  G->>S: read the security policy: each URL's origin is in webhookOrigins (PGE-18)
+  G->>S: write the entry's webhookURLs if its version still matches, recording no step (PGE-18)
+  G-->>U: kept across a reload (PGE-18)
+```
+
+**NJ8b. A URL whose origin the policy does not list is refused.** PGE-18, `signing.md` POL-1. The
+dialog shows `pages/webhook-origin-not-allowed: <origin>`, and nothing is written; an administrator
+holding `config:security:manage` adds the origin to `Webhook origins` on `/configuration/security`
+first.
 
 ### Decisions
 
@@ -235,6 +324,12 @@ sequenceDiagram
 | NU6 | 2026-10-27: every save carries the version it was read at, and a save of an object changed since is refused, on the screens and through agent tools alike (NF11). | HIS-2 |
 | NU7 | 2026-12-11, RFC-0056. Component headers, publication pointers and page entries treat only `ObjectNotFoundError` as absent and propagate other storage failures (NF12). Deleting a missing prebuilt component fails with `components/no-such-component` (NF15). `publishComponentRemote` throws `PermissionDeniedError` instead of returning `{ status: 'fail' }` (NF14). A component whose latest publication was signed by a revoked key counts as changed so it can be re-published without a dummy edit (NF27). | CMP-7, CMP-9, PUB-2, PUB-5, PUB-6, PGE-3 |
 | NU8 | 2026-12-11, RFC-0059. `richText` is removed as an attribute type (NF10). `link` and `storageResource` `default` meta-schemas validate value items (NF28). A valid header requires `attributes[k].uid === k` and `attributeOrder` to be an exact permutation of `Object.keys(attributes)` (NF3). Slot `minItems` is enforced at page build (NF25). Deleting through the registrar checks `components:register` before reading the header (NF18). Deleting a component or page checks draft page entries and internal links in addition to published trees (NF9). Number attribute schema and page value inputs accept decimals (`step="any"`, issue #1). | ND16 to ND18; CMP-3, CMP-4, CMP-9, CMP-10, CMP-11, PGE-8, TRE-1, TRE-3 |
+| NU13 | 2026-12-13, issue #45: a component attribute MAY reference documents of collections, with the attribute type `documentReference`. One array type, limited by `maxItems`, never a separate single-value type. | ND22; CMP-13 |
+| NU14 | 2026-12-13: a reference always names its collection, `{ collection, id }`, whatever the attribute accepts, and its `id` is a string. The accepted collections are a JSON Schema `enum` on the reference's `collection`, not a key of GenoaCMS's own. | ND22; CMP-13 |
+| NU15 | 2026-12-13: the published tree carries the references only. Resolving documents when the page is built ("prebuild") is left out until it is needed. | ND23; TRE-5 |
+| NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
+| NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
+| NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -356,6 +451,61 @@ is fixed until the page is built again. Attribute names have to be unique in a c
 *Why:* NF9. Deleting a component referenced only by a draft made that draft unopenable, and deleting a linked page broke every linking page's next build; scanning uncapped `history`/`future` would make components permanently undeletable, and excluding batch siblings lets mutually-linking pages be deleted together.
 *Cost:* deleting a component or page scans raw page entries in `.genoacms/pages/entries/` before removing anything; undoing a page back to an earlier step that used a deleted component is not prevented by delete-time checks, and published trees or header `link` defaults are not scanned for page links.
 
+**ND22. A document reference names its collection, and carries no default (CMP-13).** A value is a list of `{ collection, id }`. The accepted collections constrain
+`collection` with `enum`; absent, any collection of the catalog is accepted.
+*Why:* a value whose form depends on the constraint would change form whenever the constraint
+changes. `enum` is how JSON Schema already says it, so a reader of the published schema needs no
+rule of ours. A default would place references on every new node without anyone who can read the
+collection having picked them (PGE-14), and the registrar would need a picker of its own.
+*Cost:* every reference repeats its collection's name. An author picks the documents on every node.
+
+**ND23. The tree carries references, not documents (TRE-5).** Building does
+not read the referenced documents, nor check that they exist.
+*Why:* a document is the site's own data (`collections.md`), and the site reads it where it lives,
+so a changed document shows without rebuilding the page. Building stays independent of the
+databases and of the builder's collection permissions.
+*Cost:* the consuming site gives the SDK a resolver for each collection its pages reference
+([`sdk.md`](sdk.md) RSL-3), and a verified tree does not prove that the documents it references
+exist.
+
+**ND24. Only a reference that a save adds is checked (PGE-14).** A reference
+already stored is kept as it is, even when its collection is no longer accepted, no longer exists,
+or the user cannot read it.
+*Why:* picking is where a user exercises access to a collection. Checking stored references again
+would make a node unsaveable after the accepted collections narrow, a collection is removed, or a
+grant is revoked, for a user who may be changing another attribute.
+*Cost:* a stored value may break the attribute's current `enum`, and the tree then carries it. The
+node editor shows it (PGE-15); only removing it fixes it.
+
+**ND25. Whoever opens a node sees the documents it references whole (PGE-15, PGE-17).** The server reads each referenced document without the user's collection permissions.
+*Why:* NU17. A user editing a page has to see what it shows. Only stored references are read, so
+the read reveals nothing a page does not already reference. A user who cannot read the collection
+cannot add a reference into it (PGE-14), so the reference is there by someone else's choice.
+*Cost:* `pages:read` reveals, field by field, every document a page references, also of a
+collection the user holds no grant on, and fields DOC-2 would hide.
+
+**ND26. The page editor picks documents through the collection listing (PGE-16).** It opens the picker of `collections.md` PCK-1 once per collection, and the picker replaces
+the references into that collection.
+*Why:* the listing is already the picker of reference fields (LST-5); one picker serves both.
+*Cost:* references into several collections are picked one collection at a time, and the
+references just picked move to the end of the value.
+
+**ND27. Webhook URLs belong to the page, and to whoever publishes it (PGE-18, TRE-6).**
+They are a member of the entry, beside `previewURL`, outside `contents` and its history, and
+setting them needs `pages:publish`.
+*Why:* they say who is told when the page is built, which is part of publishing it, as the preview
+URL says where it is shown. Outside `contents`, undoing an edit of the page never changes who is
+told.
+*Cost:* a URL wanted for every page is set on each page. The entry is unsigned, so the policy's
+`webhookOrigins`, checked again when anything is sent, is what limits where requests go
+(`webhooks.md` WHD3).
+
+**ND28. Only a publisher sees a page's webhook URLs (PGE-18, `agent-access.md` TOL-8).** The page
+screens and `get_page` leave them out for a principal without `pages:publish`.
+*Why:* the deploy hook of a hosting platform takes any request to its URL as an order to rebuild, so
+such a URL is a secret, and `pages:read` is held by every editor.
+*Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WHU8).
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -397,6 +547,7 @@ otherwise.
 | NF32 | **`/components/pages` could record a `components:read` denial asynchronously after answering, and the PGE-10 test would not notice (PGE-10).** The test inspected activity records immediately after `load` resolved, missing an unawaited fire-and-forget denial. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
+| NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
 
 ### History
 
@@ -471,6 +622,10 @@ unreadable (`CMP-10`, `PGE-8`). Fixed in `8f3747a9` and closed the surviving tes
 (`dependents.server.test.ts`, `catalog.test.ts`, `tree/index.test.ts`, `publication/io.server.test.ts`,
 `pages/actions.test.ts`).
 
+**NS4.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, at
+`8c10c2f4`, by an agent that wrote none of the code, with throwaway unit tests. Counterexample:
+NF35. NJ1c and NJ5d are tested only at `e2e`, and were not audited for scenarios.
+
 ## Specification
 
 ### Storage
@@ -529,6 +684,7 @@ it, is `schema.title`.
 | `string`, `text`, `markdown` | `string` | `string` | `minLength`, `maxLength`, `pattern`, `format`, `default` |
 | `link` | `array` of link objects | `Array<{ isExternal: true, url } \| { isExternal: false, pageName }>` | `minItems`, `maxItems`, `default` (array of link values) |
 | `storageResource` | `array` of `{ bucket, name }` | `Array<{ bucket, name }>` | `minItems`, `maxItems`, `default` (array of `{ bucket, name }` values) |
+| `documentReference` | `array` of `{ collection, id }` — CMP-13 (Document reference attributes) | `Array<{ collection, id }>` | `items.properties.collection.enum` (accepted collection names; absent accepts any, never empty), `minItems`, `maxItems` |
 | `components` | `array` of `{ type: 'string', enum? }` | `Array<node uid>`, a slot | `items.enum` (accepted component names; absent or empty accepts any), `minItems`, `maxItems`, `default` |
 
 Every schema has `title`, `description` and `required`. An unset constraint is an absent key: never
@@ -661,6 +817,52 @@ and reading the stored kind).
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/editor/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`
 - Level: unit
 
+#### CMP-13 · Document reference attributes
+
+An attribute of the type `documentReference` references documents of collections. Its schema is:
+
+```ts
+interface DocumentReferenceMetaSchema {
+  type: 'array'
+  title: string
+  description: string
+  required: boolean
+  items: {
+    type: 'object'
+    properties: {
+      collection: { type: 'string', minLength: 1, enum?: string[] }   // the accepted collections
+      id: { type: 'string', minLength: 1 }
+    }
+    required: ['collection', 'id']
+    additionalProperties: false
+  }
+  uniqueItems: true
+  minItems?: number
+  maxItems?: number
+}
+```
+
+Its value on a page (PGE-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
+collection named `collection`, as the database stores it, in the order the user picked them.
+`enum`, when present, lists one or more collection names, each once; absent, every collection
+accepts. The schema carries no `default`, and a header whose `documentReference` attribute carries
+a member the interface does not declare is not valid (CMP-4).
+
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
+- Level: unit
+
+#### CMP-14 · Choosing the accepted collections
+
+On `/components/registrar/<uid>`, a `documentReference` attribute offers the names of every
+collection of the catalog (`collections.md` COL-1), whatever the user's grants, under `Accepted
+collections`. Choosing none leaves `enum` absent, and the attribute shows `Any collection`.
+Choosing any sets `enum` to the chosen names, in the catalog's order. A name in the stored `enum`
+that the catalog no longer has is shown as `<name> (no longer exists)` and stays until it is
+unchosen. `minItems` and `maxItems` are edited as for `storageResource`.
+
+- Test: `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/DocumentReference.browser.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
 ### Source
 
 #### SRC-1 · A source definition
@@ -696,7 +898,7 @@ The preview is the language adapter's `emitSignature` of the header's `attribute
 `attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
 shape being emitted. It is returned, not raised, when it has diagnostics.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### SRC-4 · Saving a body
@@ -901,6 +1103,7 @@ message that reaches the browser (`Internal Error` in production through `handle
 interface PageEntry {
   name: string
   previewURL: string                       // where the consuming site shows the page; '' at first
+  webhookURLs?: string[]                   // PGE-18; absent is none
   contents: {
     nodes: Record<string, ComponentNode>   // keyed by node uid
     rootNodeUid: string
@@ -939,9 +1142,9 @@ component with no valid header or no publication, with 400
 empty preview URL and one root node of the component, written only if no entry of that name exists,
 and answers 307 to `pages/<name>`. A new node has a value for every attribute of the component's
 stored header: the schema's `default` when it is truthy, otherwise `false`, `0`, `''`, or `[]` for
-`link`, `storageResource` and `components`.
+`link`, `storageResource`, `documentReference` and `components`.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-3 · Opening a page
@@ -964,8 +1167,10 @@ The form actions `update` and `updateAndGenerateTree` of `/components/pages/<nam
 `componentNode`, a JSON node, and `version`; without them they fail with 400
 `{ reason: 'no-diff' }`. Of the node sent, only `data[<attribute uid>].value` is read, for the
 attributes of the stored node; any other field is ignored. Each value of a non-slot attribute is
-checked as TOL-11 checks it; one that fails fails the action with 400
-`{ reason: 'pages/invalid-value: <attribute uid>: <what does not match>' }`. A slot's value may
+checked as TOL-11 (Setting values) checks it, and a `documentReference` value as PGE-14 (Saving
+document references) says. A value that fails fails the action with 400
+`{ reason: 'pages/invalid-value: <attribute uid>: <what does not match>' }`. A permission denial
+from PGE-14 (Saving document references) fails the action with 403. A slot's value may
 only be a reordering of the stored slot's node uids with some removed; another fails with 400
 `{ reason: 'pages/invalid-slot: <attribute uid>' }`. A change to a value of a non-slot attribute
 requires `pages:content_edit`, a change to a slot `pages:structure_edit`. A node removed from a
@@ -1032,24 +1237,24 @@ applies TRE-2. Nothing records on a component which pages use it, except their p
 
 #### PGE-10 · Page permissions
 
-Each operation requires, before it writes:
+Each operation requires its permission before writing:
 
 | Operation | Permission |
 | :-- | :-- |
 | listing pages, reading an entry | `pages:read` |
-| creating a page (PGE-2), adding a child node (PGE-5) | `pages:structure_edit` |
-| editing the values of a node (PGE-4), the preview URL (PGE-6) | `pages:content_edit` |
-| changing a slot of a node (PGE-4) | `pages:structure_edit` |
-| undo and redo (PGE-7) | `pages:content_edit` and `pages:structure_edit` |
-| building (TRE-1) | `pages:content_edit` and `pages:publish` |
-| deleting (PGE-8) | `pages:delete` |
+| creating a page, PGE-2 (creating a page), or adding a child node, PGE-5 (adding a child node) | `pages:structure_edit` |
+| editing a node's values, PGE-4 (editing a node), or preview URL, PGE-6 (preview URL) | `pages:content_edit` |
+| changing a slot of a node, PGE-4 (editing a node) | `pages:structure_edit` |
+| undo and redo, PGE-7 (undo and redo) | `pages:content_edit` and `pages:structure_edit` |
+| building, TRE-1 (building a page), and telling its webhooks, TRE-6 (building tells webhooks) | `pages:content_edit` and `pages:publish` |
+| setting the webhook URLs, PGE-18 (a page's webhook URLs) | `pages:publish` |
+| adding a collection reference, PGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
+| reading the documents a node references, PGE-15 (reading referenced documents) | `pages:read` alone |
+| deleting, PGE-8 (deleting a page) | `pages:delete` |
 
-Every action on an existing page reads its entry first, and so also requires `pages:read`.
-Opening `/components/pages/<name>` also requires `components:read` (PUB-7). Opening
-`/components/pages` requires `pages:read` alone; without `components:read` it records no denial
-(ACT-4) and offers no component to create a page from.
+Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, PUB-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACT-4 (denials), and offers no component to create a page from.
 
-- Test: `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
@@ -1083,6 +1288,111 @@ composable components (PUB-7) included, and answers without waiting for the comp
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit
 
+#### PGE-14 · Saving document references
+
+A value of a `documentReference` attribute, saved by PGE-4 or `agent-access.md` TOL-11, is checked
+only when it differs from the stored value of that attribute on that node; an unchanged value is
+kept as stored (ND24). Its **new** references are those whose `collection` and `id` together the
+stored value does not hold. A changed value is checked in this order, and the first failure fails
+the save, with nothing written:
+
+| Check | Refusal |
+| :-- | :-- |
+| it matches CMP-13 without `enum`, `minItems` and `maxItems`: an array of `{ collection, id }`, each a non-empty string with no other member, no reference twice | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| when it holds fewer references than the stored value, it holds at least `minItems`; when it holds more, at most `maxItems` | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| `enum`, when present, holds the collection of each new reference | `pages/invalid-value: <attribute uid>: <collection> is not accepted` |
+| the user holds `db:collection:read` on the collection of each new reference | a permission denial |
+| the collection of each new reference resolves (`collections.md` COL-2) | `pages/invalid-value: <attribute uid>: no collection <collection>` for `collection/not-found`; any other failure propagates |
+
+Whether a document of that `id` exists is not checked. The form actions answer a refusal as 400
+`{ reason }`, and a permission denial as 403.
+
+- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/references.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### PGE-15 · Reading the referenced documents
+
+Opening a node reads each document that the stored values of the node's `documentReference`
+attributes reference, and nothing a request names otherwise. It reads them with no permission
+beyond the `pages:read` that opening the page needs, and does not apply the field restrictions of
+`collections.md` DOC-2 (ND25). It reads them after the node answers, so opening a page reads what
+PGE-13 says and no more before it answers. Each read answers the document, its absence, the
+collection's absence (`collection/not-found`, COL-2), or the failure's message. A stored value that
+is not an array references nothing, and neither does an entry of one that is not an object whose
+`collection` and `id` are strings.
+
+- Test: `packages/core/src/lib/script/components/page/references.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`
+- Level: unit
+
+#### PGE-16 · Picking documents
+
+The node editor shows, for a `documentReference` attribute, a button `Choose from <collection>` for
+each accepted collection (`enum`, or the whole catalog when absent) of the catalog on which the
+user holds `db:collection:read`, in the catalog's order. It hides a collection's button when
+`maxItems` is set and the references into the other collections number at least `maxItems`. Each button
+opens the picker of `collections.md` PCK-1 at `/collections/<collection>?selectionId=<id>`, with an
+`<id>` of its own, and answers PCK-2's `selectionInit` with:
+
+- `maxItems`: the attribute's `maxItems` less the number of references into other collections,
+  or `0` (no limit) when it has none;
+- the current value: the `id` of each reference into `<collection>`, in order.
+
+A non-empty `selectionDone` replaces the attribute's value with its references into other
+collections, in order, followed by `{ collection: <collection>, id }` for each `id` selected, in the
+order selected. An empty one changes nothing.
+
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### PGE-17 · The referenced documents in the node editor
+
+The node editor shows each reference of a `documentReference` attribute with its collection, its
+`id` in a monospace font, and a remove button named `Remove <collection>/<id>`. Below them it shows
+`Loading <collection>/<id>…` until its document is read, and then the document: each field it holds, in
+the collection's field order (`collections.md` COL-4), a field it lacks left out, each labelled with its name and shown as a cell of
+the listing shows it (LST-8). A stored reference shows the document PGE-15 read. A reference picked
+and not yet saved shows the document read as the user, through the document service (DOC-1,
+DOC-2). A link named `Open <id>`, opening the document's page in a new tab, shows only to a user
+holding `db:collection:read` on the collection.
+
+In place of the document, a reference shows a warning:
+
+| Case | Warning |
+| :-- | :-- |
+| the collection does not exist | `Collection <collection> no longer exists` |
+| the collection has no document of that `id` | `Document <id> not found in <collection>` |
+| the read fails otherwise | `Could not load <collection>/<id>: <message>` |
+
+A reference into a collection that `enum`, when present, lacks also shows `<collection> is no
+longer accepted by this attribute`.
+
+- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/documents.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### PGE-18 · A page's webhook URLs
+
+A page entry MAY hold `webhookURLs`, a list of strings; an entry without it has none. The form
+action `changeWebhookURLs` of `/components/pages/<name>/<nodeUid>` reads `urls`, a JSON array of
+strings, and `version`; without either it fails with 400 `{ reason: 'no-diff' }`, and with `urls`
+not a JSON array of strings, with 400 `{ reason: 'pages/invalid-webhook-urls' }`. The list holds at
+most 16 URLs, no two the same; each has at most 2048 characters, parses as an absolute URL whose
+scheme is `https:` or `http:` and which has no user name or password, and has an origin listed in
+the `webhookOrigins` of the governing security policy (`signing.md` POL-1). The first rule a list
+breaks, in that order, fails the action with 400 `{ reason }`: `pages/too-many-webhook-urls: at most
+16`, `pages/duplicate-webhook-url: <url>`, `pages/invalid-webhook-url: <url>` or
+`pages/webhook-origin-not-allowed: <origin>`; while the policy is damaged (POL-3), it fails with 400
+`{ reason: 'security-policy/damaged: <reason>' }`. Otherwise it writes `urls` as the entry's
+`webhookURLs`, conditionally on `version` (HIS-2), without recording a step and changing nothing
+else, as PGE-6 does. An empty list removes every URL.
+
+The page screens give a page's webhook URLs only to a principal holding `pages:publish`. To that
+principal alone, the node editor's top panel offers `Webhooks`, which opens the dialog `Webhook
+URLs`: the URLs, each with `Remove`, an input to add one, and `Save`, which submits
+`changeWebhookURLs` and shows `Webhook URLs saved` or the reason.
+
+- Test: `packages/core/src/lib/script/components/page/webhookURLs.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Level: unit, e2e
+
 ### Published page tree
 
 #### TRE-1 · Building a page
@@ -1110,7 +1420,8 @@ interface ReadablePageNode {
   data: Record<string, ReadableAttributeValue>   // keyed by attribute name
 }
 
-type ReadableAttributeValue = boolean | number | string | string[] | ReadablePageNode[]
+type ReadableAttributeValue =
+  boolean | number | string | string[] | ReadablePageNode[] | Array<{ collection: string, id: string }>
 ```
 
 A node of a component with a pointer carries its `uid` and the pointer's `publicationId`, read when
@@ -1127,9 +1438,33 @@ the page is built. A node of a component never published carries neither.
 | `markdown` | the HTML of `marked`, sanitized by DOMPurify |
 | `link` | one URL per link, in order: an external link's `url`, or `''`; an internal link's target page entry's `previewURL`, or `''` without a `pageName` |
 | `storageResource` | one URL per object, in order: its public URL from the storage adapter, or `''` when that fails |
+| `documentReference` | the references as stored, in order — TRE-5 (Document references in the tree) |
 | `components` | the nodes of the slot, in order (TRE-2) |
 
 An internal link to a page with no entry fails the build.
 
 - Test: `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
 - Level: unit
+
+#### TRE-5 · Document references in the tree
+
+A value of a `documentReference` attribute is in the tree as stored: `Array<{ collection: string,
+id: string }>`, in order. Building reads no referenced document and does not check that one
+exists. A consumer reads the references as [`sdk.md`](sdk.md) TRD-3 says.
+
+- Test: `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### TRE-6 · Building tells the page's webhooks
+
+After building writes the tree (TRE-1), it delivers a `page.built` event of that tree
+(`webhooks.md` EVT-1) to the entry's webhook URLs (PGE-18), as `webhooks.md` DLV-1 and DLV-2
+describe. Building succeeds whatever the delivery's outcome, and answers `{ webhooks: { delivered,
+failed } }`, the outcome of DLV-1. An entry without webhook URLs is told nothing and writes no
+record, and building it answers `{ webhooks: { delivered: [], failed: [] } }`. A build that fails
+sends nothing. When a URL failed, the page editor shows a warning `Built, but <failed> of <sent>
+webhooks failed: <url> (<reason>), …. An administrator can resend them on /configuration/webhooks.`,
+naming each URL that failed with its reason.
+
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Level: unit, e2e

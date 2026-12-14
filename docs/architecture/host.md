@@ -3,7 +3,7 @@ type: architecture
 title: The host
 prefix: D
 codes: [HST]
-verified: 065208d0
+verified: 0bf6d1d4
 ---
 
 # The host
@@ -132,12 +132,19 @@ languages.providers.<name> constructs an adapter for '<language>'`.
 
 #### HST-6 · The config's data
 
-These members are read from the manifest on every access, never copied: `authorization`, `security`,
-`cookieName` (`authentication.cookieName`), `agents` (`authentication.agents`, unresolved, `{}` when
-absent), `defaultBucket`, `pathDelimiter` (`storage.pathDelimiter`, `'|->'` when absent), `buckets`
-and `databases` (their names in key order), `collections` (every collection of every database,
-databases in key order, collections in array order), and `authenticationProviderKeys` (in key order).
-Reading them constructs nothing.
+These members are read from the manifest on every access, never copied. Reading them constructs nothing.
+
+| Member | Value |
+| :-- | :-- |
+| `authorization`, `security` | the manifest's stanza |
+| `webhooks` | the manifest's stanza, or `{}` when absent |
+| `cookieName` | `authentication.cookieName` |
+| `agents` | `authentication.agents`, unresolved, `{}` when absent |
+| `defaultBucket` | `storage.defaultBucket` |
+| `pathDelimiter` | `storage.pathDelimiter`, `'|->'` when absent |
+| `buckets`, `databases` | their names in key order |
+| `collections` | every collection of every database (databases in key order, collections in array order) |
+| `authenticationProviderKeys` | provider keys in key order |
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit

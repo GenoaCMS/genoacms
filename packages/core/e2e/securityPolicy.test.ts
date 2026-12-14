@@ -43,11 +43,15 @@ async function openSecurity (page: Page): Promise<void> {
   await shown(page.getByRole('heading', { name: 'Security policy' }))
 }
 
-async function savePolicy (page: Page): Promise<void> {
-  await openSecurity(page)
+async function submitPolicy (page: Page): Promise<void> {
   await button(page, 'Save').click()
   await shown(page.getByText('Policy saved'))
   await page.waitForLoadState('networkidle')
+}
+
+async function savePolicy (page: Page): Promise<void> {
+  await openSecurity(page)
+  await submitPolicy(page)
 }
 
 async function registerPrebuilt (page: Page, name: string): Promise<void> {
@@ -123,5 +127,22 @@ describe.skipIf(!enabled).sequential('a damaged security policy through the runn
     await shown(page.getByText(
       `${UNREADABLE}policy-rollback: sequence ${payload.sequence} is below the highest seen (${payload.sequence + 1})`
     ))
+  })
+
+  it('POL-1: the security screen saves the webhook origins', async () => {
+    const origin = 'https://hooks.example'
+    const page = await signIn()
+    await savePolicy(page)
+    await openSecurity(page)
+    const listedUnder = (name: string): Locator => page.locator(`div:has(> input[name="${name}"])`)
+    const fetchOrigins = await listedUnder('fetchOrigins').locator('code').allInnerTexts()
+
+    await page.getByLabel('Webhook origins').fill(origin)
+    await listedUnder('webhookOrigins').getByRole('button', { name: 'Add', exact: true }).click()
+    await submitPolicy(page)
+    await openSecurity(page)
+
+    expect(await listedUnder('webhookOrigins').locator('code').allInnerTexts()).toEqual([origin])
+    expect(await listedUnder('fetchOrigins').locator('code').allInnerTexts()).toEqual(fetchOrigins)
   })
 })

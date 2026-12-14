@@ -48,6 +48,7 @@ type ContentsChange = Array<Diff<PageContents<IsSerializable>>>
 interface PageEntry<isSerializable extends boolean = false> {
   name: string,
   previewURL: string,
+  webhookURLs?: string[],
   contents: PageContents<isSerializable>,
   history: Array<ContentsChange>,
   future: Array<ContentsChange>,

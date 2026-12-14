@@ -52,13 +52,20 @@ export default defineConfig({
     providers: { cloudLogging: loggingProvider('@genoacms/adapter-gcp/logging', { projectId: loggingProjectId, logName }) }
   },
   languages,
+  webhooks: { budgetSeconds: 8 },
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', { origin: process.env.GENOACMS_E2E_ORIGIN }) } },
   authorization: {
     roles: {
       Administrator: [{ permission: '*', resource: '*' }],
       TestReader: [{ permission: 'db:collection:read', resource: { scope: 'collection', id: 'test' } }],
       StorageReader: [{ permission: 'storage:bucket:read', resource: { scope: 'bucket', id: bucket } }],
-      Builder: BUILDER_PERMISSIONS.map(permission => ({ permission, resource: '*' }))
+      Builder: BUILDER_PERMISSIONS.map(permission => ({ permission, resource: '*' })),
+      PageEditor: [
+        { permission: 'components:read', resource: '*' },
+        { permission: 'pages:read', resource: '*' },
+        { permission: 'pages:content_edit', resource: '*' },
+        { permission: 'db:collection:read', resource: { scope: 'collection', id: 'authors' } }
+      ]
     },
     // <provider>:<subject>: the same subject on another provider is another principal.
     assignments: {
@@ -67,6 +74,7 @@ export default defineConfig({
       'secondary:e2e-bob': ['Administrator'],
       'primary:e2e-carol': ['TestReader'],
       'primary:e2e-dan': ['StorageReader'],
+      'primary:e2e-erin': ['PageEditor'],
       'agent:e2e-builder': ['Builder']
     }
   },

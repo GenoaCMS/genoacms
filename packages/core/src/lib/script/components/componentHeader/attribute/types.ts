@@ -2,7 +2,7 @@ import type {
   AttributeType,
   BooleanAttributeType, ComponentsAttributeType, LinkAttributeType, MarkdownAttributeType,
   NumberAttributeType, StorageResourceAttributeType, StringAttributeType, TextAttributeType,
-  LinkAttributeValue, StorageResourceValue
+  DocumentReferenceAttributeType, LinkAttributeValue, StorageResourceValue, DocumentReferenceValue
 } from '#lib/script/components/componentHeader/component/types.js'
 
 /**
@@ -33,6 +33,7 @@ type TextAttributeValue = StringAttributeValue
 type MarkdownAttributeValue = StringAttributeValue
 type LinksAttributeValue = Array<LinkAttributeValue>
 type StorageResourcesAttributeValue = Array<StorageResourceValue>
+type DocumentReferencesAttributeValue = Array<DocumentReferenceValue>
 type ComponentNodeReference = string
 type ComponentsAttributeValue = Array<ComponentNodeReference>
 
@@ -44,8 +45,9 @@ type AttributeValue<T extends AttributeType = AttributeType> =
           T extends MarkdownAttributeType ? MarkdownAttributeValue :
             T extends LinkAttributeType ? LinksAttributeValue :
               T extends StorageResourceAttributeType ? StorageResourcesAttributeValue :
-                T extends ComponentsAttributeType ? ComponentsAttributeValue :
-                  never
+                T extends DocumentReferenceAttributeType ? DocumentReferencesAttributeValue :
+                  T extends ComponentsAttributeType ? ComponentsAttributeValue :
+                    never
 
 export type {
   BooleanAttributeValue,
@@ -57,6 +59,8 @@ export type {
   LinksAttributeValue,
   StorageResourceValue,
   StorageResourcesAttributeValue,
+  DocumentReferenceValue,
+  DocumentReferencesAttributeValue,
   ComponentsAttributeValue,
   ComponentNodeReference,
   AttributeValue

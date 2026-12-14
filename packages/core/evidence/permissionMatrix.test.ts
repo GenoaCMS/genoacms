@@ -154,9 +154,10 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   openPageEntry: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1', headers: [] }),
   savePageEntry: async () => 'v2',
   createPageIfAbsent: async () => 'v1',
+  setWebhookURLs: async () => 'v2',
   // Stands for an edit of a value: the outcome is handed to the authorization the service passes.
-  applyPageEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void) => {
-    authorize?.({ ok: true, content: true, structure: false })
+  applyPageEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
+    await authorize?.({ ok: true, content: true, structure: false, addedReferences: [] })
     return { version: 'v2', result: { ok: true, node: 'n' } }
   },
   uploadPageEntry: async () => {},
@@ -203,11 +204,13 @@ const POLICY = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15,
-  fetchOrigins: []
+  fetchOrigins: [],
+  webhookOrigins: []
 }
 
 vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
   loadSecurityPolicy: async () => POLICY,
+  governingPolicy: async () => ({ ok: true, policy: POLICY }),
   readStoredPolicy: async () => ({ policy: POLICY, version: 'v1' }),
   writePolicy: async () => undefined
 }))
@@ -231,6 +234,19 @@ vi.mock('#lib/script/authorization/administration.server.js', async () => {
   }
 })
 
+vi.mock('#lib/script/webhooks/settings.server.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readStoredSettings: async () => ({ state: 'absent' }),
+  writeStoredSettings: async () => undefined
+}))
+
+vi.mock('#lib/script/webhooks/records.server.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  listDeliveryRecords: async () => [],
+  resendDelivery: async () => ({ delivered: [], failed: [] }),
+  deleteDelivery: async () => undefined
+}))
+
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
 const { WILDCARD } = await import('#lib/script/authorization/grants.js')
 const { resolveSubject } = await import('#lib/script/authorization/resolution.js')
@@ -245,6 +261,16 @@ const pagesService = await import('#lib/script/components/page/user.server.js')
 const configuration = await import('#lib/script/configuration/user.server.js')
 const signing = await import('#lib/script/signing/user.server.js')
 const securityPolicy = await import('#lib/script/securityPolicy/user.server.js')
+const { importModule } = await import('#lib/script/testing/requests.js')
+const webhooks = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
+  await importModule('#lib/script/webhooks/user.server.js')
+const pagesAfterRFC0065 = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
+  await importModule('#lib/script/components/page/user.server.js')
+
+const awaitingRFC0065: ReadonlySet<string> = new Set([
+  'setUserWebhookURLs', 'readUserWebhookScreen', 'saveUserWebhookSettings', 'resendUserDelivery', 'deleteUserDelivery'
+])
+const DELIVERY_ID = '0b5c6a3e-2f4d-4c8a-9e1b-7d3f5a6c8e90'
 
 // ---------------------------------------------------------------------------------------------
 // The operation table: every gated service function, invoked for real.
@@ -347,6 +373,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   removeUserNode: ctx => pagesService.removeUserNode(ctx, 'home', 'v1', 'n'),
   setUserValues: ctx => pagesService.setUserValues(ctx, 'home', 'v1', 'n', {}),
   setUserPreviewURL: ctx => pagesService.setUserPreviewURL(ctx, 'home', 'v1', 'https://example.com'),
+  setUserWebhookURLs: async ctx => await (await pagesAfterRFC0065()).setUserWebhookURLs(ctx, 'home', 'v1', []),
   stepUserPage: ctx => pagesService.stepUserPage(ctx, 'home', 'v1', 'undo'),
   saveUserPageContent: ctx => pagesService.saveUserPageContent(ctx, pageEntry, 'v1'),
   saveUserPageStructure: ctx => pagesService.saveUserPageStructure(ctx, pageEntry, 'v1'),
@@ -372,7 +399,13 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
 
   // security policy
   readUserSecurityPolicy: ctx => securityPolicy.readUserSecurityPolicy(ctx),
-  updateUserSecurityPolicy: ctx => securityPolicy.updateUserSecurityPolicy(ctx, POLICY, 'v1')
+  updateUserSecurityPolicy: ctx => securityPolicy.updateUserSecurityPolicy(ctx, POLICY, 'v1'),
+
+  // webhooks
+  readUserWebhookScreen: async ctx => await (await webhooks()).readUserWebhookScreen(ctx),
+  saveUserWebhookSettings: async ctx => await (await webhooks()).saveUserWebhookSettings(ctx, {}, 'v1'),
+  resendUserDelivery: async ctx => await (await webhooks()).resendUserDelivery(ctx, DELIVERY_ID),
+  deleteUserDelivery: async ctx => await (await webhooks()).deleteUserDelivery(ctx, DELIVERY_ID)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -429,6 +462,14 @@ describe('the matrix is complete over the service surface', () => {
     expect(operationNames).toEqual(expect.arrayContaining(exported))
   })
 
+  it('ENF-1: covers every export of the webhooks service', async () => {
+    const service = await webhooks()
+    const exported = Object.keys(service).filter(key => typeof service[key] === 'function')
+
+    expect(exported.length).toBeGreaterThan(0)
+    expect(operationNames).toEqual(expect.arrayContaining(exported))
+  })
+
   it('declares exactly the operations the matrix names', () => {
     // Keeps the published table and the invoked set identical: an operation declared but never
     // invoked would appear in the thesis as evidence without having been tested.
@@ -453,7 +494,7 @@ describe('the permission matrix', () => {
     }))
   )
 
-  it.each(cells)('$roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
+  it.each(cells)('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
     expect(await isAllowed(roleName, operation)).toBe(expected)
   })
 })
@@ -462,6 +503,12 @@ describe('default deny', () => {
   it('refuses a principal with no grants at every service function', async () => {
     // The first additional assertion, stated directly rather than inferred from the matrix.
     for (const operation of operationNames) {
+      expect(await isAllowed('Nobody', operation)).toBe(false)
+    }
+  })
+
+  it('ENF-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
+    for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
   })
@@ -584,6 +631,15 @@ describe('a Tier-1 declared administrator', () => {
         permitted = false
       }
       expect(permitted).toBe(true)
+    }
+  })
+})
+
+describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
+  it('ENF-3, PGE-10: is permitted there too', async () => {
+    const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
+    for (const operation of awaitingRFC0065) {
+      await operations[operation](declaredAdmin)
     }
   })
 })

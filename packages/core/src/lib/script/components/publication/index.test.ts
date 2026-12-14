@@ -49,7 +49,8 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) =>
       signInFailuresPerPair: 5,
       signInFailuresPerAddress: 50,
       signInWindowMinutes: 15,
-      fetchOrigins: []
+      fetchOrigins: [],
+      webhookOrigins: []
     }
   }
 }))

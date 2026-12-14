@@ -67,7 +67,8 @@ const CONFIGURED = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15,
-  fetchOrigins: [] as string[]
+  fetchOrigins: [] as string[],
+  webhookOrigins: [] as string[]
 }
 
 const STRICTEST = {
@@ -125,7 +126,7 @@ describe('creating the policy', () => {
     expect(stored).toMatchObject({ state: 'trusted', policy: { ...CONFIGURED, sequence: 1 } })
     expect(memory.json(POLICY_PATH).type).toBe(POLICY_V2)
     expect(verify(memory.json(POLICY_PATH), POLICY_V2 as DocumentType, { alg: ROOT_ALGORITHM, publicKey: testRoot.publicKey }))
-      .toEqual({ valid: true, payload: { ...CONFIGURED, sequence: 1 } })
+      .toEqual({ valid: true, payload: { ...CONFIGURED, webhookOrigins: [], sequence: 1 } })
     expect(memorySecrets.get(MARK)).toBe('1')
   })
 
@@ -148,6 +149,22 @@ describe('creating the policy', () => {
     await expect(readStoredPolicy()).rejects.toBe(failure)
     expect(memory.has(POLICY_PATH)).toBe(false)
     expect(writes()).toEqual([])
+  })
+})
+
+describe('the webhook origins', () => {
+  it('POL-1: a stored policy without webhookOrigins takes the stanza\'s', async () => {
+    const { webhookOrigins: _origins, ...UNLISTED } = { ...CONFIGURED, webhookOrigins: [] as string[] }
+    memory.set(POLICY_PATH, policyText({ ...UNLISTED, sequence: 1 }))
+    recorded.stanza = { webhookOrigins: ['https://hooks.test'] }
+    const { governingPolicy } = await policyServer()
+
+    const seeded = await governingPolicy()
+    recorded.stanza = {}
+    const unseeded = await governingPolicy()
+
+    expect(seeded).toMatchObject({ ok: true, policy: { webhookOrigins: ['https://hooks.test'] } })
+    expect(unseeded).toMatchObject({ ok: true, policy: { webhookOrigins: [] } })
   })
 })
 
@@ -355,7 +372,7 @@ describe('the sign-in limits', () => {
 
       expect(await readStoredPolicy()).toMatchObject({ state: 'trusted', policy: { ...EARLIER, ...limits, sequence: 1 } })
       expect(await accessPolicy()).toMatchObject(limits)
-      expect(await governingPolicy()).toEqual({ ok: true, policy: { ...EARLIER, ...limits } })
+      expect(await governingPolicy()).toEqual({ ok: true, policy: { ...EARLIER, ...limits, webhookOrigins: [] } })
       expect(memory.text(POLICY_PATH)).toBe(text)
     })
 

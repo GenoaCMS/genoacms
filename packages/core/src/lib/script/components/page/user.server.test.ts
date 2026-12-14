@@ -22,12 +22,22 @@ vi.mock('./page.server', () => ({
   listPageEntries: async () => { calls.push('list'); return ['home'] },
   getPageEntry: async (name: string) => { calls.push(`get:${name}`); return { name } },
   savePageEntry: async (page: { name: string }) => { calls.push(`upload:${page.name}`) },
-  generateReadablePageTree: async (page: { name: string }) => { calls.push(`generate:${page.name}`) }
+  generateReadablePageTree: async (page: { name: string }) => { calls.push(`generate:${page.name}`) },
+  setWebhookURLs: async (name: string) => { calls.push(`webhooks:${name}`) }
 }))
+vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
+  governingPolicy: async () => {
+    calls.push('policy')
+    return { ok: true, policy: { webhookOrigins: ['https://hooks.test'] } }
+  }
+}))
+
+vi.mock('./references.server', () => ({ requireReadableNewReferences: async () => {} }))
 
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
 const { PermissionDeniedError } = await import('#lib/script/authorization/enforce.js')
 const pages = await import('./user.server')
+const { importModule } = await import('#lib/script/testing/requests.js')
 
 const grant = (permission: Permission): Grant =>
   ({ permission, resource: '*' } as Grant)
@@ -109,5 +119,19 @@ describe('generating the readable tree', () => {
   it('is allowed to a principal holding both', async () => {
     await pages.generateUserReadablePageTree(contextWith(['pages:content_edit', 'pages:publish']), page)
     expect(calls).toEqual(['generate:home'])
+  })
+})
+
+describe('setting the webhook URLs', () => {
+  it('PGE-10, PGE-18: setting webhook URLs needs pages:read and pages:publish', async () => {
+    const { setUserWebhookURLs } = await importModule('#lib/script/components/page/user.server.js')
+    const set = async (permissions: Permission[]): Promise<unknown> =>
+      await setUserWebhookURLs(contextWith(permissions), 'home', 'v1', ['https://hooks.test/h'])
+
+    await expectDenied(() => set(['pages:publish', 'pages:content_edit', 'pages:structure_edit']))
+    await expectDenied(() => set(['pages:read', 'pages:content_edit', 'pages:structure_edit']))
+
+    await set(['pages:read', 'pages:publish'])
+    expect(calls).toContain('webhooks:home')
   })
 })

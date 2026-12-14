@@ -39,7 +39,8 @@ const declared = [
   'config:users:manage',
   'config:roles:manage',
   'config:keys:manage',
-  'config:security:manage'
+  'config:security:manage',
+  'config:webhooks:manage'
 ]
 
 describe('the permission table', () => {
@@ -69,9 +70,14 @@ describe('the permission table', () => {
 })
 
 describe('isPermission', () => {
+  it('GRT-1: config:webhooks:manage is the twentieth permission, configuration-scoped to the instance', () => {
+    expect(permissions).toHaveLength(20)
+    expect(permissionDefinitions['config:webhooks:manage']).toEqual({ domain: 'configuration', scope: 'instance' })
+  })
+
   it('GRT-1: config:adapters:manage is not a valid permission', () => {
     expect(isPermission('config:adapters:manage')).toBe(false)
-    expect(permissions).toHaveLength(19)
+    expect(permissions).toHaveLength(20)
   })
 
   it('accepts every declared permission', () => {

@@ -18,7 +18,7 @@ import {
 import * as policyModule from './policy'
 
 const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
-const ORIGINS = { fetchOrigins: [] as string[] }
+const ORIGINS = { fetchOrigins: [] as string[], webhookOrigins: [] as string[] }
 const LIMITS = { signInFailuresPerPair: 5, signInFailuresPerAddress: 50, signInWindowMinutes: 15 }
 
 const policy = (days: number): SecurityPolicy =>
@@ -29,8 +29,8 @@ const withDays = (days: unknown): unknown => complete({ subordinateKeyRotationDa
 
 describe('parseSecurityPolicy', () => {
   it('accepts a policy at the documented default', () => {
-    expect(parseSecurityPolicy(withDays(90)))
-      .toEqual({ ok: true, policy: policy(90) })
+    expect(parseSecurityPolicy(complete({ webhookOrigins: [] })))
+      .toEqual({ ok: true, policy: { ...policy(90), webhookOrigins: [] } })
   })
 
   it.each([MIN_ROTATION_DAYS, MAX_ROTATION_DAYS])('accepts the boundary value %s', (days) => {
@@ -186,6 +186,30 @@ describe('the fetch origin allowlist', () => {
   })
 })
 
+describe('the webhook origins', () => {
+  const origins = (count: number): string[] => Array.from({ length: count }, (_, i) => `https://h${i}.example.com`)
+  const refused = { ok: false, reason: expect.stringContaining('policy.webhookOrigins') }
+
+  it('POL-1: webhookOrigins is bounded as fetchOrigins is', () => {
+    for (const webhookOrigins of [origins(65), ['https://a.test/path'], ['ftp://a.test'], ['https://a.test', 'https://a.test']]) {
+      expect(parseSecurityPolicy(complete({ webhookOrigins })), webhookOrigins[0]).toEqual(refused)
+    }
+    expect(parseSecurityPolicy(complete({ webhookOrigins: origins(64) })))
+      .toMatchObject({ ok: true, policy: { webhookOrigins: origins(64) } })
+    expect(parseSecurityPolicy(complete({ webhookOrigins: 'https://a.test' }))).toEqual(refused)
+
+    const payload = complete({ webhookOrigins: ['https://a.test'] }) as { webhookOrigins: string[] }
+    const parsed = parseSecurityPolicy(payload)
+    payload.webhookOrigins.push('https://sneaked.test')
+    expect(parsed).toMatchObject({ ok: true, policy: { webhookOrigins: ['https://a.test'] } })
+
+    const { webhookOrigins: _origins, ...omitting } = complete({ webhookOrigins: [] }) as Record<string, unknown>
+    const defaults = { ...LIMITS, webhookOrigins: ['https://hooks.test'] }
+    expect(parseSecurityPolicy(omitting, defaults)).toMatchObject({ ok: true, policy: { webhookOrigins: ['https://hooks.test'] } })
+    expect(parseSecurityPolicy(omitting)).toMatchObject({ ok: true, policy: { webhookOrigins: [] } })
+  })
+})
+
 describe('guardCeilings', () => {
   it('lifts out the three ceilings and nothing else', () => {
     // Not the whole policy: what gets signed into an artifact is these three numbers, and passing a
@@ -242,7 +266,7 @@ describe('STRICTEST_ACCESS', () => {
 })
 
 describe('the sign-in limits', () => {
-  const OTHERS = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30 }
+  const OTHERS = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30, webhookOrigins: [] as string[] }
   const RANGES = [
     ['signInFailuresPerPair', 1, 100],
     ['signInFailuresPerAddress', 1, 10_000],

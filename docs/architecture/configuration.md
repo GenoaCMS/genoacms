@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 prefix: K
 codes: [CFG, LDR]
-verified: ab0f3821
+verified: 0bf6d1d4
 ---
 
 # Configuration
@@ -55,6 +55,7 @@ flowchart LR
 | KU9 | `--config` is optional on every command, `genoa deploy` included. | Without it the default lookup applies (CFG-1). A development config chosen by mistake for a production build fails LDR-13, and the CLI names the production config (CLI-19). |
 | KU12 | A project's configuration lives in **one place**: a single root file `genoa.config.ts`, or one directory `genoa.config/` holding every config file, the modules they share and local credential files. In the directory form the files are named after their environment: `development.ts` and `production.ts`. | The default lookup (CFG-1) never finds a production config, which is always named with `--config genoa.config/production.ts`. Core and `genoa init` use the directory form. *Cost:* `genoa.config/index.ts` is not a config; two layouts stay supported; the symmetric names suggest a mode-based default that does not exist; when both forms exist the root file wins silently; the KU9 guard works only when the development config holds a `developmentOnly` adapter. Core's `.npmignore` covers `/genoa.config`, so anything moved out of it must be listed again. |
 | KU13 | 2026-12-12: close all three open loader findings (`KF29` to `KF31`): reject missing or empty `secrets.providers`, `authentication.providers` and `languages.providers`; reject `-0` and own symbol-keyed properties in `LDR-2`; propagate `GENOA_NO_INLINE` into Vite and emit each production `inline()` warning once per `genoa build` (RFC-0061). | LDR-1, LDR-2, LDR-9, LDR-14, BLD-1, CLI-5, CLI-7 |
+| KU14 | 2026-12-13, RFC-0065. The config MAY declare the webhook delivery settings in a `webhooks` stanza; a declared setting binds and the screen shows it locked (`webhooks.md` HKS-2). The loader refuses a stanza with an unknown member or a value out of bounds, so a bad declaration never reaches a build. `security` gains `webhookOrigins`, seeding the policy's (`signing.md` POL-1). The host reads the stanza as it reads `security`. | CFG-3, LDR-23, `host.md` HST-6 |
 
 **KD1. The config is data.** A config file is a module that evaluates to a plain, JSON-serializable
 object. It may import helpers, shared modules and collection files. It does not import adapters, and
@@ -205,9 +206,7 @@ the file itself first, then every file it imported.
 
 #### CFG-3 · The config's shape
 
-`@genoacms/config` exports these types. `authorization` and `security` are typed as
-`AuthorizationConfig` and `SecurityConfig`, also exported; what they mean is specified where they are used
-([`authorization.md`](authorization.md), [`signing.md`](signing.md)).
+`@genoacms/config` exports these types, including `AuthorizationConfig`, `SecurityConfig`, and `WebhooksConfig`. Their meanings are specified in [`authorization.md`](authorization.md), [`signing.md`](signing.md), and [`webhooks.md`](webhooks.md).
 
 ```ts
 interface ProviderEntry<S extends string = string, O = unknown> { readonly adapter: S, readonly options: O }
@@ -233,11 +232,13 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
   deployment?: { targets: TP, default?: keyof TP & string }   // a build requires a target
   authorization: AuthorizationConfig
   security: SecurityConfig
+  webhooks?: WebhooksConfig           // webhooks.md HKS-1; a declared setting binds (HKS-2)
 }
+
+type WebhooksConfig = Partial<Record<'attempts' | 'attemptTimeoutSeconds' | 'backoffMilliseconds' | 'budgetSeconds', number>>
 ```
 
-Under `tsc --strict`, a bucket or database naming a provider that is not a key of its `providers`
-is an error, and so is a `deployment.default` naming no target.
+Under `tsc --strict`, a bucket or database naming a provider not in its `providers` is an error, as is a `deployment.default` naming no target.
 
 - Test: unverified (the types are checked by `tsc` in `packages/config/test/types/config.test.ts`, which writes no report)
 - Level: unit
@@ -257,7 +258,7 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (CFG-2), loads
-its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 and the agent rules of
+its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22, LDR-23 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGT-1, AGT-5), then builds the manifest (LDR-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
 `secrets.providers`, `languages.providers` and `deployment.targets`; its path is
@@ -420,6 +421,17 @@ workers suppress duplicate inline warnings, and passes `GENOA_NO_INLINE=1` when 
 so Vite also refuses inline values.
 
 - Test: `packages/config/src/load/loader.test.ts`, `packages/config/src/vite/plugin.test.ts`, `packages/cli/src/build.test.js`
+- Level: unit
+
+#### LDR-23 · The webhooks stanza
+
+`webhooks` is optional. When present it is a plain object, or the issue `config/invalid-webhooks`
+at `webhooks` reads `must be an object`. Each of its members is one of the settings of
+`webhooks.md` HKS-1, or the same issue at `webhooks.<member>` reads `is not a webhook setting`;
+and each is an integer within that setting's bounds, or the same issue at `webhooks.<setting>`
+reads `must be an integer from <min> to <max>`.
+
+- Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
 
 ### Issues and the manifest

@@ -52,6 +52,6 @@ export const pages: AdminPage[] = [
     name: 'Configuration',
     route: '/configuration',
     icon: 'toggles',
-    permission: { anyOf: ['config:roles:manage', 'config:users:manage', 'config:keys:manage', 'config:security:manage'] }
+    permission: { anyOf: ['config:roles:manage', 'config:users:manage', 'config:keys:manage', 'config:security:manage', 'config:webhooks:manage'] }
   }
 ]

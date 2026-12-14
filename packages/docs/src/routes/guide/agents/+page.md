@@ -75,7 +75,7 @@ the config loads with `authentication/agent-subject-prefix:`.
 ## What an agent can hold
 
 An agent never holds a configuration permission (`config:users:manage`, `config:roles:manage`,
-`config:keys:manage`, `config:security:manage`) nor a grant of `*`. An
+`config:keys:manage`, `config:security:manage`, `config:webhooks:manage`) nor a grant of `*`. An
 agent able to administer users or keys could make itself, or anyone, anything. A role exceeding this
 ceiling is **refused, never trimmed**:
 
@@ -144,7 +144,7 @@ For Claude Code, as a project's `.mcp.json`:
 Other clients that support remote HTTP servers with custom headers take the same URL and header.
 Keep the token in the client's environment or secret store, not in a committed file.
 
-`tools/list` lists all [18 tools](/reference/mcp) whatever the agent's grants; a call the grants do
+`tools/list` lists all [35 tools](/reference/mcp) whatever the agent's grants; a call the grants do
 not allow answers `permission-denied:`.
 
 ### Results and errors
@@ -167,5 +167,5 @@ The agent reads the object again and redoes its change on what it finds. The scr
 too, so a person and an agent editing one page cannot overwrite each other silently.
 
 Each change an agent makes is one step in the object's history, so a person can undo it on the
-screens. Changing a page's preview URL is the exception, as it is on screen. GenoaCMS does not yet
+screens. Changing a page's preview URL or webhook URLs is the exception, as it is on screen. GenoaCMS does not yet
 record on the server which principal saved a draft; what an agent publishes names it as publisher.
