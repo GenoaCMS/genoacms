@@ -5,6 +5,8 @@ import { startServer, type RunningServer, type User } from './server'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { enabled, removeInstance } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
+import { attributeTypeLabel } from '../src/lib/components/components/utils'
+import type { AttributeType } from '../src/lib/script/components/componentHeader/component/types'
 
 const password = (): string => randomBytes(18).toString('base64url')
 const run = randomBytes(4).toString('hex')
@@ -69,10 +71,10 @@ async function rename (page: Page, to: string): Promise<void> {
   await reported(page, /updated|saved/i)
 }
 
-async function addAttribute (page: Page, type: string): Promise<void> {
+async function addAttribute (page: Page, type: AttributeType): Promise<void> {
   await button(page, 'Add attribute').click()
   const dialog = page.getByRole('dialog', { name: 'New attribute' })
-  await dialog.getByRole('button', { name: type }).first().click()
+  await dialog.getByRole('button', { name: attributeTypeLabel(type), exact: true }).click()
 }
 
 async function submitHeader (page: Page): Promise<void> {

@@ -7,6 +7,8 @@ import { enabled, removeInstance } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
 import { createDocument, deleteDocuments } from './database'
 import { signIn, COOKIE_NAME } from './client'
+import { attributeTypeLabel } from '../src/lib/components/components/utils'
+import type { AttributeType } from '../src/lib/script/components/componentHeader/component/types'
 
 const password = (): string => randomBytes(18).toString('base64url')
 const run = randomBytes(4).toString('hex')
@@ -71,10 +73,10 @@ async function register (page: Page, name: string, kind: 'Already coded in my ap
   return uid
 }
 
-async function addAttribute (page: Page, type: string, name: string): Promise<void> {
+async function addAttribute (page: Page, type: AttributeType, name: string): Promise<void> {
   await button(page, 'Add attribute').click()
   const dialog = page.getByRole('dialog', { name: 'New attribute' })
-  await dialog.getByRole('button', { name: type, exact: true }).click()
+  await dialog.getByRole('button', { name: attributeTypeLabel(type), exact: true }).click()
   const field = page.getByLabel('Name:').last()
   await shown(field)
   await field.fill(name)
@@ -93,14 +95,14 @@ async function publishRegistered (page: Page): Promise<void> {
   await reported(page, 'Component published')
 }
 
-async function registerPrebuilt (page: Page, name: string, type: string, attribute: string): Promise<string> {
+async function registerPrebuilt (page: Page, name: string, type: AttributeType, attribute: string): Promise<string> {
   const uid = await register(page, name, 'Already coded in my app')
   await addAttribute(page, type, attribute)
   await submitHeader(page)
   return uid
 }
 
-async function publishedPrebuilt (page: Page, name: string, type: string, attribute: string): Promise<string> {
+async function publishedPrebuilt (page: Page, name: string, type: AttributeType, attribute: string): Promise<string> {
   const uid = await registerPrebuilt(page, name, type, attribute)
   await publishRegistered(page)
   return uid

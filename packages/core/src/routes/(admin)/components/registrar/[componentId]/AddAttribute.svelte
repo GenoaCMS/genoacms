@@ -1,6 +1,6 @@
 <script lang="ts">
   import { attributeTypeInits } from '#lib/script/components/componentHeader/component/attributeInits.js'
-  import { getAttributeTypeIcon } from '#lib/components/components/utils.js'
+  import { getAttributeTypeIcon, attributeTypeLabel } from '#lib/components/components/utils.js'
   import CardLink from '#lib/components/CardLink.svelte'
   import { Modal } from '#lib/components/ui/index.js'
 
@@ -45,7 +45,7 @@
       <CardLink
         icon={icon.icon}
         color={icon.color}
-        text={type.name}
+        text={attributeTypeLabel(type.name)}
         onclick={() => {
           add(type.name, type.schema)
           isModalOpen = false
