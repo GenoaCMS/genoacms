@@ -163,9 +163,9 @@ async function pageWithThree (page: Page, suffix: string): Promise<string[]> {
 }
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
+  await expect.poll(async () => await page.getByText(outcome).count(), { timeout: SLOW_MS }).toBe(0)
   await button(page, name).click()
   await reported(page, outcome)
-  await page.waitForLoadState('networkidle')
 }
 
 async function namesAfterReload (page: Page): Promise<string[]> {
