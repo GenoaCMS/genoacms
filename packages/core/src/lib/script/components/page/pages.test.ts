@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isRedirect } from '@sveltejs/kit'
-import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
+import { memory, memoryProviders, refuseStorage } from '#lib/script/testing/memoryStorage.js'
 import {
   attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePublication, storePage,
   storedPage, publicationIdOf, entryPath, treePath, headerPath, pointerPath
@@ -25,6 +25,8 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
     ...memoryProviders,
     getObject: async (reference: { bucket: string, name: string }) => await memoryProviders.getObject(reference),
     listDirectory: async (reference: { bucket: string, name: string }) => await memoryProviders.listDirectory(reference),
+    uploadObject: async (...args: Parameters<typeof memoryProviders.uploadObject>) => await memoryProviders.uploadObject(...args),
+    deleteObject: async (reference: { bucket: string, name: string }) => await memoryProviders.deleteObject(reference),
     getPublicURL: async (reference: { bucket: string, name: string }) => {
       if (reference.name === 'unreachable') throw new Error('no public URL')
       return await memoryProviders.getPublicURL(reference)
@@ -48,7 +50,7 @@ const pageLayout = await import('../../../../routes/(admin)/components/pages/[pa
 const pageRoot = await import('../../../../routes/(admin)/components/pages/[pageName]/+page.server')
 const nodeRoute = await import('../../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
 const { getReadablePageTree } = await import('./tree/io.server')
-const { getUserPageEntry, generateUserReadablePageTree, editUserNode } = await import('./user.server')
+const { getUserPageEntry, generateUserReadablePageTree, editUserNode, setUserPreviewURL, setUserValues } = await import('./user.server')
 const { deletePageEntry } = await import('./page.server')
 
 const editor = principal(['*'])
@@ -61,6 +63,8 @@ const [HEADING] = hero.attributeOrder
 const onNode = async (action: string, fields: Record<string, string>, nodeUid = 'n1', auth = editor, pageName = 'home') =>
   await runAction(nodeRoute.actions, action, fields, { auth, params: { pageName, nodeUid }, path: `/components/pages/${pageName}/${nodeUid}` })
 const versionOf = (name = 'home'): string => memory.versionOf(entryPath(name)) as string
+const buildRecordPath = (name: string): string => `.genoacms/pages/builds/${name}`
+const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
 
 async function outcomeOf (run: () => Promise<unknown>): Promise<Parsed> {
   try {
@@ -391,6 +395,36 @@ describe('the preview URL', () => {
     expect(await onNode('changePreviewURL', { value: 'https://example.com/' })).toEqual({ status: 400, data: { reason: 'no-diff' } })
     expect(memory.snapshot()).toEqual(before)
   })
+
+  const setURL = async (url: string): Promise<unknown> => await setUserPreviewURL(editor, 'home', versionOf(), url)
+
+  it.fails('PGE-6, NF36: a preview URL of another scheme is refused, and nothing is written', async () => {
+    const read = versionOf()
+
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', '/home', 'https://user:pass@site.example/']) {
+      const outcome = await outcomeOf(async () => await setURL(url))
+
+      expect(outcome.thrown, url).toMatchObject({ message: INVALID_PREVIEW_URL })
+      expect(versionOf(), url).toBe(read)
+    }
+  })
+
+  it('PGE-6: an empty or a web preview URL is stored', async () => {
+    for (const url of ['', 'https://site.example/home']) {
+      await setURL(url)
+
+      expect(storedPage('home').previewURL).toBe(url)
+    }
+  })
+
+  it('PGE-6: a stored preview URL of another scheme is written back by other edits', async () => {
+    storePage({ ...storedPage('home'), previewURL: 'javascript:x' })
+
+    await setUserValues(editor, 'home', versionOf(), 'n1', { [HEADING]: 'edited' })
+
+    expect(storedPage('home').contents.nodes.n1.data[HEADING].value).toBe('edited')
+    expect(storedPage('home').previewURL).toBe('javascript:x')
+  })
 })
 
 describe('undoing and redoing a page', () => {
@@ -457,6 +491,25 @@ describe('deleting pages', () => {
 
     expect(memory.has(entryPath('home'))).toBe(false)
     expect(lines.some(line => line.startsWith('[genoacms:pages] deleted the entry for home but not its readable tree: '))).toBe(true)
+  })
+
+  it.fails('PGE-8, DRF-5: deleting a page removes its build record', async () => {
+    await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
+    expect(memory.has(buildRecordPath('home'))).toBe(true)
+
+    await deletePageEntry('home')
+
+    expect(memory.has(buildRecordPath('home'))).toBe(false)
+  })
+
+  it.fails('PGE-8: a failure to remove the build record is logged, and deletion succeeds', async () => {
+    const lines = captureConsole()
+    refuseStorage('deleteObject', buildRecordPath(''), 'record refused')
+
+    await expect(deletePageEntry('home')).resolves.toBeUndefined()
+
+    expect(memory.has(entryPath('home'))).toBe(false)
+    expect(lines.some(line => line.startsWith('[genoacms:pages] deleted home but not its build record: '))).toBe(true)
   })
 
   it('PGE-8: deleteSelected deletes by name', async () => {
@@ -614,6 +667,45 @@ describe('editing and building a page', () => {
     expect(answer.status ?? 200).toBeLessThan(400)
     expect(memory.has(treePath('home'))).toBe(true)
     expect(memory.reads(headerPath(hero.uid)) - before).toBe(1)
+  })
+})
+
+describe('the build record', () => {
+  const build = async (): Promise<unknown> => await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
+  const changeHeading = async (heading: string): Promise<unknown> =>
+    await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
+
+  it.fails('TRE-1, DRF-5: a build writes the digest of the contents it built', async () => {
+    await build()
+
+    const contents = {
+      rootNodeUid: 'n1',
+      nodes: {
+        n1: { uid: 'n1', entryReference: hero.uid, data: { [HEADING]: { uid: HEADING, name: 'heading', type: 'string', value: 'first' } } }
+      }
+    }
+    expect(memory.json(buildRecordPath('home'))).toStrictEqual({ contentsDigest: bytesToHex(digest(contents)) })
+  })
+
+  it.fails('TRE-1, DRF-5: the record is removed before the tree is written', async () => {
+    await build()
+    expect(memory.has(buildRecordPath('home'))).toBe(true)
+    await changeHeading('second')
+    refuseStorage('uploadObject', treePath(''), 'tree refused')
+
+    await expect(build()).rejects.toThrow('tree refused')
+
+    expect(memory.has(buildRecordPath('home'))).toBe(false)
+  })
+
+  it.fails('DRF-5: a failure to write the record is logged, and the build succeeds', async () => {
+    const lines = captureConsole()
+    refuseStorage('uploadObject', buildRecordPath(''), 'record refused')
+
+    await expect(build()).resolves.toEqual({ webhooks: { delivered: [], failed: [] } })
+
+    expect(memory.has(treePath('home'))).toBe(true)
+    expect(lines.some(line => line.startsWith('[genoacms:pages] built home but did not record what it built: '))).toBe(true)
   })
 })
 
@@ -777,6 +869,20 @@ describe('setting webhook URLs and telling them', () => {
     expect(JSON.parse(receiver.requests[0].body).payload).toMatchObject({
       event: 'page.built', page: 'home', treeDigest: bytesToHex(digest(stored.payload))
     })
+  })
+
+  it.fails('DRF-5: the record is written before the webhooks are told', async () => {
+    await answering(200)
+    const send = globalThis.fetch
+    const recordedAtRequest: boolean[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (...request) => {
+      recordedAtRequest.push(memory.has(buildRecordPath('home')))
+      return await send(...request)
+    })
+
+    await build()
+
+    expect(recordedAtRequest).toEqual([true])
   })
 
   it('TRE-6: a failed webhook does not fail the build', async () => {

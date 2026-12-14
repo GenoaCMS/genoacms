@@ -36,6 +36,8 @@ const [WIDE, HEADING] = card.attributeOrder
 const CHILDREN = section.attributeOrder[0]
 
 const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
+const setPreviewURL = async (url: string) => await callTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url })
 
 beforeEach(() => {
   memory.clear()
@@ -107,6 +109,33 @@ describe('page tools', () => {
     await useTool(agent, 'delete_page', { page: 'home' })
     expect(memory.has(entryPath('home'))).toBe(false)
     expect(memory.has(treePath('home'))).toBe(false)
+  })
+
+  it.fails('TOL-14, NF36: set_preview_url refuses another scheme', async () => {
+    const before = storedPage('home')
+
+    const refused = await setPreviewURL('javascript:alert(1)')
+
+    expect(refused).toMatchObject({ isError: true, text: INVALID_PREVIEW_URL })
+    expect(storedPage('home')).toEqual(before)
+  })
+
+  it.fails('TOL-14: set_preview_url refuses a URL with credentials', async () => {
+    const before = storedPage('home')
+
+    const refused = await setPreviewURL('https://user:pass@site.example/')
+
+    expect(refused).toMatchObject({ isError: true, text: INVALID_PREVIEW_URL })
+    expect(storedPage('home')).toEqual(before)
+  })
+
+  it('TOL-14: set_preview_url stores an empty or a web URL', async () => {
+    for (const url of ['', 'https://site.example/']) {
+      const set = await useTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url })
+
+      expect(set).toEqual({ version: pageVersion('home') })
+      expect((await useTool(agent, 'get_page', { name: 'home' })).previewURL).toBe(url)
+    }
   })
 
   it('TRE-1, PGE-8, TOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {

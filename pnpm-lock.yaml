@@ -478,6 +478,9 @@ importers:
       '@genoacms/cli':
         specifier: workspace:^
         version: link:../cli
+      '@genoacms/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@genoacms/sveltekit-adapter-cloud-run-functions':
         specifier: workspace:^
         version: link:../sveltekit-adapter-cloud-run-functions

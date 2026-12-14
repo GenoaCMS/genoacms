@@ -1,0 +1,56 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+export interface PreviewSite {
+  origin: string
+  url: (page: string, refuse?: string) => string
+  close: () => Promise<void>
+}
+
+const HOST = '127.0.0.1'
+
+const SITE = `<!doctype html>
+<meta charset="utf-8">
+<title>Preview fixture</title>
+<p>The published page</p>
+<script>
+  const PROTOCOL = 'genoacms.preview.v1'
+  const query = new URLSearchParams(location.search)
+  const refuse = query.get('refuse')
+  window.received = []
+  addEventListener('message', event => {
+    const message = event.data
+    if (event.source !== parent || message?.protocol !== PROTOCOL || message.kind !== 'draft') return
+    window.received.push({ origin: event.origin, data: message })
+    const answer = refuse === null ? { kind: 'accepted' } : { kind: 'refused', reason: refuse }
+    parent.postMessage({ protocol: PROTOCOL, id: message.id, ...answer }, event.origin)
+  })
+  parent.postMessage({ protocol: PROTOCOL, kind: 'ready', page: query.get('page') }, '*')
+</script>
+`
+
+const serveSite = (): Server => createServer((_request, response) => {
+  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+  response.end(SITE)
+})
+
+const listening = async (server: Server): Promise<string> =>
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, HOST, () => { resolve(`http://${HOST}:${(server.address() as AddressInfo).port}`) })
+  })
+
+const closed = async (server: Server): Promise<void> => {
+  server.closeAllConnections()
+  await new Promise<void>(resolve => { server.close(() => { resolve() }) })
+}
+
+export async function startPreviewSite (): Promise<PreviewSite> {
+  const server = serveSite()
+  const origin = await listening(server)
+  return {
+    origin,
+    url: (page, refuse) => `${origin}/?${new URLSearchParams({ page, ...(refuse === undefined ? {} : { refuse }) }).toString()}`,
+    close: async () => { await closed(server) }
+  }
+}
