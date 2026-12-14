@@ -3,7 +3,8 @@
   import type { DocumentReferenceMetaSchema } from '#lib/script/components/componentHeader/component/types.js'
   import ParalelInputs from '#lib/components/editors/ParalelInputs.svelte'
   import ConstraintInput from '#lib/components/editors/ConstraintInput.svelte'
-  import { Checkbox, Label } from '#lib/components/ui/index.js'
+  import { Label } from '#lib/components/ui/index.js'
+  import { Listbox, useListCollection, type ListboxRootProps } from '@skeletonlabs/skeleton-svelte'
 
   interface Props {
     schema: DocumentReferenceMetaSchema
@@ -27,25 +28,35 @@
     schema.items = { ...schema.items, properties: { ...schema.items.properties, collection } }
   }
 
-  function toggle (toggled: string) {
-    const isChosen = (name: string): boolean => accepted.includes(name) !== (name === toggled)
-    replaceAccepted(offered.filter(isChosen))
+  const inOfferedOrder = (names: string[]): string[] => offered.filter(name => names.includes(name))
+
+  const chooseAccepted: ListboxRootProps['onValueChange'] = ({ value }) => {
+    replaceAccepted(inOfferedOrder(value))
   }
+
+  const collection = $derived(useListCollection({ items: offered, itemToString: labelOf }))
 </script>
 
-<fieldset class="py-2">
-  <legend class="label-text">Accepted collections</legend>
-  <div class="flex flex-wrap gap-x-4 gap-y-2">
-    {#each offered as name (name)}
-      <Checkbox checked={accepted.includes(name)} onchange={() => toggle(name)}>
-        {labelOf(name)}
-      </Checkbox>
-    {/each}
-  </div>
+{#snippet option (name: string)}
+  <Listbox.Item item={name} class="flex cursor-pointer items-center justify-between gap-4 rounded px-2 py-1.5 text-sm hover:preset-tonal data-highlighted:preset-tonal">
+    <Listbox.ItemText>{labelOf(name)}</Listbox.ItemText>
+    <Listbox.ItemIndicator />
+  </Listbox.Item>
+{/snippet}
+
+<div class="py-2">
+  <Listbox {collection} value={accepted} onValueChange={chooseAccepted} selectionMode="multiple">
+    <Listbox.Label class="label-text">Accepted collections</Listbox.Label>
+    <Listbox.Content class="card max-h-56 overflow-y-auto border border-surface-200-800 p-1">
+      {#each offered as name (name)}
+        {@render option(name)}
+      {/each}
+    </Listbox.Content>
+  </Listbox>
   {#if accepted.length === 0}
     <p class="text-sm text-surface-600-400">Any collection</p>
   {/if}
-</fieldset>
+</div>
 
 <ParalelInputs>
   <Label>

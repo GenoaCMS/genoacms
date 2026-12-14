@@ -330,14 +330,14 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
 
     await addAttribute(page, 'documentReference')
     await shown(page.getByText('Accepted collections'))
-    await page.getByRole('checkbox', { name: 'authors', exact: true }).check()
+    await page.getByRole('listbox', { name: 'Accepted collections' }).getByRole('option', { name: 'authors', exact: true }).click()
     await submitHeader(page)
     await reported(page, /updated|saved/i)
     expect((await acceptedCollections()).enum).toEqual(['authors'])
 
     await page.reload()
     await hydrated(page)
-    await page.getByRole('checkbox', { name: 'authors', exact: true }).uncheck()
+    await page.getByRole('listbox', { name: 'Accepted collections' }).getByRole('option', { name: 'authors', exact: true }).click()
     await shown(page.getByText('Any collection'))
     await submitHeader(page)
     await expect.poll(async () => 'enum' in await acceptedCollections(), { timeout: SLOW_MS }).toBe(false)
