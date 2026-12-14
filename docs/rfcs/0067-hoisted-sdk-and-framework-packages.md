@@ -683,6 +683,11 @@ sequenceDiagram
 - A `Source` or resolver that throws its database client's own errors rejects, until it wraps each
   outage in `UnreachableError`.
 - A render cannot remove a hoisted `passthrough` key, only override it.
+- The peer range `>=0.2.1 <1.0.0` admits `@genoacms/sdk` 0.2.x, which has no `defineRenderer`. Such an
+  install gets no peer warning, and fails when a framework package is imported. A range starting at
+  `0.3.0` is refused by changesets while the workspace SDK is `0.2.1`.
+- The changesets option that keeps the new packages below `1.0.0` is marked experimental, and may
+  change in a patch release of changesets.
 
 **Blindspots & missed edge cases**
 - **Rendering runs code from its input.** A page object taken from a URL, a message or a third party
@@ -712,6 +717,8 @@ sequenceDiagram
   in a custom `fetch` included.
 - **Shallow merge:** a nested object in a render's `passthrough` replaces the hoisted one whole, and
   a key set to `undefined` still overrides.
+- **A changed `passthrough` alone:** `<GenoaPage>` reads it when it derives the view, which is when
+  `page` changes. A new value with the same `page` is not applied.
 - **Clock jumps:** the manifest's age is measured with the site's clock. A clock set backwards keeps a
   copy longer.
 
@@ -847,6 +854,8 @@ const renderPageNode = async (root: ResolvedNode, settings: RenderSettings): Pro
 - `componentFor` answers the registered component. A record's up-front messages are unchanged.
 - A renderer counts a component as registered when `Object.hasOwn(components, name)` and the value
   is not `undefined`.
+- `render` waits one microtask before it mounts a prebuilt component. A site may call `render` from
+  inside its framework's own render or effect, where React's `flushSync` does not flush.
 
 ### Hoisting (INI-1)
 
@@ -871,17 +880,21 @@ Each of `packages/svelte`, `packages/react` and `packages/vue` has:
   "type": "module",
   "license": "MIT",
   "files": ["dist"],
-  "scripts": { "build": "rimraf dist && svelte-package -i src -o dist", "prepare": "pnpm run build", "test": "vitest run" },
-  "peerDependencies": { "@genoacms/sdk": "workspace:^", "svelte": "^5.29.0" }
+  "scripts": { "build": "rimraf dist && svelte-package -i src -o dist && rimraf --glob .svelte-kit \"dist/**/*.test.*\"", "prepare": "pnpm run build", "test": "vitest run" },
+  "peerDependencies": { "@genoacms/sdk": ">=0.2.1 <1.0.0", "svelte": "^5.29.0" }
 }
 ```
 
 | Package | Peers beside the SDK | Build |
 | :-- | :-- | :-- |
-| `@genoacms/svelte` | `svelte ^5.29.0` | `svelte-package -i src -o dist` |
+| `@genoacms/svelte` | `svelte ^5.29.0` | `svelte-package -i src -o dist`, then its test copies removed |
 | `@genoacms/react` | `react ^19.0.0`, `react-dom ^19.0.0` | `tsc`, with `jsx: react-jsx` |
 | `@genoacms/vue` | `vue ^3.5.0` | `tsc`, render functions only, no single-file components |
 
+- The SDK peer range is `>=0.2.1 <1.0.0` in all three, not `workspace:^`, so that a minor release of
+  the SDK stays inside it. In `devDependencies` the SDK stays `workspace:^`.
+- `svelte-package` leaves copies of the tests in `.svelte-kit` and `dist`. The build removes them, so
+  that vitest does not run them and npm does not publish them.
 - Every package also lists its peers in `devDependencies`, with `vitest`, `jsdom`, `typescript` and
   `rimraf` at the SDK's versions. Svelte adds `@sveltejs/package` and `@sveltejs/vite-plugin-svelte`.
 - `repository`, `author`, `bugs`, `homepage`, `LICENSE` and `exports` follow `packages/sdk`, with the
@@ -917,6 +930,8 @@ interface ChildrenProps { nodes: readonly ResolvedNode[] }
   `{ component: node.component, reason: `component-threw: ${String(error)}` }`.
 - `mount` catches what the framework throws and reports it, and never rethrows. Svelte wraps `mount`
   in `try`. React and Vue report through their handlers. `GenoaPage`'s own tree gets no handler.
+- `Mounted.svelte` also wraps the component in a `<svelte:boundary>`. `try` does not catch what is
+  thrown after `mount` returns, in an effect or an update.
 
 ### Demos
 
@@ -933,6 +948,9 @@ const loadPage = async (settings: InstanceSettings, hoisting: Hoisting, options:
   `absent` keeps the "Nothing is published at …" message, `refused` the "did not verify" one, and
   `unreachable` or a rejected hoist the "could not be reached" one, each with `reason` as detail.
   `loadPage` does not catch a rejection of `genoa.page`.
+- `loadPage` also calls `genoa.view(page)` on a page it read. A refusal is answered as `ok: false`,
+  `This application cannot show the published page.`, with the reason as detail. Without it, a
+  missing component shows nothing, where the copied wrappers showed a message.
 - Every demo passes `grants: { passthrough }` and grants no `fetch`: no demo component loads data.
 - Svelte, React and Vue: delete `src/genoa/`. Register a plain `name → component` record through
   `svelte`, `react` or `vue`. Show the page with the provider and `GenoaPage`, and render each slot
@@ -972,7 +990,8 @@ const loadPage = async (settings: InstanceSettings, hoisting: Hoisting, options:
 | `packages/demo-deploy/build.sh` | Build the three framework packages before the demos. |
 | `packages/docs/src/routes/guide/consumer/+page.md`, `guide/concepts/+page.md`, `guide/introduction/+page.md`, `guide/stability/+page.md` | Hoist, grants, framework packages, and `UnreachableError` from a site's own source or resolver. |
 | `packages/docs/src/routes/reference/sdk/attributes/+page.md`, `reference/sdk/documents/+page.md` | New entry points and node shape. |
-| `.changeset/hoisted-sdk.md` | `@genoacms/sdk` minor, the three new packages listed at their first version. |
+| `.changeset/hoisted-sdk.md` | `@genoacms/sdk` minor only. The three new packages are not listed, so their first publish is the `0.1.0` of their `package.json`. |
+| `.changeset/config.json` | `"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": { "onlyUpdatePeerDependentsWhenOutOfRange": true }`. Without it, a minor of a peer dependency is a major for its dependents, and the new packages would first publish as `1.0.0`. |
 | Tests | The test files under `## Tests`. |
 | `packages/sdk/src/verify/attacks.test.ts`, `execute/attacks.test.ts` | Move off the removed `renderPage` and `resolvePage` to `renderTree` and `resolveTree`. |
 | `pnpm-lock.yaml` | Updated by `pnpm install`. |
@@ -1099,7 +1118,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | `FWK-1: genoa.render mounts and unmounts a React component` | `react(components)` | `genoa.render`, then `unmount` | The markup appears, then is removed |
 | `FWK-1: a component that throws while rendering is reported` | A throwing root component | `genoa.render` with `onfailure` | `ok`, with `component-threw: …` in `failures` and given to `onfailure` once |
 | `FWK-1: a child that throws is reported under the mounted node` | A throwing child in a `Gallery` slot | `genoa.render` | `ok`, the failure naming `Gallery` |
-| `FWK-2: a prebuilt component's own error is the framework's` | A throwing component in `GenoaPage` | Shown | The React application gets the error, and `onfailure` is not called |
+| `FWK-2: a prebuilt component's own error is the framework's` | A throwing component in `GenoaPage` | Rendered outside `act`, then waited for `onUncaughtError` | The React application gets the error, and `onfailure` is not called |
 | `FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts` | A dynamic node with a prebuilt child and a test loader | Rendered | The dynamic element holds the component's markup |
 | `FWK-2: a refused page renders nothing and calls onrefused` | A page using an unregistered component | Rendered | No markup, the reason received |
 | `FWK-2: a new page replaces the old` | A rendered page | `page` changes | Only the new content |
@@ -1108,6 +1127,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `FWK-2: without onrefused a refusal reaches console.error` | A page using an unregistered component, no `onrefused` | Rendered | `console.error` gets the reason |
 | `FWK-2: GenoaPage forwards passthrough and onfailure` | Dynamic nodes, one reading `passthrough` and one throwing | Rendered with both props | The component gets the value, and `onfailure` the fault |
 | `FWK-2: Children outside a GenoaPage fails` | `Children` alone, under a provided hoist | Rendered | Throws `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
+
+Inside `act`, React 19 rethrows an uncaught error and never calls `onUncaughtError`. So the test of a
+component's own error renders outside it.
 
 ### `packages/vue/src/page.test.ts` (unit)
 
@@ -1134,7 +1156,14 @@ Existing tests keep their assertions on verification and containment. Those that
    `it.fails`, with the three packages' manifests and configs, and commits them on their own.
 3. **SDK:** the refresh, resolution, grants, renderer, rendering, page and hoist modules, in that
    order, then the framework packages, the demos, `build.sh`, the site docs and the changeset.
-4. Remove every `it.fails` without changing an assertion, and commit with `commit-subject`.
+4. Remove every `it.fails` without changing an assertion, and commit with `commit-subject`. Two titles
+   of RFC-0068's tests pass with this RFC alone, and lose the marker here.
+
+   | Title | Where |
+   | :-- | :-- |
+   | `PRV-1: genoa.page refuses a draft stored at a page's path` | The SDK |
+   | `FWK-2: a server render follows nothing` | Each framework package |
+
 5. **Documents to current:** remove the RFC-0067 markers of `sdk.md`, fill the `- Test:` lines,
    mark FF1 and FF4 fixed, update `verified` and `docs/README.md`, regenerate `docs/MAP.md`, and set
    `status: auditing` with `commits`.
