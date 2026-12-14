@@ -70,6 +70,18 @@ flowchart LR
   click CJ2 "architecture/contracts/authentication.md"
 ```
 
+### Author
+
+```mermaid
+flowchart LR
+  actor["Author"]
+  subgraph doc1 ["Consumer SDK"]
+    FJ2(["Preview a saved page"])
+  end
+  actor --- FJ2
+  click FJ2 "architecture/sdk.md"
+```
+
 ### Browser automation
 
 ```mermaid
@@ -93,15 +105,17 @@ flowchart LR
   end
   subgraph doc2 ["Consumer SDK"]
     FJ1(["Render a page"])
+    FJ2(["Preview a saved page"])
   end
   subgraph doc3 ["Page webhooks"]
     WHJ2(["Resend or delete a failed delivery"])
     WHJ3(["Receive a page event"])
   end
-  actor --- NJ3 & NJ6 & FJ1 & WHJ2 & WHJ3
+  actor --- NJ3 & NJ6 & FJ1 & FJ2 & WHJ2 & WHJ3
   click NJ3 "architecture/components.md"
   click NJ6 "architecture/components.md"
   click FJ1 "architecture/sdk.md"
+  click FJ2 "architecture/sdk.md"
   click WHJ2 "architecture/webhooks.md"
   click WHJ3 "architecture/webhooks.md"
 ```
@@ -490,7 +504,7 @@ flowchart LR
 | FAUTH-3 · Sign-in and lookup (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
 | FAUTH-4 · Failures (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
 | FWK-1 · Registering a framework's components (new) | unit | FJ1d | [architecture/sdk.md](architecture/sdk.md) |
-| FWK-2 · `<GenoaPage>` and `<Children>` (new) | unit | FJ1d | [architecture/sdk.md](architecture/sdk.md) |
+| FWK-2 · `<GenoaPage>` and `<Children>` (new) | unit | FJ1d, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
 | GRT-1 · The vocabulary | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-2 · A grant | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-3 · A grant meets a demand | unit | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -521,7 +535,7 @@ flowchart LR
 | IDS-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| INI-1 · Hoisting the SDK (new) | unit | FJ1a, FJ1b, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
+| INI-1 · Hoisting the SDK (new) | unit | FJ1a, FJ1b, FJ1c, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
 | INI-2 · Grants to components written in the CMS (new) | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | KEY-1 · The screen | e2e | YJ1a, YJ1b | [architecture/signing.md](architecture/signing.md) |
 | KEY-2 · What it shows | unit, e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
@@ -648,6 +662,9 @@ flowchart LR
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
+| PRV-1 · A signed page draft (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-2 · The preview channel (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-3 · Showing a draft (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
@@ -689,7 +706,7 @@ flowchart LR
 | ROL-3 · From rows to grants | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-4 · Adding and removing rows | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-5 · Creating, editing and deleting a role | e2e | ZJ1a, ZJ1b, ZJ1c, ZJ1d | [architecture/authorization.md](architecture/authorization.md) |
-| RSL-1 · Resolving a page (new) | unit | FJ1a, FJ1b, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-1 · Resolving a page (new) | unit | FJ1a, FJ1b, FJ1c, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
 | RSL-2 · The prebuilt components a page needs (new) | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | RSL-3 · Resolving documents (new) | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | RSL-4 · Reading a page by name (new) | unit | FJ1a, FJ1b, FJ1c, FJ1e, FJ1f | [architecture/sdk.md](architecture/sdk.md) |

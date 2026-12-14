@@ -2,7 +2,7 @@
 type: architecture
 title: Consumer SDK
 prefix: F
-codes: [INI, TRD, PBL, RSL, RND, FWK]
+codes: [INI, TRD, PBL, RSL, RND, FWK, PRV]
 verified: 0bf6d1d4
 ---
 
@@ -30,7 +30,9 @@ flowchart LR
     verify[Verifier: fetch and verify]
     resolve[Resolution]
     render[Rendering and the renderer contract]
+    preview[Preview channel]
   end
+  editor[Page editor of the CMS]
   bucket[(Default bucket)]
   db[(The site's database)]
   site -->|hoistGenoa| hoist
@@ -41,6 +43,10 @@ flowchart LR
   hoist -->|render| render
   resolve --> verify --> bucket
   resolve -->|document resolvers| db
+  site -->|genoa.preview| preview
+  editor -.->|signed drafts| preview
+  preview --> verify
+  preview -->|draft| resolve
   click verify "signing.md"
 ```
 
@@ -50,22 +56,27 @@ need an ES module host and a DOM. The framework packages build on the root's ren
 document covers what the SDK does with a page tree and the publications it pins, and what those
 packages do. Out of scope, and specified elsewhere: resolving keys, the key manifest and the
 consumer's mark ([`signing.md`](signing.md) VFY); the envelope ([`signing.md`](signing.md) ENV); what
-core writes into a tree and a publication ([`components.md`](components.md) TRE, PUB).
+core writes into a tree and a publication ([`components.md`](components.md) TRE, PUB); and how the
+page editor builds, signs and sends a draft (issue #30).
 
 ### Use cases
 
 ```mermaid
 flowchart LR
   site[Consuming site]
+  author[Author]
   subgraph sdk [SDK]
     FJ1([Render a page])
+    FJ2([Preview a saved page])
   end
-  site --- FJ1
+  site --- FJ1 & FJ2
+  author --- FJ2
 ```
 
 | # | Use case | Actors | Statements |
 | :-- | :-- | :-- | :-- |
 | FJ1 | Render a page | Consuming site | |
+| FJ2 | Preview a saved page | Author, Consuming site | |
 
 ### Scenarios
 
@@ -183,6 +194,50 @@ sequenceDiagram
   E-->>C: the page (RSL-4)
 ```
 
+**FJ2a. A site shows the saved draft of a page.** INI-1, PRV-1, PRV-2, PRV-3, RSL-1, FWK-2.
+
+```mermaid
+sequenceDiagram
+  actor A as Author
+  participant P as Page editor
+  participant C as Consuming site
+  participant E as SDK
+  participant S as Default bucket
+  A->>P: open the page in the editor
+  P->>C: load the site in a frame
+  C->>E: hoistGenoa, then genoa.preview({ origin }) (INI-1, PRV-2)
+  C->>E: show the page, with GenoaPage or genoa.ondraft(name) (FWK-2, PRV-2)
+  E-->>P: ready, with the page's name (PRV-2)
+  opt the saved page differs from the published one
+    P->>E: the signed draft of the saved page (PRV-1, PRV-2)
+  end
+  loop each later save
+    A->>P: save the page
+    P->>E: the signed draft of the saved page (PRV-1, PRV-2)
+  end
+  E->>S: read the signing key's file and the pinned publications (PRV-3, RSL-1)
+  E-->>C: the draft as a page, held in memory only (PRV-3)
+  C-->>A: the draft, in place of the published page (FWK-2)
+  E-->>P: accepted (PRV-3)
+```
+
+**FJ2b. A site refuses a draft.** PRV-1, PRV-2, PRV-3.
+
+```mermaid
+sequenceDiagram
+  participant P as Page editor
+  participant E as SDK
+  P->>E: a draft message (PRV-2)
+  alt not signed by this instance, or not a draft
+    E-->>P: refused, with the reason (PRV-1)
+  else another page than the one shown, or an older draft
+    E-->>P: refused, preview-page-not-shown or preview-draft-superseded (PRV-3)
+  else a component the site lacks, or a publication it cannot use
+    E-->>P: refused, with the reason (PRV-3)
+  end
+  Note over E: what is shown stays (PRV-3)
+```
+
 ### Decisions
 
 | # | Decision | Where |
@@ -193,8 +248,9 @@ sequenceDiagram
 | FU4 | 2026-12-14: **New** (RFC-0067). `hoistGenoa` is the one place a site configures the SDK: storage, the document resolvers, the prebuilt components, and the grants given to components written in the CMS (`fetch`, `passthrough`, `document`), set once for every page. The site reads a page with `genoa.page(name)`, which reads, verifies and resolves it into one result with one refusal shape, and renders it through `genoa.render` or a framework package. | FU3, FD7, FF1; INI-1, TRD-2, RSL-1, RSL-3, RND-1, RND-2 |
 | FU5 | 2026-12-14: **New** (RFC-0066). a prebuilt component receives its values as named props. Every attribute of both component kinds carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each prebuilt value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
 | FU6 | 2026-12-14: **New** (RFC-0067). framework integrations are packages of their own (`@genoacms/svelte`, `@genoacms/react`, `@genoacms/vue`), built on a public renderer contract of the SDK that anyone can implement for another framework. The SDK holds no framework code. They replace the wrappers the demos copy. | FD1, FD9, FU4 |
-| FU7 | 2026-12-14: **New** (no RFC yet). a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10 |
+| FU7 | 2026-12-14: **New** (RFC-0068). a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10; PRV-1 to PRV-3 |
 | FU8 | 2026-12-14: **New** (RFC-0067). `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
+| FU9 | 2026-12-14, issue #30: **New** (RFC-0068). The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | FU7; FD10, FD13, FD14, FD15; PRV-1 to PRV-3 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -331,16 +387,55 @@ no network unless the hoist grants `fetch`. Before, it got the environment's `fe
 place names.
 *Cost:* breaking: a site whose components load data must add `fetch: true`.
 
-**FD10. **New** (no RFC yet). A page shown can be replaced by a signed draft, on request (FU7).** A site opts in, and the
-SDK then accepts drafts the page editor posts to the window, verifies them and renders them in place:
+**FD10. **New** (RFC-0068). A page shown can be replaced by a signed draft, on request (FU7).** A
+site opts in on a hoist that reads, and the SDK then accepts the drafts the page editor posts to the
+window:
 
 ```ts
-genoa.preview({ origin: 'https://cms.example.com' })   // only drafts of the page shown, only signed
+const genoa = await hoistGenoa({ rootPublicKey, storage, components: svelte({ Hero }) })
+genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaPage> now shows drafts of its page
 ```
 
 A draft is refused by the ordinary page path, and a published page by the preview path.
 *Why:* an editor sees a saved, unpublished page in the real site (issue #30).
-*Cost:* the draft format is a contract shared with core, and a site that never opts in pays nothing.
+*Cost:* the draft format is a contract shared with core. A browser that renders its server's pages
+needs a hoist that reads before it can preview.
+
+**FD13. **New** (RFC-0068). A draft is a signed document type of its own, with the flag inside
+(PRV-1).**
+
+```ts
+{ alg: 'ML-DSA-65', keyId, signature, type: 'genoacms.pageDraft.v1',
+  payload: { draft: true, name: 'home', signedAt: 1797206400000, root } }
+```
+
+*Why:* the type is under the signature (`signing.md` ENV-2), so a draft written where a published page
+is read is refused by every SDK, those without a preview too. The subordinate key signs both, so no
+new key exists (FU9).
+*Cost:* core's signer and every SDK learn one more type, and the flag repeats what the type says.
+
+**FD14. **New** (RFC-0068). A draft has no expiry, and lives only in memory (PRV-1, PRV-3).** The
+SDK writes it to no storage and no cache, and no load path answers it. Closing the channel or the
+preview discards it. `signedAt` only orders drafts: an older one never replaces a newer one.
+*Why:* a draft is used only while an editor has the preview open (FU9). What stops it being misused is
+the origin check, the draft flag, the page's name and that nothing keeps it.
+*Cost:* a signed draft someone kept can be shown again, at any later time, by a window of the CMS's
+origin that frames the site. Revoking its key is the only way to end it.
+
+**FD15. **New** (RFC-0068). The site says which page it shows, and a draft arrives as a page
+(PRV-2, PRV-3).** The framework packages say it themselves. A site without one writes the swap:
+
+```ts
+genoa.ondraft('home', async draft => {            // undefined: the draft is discarded
+  const next = await genoa.render(draft ?? page)
+  if (next.ok) main.replaceChildren(next.value)
+})
+```
+
+*Why:* the SDK cannot tell which of the pages it read is on screen. A draft is the plain data
+`genoa.page` answers, so it renders as a published page does. A page never published can be
+previewed, since a failed page carries its name too (RSL-4).
+*Cost:* a site that answers 404 without showing the page cannot preview a page never published.
 
 ### Findings
 
@@ -365,6 +460,13 @@ The demos render pages the CMS signed (`components.md` Verification), outside ev
 **FS1.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, and
 scenario audit of FJ1b, at `8c10c2f4`, by an agent that wrote none of the code. Removing a step of
 FJ1b left its test passing twice: FF2, FF3.
+
+**FS2.** 2026-12-14, the two assumptions of FD10 read in core's code while drafting RFC-0068, at
+`36a37633`; no run. A page's tree is built by `pageEntryToReadableTree` without writing anything:
+writing it and telling the webhooks are separate steps. Signing takes `getCurrentSigningKey`, the
+key that signs page trees, and the SDK verifies any document type a subordinate key signed, so a
+draft needs no new key. Building still refuses a slot under its minimum (`components.md` TRE-1),
+and pins nothing for a component never published.
 
 ## Specification
 
@@ -395,25 +497,27 @@ function hoistGenoa (options: RenderingOptions): Promise<Genoa>
 interface Genoa {
   render: (page: Page, options?: RenderCallOptions) => Promise<Rendered>   // RND-1
   view: <C>(page: Page, options?: RenderCallOptions) => Viewed<C>          // RND-3
+  ondraft: (name: string, show: (draft?: DraftPage) => void) => () => void  // PRV-2
 }
 
 interface ReadingGenoa extends Genoa {
   verifier: Verifier
   page: (name: string) => Promise<Page>                                    // RSL-4
+  preview: (options: PreviewOptions) => () => void                         // PRV-2
 }
 ```
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
 | Reading hoist | `rootPublicKey` and `storage` are given | A `Verifier` of them reads and verifies the key manifest before the hoist answers |
-| Rendering hoist | Neither is given | Nothing is read, and the answer has no `page` and no `verifier` |
+| Rendering hoist | Neither is given | Nothing is read, and the answer has no `page`, `verifier` or `preview` |
 | Half configured | Only one of the two is given | Rejects with `TypeError: rootPublicKey and storage are given together or not at all` |
 | Manifest unreadable | Reading it throws (TRD-1) | Rejects with that error, `UnreachableError('registry-absent')` when there is none |
 | Manifest refused | It does not verify (`signing.md` VFY-2, VFY-3) | Rejects with an `Error` whose message is the refusal's reason |
 
 - Test: none yet
 - Level: unit
-- State: new (RFC-0067)
+- State: new (RFC-0068)
 
 #### INI-2 · Grants to components written in the CMS
 
@@ -847,7 +951,11 @@ and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` cal
 | A slot prop | The child nodes, which the component renders with `<Children>` |
 | A dynamic node, in a browser | Rendered by `view.render`, its DOM nodes placed in an element styled `display: contents` |
 | A dynamic node, rendered on a server | An empty element, filled in the browser |
-| Another `page` is passed | The new page replaces the old |
+| Another `page` is passed, with no draft shown | The new page replaces the old |
+| A draft of `page.name` is handed over (PRV-3) | It is shown in place of `page`, as another page would be |
+| A `page` of the same name is passed while a draft is shown | The draft stays |
+| The draft is discarded (PRV-2) | `page` is shown again |
+| A `page` of another name is passed | The draft is dropped, and the new page is shown |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
 inside the framework tree is handled as the framework handles any other.
@@ -857,6 +965,119 @@ inside the framework tree is handled as the framework handles any other.
 | `<GenoaPage>` outside a provided hoist | `genoa-not-provided: GenoaPage is outside a provided hoist` |
 | `<Children>` outside a `<GenoaPage>` or a mounted component | `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
+In a browser, a mounted `<GenoaPage>` says that `page.name` is shown, with `genoa.ondraft` (PRV-2),
+whether `page` is `ok` or not. It stops saying so when it is unmounted or given another name. A
+server render says nothing.
+
 - Test: none yet
 - Level: unit
-- State: new (RFC-0067)
+- State: new (RFC-0068)
+
+### Preview
+
+#### PRV-1 · A signed page draft
+
+A page draft is a signed envelope (`signing.md` ENV-1) of the type `genoacms.pageDraft.v1`, signed by
+a subordinate key. Its payload has exactly these members:
+
+```ts
+interface PageDraft {
+  draft: true
+  name: string             // the page's name
+  signedAt: number         // when it was signed, ms since the Unix epoch; orders drafts (PRV-3)
+  root: ReadablePageNode   // TRD-2, TRD-3
+}
+```
+
+`root` is the tree that building the saved page would write ([`components.md`](components.md) TRE-2,
+TRE-3, TRE-5). A draft is never a published page: `verifier.pageTree`, and so `genoa.page`, refuses one with
+`envelope-wrong-type: expected genoacms.pageTree.v1, found genoacms.pageDraft.v1` (TRD-2).
+
+`verifier.pageDraft(candidate: unknown): Promise<Verdict<PageDraft>>`, exported from
+`@genoacms/sdk/verify`, verifies the envelope (`signing.md` VFY-1, ENV-5, ENV-6) and then refuses
+with the first of these. A draft has no expiry, and its age is not judged.
+
+| Case | Reason |
+| :-- | :-- |
+| The payload is not an object with exactly those four members | `page-draft-malformed: payload` |
+| `draft` is not `true` | `page-draft-malformed: draft` |
+| `name` is not a non-empty string | `page-draft-malformed: name` |
+| `signedAt` is not a non-negative integer | `page-draft-malformed: signedAt` |
+| `root` is not a tree (TRD-2) | `page-draft-malformed: root: <TRD-2's reason>` |
+
+- Test: none yet
+- Level: unit (wanted e2e: core does not send drafts yet)
+- State: new (RFC-0068)
+
+#### PRV-2 · The preview channel
+
+```ts
+interface PreviewOptions { origin: string }   // the origin of the page editor's window
+
+type PreviewMessage =
+  // the editor to the site; `draft` is the envelope of PRV-1
+  | { protocol: 'genoacms.preview.v1', kind: 'draft', id: string, draft: unknown }
+  // the site to the editor
+  | { protocol: 'genoacms.preview.v1', kind: 'ready', page: string }
+  | { protocol: 'genoacms.preview.v1', kind: 'accepted', id: string }
+  | { protocol: 'genoacms.preview.v1', kind: 'refused', id: string, reason: string }
+```
+
+`genoa.preview({ origin })` (INI-1) opens the channel, and returns a function that closes it.
+`genoa.ondraft(name, show)` says that the page `name` is shown, and returns a function that says it
+no longer is. No channel is open until `preview` is called.
+
+| Case | Outcome |
+| :-- | :-- |
+| `origin` is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
+| There is no window, or the window has no parent window | Nothing is listened to and nothing is sent |
+| A `message` event from the parent window and of `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
+| Any other `message` event | Ignored, with no reply |
+| `preview` is called again | The earlier channel is closed, which discards its drafts, and the new one opened |
+| The channel is closed | Later messages are ignored, a draft still being resolved is dropped, and each listener holding a draft is given `undefined` |
+
+Every message the site sends goes to the parent window, with `origin` as its target origin. An open
+channel sends `ready` on every `ondraft` call. On opening, it sends one for each page name already
+shown.
+
+- Test: none yet
+- Level: unit (wanted e2e: core does not send drafts yet)
+- State: new (RFC-0068)
+
+#### PRV-3 · Showing a draft
+
+```pseudo
+draft = verifier.pageDraft(message.draft)                 // PRV-1
+require a listener of draft.name
+require draft.signedAt is not older than the one shown for draft.name
+page = resolve draft.root with the hoisted documents      // RSL-1, RSL-3
+require that genoa.view(page) accepts it                  // RND-3
+require the listener and the order again
+call every listener of draft.name with page               // nothing is stored
+send accepted with the message's id
+```
+
+A listener is given a `DraftPage`, `{ ok: true, name, root }`, which is a `Page` (RSL-4), or
+`undefined` when the draft is discarded (PRV-2). The SDK keeps a draft in memory only: it writes it
+to no storage and no cache, and `genoa.page` never answers it. A failed
+requirement sends `refused` with the message's `id` and this reason:
+
+| Case | Reason |
+| :-- | :-- |
+| PRV-1 refuses the draft | PRV-1's, or the envelope's |
+| No listener has the draft's name | `preview-page-not-shown: '<name>'` |
+| A draft signed later is already shown for the name | `preview-draft-superseded: '<name>'` |
+| Resolution refuses it (RSL-1, RSL-3) | that refusal's |
+| `genoa.view` refuses it (RND-3) | `genoa.view`'s |
+| Reading fails as RSL-4 answers `unreachable` | the `unreachable` reason of RSL-4 |
+| Anything else is thrown | `preview-failed: <error>`, and the error goes to `console.error` |
+
+A refused draft changes nothing that is shown. So a draft older than the one shown is never shown,
+whatever order their verifications finish in. A draft signed at the same time as the shown one is
+not superseded, and replaces it. The time of the draft shown for a name is forgotten
+when the name's last listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and the
+others are still called.
+
+- Test: none yet
+- Level: unit (wanted e2e: core does not send drafts yet)
+- State: new (RFC-0068)
