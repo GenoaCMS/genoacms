@@ -691,7 +691,7 @@ describe('keys on demand', () => {
 
   const keyFileReads = (reads: string[]): string[] => reads.filter(path => path.startsWith('.genoacms/keys/public/'))
 
-  it.fails('VFY-1, TRD-4: a revoked or unknown key is refused before any key file is fetched', async () => {
+  it('VFY-1, TRD-4: a revoked or unknown key is refused before any key file is fetched', async () => {
     const cases = [[older, olderId, 1], [stranger, strangerId, 2]] as const
     for (const [key, keyId, manifestReads] of cases) {
       await pastRefreshWait(async () => {
@@ -910,7 +910,7 @@ describe('receiving a page event', () => {
 })
 
 describe('a network request that rejects', () => {
-  it.fails('TRD-1: a request or a body read that rejects is unreachable', async () => {
+  it('TRD-1: a request or a body read that rejects is unreachable', async () => {
     const requestError = new TypeError('fetch failed')
     const bodyError = new Error('body cut short')
     const rejectingRequest = (async () => { throw requestError }) as unknown as typeof globalThis.fetch
@@ -1010,7 +1010,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(1)
   }, 60_000)
 
-  it.fails('TRD-4: a copy 60,000 ms old is read again, so a revocation takes effect', async () => {
+  it('TRD-4: a copy 60,000 ms old is read again, so a revocation takes effect', async () => {
     const { verify, publish } = watched()
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })
 
@@ -1020,7 +1020,7 @@ describe('a long-lived verifier', () => {
     expect(await verify(signedBy(first))).toEqual(unresolvable(firstId))
   }, 60_000)
 
-  it.fails('TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key', async () => {
+  it('TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key', async () => {
     const { verify, publish, manifestReads } = watched()
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })
     publish(rotated())
@@ -1032,7 +1032,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(2)
   }, 60_000)
 
-  it.fails('TRD-4: the re-read waits 5,000 ms since the last one', async () => {
+  it('TRD-4: the re-read waits 5,000 ms since the last one', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
 
@@ -1045,7 +1045,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
   }, 60_000)
 
-  it.fails('TRD-4: an id still unknown is not asked for again for 60,000 ms', async () => {
+  it('TRD-4: an id still unknown is not asked for again for 60,000 ms', async () => {
     const { client, verify, manifestReads } = watched()
     const document = signedByUnknown(unknownIdOf(0))
     await client.loadRegistry()
@@ -1068,7 +1068,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(4)
   }, 60_000)
 
-  it.fails('TRD-4: unknown ids that arrive during the wait share one read', async () => {
+  it('TRD-4: unknown ids that arrive during the wait share one read', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     const ids = Array.from({ length: 10 }, (_, index) => unknownIdOf(index))
@@ -1080,7 +1080,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(2)
   }, 60_000)
 
-  it.fails('TRD-4: ten unknown ids with a read allowed cost two reads', async () => {
+  it('TRD-4: ten unknown ids with a read allowed cost two reads', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     await after(5_000)
@@ -1097,7 +1097,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(ids.map(unresolvable))
   }, 60_000)
 
-  it.fails('TRD-4: an old copy that does not list the keyId is read twice', async () => {
+  it('TRD-4: an old copy that does not list the keyId is read twice', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     await after(60_000)
@@ -1113,7 +1113,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
   }, 60_000)
 
-  it.fails('TRD-4: a failed read records nothing and does not start the wait anew', async () => {
+  it('TRD-4: a failed read records nothing and does not start the wait anew', async () => {
     const { client, verify, manifestReads, breakStorage } = watched()
     const outage = new UnreachableError('fetch-failed', 'storage is down')
     const ids = [unknownIdOf(0), unknownIdOf(1)]
@@ -1133,7 +1133,7 @@ describe('a long-lived verifier', () => {
     expect(await again).toEqual(unresolvable(ids[0]))
   }, 60_000)
 
-  it.fails('TRD-4: a keyId a newer copy lists is accepted although it was recorded absent', async () => {
+  it('TRD-4: a keyId a newer copy lists is accepted although it was recorded absent', async () => {
     const { client, verify, publish } = watched()
     await client.loadRegistry()
     await after(5_000)
@@ -1155,7 +1155,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(1)
   }, 60_000)
 
-  it.fails('TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first', async () => {
+  it('TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first', async () => {
     const { client, verify, manifestReads } = watched()
     const single = unknownIdOf(0)
     const batch = Array.from({ length: 1_024 }, (_, index) => unknownIdOf(index + 1))
@@ -1177,7 +1177,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(before + 1)
   }, 60_000)
 
-  it.fails('TRD-4: a failed or refused re-read is not answered from the old copy', async () => {
+  it('TRD-4: a failed or refused re-read is not answered from the old copy', async () => {
     const { verify, publish, breakStorage } = watched()
     const outage = new UnreachableError('fetch-failed', 'storage is down')
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })

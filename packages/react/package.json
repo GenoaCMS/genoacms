@@ -29,10 +29,12 @@
     }
   },
   "scripts": {
+    "build": "rimraf dist && tsc",
+    "prepare": "pnpm run build",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@genoacms/sdk": "workspace:^",
+    "@genoacms/sdk": ">=0.2.1 <1.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

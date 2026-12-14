@@ -3,6 +3,7 @@ import { peekUnverifiedHeader, rejectBeforeKey, verifyEnvelope } from './envelop
 import {
   KEY_REGISTRY_DOCUMENT, readRegistry, readKeyFile, type KeyRegistry, type RegistryKey, type ResolvedKey
 } from './registry.js'
+import { ManifestCache } from './manifestCache.js'
 import { PAGE_TREE_DOCUMENT, readPageTree, type ReadablePageNode } from './pageTree.js'
 import {
   PUBLICATION_DOCUMENT,
@@ -23,8 +24,8 @@ import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.
  * ## Two things, and nothing else
  *
  * The specification is explicit that a verifier needs the instance's **root public key**, embedded
- * at build time, and the ability to **fetch** from its storage. No other configuration, no network
- * service, no clock. Everything this class does follows from those two.
+ * at build time, and the ability to **fetch** from its storage. No other configuration and no
+ * network service. Everything this class does follows from those two.
  *
  * "The ability to fetch" arrives as a `Source`, which is one method. The SDK keeps every path, the
  * order they are visited in, and what each is verified as — a consumer never assembles a URL or
@@ -107,6 +108,15 @@ interface VerifierOptions {
   minimumRegistrySequence?: number
 }
 
+/** TRD-1 */
+const unreachableOnRejection = async <T>(path: string, request: () => Promise<T>): Promise<T> => {
+  try {
+    return await request()
+  } catch (error) {
+    throw new UnreachableError('fetch-failed', `${path}: ${String(error)}`)
+  }
+}
+
 /**
  * A `Source` that reads over HTTP, for a consumer serving artifacts from a CDN or a public origin.
  *
@@ -117,12 +127,12 @@ const httpSource = (baseURL: string, fetchImpl: typeof globalThis.fetch = global
   const origin = baseURL.replace(/\/+$/, '')
   return {
     read: async (path) => {
-      const response = await fetchImpl(`${origin}/${path}`)
+      const response = await unreachableOnRejection(path, async () => await fetchImpl(`${origin}/${path}`))
       if (response.status === 404) return undefined
       if (!response.ok) {
         throw new UnreachableError('fetch-failed', `${path}: HTTP ${response.status}`)
       }
-      return await response.text()
+      return await unreachableOnRejection(path, async () => await response.text())
     }
   }
 }
@@ -186,8 +196,7 @@ class Verifier {
 
   /** The highest manifest sequence seen, or the consumer's mark. See the note on rollback above. */
   #highWaterMark: number
-  #registry: KeyRegistry | undefined
-  #registryLoad: Promise<Verdict<KeyRegistry>> | undefined
+  readonly #manifest = new ManifestCache(async () => await this.#readRegistry())
   /** VFY-1: one resolution per key id and digest; one that rejects is dropped. */
   readonly #resolutions = new Map<string, Promise<ResolvedKey | string>>()
 
@@ -225,6 +234,12 @@ class Verifier {
    * chain terminate.
    */
   async loadRegistry (): Promise<Verdict<KeyRegistry>> {
+    const verdict = await this.#readRegistry()
+    if (verdict.valid) this.#manifest.remember(verdict.value)
+    return verdict
+  }
+
+  async #readRegistry (): Promise<Verdict<KeyRegistry>> {
     const candidate = await this.#readJSON(REGISTRY_PATH)
     // An instance with no registry is not an instance this SDK can verify anything against, so this
     // is a failure to reach rather than a document that did not verify.
@@ -244,23 +259,12 @@ class Verifier {
     }
 
     this.#highWaterMark = registry.sequence
-    this.#registry = registry
     return { valid: true, value: registry }
   }
 
-  /** The established registry, loading it on first use. Callers asking at once share one load. */
+  /** The established registry, read on first use and again once it is old. Callers asking at once share one read. */
   async registry (): Promise<Verdict<KeyRegistry>> {
-    if (this.#registry !== undefined) return { valid: true, value: this.#registry }
-    this.#registryLoad ??= this.#loadRegistryOnce()
-    return await this.#registryLoad
-  }
-
-  async #loadRegistryOnce (): Promise<Verdict<KeyRegistry>> {
-    try {
-      return await this.loadRegistry()
-    } finally {
-      this.#registryLoad = undefined
-    }
+    return await this.#manifest.current()
   }
 
   /** VFY-1, REG-2 */
@@ -295,7 +299,7 @@ class Verifier {
     const header = peekUnverifiedHeader(candidate)
     if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
 
-    const registry = await this.registry()
+    const registry = await this.#manifest.listing(header.keyId) // TRD-4
     if (!registry.valid) return registry
 
     const entry = registry.value.keys.find(key => key.keyId === header.keyId)

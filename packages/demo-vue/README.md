@@ -3,20 +3,21 @@
 One CMS-authored page, fetched, verified and rendered by a Vue application holding nothing but a
 32-byte public key.
 
-One of four demos that render the same page from the same SDK. They differ **only** in the wrapper.
+One of four demos that render the same page from the same SDK. They differ **only** in how their framework shows the page.
 
-## The two directories, and why they are separate
+## How it is wired
 
 | | |
 | :--- | :--- |
-| **`src/genoa/`** | **Boilerplate.** The wrapper that turns the SDK's resolved tree into Vue components. You copy this once and rarely touch it. Here it is `src/genoa/GenoaComponent.ts`. |
-| **`src/components/`** | **Yours.** Ordinary Vue components that know nothing about GenoaCMS, plus the map saying which published component each one implements. |
+| **`@genoacms/vue`** | The integration: `vue(components)` for the hoist, and `provideGenoa`, `GenoaPage` and `Children`. Nothing of it is copied into this application. |
+| **`src/components/`** | **Yours.** Ordinary Vue components, and `index.ts` naming which published component each one implements. |
 
-Everything shared with the other three demos — fetching, verifying, and reading the bucket — lives in
-`@genoacms/demo-support`, so none of it is in either directory.
+The application hoists the SDK once, with its components and its grants, and reads the page with
+`genoa.page`. That, and reading the bucket, is shared by all four demos and lives in
+`@genoacms/demo-support`.
 
-[`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write the `genoa/` half for a
-framework that has no demo here, and carries a prompt you can hand to an LLM to write it for you.
+For a framework without a package,
+[`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write a renderer.
 
 ## Running it
 
@@ -34,12 +35,12 @@ says so and says what to do about it rather than rendering blank.
 
 ## The component contract
 
-A published prebuilt component's attributes arrive as **named props**, keyed by each attribute's
-signed prop name from the CMS. `src/components/index.ts` maps each published name to your Vue
-component, and `GenoaComponent.ts` passes `node.values` as its props:
+A component receives its values as **named props**, keyed by each attribute's signed prop name from
+the CMS, and renders a slot with `<Children :nodes="…" />`. `src/components/index.ts` maps each
+published name to your Vue component:
 
 ```ts
-demoCard: DemoCard
+const components = { demoCard: DemoCard }
 ```
 
 Your component's prop names must match the prop names set in the CMS; reordering attributes in the

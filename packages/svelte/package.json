@@ -30,10 +30,12 @@
     }
   },
   "scripts": {
+    "build": "rimraf dist && svelte-package -i src -o dist && rimraf --glob .svelte-kit \"dist/**/*.test.*\"",
+    "prepare": "pnpm run build",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@genoacms/sdk": "workspace:^",
+    "@genoacms/sdk": ">=0.2.1 <1.0.0",
     "svelte": "^5.29.0"
   },
   "devDependencies": {

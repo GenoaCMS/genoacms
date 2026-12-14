@@ -121,7 +121,7 @@ const badgeLoader = async () => ({
 const MARKUP = '<section><h1>Voyage</h1><p>author a1, author a2</p><article>one</article><b>new</b><article>two</article></section>'
 
 describe('reading a page by name', () => {
-  it.fails('RSL-4, RSL-1, FJ1c: a page is plain data that renders after a JSON round trip', async () => {
+  it('RSL-4, RSL-1, FJ1c: a page is plain data that renders after a JSON round trip', async () => {
     const genoa = await reading(keys.recordingSource(bucket()).source)
 
     const page = await genoa.page(PAGE)
@@ -145,7 +145,7 @@ describe('reading a page by name', () => {
     expect(seen).toEqual([[author('a1'), author('a2')], [author('a1'), author('a2')]])
   }, SIGNING_MS)
 
-  it.fails('RSL-4, FJ1e: an unpublished name is absent', async () => {
+  it('RSL-4, FJ1e: an unpublished name is absent', async () => {
     const served = bucket()
     delete served[pageTreePath(PAGE)]
     const genoa = await reading(keys.recordingSource(served).source)
@@ -153,7 +153,7 @@ describe('reading a page by name', () => {
     expect(await genoa.page(PAGE)).toEqual(failed('absent', "page-absent: nothing is published as 'home'"))
   }, SIGNING_MS)
 
-  it.fails('RSL-4: a failed page carries the name asked for', async () => {
+  it('RSL-4: a failed page carries the name asked for', async () => {
     const served = bucket()
     delete served[pageTreePath(PAGE)]
     const genoa = await reading(keys.recordingSource(served).source)
@@ -166,7 +166,7 @@ describe('reading a page by name', () => {
     expect(refused).toMatchObject({ ok: false, name: PAGE })
   }, SIGNING_MS)
 
-  it.fails('RSL-4, TRD-2, FJ1e: a tree or publication that does not verify is refused', async () => {
+  it('RSL-4, TRD-2, FJ1e: a tree or publication that does not verify is refused', async () => {
     for (const path of [pageTreePath(PAGE), publicationPath('card', PUBLICATION_ID)]) {
       const served = bucket()
       served[path] = tampered(served[path])
@@ -176,7 +176,7 @@ describe('reading a page by name', () => {
     }
   }, SIGNING_MS)
 
-  it.fails('RSL-4, FJ1e: storage that signals an outage is unreachable', async () => {
+  it('RSL-4, FJ1e: storage that signals an outage is unreachable', async () => {
     const tree = pageTreePath(PAGE)
     const card = publicationPath('card', PUBLICATION_ID)
     const outage = (path: string) => throwing(new UnreachableError('fetch-failed', `${path}: HTTP 503`))
@@ -193,7 +193,7 @@ describe('reading a page by name', () => {
     }
   }, SIGNING_MS)
 
-  it.fails('RSL-4, RSL-3, FJ1e: a resolver that signals an outage is unreachable', async () => {
+  it('RSL-4, RSL-3, FJ1e: a resolver that signals an outage is unreachable', async () => {
     const failing = async (id: string) => {
       if (id === 'a1') throw new UnreachableError('database-down', 'no route')
       return author(id)
@@ -204,7 +204,7 @@ describe('reading a page by name', () => {
       .toEqual(failed('unreachable', 'resolver-failed: authors/a1: database-down: no route'))
   }, SIGNING_MS)
 
-  it.fails('RSL-4, RSL-3, FJ1e: an unrecognised error rejects the read', async () => {
+  it('RSL-4, RSL-3, FJ1e: an unrecognised error rejects the read', async () => {
     const bug = new TypeError('resolver bug')
     const broken = await reading(keys.recordingSource(bucket()).source, { authors: async () => { throw bug } })
 
@@ -216,7 +216,7 @@ describe('reading a page by name', () => {
     await expect(faulty.page(PAGE)).rejects.toBe(fault)
   }, SIGNING_MS)
 
-  it.fails('RSL-4: a key file that cannot be read is unreachable', async () => {
+  it('RSL-4: a key file that cannot be read is unreachable', async () => {
     const path = keyFilePath(currentId)
     const outage = new UnreachableError('fetch-failed', `${path}: HTTP 503`)
     const genoa = await reading(failingAt(path, throwing(outage)))
@@ -224,7 +224,7 @@ describe('reading a page by name', () => {
     expect(await genoa.page(PAGE)).toEqual(failed('unreachable', `fetch-failed: ${path}: HTTP 503`))
   }, SIGNING_MS)
 
-  it.fails('RSL-4, TRD-4: a manifest that cannot be read again is unreachable', async () => {
+  it('RSL-4, TRD-4: a manifest that cannot be read again is unreachable', async () => {
     const outage = new UnreachableError('fetch-failed', `${keys.MANIFEST_PATH}: HTTP 503`)
     const { source } = keys.recordingSource(bucket())
     let down = false
@@ -245,7 +245,7 @@ describe('reading a page by name', () => {
     }
   }, SIGNING_MS)
 
-  it.fails('RSL-3, RSL-4: a resolver that throws at once is treated as one that rejects', async () => {
+  it('RSL-3, RSL-4: a resolver that throws at once is treated as one that rejects', async () => {
     const outage = throwing(new UnreachableError('database-down', 'no route'))
     const down = await reading(keys.recordingSource(bucket()).source, { authors: outage })
 

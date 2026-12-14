@@ -5,13 +5,14 @@
   "description": "A React consumer rendering a GenoaCMS page through @genoacms/sdk",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite",
-    "build": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite build",
+    "dev": "pnpm --filter \"@genoacms/demo-react^...\" run build && vite",
+    "build": "pnpm --filter \"@genoacms/demo-react^...\" run build && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit"
   },
   "dependencies": {
     "@genoacms/demo-support": "workspace:*",
+    "@genoacms/react": "workspace:*",
     "@genoacms/sdk": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

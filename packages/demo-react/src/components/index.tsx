@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { Bindings } from '../genoa/GenoaComponent'
+import { Children } from '@genoacms/react'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { SitePage, Hero, StatsBand, Stat, Marquee, Section, Grid, FeatureCard, SpeakerCard, AgendaItem, TicketTier, FaqItem, ContactCard } from './site'
 import { GalaxySection } from './GalaxySection'
@@ -11,16 +12,16 @@ import { Carousel } from './Carousel'
  *
  * They take **named props** and know nothing about GenoaCMS. A React developer writes these the way
  * they write anything else: hooks, state, context, all of it available. The only GenoaCMS-shaped
- * thing in this file is `bindings`, which says which component each published name is.
+ * things in this file are `Children`, which renders a slot, and `components`, keyed by published name.
  */
 
-const DemoPage = ({ body }: { body: ReactNode }): ReactNode =>
-  <main className={ui.demoPage}>{body}</main>
+const DemoPage = ({ body }: { body: readonly ResolvedNode[] }): ReactNode =>
+  <main className={ui.demoPage}><Children nodes={body} /></main>
 
-const DemoSection = ({ heading, content }: { heading: string, content: ReactNode }): ReactNode =>
+const DemoSection = ({ heading, content }: { heading: string, content: readonly ResolvedNode[] }): ReactNode =>
   <section className={ui.demoSection}>
     <h2 className={ui.demoSectionHeading}>{heading}</h2>
-    {content}
+    <Children nodes={content} />
   </section>
 
 const DemoCard = ({ title, body }: { title: string, body: string }): ReactNode =>
@@ -35,27 +36,27 @@ const DemoNote = ({ text, order }: { text: string, order: number }): ReactNode =
     <p className={ui.demoNoteText}>{text}</p>
   </aside>
 
-const bindings: Bindings = {
-  demoPage: DemoPage as never,
-  demoSection: DemoSection as never,
-  demoCard: DemoCard as never,
-  demoNote: DemoNote as never,
-  sitePage: SitePage as never,
-  siteHero: Hero as never,
-  siteStats: StatsBand as never,
-  siteStat: Stat as never,
-  siteMarquee: Marquee as never,
-  siteSection: Section as never,
-  siteGalaxy: GalaxySection as never,
-  siteDuo: Duo as never,
-  siteCarousel: Carousel as never,
-  siteGrid: Grid as never,
-  siteFeature: FeatureCard as never,
-  siteSpeaker: SpeakerCard as never,
-  siteAgendaItem: AgendaItem as never,
-  siteTicket: TicketTier as never,
-  siteFaq: FaqItem as never,
-  siteContact: ContactCard as never
+const components = {
+  demoPage: DemoPage,
+  demoSection: DemoSection,
+  demoCard: DemoCard,
+  demoNote: DemoNote,
+  sitePage: SitePage,
+  siteHero: Hero,
+  siteStats: StatsBand,
+  siteStat: Stat,
+  siteMarquee: Marquee,
+  siteSection: Section,
+  siteGalaxy: GalaxySection,
+  siteDuo: Duo,
+  siteCarousel: Carousel,
+  siteGrid: Grid,
+  siteFeature: FeatureCard,
+  siteSpeaker: SpeakerCard,
+  siteAgendaItem: AgendaItem,
+  siteTicket: TicketTier,
+  siteFaq: FaqItem,
+  siteContact: ContactCard
 }
 
-export { bindings, DemoPage, DemoSection, DemoCard, DemoNote }
+export { components, DemoPage, DemoSection, DemoCard, DemoNote }

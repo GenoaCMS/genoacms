@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { VNode } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 
-defineProps<{ anchor: string, eyebrow: string, heading: string, intro: string, content: VNode[] }>()
+defineProps<{ anchor: string, eyebrow: string, heading: string, intro: string, content: readonly ResolvedNode[] }>()
 </script>
 
 <template>
@@ -12,7 +13,7 @@ defineProps<{ anchor: string, eyebrow: string, heading: string, intro: string, c
       <h2 :class="ui.heading">{{ heading }}</h2>
       <p v-if="intro !== ''" :class="ui.intro">{{ intro }}</p>
       <div :class="ui.content">
-        <component :is="child" v-for="(child, i) in content" :key="i" />
+        <Children :nodes="content" />
       </div>
     </div>
   </section>

@@ -5,14 +5,15 @@
   "description": "A Vue consumer rendering a GenoaCMS page through @genoacms/sdk",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite",
-    "build": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite build",
+    "dev": "pnpm --filter \"@genoacms/demo-vue^...\" run build && vite",
+    "build": "pnpm --filter \"@genoacms/demo-vue^...\" run build && vite build",
     "preview": "vite preview",
     "check": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@genoacms/demo-support": "workspace:*",
     "@genoacms/sdk": "workspace:*",
+    "@genoacms/vue": "workspace:*",
     "three": "^0.181.0",
     "vue": "^3.5.13"
   },

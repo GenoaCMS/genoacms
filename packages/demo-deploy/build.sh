@@ -33,6 +33,7 @@ rm -rf "$public" "$functions/svelte" "$functions/artifacts.js" "$functions/bucke
 mkdir -p "$public"
 
 pnpm --filter @genoacms/sdk run build
+pnpm --filter @genoacms/svelte --filter @genoacms/react --filter @genoacms/vue run build
 pnpm --filter @genoacms/demo-support run build
 
 # The allowlist and the reader, as the compiled files the tests cover. Copied rather than restated:

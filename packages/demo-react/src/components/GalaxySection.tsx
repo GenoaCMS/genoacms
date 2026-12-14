@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Children } from '@genoacms/react'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { galaxy } from '../galaxy'
 import { idOf } from './site'
 
-interface GalaxySectionProps { anchor: string, eyebrow: string, heading: string, intro: string, content: ReactNode }
+interface GalaxySectionProps { anchor: string, eyebrow: string, heading: string, intro: string, content: readonly ResolvedNode[] }
 
 const GalaxySection = ({ anchor, eyebrow, heading, intro, content }: GalaxySectionProps): ReactNode => {
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -18,7 +20,7 @@ const GalaxySection = ({ anchor, eyebrow, heading, intro, content }: GalaxySecti
       </div>
       <div className={ui.galaxyStage}>
         <canvas className={ui.galaxyCanvas} ref={canvas} />
-        <div className={ui.galaxyOverlay}>{content}</div>
+        <div className={ui.galaxyOverlay}><Children nodes={content} /></div>
       </div>
     </section>
   )

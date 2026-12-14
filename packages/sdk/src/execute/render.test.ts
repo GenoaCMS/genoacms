@@ -95,7 +95,7 @@ beforeEach(() => {
 })
 
 describe('rendering a node', () => {
-  it.fails('RND-1: returns what the consumer\'s component built', async () => {
+  it('RND-1: returns what the consumer\'s component built', async () => {
     published(publicationOf())
     const hero = element('SECTION')
 
@@ -104,7 +104,7 @@ describe('rendering a node', () => {
     expect(rendered.ok && rendered.value).toBe(hero)
   })
 
-  it.fails('RND-1: resolves a prebuilt component by the name the publication carries', async () => {
+  it('RND-1: resolves a prebuilt component by the name the publication carries', async () => {
     // Not by the node's, which holds whatever the component was called when the *page* was built. A
     // publication is immutable, so the name it was released under is the stable one — renaming a
     // component between publishing it and building a page makes the two differ legitimately.
@@ -119,7 +119,7 @@ describe('rendering a node', () => {
     expect(rendered.ok).toBe(true)
   })
 
-  it.fails('RND-1: reports an empty list of failures when nothing went wrong', async () => {
+  it('RND-1: reports an empty list of failures when nothing went wrong', async () => {
     published(publicationOf())
 
     const rendered = await renderTree(verifier, node(), { components: { Hero: () => element('DIV') } })
@@ -129,7 +129,7 @@ describe('rendering a node', () => {
 })
 
 describe('passing values to parameters', () => {
-  it.fails('RND-1: passes them in the publication\'s order, not the page\'s', async () => {
+  it('RND-1: passes them in the publication\'s order, not the page\'s', async () => {
     // **The property the resolution seam exists for.** A component's attributes are positional and a node's data is
     // keyed, so the order has to come from the signed publication. Written with the page's keys in
     // the opposite order, so a renderer reading `data` would pass them the wrong way round and this
@@ -148,7 +148,7 @@ describe('passing values to parameters', () => {
     expect(received).toEqual([{ heading: 'first', body: 'second' }])
   })
 
-  it.fails('RND-1: looks a value up by the attribute\'s name and finds it through the uid', async () => {
+  it('RND-1: looks a value up by the attribute\'s name and finds it through the uid', async () => {
     // The join this whole path rests on: the order is uids, the page's keys are names, and the
     // publication's attributes are what connects them.
     published(publicationOf({ attributes: [{ reference: 'ref-9f2c', name: 'heading', title: 'Heading' }] }))
@@ -164,7 +164,7 @@ describe('passing values to parameters', () => {
     expect(received).toEqual([{ heading: 'Welcome' }])
   })
 
-  it.fails('RND-1: passes a list of resolved URLs through as it stands', async () => {
+  it('RND-1: passes a list of resolved URLs through as it stands', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'links', title: 'Links' }] }))
     let received: unknown[] = []
 
@@ -177,7 +177,7 @@ describe('passing values to parameters', () => {
     expect(received).toEqual([{ links: ['https://example.com'] }])
   })
 
-  it.fails('RND-1: refuses a page holding no value for a parameter', async () => {
+  it('RND-1: refuses a page holding no value for a parameter', async () => {
     // The page and the publication it pinned were written from one description, so a gap means one
     // of the two has been changed since. Calling anyway would leave the parameter undefined with
     // nothing to say which of the two documents is wrong.
@@ -191,7 +191,7 @@ describe('passing values to parameters', () => {
     expect(!rendered.ok && rendered.reason).toContain('node-missing-attribute')
   })
 
-  it.fails('RND-1: refuses a publication whose attributes share a name', async () => {
+  it('RND-1: refuses a publication whose attributes share a name', async () => {
     // The CMS refuses to save one, but publications are immutable and a page pins one — a release
     // made before that rule existed is still out there and still verifies. The page would store one
     // value where two belong.
@@ -206,7 +206,7 @@ describe('passing values to parameters', () => {
     expect(!rendered.ok && rendered.reason).toContain('publication-duplicate-attribute-name')
   })
 
-  it.fails('RND-1: refuses an order naming an attribute the publication does not describe', async () => {
+  it('RND-1: refuses an order naming an attribute the publication does not describe', async () => {
     const publication = publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] })
     publication.attributeOrder = ['a1', 'a2']
     published(publication)
@@ -233,7 +233,7 @@ describe('slots', () => {
   const child = (): ReadablePageNode =>
     node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
 
-  it.fails('RND-1: hands a component its children already rendered', async () => {
+  it('RND-1: hands a component its children already rendered', async () => {
     withChild()
     const card = element('ARTICLE')
     let received: unknown[] = []
@@ -248,7 +248,7 @@ describe('slots', () => {
     expect(received).toEqual([{ body: [card] }])
   })
 
-  it.fails('RND-1: keeps the children in the order the page holds them', async () => {
+  it('RND-1: keeps the children in the order the page holds them', async () => {
     withChild()
     let made = 0
     let received: Node[] = []
@@ -265,7 +265,7 @@ describe('slots', () => {
     expect(received.map(one => one.nodeName)).toEqual(['CARD-0', 'CARD-1', 'CARD-2'])
   })
 
-  it.fails('RND-1: calls a parent only after every child beneath it', async () => {
+  it('RND-1: calls a parent only after every child beneath it', async () => {
     withChild()
     const order: string[] = []
 
@@ -279,7 +279,7 @@ describe('slots', () => {
     expect(order).toEqual(['child', 'parent'])
   })
 
-  it.fails('RND-1: does not mistake an empty slot for a list of URLs', async () => {
+  it('RND-1: does not mistake an empty slot for a list of URLs', async () => {
     withChild()
     let received: unknown[] = []
 
@@ -298,7 +298,7 @@ describe('a fault in the documents fails the page', () => {
    * be rendering whatever was written to the bucket, minus the part that gave it away.
    */
 
-  it.fails('RND-1: refuses when a publication does not verify', async () => {
+  it('RND-1: refuses when a publication does not verify', async () => {
     answers.set('component-1/publication-1', { valid: false, reason: 'signature-invalid' })
 
     const rendered = await renderTree(verifier, node(), { components: { Hero: () => element('DIV') } })
@@ -306,13 +306,13 @@ describe('a fault in the documents fails the page', () => {
     expect(!rendered.ok && rendered.reason).toBe('signature-invalid')
   })
 
-  it.fails('RND-1: refuses when nothing is published at the pin', async () => {
+  it('RND-1: refuses when nothing is published at the pin', async () => {
     const rendered = await renderTree(verifier, node(), { components: { Hero: () => element('DIV') } })
 
     expect(!rendered.ok && rendered.reason).toContain('node-publication-absent')
   })
 
-  it.fails('RND-1: refuses a node that was never published', async () => {
+  it('RND-1: refuses a node that was never published', async () => {
     const rendered = await renderTree(
       verifier,
       { component: 'Hero', type: 'prebuilt', data: {} } as ReadablePageNode,
@@ -322,7 +322,7 @@ describe('a fault in the documents fails the page', () => {
     expect(!rendered.ok && rendered.reason).toContain('node-unpublished')
   })
 
-  it.fails('RND-1: refuses when the consumer supplied no component of that name', async () => {
+  it('RND-1: refuses when the consumer supplied no component of that name', async () => {
     // A consumer that has not been given the components this page is built from. Not a fault in the
     // page, and every other node of that component would fail identically.
     published(publicationOf())
@@ -332,7 +332,7 @@ describe('a fault in the documents fails the page', () => {
     expect(!rendered.ok && rendered.reason).toContain('component-not-supplied')
   })
 
-  it.fails('RND-1: refuses when what the consumer supplied is not callable', async () => {
+  it('RND-1: refuses when what the consumer supplied is not callable', async () => {
     published(publicationOf())
 
     const rendered = await renderTree(verifier, node(), {
@@ -342,7 +342,7 @@ describe('a fault in the documents fails the page', () => {
     expect(!rendered.ok && rendered.reason).toContain('component-not-a-function')
   })
 
-  it.fails('RND-1: fails the whole page for a fault in a child, not just that child', async () => {
+  it('RND-1: fails the whole page for a fault in a child, not just that child', async () => {
     // **The test that keeps the split honest in the direction that matters.** Containing this would
     // serve a page with the tampered node quietly missing from it.
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
@@ -369,7 +369,7 @@ describe('a fault in the code fails one node', () => {
     return node({ component: name, uid: 'component-2', publicationId })
   }
 
-  it.fails('RND-1: leaves a child out when its component throws, and renders the rest', async () => {
+  it('RND-1: leaves a child out when its component throws, and renders the rest', async () => {
     const tree = parentOf(broken('Bad', 'publication-2'))
     let received: unknown[] = []
 
@@ -384,7 +384,7 @@ describe('a fault in the code fails one node', () => {
     expect(received).toEqual([{ body: [] }])
   })
 
-  it.fails('RND-1: reports the node that failed and the reason', async () => {
+  it('RND-1: reports the node that failed and the reason', async () => {
     const tree = parentOf(broken('Bad', 'publication-2'))
 
     const rendered = await renderTree(verifier, tree, {
@@ -399,7 +399,7 @@ describe('a fault in the code fails one node', () => {
     ])
   })
 
-  it.fails('RND-1: invents nothing in the failed child\'s place', async () => {
+  it('RND-1: invents nothing in the failed child\'s place', async () => {
     // A stand-in would put something on the page that no component produced, which is worse than a
     // gap: it is content nobody signed.
     const tree = parentOf(broken('Bad', 'publication-2'), broken('Bad', 'publication-2'))
@@ -415,7 +415,7 @@ describe('a fault in the code fails one node', () => {
     expect(received).toEqual([])
   })
 
-  it.fails('RND-1: refuses a component that returns something other than a node', async () => {
+  it('RND-1: refuses a component that returns something other than a node', async () => {
     published(publicationOf())
 
     const rendered = await renderTree(verifier, node(), {
@@ -425,7 +425,7 @@ describe('a fault in the code fails one node', () => {
     expect(!rendered.ok && rendered.reason).toContain('component-returned-not-a-node')
   })
 
-  it.fails('RND-1: fails the page when it is the root whose code will not run', async () => {
+  it('RND-1: fails the page when it is the root whose code will not run', async () => {
     // The one place the two rules meet: containing a root failure would leave nothing to return.
     published(publicationOf())
 
@@ -460,7 +460,7 @@ describe('a component stopped by its own guard', () => {
     return node({ component: 'Runaway', uid: 'component-2', publicationId: 'publication-2' })
   }
 
-  it.fails('RND-1: renders the page around it', async () => {
+  it('RND-1: renders the page around it', async () => {
     const rendered = await renderTree(verifier, parentOf(runaway()), {
       components: {
         Hero: () => element('SECTION'),
@@ -471,7 +471,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok).toBe(true)
   })
 
-  it.fails('RND-1: names the guard that stopped it, and the limit it reached', async () => {
+  it('RND-1: names the guard that stopped it, and the limit it reached', async () => {
     const rendered = await renderTree(verifier, parentOf(runaway()), {
       components: {
         Hero: () => element('SECTION'),
@@ -484,7 +484,7 @@ describe('a component stopped by its own guard', () => {
     ])
   })
 
-  it.fails('RND-1: does not report it as an author bug', async () => {
+  it('RND-1: does not report it as an author bug', async () => {
     const rendered = await renderTree(verifier, parentOf(runaway()), {
       components: {
         Hero: () => element('SECTION'),
@@ -495,7 +495,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok && rendered.failures[0].reason).not.toContain('component-threw')
   })
 
-  it.fails('RND-1: accepts a trip thrown in another realm', async () => {
+  it('RND-1: accepts a trip thrown in another realm', async () => {
     // The case `instanceof` gets wrong: a consumer running components in a worker gets an error
     // whose constructor is a different object.
     const foreign = { name: 'GuardExhausted', guard: 'fuel', limit: 1_000, message: 'over budget' }
@@ -510,7 +510,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok && rendered.failures[0].reason).toContain('guard-exhausted: fuel')
   })
 
-  it.fails('RND-1: still reports an ordinary throw as an author bug', async () => {
+  it('RND-1: still reports an ordinary throw as an author bug', async () => {
     const rendered = await renderTree(verifier, parentOf(runaway()), {
       components: {
         Hero: () => element('SECTION'),
@@ -521,7 +521,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok && rendered.failures[0].reason).toContain('component-threw')
   })
 
-  it.fails('RND-1: does not take a component at its word about having been guarded', async () => {
+  it('RND-1: does not take a component at its word about having been guarded', async () => {
     // A component's own code can throw an error wearing the name. Without the family being checked
     // too, an author could report their bug as a bound doing its job.
     const rendered = await renderTree(verifier, parentOf(runaway()), {
@@ -534,7 +534,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok && rendered.failures[0].reason).toContain('component-threw')
   })
 
-  it.fails('RND-1: fails the page when the root is the one that tripped', async () => {
+  it('RND-1: fails the page when the root is the one that tripped', async () => {
     // The failure split's one meeting point, unchanged by the guards: containing a root failure
     // would leave nothing to return.
     published(publicationOf())
@@ -556,7 +556,7 @@ describe('what a dynamic component is handed in its slot', () => {
    */
   const page = () => new JSDOM('<!doctype html><body></body>').window.document
 
-  it.fails('RND-2: hands over a prebuilt child that leads nowhere', async () => {
+  it('RND-2: hands over a prebuilt child that leads nowhere', async () => {
     const host = page()
     published(publicationOf({
       type: 'dynamic', code: 'ignored', attributes: [{ reference: 'a1', name: 'body', title: 'Body' }]
@@ -589,7 +589,7 @@ describe('what a dynamic component is handed in its slot', () => {
 describe('what the renderer hands back', () => {
   const page = () => new JSDOM('<!doctype html><body></body>').window.document
 
-  it.fails('RND-1: returns a tree belonging to the page, not to the inert document', async () => {
+  it('RND-1: returns a tree belonging to the page, not to the inert document', async () => {
     // A consumer receives a node it can insert. Leaving it in the inert document would work by
     // accident, because appending adopts — but the renderer states that it places the tree.
     const host = page()
@@ -608,7 +608,7 @@ describe('what the renderer hands back', () => {
     expect(rendered.ok && rendered.value.ownerDocument).toBe(host)
   })
 
-  it.fails('RND-1: leaves a prebuilt component children where that component built them', async () => {
+  it('RND-1: leaves a prebuilt component children where that component built them', async () => {
     // Adoption is for untrusted code holding a node. A prebuilt component is the consuming
     // application's own, and moving its nodes between documents is not the renderer's business.
     const host = page()
@@ -642,7 +642,7 @@ describe('a dynamic component', () => {
     return node({ type: 'dynamic' })
   }
 
-  it.fails('RND-2: runs the entry function out of its published bundle', async () => {
+  it('RND-2: runs the entry function out of its published bundle', async () => {
     const built = element('SECTION')
     const tree = dynamic('ignored')
 
@@ -653,7 +653,7 @@ describe('a dynamic component', () => {
     expect(rendered.ok && rendered.value).toBe(built)
   })
 
-  it.fails('RND-2: is not given to a prebuilt component, whose code the consumer already owns', async () => {
+  it('RND-2: is not given to a prebuilt component, whose code the consumer already owns', async () => {
     // The boundary of the channel. A prebuilt component is this application's own function and can
     // close over anything it needs, so handing it a capability object would add an argument its
     // author never declared and shift nothing into place.
@@ -672,7 +672,7 @@ describe('a dynamic component', () => {
     expect(received).toEqual([{ heading: 'Welcome' }])
   })
 
-  it.fails('RND-2: receives what the consumer supplied, after its attributes', async () => {
+  it('RND-2: receives what the consumer supplied, after its attributes', async () => {
     const locale = { format: (value: string) => value }
     published(publicationOf({
       type: 'dynamic',
@@ -695,7 +695,7 @@ describe('a dynamic component', () => {
     expect(received.slice(0, 1)).toEqual(['Welcome'])
   })
 
-  it.fails('RND-2: gives every component the same object, not a copy each', async () => {
+  it('RND-2: gives every component the same object, not a copy each', async () => {
     // By reference, so a capability holding state is one capability. Building it per invocation
     // would make that silently impossible and is the obvious way to write this wrongly.
     const supplied = { shared: {} }
@@ -727,7 +727,7 @@ describe('a dynamic component', () => {
     for (const one of seen) expect(one).toBe(supplied)
   })
 
-  it.fails('RND-2: is called with its values in order, like any other component', async () => {
+  it('RND-2: is called with its values in order, like any other component', async () => {
     published(publicationOf({
       type: 'dynamic',
       code: 'ignored',
@@ -754,7 +754,7 @@ describe('a dynamic component', () => {
     expect(received[4]).toEqual({})
   })
 
-  it.fails('RND-2: does not consult the prebuilt map for a component that published code', async () => {
+  it('RND-2: does not consult the prebuilt map for a component that published code', async () => {
     const tree = dynamic('ignored')
 
     const rendered = await renderTree(verifier, tree, {
@@ -765,7 +765,7 @@ describe('a dynamic component', () => {
     expect(rendered.ok && rendered.value.nodeName).toBe('FROM-BUNDLE')
   })
 
-  it.fails('RND-2: contains a bundle that will not evaluate to the node that used it', async () => {
+  it('RND-2: contains a bundle that will not evaluate to the node that used it', async () => {
     // A verified artifact that is simply wrong. Its signature is fine; its code is not.
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'throw new Error("boom")' }))
@@ -780,7 +780,7 @@ describe('a dynamic component', () => {
     expect(rendered.ok && rendered.failures[0].reason).toContain('module-evaluation-failed')
   })
 
-  it.fails('RND-2: contains a bundle with no default export', async () => {
+  it('RND-2: contains a bundle with no default export', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'ignored' }))
 
@@ -811,7 +811,7 @@ describe('resolving one publication once', () => {
     return node({ data: { Body: [card, card, card] } as never })
   }
 
-  it.fails('RND-1: verifies a repeated publication once', async () => {
+  it('RND-1: verifies a repeated publication once', async () => {
     await renderTree(verifier, threeCards(), {
       components: { Hero: () => element('SECTION'), Card: () => element('ARTICLE') }
     })
@@ -819,7 +819,7 @@ describe('resolving one publication once', () => {
     expect(asked.filter(one => one === 'component-2/publication-2')).toHaveLength(1)
   })
 
-  it.fails('RND-1: evaluates a repeated bundle once', async () => {
+  it('RND-1: evaluates a repeated bundle once', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({
       uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'ignored'
@@ -835,7 +835,7 @@ describe('resolving one publication once', () => {
     expect(evaluated).toBe(1)
   })
 
-  it.fails('RND-1: still calls the component once per node', async () => {
+  it('RND-1: still calls the component once per node', async () => {
     // Resolving once must not turn into rendering once — three placements are three nodes.
     let calls = 0
 
@@ -846,7 +846,7 @@ describe('resolving one publication once', () => {
     expect(calls).toBe(3)
   })
 
-  it.fails('RND-1: remembers nothing between two renders', async () => {
+  it('RND-1: remembers nothing between two renders', async () => {
     const tree = threeCards()
 
     await renderTree(verifier, tree, {
@@ -861,7 +861,7 @@ describe('resolving one publication once', () => {
 })
 
 describe('what each kind of component is called with', () => {
-  it.fails('RND-1: calls a prebuilt component with one named props object, including multiple slots', async () => {
+  it('RND-1: calls a prebuilt component with one named props object, including multiple slots', async () => {
     published(publicationOf({
       attributes: [
         { reference: 'a1', name: 'heading', title: 'Heading' },
@@ -899,7 +899,7 @@ describe('what each kind of component is called with', () => {
     expect(leaves).toEqual([[{}], [{}]])
   })
 
-  it.fails('RND-1: calls a dynamic component positionally with its values and reserved arguments', async () => {
+  it('RND-1: calls a dynamic component positionally with its values and reserved arguments', async () => {
     published(publicationOf({
       type: 'dynamic',
       code: 'ignored',
@@ -932,7 +932,7 @@ describe('what each kind of component is called with', () => {
 describe('rendering a page of plain data', () => {
   const hoisted = async (components: Record<string, unknown>) => await hoistGenoa({ components } as never) as any
 
-  it.fails('RND-1: a failed page renders nothing and answers its reason', async () => {
+  it('RND-1: a failed page renders nothing and answers its reason', async () => {
     const reason = "page-absent: nothing is published as 'home'"
     const genoa = await hoisted({})
 
@@ -941,7 +941,7 @@ describe('rendering a page of plain data', () => {
     expect(rendered).toEqual({ ok: false, reason })
   })
 
-  it.fails('RND-1: onfailure receives each node fault', async () => {
+  it('RND-1: onfailure receives each node fault', async () => {
     const genoa = await hoisted({
       Hero: () => element('SECTION'),
       Bad: () => { throw new Error('author bug') }
@@ -964,7 +964,7 @@ describe('rendering a resolved node outside a hoist', () => {
     vi.unstubAllGlobals()
   })
 
-  it.fails('RND-1, RND-2: renderResolved grants no network unless given a fetch', async () => {
+  it('RND-1, RND-2: renderResolved grants no network unless given a fetch', async () => {
     const network = vi.fn(async () => ({}))
     const caller = await bridgeCallerNode()
     vi.stubGlobal('fetch', network)

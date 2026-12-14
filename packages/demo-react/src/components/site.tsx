@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { Children } from '@genoacms/react'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { columnsOf, cssImageOf, initialsOf, linesOf } from '@genoacms/demo-support/site'
 import { ui } from '@genoacms/demo-support/ui'
 
@@ -6,7 +8,7 @@ import { ui } from '@genoacms/demo-support/ui'
 
 const idOf = (anchor: string): string | undefined => anchor === '' ? undefined : anchor
 
-interface SitePageProps { brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: ReactNode, footer: string }
+interface SitePageProps { brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: readonly ResolvedNode[], footer: string }
 
 const SitePage = ({ brand, tagline, ctaLabel, ctaLink, body, footer }: SitePageProps): ReactNode =>
   <>
@@ -20,14 +22,14 @@ const SitePage = ({ brand, tagline, ctaLabel, ctaLink, body, footer }: SitePageP
         <a className={ui.headerCta} href={ctaLink}>{ctaLabel}</a>
       </div>
     </header>
-    <main className={ui.main} id="content">{body}</main>
+    <main className={ui.main} id="content"><Children nodes={body} /></main>
     <footer className={ui.footer}><p className={ui.footerText}>{footer}</p></footer>
   </>
 
 interface HeroProps {
   eyebrow: string, heading: string, lead: string,
   primaryLabel: string, primaryLink: string, secondaryLabel: string, secondaryLink: string,
-  aside: ReactNode
+  aside: readonly ResolvedNode[]
   background: readonly string[]
 }
 
@@ -45,14 +47,14 @@ const Hero = ({ eyebrow, heading, lead, primaryLabel, primaryLink, secondaryLabe
             {secondaryLabel !== '' && <a className={ui.buttonGhost} href={secondaryLink}>{secondaryLabel}</a>}
           </div>
         </div>
-        <div className={ui.heroAside}>{aside}</div>
+        <div className={ui.heroAside}><Children nodes={aside} /></div>
       </div>
     </section>
   )
 }
 
-const StatsBand = ({ stats }: { stats: ReactNode }): ReactNode =>
-  <section className={ui.stats}><div className={ui.statsInner}>{stats}</div></section>
+const StatsBand = ({ stats }: { stats: readonly ResolvedNode[] }): ReactNode =>
+  <section className={ui.stats}><div className={ui.statsInner}><Children nodes={stats} /></div></section>
 
 const Stat = ({ value, label }: { value: string, label: string }): ReactNode =>
   <div className={ui.stat}>
@@ -67,7 +69,7 @@ const Marquee = ({ text }: { text: string }): ReactNode =>
     </div>
   </div>
 
-interface SectionProps { anchor: string, eyebrow: string, heading: string, intro: string, content: ReactNode }
+interface SectionProps { anchor: string, eyebrow: string, heading: string, intro: string, content: readonly ResolvedNode[] }
 
 const Section = ({ anchor, eyebrow, heading, intro, content }: SectionProps): ReactNode =>
   <section className={ui.section} id={idOf(anchor)}>
@@ -75,12 +77,12 @@ const Section = ({ anchor, eyebrow, heading, intro, content }: SectionProps): Re
       {eyebrow !== '' && <p className={ui.eyebrow}>{eyebrow}</p>}
       <h2 className={ui.heading}>{heading}</h2>
       {intro !== '' && <p className={ui.intro}>{intro}</p>}
-      <div className={ui.content}>{content}</div>
+      <div className={ui.content}><Children nodes={content} /></div>
     </div>
   </section>
 
-const Grid = ({ columns, items }: { columns: number, items: ReactNode }): ReactNode =>
-  <div className={ui.grid} style={{ '--grid-columns': columnsOf(columns) } as CSSProperties}>{items}</div>
+const Grid = ({ columns, items }: { columns: number, items: readonly ResolvedNode[] }): ReactNode =>
+  <div className={ui.grid} style={{ '--grid-columns': columnsOf(columns) } as CSSProperties}><Children nodes={items} /></div>
 
 const FeatureCard = ({ tag, title, body }: { tag: string, title: string, body: string }): ReactNode =>
   <article className={ui.feature}>

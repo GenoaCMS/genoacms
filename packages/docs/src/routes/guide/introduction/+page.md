@@ -79,8 +79,9 @@ A component is one of two kinds:
 - **Dynamic.** The code is written in the CMS, after your application has shipped. A [language adapter](/guide/language-adapters/) checks it against that language's rules and compiles it, and the compiled code is signed and published with the page. `@genoacms/language-adapter-ts` ships today. An adapter for another language, even C, plugs in the same way.
 
 Pages are rendered by a client SDK in your application. `@genoacms/sdk` verifies published pages,
-runs their dynamic components and calls your prebuilt ones, with React, Svelte, Vue or no framework
-at all. See [rendering pages in your app](/guide/consumer/). A client SDK for another platform needs
+runs their dynamic components and calls your prebuilt ones. It works with no framework at all, and
+`@genoacms/react`, `@genoacms/svelte` and `@genoacms/vue` show a page with your framework's
+components. See [rendering pages in your app](/guide/consumer/). A client SDK for another platform needs
 only the root public key and a way to read the published files.
 
 ## Domain of use

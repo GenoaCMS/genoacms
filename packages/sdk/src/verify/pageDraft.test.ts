@@ -73,7 +73,7 @@ describe('reading a signed page draft', () => {
     expect(await verifier.pageTree('home')).toEqual({ valid: false, reason: WRONG_TYPE })
   }, SIGNING_MS)
 
-  it.fails('PRV-1: genoa.page refuses a draft stored at a page\'s path', async () => {
+  it('PRV-1: genoa.page refuses a draft stored at a page\'s path', async () => {
     const { source } = keys.recordingSource(publishedAtHome(signedDraft(TREE)))
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source } as never) as any

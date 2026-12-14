@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { VNode } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 
 defineProps<{
   anchor: string
-  startEyebrow: string, startHeading: string, startIntro: string, start: VNode[]
-  endEyebrow: string, endHeading: string, endIntro: string, end: VNode[]
+  startEyebrow: string, startHeading: string, startIntro: string, start: readonly ResolvedNode[]
+  endEyebrow: string, endHeading: string, endIntro: string, end: readonly ResolvedNode[]
 }>()
 </script>
 
@@ -24,7 +25,7 @@ defineProps<{
         <h2 :class="ui.duoHeading">{{ column.heading }}</h2>
         <p v-if="column.intro !== ''" :class="ui.duoIntro">{{ column.intro }}</p>
         <div :class="ui.content">
-          <component :is="child" v-for="(child, i) in column.content" :key="i" />
+          <Children :nodes="column.content" />
         </div>
       </div>
     </div>

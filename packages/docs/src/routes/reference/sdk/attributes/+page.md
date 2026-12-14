@@ -69,7 +69,7 @@ node.data[publication.attributes[uid].schema.title]
 Not `attribute.name`, which is the attribute's **prop name**: the key a prebuilt component receives
 the value under, and the parameter name of a dynamic one. `attributeNames(publication)` answers the
 page-data keys of a dynamic component in parameter order, `attributeProps(publication)` answers the
-`{ name, key }` pairs of a prebuilt one, and `resolvePage` goes further and hands back the values
+`{ name, key }` pairs of a prebuilt one, and `genoa.page` goes further and hands back the values
 themselves already bound.
 
 ### Numbers

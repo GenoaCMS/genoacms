@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { VNode } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 
-defineProps<{ stats: VNode[] }>()
+defineProps<{ stats: readonly ResolvedNode[] }>()
 </script>
 
 <template>
   <section :class="ui.stats">
     <div :class="ui.statsInner">
-      <component :is="child" v-for="(child, i) in stats" :key="i" />
+      <Children :nodes="stats" />
     </div>
   </section>
 </template>

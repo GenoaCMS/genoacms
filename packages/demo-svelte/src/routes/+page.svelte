@@ -1,10 +1,10 @@
 <script lang="ts">
   import { settings } from '@genoacms/demo-support/instance'
   import { loadPage, type Outcome } from '@genoacms/demo-support/page'
-  import GenoaComponent from '../genoa/GenoaComponent.svelte'
-  import { provideBindings, provideRenderOptions } from '../genoa/context'
+  import { svelte } from '@genoacms/svelte'
+  import ShownPage from '../components/ShownPage.svelte'
   import { passthrough } from '../galaxy'
-  import { bindings } from '../components/bindings'
+  import { components } from '../components'
   import { ui } from '@genoacms/demo-support/ui'
   import '@genoacms/demo-support/site.css'
   import type { PageProps } from './$types'
@@ -12,9 +12,8 @@
   /**
    * A SvelteKit consumer.
    *
-   * Fetching and verifying is `loadPage`, identical in all four demos. Everything Svelte-shaped is
-   * split in two: `src/genoa/` is the wrapper and is boilerplate, and `src/components/` is this
-   * application's own — which is the distinction the four demos exist to make visible.
+   * Fetching and verifying is `loadPage`, identical in all four demos. What is Svelte's is
+   * `@genoacms/svelte`, which shows the page, and `src/components/`, this application's own.
    *
    * **Fetched in the browser, not in `load`.** The server load supplies only the instance's secret
    * mark, which the browser cannot read (VFY-2). SvelteKit would happily fetch and verify this on the
@@ -26,13 +25,12 @@
    */
   const { data }: PageProps = $props()
 
-  provideBindings(bindings)
-  provideRenderOptions({ passthrough })
+  const hoisting = { components: svelte(components), grants: { passthrough } }
 
-  let outcome = $state<Outcome | undefined>(undefined)
+  let outcome = $state.raw<Outcome | undefined>(undefined)
 
   $effect(() => {
-    void loadPage(settings(import.meta.env as Record<string, string | undefined>), data)
+    void loadPage(settings(import.meta.env as Record<string, string | undefined>), hoisting, data)
       .then(result => { outcome = result })
   })
 </script>
@@ -43,7 +41,7 @@
     <p>Fetching and verifying…</p>
   </div>
 {:else if outcome.ok}
-  <GenoaComponent node={outcome.tree} />
+  <ShownPage genoa={outcome.genoa} page={outcome.page} />
 {:else}
   <div class={ui.refusal}>
     <h2>{outcome.reason}</h2>

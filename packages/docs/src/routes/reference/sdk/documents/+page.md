@@ -80,6 +80,12 @@ the manifest lists the key unrevoked. The file is accepted only if the SHA-256 o
 entry's `digest`, so the file needs no signature of its own. A key file is never rewritten, so it
 may be cached without bound; each verifier fetches it at most once.
 
+### How long a manifest is used
+
+A verifier keeps the last manifest that verified for 60 seconds, then reads it again. A document
+naming a key the manifest does not list reads it again at once, but no sooner than 5 seconds after
+the last read, and a key still unlisted is remembered as absent for 60 seconds.
+
 ### Rollback across page loads
 
 A verifier refuses a manifest with a lower `sequence` than one it has loaded. A fresh verifier has
@@ -195,7 +201,8 @@ attributeProps(prebuilt).value   // [{ name: 'heading', key: 'Hero heading' }, â
 attributeNames(dynamic).value    // ['Hero heading', 'Main body'] in parameter order
 ```
 
-`resolvePage` does this for you and hands back `values` already bound.
+`genoa.page` does this for you and hands back `values` already bound. It lists in `slots` which of
+them hold child nodes.
 
 The uid exists so an attribute can be **retitled** without breaking stored pages; the title is what a
 page's data is keyed by. The CMS refuses to save two attributes with the same title, which is what

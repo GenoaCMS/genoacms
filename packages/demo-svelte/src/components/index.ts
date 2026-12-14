@@ -18,35 +18,34 @@ import ContactCard from './site/ContactCard.svelte'
 import GalaxySection from './site/GalaxySection.svelte'
 import Duo from './site/Duo.svelte'
 import Carousel from './site/Carousel.svelte'
-import type { Bindings } from '../genoa/context'
 
 /**
  * This consumer's components — ordinary Svelte components, which is the point.
  *
- * They take named props and know nothing about GenoaCMS; a slot arrives as a snippet, which is what
- * a Svelte developer expects children to be. The only GenoaCMS-shaped thing here is this map.
+ * They take named props and know nothing about GenoaCMS beyond `Children`, which renders a slot.
+ * The only GenoaCMS-shaped thing here is this record, keyed by published name.
  */
-const bindings: Bindings = {
-  demoPage: DemoPage as never,
-  demoSection: DemoSection as never,
-  demoCard: DemoCard as never,
-  demoNote: DemoNote as never,
-  sitePage: SitePage as never,
-  siteHero: Hero as never,
-  siteStats: StatsBand as never,
-  siteStat: Stat as never,
-  siteMarquee: Marquee as never,
-  siteSection: Section as never,
-  siteGalaxy: GalaxySection as never,
-  siteDuo: Duo as never,
-  siteCarousel: Carousel as never,
-  siteGrid: Grid as never,
-  siteFeature: FeatureCard as never,
-  siteSpeaker: SpeakerCard as never,
-  siteAgendaItem: AgendaItem as never,
-  siteTicket: TicketTier as never,
-  siteFaq: FaqItem as never,
-  siteContact: ContactCard as never
+const components = {
+  demoPage: DemoPage,
+  demoSection: DemoSection,
+  demoCard: DemoCard,
+  demoNote: DemoNote,
+  sitePage: SitePage,
+  siteHero: Hero,
+  siteStats: StatsBand,
+  siteStat: Stat,
+  siteMarquee: Marquee,
+  siteSection: Section,
+  siteGalaxy: GalaxySection,
+  siteDuo: Duo,
+  siteCarousel: Carousel,
+  siteGrid: Grid,
+  siteFeature: FeatureCard,
+  siteSpeaker: SpeakerCard,
+  siteAgendaItem: AgendaItem,
+  siteTicket: TicketTier,
+  siteFaq: FaqItem,
+  siteContact: ContactCard
 }
 
-export { bindings }
+export { components }

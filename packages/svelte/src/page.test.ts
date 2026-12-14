@@ -102,7 +102,7 @@ afterEach(async () => {
 })
 
 describe('GenoaPage in Svelte', () => {
-  it.fails('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
+  it('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
     const { target } = await show(await hoisted(await components()), gallery())
 
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
@@ -112,7 +112,7 @@ describe('GenoaPage in Svelte', () => {
       .toEqual(['dark', 'dark', 'dark', 'dark'])
   })
 
-  it.fails('FWK-1: genoa.render mounts and unmounts a Svelte component', async () => {
+  it('FWK-1: genoa.render mounts and unmounts a Svelte component', async () => {
     const genoa = await hoisted(await components())
 
     const rendered = await genoa.render(gallery())
@@ -126,7 +126,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(host.querySelector('section, article')).toBeNull())
   })
 
-  it.fails('FWK-1: a component that throws while mounting is reported', async () => {
+  it('FWK-1: a component that throws while mounting is reported', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -138,7 +138,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Broken', reason: 'component-threw: Error: broken' })
   })
 
-  it.fails('FWK-1: a child that throws is reported under the mounted node', async () => {
+  it('FWK-1: a child that throws is reported under the mounted node', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ ...await components(), Broken })
     const onfailure = vi.fn()
@@ -150,7 +150,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Gallery', reason: 'component-threw: Error: broken' })
   })
 
-  it.fails('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
+  it('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -160,7 +160,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).not.toHaveBeenCalled()
   })
 
-  it.fails('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
+  it('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
     const genoa = await hoisted(await components(), { loader: asideLoader })
 
     const { target } = await show(genoa, pageOf(dynamicNode('Panel', [[card('inside')]], [0])))
@@ -170,7 +170,7 @@ describe('GenoaPage in Svelte', () => {
     expect(placed.parentElement?.style.display).toBe('contents')
   })
 
-  it.fails('FWK-2: a refused page renders nothing and calls onrefused', async () => {
+  it('FWK-2: a refused page renders nothing and calls onrefused', async () => {
     const onrefused = vi.fn()
 
     const { target } = await show(await hoisted(await components()), unregistered(), { onrefused })
@@ -180,7 +180,7 @@ describe('GenoaPage in Svelte', () => {
     expect(target.querySelector('section, article')).toBeNull()
   })
 
-  it.fails('FWK-2: a new page replaces the old', async () => {
+  it('FWK-2: a new page replaces the old', async () => {
     const { target, app } = await show(await hoisted(await components()), gallery())
 
     app.show(pageOf(card('fresh')))
@@ -190,7 +190,7 @@ describe('GenoaPage in Svelte', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it.fails('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
+  it('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
     const rendered = await renderedOnServer(gallery([dynamicNode('Badge', ['x'])]))
 
     expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'three'])
@@ -199,14 +199,14 @@ describe('GenoaPage in Svelte', () => {
     expect(placeholdersIn(start)).toHaveLength(1)
   }, 60_000)
 
-  it.fails('FWK-2: outside a provided hoist the component fails', async () => {
+  it('FWK-2: outside a provided hoist the component fails', async () => {
     const { GenoaPage } = await entry()
 
     expect(() => mount(GenoaPage, { target: newTarget(), props: { page: gallery() } }))
       .toThrow('genoa-not-provided: GenoaPage is outside a provided hoist')
   })
 
-  it.fails('FWK-2: without onrefused a refusal reaches console.error', async () => {
+  it('FWK-2: without onrefused a refusal reaches console.error', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await show(await hoisted(await components()), unregistered())
@@ -215,7 +215,7 @@ describe('GenoaPage in Svelte', () => {
       .toContain('component-not-supplied: '))
   })
 
-  it.fails('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
+  it('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
     const genoa = await hoisted(await components(), {
       grants: { passthrough: { locale: 'en', site: 'voyage' } },
       loader: readingOrThrowingLoader
@@ -230,7 +230,7 @@ describe('GenoaPage in Svelte', () => {
       .toHaveBeenCalledWith({ component: 'Thrower', reason: 'component-threw: Error: dynamic broke' }))
   })
 
-  it.fails('FWK-2: Children outside a GenoaPage fails', async () => {
+  it('FWK-2: Children outside a GenoaPage fails', async () => {
     const LoneChildren = (await import('../test/fixtures/LoneChildren.svelte')).default
     const genoa = await hoisted(await components())
 
@@ -304,7 +304,7 @@ describe('GenoaPage in Svelte', () => {
     expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('FWK-2: a server render follows nothing', async () => {
+  it('FWK-2: a server render follows nothing', async () => {
     const ondraft = vi.fn(() => () => {})
 
     const rendered = await renderedOnServer(gallery(), { ondraft })

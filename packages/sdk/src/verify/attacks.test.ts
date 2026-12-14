@@ -177,7 +177,7 @@ describe('the instance before any attack', () => {
   /** What a component returns. Duck-typed deliberately: the SDK permits execution in another realm. */
   const element = (name: string) => ({ nodeType: 1, nodeName: name }) as unknown as Node
 
-  it.fails('renders, and evaluates the published code exactly once', async () => {
+  it('renders, and evaluates the published code exactly once', async () => {
     const client = verifier()
     const rendered = await renderTree(client, (await readPage(client)).value, {
       loader: async (code) => {
@@ -212,7 +212,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
     }
   }
 
-  it.fails('is refused, and the hostile code is never evaluated', async () => {
+  it('is refused, and the hostile code is never evaluated', async () => {
     const client = verifier()
     // Read the page *before* the swap: the attacker cannot be assumed to strike between two of the
     // consumer's own fetches, and the page tree is not what was tampered with.
@@ -226,7 +226,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
     expect((globalThis as Record<string, unknown>).__pwned).toBeUndefined()
   })
 
-  it.fails('fails at verification rather than at execution', async () => {
+  it('fails at verification rather than at execution', async () => {
     // The distinction the demonstration rests on. Code that is refused because it *threw* was still
     // code that ran; this must never get that far, so the reason has to name the signature.
     const client = verifier()
@@ -238,7 +238,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
     expect(!resolved.ok && resolved.reason).toContain('envelope-signature-invalid')
   })
 
-  it.fails('is refused even when the whole publication is re-signed by the attacker', async () => await pastRefreshWait(async () => {
+  it('is refused even when the whole publication is re-signed by the attacker', async () => await pastRefreshWait(async () => {
       // The obvious escalation: rather than editing the payload and leaving a broken signature, sign
       // the tampered publication properly. It is then a perfectly valid document -- signed by a key
       // that is not this instance's, which is the only thing separating it from a genuine one.
@@ -254,7 +254,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
 })
 
 describe('attack 2 — an artifact signed by an unknown key', () => {
-  it.fails('refuses a publication whose key the registry does not list', async () => await pastRefreshWait(async () => {
+  it('refuses a publication whose key the registry does not list', async () => await pastRefreshWait(async () => {
       const client = verifier()
       bucket[publicationPath(UID, PUBLICATION_ID)] =
         signedByAttacker('genoacms.componentPublication.v1', publication())

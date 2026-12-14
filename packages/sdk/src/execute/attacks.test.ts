@@ -189,7 +189,7 @@ const renderBeside = async (hostileBody: string) => {
  * containments below would all "pass" against a runtime that ran nothing at all.
  */
 describe('the runtime before any attack', () => {
-  it.fails('renders what the adapter compiled, with nothing failed', async () => {
+  it('renders what the adapter compiled, with nothing failed', async () => {
     const rendered = await renderBeside(HONEST_BODY)
 
     expect(rendered).toMatchObject({ ok: true })
@@ -220,7 +220,7 @@ describe('attack 4 — a component with an unbounded loop', () => {
     expect(committing(ESCALATED)).toEqual([])
   })
 
-  it.fails('is terminated by fuel, and the page renders around it', async () => {
+  it('is terminated by fuel, and the page renders around it', async () => {
     const rendered = await renderBeside(ESCALATED)
 
     expect(rendered).toMatchObject({ ok: true })
@@ -245,7 +245,7 @@ describe('attack 5 — a component allocating without bound', () => {
     expect(committing(SIZED)).toEqual([])
   })
 
-  it.fails('is terminated by the allocation guard, and the page renders around it', async () => {
+  it('is terminated by the allocation guard, and the page renders around it', async () => {
     const rendered = await renderBeside(SIZED)
 
     expect(rendered).toMatchObject({ ok: true })
@@ -255,7 +255,7 @@ describe('attack 5 — a component allocating without bound', () => {
     expect(rendered.ok && rendered.value.childNodes.length).toBe(1)
   })
 
-  it.fails('is terminated when the memory is taken a concatenation at a time', async () => {
+  it('is terminated when the memory is taken a concatenation at a time', async () => {
     // The shape a `new Array` denylist would miss entirely: nothing is constructed, and the string
     // grows until it is the whole heap.
     const rendered = await renderBeside(GROWN)
@@ -310,7 +310,7 @@ describe('attack 10 — the denylist bypassed by rebuilding a banned name', () =
     expect(committing(ASSEMBLED)).toEqual([])
   })
 
-  it.fails('reaches the global object, and nothing stops it', async () => {
+  it('reaches the global object, and nothing stops it', async () => {
     const rendered = await renderBeside(ASSEMBLED)
 
     // It renders. Not terminated, not contained, not reported: an ordinary successful component.

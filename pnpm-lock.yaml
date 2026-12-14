@@ -529,6 +529,9 @@ importers:
       '@genoacms/demo-support':
         specifier: workspace:*
         version: link:../demo-support
+      '@genoacms/react':
+        specifier: workspace:*
+        version: link:../react
       '@genoacms/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -622,6 +625,9 @@ importers:
       '@genoacms/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@genoacms/svelte':
+        specifier: workspace:*
+        version: link:../svelte
       '@genoacms/sveltekit-adapter-cloud-run-functions':
         specifier: workspace:*
         version: link:../sveltekit-adapter-cloud-run-functions
@@ -692,6 +698,9 @@ importers:
       '@genoacms/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@genoacms/vue':
+        specifier: workspace:*
+        version: link:../vue
       three:
         specifier: ^0.181.0
         version: 0.181.2

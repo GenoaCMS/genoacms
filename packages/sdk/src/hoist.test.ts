@@ -115,7 +115,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it.fails('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
+  it('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []
@@ -136,7 +136,7 @@ describe('hoisting the SDK', () => {
     expect((received[0] as { authors: unknown[] }).authors[0]).toBe(ada)
   }, SIGNING_MS)
 
-  it.fails('INI-1, FJ1a: a reading hoist verifies the manifest before it answers', async () => {
+  it('INI-1, FJ1a: a reading hoist verifies the manifest before it answers', async () => {
     const { source } = keys.recordingSource(bucket())
     let delivered = false
     const slow: Source = {
@@ -159,7 +159,7 @@ describe('hoisting the SDK', () => {
     expect(genoa.verifier).toBeInstanceOf(Verifier)
   }, SIGNING_MS)
 
-  it.fails('INI-1, FJ1c: a rendering hoist reads nothing and has no page', async () => {
+  it('INI-1, FJ1c: a rendering hoist reads nothing and has no page', async () => {
     const network = vi.fn()
     vi.stubGlobal('fetch', network)
 
@@ -172,7 +172,7 @@ describe('hoisting the SDK', () => {
     expect(network).not.toHaveBeenCalled()
   })
 
-  it.fails('INI-1: half a configuration is refused', async () => {
+  it('INI-1: half a configuration is refused', async () => {
     const { source } = keys.recordingSource(bucket())
     const message = 'rootPublicKey and storage are given together or not at all'
 
@@ -202,7 +202,7 @@ describe('grants to components written in the CMS', () => {
   const answering = () => vi.fn(async (_url: string, _init?: unknown) => ({}))
   const hoisted = async (options: Record<string, unknown> = {}) => await hoistGenoa(options as never) as any
 
-  it.fails('INI-2, RND-2: a dynamic component has no network unless granted', async () => {
+  it('INI-2, RND-2: a dynamic component has no network unless granted', async () => {
     const caller = await bridgeCallerNode()
     const network = answering()
     vi.stubGlobal('fetch', network)
@@ -217,7 +217,7 @@ describe('grants to components written in the CMS', () => {
     expect(network).not.toHaveBeenCalled()
   })
 
-  it.fails('INI-2: fetch true grants the environment\'s fetch, and a function grants itself', async () => {
+  it('INI-2: fetch true grants the environment\'s fetch, and a function grants itself', async () => {
     const caller = await bridgeCallerNode()
     const environment = answering()
     const granted = answering()
@@ -236,7 +236,7 @@ describe('grants to components written in the CMS', () => {
     expect(environment).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('INI-2, RND-2: a granted document owns the rendered nodes', async () => {
+  it('INI-2, RND-2: a granted document owns the rendered nodes', async () => {
     vi.stubGlobal('document', newDocument())
     const granted = newDocument()
     const genoa = await hoisted({
@@ -252,7 +252,7 @@ describe('grants to components written in the CMS', () => {
     expect(rendered.value.ownerDocument).toBe(granted)
   })
 
-  it.fails('INI-2: a passthrough of one call is shallow-merged over the hoisted one', async () => {
+  it('INI-2: a passthrough of one call is shallow-merged over the hoisted one', async () => {
     const hoistedPassthrough = { a: 1, b: 1, c: { x: 1, y: 1 } }
     const original = structuredClone(hoistedPassthrough)
     const received: unknown[] = []

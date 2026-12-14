@@ -1,6 +1,5 @@
 import { settings } from '@genoacms/demo-support/instance'
 import { loadPage } from '@genoacms/demo-support/page'
-import { renderResolved } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { components } from './components/index'
 import { passthrough } from './galaxy'
@@ -9,18 +8,16 @@ import '@genoacms/demo-support/site.css'
 /**
  * A consumer with no framework at all.
  *
- * ## The shortest of the four, and the one that needs no wrapper
+ * ## The shortest of the four
  *
- * The SDK's own renderer already walks a resolved tree and produces a DOM node, so a consumer whose
- * components are plain functions returning nodes has nothing to write: `renderResolved` *is* the
- * wrapper. The other three demos exist because a React or Vue consumer wants its own components
- * rather than these, and that is what a wrapper buys.
+ * The SDK's own renderer produces a DOM node, so a consumer whose components are plain functions
+ * returning nodes has nothing more to write: `genoa.render` shows the page. The other three demos use
+ * a framework package, because a React or Vue consumer wants its own components rather than these.
  *
  * ## What a component is here
  *
- * A function taking one props object and returning a node (RND-1). See `src/components/`,
- * which is the whole of what a consumer writes here — there is no `src/genoa/`, because there is no
- * wrapper to write.
+ * A function taking one props object and returning a node (RND-1). See `src/components/`, which is
+ * the whole of what a consumer writes here.
  */
 
 const mount = document.querySelector('#app') as HTMLElement
@@ -54,10 +51,11 @@ const showLoading = (): void => {
 
 const main = async (): Promise<void> => {
   showLoading()
-  const outcome = await loadPage(settings(import.meta.env as Record<string, string | undefined>))
+  const hoisting = { components, grants: { passthrough } }
+  const outcome = await loadPage(settings(import.meta.env as Record<string, string | undefined>), hoisting)
   if (!outcome.ok) return report(outcome.reason, outcome.detail)
 
-  const rendered = await renderResolved(outcome.tree, { components, passthrough })
+  const rendered = await outcome.genoa.render(outcome.page)
   if (!rendered.ok) return report('The page could not be rendered.', rendered.reason)
 
   mount.replaceChildren(rendered.value)

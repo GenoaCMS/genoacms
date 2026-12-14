@@ -1,186 +1,153 @@
-# Writing a framework wrapper
+# Writing a framework renderer
 
-`@genoacms/sdk` is headless. It fetches a published page, verifies every signature, checks every pin
-and binds each value to what its component takes — and then stops, because everything after that is
-framework-shaped.
+`@genoacms/sdk` reads a page, verifies it and binds each value to what its component takes. What is
+left is framework-shaped: putting *your framework's* component on the screen.
 
-A **wrapper** is the piece that turns the SDK's answer into your framework's components. It is
-usually 40–60 lines. This document is how to write one, and there is a prompt at the end you can hand
-to an LLM to write it for you.
+`@genoacms/react`, `@genoacms/vue` and `@genoacms/svelte` do that for three frameworks. For another
+one, you write a **renderer**, on the same public contract those three use. There is a prompt at the
+end you can hand to an LLM to write it for you.
 
-Four are maintained in this repository as worked examples — `packages/demo-svelte` (SvelteKit),
-`demo-react`, `demo-vue` and `demo-vanilla`. They render the same page, from the same SDK, and
-differ **only** in the wrapper and in how each serves the instance's documents to the browser.
-
-## What the SDK gives you
+## The contract is one function
 
 ```ts
-import { Verifier, httpSource, resolvePage } from '@genoacms/sdk'
+import { defineRenderer } from '@genoacms/sdk'
 
-const verifier = new Verifier({ rootPublicKey, source: httpSource(origin) })
+const solid = components => defineRenderer({
+  components,                                  // by publication name
+  mount (component, node, host, view) {
+    // put `component` into the `host` element, with node.values as its props
+    return () => { /* remove what was added */ }
+  }
+})
 
-const page = await verifier.pageTree('home')     // verified, or refused
-if (page === undefined || !page.valid) { /* nothing safe to render */ }
+const genoa = await hoistGenoa({ rootPublicKey, storage, components: solid({ Hero, Card }) })
 
-const resolved = await resolvePage(verifier, page.value)
-```
-
-`resolvePage` returns a tree of `ResolvedNode`:
-
-```ts
-type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
-
-interface ResolvedNodeBase {
-  name: string              // the published name — what your component map is keyed by
-  component: string         // what the *page* called it; for reporting only
-  publication: ComponentPublication
-}
-
-interface ResolvedPrebuiltNode extends ResolvedNodeBase {
-  type: 'prebuilt'
-  values: Record<string, ResolvedValue>   // keyed by prop name
-}
-
-interface ResolvedDynamicNode extends ResolvedNodeBase {
-  type: 'dynamic'
-  values: ResolvedValue[]                 // in parameter order
-  executable: PublishedExecutable
+const page = await genoa.page('home')
+if (page.ok) {
+  const rendered = await genoa.render(page)
+  if (rendered.ok) main.append(rendered.value)    // rendered.unmount() removes it again
 }
 ```
 
-**`values` is the important part.** A prebuilt node's is already a props object, so a wrapper never
-reads `attributeOrder` and never sees the page's own keys. A slot appears in it as an array of child
-`ResolvedNode`s — use `isChildren(value)` to tell one from a list of URLs.
+That is a working integration. `genoa.render` renders the whole page to a DOM node, calling `mount`
+for each prebuilt node that is the root or sits under a component written in the CMS.
 
-## The five rules
-
-**1. Key your components by `node.name`, not `node.component`.** A publication is immutable, so the
-name it was released under never changes. A page carries whatever the component was called when the
-page was built, and renaming a component in the CMS makes the two differ legitimately.
-
-**2. Pass `node.values` as the props.** It is keyed by the prop names set in the CMS, so the map holds
-components and nothing else:
-
-```ts
-const bindings = { Hero, Card }
-```
-
-Your components' prop names must be the ones set in the registrar.
-
-**3. Recurse into slots first.** A parent is rendered with its children already built.
-
-**4. A missing component must fail the page, not the node.** A page naming a component you have not
-supplied is a page you cannot render; dropping the section serves a page quietly missing part of
-itself. `missingComponents(tree, Object.keys(bindings))` gives you the list up front.
-
-**5. Hand a dynamic component to the SDK.** A component authored in the CMS is compiled to a
-function that returns a **DOM node** and takes its slot as `Node[]`. It cannot take React children or
-Vue vnodes and cannot be one. When `node.type` is `'dynamic'`, call `renderResolved(node)` on that
-whole subtree and place the node it returns:
-
-```tsx
-const host = useRef(null)
-useEffect(() => {
-  renderResolved(node).then(r => { if (r.ok) host.current.replaceChildren(r.value) })
-}, [node])
-return <div ref={host} />
-```
-
-Place the node — never serialize it to markup. `innerHTML` or `{@html}` would discard every event
-handler the component attached.
-
-**Thread the render options through.** `renderResolved(node)` with no options gives a dynamic
-component an empty `passthrough`, the page's own document, and the environment's `fetch`. That is a
-reasonable default and it is not yours to fix silently: `passthrough` is the consuming application's
-security decision — the one channel by which a component reaches anything the application owns — so a
-wrapper that swallows it takes that decision away from the person using the wrapper. Accept the same
-options a consumer would pass to `renderPage`, and hand them on:
-
-```tsx
-renderResolved(node, { components, passthrough, document, fetch })
-```
-
-The consumer guide (`/guide/consumer/`, in `packages/docs`) documents what each one grants. A wrapper
-should repeat the caution rather than the detail: **whatever the application puts in `passthrough` is
-granted to code nobody on the consumer's side reviewed**, and passing `fetch` there gives every
-component the network.
-
-Nothing else about a dynamic component is a wrapper's concern. The `bridge` it uses and the `dom`
-facade it builds from are constructed inside the signed artifact and by the SDK respectively; there
-is no option that widens either, and a wrapper cannot supply them.
-
-## What each framework needs
-
-| | how a slot is passed |
+| Argument | |
 | :--- | :--- |
-| **React** | Map children to elements and pass them as a prop. `ReactNode` is a value, so this is direct. |
-| **Vue** | Map children to vnodes with `h()` and pass them as a prop — not through `v-slot`, which adds a naming convention neither the CMS nor the SDK has. |
-| **Svelte** | Pass the children as **data** and give consumers one `<GenoaChildren nodes={…} />` component. Svelte has no value meaning "already-rendered content"; a snippet cannot be constructed and handed over as a prop, and trying renders nothing at all, silently. Avoid naming a local `props` — it collides with the `$props` rune in the generated code, and the error blames the rune. |
-| **none** | Nothing to write — `renderResolved` already returns a DOM node. |
+| `component` | The entry of `components` under `node.name` |
+| `node` | The resolved node: `values` keyed by prop name, and `slots`, the keys that hold child nodes |
+| `host` | An element to mount into. It has `display: contents` and is not yet in the document |
+| `view` | What the renderer asks the SDK for, below |
 
-Put your bindings in **context** (Svelte, Vue) or a provider (React) so a consumer's components
-receive only their values, never the wrapper's machinery.
+Four rules:
+
+1. **Pass `node.values` as the props.** They are keyed by the prop names set in the CMS.
+2. **Render slots yourself.** For each name in `node.slots` the value is an array of child nodes.
+   Render them through `view`, in your framework.
+3. **Return a function that removes what you added**, so that the SDK can clean up.
+4. **Let a failure be known.** A `mount` that throws fails its node. An error your framework catches
+   later goes to `view.report({ component: node.component, reason })`.
+
+## `view`
+
+```ts
+interface PageView<C> {
+  componentFor: (node: ResolvedPrebuiltNode) => C          // your component for a prebuilt node
+  render: (node: ResolvedNode) => Promise<Rendered>        // a subtree as a DOM node
+  report: (failure: NodeFailure) => void                   // a component error your framework caught
+}
+```
+
+A **dynamic** component is compiled to a function that returns a DOM node and takes its slot as
+`Node[]`. It cannot be a component of your framework. When a child's `type` is `'dynamic'`, call
+`view.render(child)`, place the returned node into an element, and call its `unmount` when the
+element goes away:
+
+```ts
+const rendered = await view.render(child)
+if (rendered.ok) {
+  element.replaceChildren(rendered.value)
+  // later: rendered.unmount()
+}
+```
+
+Place the node, never its markup: `innerHTML` or `{@html}` would discard every event handler the
+component attached.
+
+## Rendering in your framework's own tree
+
+`genoa.render` gives a DOM node. A framework usually wants the page inside its own component tree, so
+that context, routing and error boundaries work. `genoa.view(page)` is for that:
+
+```ts
+const viewed = genoa.view(page, { onfailure })
+if (!viewed.ok) refuse(viewed.reason)
+else show(viewed.root, viewed.view)
+```
+
+Your page component walks `viewed.root`: a prebuilt node becomes your framework's element from
+`view.componentFor(node)`, and a dynamic one a host element filled through `view.render(node)`. Put
+`view` in context, so that a consumer's component can render its slot with a `Children` component
+and receive only its own props.
+
+The source of `packages/react`, `packages/vue` and `packages/svelte` shows each of these.
 
 ## A prompt for an LLM
 
-Copy this, fill in the framework, and paste it along with your component list.
+Copy this, fill in the framework, and paste it.
 
-> I am writing a rendering wrapper for `@genoacms/sdk`, a headless CMS client SDK, in
+> I am writing a renderer for `@genoacms/sdk`, a headless CMS client SDK, for
 > **&lt;FRAMEWORK&gt;**.
->
-> The SDK exposes `resolvePage(verifier, tree)`, which returns a tree of `ResolvedNode`:
 >
 > ```ts
 > type ResolvedNode =
->   | { type: 'prebuilt', name: string, component: string, values: Record<string, ResolvedValue> }
->   | { type: 'dynamic', name: string, component: string, values: ResolvedValue[],
->       executable: { platform: string, executableCode: string, compiledAt: number } }
-> type ResolvedValue = boolean | number | string | readonly string[] | readonly ResolvedNode[]
+>   | { type: 'prebuilt', name: string, component: string, values: Record<string, unknown>, slots: string[] }
+>   | { type: 'dynamic', name: string, component: string, values: unknown[], slots: number[] }
+>
+> interface PageView<C> {
+>   componentFor: (node: ResolvedPrebuiltNode) => C
+>   render: (node: ResolvedNode) => Promise<
+>     | { ok: true, value: Node, unmount: () => void }
+>     | { ok: false, reason: string }>
+>   report: (failure: { component: string, reason: string }) => void
+> }
+>
+> defineRenderer<C>({
+>   components: Record<string, C>,   // by publication name
+>   mount (component: C, node: ResolvedPrebuiltNode, host: Element, view: PageView<C>): (() => void) | void
+> })
 > ```
 >
-> It also exposes `isChildren(value)` — true when a value is a slot rather than a list of URLs —
-> `missingComponents(tree, suppliedNames)`, and `renderResolved(node, { components })`, which renders
-> a subtree to a DOM `Node`.
+> A site uses it as `hoistGenoa({ components: myRenderer({ Hero }) })`, then either
+> `genoa.render(page)` for a DOM node, or `genoa.view(page, { onfailure })`, which answers
+> `{ ok: true, root, view }` or `{ ok: false, reason }`.
 >
-> Write a wrapper component that renders a `ResolvedNode` tree using **&lt;FRAMEWORK&gt;**
-> components, following these rules exactly:
+> Write the renderer, a `Children` component taking `nodes`, and a `GenoaPage` component taking
+> `page`, following these rules exactly:
 >
-> 1. Resolve each node's component from a map keyed by `node.name` (**not** `node.component`).
-> 2. The map holds, per component, the framework component. A prebuilt node's `values` is keyed by
->    prop name: pass each entry as the prop of that name. Do not derive prop names from anything else.
-> 3. For a value where `isChildren(value)` is true, recurse into each child first and pass the
->    results as that prop.
-> 4. If `node.name` is not in the map, **fail the whole render** with a clear error. Do not skip the
->    node and do not render a placeholder.
-> 5. If `node.type` is `'dynamic'`, do not try to render it as a framework component. Call
->    `renderResolved(node, options)`, await it, and place the returned DOM node into a host element
->    using the framework's ref/action mechanism. Never use `innerHTML` or an equivalent. `options`
->    are the render options the application gave the wrapper — `components`, `passthrough`,
->    `document`, `fetch` — passed through unchanged rather than defaulted by the wrapper.
-> 6. Pass the component map through context/provider rather than threading it through every
->    component's props.
->
-> My components are: &lt;LIST EACH COMPONENT, ITS PUBLISHED NAME, AND ITS PROPS&gt;
+> 1. `mount` mounts the component into `host` with `node.values` as its props, and returns a function
+>    that removes it. Errors the framework catches go to `view.report`.
+> 2. For each prop named in `node.slots`, the value is an array of child nodes, which the component
+>    renders with `<Children nodes={…} />`.
+> 3. A prebuilt child renders as the framework's component from `view.componentFor(child)`.
+> 4. A dynamic child renders as an element with `display: contents`, filled with the node from
+>    `view.render(child)`. Never use `innerHTML` or an equivalent. Call `unmount` when the element
+>    goes away, also when the render finishes after it has gone.
+> 5. Pass `view` through context, not through the props of a consumer's components.
+> 6. `GenoaPage` asks `genoa.view` again only when `page` changes, and tells the application when the
+>    answer is a refusal.
 >
 > Write idiomatic **&lt;FRAMEWORK&gt;**. Explain any place where the framework cannot express one of
 > these rules directly.
 
-## A note on SvelteKit, and on server rendering generally
+## Server rendering
 
-The Svelte demo is a **SvelteKit** application, and it deliberately does *not* fetch the page in
-`load`. SvelteKit would happily verify on the server and send the result down — and that is precisely
-what must not happen. The claim the SDK makes is that a consumer verifies **for itself**; a page that
-arrived already verified has had that done on its behalf by something the browser cannot check.
+Components build DOM nodes, so rendering needs a document. A server can read a page with a hoist that
+has `rootPublicKey` and `storage`, and send it to a browser whose hoist has only `components`: a page
+is plain data. The browser then renders what the *server* verified, so the server is the consumer and
+the browser trusts it. To have the browser verify for itself, read the page there.
 
-Components also build DOM nodes, so rendering needs a document. Both reasons point the same way:
-fetch, verify and render in the browser.
+## Publishing a renderer
 
-Server-side verification is still legitimate — the SDK's `./verify` entry point has no DOM and exists
-for it — but then the *server* is the consumer, and whatever it sends onward is trusted by whoever
-receives it. That is a different architecture, not the same one done earlier.
-
-## Publishing a wrapper
-
-If you write one for a framework not listed here, it is an ordinary package that depends on
-`@genoacms/sdk` — there is nothing to register and no plugin interface. This repository does not
-intend to maintain ports; the four demos exist to show the shape, not to be the only ones.
+A renderer is an ordinary package that depends on `@genoacms/sdk`. There is nothing to register and
+no plugin interface.

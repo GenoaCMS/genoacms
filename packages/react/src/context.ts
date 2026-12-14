@@ -1,0 +1,41 @@
+import { createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react'
+import type { Genoa, NodeFailure, Page, PageView, ResolvedNode } from '@genoacms/sdk'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ReactComponent = ComponentType<any>
+type ReactView = PageView<ReactComponent>
+
+interface GenoaPageProps {
+  page: Page
+  passthrough?: Record<string, unknown>
+  onrefused?: (reason: string) => void
+  onfailure?: (failure: NodeFailure) => void
+}
+
+interface ChildrenProps {
+  nodes: readonly ResolvedNode[]
+}
+
+const GenoaContext = createContext<Genoa | undefined>(undefined)
+const ViewContext = createContext<ReactView | undefined>(undefined)
+
+/** Provides the hoisted SDK to every `GenoaPage` inside it. */
+const GenoaProvider = ({ genoa, children }: { genoa: Genoa, children: ReactNode }): ReactNode =>
+  createElement(GenoaContext.Provider, { value: genoa }, children)
+
+const useProvidedGenoa = (): Genoa => {
+  const genoa = useContext(GenoaContext)
+  if (genoa === undefined) throw new Error('genoa-not-provided: GenoaPage is outside a provided hoist')
+  return genoa
+}
+
+const useProvidedView = (): ReactView => {
+  const view = useContext(ViewContext)
+  if (view === undefined) {
+    throw new Error('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
+  }
+  return view
+}
+
+export { GenoaProvider, ViewContext, useProvidedGenoa, useProvidedView }
+export type { ReactComponent, ReactView, GenoaPageProps, ChildrenProps }

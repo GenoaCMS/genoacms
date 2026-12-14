@@ -106,7 +106,7 @@ afterEach(async () => {
 })
 
 describe('GenoaPage in React', () => {
-  it.fails('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
+  it('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
     const { target } = await show(await shown(await hoisted(), gallery()))
 
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
@@ -116,7 +116,7 @@ describe('GenoaPage in React', () => {
       .toEqual(['dark', 'dark', 'dark', 'dark'])
   })
 
-  it.fails('FWK-1: genoa.render mounts and unmounts a React component', async () => {
+  it('FWK-1: genoa.render mounts and unmounts a React component', async () => {
     const genoa = await hoisted()
 
     const rendered = await genoa.render(gallery())
@@ -129,7 +129,7 @@ describe('GenoaPage in React', () => {
     await vi.waitFor(() => expect(host.querySelector('section, article')).toBeNull())
   })
 
-  it.fails('FWK-1: a component that throws while rendering is reported', async () => {
+  it('FWK-1: a component that throws while rendering is reported', async () => {
     const genoa = await hoisted({ Broken: () => { throw new Error('broken') } })
     const onfailure = vi.fn()
 
@@ -140,7 +140,7 @@ describe('GenoaPage in React', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Broken', reason: 'component-threw: Error: broken' })
   })
 
-  it.fails('FWK-1: a child that throws is reported under the mounted node', async () => {
+  it('FWK-1: a child that throws is reported under the mounted node', async () => {
     const { Children } = await entry()
     const Broken = (): never => { throw new Error('broken') }
     const genoa = await hoisted({ ...componentsUsing(Children), Broken })
@@ -153,7 +153,7 @@ describe('GenoaPage in React', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Gallery', reason: 'component-threw: Error: broken' })
   })
 
-  it.fails('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
+  it('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
     const genoa = await hoisted({ Broken: () => { throw new Error('broken') } })
     const onfailure = vi.fn()
     const element = await shown(genoa, pageOf(prebuiltNode('Broken')), { onfailure })
@@ -162,13 +162,14 @@ describe('GenoaPage in React', () => {
     roots.push(root)
 
     expect(() => renderToString(element)).toThrow('broken')
-    await inAct(() => root.render(element))
+    root.render(element)
+    await vi.waitFor(() => expect(uncaught).toHaveBeenCalled())
 
     expect(uncaught).toHaveBeenCalledWith(expect.objectContaining({ message: 'broken' }), expect.anything())
     expect(onfailure).not.toHaveBeenCalled()
   })
 
-  it.fails('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
+  it('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
     const genoa = await hoisted(undefined, { loader: asideLoader })
 
     const { target } = await show(await shown(genoa, pageOf(dynamicNode('Panel', [[card('inside')]], [0]))))
@@ -178,7 +179,7 @@ describe('GenoaPage in React', () => {
     expect(placed.parentElement?.style.display).toBe('contents')
   })
 
-  it.fails('FWK-2: a refused page renders nothing and calls onrefused', async () => {
+  it('FWK-2: a refused page renders nothing and calls onrefused', async () => {
     const onrefused = vi.fn()
 
     const { target } = await show(await shown(await hoisted(), unregistered(), { onrefused }))
@@ -188,7 +189,7 @@ describe('GenoaPage in React', () => {
     expect(target.querySelector('section, article')).toBeNull()
   })
 
-  it.fails('FWK-2: a new page replaces the old', async () => {
+  it('FWK-2: a new page replaces the old', async () => {
     const genoa = await hoisted()
     const { target, root } = await show(await shown(genoa, gallery()))
 
@@ -199,7 +200,7 @@ describe('GenoaPage in React', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it.fails('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
+  it('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
     const genoa = await hoisted()
 
     const markup = renderToString(await shown(genoa, gallery([dynamicNode('Badge', ['x'])])))
@@ -211,14 +212,14 @@ describe('GenoaPage in React', () => {
     expect(placeholdersIn(start)).toHaveLength(1)
   })
 
-  it.fails('FWK-2: outside a provided hoist the component fails', async () => {
+  it('FWK-2: outside a provided hoist the component fails', async () => {
     const { GenoaPage } = await entry()
 
     expect(() => renderToString(<GenoaPage page={gallery()} />))
       .toThrow('genoa-not-provided: GenoaPage is outside a provided hoist')
   })
 
-  it.fails('FWK-2: without onrefused a refusal reaches console.error', async () => {
+  it('FWK-2: without onrefused a refusal reaches console.error', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await show(await shown(await hoisted(), unregistered()))
@@ -227,7 +228,7 @@ describe('GenoaPage in React', () => {
       .toContain('component-not-supplied: '))
   })
 
-  it.fails('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
+  it('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
     const genoa = await hoisted(undefined, {
       grants: { passthrough: { locale: 'en', site: 'voyage' } },
       loader: readingOrThrowingLoader
@@ -242,7 +243,7 @@ describe('GenoaPage in React', () => {
       .toHaveBeenCalledWith({ component: 'Thrower', reason: 'component-threw: Error: dynamic broke' }))
   })
 
-  it.fails('FWK-2: Children outside a GenoaPage fails', async () => {
+  it('FWK-2: Children outside a GenoaPage fails', async () => {
     const { GenoaProvider, Children } = await entry()
     const genoa = await hoisted()
 
@@ -316,7 +317,7 @@ describe('GenoaPage in React', () => {
     expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('FWK-2: a server render follows nothing', async () => {
+  it('FWK-2: a server render follows nothing', async () => {
     const { genoa, ondraft } = followingSpy(await hoisted())
 
     const markup = renderToString(await shown(genoa, gallery()))

@@ -20,27 +20,37 @@ npm install @genoacms/sdk
 ## The shortest consumer that works
 
 ```js
-import { Verifier, httpSource } from '@genoacms/sdk/verify'
-import { renderPage } from '@genoacms/sdk'
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
 
-const verifier = new Verifier({
+const genoa = await hoistGenoa({
   rootPublicKey: myRootKey,          // Uint8Array, 32 bytes
-  source: httpSource('https://cdn.example.com')
+  storage: httpSource('https://cdn.example.com'),
+  components: { Hero, Card }         // your own components, keyed by name
 })
 
-const page = await verifier.pageTree('home')
-if (page === undefined) throw new Error('never published')
-if (!page.valid) throw new Error(page.reason)
+const page = await genoa.page('home')
+if (!page.ok) throw new Error(`${page.kind}: ${page.reason}`)
 
-const rendered = await renderPage(verifier, page.value, {
-  components: { Hero, Card }        // your own components, keyed by name
-})
-
+const rendered = await genoa.render(page)
 if (rendered.ok) document.body.append(rendered.value)
 ```
 
-`renderPage` returns a **DOM node**. If you render with a framework instead, see
-[resolving without rendering](#Resolving-without-rendering) below.
+`hoistGenoa` is the one place your application configures the SDK. It reads and verifies the key
+manifest before it answers, and rejects when it cannot. `genoa.render` returns a **DOM node**. If
+your components are React, Vue or Svelte components, see [framework packages](#Framework-packages).
+
+| Option | |
+| :--- | :--- |
+| `rootPublicKey`, `storage` | How pages are read. Given together, or not at all |
+| `components` | Your own components: functions by publication name, or a framework package's renderer |
+| `documents` | How your own documents are read: one resolver per collection |
+| `grants` | What components written in the CMS are given: `fetch`, `passthrough`, `document` |
+| `loader` | How a bundle's source text becomes a module |
+| `platforms`, `minimumRegistrySequence` | As a `Verifier` takes them |
+
+Without `rootPublicKey` and `storage` nothing is read and the hoisted SDK only renders. A page is
+plain data, so a server can read it and send it to a browser that renders it. The browser then
+renders what the server verified, and trusts the server for it.
 
 ## Where the root key comes from
 
@@ -60,7 +70,7 @@ subordinate keys exist and do the day-to-day signing. See [signing keys](/guide/
 
 ## Where the bytes come from
 
-`Source` is one method:
+`storage` is one method:
 
 ```ts
 interface Source {
@@ -74,46 +84,51 @@ who may read it.
 
 **The two failure shapes are different answers and must stay apart:**
 
-| Situation | Return |
+| Situation | Do |
 | :--- | :--- |
-| Nothing is stored at that path | `undefined` |
-| Storage could not be reached | **throw** |
+| Nothing is stored at that path | return `undefined` |
+| Storage could not be reached | **throw** `UnreachableError` |
 
 Returning `undefined` for an outage would make every page look unpublished during an incident.
-`httpSource` gets this right for you: 404 is `undefined`, any other unsuccessful status throws
-`UnreachableError`.
+`httpSource` gets this right for you: 404 is `undefined`, and a network failure or any other
+unsuccessful status throws `UnreachableError`.
 
-Reading a private bucket is a `Source` too:
+Reading a private bucket is a source too:
 
 ```js
-const source = {
+import { UnreachableError } from '@genoacms/sdk'
+
+const storage = {
   read: async (path) => {
-    const [contents] = await bucket.file(path).download().catch(error => {
-      if (error.code === 404) return [undefined]
-      throw error
-    })
-    return contents?.toString('utf8')
+    try {
+      const [contents] = await bucket.file(path).download()
+      return contents.toString('utf8')
+    } catch (error) {
+      if (error.code === 404) return undefined
+      throw new UnreachableError('bucket-unreachable', String(error))
+    }
   }
 }
 ```
 
-## Three answers, and only one of them throws
+## A page is read, or it says why not
 
-Every verification method returns a `Verdict` — **valid** or **invalid**. Malformed input is
-*invalid*, not an exception: an SDK that raised on a truncated signature would turn a failed
-verification into a crashed request.
+`genoa.page(name)` answers a page, or why there is none to show:
 
 ```js
-const page = await verifier.pageTree('home')
+const page = await genoa.page('home')
 
-if (page === undefined) { /* never published — an ordinary state */ }
-else if (!page.valid)   { /* it exists and did not verify — page.reason says why */ }
-else                    { /* page.value is a verified tree */ }
+if (page.ok) { /* page.root is a verified, resolved tree */ }
+else if (page.kind === 'absent')      { /* never published — answer 404 */ }
+else if (page.kind === 'refused')     { /* it exists and did not verify — page.reason says why */ }
+else if (page.kind === 'unreachable') { /* it could not be read — answer 503 */ }
 ```
 
-Only **failing to fetch** throws, as `UnreachableError`. That is not a verdict about any document,
-and treating it as one in either direction is a bug: as invalid, you reject good pages whenever the
-network falters; as valid, you accept anything during an outage.
+A signature that does not verify is **refused**, not an exception: an SDK that raised on a truncated
+signature would turn a failed verification into a crashed request. `unreachable` is answered for an
+`UnreachableError` only, from your source or from a resolver. It is not a verdict about any
+document, and treating it as one in either direction is a bug. **Every other error rejects**, so a
+bug in your own code is not reported as an outage.
 
 :::caution[A tree that does not verify is not returned in any form]
 There is no degraded shape to fall back to. The plausible tampering repoints a node at a different
@@ -127,7 +142,7 @@ Components authored as **prebuilt** have no code in the CMS — the CMS publishe
 *description* of what they accept, and the code stays in your application. You supply them by name:
 
 ```js
-await renderPage(verifier, page.value, { components: { Hero, Card } })
+const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: { Hero, Card } })
 ```
 
 The key is the component's **published name**, not the name your page happened to use.
@@ -148,14 +163,16 @@ did not supply, and a name bound to something that is not a function. Both are f
 application rather than about the documents, and every other node of that component would fail
 identically.
 
-You can ask before rendering:
+You can ask which components a page needs:
 
 ```js
-import { resolvePage, componentsUsed, missingComponents } from '@genoacms/sdk'
+import { componentsUsed, missingComponents } from '@genoacms/sdk'
 
-const resolved = await resolvePage(verifier, page.value)
-componentsUsed(resolved.value)                       // every name this page needs
-missingComponents(resolved.value, Object.keys(mine)) // the ones you have not supplied
+const page = await genoa.page('home')
+if (page.ok) {
+  componentsUsed(page.root)                        // every name this page needs
+  missingComponents(page.root, Object.keys(mine))  // the ones you have not supplied
+}
 ```
 
 ## Running dynamic components
@@ -172,14 +189,20 @@ component(...attributes, net, bridge, dom, passthrough)
 
 You never build the middle two. `bridge` is constructed **inside the signed artifact** and refuses
 any origin the instance did not compile into it; `dom` is a facade over a document that is not your
-page. What you choose is `passthrough`, and optionally what `bridge` and `dom` are built from:
+page. What you choose is the **grants**, and a component is given nothing you did not write there:
 
 ```js
-await renderPage(verifier, page.value, {
-  document,                                   // defaults to the page's own
-  fetch: myClient,                            // what the bridge actually calls
-  passthrough: { formatDate, icons }          // your capabilities — see below
+const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage,
+  grants: {
+    fetch: true,                              // or your own function; no network when absent
+    passthrough: { formatDate, icons },       // your capabilities — see below
+    document                                  // only where there is no page of its own
+  }
 })
+
+await genoa.render(page, { passthrough: { locale } })   // merged over the hoisted one
 ```
 
 ### `passthrough` is your security decision, not GenoaCMS's
@@ -196,7 +219,7 @@ performed by the SDK here would be a guarantee it cannot keep.
 :::
 
 It is **one object for the whole deployment**, passed by reference to every dynamic component on the
-page. Components are authored in the CMS after your application ships, so keying capabilities by
+page, or, when a render adds keys of its own, a shallow copy made for that render. Components are authored in the CMS after your application ships, so keying capabilities by
 component name would starve every component written later. A consequence worth knowing: a component
 that writes to it can be read by the next one rendered. That is yours to allow or prevent — freeze
 it, or hand each render a fresh copy, if you would rather it were not so.
@@ -205,15 +228,14 @@ Prebuilt components never receive it. Their code is already yours.
 
 ### What `fetch` and `document` change, and what they do not
 
-`fetch` is the **raw capability the bridge calls**, not the bridge. Supplying it routes a component's
-requests through your own client — headers, retries, a proxy — and does not widen what a component
-may ask for: the origin check is code the CMS compiled into the artifact. Where there is no `fetch`
-at all, a component that never asks for the network is unaffected and one that does fails its own
-node.
+`fetch` is the **raw capability the bridge calls**, not the bridge. Without it a component has no
+network, and one that asks for it gets an error. `true` grants the environment's `fetch`; a
+function of your own routes requests through your client — headers, retries, a proxy. Neither widens
+what a component may ask for: the origin check is code the CMS compiled into the artifact.
 
 `document` is what the SDK builds an **inert** document from — never the document a component
-receives. Supply it for server-side rendering, where there is no page. Without one, a component that
-builds DOM fails its own node and the rest of the page renders.
+receives. Supply it for server-side rendering, where there is no page. Without any document, a
+component that builds DOM fails its own node and the rest of the page renders.
 
 ### Ceilings, and what a trip looks like
 
@@ -230,7 +252,7 @@ after they change a ceiling are compiled against the new one.
 Exceeding a budget throws inside the component and **fails that node alone**:
 
 ```js
-const rendered = await renderPage(verifier, page.value, { components: mine })
+const rendered = await genoa.render(page, { onfailure: failure => log(failure) })
 
 rendered.ok         // true — the page rendered
 rendered.failures   // [{ component: 'Hero', reason: 'guard-exhausted: fuel (limit 1000000)' }]
@@ -265,20 +287,35 @@ Because that is what it is. If your application handles data a component must ne
 of the component's attributes and out of `passthrough` — that boundary is the one you control.
 :::
 
-## Resolving without rendering
+## Framework packages
 
-`renderPage` produces DOM. If your components are React, Vue or Svelte components rather than
-functions returning nodes, stop one step earlier:
+If your components are React, Vue or Svelte components rather than functions returning nodes, add
+the package of your framework: `@genoacms/react`, `@genoacms/vue` or `@genoacms/svelte`. It names
+your components to the SDK and shows the page:
 
 ```js
-import { resolvePage, isChildren } from '@genoacms/sdk'
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { svelte } from '@genoacms/svelte'    // or react, vue
 
-const resolved = await resolvePage(verifier, page.value)
+const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: svelte({ Hero, Card }) })
 ```
 
-`resolvePage` does everything that is *not* framework-shaped — fetching each node's publication,
-checking the pin, and binding the page's keyed values to what the component takes — and returns a
-tree of `ResolvedNode`:
+Provide `genoa` to your application (`provideGenoa`, or `<GenoaProvider>` in React) and show the
+page with `<GenoaPage page={page} />`. A component receives its values as props, and renders a slot's
+prop with `<Children nodes={…} />`. Each package's README has the details.
+
+Under `GenoaPage` your components live in your framework's own tree, so their errors are your
+application's to catch. A component under one written in the CMS is mounted on its own, outside your
+application's context, and its errors are reported to `onfailure`.
+
+For another framework, `defineRenderer` takes your components and one function, `mount`.
+`packages/sdk/WRAPPERS.md` documents the contract, and includes a prompt for an LLM to write a
+renderer for you.
+
+### What a resolved page is
+
+`page.root` is a tree of `ResolvedNode`, with every publication fetched, every pin checked and every
+value bound to what its component takes:
 
 ```ts
 type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
@@ -286,57 +323,43 @@ type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
 interface ResolvedNodeBase {
   component: string       // what the page called it; for reporting
   name: string            // the published name — what your map is keyed by
-  publication: ComponentPublication
+  uid: string
+  publicationId: string
 }
 
 interface ResolvedPrebuiltNode extends ResolvedNodeBase {
   type: 'prebuilt'
   values: Record<string, ResolvedValue>   // keyed by prop name
+  slots: string[]                         // the props that hold child nodes
 }
 
 interface ResolvedDynamicNode extends ResolvedNodeBase {
   type: 'dynamic'
   values: ResolvedValue[]                 // in parameter order
+  slots: number[]                         // the positions that hold child nodes
   executable: PublishedExecutable
 }
 ```
-
-A prebuilt node's `values` is **already a props object**, so a wrapper spreads it into a component
-and is done. Use `isChildren(value)` to tell a slot of child nodes from an ordinary value.
-
-Writing that wrapper for your framework is about thirty lines. `packages/sdk/WRAPPERS.md` documents
-the five rules it must follow, and includes a prompt for an LLM to write it for you.
 
 ## Pages that reference documents
 
 An attribute of type `documentReference` holds `{ collection, id }` references to documents of your
 own database. The CMS signs the references, never the documents. You tell the SDK how to read them
-once, when your application starts:
+in the hoist:
 
 ```js
-import { hoistGenoa } from '@genoacms/sdk'
-import { httpSource } from '@genoacms/sdk/verify'
-
 const genoa = await hoistGenoa({
   rootPublicKey: myRootKey,
   storage: httpSource('https://cdn.example.com'),
   documents: {
     articles: async id => await db.articles.find(id),   // one resolver per collection
     authors: async id => await db.authors.find(id)
-  }
+  },
+  components: { Hero, Card }
 })
 
-const page = await genoa.pageTree('home')
-if (page === undefined) throw new Error('never published')
-if (!page.valid) throw new Error(page.reason)
-
-const rendered = await genoa.render(page.value, { components: { Hero, Card } })
+const page = await genoa.page('home')
 ```
-
-`hoistGenoa` reads and verifies the key manifest before it answers, and rejects when it cannot. It
-also takes `platforms` and `minimumRegistrySequence`, as a `Verifier` does. The answer holds the
-`verifier`, `pageTree`, `render`, and `resolve` for
-[resolving without rendering](#Resolving-without-rendering).
 
 A component receives the documents its resolvers answered, in the order of the references. Each
 document is requested once per page, and every component referencing it is handed the same value.
@@ -344,11 +367,9 @@ document is requested once per page, and every component referencing it is hande
 | Situation | Result |
 | :--- | :--- |
 | A resolver answers `undefined` | The reference is left out of the list |
-| A resolver rejects | The resolution rejects |
+| A resolver throws `UnreachableError` | The page is `unreachable` |
+| A resolver rejects with anything else | `genoa.page` rejects |
 | The page references a collection with no resolver | The page is refused: `document-resolver-missing: 'articles'` |
-
-`renderPage` and `resolvePage` called directly have no resolvers, so they refuse a page that
-references documents.
 
 ## Verifying without executing
 
@@ -358,7 +379,15 @@ import { Verifier } from '@genoacms/sdk/verify'
 
 The `/verify` entry point is the portable half: it fetches and verifies and touches no DOM, executes
 nothing, and is what the conformance corpus is run against. A server-side consumer, or one that only
-wants a verdict, imports this and ships no executor it cannot use.
+wants a verdict, imports this and ships no executor it cannot use:
+
+```js
+import { Verifier, httpSource } from '@genoacms/sdk/verify'
+
+const verifier = new Verifier({ rootPublicKey: myRootKey, source: httpSource('https://cdn.example.com') })
+const tree = await verifier.pageTree('home')   // undefined when never published
+if (tree !== undefined && !tree.valid) log(tree.reason)
+```
 
 ## What a consumer does not have to trust
 
@@ -369,6 +398,9 @@ as a lying bucket would be.
 That is why the demo applications can serve published documents through an ordinary HTTP route
 without that route being part of the trusted path: it parses nothing and checks no signature, and if
 it substituted a document the browser would refuse it.
+
+A long-running application needs no restart when a key is rotated: the key manifest is read again
+when it is a minute old, or when a document names a key it does not list.
 
 :::caution[Rollback protection lasts as long as your verifier does]
 A signature says a document came from the instance, **not when**. An older key registry replays a

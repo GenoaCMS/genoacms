@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, type VNode } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { galaxy } from '../../galaxy'
 
-defineProps<{ anchor: string, eyebrow: string, heading: string, intro: string, content: VNode[] }>()
+defineProps<{ anchor: string, eyebrow: string, heading: string, intro: string, content: readonly ResolvedNode[] }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 let unmount: (() => void) | undefined
@@ -21,7 +23,7 @@ onBeforeUnmount(() => unmount?.())
     <div :class="ui.galaxyStage">
       <canvas ref="canvas" :class="ui.galaxyCanvas" />
       <div :class="ui.galaxyOverlay">
-        <component :is="child" v-for="(child, i) in content" :key="i" />
+        <Children :nodes="content" />
       </div>
     </div>
   </section>

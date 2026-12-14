@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, type VNode } from 'vue'
+import { computed } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { cssImageOf } from '@genoacms/demo-support/site'
 import { ui } from '@genoacms/demo-support/ui'
 
 const props = defineProps<{
   eyebrow: string, heading: string, lead: string,
   primaryLabel: string, primaryLink: string, secondaryLabel: string, secondaryLink: string,
-  aside: VNode[], background: string[]
+  aside: readonly ResolvedNode[], background: string[]
 }>()
 
 const image = computed(() => cssImageOf(props.background))
@@ -25,7 +27,7 @@ const image = computed(() => cssImageOf(props.background))
         </div>
       </div>
       <div :class="ui.heroAside">
-        <component :is="child" v-for="(child, i) in aside" :key="i" />
+        <Children :nodes="aside" />
       </div>
     </div>
   </section>

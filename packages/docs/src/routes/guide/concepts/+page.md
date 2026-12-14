@@ -137,7 +137,8 @@ GenoaCMS. It reads the published files from storage and renders them with a clie
 
 ### Client SDK
 
-The library a consumer uses to read, verify and render pages. `@genoacms/sdk` is the JavaScript one.
+The library a consumer uses to read, verify and render pages. `@genoacms/sdk` is the JavaScript one,
+with `@genoacms/react`, `@genoacms/vue` and `@genoacms/svelte` for those frameworks.
 See [rendering pages in your app](/guide/consumer/).
 
 ### Component limits (fuel)
@@ -149,11 +150,12 @@ compiled into the component and signed with it, so a consumer can lower them and
 ### Data bridge
 
 The only way a dynamic component can reach the network. It is built into the signed component and
-refuses every origin not listed in `security.fetchOrigins`, which by default lists none.
+refuses every origin not listed in `security.fetchOrigins`, which by default lists none. A consumer
+must also grant `fetch`, or no component reaches the network at all.
 
 ### Passthrough
 
-The object a consumer hands to every dynamic component on a page: a date formatter, an icon set,
+The object a consumer grants to every dynamic component on a page: a date formatter, an icon set,
 whatever your application chooses to grant. Nothing checks what you put in it, so it is your
 security decision. Prebuilt components never receive it.
 

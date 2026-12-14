@@ -25,7 +25,8 @@ old adapters. The [npm organization](https://www.npmjs.com/org/genoacms) shows t
 
 Besides `@genoacms/core` and `@genoacms/cli`, a project installs the adapters for its setup, plus
 `@genoacms/language-adapter-ts`, which every config uses. `@genoacms/sdk` is for the applications that
-read the published pages.
+read the published pages, with `@genoacms/react`, `@genoacms/vue` or `@genoacms/svelte` for those
+frameworks.
 
 ## Combinations of adapters
 

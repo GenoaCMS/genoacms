@@ -44,7 +44,7 @@ const sectionLoader = async () => ({
 })
 
 describe('the renderer contract', () => {
-  it.fails('RND-3: each prebuilt node is mounted into a contents element', async () => {
+  it('RND-3: each prebuilt node is mounted into a contents element', async () => {
     const mounted: Array<{ component: string, node: Node_, host: Element, view: View }> = []
     const components = rendererOf((component, node, element, view) => {
       mounted.push({ component, node, host: element, view })
@@ -63,7 +63,7 @@ describe('the renderer contract', () => {
     expect(mounted[0].host.ownerDocument).toBe(host)
   })
 
-  it.fails('RND-3: prebuilt and dynamic nodes nest to any depth', async () => {
+  it('RND-3: prebuilt and dynamic nodes nest to any depth', async () => {
     const pending: Array<Promise<unknown>> = []
     const components = rendererOf((component, node, element, view) => {
       if (component === 'Leaf') { appended(element, 'em'); return }
@@ -82,7 +82,7 @@ describe('the renderer contract', () => {
     expect((rendered.value as Element).querySelector('main section em')).not.toBeNull()
   })
 
-  it.fails('RND-3: a mount that throws leaves the node out', async () => {
+  it('RND-3: a mount that throws leaves the node out', async () => {
     const components = rendererOf((component, _node, element) => {
       if (component === 'Bad') throw new Error('broken mount')
       appended(element, 'em')
@@ -100,7 +100,7 @@ describe('the renderer contract', () => {
     expect((rendered.value as Element).querySelector('em')).not.toBeNull()
   })
 
-  it.fails('RND-3: a fault reported later reaches onfailure', async () => {
+  it('RND-3: a fault reported later reaches onfailure', async () => {
     const failure = { component: 'Hero', reason: 'component-threw: Error: late' }
     const components = rendererOf((_component, _node, _element, view) => {
       setTimeout(() => { view.report(failure) }, 0)
@@ -115,7 +115,7 @@ describe('the renderer contract', () => {
     expect(onfailure).toHaveBeenCalledWith(failure)
   })
 
-  it.fails('RND-3: unmount calls every Unmount once', async () => {
+  it('RND-3: unmount calls every Unmount once', async () => {
     const unmounts: Array<ReturnType<typeof vi.fn>> = []
     const components = rendererOf(() => {
       const unmount = vi.fn()
@@ -133,7 +133,7 @@ describe('the renderer contract', () => {
     for (const unmount of unmounts) expect(unmount).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('RND-3: unmount reaches the mounts made through view.render', async () => {
+  it('RND-3: unmount reaches the mounts made through view.render', async () => {
     const unmounts: Array<ReturnType<typeof vi.fn>> = []
     const pending: Array<Promise<unknown>> = []
     const components = rendererOf((component, node, element, view) => {
@@ -157,7 +157,7 @@ describe('the renderer contract', () => {
     for (const unmount of unmounts) expect(unmount).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('RND-3: a fault reported during mount is in failures', async () => {
+  it('RND-3: a fault reported during mount is in failures', async () => {
     const failure = { component: 'Hero', reason: 'component-threw: Error: early' }
     const components = rendererOf((_component, _node, _element, view) => {
       view.report(failure)
@@ -173,7 +173,7 @@ describe('the renderer contract', () => {
     expect(onfailure).toHaveBeenCalledWith(failure)
   })
 
-  it.fails('RND-3, INI-2: a mount host is not made in the granted document', async () => {
+  it('RND-3, INI-2: a mount host is not made in the granted document', async () => {
     const documentOf = (): Document => new JSDOM('<!doctype html><body></body>').window.document
     const granted = documentOf()
     const target = documentOf()
@@ -188,7 +188,7 @@ describe('the renderer contract', () => {
     expect(hosts[0].ownerDocument).toBe(target)
   })
 
-  it.fails('RND-3: a plain record with a mount key is not a renderer', async () => {
+  it('RND-3: a plain record with a mount key is not a renderer', async () => {
     const built = { nodeType: 1, nodeName: 'DIV' } as unknown as Node
     const mount = vi.fn((_props: unknown) => built)
     const genoa = await hoistGenoa({ components: { mount } } as never)
@@ -201,7 +201,7 @@ describe('the renderer contract', () => {
     expect(rendered.value).toBe(built)
   })
 
-  it.fails('RND-3: view refuses an unregistered component', async () => {
+  it('RND-3: view refuses an unregistered component', async () => {
     const components = rendererOf(() => {}, ['Hero'])
     const root = prebuiltNode('Hero', { body: [prebuiltNode('Card')] }, ['body'])
     const genoa = await hoistGenoa({ components } as never)
@@ -212,7 +212,7 @@ describe('the renderer contract', () => {
     expect(viewed.reason).toMatch(/^component-not-supplied: .*'Card'/)
   })
 
-  it.fails('RND-3: view refuses a failed page with its reason', async () => {
+  it('RND-3: view refuses a failed page with its reason', async () => {
     const reason = "page-absent: nothing is published as 'home'"
     const genoa = await hoistGenoa({ components: rendererOf(() => {}, []) } as never)
 
@@ -221,7 +221,7 @@ describe('the renderer contract', () => {
     expect(viewed).toEqual({ ok: false, reason })
   })
 
-  it.fails('RND-3, RND-1: without a document a prebuilt node fails', async () => {
+  it('RND-3, RND-1: without a document a prebuilt node fails', async () => {
     vi.unstubAllGlobals()
     const genoa = await hoistGenoa({ components: rendererOf(() => {}, ['Hero']) } as never)
 
