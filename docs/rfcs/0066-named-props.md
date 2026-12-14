@@ -708,10 +708,11 @@ numeric attribute by `attribute.name`, and drops the `identifierFor` import. Its
 | `packages/sdk/src/verify/publication.ts`, `verify/index.ts` | Export `AttributeProp` and `attributeProps(publication)` enforcing CMP-15 prop-name rules (PBL-2). |
 | `packages/sdk/src/execute/resolve.ts`, `src/index.ts` | Discriminate `ResolvedNode` on `type`; resolve prebuilt nodes via `attributeProps` into `Record<string, ResolvedValue>` (RSL-1, RSL-2). |
 | `packages/sdk/src/execute/render.ts` | Type `ComponentFunction = (props: never) => unknown`; invoke prebuilt components with one props object (RND-1). |
-| `packages/demo-svelte/src/genoa/context.ts`, `GenoaComponent.svelte`, `src/components/bindings.ts` | Drop `Binding.props`; spread `node.values` directly into Svelte prebuilt components. |
-| `packages/demo-react/src/genoa/GenoaComponent.tsx`, `src/components/index.tsx` | Drop `Binding.props`; map `Object.entries(node.values)` in React wrapper. |
-| `packages/demo-vue/src/genoa/GenoaComponent.ts`, `src/components/index.ts` | Drop `Binding.props`; map `Object.entries(node.values)` in Vue wrapper. |
-| `packages/demo-vanilla/src/components/index.ts`, `src/components/site.ts` | Accept single destructured props object in every prebuilt vanilla component. |
+| `packages/demo-svelte/src/genoa/context.ts`, `GenoaComponent.svelte`, `src/components/bindings.ts`, `packages/demo-svelte/README.md` | Drop `Binding.props`; spread `node.values` directly into Svelte prebuilt components; update README contract. |
+| `packages/demo-react/src/genoa/GenoaComponent.tsx`, `src/components/index.tsx`, `packages/demo-react/README.md` | Drop `Binding.props`; map `Object.entries(node.values)` in React wrapper; update README contract. |
+| `packages/demo-vue/src/genoa/GenoaComponent.ts`, `src/components/index.ts`, `packages/demo-vue/README.md` | Drop `Binding.props`; map `Object.entries(node.values)` in Vue wrapper; update README contract. |
+| `packages/demo-vanilla/src/components/index.ts`, `src/components/site.ts`, `packages/demo-vanilla/README.md` | Accept single destructured props object in every prebuilt vanilla component; update README contract. |
+| `.changeset/named-props.md` | Release changeset for breaking pre-1.0 minor bumps on `@genoacms/core`, `@genoacms/internal`, `@genoacms/language-adapter-ts`, and `@genoacms/sdk`. |
 | `packages/core/demo/demo.ts`, `packages/core/demo/site.ts` | Switch `Name:` to `Label:` and fill `Prop name:` in browser seeder; send `name` in MCP seeder. |
 | `packages/docs/src/routes/guide/consumer/+page.md`, `reference/sdk/attributes/+page.md`, `reference/sdk/documents/+page.md`, `reference/mcp/+page.md`, `guide/language-adapters/+page.md`, `packages/sdk/WRAPPERS.md` | Document named props, `ResolvedNode` union, `attributeProps`, `ComponentFunction`, required MCP `name`, and parameters named by prop name. |
 | `packages/core/e2e/pages.test.ts`, `packages/core/e2e/mcp.test.ts` | Switch `Name:` to `Label:` and fill `Prop name:` in `addAttribute`; pass `name` in MCP e2e helpers. |
