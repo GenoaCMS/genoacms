@@ -584,6 +584,7 @@ process rotates or revokes a key (REG-7), or once when it meets a `keyId` absent
 manifest that is not within its 60,000 ms per-`keyId` negative cache. Unknown-key refreshes coalesce
 and wait at most `minRefreshIntervalMs` (5,000 ms) since the last reload so bursts of unknown key
 IDs cannot amplify secret-store reads while never refusing a valid newly rotated key.
+When the SDK's verifier re-reads the manifest is [`sdk.md`](sdk.md) TRD-4.
 
 - Test: `packages/core/src/lib/script/signing/keyResolver.test.ts`, `packages/core/src/lib/script/signing/registry.server.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/attacks.test.ts`, `packages/sdk/src/verify/interop.test.ts`
 - Level: unit
