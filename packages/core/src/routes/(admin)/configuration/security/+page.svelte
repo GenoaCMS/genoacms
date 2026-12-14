@@ -94,6 +94,21 @@
     </Card>
 
     <Card class="space-y-4">
+      <h2 class="text-xl">Where a page webhook may be sent</h2>
+      <p class="text-sm opacity-70">
+        Building a page sends a signed event to each of its webhook URLs, and only to these origins.
+      </p>
+      <OriginList
+        origins={data.policy.webhookOrigins}
+        maximum={data.maxWebhookOrigins}
+        name="webhookOrigins"
+        label="Webhook origins"
+        empty="Empty, which permits nothing. No page webhook can be sent until an origin is added here."
+        fullNote=""
+      />
+    </Card>
+
+    <Card class="space-y-4">
       <h2 class="text-xl">Keys and sessions</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {#each rest as field (field)}

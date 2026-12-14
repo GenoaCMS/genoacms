@@ -128,7 +128,7 @@ describe('host construction', () => {
     expect(attempts).toBe(2)
   })
 
-  it.fails('HST-6: webhooks is the manifest\'s stanza, or {} when absent', () => {
+  it('HST-6: webhooks is the manifest\'s stanza, or {} when absent', () => {
     const { load } = runtimes()
     const declaring = manifest()
     const config = declaring.config as unknown as Record<string, unknown>

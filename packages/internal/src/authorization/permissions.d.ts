@@ -55,6 +55,7 @@ export type Permission =
   | 'config:roles:manage'
   | 'config:keys:manage'
   | 'config:security:manage'
+  | 'config:webhooks:manage'
 
 /** Permissions decidable without naming a resource. */
 export type InstancePermission = Exclude<

@@ -244,7 +244,7 @@ describe('component tools', () => {
     await expectEachPermissionDemanded(calls)
   })
 
-  it.fails('TOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
+  it('TOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
     await expectEachPermissionDemanded([
       ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
     ])

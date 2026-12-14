@@ -214,7 +214,7 @@ describe('webhooks of a page', () => {
     } as never)
   }
 
-  it.fails('PGE-18: changeWebhookURLs answers its refusals', async () => {
+  it('PGE-18: changeWebhookURLs answers its refusals', async () => {
     storeWebhookPolicy([LISTED])
     const before = memory.snapshot()
     const change = async (fields: Record<string, string>) =>
@@ -231,7 +231,7 @@ describe('webhooks of a page', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('PGE-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
+  it('PGE-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
     listing([`${LISTED}/h`])
     const pageFor = async (auth: typeof publisher): Promise<Parsed> => {
       const data = await loadEditorData({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never) as Parsed
@@ -243,7 +243,7 @@ describe('webhooks of a page', () => {
     expect((await pageFor(publisher)).webhookURLs).toEqual([`${LISTED}/h`])
   })
 
-  it.fails('TRE-6: updateAndGenerateTree answers the webhooks outcome', async () => {
+  it('TRE-6: updateAndGenerateTree answers the webhooks outcome', async () => {
     const receiver = await startReceiver({ status: 500 })
     storeWebhookPolicy([receiver.origin])
     listing([receiver.url])

@@ -67,7 +67,8 @@ const CONFIGURED = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15,
-  fetchOrigins: [] as string[]
+  fetchOrigins: [] as string[],
+  webhookOrigins: [] as string[]
 }
 
 const STRICTEST = {
@@ -117,7 +118,7 @@ afterEach(() => {
 })
 
 describe('creating the policy', () => {
-  it.fails('POL-1: an absent policy is created from the configuration with sequence 1', async () => {
+  it('POL-1: an absent policy is created from the configuration with sequence 1', async () => {
     const { readStoredPolicy } = await policyServer()
 
     const stored = await readStoredPolicy()
@@ -152,7 +153,7 @@ describe('creating the policy', () => {
 })
 
 describe('the webhook origins', () => {
-  it.fails('POL-1: a stored policy without webhookOrigins takes the stanza\'s', async () => {
+  it('POL-1: a stored policy without webhookOrigins takes the stanza\'s', async () => {
     const { webhookOrigins: _origins, ...UNLISTED } = { ...CONFIGURED, webhookOrigins: [] as string[] }
     memory.set(POLICY_PATH, policyText({ ...UNLISTED, sequence: 1 }))
     recorded.stanza = { webhookOrigins: ['https://hooks.test'] }
@@ -362,7 +363,7 @@ describe('the sign-in limits', () => {
     expect(storedPayload()).toMatchObject(STANZA)
   })
 
-  it.fails.each([['the stanza', STANZA, STANZA], ['the defaults', {}, DEFAULTS]])(
+  it.each([['the stanza', STANZA, STANZA], ['the defaults', {}, DEFAULTS]])(
     'AUTHN-11, POL-1: a stored policy without them is trusted, takes them from %s, and is not rewritten', async (_source, stanza, limits) => {
       recorded.stanza = stanza
       const text = policyText({ ...EARLIER, sequence: 1 })

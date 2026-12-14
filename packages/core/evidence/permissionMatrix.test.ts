@@ -270,7 +270,6 @@ const pagesAfterRFC0065 = async (): Promise<Record<string, (...parameters: unkno
 const awaitingRFC0065: ReadonlySet<string> = new Set([
   'setUserWebhookURLs', 'readUserWebhookScreen', 'saveUserWebhookSettings', 'resendUserDelivery', 'deleteUserDelivery'
 ])
-const settled = (operation: string): boolean => !awaitingRFC0065.has(operation)
 const DELIVERY_ID = '0b5c6a3e-2f4d-4c8a-9e1b-7d3f5a6c8e90'
 
 // ---------------------------------------------------------------------------------------------
@@ -463,7 +462,7 @@ describe('the matrix is complete over the service surface', () => {
     expect(operationNames).toEqual(expect.arrayContaining(exported))
   })
 
-  it.fails('covers every export of the webhooks service', async () => {
+  it('covers every export of the webhooks service', async () => {
     const service = await webhooks()
     const exported = Object.keys(service).filter(key => typeof service[key] === 'function')
 
@@ -495,11 +494,7 @@ describe('the permission matrix', () => {
     }))
   )
 
-  it.each(cells.filter(cell => settled(cell.operation)))('$roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
-    expect(await isAllowed(roleName, operation)).toBe(expected)
-  })
-
-  it.fails.each(cells.filter(cell => !settled(cell.operation)))('$roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
+  it.each(cells)('$roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
     expect(await isAllowed(roleName, operation)).toBe(expected)
   })
 })
@@ -507,12 +502,12 @@ describe('the permission matrix', () => {
 describe('default deny', () => {
   it('refuses a principal with no grants at every service function', async () => {
     // The first additional assertion, stated directly rather than inferred from the matrix.
-    for (const operation of operationNames.filter(settled)) {
+    for (const operation of operationNames) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
   })
 
-  it.fails('refuses a principal with no grants at RFC-0065\'s service functions', async () => {
+  it('refuses a principal with no grants at RFC-0065\'s service functions', async () => {
     for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
@@ -627,7 +622,7 @@ describe('a Tier-1 declared administrator', () => {
     // It is now an ordinary declared assignment carrying the wildcard grant, resolved without
     // storage, rather than a special-cased seed administrator.
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
-    for (const operation of operationNames.filter(settled)) {
+    for (const operation of operationNames) {
       let permitted = true
       try {
         await operations[operation](declaredAdmin)
@@ -641,7 +636,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
-  it.fails('is permitted there too', async () => {
+  it('is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0065) {
       await operations[operation](declaredAdmin)

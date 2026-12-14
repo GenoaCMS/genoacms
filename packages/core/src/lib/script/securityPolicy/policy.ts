@@ -62,6 +62,12 @@ interface SecurityPolicy {
    * constrains what a component may ask for, and it does not: it constrains who it may ask.
    */
   fetchOrigins: string[]
+  /**
+   * The origins a page webhook may be sent to (PGE-18, DLV-1).
+   *
+   * Empty by default, which permits nothing.
+   */
+  webhookOrigins: string[]
   /** Failures of one email from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
   signInFailuresPerPair: number
   /** Failures from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
@@ -72,6 +78,9 @@ interface SecurityPolicy {
 
 /** The values a policy that leaves a sign-in limit out is completed with (AUTHN-11). */
 type SignInLimitDefaults = Pick<SecurityPolicy, 'signInFailuresPerPair' | 'signInFailuresPerAddress' | 'signInWindowMinutes'>
+
+/** The values a stored policy is completed with for the members it may leave out (POL-1). */
+type PolicyDefaults = SignInLimitDefaults & { webhookOrigins: readonly string[] }
 
 /** The policy as stored: the policy and its sequence (POL-1, POL-2). */
 interface StoredSecurityPolicy extends SecurityPolicy {
@@ -127,13 +136,19 @@ const MAX_ALLOCATION = 1_000_000_000
  */
 const MAX_FETCH_ORIGINS = 64
 
+// POL-1
+const MAX_WEBHOOK_ORIGINS = 64
+
 // AUTHN-11
 const DEFAULT_SIGN_IN_LIMITS: Readonly<SignInLimitDefaults> = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15
 }
-const SIGN_IN_LIMIT_FIELDS = Object.keys(DEFAULT_SIGN_IN_LIMITS) as (keyof SignInLimitDefaults)[]
+
+// POL-1
+const DEFAULT_POLICY_VALUES: Readonly<PolicyDefaults> = { ...DEFAULT_SIGN_IN_LIMITS, webhookOrigins: [] }
+const DEFAULTED_FIELDS = Object.keys(DEFAULT_POLICY_VALUES) as (keyof PolicyDefaults)[]
 
 const MIN_SIGN_IN_FAILURES_PER_PAIR = 1
 const MAX_SIGN_IN_FAILURES_PER_PAIR = 100
@@ -165,7 +180,12 @@ const BOUNDS = {
 
 /** The fields that are a bounded whole number, and the one that is not. */
 const NUMERIC_FIELDS = Object.keys(BOUNDS) as (keyof SecurityPolicy)[]
-const POLICY_FIELDS = [...NUMERIC_FIELDS, 'fetchOrigins'] as (keyof SecurityPolicy)[]
+const ORIGIN_LIMITS = { fetchOrigins: MAX_FETCH_ORIGINS, webhookOrigins: MAX_WEBHOOK_ORIGINS } as const
+type OriginField = keyof typeof ORIGIN_LIMITS
+const ORIGIN_FIELDS = Object.keys(ORIGIN_LIMITS) as OriginField[]
+const POLICY_FIELDS = [...NUMERIC_FIELDS, ...ORIGIN_FIELDS] as (keyof SecurityPolicy)[]
+
+const isOriginField = (field: keyof SecurityPolicy): field is OriginField => (ORIGIN_FIELDS as string[]).includes(field)
 
 /**
  * The permitted range of every field, for a screen to show beside its input.
@@ -206,41 +226,41 @@ const isOrigin = (value: unknown): boolean => {
   }
 }
 
-/** Why this value cannot be the allowlist, or nothing if it can. */
-function rejectOrigins (value: unknown): string | undefined {
-  if (!Array.isArray(value)) return 'policy.fetchOrigins is not a list'
-  if (value.length > MAX_FETCH_ORIGINS) {
-    return `policy.fetchOrigins carries more than ${MAX_FETCH_ORIGINS} origins`
+/** Why this value cannot be an origin list of the field, or nothing if it can. */
+function rejectOrigins (field: OriginField, value: unknown): string | undefined {
+  if (!Array.isArray(value)) return `policy.${field} is not a list`
+  if (value.length > ORIGIN_LIMITS[field]) {
+    return `policy.${field} carries more than ${ORIGIN_LIMITS[field]} origins`
   }
   const offending = value.find(entry => !isOrigin(entry))
   if (offending !== undefined) {
-    return `policy.fetchOrigins contains ${JSON.stringify(offending)}, which is not an origin`
+    return `policy.${field} contains ${JSON.stringify(offending)}, which is not an origin`
   }
   // A repeated origin grants nothing twice, but it is a list somebody edited by hand and the
   // duplicate is more likely a mistake than an intention.
   if (new Set(value as string[]).size !== value.length) {
-    return 'policy.fetchOrigins lists the same origin more than once'
+    return `policy.${field} lists the same origin more than once`
   }
   return undefined
 }
 
 const reject = (field: keyof SecurityPolicy, value: unknown): string | undefined =>
-  field === 'fetchOrigins' ? rejectOrigins(value) : rejectNumber(field, value)
+  isOriginField(field) ? rejectOrigins(field, value) : rejectNumber(field, value)
 
-/** Whether `payload` is a policy that needs a default for one of its sign-in limits (AUTHN-11). */
-function omitsSignInLimit (payload: unknown): boolean {
-  return isPlainObject(payload) && SIGN_IN_LIMIT_FIELDS.some(field => !Object.hasOwn(payload, field))
+/** Whether `payload` is a policy that needs a default for a member it leaves out (AUTHN-11, POL-1). */
+function omitsDefaulted (payload: unknown): boolean {
+  return isPlainObject(payload) && DEFAULTED_FIELDS.some(field => !Object.hasOwn(payload, field))
 }
 
-// AUTHN-11
-function completed (payload: Record<string, unknown>, limitDefaults: SignInLimitDefaults): Record<string, unknown> {
-  const defaults = Object.fromEntries(SIGN_IN_LIMIT_FIELDS.map(field => [field, limitDefaults[field]]))
+// AUTHN-11, POL-1
+function completed (payload: Record<string, unknown>, policyDefaults: PolicyDefaults): Record<string, unknown> {
+  const defaults = Object.fromEntries(DEFAULTED_FIELDS.map(field => [field, policyDefaults[field]]))
   return { ...defaults, ...payload }
 }
 
 function parseSecurityPolicy (
   payload: unknown,
-  limitDefaults: SignInLimitDefaults = DEFAULT_SIGN_IN_LIMITS
+  policyDefaults: PolicyDefaults = DEFAULT_POLICY_VALUES
 ): PolicyParseResult {
   if (!isPlainObject(payload)) return { ok: false, reason: 'policy is not an object' }
 
@@ -251,14 +271,14 @@ function parseSecurityPolicy (
     return { ok: false, reason: `policy has unexpected fields: ${unexpected.join(', ')}` }
   }
 
-  const whole = completed(payload, limitDefaults)
+  const whole = completed(payload, policyDefaults)
   const policy = {} as SecurityPolicy
   for (const field of POLICY_FIELDS) {
     const reason = reject(field, whole[field])
     if (reason !== undefined) return { ok: false, reason }
     // Copied rather than referenced, so the parsed policy does not alias the payload it was read
     // from — a caller mutating the list afterwards would otherwise change what was validated.
-    policy[field] = (field === 'fetchOrigins'
+    policy[field] = (isOriginField(field)
       ? [...(whole[field] as string[])]
       : whole[field]) as never
   }
@@ -273,12 +293,12 @@ function isPositiveInteger (value: unknown): value is number {
 /** POL-1: the stored payload, its sequence checked before everything `parseSecurityPolicy` checks. */
 function parseStoredPolicy (
   payload: unknown,
-  limitDefaults: SignInLimitDefaults = DEFAULT_SIGN_IN_LIMITS
+  policyDefaults: PolicyDefaults = DEFAULT_POLICY_VALUES
 ): StoredPolicyParseResult {
   if (!isPlainObject(payload)) return { ok: false, reason: 'policy is not an object' }
   const { sequence, ...rest } = payload
   if (!isPositiveInteger(sequence)) return { ok: false, reason: 'policy.sequence is not a positive integer' }
-  const parsed = parseSecurityPolicy(rest, limitDefaults)
+  const parsed = parseSecurityPolicy(rest, policyDefaults)
   if (!parsed.ok) return parsed
   return { ok: true, policy: { ...parsed.policy, sequence } }
 }
@@ -332,6 +352,7 @@ export {
   POLICY_FIELDS,
   NUMERIC_FIELDS,
   MAX_FETCH_ORIGINS,
+  MAX_WEBHOOK_ORIGINS,
   MIN_ROTATION_DAYS,
   MAX_ROTATION_DAYS,
   MIN_ACCESS_TOKEN_MINUTES,
@@ -349,7 +370,7 @@ export {
   DEFAULT_SIGN_IN_LIMITS,
   DAY_MS,
   guardCeilings,
-  omitsSignInLimit,
+  omitsDefaulted,
   parseSecurityPolicy,
   parseStoredPolicy,
   STRICTEST_ACCESS,
@@ -361,6 +382,7 @@ export type {
   SecurityPolicy,
   StoredSecurityPolicy,
   SignInLimitDefaults,
+  PolicyDefaults,
   PolicyParseResult,
   StoredPolicyParseResult
 }

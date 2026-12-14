@@ -12,7 +12,7 @@ const refusalOf = async (urls: string[]): Promise<Parsed> => {
 const refused = (code: string, detail: string): Parsed => ({ code, message: `${code}: ${detail}` })
 
 describe('webhook URLs', () => {
-  it.fails('PGE-18: a list breaking a rule is refused with the first rule\'s reason', async () => {
+  it('PGE-18: a list breaking a rule is refused with the first rule\'s reason', async () => {
     const tooMany = Array.from({ length: 17 }, (_, index) => listed(index))
     expect(await refusalOf(tooMany)).toEqual(refused('pages/too-many-webhook-urls', 'at most 16'))
 

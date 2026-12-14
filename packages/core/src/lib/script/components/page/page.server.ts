@@ -14,6 +14,8 @@ import type { ComponentHeader } from '#lib/script/components/componentHeader/com
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { writeConditionally } from '#lib/script/components/conflict.js'
 import { PageEditError, throwRefusal, type EditResult } from './edits'
+import { tellPageBuilt } from '#lib/script/webhooks/pageBuilt.server.js'
+import type { DeliveryOutcome } from '#lib/script/webhooks/delivery.server.js'
 import { isPageName } from './names'
 import { pageEntryToReadableTree } from '#lib/script/components/page/tree/index.js'
 import { readablePageTreePath, uploadReadablePageTree } from '#lib/script/components/page/tree/io.server.js'
@@ -155,6 +157,16 @@ const createPageIfAbsent = async (name: string, componentUID: string): Promise<s
   return await currentVersion(name)
 }
 
+/** PGE-18, ND15 */
+const setWebhookURLs = async (name: string, version: string | undefined, urls: string[]): Promise<string | undefined> => {
+  const { stored } = await readStoredPageEntry(name)
+  return await savePageEntry({ ...stored, webhookURLs: urls }, version)
+}
+
+interface BuildOutcome {
+  webhooks: DeliveryOutcome
+}
+
 /**
  * Builds a page's readable tree and publishes it, signed.
  *
@@ -165,9 +177,11 @@ const createPageIfAbsent = async (name: string, componentUID: string): Promise<s
 const generateReadablePageTree = async (
   page: PageEntry<boolean>,
   readHeader?: ComponentHeaderReader
-) => {
+): Promise<BuildOutcome> => {
   const readableTree = await pageEntryToReadableTree(page, readHeader)
   await uploadReadablePageTree(page.name, readableTree)
+  // TRE-6
+  return { webhooks: await tellPageBuilt(page.name, page.webhookURLs ?? [], readableTree) }
 }
 
 /**
@@ -197,7 +211,7 @@ const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Se
   }
 }
 
-export type { PageSummary, AppliedEdit }
+export type { PageSummary, AppliedEdit, BuildOutcome }
 
 export {
   sharedHeaderReader,
@@ -210,6 +224,7 @@ export {
   openPageEntry,
   savePageEntry,
   applyPageEdit,
+  setWebhookURLs,
   createPageIfAbsent,
   generateReadablePageTree,
   deletePageEntry

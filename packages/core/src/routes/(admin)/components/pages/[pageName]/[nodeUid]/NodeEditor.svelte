@@ -3,8 +3,9 @@
   import type { SubmitFunction } from '$app/forms'
   import type { AttributeValue } from '#lib/script/components/componentHeader/attribute/types.js'
   import type { ComponentNode as Node } from '#lib/script/components/page/entry/types.js'
+  import type { BuildOutcome } from '#lib/script/components/page/page.server.js'
   import ComponentNode from './Editor/ComponentNode.svelte'
-  import { alertPending, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
+  import { alertPending, toastError, toastSuccess, toastWarning } from '#lib/script/alert.svelte.js'
   import { enhance } from '$app/forms'
   import { invalidate } from '$app/navigation'
   import { pageEditorData } from '#lib/script/components/page/editorData.js'
@@ -47,7 +48,8 @@
     pending: string,
     succeeded: string,
     failed: string,
-    reload = false
+    reload = false,
+    warningOf?: (data: unknown) => string | undefined
   ): SubmitFunction => () => {
     const alert = alertPending(pending)
     return async ({ result }) => {
@@ -64,8 +66,22 @@
         return
       }
       if (reload) await invalidate(pageEditorData)
-      toastSuccess(succeeded)
+      const warning = warningOf?.(result.data)
+      if (warning === undefined) toastSuccess(succeeded)
+      else toastWarning(warning)
     }
+  }
+
+  type BuildAnswer = Partial<BuildOutcome> | undefined
+
+  // TRE-6
+  const webhookWarning = (data: unknown): string | undefined => {
+    const webhooks = (data as BuildAnswer)?.webhooks
+    if (webhooks === undefined || webhooks.failed.length === 0) return undefined
+    const sent = webhooks.delivered.length + webhooks.failed.length
+    const failures = webhooks.failed.map(({ url, reason }) => `${url} (${reason})`).join(', ')
+    return `Built, but ${webhooks.failed.length} of ${sent} webhooks failed: ${failures}. ` +
+      'An administrator can resend them on /configuration/webhooks.'
   }
 
   const sendingCurrentNode = (submit: SubmitFunction): SubmitFunction => input => {
@@ -74,6 +90,7 @@
   }
 
   const enhanceUpdate = sendingCurrentNode(enhanceAction('Saving', 'Saved', 'Error saving', true))
+  const enhanceBuild = sendingCurrentNode(enhanceAction('Saving', 'Saved', 'Error saving', true, webhookWarning))
   // Undo and redo change what the server holds without navigating, so the editor is re-fetched — and
   // the route's `{#key}` is what turns that re-fetch into a screen that has actually changed.
   const enhanceUndo = enhanceAction('Undoing', 'Undid', 'Undo failed', true)
@@ -93,7 +110,7 @@
 <form id="update-form" action="?/update" method="post" use:enhance={enhanceUpdate} hidden>
   <input type="hidden" name="version" value={page.data.version} />
 </form>
-<form id="build-form" action="?/updateAndGenerateTree" method="post" use:enhance={enhanceUpdate} hidden>
+<form id="build-form" action="?/updateAndGenerateTree" method="post" use:enhance={enhanceBuild} hidden>
   <input type="hidden" name="version" value={page.data.version} />
 </form>
 <form id="undo-form" action="?/undo" method="post" use:enhance={enhanceUndo} hidden>

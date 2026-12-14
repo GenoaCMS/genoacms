@@ -106,7 +106,7 @@ describe('reading it for a screen', () => {
 })
 
 describe('writing it back', () => {
-  it.fails('stores a policy the parser accepts', async () => {
+  it('stores a policy the parser accepts', async () => {
     const result = await updateUserSecurityPolicy(administrator(), { ...POLICY, webhookOrigins: [], maxDepth: 50 }, 'v1')
 
     expect(result.ok).toBe(true)
@@ -158,7 +158,7 @@ describe('writing it back', () => {
     expect(!result.ok && result.reason).toContain('changed by someone else')
   })
 
-  it.fails('passes an absent version through, which is how a first write creates the document', async () => {
+  it('passes an absent version through, which is how a first write creates the document', async () => {
     await updateUserSecurityPolicy(administrator(), { ...POLICY, webhookOrigins: [] }, undefined)
 
     expect(writePolicy).toHaveBeenCalledWith({ ...POLICY, webhookOrigins: [] }, undefined)

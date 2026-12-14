@@ -129,7 +129,7 @@ describe.skipIf(!enabled).sequential('a damaged security policy through the runn
     ))
   })
 
-  it.fails('POL-1: the security screen saves the webhook origins', async () => {
+  it('POL-1: the security screen saves the webhook origins', async () => {
     const origin = 'https://hooks.example'
     const page = await signIn()
     await savePolicy(page)

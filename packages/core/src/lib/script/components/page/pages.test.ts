@@ -731,7 +731,7 @@ describe('setting webhook URLs and telling them', () => {
 
   const build = async (): Promise<Parsed> => await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
 
-  it.fails('PGE-18, PGE-1: setting webhook URLs writes only webhookURLs, conditionally, without a step', async () => {
+  it('PGE-18, PGE-1: setting webhook URLs writes only webhookURLs, conditionally, without a step', async () => {
     storeWebhookPolicy([LISTED])
     const entry = pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', { uid: UNPUBLISHED, attributeOrder: [], attributes: {} } as never)])
     storePage({ ...entry, history: [[], []] } as never)
@@ -750,7 +750,7 @@ describe('setting webhook URLs and telling them', () => {
     expect(memory.snapshot()).toEqual(snapshot)
   })
 
-  it.fails('PGE-18: a damaged policy refuses setting webhook URLs', async () => {
+  it('PGE-18: a damaged policy refuses setting webhook URLs', async () => {
     storeWebhookPolicy([LISTED])
     memory.set(POLICY_PATH, 'not json')
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -760,7 +760,7 @@ describe('setting webhook URLs and telling them', () => {
     expect(memory.snapshot()).toEqual(snapshot)
   })
 
-  it.fails('TRE-6: building tells every webhook URL once the tree is written', async () => {
+  it('TRE-6: building tells every webhook URL once the tree is written', async () => {
     const receiver = await answering(200)
     const treesAtRequest: Parsed[] = []
     receiver.answer(() => {
@@ -779,7 +779,7 @@ describe('setting webhook URLs and telling them', () => {
     })
   })
 
-  it.fails('TRE-6: a failed webhook does not fail the build', async () => {
+  it('TRE-6: a failed webhook does not fail the build', async () => {
     const receiver = await answering(503)
 
     const answer = await build()
@@ -788,7 +788,7 @@ describe('setting webhook URLs and telling them', () => {
     expect(await getReadablePageTree('home')).toMatchObject({ component: 'Hero' })
   })
 
-  it.fails('TRE-6: a page without webhook URLs is told nothing and writes no record', async () => {
+  it('TRE-6: a page without webhook URLs is told nothing and writes no record', async () => {
     storeWebhookPolicy([LISTED])
 
     const answer = await build()
@@ -797,7 +797,7 @@ describe('setting webhook URLs and telling them', () => {
     expect(recordNames()).toEqual([])
   })
 
-  it.fails('TRE-6: a build that fails sends nothing', async () => {
+  it('TRE-6: a build that fails sends nothing', async () => {
     const receiver = await startReceiver({ status: 200 })
     storeWebhookPolicy([receiver.origin])
     const wrap = header('5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e', 'Wrap', [attribute.components('slot-uid', 'children', undefined, { minItems: 1 })])

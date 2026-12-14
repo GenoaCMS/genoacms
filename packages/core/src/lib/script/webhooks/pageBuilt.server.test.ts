@@ -65,7 +65,7 @@ afterEach(async () => {
 })
 
 describe('telling a page\'s webhooks', () => {
-  it.fails('DLV-1, DLV-2: an unreadable or damaged policy, or an unavailable key, sends nothing, and the record keeps the reason', async () => {
+  it('DLV-1, DLV-2: an unreadable or damaged policy, or an unavailable key, sends nothing, and the record keeps the reason', async () => {
     const receiver = await startReceiver({ status: 204 })
     const cases = [
       {
@@ -104,7 +104,7 @@ describe('telling a page\'s webhooks', () => {
     expect(receiver.requests).toEqual([])
   })
 
-  it.fails('DLV-1: the policy is read before anything is signed', async () => {
+  it('DLV-1: the policy is read before anything is signed', async () => {
     const receiver = await startReceiver({ status: 204 })
     storeWebhookPolicy([receiver.origin])
     memory.set(POLICY_PATH, '{}')

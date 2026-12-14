@@ -1,6 +1,7 @@
 <script lang="ts">
   import TopPanel from '#lib/components/TopPanel.svelte'
   import UpdatePreviewURL from './UpdatePreviewURL.svelte'
+  import UpdateWebhookURLs from './UpdateWebhookURLs.svelte'
   import SavePageContents from './SavePageContents.svelte'
   import Build from './Build.svelte'
   import Undo from './Undo.svelte'
@@ -34,6 +35,9 @@
       <PermissionGate permission="pages:content_edit">
         <SavePageContents />
         <UpdatePreviewURL value={data.page.previewURL}/>
+      </PermissionGate>
+      <PermissionGate permission="pages:publish">
+        <UpdateWebhookURLs urls={data.page.webhookURLs ?? []} />
       </PermissionGate>
     {/snippet}
   </TopPanel>

@@ -44,14 +44,15 @@ The component's `type` cannot change.
 | Tool | Purpose | Arguments | Returns | Permissions |
 | :--- | :--- | :--- | :--- | :--- |
 | `list_pages` | Lists the pages | none | `[{ name, lastModified, built }]` | `pages:read` |
-| `get_page` | Reads a page's nodes, their values and its version | `name` | `{ name, previewURL, root, nodes, version }` | `pages:read` |
+| `get_page` | Reads a page's nodes, their values and its version | `name` | `{ name, previewURL, webhookURLs, root, nodes, version }`, `webhookURLs` only with `pages:publish` | `pages:read` |
 | `create_page` | Creates a page whose root is a new node of a published component | `name`, `component` | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `add_node` | Adds a node of a published component to a slot of a node | `page`, `version`, `parent`, `slot`, `component`, `position` (*optional*) | `{ node, version }` | `pages:read`, `pages:structure_edit` |
 | `set_values` | Sets values of a node by attribute uid | `page`, `version`, `node`, `values` | `{ version }` | `pages:read`, `pages:content_edit`, and `db:collection:read` on the collection of each added document reference |
 | `move_node` | Moves a node into a slot of a node | `page`, `version`, `node`, `parent`, `slot`, `position` (*optional*) | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `remove_node` | Removes a node and every node below it | `page`, `version`, `node` | `{ version }` | `pages:read`, `pages:structure_edit` |
 | `set_preview_url` | Sets the page's preview URL | `page`, `version`, `url` | `{ version }` | `pages:read`, `pages:content_edit` |
-| `build_page` | Builds the stored page into its signed tree | `page` | `{ built }` | `pages:read`, `pages:content_edit`, `pages:publish` |
+| `set_webhook_urls` | Sets the page's [webhook](/guide/webhooks) URLs | `page`, `version`, `urls` | `{ version }` | `pages:read`, `pages:publish` |
+| `build_page` | Builds the stored page into its signed tree and tells its webhooks | `page` | `{ built, webhooks }` | `pages:read`, `pages:content_edit`, `pages:publish` |
 | `delete_page` | Deletes a page and its built tree | `page` | `{ deleted }` | `pages:delete` |
 
 - `component` is a component `uid`. A component without a publication cannot be used:
@@ -62,6 +63,11 @@ The component's `type` cannot change.
   the call fails with `pages/invalid-value:` and writes nothing. Attributes of type `components`
   change through `add_node`, `move_node` and `remove_node`, not `set_values`
   (`pages/slot-not-a-value:`).
+- `urls` is the whole list, at most 16 `https:` or `http:` URLs of origins the security policy lists
+  (`pages/too-many-webhook-urls:`, `pages/duplicate-webhook-url:`, `pages/invalid-webhook-url:`,
+  `pages/webhook-origin-not-allowed:`).
+- `webhooks` is `{ delivered: [url], failed: [{ url, reason }] }`. A failed webhook does not fail the
+  build.
 - A page name has 1 to 200 characters, none of them `/`, `\` or a control character, and is not `.`
   or `..` (`pages/invalid-name:`). A name already taken fails with `pages/exists:`.
 
@@ -71,6 +77,7 @@ The component's `type` cannot change.
 {
   name: string
   previewURL: string
+  webhookURLs?: string[]             // only with pages:publish
   root: string                       // the root node's uid
   nodes: Array<{                     // only nodes reachable from the root
     uid: string

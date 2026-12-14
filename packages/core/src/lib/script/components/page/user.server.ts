@@ -15,6 +15,7 @@ import {
   createPageIfAbsent,
   generateReadablePageTree,
   deletePageEntry,
+  setWebhookURLs,
   type PageSummary
 } from './page.server'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
@@ -23,6 +24,8 @@ import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, Pa
 import { requireReadableNewReferences } from './references.server'
 import type { ComponentHeaderReader } from './entry'
 import { undoPageEntryState, redoPageEntryState } from './entry'
+import { webhookURLsRefusal } from './webhookURLs'
+import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { settle, settledValue } from '#lib/script/utils.js'
 
 /**
@@ -165,6 +168,23 @@ const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string
     return await savePageEntry({ ...stored, previewURL: url }, version)
   })
 
+// PGE-18
+async function requireListableURLs (urls: string[]): Promise<void> {
+  const policy = await governingPolicy()
+  if (!policy.ok) throw new PageEditError('security-policy/damaged', `security-policy/damaged: ${policy.reason}`)
+  const refusal = webhookURLsRefusal(urls, policy.policy.webhookOrigins)
+  if (refusal !== undefined) throw new PageEditError(refusal.code, refusal.message)
+}
+
+/** PGE-18, PGE-10 */
+const setUserWebhookURLs = async (ctx: AuthContext, name: string, version: string, urls: string[]): Promise<string | undefined> =>
+  await recordChange(ctx, 'page.webhook-urls', { page: name }, { page: name }, async () => {
+    requirePermission(ctx, 'pages:read')
+    requirePermission(ctx, 'pages:publish')
+    await requireListableURLs(urls)
+    return await setWebhookURLs(name, version, urls)
+  })
+
 /**
  * Undo and redo.
  *
@@ -246,6 +266,7 @@ export {
   removeUserNode,
   setUserValues,
   setUserPreviewURL,
+  setUserWebhookURLs,
   stepUserPage,
   saveUserPageContent,
   saveUserPageStructure,

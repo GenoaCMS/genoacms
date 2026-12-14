@@ -96,7 +96,8 @@ const configurationPermissions = {
   'config:users:manage': { domain: 'configuration', scope: 'instance' },
   'config:roles:manage': { domain: 'configuration', scope: 'instance' },
   'config:keys:manage': { domain: 'configuration', scope: 'instance' },
-  'config:security:manage': { domain: 'configuration', scope: 'instance' }
+  'config:security:manage': { domain: 'configuration', scope: 'instance' },
+  'config:webhooks:manage': { domain: 'configuration', scope: 'instance' }
 }
 
 /** @type {Record<Permission, PermissionDefinition>} */

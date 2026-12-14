@@ -115,7 +115,7 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     await removeInstance()
   }, SETUP_TIMEOUT_MS)
 
-  it.fails('TJ1a, MCP-1, MCP-2: an agent initializes and lists the tools with its token; without it, 401', async () => {
+  it('TJ1a, MCP-1, MCP-2: an agent initializes and lists the tools with its token; without it, 401', async () => {
     const initialized = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } })
     expect(initialized.result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'genoacms' } })
     expect((await post({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202)

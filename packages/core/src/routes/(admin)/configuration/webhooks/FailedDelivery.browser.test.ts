@@ -37,7 +37,7 @@ const showsMoment = (moment: string): boolean =>
   document.querySelector(`[datetime="${moment}"]`) !== null
 
 describe('a failed delivery\'s card', () => {
-  it.fails('HKS-6: an unreadable file offers Delete only when named by a deliveryId, and never Resend', async () => {
+  it('HKS-6: an unreadable file offers Delete only when named by a deliveryId, and never Resend', async () => {
     await open({ ok: false, name: `${DELIVERY}.json`, deliveryId: DELIVERY })
     expect(shownText()).toContain(`${DELIVERY}.json`)
     expect(shownText()).toContain('unreadable')

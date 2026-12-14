@@ -19,7 +19,7 @@ import {
 import {
   parseSecurityPolicy,
   parseStoredPolicy,
-  omitsSignInLimit,
+  omitsDefaulted,
   STRICTEST_ACCESS,
   DEFAULT_SIGN_IN_LIMITS,
   MIN_ROTATION_DAYS,
@@ -28,6 +28,7 @@ import {
   MAX_ACCESS_TOKEN_MINUTES,
   type SecurityPolicy,
   type SignInLimitDefaults,
+  type PolicyDefaults,
   type StoredSecurityPolicy
 } from './policy'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -78,6 +79,7 @@ function defaultPolicy (): SecurityPolicy {
     maxDepth: host.security.maxDepth ?? 100,
     maxAllocation: host.security.maxAllocation ?? 10_000_000,
     fetchOrigins: host.security.fetchOrigins ?? [],
+    webhookOrigins: host.security.webhookOrigins ?? [],
     signInFailuresPerPair: host.security.signInFailuresPerPair ?? DEFAULT_SIGN_IN_LIMITS.signInFailuresPerPair,
     signInFailuresPerAddress: host.security.signInFailuresPerAddress ?? DEFAULT_SIGN_IN_LIMITS.signInFailuresPerAddress,
     signInWindowMinutes: host.security.signInWindowMinutes ?? DEFAULT_SIGN_IN_LIMITS.signInWindowMinutes
@@ -185,9 +187,9 @@ async function checkedAgainstMark (policy: StoredSecurityPolicy, version?: strin
   return trusted(policy, version)
 }
 
-/** AUTHN-11: the stanza is read only for a document that leaves a sign-in limit out. */
-function signInLimitDefaultsFor (payload: unknown): SignInLimitDefaults | undefined {
-  return omitsSignInLimit(payload) ? defaultPolicy() : undefined
+/** AUTHN-11, POL-1: the stanza is read only for a document that leaves a member out. */
+function policyDefaultsFor (payload: unknown): PolicyDefaults | undefined {
+  return omitsDefaulted(payload) ? defaultPolicy() : undefined
 }
 
 /** POL-3: what a stored document is, in the order of its checks. */
@@ -199,7 +201,7 @@ async function judge ({ text, version }: StoredText): Promise<StoredPolicy> {
   }
   const read = await readRootSignedDocument(candidate, POLICY_DOCUMENT)
   if (!read.ok) return damaged(`signature: ${read.reason}`, version)
-  const parsed = parseStoredPolicy(read.payload, signInLimitDefaultsFor(read.payload))
+  const parsed = parseStoredPolicy(read.payload, policyDefaultsFor(read.payload))
   if (!parsed.ok) return damaged(parsed.reason, version)
   return await checkedAgainstMark(parsed.policy, version)
 }

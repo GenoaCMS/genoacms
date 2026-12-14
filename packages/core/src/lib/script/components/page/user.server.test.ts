@@ -123,7 +123,7 @@ describe('generating the readable tree', () => {
 })
 
 describe('setting the webhook URLs', () => {
-  it.fails('PGE-10, PGE-18: setting webhook URLs needs pages:read and pages:publish', async () => {
+  it('PGE-10, PGE-18: setting webhook URLs needs pages:read and pages:publish', async () => {
     const { setUserWebhookURLs } = await importModule('#lib/script/components/page/user.server.js')
     const set = async (permissions: Permission[]): Promise<unknown> =>
       await setUserWebhookURLs(contextWith(permissions), 'home', 'v1', ['https://hooks.test/h'])

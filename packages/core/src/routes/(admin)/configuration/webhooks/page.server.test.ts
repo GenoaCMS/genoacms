@@ -53,7 +53,7 @@ afterEach(async () => {
 })
 
 describe('the webhooks screen actions', () => {
-  it.fails('HKS-6, DLV-4: delete answers deleted, and refuses a missing or malformed id', async () => {
+  it('HKS-6, DLV-4: delete answers deleted, and refuses a missing or malformed id', async () => {
     storeRecord(deliveryRecord(['https://hooks.test/h']))
 
     expect(await act('delete', {})).toEqual({ status: 400, data: { reason: 'webhooks/delivery-id-required' } })
@@ -63,7 +63,7 @@ describe('the webhooks screen actions', () => {
     expect(memory.has(recordPath(DELIVERY))).toBe(false)
   })
 
-  it.fails('HKS-6: resend answers its outcome, and refuses a missing or unknown delivery', async () => {
+  it('HKS-6: resend answers its outcome, and refuses a missing or unknown delivery', async () => {
     const receiver = await startReceiver({ status: 200 })
     storeWebhookPolicy([receiver.origin])
     storeRecord(deliveryRecord([receiver.url]))
@@ -75,7 +75,7 @@ describe('the webhooks screen actions', () => {
     expect(await act('resend', { deliveryId: DELIVERY })).toEqual({ status: 200, data: { delivered: [receiver.url], failed: [] } })
   })
 
-  it.fails('HKS-5: a blank field restores the default, a non-numeric one is refused', async () => {
+  it('HKS-5: a blank field restores the default, a non-numeric one is refused', async () => {
     storeSettings({ backoffMilliseconds: 500, attempts: 4 })
 
     const saved = await act('save', { backoffMilliseconds: '', attempts: '4', version: memory.versionOf(SETTINGS_PATH) as string })
@@ -98,19 +98,19 @@ describe('loading the webhooks screen', () => {
     expect(error).toMatchObject({ status: 503, body: { message: expect.stringContaining(reason) } })
   }
 
-  it.fails('HKS-4: unreachable stored settings answer 503', async () => {
+  it('HKS-4: unreachable stored settings answer 503', async () => {
     refuseStorage('getObject', SETTINGS_PATH, 'storage/unavailable')
 
     expectUnavailable(await refusedLoad(), 'storage/unavailable')
   })
 
-  it.fails('HKS-6: a deliveries directory that cannot be listed answers 503', async () => {
+  it('HKS-6: a deliveries directory that cannot be listed answers 503', async () => {
     refuseStorage('listDirectory', DELIVERIES_PATH, 'storage/unlistable')
 
     expectUnavailable(await refusedLoad(), 'storage/unlistable')
   })
 
-  it.fails('HKS-6: records list newest first, then each unreadable file by its name, with its deliveryId only when named by one', async () => {
+  it('HKS-6: records list newest first, then each unreadable file by its name, with its deliveryId only when named by one', async () => {
     const older = deliveryRecord(['https://hooks.test/h'], DELIVERY, '2026-01-01T10:00:00.000Z')
     const newer = deliveryRecord(['https://hooks.test/h'], OTHER_DELIVERY, '2026-01-02T10:00:00.000Z')
     memory.set(`${DELIVERIES_PATH}junk.json`, 'not json')

@@ -49,7 +49,7 @@ afterEach(async () => {
 })
 
 describe('the webhooks screen', () => {
-  it.fails('HKS-4, ENF-3: the screen and its actions need config:webhooks:manage', async () => {
+  it('HKS-4, ENF-3: the screen and its actions need config:webhooks:manage', async () => {
     const { readUserWebhookScreen, saveUserWebhookSettings, resendUserDelivery, deleteUserDelivery } = await screen()
     const others = principal(permissions.filter(permission => permission !== MANAGE), 'u2')
     storeRecord(deliveryRecord(['https://hooks.test/h']))
@@ -67,7 +67,7 @@ describe('the webhooks screen', () => {
     for (const call of storage) expect(call).not.toHaveBeenCalled()
   })
 
-  it.fails('HKS-4: a declared setting is marked declared with its declared value', async () => {
+  it('HKS-4: a declared setting is marked declared with its declared value', async () => {
     declareWebhooks({ budgetSeconds: 7 })
     storeSettings({ budgetSeconds: 60 })
 
@@ -81,7 +81,7 @@ describe('the webhooks screen', () => {
     expect(setting(result.value, 'backoffMilliseconds')).toMatchObject({ declared: false })
   })
 
-  it.fails('HKS-4: damaged stored settings give their reason, the declared values and the defaults, and their version', async () => {
+  it('HKS-4: damaged stored settings give their reason, the declared values and the defaults, and their version', async () => {
     declareWebhooks({ budgetSeconds: 7 })
     storeSettings({ attempts: 2, foo: 1 })
 
@@ -98,7 +98,7 @@ describe('the webhooks screen', () => {
     ])
   })
 
-  it.fails('HKS-4, HKS-6: unreachable settings or an unlistable deliveries directory answer not ok', async () => {
+  it('HKS-4, HKS-6: unreachable settings or an unlistable deliveries directory answer not ok', async () => {
     const { readUserWebhookScreen } = await screen()
 
     refuseStorage('getObject', SETTINGS_PATH, 'storage/unavailable')
@@ -113,7 +113,7 @@ describe('the webhooks screen', () => {
 })
 
 describe('saving the settings', () => {
-  it.fails('HKS-5: saving stores exactly the settings that are not declared', async () => {
+  it('HKS-5: saving stores exactly the settings that are not declared', async () => {
     declareWebhooks({ attempts: 1 })
 
     const result = await save({ attempts: 4, budgetSeconds: 30 }, '')
@@ -122,7 +122,7 @@ describe('saving the settings', () => {
     expect(await verifiedPayload(memory.json(SETTINGS_PATH), SETTINGS_TYPE)).toEqual({ budgetSeconds: 30 })
   })
 
-  it.fails('HKS-5: an out-of-bounds value or a stale version writes nothing', async () => {
+  it('HKS-5: an out-of-bounds value or a stale version writes nothing', async () => {
     storeSettings({ attempts: 2 })
     const older = settingsVersion()
     storeSettings({ attempts: 3 })
@@ -136,7 +136,7 @@ describe('saving the settings', () => {
     expect(memory.text(SETTINGS_PATH)).toBe(before)
   })
 
-  it.fails('HKS-5: saving replaces damaged settings, and a first save loses to one that landed first', async () => {
+  it('HKS-5: saving replaces damaged settings, and a first save loses to one that landed first', async () => {
     memory.set(SETTINGS_PATH, 'not json')
 
     const replaced = await save({ attempts: 2 }, settingsVersion())
@@ -157,7 +157,7 @@ describe('saving the settings', () => {
 describe('the activity record', () => {
   const summaries = (entries: Parsed[]): Parsed[] => entries.map(({ action, target, outcome, error }) => ({ action, target, outcome, error }))
 
-  it.fails('ACT-1, DLV-4: deleting a delivery is recorded', async () => {
+  it('ACT-1, DLV-4: deleting a delivery is recorded', async () => {
     const { deleteUserDelivery } = await screen()
     storeRecord(deliveryRecord(['https://hooks.test/h']))
     const entries = recordingEntries()
@@ -168,7 +168,7 @@ describe('the activity record', () => {
     expect(summaries(await entries())).toEqual([{ action: 'webhooks.delete', target: { delivery: DELIVERY }, outcome: 'succeeded' }])
   })
 
-  it.fails('ACT-1: saving the settings and resending are recorded, a refused save as failed', async () => {
+  it('ACT-1: saving the settings and resending are recorded, a refused save as failed', async () => {
     const { resendUserDelivery } = await screen()
     const receiver = await startReceiver({ status: 204 })
     storeWebhookPolicy([receiver.origin])

@@ -3,7 +3,8 @@
   import { isOrigin } from '#lib/script/securityPolicy/policy.js'
 
   /**
-   * The origins a component's data bridge may reach.
+   * A list of allowed origins: those a component's data bridge may reach, or those a page webhook
+   * may be sent to (POL-1).
    *
    * A list rather than a text field, because an allowlist edited as free text is one where a stray
    * comma grants an origin nobody chose. Each entry is checked the way the parser checks it, so the
@@ -12,9 +13,28 @@
    * Posted as one hidden field holding JSON: a form sends strings, and the alternative — a field per
    * entry — makes removing the third one a question about what the fourth is now called.
    */
-  interface Props { origins: string[], maximum: number }
+  interface Props {
+    origins: string[]
+    maximum: number
+    /** The form field the list is posted as. */
+    name?: string
+    label?: string
+    /** Shown while the list is empty. */
+    empty?: string
+    /** Follows the maximum once the list is full. */
+    fullNote?: string
+  }
 
-  const { origins, maximum }: Props = $props()
+  const {
+    origins,
+    maximum,
+    name = 'fetchOrigins',
+    label = 'Allowed origins',
+    empty = "Empty, which permits nothing. A component's bridge cannot reach anywhere until an origin is added here.",
+    fullNote = 'Each one travels inside every published component.'
+  }: Props = $props()
+
+  const draftId = $derived(`${name}-draft`)
 
   /**
    * The list as edited, or the stored one until it is touched.
@@ -41,14 +61,11 @@
 </script>
 
 <div class="space-y-3">
-  <Label for="origin-draft">Allowed origins</Label>
-  <input type="hidden" name="fetchOrigins" value={JSON.stringify(entries)} />
+  <Label for={draftId}>{label}</Label>
+  <input type="hidden" {name} value={JSON.stringify(entries)} />
 
   {#if entries.length === 0}
-    <p class="text-sm opacity-70">
-      Empty, which permits nothing. A component's bridge cannot reach anywhere until an origin is
-      added here.
-    </p>
+    <p class="text-sm opacity-70">{empty}</p>
   {:else}
     <ul class="space-y-2">
       {#each entries as origin (origin)}
@@ -63,7 +80,7 @@
   <div class="flex items-start gap-2">
     <div class="grow">
       <Input
-        id="origin-draft"
+        id={draftId}
         placeholder="https://api.example.com"
         bind:value={draft}
         disabled={full}
@@ -74,7 +91,7 @@
         {:else if duplicate}
           Already listed.
         {:else if full}
-          {maximum} origins is the maximum. Each one travels inside every published component.
+          {maximum} origins is the maximum. {fullNote}
         {:else}
           Scheme, host and optional port. {entries.length} of {maximum} used.
         {/if}

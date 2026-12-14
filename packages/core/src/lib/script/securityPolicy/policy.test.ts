@@ -18,7 +18,7 @@ import {
 import * as policyModule from './policy'
 
 const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
-const ORIGINS = { fetchOrigins: [] as string[] }
+const ORIGINS = { fetchOrigins: [] as string[], webhookOrigins: [] as string[] }
 const LIMITS = { signInFailuresPerPair: 5, signInFailuresPerAddress: 50, signInWindowMinutes: 15 }
 
 const policy = (days: number): SecurityPolicy =>
@@ -28,7 +28,7 @@ const complete = (over: Record<string, unknown> = {}): unknown =>
 const withDays = (days: unknown): unknown => complete({ subordinateKeyRotationDays: days })
 
 describe('parseSecurityPolicy', () => {
-  it.fails('accepts a policy at the documented default', () => {
+  it('accepts a policy at the documented default', () => {
     expect(parseSecurityPolicy(complete({ webhookOrigins: [] })))
       .toEqual({ ok: true, policy: { ...policy(90), webhookOrigins: [] } })
   })
@@ -190,7 +190,7 @@ describe('the webhook origins', () => {
   const origins = (count: number): string[] => Array.from({ length: count }, (_, i) => `https://h${i}.example.com`)
   const refused = { ok: false, reason: expect.stringContaining('policy.webhookOrigins') }
 
-  it.fails('POL-1: webhookOrigins is bounded as fetchOrigins is', () => {
+  it('POL-1: webhookOrigins is bounded as fetchOrigins is', () => {
     for (const webhookOrigins of [origins(65), ['https://a.test/path'], ['ftp://a.test'], ['https://a.test', 'https://a.test']]) {
       expect(parseSecurityPolicy(complete({ webhookOrigins })), webhookOrigins[0]).toEqual(refused)
     }
@@ -266,7 +266,7 @@ describe('STRICTEST_ACCESS', () => {
 })
 
 describe('the sign-in limits', () => {
-  const OTHERS = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30 }
+  const OTHERS = { signInFailuresPerPair: 7, signInFailuresPerAddress: 70, signInWindowMinutes: 30, webhookOrigins: [] as string[] }
   const RANGES = [
     ['signInFailuresPerPair', 1, 100],
     ['signInFailuresPerAddress', 1, 10_000],

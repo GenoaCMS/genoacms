@@ -157,7 +157,7 @@ describe('webhook URLs through the tools', () => {
     storePage({ ...pageEntry('home', 'root', [node('root', section, { [CHILDREN]: [] })]), webhookURLs: urls } as never)
   }
 
-  it.fails('TOL-30: set_webhook_urls sets the URLs and returns the new version, with PGE-18\'s refusals', async () => {
+  it('TOL-30: set_webhook_urls sets the URLs and returns the new version, with PGE-18\'s refusals', async () => {
     const depth = storedPage('home').history.length
 
     const set = await useTool(publisher, 'set_webhook_urls', { page: 'home', version: pageVersion('home'), urls: [URL_LISTED] })
@@ -175,14 +175,14 @@ describe('webhook URLs through the tools', () => {
     expect(storedPage('home').history).toHaveLength(depth)
   })
 
-  it.fails('TOL-8: get_page shows webhookURLs only to an agent holding pages:publish', async () => {
+  it('TOL-8: get_page shows webhookURLs only to an agent holding pages:publish', async () => {
     listing([URL_LISTED])
 
     expect(await useTool(reader, 'get_page', { name: 'home' })).not.toHaveProperty('webhookURLs')
     expect((await useTool(publisher, 'get_page', { name: 'home' })).webhookURLs).toEqual([URL_LISTED])
   })
 
-  it.fails('TRE-6: build_page answers built and webhooks', async () => {
+  it('TRE-6: build_page answers built and webhooks', async () => {
     expect(await useTool(agent, 'build_page', { page: 'home' }))
       .toEqual({ built: 'home', webhooks: { delivered: [], failed: [] } })
   })

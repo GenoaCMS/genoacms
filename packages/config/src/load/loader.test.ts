@@ -476,7 +476,7 @@ describe('the webhooks stanza', () => {
     expect((manifest.config as { webhooks?: unknown }).webhooks).toEqual({ attempts: 5, budgetSeconds: 1 })
   })
 
-  it.fails('LDR-23: a webhooks stanza that is not an object, has an unknown member or a value out of bounds is refused', async () => {
+  it('LDR-23: a webhooks stanza that is not an object, has an unknown member or a value out of bounds is refused', async () => {
     const cases: Array<[unknown, ConfigIssue[]]> = [
       [3, [invalid('webhooks', 'must be an object')]],
       [null, [invalid('webhooks', 'must be an object')]],

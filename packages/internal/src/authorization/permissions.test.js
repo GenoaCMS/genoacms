@@ -44,7 +44,7 @@ const declared = [
 ]
 
 describe('the permission table', () => {
-  it.fails('is exactly the declared vocabulary', () => {
+  it('is exactly the declared vocabulary', () => {
     // Spelled out rather than derived, so removing a permission fails here instead of quietly
     // shrinking the expectation along with the implementation.
     expect(new Set(permissions)).toEqual(new Set(declared))
@@ -70,12 +70,12 @@ describe('the permission table', () => {
 })
 
 describe('isPermission', () => {
-  it.fails('GRT-1: config:webhooks:manage is the twentieth permission, configuration-scoped to the instance', () => {
+  it('GRT-1: config:webhooks:manage is the twentieth permission, configuration-scoped to the instance', () => {
     expect(permissions).toHaveLength(20)
     expect(permissionDefinitions['config:webhooks:manage']).toEqual({ domain: 'configuration', scope: 'instance' })
   })
 
-  it.fails('GRT-1: config:adapters:manage is not a valid permission', () => {
+  it('GRT-1: config:adapters:manage is not a valid permission', () => {
     expect(isPermission('config:adapters:manage')).toBe(false)
     expect(permissions).toHaveLength(20)
   })

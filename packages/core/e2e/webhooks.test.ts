@@ -198,7 +198,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it.fails('NJ8a, PGE-18: a publisher sets a page\'s webhook URLs and they are kept', async () => {
+  it('NJ8a, PGE-18: a publisher sets a page\'s webhook URLs and they are kept', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
@@ -209,7 +209,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await listedURLs(page)).toEqual([receiver.url])
   })
 
-  it.fails('NJ8b, PGE-18: a URL of an origin not listed is refused', async () => {
+  it('NJ8b, PGE-18: a URL of an origin not listed is refused', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
@@ -220,7 +220,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await listedURLs(page)).not.toContain(UNLISTED_URL)
   })
 
-  it.fails('PGE-18: a reader sees no Webhooks button', async () => {
+  it('PGE-18: a reader sees no Webhooks button', async () => {
     await openEditor(session.page)
     await shown(webhooksButton(session.page))
     const reader = await signedInSession(server, erin)
@@ -231,7 +231,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await reader.context.close()
   })
 
-  it.fails('NJ6b, TRE-6, EVT-1, EVT-3, DLV-1: building tells the receiver with a signed page event', async () => {
+  it('NJ6b, TRE-6, EVT-1, EVT-3, DLV-1: building tells the receiver with a signed page event', async () => {
     await originListed()
     const { page } = session
     receiver.answer({ status: 204 })
@@ -249,7 +249,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await deliveryNames()).toEqual([])
   })
 
-  it.fails('NJ6c, TRE-6, DLV-1: a failing receiver leaves the build built, and the editor says where to resend', async () => {
+  it('NJ6c, TRE-6, DLV-1: a failing receiver leaves the build built, and the editor says where to resend', async () => {
     await originListed()
     const { page } = session
     await saveAttempts(page, 1)
@@ -261,7 +261,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await deliveryNames()).toHaveLength(1)
   })
 
-  it.fails('WHJ1a, HKS-4, HKS-5: an administrator saves the delivery settings', async () => {
+  it('WHJ1a, HKS-4, HKS-5: an administrator saves the delivery settings', async () => {
     const { page } = session
 
     await saveAttempts(page, 2)
@@ -271,7 +271,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await page.locator('input[name="attempts"]').inputValue()).toBe('2')
   })
 
-  it.fails('WHJ1b, HKS-4: the setting genoa.config declares is shown locked and is not saved', async () => {
+  it('WHJ1b, HKS-4: the setting genoa.config declares is shown locked and is not saved', async () => {
     const { page } = session
     await openWebhooks(page)
     const delivery = card(page, 'Budget (seconds)')
@@ -287,7 +287,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await reported(page, 'Settings saved')
   })
 
-  it.fails('WHJ2a, HKS-6, DLV-3: resending a failed delivery reaches the receiver and clears the card', async () => {
+  it('WHJ2a, HKS-6, DLV-3: resending a failed delivery reaches the receiver and clears the card', async () => {
     const { page } = session
     const failed = await failedCard(page)
     const first = payloadAt(-1)
@@ -302,7 +302,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(Date.parse(payloadAt(-1).sentAt)).toBeGreaterThan(Date.parse(first.sentAt))
   })
 
-  it.fails('WHJ2b, HKS-6, DLV-3: a resend that fails again shows the new reason', async () => {
+  it('WHJ2b, HKS-6, DLV-3: a resend that fails again shows the new reason', async () => {
     const { page } = session
     await failedBuild(page)
     const failed = await failedCard(page)
@@ -314,7 +314,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await shown(failed.card.getByText('status 500'))
   })
 
-  it.fails('WHJ2c, HKS-6, DLV-4: deleting a failed delivery clears its card', async () => {
+  it('WHJ2c, HKS-6, DLV-4: deleting a failed delivery clears its card', async () => {
     const { page } = session
     await unlistOrigin(page, receiver.origin)
     const before = receiver.requests.length
@@ -334,7 +334,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(receiver.requests).toHaveLength(before)
   })
 
-  it.fails('HKS-4: the configuration index shows Webhooks only to its holder', async () => {
+  it('HKS-4: the configuration index shows Webhooks only to its holder', async () => {
     const webhooksCard = (page: Page): Locator => page.locator('a[href*="configuration/webhooks"]')
     await visit(session.page, '/configuration')
     await shown(webhooksCard(session.page))

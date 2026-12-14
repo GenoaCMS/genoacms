@@ -12,7 +12,7 @@ standardized question in a way that *"what may you do here?"* is not.
 
 ## Permissions
 
-Twenty-three, in four domains. Permission names are fixed: you compose roles from them, you cannot
+Twenty, in four domains. Permission names are fixed: you compose roles from them, you cannot
 invent one.
 
 | Permission | Scope |
@@ -36,6 +36,7 @@ invent one.
 | `config:roles:manage` | instance |
 | `config:keys:manage` | instance |
 | `config:security:manage` | instance |
+| `config:webhooks:manage` | instance |
 
 A few are worth reading twice:
 
@@ -63,6 +64,9 @@ A few are worth reading twice:
 - **`config:keys:manage` covers reading the key registry as well as changing it.** There is no
   separate read permission: the registry is published for consumers to fetch, so there would be
   nothing to withhold. See [signing keys](/guide/signing-keys).
+- **`config:webhooks:manage` covers the [page webhook](/guide/webhooks) delivery settings and the failed
+  deliveries.** Listing a page's webhook URLs needs `pages:publish` instead, and the origins they may
+  use are part of the security policy.
 - **There is no `db:collection:schema`.** Restricting a role to part of a collection is done by
   naming fields on its `read` and `write` grants, described below — not by a separate permission.
 

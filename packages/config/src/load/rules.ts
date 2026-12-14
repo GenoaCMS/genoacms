@@ -3,6 +3,7 @@ import type { ConfigIssue } from '../errors.js'
 import { isPlainObject, isReference, isSecretRef, isInlineRef } from '../references.js'
 import { agentIssues, agentTokenPaths } from './agents.js'
 import { principalIssues } from './principals.js'
+import { webhookIssues } from './webhooks.js'
 import { SECRETS_PREFIX_PATTERN } from '../host/prefixedStore.js'
 import { providerSlots, isWellFormedEntry, type LoadedDescriptor, type ProviderSlot, type WellFormedEntry } from './descriptors.js'
 
@@ -279,6 +280,9 @@ const agentRules = (ctx: RuleContext): ConfigIssue[] => agentIssues(ctx)
 // TIR-1, RES-1
 const principalRules = (ctx: RuleContext): ConfigIssue[] => principalIssues(ctx)
 
+// LDR-23
+const webhookRules = (ctx: RuleContext): ConfigIssue[] => webhookIssues(ctx)
+
 const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   missingStanzas,
   missingProviders,
@@ -299,7 +303,8 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   developmentOnlyInProduction,
   inlineValues,
   agentRules,
-  principalRules
+  principalRules,
+  webhookRules
 ]
 
 /** Every issue in the config, rules in table order, paths in document order. Pure. */

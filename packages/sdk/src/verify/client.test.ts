@@ -860,7 +860,7 @@ describe('receiving a page event', () => {
     served['.genoacms/pages/readables/home'] = signedBySubordinate('genoacms.pageTree.v1', treeWith(title))
   }
 
-  it.fails('WHJ3a, VFY-4, EVT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
+  it('WHJ3a, VFY-4, EVT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
     const { pageTreeDigest } = publicEntry as unknown as { pageTreeDigest: (tree: unknown) => string }
     const client = verifier()
     publishTree('first')
@@ -882,7 +882,7 @@ describe('receiving a page event', () => {
     expect(rebuilt.fetched).not.toBe(rebuilt.named)
   })
 
-  it.fails('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => {
+  it('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => {
     const client = verifier()
     const payload = eventPayload('ab'.repeat(32))
     const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)

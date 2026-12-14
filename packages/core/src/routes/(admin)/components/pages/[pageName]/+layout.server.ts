@@ -7,6 +7,7 @@ import { sharedHeaderReader } from '#lib/script/components/page/page.server.js'
 import { listUserComposableComponents } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
+import { hasPermission } from '#lib/script/authorization/enforce.js'
 import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import { settle, settledValue, type Settled } from '#lib/script/utils.js'
 import { isNotFound } from '@genoacms/contracts/storage'
@@ -38,9 +39,16 @@ const startComposableListing = (
   }
 }
 
+// PGE-18
+const visiblePage = (ctx: AuthContext, page: OpenedPage['page']): OpenedPage['page'] => {
+  if (hasPermission(ctx, 'pages:publish')) return page
+  const { webhookURLs: _webhookURLs, ...visible } = page
+  return visible
+}
+
 // PGE-13, HIS-1
-const editorData = ({ page, version, headers }: OpenedPage, composableComponents: Promise<ComponentHeader[]>) => ({
-  page: { ...page, history: [], future: [] },
+const editorData = (ctx: AuthContext, { page, version, headers }: OpenedPage, composableComponents: Promise<ComponentHeader[]>) => ({
+  page: { ...visiblePage(ctx, page), history: [], future: [] },
   version: version ?? '',
   componentSchemas: headers,
   composableComponents,
@@ -68,5 +76,5 @@ export const load: LayoutServerLoad = async ({ params, locals, depends }) => {
     composableComponents.catch(() => undefined)
     return error(404, { message: `No page named "${pageName}"` })
   }
-  return editorData(opened.value, composableComponents)
+  return editorData(ctx, opened.value, composableComponents)
 }

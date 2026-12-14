@@ -1,6 +1,7 @@
 import type { CollectionReference } from '@genoacms/contracts/database'
 import type { Secret } from '@genoacms/contracts'
 import type { Permission } from '@genoacms/internal/authorization'
+import type { WebhookSettings } from './webhooks.js'
 
 /** One provider: which adapter descriptor, and that adapter's options. */
 interface ProviderEntry<S extends string = string, O = unknown> {
@@ -101,6 +102,12 @@ interface SecurityConfig {
    */
   fetchOrigins?: string[]
   /**
+   * The origins a page webhook may be sent to.
+   *
+   * Each an origin and nothing more. Empty by default, which permits nothing.
+   */
+  webhookOrigins?: string[]
+  /**
    * Failed sign-ins of one email from one client address, within the window, after which the next
    * attempt is refused. An integer from 1 to 100; 5 when omitted.
    */
@@ -113,6 +120,9 @@ interface SecurityConfig {
   /** How long a failed sign-in counts against the limits, in minutes. From 1 to 1,440; 15 when omitted. */
   signInWindowMinutes?: number
 }
+
+/** The webhook delivery settings an instance declares; a declared one binds (HKS-2). */
+type WebhooksConfig = Partial<WebhookSettings>
 
 interface Config<AP extends Providers, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> {
@@ -151,6 +161,8 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
   deployment?: { targets: TP, default?: keyof TP & string }
   authorization: AuthorizationConfig
   security: SecurityConfig
+  /** Optional: a setting declared here binds; see `HKS-2`. */
+  webhooks?: WebhooksConfig
 }
 
 /** Identity function. Exists so provider keys are inferred and cross-references are checked. */
@@ -164,4 +176,4 @@ function defineConfig<AP extends Providers, DP extends Providers, SP extends Pro
 type SerializedConfig = Config<Providers, Providers, Providers, Providers, Providers, Providers>
 
 export { defineConfig }
-export type { Config, SerializedConfig, ProviderEntry, Providers, AuthorizationConfig, SecurityConfig }
+export type { Config, SerializedConfig, ProviderEntry, Providers, AuthorizationConfig, SecurityConfig, WebhooksConfig }

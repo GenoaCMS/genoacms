@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the stored settings', () => {
-  it.fails('HKS-3: stored settings are a signed genoacms.webhookSettings.v1 document', async () => {
+  it('HKS-3: stored settings are a signed genoacms.webhookSettings.v1 document', async () => {
     const { writeStoredSettings, readStoredSettings } = await settingsServer()
 
     await writeStoredSettings({ attempts: 2, budgetSeconds: 30 }, '')
@@ -39,7 +39,7 @@ describe('the stored settings', () => {
       .toEqual({ state: 'stored', settings: { attempts: 2, budgetSeconds: 30 }, version: memory.versionOf(SETTINGS_PATH) })
   })
 
-  it.fails('HKS-3: damaged or unreachable settings fall back to the declared ones and the defaults, with a warning', async () => {
+  it('HKS-3: damaged or unreachable settings fall back to the declared ones and the defaults, with a warning', async () => {
     const { readStoredSettings, deliverySettings } = await settingsServer()
     declareWebhooks({ budgetSeconds: 7 })
     const fallback = { attempts: 3, attemptTimeoutSeconds: 5, backoffMilliseconds: 1000, budgetSeconds: 7 }
@@ -65,7 +65,7 @@ describe('the stored settings', () => {
     }
   })
 
-  it.fails('HKS-5: an empty version writes only where nothing is stored, and a lost race of either condition is a conflict', async () => {
+  it('HKS-5: an empty version writes only where nothing is stored, and a lost race of either condition is a conflict', async () => {
     const { writeStoredSettings } = await settingsServer()
 
     await expect(writeStoredSettings({ attempts: 2 }, '')).resolves.toBeUndefined()

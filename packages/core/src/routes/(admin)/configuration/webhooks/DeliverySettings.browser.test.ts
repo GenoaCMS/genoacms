@@ -35,7 +35,7 @@ function spacedText (): string {
 const input = (name: string): HTMLInputElement | null => document.querySelector(`input[name="${name}"]`)
 
 describe('the delivery settings card', () => {
-  it.fails('HKS-4: damaged settings show their reason, and a declared setting is locked', async () => {
+  it('HKS-4: damaged settings show their reason, and a declared setting is locked', async () => {
     await open({
       settings: [
         setting('attempts', 3, 1, 5),

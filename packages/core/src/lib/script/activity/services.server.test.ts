@@ -419,7 +419,7 @@ describe('selections', () => {
 })
 
 describe('webhook URLs of a page', () => {
-  it.fails('ACT-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
+  it('ACT-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
     const pages = await pagesService()
     const set = async (url: string): Promise<unknown> => await pages.setUserWebhookURLs(person, 'home', pageVersion('home'), [url])
 

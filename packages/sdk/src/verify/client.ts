@@ -15,6 +15,7 @@ import {
   type ComponentType
 } from './publication.js'
 import type { JsonValue } from './canonical.js'
+import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.js'
 
 /**
  * A verifier bound to one instance.
@@ -310,6 +311,19 @@ class Verifier {
     const verified = verifyEnvelope(candidate, expectedType, key)
     if (!verified.valid) return { valid: false, reason: verified.reason }
     return { valid: true, value: verified.payload }
+  }
+
+  /**
+   * An event a webhook received: its signature verified, then its payload read. Fetch the page's tree
+   * with `pageTree` and compare `pageTreeDigest` of it with the event's `treeDigest`.
+   */
+  async pageEvent (candidate: unknown): Promise<Verdict<PageEvent>> {
+    const verified = await this.verifyDocument(candidate, PAGE_EVENT_DOCUMENT)
+    if (!verified.valid) return verified
+
+    const read = readPageEvent(verified.value)
+    if (!read.ok) return { valid: false, reason: read.reason }
+    return { valid: true, value: read.value }
   }
 
   /**
