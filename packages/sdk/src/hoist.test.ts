@@ -183,6 +183,18 @@ describe('hoisting the SDK', () => {
       expect((failure as Error).message).toBe(message)
     }
   }, SIGNING_MS)
+
+  it.fails('INI-1, PRV-2: only a reading hoist has preview', async () => {
+    const { source } = keys.recordingSource(bucket())
+
+    const reading = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source }) as any
+    const rendering = await hoistGenoa({} as never) as any
+
+    expect(typeof reading.ondraft).toBe('function')
+    expect(typeof rendering.ondraft).toBe('function')
+    expect(typeof reading.preview).toBe('function')
+    expect(rendering).not.toHaveProperty('preview')
+  }, SIGNING_MS)
 })
 
 describe('grants to components written in the CMS', () => {

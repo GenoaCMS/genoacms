@@ -40,6 +40,61 @@ const show = async (genoa: unknown, page: unknown, props: Record<string, unknown
 
 const unregistered = () => pageOf(prebuiltNode('Missing'))
 
+/** Loads the server helper through Vite's server pipeline, for one server render. */
+const renderedOnServer = async (page: unknown, overrides: Record<string, unknown> = {}): Promise<HTMLElement> => {
+  const server = await createServer({
+    configFile: false,
+    root: PACKAGE_ROOT,
+    plugins: [sveltePlugin({ configFile: false })],
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: 'custom',
+    logLevel: 'silent'
+  })
+  try {
+    const { renderOnServer } = await server.ssrLoadModule('/test/server.ts')
+    const markup = await renderOnServer(page, overrides)
+    return new DOMParser().parseFromString(markup, 'text/html').body
+  } finally {
+    await server.close()
+  }
+}
+
+/** A page read by name that could not be shown (RSL-4). */
+const absent = () => ({ ok: false, name: 'home', kind: 'absent', reason: "page-absent: nothing is published as 'home'" })
+
+const pageNamed = (name: string, root: unknown) => ({ ok: true, name, root })
+
+interface Follow { name: string, show: (draft?: unknown) => void, unfollow: ReturnType<typeof vi.fn> }
+
+/** The hoist with a spied `ondraft`, which keeps each listener so that a test can hand it drafts. */
+const followingSpy = (genoa: Record<string, unknown>) => {
+  const follows: Follow[] = []
+  const ondraft = vi.fn((name: string, show: Follow['show']) => {
+    const unfollow = vi.fn()
+    follows.push({ name, show, unfollow })
+    return unfollow
+  })
+  return { genoa: { ...genoa, ondraft }, ondraft, follows }
+}
+
+const drafted = () => pageOf(card('drafted'))
+
+/** A mounted `GenoaPage` whose listener the test holds. */
+const showDrafting = async (page: unknown = gallery(), props: Record<string, unknown> = {}) => {
+  const spy = followingSpy(await hoisted(await components()))
+  const { target, app } = await show(spy.genoa, page, props)
+  await vi.waitFor(() => expect(spy.follows).toHaveLength(1))
+  const hand = async (draft?: unknown): Promise<void> => {
+    spy.follows.at(-1)!.show(draft)
+    flushSync()
+  }
+  const pass = async (next: unknown): Promise<void> => {
+    app.show(next)
+    flushSync()
+  }
+  return { target, app, ...spy, hand, pass }
+}
+
 afterEach(async () => {
   for (const app of mounted.splice(0)) await unmount(app)
   document.body.innerHTML = ''
@@ -136,22 +191,7 @@ describe('GenoaPage in Svelte', () => {
   })
 
   it.fails('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
-    const server = await createServer({
-      configFile: false,
-      root: PACKAGE_ROOT,
-      plugins: [sveltePlugin({ configFile: false })],
-      server: { middlewareMode: true, hmr: false, ws: false },
-      appType: 'custom',
-      logLevel: 'silent'
-    })
-    let markup = ''
-    try {
-      const { renderOnServer } = await server.ssrLoadModule('/test/server.ts')
-      markup = await renderOnServer(gallery([dynamicNode('Badge', ['x'])]))
-    } finally {
-      await server.close()
-    }
-    const rendered = new DOMParser().parseFromString(markup, 'text/html').body
+    const rendered = await renderedOnServer(gallery([dynamicNode('Badge', ['x'])]))
 
     expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'three'])
     const start = rendered.querySelector('[data-start]')!
@@ -197,4 +237,79 @@ describe('GenoaPage in Svelte', () => {
     expect(() => mount(LoneChildren as never, { target: newTarget(), props: { genoa, nodes: [card('one')] } }))
       .toThrow('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
   })
+
+  it.fails('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
+    const { target, ondraft, hand } = await showDrafting()
+    expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
+
+    await hand(drafted())
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+    expect(target.querySelector('section')).toBeNull()
+  })
+
+  it.fails('FWK-2: a discarded draft gives the page back', async () => {
+    const { target, hand } = await showDrafting()
+    await hand(drafted())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+
+    await hand(undefined)
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
+  })
+
+  it.fails('FWK-2: a page of the same name keeps the draft', async () => {
+    const { target, follows, hand, pass } = await showDrafting()
+    await hand(drafted())
+
+    await pass(pageOf(card('fresh')))
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+    expect(follows).toHaveLength(1)
+    expect(follows[0].unfollow).not.toHaveBeenCalled()
+    await hand(undefined)
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
+  })
+
+  it.fails('FWK-2: a page of another name drops the draft', async () => {
+    const { target, ondraft, follows, hand, pass } = await showDrafting()
+    await hand(drafted())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+
+    await pass(pageNamed('about', card('elsewhere')))
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['elsewhere']))
+    expect(follows[0].unfollow).toHaveBeenCalledTimes(1)
+    expect(ondraft).toHaveBeenLastCalledWith('about', expect.any(Function))
+    await pass(gallery())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
+  })
+
+  it.fails('FWK-2: a failed page shows a draft of its name', async () => {
+    const onrefused = vi.fn()
+    const { target, ondraft, hand } = await showDrafting(absent(), { onrefused })
+    expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
+
+    await hand(drafted())
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+  })
+
+  it.fails('FWK-2: unmounting stops following', async () => {
+    const shownPage = await showDrafting()
+
+    mounted.splice(mounted.indexOf(shownPage.app), 1)
+    await unmount(shownPage.app)
+
+    expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
+  })
+
+  it.fails('FWK-2: a server render follows nothing', async () => {
+    const ondraft = vi.fn(() => () => {})
+
+    const rendered = await renderedOnServer(gallery(), { ondraft })
+
+    expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
+    expect(ondraft).not.toHaveBeenCalled()
+  }, 60_000)
 })
