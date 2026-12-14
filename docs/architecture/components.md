@@ -405,11 +405,11 @@ sequenceDiagram
   Note over C: what the site shows stays (PRV-3)
 ```
 
-**NJ9c. A preview URL that is not `http:` or `https:` is refused, and one stored is not framed.**
+**NJ9c. A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed.**
 PGE-6, DRF-2, `agent-access.md` TOL-14. Saving one in the dialog `Edit preview URL:` shows
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
-an http: or https: URL` in its place, and obtains and posts no draft.
+an http: or https: URL without credentials` in its place, and obtains and posts no draft.
 
 ### Decisions
 

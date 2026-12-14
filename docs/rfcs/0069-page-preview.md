@@ -317,11 +317,11 @@ sequenceDiagram
   end
 ```
 
-**NJ9c. A preview URL that is not `http:` or `https:` is refused, and one stored is not framed.**
+**NJ9c. A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed.**
 PGE-6, DRF-2, `agent-access.md` TOL-14. Saving one in the dialog `Edit preview URL:` shows
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
-an http: or https: URL` in its place, and obtains and posts no draft.
+an http: or https: URL without credentials` in its place, and obtains and posts no draft.
 
 Scenario NJ6a gains the build record:
 
@@ -678,6 +678,7 @@ It does not run the SDK. The test verifies each received envelope itself.
 | `packages/core/src/lib/script/components/page/buildRecord.server.ts` | New: the build record (DRF-5). |
 | `packages/core/src/lib/script/components/page/page.server.ts` | Build and deletion handle the record (TRE-1, PGE-8, DRF-5). |
 | `packages/core/src/lib/script/components/page/draft.server.ts` | New: `signPageDraft` (DRF-1, DRF-3). |
+| `packages/core/src/lib/script/components/page/webhookURLs.ts` | Export `hasNoCredentials`, for `previewOrigin` (PGE-6, DRF-2). |
 | `packages/core/src/lib/script/components/page/user.server.ts` | `signUserPageDraft` (DRF-1, PGE-10), and the preview URL check (PGE-6, TOL-14). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.ts` | New: the `savedPageDraft` command (DRF-1). |
 | `packages/core/src/lib/script/components/page/preview/channel.ts` | New: `openEditorChannel` (DRF-3, DRF-4). |
@@ -695,7 +696,7 @@ It does not run the SDK. The test verifies each received envelope itself.
 
 ## Tests
 
-No assertion of an existing test changes. Signing is real everywhere, with the key stood in as
+No assertion of an existing test changes, except in `evidence/permissionMatrix.test.ts`: its default-deny and declared-administrator loops skip `signUserPageDraft` while its two own rows are expected failures, and the implementer removes that filter with the markers. Signing is real everywhere, with the key stood in as
 `tree/io.server.test.ts` does. Storage is `#lib/script/testing/memoryStorage.js`.
 
 ### `packages/core/src/lib/script/components/page/preview/origin.test.ts` (unit)
@@ -804,7 +805,7 @@ checks that its target origin is the channel's `origin`.
 | `DRF-3: a closed channel ignores messages and posts nothing` | A closed channel | A `ready`, then `saved` | Nothing posted |
 | `DRF-3: a channel for a new origin starts with the held draft` | A channel closed after a draft was held | A channel opened for another origin with it, then a `ready` | The held draft is posted to the new origin |
 | `DRF-4, NJ9b: a refusal of the latest draft is shown` | A posted draft | `refused` with its `id` and `node-unpublished: Hero` | Status `{ kind: 'refused', reason: 'node-unpublished: Hero' }` |
-| `DRF-4: an acceptance of the latest draft shows nothing` | A refusal shown, then a new draft posted | `accepted` with the new `id` | Status `quiet` |
+| `DRF-4: an acceptance of the latest draft shows nothing` | A refusal shown, then the held draft posted again for a `ready`, with a new `id` | `accepted` with the new `id` | Status `quiet` |
 | `DRF-4: an answer to an earlier draft changes nothing` | Drafts posted with ids A then B | `refused` with A | Status stays `quiet` |
 | `DRF-4, NJ9b: an unavailable draft is shown` | An open channel | `unavailable('pages/slot-under-minimum: n: s needs at least 1 items')` | Status `unavailable` with that reason |
 | `DRF-4: obtaining a draft clears what was shown` | A refusal shown | `saved` with a new draft | Status `quiet` |
