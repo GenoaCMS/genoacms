@@ -104,6 +104,25 @@ just created has nothing to step.
 **NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. The
 attribute offers every collection of the catalog; choosing none accepts any.
 
+**NJ1d. **New** (RFC-0066). A user sets prop names on a component.** CMP-15, CMP-8.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant S as Default bucket
+  U->>R: add attribute to a component (CMP-15)
+  R-->>U: card with Label and empty Prop name (CMP-15)
+  alt user enters a non-qualifying prop name and submits
+    U->>R: updateComponent with invalid, reserved, or duplicate prop name (CMP-8)
+    R-->>U: visible error toast; nothing written (CMP-15, CMP-8)
+  else user leaves prop name empty or enters a qualifying prop name and submits
+    U->>R: updateComponent with version (CMP-8)
+    R->>S: write the header if its version still matches (HIS-2)
+    R-->>U: Component updated, new version (CMP-8)
+  end
+```
+
 **NJ2a. A user codes a dynamic component.** SRC-2, SRC-3, SRC-4, HIS-1.
 
 ```mermaid
@@ -153,8 +172,26 @@ sequenceDiagram
 **NJ3b. The language adapter refuses the body.** PUB-3, PUB-6. The first fatal diagnostic is
 reported with its line, and nothing is written.
 
-**NJ3c. A user publishes a prebuilt component.** PUB-1, PUB-5, PUB-6. The publication carries the
+**NJ3c. A user publishes a prebuilt component.** PUB-1, PUB-4, PUB-5, PUB-6. The publication carries the
 signed header and no executable, and the registrar's dialog passes the note typed into it.
+
+**NJ3d. **New** (RFC-0066). Publishing refuses a component with an unqualified prop name.** PUB-4, PUB-6, CMP-15.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant P as Publishing
+  participant S as Default bucket
+  U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
+  P->>S: read header and pointer (PUB-1)
+  P->>P: check every attribute's prop name before signing (PUB-4, CMP-15)
+  P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
+  U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
+  U->>P: publishComponentRemote again (PUB-1)
+  P->>S: write signed publication and pointer (PUB-2, PUB-4, PUB-5)
+  P-->>U: Component published (PUB-6)
+```
 
 **NJ4a. A user deletes a component.** CMP-9. `Yes, delete` stays disabled until the component's
 name is typed in full; the header, its history, the source directory, the publications and the
@@ -330,7 +367,7 @@ first.
 | NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
 | NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
 | NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
-| NU19 | 2026-12-14: **New** (no RFC yet). each attribute of a prebuilt component has a prop name, set in the registrar and signed in the publication, under which the site receives its value (`sdk.md` FU5). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | CMP-2, CMP-3, CMP-4, CMP-5, PUB-2, PUB-4, `agent-access.md` TOL-4 |
+| NU19 | 2026-12-14: **New** (RFC-0066). Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional. A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -507,6 +544,10 @@ screens and `get_page` leave them out for a principal without `pages:publish`.
 such a URL is a secret, and `pages:read` is held by every editor.
 *Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WHU8).
 
+**ND29. **New** (RFC-0066). Prop names are checked on save and publish for both kinds, never by header validity (CMP-15, PUB-4).** Existing headers carry UUIDs in `attribute.name` and stay readable under CMP-4 and CMP-7. A newly added attribute of either kind starts with an empty `name` that may be saved as a draft; non-empty prop names must qualify on save, and every attribute must have a qualifying prop name before publishing.
+*Why:* refusing legacy headers under CMP-4 would make existing components vanish from the catalog instead of letting authors name their props and republish. Applying the same prop-name rules to dynamic components documents each parameter and lets a later RFC switch them to named props without migrating data. Allowing an empty prop name on save lets authors configure attributes before publishing without losing drafts.
+*Cost:* an author can save a draft with an empty prop name and hit the refusal at publish time; saving an untouched legacy component of either kind requires fixing its UUID prop names first.
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -665,18 +706,21 @@ interface ComponentHeader {
   type: ComponentType
   name: string                                // a label; not unique, not an identifier
   attributes: Record<string, Attribute>       // keyed by the attribute's uid (CMP-3)
-  attributeOrder: string[]                    // attribute uids, in the order a consumer passes them
+  attributeOrder: string[]                    // attribute uids, in display order (and parameter order for dynamic components)
 }
 ```
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### CMP-3 · Attributes
 
 An attribute is `{ uid, name, type, schema }`, where `schema` is a meta-schema of its value, of the
-`Attribute` union of `@genoacms/internal/attributes`. Its name, as pages and the published tree use
-it, is `schema.title`.
+`Attribute` union of `@genoacms/internal/attributes`. Its label in the page editor and its key in
+the published page tree (TRE-2) is `schema.title`. `name` is the prop name for every attribute
+(CMP-15): for a prebuilt component it is the key under which the consuming site receives its value,
+and for a dynamic component it names the parameter. `uid` keeps its role as identity.
 
 | `type` | `schema.type` | Value on a page (PGE-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
@@ -693,8 +737,9 @@ Every schema has `title`, `description` and `required`. An unset constraint is a
 `multipleOf`) and page value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
 `minimum`/`maximum` of `0` are preserved.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### CMP-4 · A valid header
 
@@ -710,13 +755,16 @@ not valid reads as absent.
 #### CMP-5 · Attribute names
 
 Before anything is read or written, saving a header (CMP-8) refuses one where two attributes share
-a name, compared as `schema.title` trimmed and case-sensitive, with an error whose message starts
+a `schema.title`, compared trimmed and case-sensitive, with an error whose message starts
 with `components/duplicate-attribute-name:` and quotes each shared name (an empty one as
-`an empty name`). It refuses one with an attribute named `passthrough`, which every component
-receives as a parameter, with an error whose message starts with `components/reserved-attribute-name:`.
+`an empty name`). It refuses one with an attribute whose trimmed `schema.title` is `passthrough`,
+with an error whose message starts with `components/reserved-attribute-name:`. Before anything is
+read or written, saving a header of either kind also enforces CMP-15 (Prop names) on every non-empty
+`attribute.name`.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeNames.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### CMP-6 · Registering a component
 
@@ -747,17 +795,24 @@ JSON failing CMP-4). Any other storage failure reading a header propagates.
 #### CMP-8 · Saving a header
 
 The remote command `updateComponent({ header, version })` validates the header against CMP-4 and
-applies CMP-5. A header whose `uid` names no stored component is refused with
-`components/no-such-component: <uid> does not exist.` The header is stored with the stored `type`,
-whatever `type` it carries, conditionally on `version` (HIS-2), and the step is recorded (HIS-1).
-It answers `{ status: 'success', text: 'Component updated', historyLength, futureLength, version }`;
-`{ status: 'fail', text: 'Invalid data' }` for an invalid argument; `{ status: 'fail', text }` with
-the error's message for a CMP-5 refusal, an unknown component or a conflict; and throws any other
-failure. The form actions `undo` and `redo` of `/components/registrar/<uid>` take the form field
-`version` and step its history (HIS-1, HIS-2).
+applies CMP-5 (including CMP-15 on every non-empty `attribute.name`). A header whose `uid` names no
+stored component is refused with `components/no-such-component: <uid> does not exist.` The header is
+stored with the stored `type`, whatever `type` it carries, conditionally on `version` (HIS-2), and
+the step is recorded (HIS-1).
 
-- Test: `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/e2e/components.test.ts`
+| Case | Answer |
+| :-- | :-- |
+| Valid save | `{ status: 'success', text: 'Component updated', historyLength, futureLength, version }` |
+| Invalid argument or CMP-4 failure | `{ status: 'fail', text: 'Invalid data' }` |
+| CMP-5, CMP-15, unknown component, or HIS-2 conflict | `{ status: 'fail', text }` with the error's message |
+| Any other failure | Thrown |
+
+The form actions `undo` and `redo` of `/components/registrar/<uid>` take the form field `version`
+and step its history (HIS-1, HIS-2).
+
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### CMP-9 · Deleting a component
 
@@ -863,6 +918,38 @@ unchosen. `minItems` and `maxItems` are edited as for `storageResource`.
 
 - Test: `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/DocumentReference.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
+
+#### CMP-15 · Prop names
+
+Every attribute of both component kinds carries its prop name in `attribute.name`, including slots
+(`components` attributes). `children` is not reserved, and a component MAY have several slots. A
+prop name **qualifies** when all three hold:
+
+- it matches `^[A-Za-z][A-Za-z0-9_]*$` (an ASCII letter followed by ASCII letters, digits, or `_`);
+- it is unique within the component (case-sensitive);
+- it is not one of the 11 reserved names: `key`, `ref`, `is`, `passthrough`, `constructor`,
+  `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString`,
+  `valueOf` (the legacy `Object.prototype` names starting with `__` are already excluded by the
+  leading ASCII letter rule).
+
+A stored header whose prop names do not qualify stays valid under CMP-4 and readable under CMP-7.
+On `/components/registrar/<uid>` for both component kinds, each attribute shows a `Label:` input
+bound to `schema.title` and a `Prop name:` input bound to `attribute.name`. Adding a new attribute
+to any component initializes `name` to `''`.
+
+Saving a header of either kind (CMP-8) allows empty `name` (`''`) so drafts can be saved before
+publishing. For every non-empty `attribute.name`, checked in `attributeOrder`, saving refuses
+before anything is read or written on the first violation, and the registrar shows the error text:
+
+| Case | Condition | Error message |
+| :-- | :-- | :-- |
+| Invalid syntax | Non-empty `name` fails `^[A-Za-z][A-Za-z0-9_]*$` | `components/invalid-prop-name: "<name>" is not a valid prop name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| Reserved name | `name` is in the 11 reserved names | `components/reserved-prop-name: "<name>" is a reserved prop name. Choose another prop name.` |
+| Duplicate name | Two attributes carry the same non-empty `name` | `components/duplicate-prop-name: "<name>" is used by more than one attribute. Each attribute must have a unique prop name.` |
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (RFC-0066)
 
 ### Source
 
@@ -1039,13 +1126,23 @@ interface ComponentPublication {
 }
 ```
 
-Building it refuses, before signing: a blank `uid`, `publicationId`, `publisherId`, `name` or
-`platform`; a timestamp that is not a finite number; a prebuilt component with `executables`; a
-dynamic one with none; an empty `executableCode`; ceilings that are not three positive whole
-numbers; two executables for one platform. A dynamic component's publication has one executable.
+Building it refuses, before signing, when any of these holds:
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/pages.test.ts`
+| Case | Outcome |
+| :-- | :-- |
+| Blank `uid`, `publicationId`, `publisherId`, `name`, or `platform` | Refused |
+| Timestamp that is not a finite number | Refused |
+| Prebuilt component with `executables`, or dynamic component with none | Refused |
+| Empty `executableCode`, non-positive/non-integer ceilings, or duplicate platform | Refused |
+| Attribute whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` (omitting `"<title>" ` when `schema.title` is empty) |
+| Attribute whose `name` is invalid, reserved, or duplicated (CMP-15) | Refused with the exact CMP-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
+
+Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
+syntax, reserved, duplicate. A dynamic component's publication has one executable.
+
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### PUB-5 · Writing a publication
 

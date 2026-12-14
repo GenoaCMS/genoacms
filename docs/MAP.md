@@ -364,18 +364,19 @@ flowchart LR
 | CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
 | CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
+| CMP-2 · A component header (new) | unit | — | [architecture/components.md](architecture/components.md) |
+| CMP-3 · Attributes (new) | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
 | CMP-4 · A valid header | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-5 · Attribute names | unit | — | [architecture/components.md](architecture/components.md) |
+| CMP-5 · Attribute names (new) | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-6 · Registering a component | unit, e2e | NJ1a, TJ2a | [architecture/components.md](architecture/components.md) |
 | CMP-7 · Reading the catalog | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-8 · Saving a header | unit, e2e | NJ1a, NJ1b, NJ1c | [architecture/components.md](architecture/components.md) |
+| CMP-8 · Saving a header (new) | unit, e2e | NJ1a, NJ1b, NJ1c, NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
 | CMP-9 · Deleting a component | unit, e2e | NJ4a, NJ4b, NJ4c | [architecture/components.md](architecture/components.md) |
 | CMP-10 · The pages that pin a component | unit, e2e | NJ4b | [architecture/components.md](architecture/components.md) |
 | CMP-11 · Component permissions | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-13 · Document reference attributes | unit | NJ1c, NJ5d | [architecture/components.md](architecture/components.md) |
 | CMP-14 · Choosing the accepted collections | unit, e2e | NJ1c | [architecture/components.md](architecture/components.md) |
+| CMP-15 · Prop names (new) | unit, e2e | NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
 | COL-1 · Where collections come from | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
 | COL-2 · Resolving a definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
 | COL-3 · The catalog a principal sees | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
@@ -496,7 +497,7 @@ flowchart LR
 | GRT-6 · Permitted fields | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-7 · Roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | HIS-1 · Undo and redo | unit, e2e | NJ1b, NJ2a, NJ5b, NJ5c | [architecture/components.md](architecture/components.md) |
-| HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ2a, NJ2c, NJ5b | [architecture/components.md](architecture/components.md) |
+| HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ1d, NJ2a, NJ2c, NJ5b | [architecture/components.md](architecture/components.md) |
 | HKS-1 · The delivery settings | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
 | HKS-2 · Where a setting comes from | unit | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
 | HKS-3 · The stored settings | unit | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
@@ -617,7 +618,7 @@ flowchart LR
 | OBJ-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | OBJ-12 · Access denied | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
 | PBL-1 · Reading a publication | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
-| PBL-2 · A publication's parameters | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
+| PBL-2 · A publication's parameters (new) | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | PCK-1 · Opening a picker | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PCK-2 · The picker protocol | unit, e2e | BJ3a, OJ5a, OJ5b, OJ5c | [architecture/collections.md](architecture/collections.md) |
 | PCK-3 · Applying a selection | unit | OJ5a | [architecture/collections.md](architecture/collections.md) |
@@ -644,12 +645,12 @@ flowchart LR
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
-| PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, TJ2a | [architecture/components.md](architecture/components.md) |
-| PUB-2 · No change, no publication | unit | NJ3a | [architecture/components.md](architecture/components.md) |
+| PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
+| PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
-| PUB-4 · The publication | unit, e2e | NJ3a | [architecture/components.md](architecture/components.md) |
-| PUB-5 · Writing a publication | unit, e2e | NJ3a, NJ3c | [architecture/components.md](architecture/components.md) |
-| PUB-6 · What publishing answers | unit, e2e | NJ3a, NJ3b, NJ3c | [architecture/components.md](architecture/components.md) |
+| PUB-4 · The publication (new) | unit, e2e | NJ3a, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
+| PUB-5 · Writing a publication | unit, e2e | NJ3a, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
+| PUB-6 · What publishing answers | unit, e2e | NJ3a, NJ3b, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-7 · Composable components | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
 | PWH-1 · Password bytes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | PWH-2 · Hash string (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
@@ -677,15 +678,15 @@ flowchart LR
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
 | RES-4 · Resolutions are cached per subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| RND-1 · Rendering a page | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
+| RND-1 · Rendering a page (new) | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | RND-2 · Running a dynamic component | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | ROL-1 · The roles screen | e2e | ZJ1a, ZJ1e | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-2 · A grant row | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-3 · From rows to grants | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-4 · Adding and removing rows | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ROL-5 · Creating, editing and deleting a role | e2e | ZJ1a, ZJ1b, ZJ1c, ZJ1d | [architecture/authorization.md](architecture/authorization.md) |
-| RSL-1 · Resolving a page | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
-| RSL-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-1 · Resolving a page (new) | unit | FJ1a, FJ1b | [architecture/sdk.md](architecture/sdk.md) |
+| RSL-2 · The prebuilt components a page needs (new) | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | RSL-3 · Resolving documents | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
 | SEC-1 · Descriptor | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
 | SEC-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
@@ -749,11 +750,11 @@ flowchart LR
 | TIR-3 · Declarations alone when the stored data is rejected or unreachable | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TIR-4 · The lock | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | TOL-1 · Versions | e2e | TJ2b | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-2 · Reading components | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-2 · Reading components (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-3 · Creating a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-4 · Describing a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-4 · Describing a component (new) | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-5 · A component's source | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-6 · Publishing a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-6 · Publishing a component (new) | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-7 · Deleting a component | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-8 · Reading pages | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-9 · Creating a page | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |

@@ -71,7 +71,7 @@ sequenceDiagram
   E->>S: read the tree, verify it, read its nodes (TRD-2)
   C->>E: renderPage(verifier, tree, { components }) (RND-1)
   E->>S: every pinned publication at once, each once (RSL-1)
-  E->>E: verify each against its pin, order the values (PBL-1, PBL-2, RSL-1)
+  E->>E: verify each against its pin, bind props or parameters (PBL-1, PBL-2, RSL-1)
   E->>E: render children first, then their parents (RND-1, RND-2)
   E-->>C: the rendered page, and the nodes left out (RND-1)
 ```
@@ -104,7 +104,7 @@ sequenceDiagram
 | FU2 | 2026-12-13, issue #45: the site resolves the documents a page references through callbacks it gives the SDK when it initializes it, one per collection, called with the document's `id`. The SDK resolves them all at once. | FD4, FD5; INI-1, RSL-3 |
 | FU3 | 2026-12-13: the SDK gets an initialization phase, `hoistGenoa`: the site tells it once how to read storage and the database, and it reads and verifies the key manifest then; everything else is done on demand. It comes now as a thin layer over the existing entry points, carrying only what document references need. A later refactor moves the rest onto it: the prebuilt `components` and the other render options, the demos and their wrappers, and the manifest refresh of FF1; it then deprecates and removes `Verifier`, `resolvePage` and `renderPage` as entry points. | FD6; INI-1 |
 | FU4 | 2026-12-14: **New** (no RFC yet). `hoistGenoa` is the one place a site configures the SDK: storage, the document resolvers, the prebuilt components, and the grants given to components written in the CMS (`fetch`, `passthrough`, `document`), set once for every page. The site reads a page with `genoa.page(name)`, which reads, verifies and resolves it into one result with one refusal shape, and renders it through `genoa.render` or a framework package. | FU3, FD7, FF1; INI-1, TRD-2, RSL-1, RSL-3, RND-1, RND-2 |
-| FU5 | 2026-12-14: **New** (no RFC yet). a prebuilt component receives its values as named props. Each attribute of a prebuilt component carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
+| FU5 | 2026-12-14: **New** (RFC-0066). a prebuilt component receives its values as named props. Every attribute of both component kinds carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each prebuilt value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
 | FU6 | 2026-12-14: **New** (no RFC yet). framework integrations are packages of their own (`@genoacms/svelte`, `@genoacms/react`, `@genoacms/vue`), built on a public renderer contract of the SDK that anyone can implement for another framework. The SDK holds no framework code. They replace the wrappers the demos copy. | FD1, FD9, FU4 |
 | FU7 | 2026-12-14: **New** (no RFC yet). a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10 |
 | FU8 | 2026-12-14: **New** (no RFC yet). `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
@@ -191,7 +191,7 @@ await genoa.render(page, { passthrough: { locale: request.locale } })   // per r
 *Cost:* `resolvePage` and `renderPage` stop being entry points; `Verifier` stays in
 `@genoacms/sdk/verify` (FU8). Grants other than `passthrough` cannot differ per render.
 
-**FD8. **New** (no RFC yet). Values arrive by prop name, not by position (FU5).** A prebuilt component no longer receives
+**FD8. **New** (RFC-0066). Values arrive by prop name, not by position (FU5).** A prebuilt component no longer receives
 its values in attribute order:
 
 ```ts
@@ -201,13 +201,13 @@ provideBindings({ Hero: { component: Hero, props: ['title', 'image'] } })
 components: svelte({ Hero })
 ```
 
-The prop name is the attribute's `name`, which a prebuilt attribute today fills with its `uid`; the
-`uid` keeps its role. A name is an ASCII letter followed by ASCII letters, digits or `_`, unique
-within the component, and not one a framework or JavaScript claims (`key`, `ref`, `is`,
-`passthrough`, `constructor` and the other `Object.prototype` names). A consumer in any language
-can use it as an identifier or a map key. A slot is a named prop like any other: `children` is not
-reserved, and a component may have several (`start`, `end`). Components written in the CMS keep
-receiving positional parameters.
+The prop name is the attribute's `name`, which an attribute today fills with its `uid`; the `uid`
+keeps its role. A name is an ASCII letter followed by ASCII letters, digits or `_`, unique within
+the component, and not one a framework or JavaScript claims (`key`, `ref`, `is`, `passthrough`,
+`constructor` and the other `Object.prototype` names). A consumer in any language can use it as an
+identifier or a map key. A slot is a named prop like any other: `children` is not reserved, and a
+component may have several (`start`, `end`). Components written in the CMS carry prop names under
+the same rules, while keeping positional parameters at render time.
 *Why:* the order of attributes is the CMS's to change, and the site should not depend on it.
 *Cost:* the publication format does not change, so this is breaking: every prebuilt publication must
 be published again, and a publication whose names do not qualify is refused. A publication an agent
@@ -360,15 +360,29 @@ A valid answer carries the publication, and the bundle selected when it is dynam
 
 #### PBL-2 · A publication's parameters
 
-A component's parameters are the `schema.title` of each attribute in `attributeOrder`, in that
-order. A publication is refused when the order names an attribute it does not describe
-(`publication-unknown-attribute: …`), an attribute has no `schema` object
+Every publication binds each `uid` in `attributeOrder` to its page-data key `schema.title`.
+Reading a publication's parameters refuses when `attributeOrder` names an attribute `attributes`
+does not describe (`publication-unknown-attribute: …`), an attribute has no `schema` object
 (`publication-attribute-missing-schema: <uid>`) or no string `title`
 (`publication-attribute-unnamed: …`), or two titles are equal once trimmed
 (`publication-duplicate-attribute-name: …`).
 
-- Test: `packages/sdk/src/verify/publication.test.ts`
+For a **dynamic** publication, `attributeNames(publication)` returns those `schema.title` keys in
+`attributeOrder` (positional parameters). For a **prebuilt** publication,
+`attributeProps(publication)` returns `Array<{ name: string, key: string }>`, where `key` is
+`schema.title` and `name` is `attribute.name`, refusing any attribute whose `name` does not qualify
+(`components.md` CMP-15), checked in `attributeOrder` in this order per attribute:
+
+| Case | Condition | Refusal |
+| :-- | :-- | :-- |
+| Missing prop name | `attribute.name` is not a non-empty string | `publication-attribute-missing-prop-name: <uid>` |
+| Invalid prop name | `attribute.name` fails `^[A-Za-z][A-Za-z0-9_]*$` | `publication-attribute-invalid-prop-name: <uid>: "<name>"` |
+| Reserved prop name | `attribute.name` is one of `key`, `ref`, `is`, `passthrough`, `constructor`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString`, `valueOf` | `publication-attribute-reserved-prop-name: <uid>: "<name>"` |
+| Duplicate prop name | Two attributes carry the same `attribute.name` | `publication-duplicate-prop-name: "<name>"` |
+
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 ### Resolution
 
@@ -378,38 +392,56 @@ order. A publication is refused when the order names an attribute it does not de
 `{ ok: false, reason }`:
 
 ```ts
-interface ResolvedNode {
+interface ResolvedNodeBase {
   component: string                 // what the page calls it
   name: string                      // what the publication calls it
-  type: 'prebuilt' | 'dynamic'
   publication: ComponentPublication
-  values: ResolvedValue[]           // in parameter order (PBL-2)
-  executable?: PublishedExecutable  // present exactly when dynamic
 }
+
+interface ResolvedPrebuiltNode extends ResolvedNodeBase {
+  type: 'prebuilt'
+  values: Record<string, ResolvedValue>   // keyed by prop name (PBL-2)
+  executable?: never
+}
+
+interface ResolvedDynamicNode extends ResolvedNodeBase {
+  type: 'dynamic'
+  values: ResolvedValue[]                 // in parameter order (PBL-2)
+  executable: PublishedExecutable
+}
+
+type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
+
 type ResolvedValue =
   boolean | number | string | readonly string[] | readonly ResolvedNode[] | readonly unknown[]
 ```
 
-Every publication the tree pins is requested before any node is resolved, and each `uid` and
-`publicationId` is fetched and verified once. A slot's value becomes its nodes resolved, in order.
-Resolution refuses the page with the first fault in depth-first page order: a node never published
+For a prebuilt node, each attribute's value is read from `node.data` as an own property under its
+`schema.title` key and stored in `values` under its prop `name` (PBL-2). For a dynamic node, each
+value is read under `schema.title` and stored in `values` in `attributeOrder`. Every publication
+the tree pins is requested before any node is resolved, and each `uid` and `publicationId` is
+fetched and verified once. A slot's value becomes its nodes resolved, in order. Resolution refuses
+the page with the first fault in depth-first page order: a node never published
 (`node-unpublished: …`), nothing published at a pin (`node-publication-absent: …`), a publication
 PBL-1 or PBL-2 refuses (its reason), or a parameter the node holds no value for
 (`node-missing-attribute: …`). A failure to read a document rejects.
 
-- Test: `packages/sdk/src/execute/resolve.test.ts`
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### RSL-2 · The prebuilt components a page needs
 
 `componentsUsed(root)` lists the publication names of a resolved tree, each once, in the order first
-met. `missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks.
+met, walking both named `values` records on prebuilt nodes and positional `values` arrays on dynamic
+nodes. `missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks.
 `isChildren(value)` is true for an array whose members are all objects, as a slot's are, and for an
 empty array. It is never true for a list of documents resolution built — RSL-3 (Resolving documents)
 — empty or not, whatever the documents hold.
 
-- Test: `packages/sdk/src/execute/resolve.test.ts`
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### RSL-3 · Resolving documents
 
@@ -436,19 +468,28 @@ one either way.
 
 #### RND-1 · Rendering a page
 
-`renderPage(verifier, tree, options)` resolves the page (RSL-1) and renders it; `renderResolved(root,
-options)` renders a resolved one. `options.components` maps a publication name to the site's
-function for a prebuilt component. Before anything renders, a page is refused when a prebuilt
-component is supplied as something other than a function (`component-not-a-function: '<name>' is
-<type>`) or not supplied (`component-not-supplied: this page uses '<name>', …`). A component is
-called with its values in parameter order, a slot as its children rendered first, in order. A node
-whose component throws (`component-threw: <error>`), trips a guard (`guard-exhausted: <guard>
-(limit <limit>)`) or returns no DOM node (`component-returned-not-a-node: …`) is left out, nothing
-in its place, and reported in `failures` as `{ component, reason }`; when it is the root, the page
-fails with that reason. The answer is `{ ok: true, value, failures }` or `{ ok: false, reason }`.
+```ts
+type ComponentFunction = (props: never) => unknown
+type PrebuiltComponents = Record<string, ComponentFunction>
+```
 
-- Test: `packages/sdk/src/execute/render.test.ts`
+`renderPage(verifier, tree, options)` resolves the page (RSL-1) and renders it; `renderResolved(root,
+options)` renders a resolved one. `options.components` (`PrebuiltComponents`) maps a publication
+name to the site's function for a prebuilt component. Before anything renders, a page is refused
+when a prebuilt component is supplied as something other than a function
+(`component-not-a-function: '<name>' is <type>`) or not supplied (`component-not-supplied: this
+page uses '<name>', …`). A prebuilt component is called with one props object keyed by its
+attributes' prop names (PBL-2), `{}` when it has none, with each slot prop holding its children
+rendered first, in order. A dynamic component is called positionally with its values in parameter
+order, followed by the reserved arguments (RND-2). A node whose component throws
+(`component-threw: <error>`), trips a guard (`guard-exhausted: <guard> (limit <limit>)`) or returns
+no DOM node (`component-returned-not-a-node: …`) is left out, nothing in its place, and reported in
+`failures` as `{ component, reason }`; when it is the root, the page fails with that reason. The
+answer is `{ ok: true, value, failures }` or `{ ok: false, reason }`.
+
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### RND-2 · Running a dynamic component
 

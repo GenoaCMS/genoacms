@@ -458,11 +458,13 @@ returns the new `version`.
 `list_components()` returns `[{ uid, name, type, publication }]` for every component of the catalog
 (`components.md` CMP-7), where `publication` is `{ publicationId, publishedAt }` of its pointer, or
 `null`. `get_component({ uid })` returns `{ uid, name, type, attributes, publication, version }`,
-`attributes` as TOL-4 takes them, in `attributeOrder`; an unknown `uid` fails with
+where each item of `attributes` carries `{ uid, name, type, schema }` in `attributeOrder` so a read
+can be saved back through TOL-4 without losing prop names. An unknown `uid` fails with
 `components/no-such-component: <uid> does not exist.`
 
-- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`
+- Test: none yet
 - Level: unit
+- State: new (RFC-0066)
 
 #### TOL-3 · Creating a component
 
@@ -477,17 +479,25 @@ returns the new `version`.
 `update_component({ uid, version, name, attributes })` takes `attributes` as an ordered list:
 
 ```ts
-type AttributeInput = { uid?: string, type: AttributeType, schema: MetaSchema }  // components.md CMP-3
+type AttributeInput = {
+  uid?: string
+  name: string         // prop name (components.md CMP-15); '' allowed on save
+  type: AttributeType
+  schema: MetaSchema   // components.md CMP-3
+}
 ```
 
 It saves a header whose `attributes` holds each item under its `uid`, a new random UUID for an item
-without one, with `name` equal to `schema.title`, and whose `attributeOrder` is the list's order. A
-`uid` the component does not have, or one given twice, fails with
-`components/unknown-attribute: <uid>`. The component must exist, and its `type` is kept. CMP-4 and
-CMP-5 apply. An attribute keeps its values on pages exactly when its `uid` is kept.
+without one, with `name` set to `item.name`, and whose `attributeOrder` is the list's order. An item
+missing `name` (or with a non-string `name`) is refused as an invalid argument under MCP-4
+(`tools/invalid-arguments: <what does not match>`). A `uid` the component does not have, or one
+given twice, fails with `components/unknown-attribute: <uid>`. The component must exist, and its
+`type` is kept. CMP-4, CMP-5, and CMP-15 apply to both component kinds. An attribute keeps its
+values on pages exactly when its `uid` is kept.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### TOL-5 · A component's source
 
@@ -502,11 +512,12 @@ prebuilt component as SRC-2 does.
 #### TOL-6 · Publishing a component
 
 `publish_component({ uid, note })` publishes as `components.md` PUB-1 does, with the agent as
-publisher, and returns `{ publicationId, publishedAt, warnings }`. A refusal's message is PUB-2's or
-PUB-3's, the line and column of a diagnostic included.
+publisher, and returns `{ publicationId, publishedAt, warnings }`. A refusal's message is PUB-2's,
+PUB-3's (with the line and column of a diagnostic included), or PUB-4's.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### TOL-7 · Deleting a component
 
