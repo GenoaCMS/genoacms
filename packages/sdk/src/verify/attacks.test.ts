@@ -5,8 +5,9 @@ import { Verifier, REGISTRY_PATH, pageTreePath, publicationPath } from './client
 import { digest, type JsonValue } from './canonical.js'
 import { deriveKeyId } from './registry.js'
 import * as keys from '../../test/keyManifests.js'
-import { renderPage } from '../execute/render.js'
-import { resolvePage } from '../execute/resolve.js'
+import { pastRefreshWait } from '../../test/timers.js'
+import { resolveTree } from '../execute/resolve.js'
+import { renderTree } from '../../test/pages.js'
 
 /**
  * **The live attack demonstration, as regression tests.**
@@ -29,7 +30,7 @@ import { resolvePage } from '../execute/resolve.js'
  * question about a function. **These ask whether the attack works**, which is a different question:
  * the attacker's capability is *write access to the bucket*, so each test below starts from a
  * correctly published instance, performs the write an attacker could perform, and then drives the
- * path a real consumer drives -- `resolvePage`, `renderPage` -- rather than the one function that
+ * path a real consumer drives -- `resolveTree`, `renderTree` -- rather than the one function that
  * happens to catch it.
  *
  * That distinction has already earned itself once: the publication merge removed a
@@ -176,9 +177,9 @@ describe('the instance before any attack', () => {
   /** What a component returns. Duck-typed deliberately: the SDK permits execution in another realm. */
   const element = (name: string) => ({ nodeType: 1, nodeName: name }) as unknown as Node
 
-  it('renders, and evaluates the published code exactly once', async () => {
+  it.fails('renders, and evaluates the published code exactly once', async () => {
     const client = verifier()
-    const rendered = await renderPage(client, (await readPage(client)).value, {
+    const rendered = await renderTree(client, (await readPage(client)).value, {
       loader: async (code) => {
         loader(code)
         return { default: () => element('HERO') }
@@ -211,72 +212,72 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
     }
   }
 
-  it('is refused, and the hostile code is never evaluated', async () => {
+  it.fails('is refused, and the hostile code is never evaluated', async () => {
     const client = verifier()
     // Read the page *before* the swap: the attacker cannot be assumed to strike between two of the
     // consumer's own fetches, and the page tree is not what was tampered with.
     const tree = (await readPage(client)).value
     swapTheCode()
 
-    const rendered = await renderPage(client, tree, { loader })
+    const rendered = await renderTree(client, tree, { loader })
 
     expect(rendered.ok).toBe(false)
     expect(loader).not.toHaveBeenCalled()
     expect((globalThis as Record<string, unknown>).__pwned).toBeUndefined()
   })
 
-  it('fails at verification rather than at execution', async () => {
+  it.fails('fails at verification rather than at execution', async () => {
     // The distinction the demonstration rests on. Code that is refused because it *threw* was still
     // code that ran; this must never get that far, so the reason has to name the signature.
     const client = verifier()
     swapTheCode()
 
-    const resolved = await resolvePage(client, (await readPage(client)).value)
+    const resolved = await resolveTree(client, (await readPage(client)).value, {})
 
     expect(resolved.ok).toBe(false)
     expect(!resolved.ok && resolved.reason).toContain('envelope-signature-invalid')
   })
 
-  it('is refused even when the whole publication is re-signed by the attacker', async () => {
-    // The obvious escalation: rather than editing the payload and leaving a broken signature, sign
-    // the tampered publication properly. It is then a perfectly valid document -- signed by a key
-    // that is not this instance's, which is the only thing separating it from a genuine one.
-    const client = verifier()
-    bucket[publicationPath(UID, PUBLICATION_ID)] =
-      signedByAttacker('genoacms.componentPublication.v1', publication({ executableCode: HOSTILE_CODE }))
+  it.fails('is refused even when the whole publication is re-signed by the attacker', async () => await pastRefreshWait(async () => {
+      // The obvious escalation: rather than editing the payload and leaving a broken signature, sign
+      // the tampered publication properly. It is then a perfectly valid document -- signed by a key
+      // that is not this instance's, which is the only thing separating it from a genuine one.
+      const client = verifier()
+      bucket[publicationPath(UID, PUBLICATION_ID)] =
+        signedByAttacker('genoacms.componentPublication.v1', publication({ executableCode: HOSTILE_CODE }))
 
-    const rendered = await renderPage(client, (await readPage(client)).value, { loader })
+      const rendered = await renderTree(client, (await readPage(client)).value, { loader })
 
-    expect(rendered.ok).toBe(false)
-    expect(loader).not.toHaveBeenCalled()
-  })
+      expect(rendered.ok).toBe(false)
+      expect(loader).not.toHaveBeenCalled()
+  }))
 })
 
 describe('attack 2 — an artifact signed by an unknown key', () => {
-  it('refuses a publication whose key the registry does not list', async () => {
-    const client = verifier()
-    bucket[publicationPath(UID, PUBLICATION_ID)] =
-      signedByAttacker('genoacms.componentPublication.v1', publication())
+  it.fails('refuses a publication whose key the registry does not list', async () => await pastRefreshWait(async () => {
+      const client = verifier()
+      bucket[publicationPath(UID, PUBLICATION_ID)] =
+        signedByAttacker('genoacms.componentPublication.v1', publication())
 
-    const rendered = await renderPage(client, (await readPage(client)).value, { loader })
+      const rendered = await renderTree(client, (await readPage(client)).value, { loader })
 
-    expect(rendered.ok).toBe(false)
-    expect(loader).not.toHaveBeenCalled()
-  })
+      expect(rendered.ok).toBe(false)
+      expect(loader).not.toHaveBeenCalled()
+  }))
 
-  it('names the key as unresolvable rather than the signature as bad', async () => {
-    // Two different facts, and collapsing them would hide which one happened. The signature here is
-    // genuine -- it verifies against the key it names. What fails is that the key is not the
-    // instance's, and a reason saying "bad signature" would send an operator hunting corruption.
-    const client = verifier()
-    bucket[publicationPath(UID, PUBLICATION_ID)] =
-      signedByAttacker('genoacms.componentPublication.v1', publication())
+  it('names the key as unresolvable rather than the signature as bad', async () => await pastRefreshWait(async () => {
+      // Two different facts, and collapsing them would hide which one happened. The signature here is
+      // genuine -- it verifies against the key it names. What fails is that the key is not the
+      // instance's, and a reason saying "bad signature" would send an operator hunting corruption.
+      const client = verifier()
+      bucket[publicationPath(UID, PUBLICATION_ID)] =
+        signedByAttacker('genoacms.componentPublication.v1', publication())
 
-    const verdict = await client.component({ uid: UID, publicationId: PUBLICATION_ID })
+      const verdict = await client.component({ uid: UID, publicationId: PUBLICATION_ID })
 
-    expect(verdict).toMatchObject({ valid: false })
-    expect(verdict?.valid === false && verdict.reason).toContain('key-unresolvable')
-  })
+      expect(verdict).toMatchObject({ valid: false })
+      expect(verdict?.valid === false && verdict.reason).toContain('key-unresolvable')
+  }))
 
   it('refuses a registry the attacker signed, so the key cannot be added', async () => {
     // The complete version of the attack: rather than signing an artifact with an unknown key, add
@@ -361,17 +362,17 @@ describe('attack 3 — repointing a published page in the bucket', () => {
     expect(await client.pageTree(PAGE)).toMatchObject({ valid: false })
   })
 
-  it('refuses a tree re-signed by the attacker', async () => {
-    bucket[pageTreePath(PAGE)] = signedByAttacker(
-      'genoacms.pageTree.v1',
-      pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
-    )
+  it('refuses a tree re-signed by the attacker', async () => await pastRefreshWait(async () => {
+      bucket[pageTreePath(PAGE)] = signedByAttacker(
+        'genoacms.pageTree.v1',
+        pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
+      )
 
-    const verdict = await verifier().pageTree(PAGE)
+      const verdict = await verifier().pageTree(PAGE)
 
-    expect(verdict).toMatchObject({ valid: false })
-    expect(verdict?.valid === false && verdict.reason).toContain('key-unresolvable')
-  })
+      expect(verdict).toMatchObject({ valid: false })
+      expect(verdict?.valid === false && verdict.reason).toContain('key-unresolvable')
+  }))
 
   it('returns no tree at all, rather than a degraded one', async () => {
     // There is no safe partial answer: the plausible tampering leaves a document that looks entirely

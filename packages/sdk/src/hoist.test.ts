@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { JSDOM } from 'jsdom'
 import { Verifier, UnreachableError, pageTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
-import type { ReadablePageNode } from './verify/pageTree.js'
 import { hoistGenoa } from './index.js'
 import * as keys from '../test/keyManifests.js'
+import { dynamicNode, pageOf } from '../test/pages.js'
+import { BRIDGE_URL, bridgeCallerNode } from '../test/bridgeComponent.js'
 
 const SIGNING_MS = 60_000
 const root = keys.rootKeypair(1)
@@ -68,6 +70,10 @@ const bucket = (): Record<string, unknown> => ({
 
 const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('hoisting the SDK', () => {
   it('INI-1, FJ1b: hoisting verifies the key manifest before it answers', async () => {
     const { source, reads } = keys.recordingSource(bucket())
@@ -82,17 +88,25 @@ describe('hoisting the SDK', () => {
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
   }, SIGNING_MS)
 
-  it('INI-1: hoisting rejects an absent, unreachable or refused manifest', async () => {
+  it('INI-1: a reading hoist rejects an absent, unreachable or refused manifest', async () => {
     const { [keys.MANIFEST_PATH]: _manifest, ...withoutManifest } = bucket()
     const absent = keys.recordingSource(withoutManifest).source
     const outage = new Error('storage-down')
     const unreachable: Source = { read: async () => { throw outage } }
     const served = keys.recordingSource(bucket()).source
+    const forged = keys.recordingSource({
+      ...bucket(),
+      [keys.MANIFEST_PATH]: keys.signedByRoot(keys.rootKeypair(9), keys.MANIFEST_TYPE, manifest().payload)
+    }).source
 
     const missing = await hoistGenoa({ rootPublicKey: root.publicKey, storage: absent }).catch((error: unknown) => error)
     const down = await hoistGenoa({ rootPublicKey: root.publicKey, storage: unreachable }).catch((error: unknown) => error)
     const refused = await hoistGenoa({ rootPublicKey: root.publicKey, storage: served, minimumRegistrySequence: 4 }).catch((error: unknown) => error)
 
+    const wronglySigned = await hoistGenoa({ rootPublicKey: root.publicKey, storage: forged }).catch((error: unknown) => error)
+
+    expect(wronglySigned).toBeInstanceOf(Error)
+    expect((wronglySigned as Error).message).toBe('envelope-signature-invalid')
     expect(missing).toBeInstanceOf(UnreachableError)
     expect(missing).toMatchObject({ reason: 'registry-absent' })
     expect(down).toBe(outage)
@@ -107,22 +121,141 @@ describe('hoisting the SDK', () => {
     const requested: string[] = []
     const documents = { authors: async (id: string) => { requested.push(id); return ada } }
     let received: unknown[] = []
+    const components = { Hero: (...args: unknown[]) => { received = args; return element('ARTICLE') } }
 
-    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, documents })
-    const verdict = await genoa.pageTree('home')
-    expect(verdict).toMatchObject({ valid: true })
-    const page = (verdict as { valid: true, value: ReadablePageNode }).value
-    const resolved = await genoa.resolve(page)
-    expect(resolved.ok).toBe(true)
-    expect((resolved as { ok: true, value: { values: unknown } }).value.values).toEqual({ authors: [ada] })
+    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, documents, components } as never) as any
+    const page = await genoa.page('home')
+    expect(page).toMatchObject({ ok: true })
+    expect(page.root.values).toEqual({ authors: [ada] })
     expect(requested.splice(0)).toEqual(['1'])
-    const rendered = await genoa.render(page, {
-      components: { Hero: (...args: unknown[]) => { received = args; return element('ARTICLE') } }
-    })
+    const rendered = await genoa.render(page)
 
     expect(rendered.ok).toBe(true)
-    expect(requested).toEqual(['1'])
+    expect(requested).toEqual([])
     expect(received).toEqual([{ authors: [ada] }])
     expect((received[0] as { authors: unknown[] }).authors[0]).toBe(ada)
   }, SIGNING_MS)
+
+  it.fails('INI-1, FJ1a: a reading hoist verifies the manifest before it answers', async () => {
+    const { source } = keys.recordingSource(bucket())
+    let delivered = false
+    const slow: Source = {
+      read: async path => {
+        const text = await source.read(path)
+        if (path === keys.MANIFEST_PATH) {
+          await new Promise(resolve => setTimeout(resolve, 10))
+          delivered = true
+        }
+        return text
+      }
+    }
+
+    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: slow }) as any
+
+    expect(delivered).toBe(true)
+    expect(typeof genoa.page).toBe('function')
+    expect(typeof genoa.render).toBe('function')
+    expect(typeof genoa.view).toBe('function')
+    expect(genoa.verifier).toBeInstanceOf(Verifier)
+  }, SIGNING_MS)
+
+  it.fails('INI-1, FJ1c: a rendering hoist reads nothing and has no page', async () => {
+    const network = vi.fn()
+    vi.stubGlobal('fetch', network)
+
+    const genoa = await hoistGenoa({ components: { Hero: () => element('DIV') } } as never) as any
+
+    expect(typeof genoa.render).toBe('function')
+    expect(typeof genoa.view).toBe('function')
+    expect(genoa).not.toHaveProperty('page')
+    expect(genoa).not.toHaveProperty('verifier')
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it.fails('INI-1: half a configuration is refused', async () => {
+    const { source } = keys.recordingSource(bucket())
+    const message = 'rootPublicKey and storage are given together or not at all'
+
+    for (const options of [{ storage: source }, { rootPublicKey: root.publicKey }]) {
+      const failure = await hoistGenoa(options as never).catch((error: unknown) => error)
+
+      expect(failure).toBeInstanceOf(TypeError)
+      expect((failure as Error).message).toBe(message)
+    }
+  }, SIGNING_MS)
+})
+
+describe('grants to components written in the CMS', () => {
+  const newDocument = (): Document => new JSDOM('<!doctype html><body></body>').window.document
+  const answering = () => vi.fn(async (_url: string, _init?: unknown) => ({}))
+  const hoisted = async (options: Record<string, unknown> = {}) => await hoistGenoa(options as never) as any
+
+  it.fails('INI-2, RND-2: a dynamic component has no network unless granted', async () => {
+    const caller = await bridgeCallerNode()
+    const network = answering()
+    vi.stubGlobal('fetch', network)
+    vi.stubGlobal('document', newDocument())
+
+    for (const grants of [undefined, { fetch: false }]) {
+      const genoa = await hoisted(grants === undefined ? {} : { grants })
+
+      expect(await genoa.render(pageOf(caller)))
+        .toMatchObject({ ok: false, reason: expect.stringContaining('NoNetwork') })
+    }
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it.fails('INI-2: fetch true grants the environment\'s fetch, and a function grants itself', async () => {
+    const caller = await bridgeCallerNode()
+    const environment = answering()
+    const granted = answering()
+    vi.stubGlobal('fetch', environment)
+    vi.stubGlobal('document', newDocument())
+
+    const open = await hoisted({ grants: { fetch: true } })
+    expect(await open.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(environment).toHaveBeenCalledTimes(1)
+    expect(environment.mock.calls[0][0]).toBe(BRIDGE_URL)
+
+    const routed = await hoisted({ grants: { fetch: granted } })
+    expect(await routed.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(granted).toHaveBeenCalledTimes(1)
+    expect(granted.mock.calls[0][0]).toBe(BRIDGE_URL)
+    expect(environment).toHaveBeenCalledTimes(1)
+  })
+
+  it.fails('INI-2, RND-2: a granted document owns the rendered nodes', async () => {
+    vi.stubGlobal('document', newDocument())
+    const granted = newDocument()
+    const genoa = await hoisted({
+      grants: { document: granted },
+      loader: async () => ({
+        default: (_net: unknown, _bridge: unknown, dom: { element: (tag: string) => Element }) => dom.element('div')
+      })
+    })
+
+    const rendered = await genoa.render(pageOf(dynamicNode('Box')))
+
+    expect(rendered).toMatchObject({ ok: true })
+    expect(rendered.value.ownerDocument).toBe(granted)
+  })
+
+  it.fails('INI-2: a passthrough of one call is shallow-merged over the hoisted one', async () => {
+    const hoistedPassthrough = { a: 1, b: 1, c: { x: 1, y: 1 } }
+    const original = structuredClone(hoistedPassthrough)
+    const received: unknown[] = []
+    const genoa = await hoisted({
+      grants: { passthrough: hoistedPassthrough },
+      loader: async () => ({ default: (...args: unknown[]) => { received.push(args.at(-1)); return element('DIV') } })
+    })
+    const page = pageOf(dynamicNode('Box'))
+
+    await genoa.render(page, { passthrough: { b: 2, c: { x: 2 } } })
+    await genoa.render(page)
+
+    expect(received).toHaveLength(2)
+    expect(received[0]).toEqual({ a: 1, b: 2, c: { x: 2 } })
+    expect(received[1]).toBe(hoistedPassthrough)
+    expect(hoistedPassthrough).toEqual(original)
+  })
 })

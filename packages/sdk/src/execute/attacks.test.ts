@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { analyze, compileBundle } from '@genoacms/language-adapter-ts/runtime'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
-import { renderPage } from './render.js'
+import { renderTree } from '../../test/pages.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
 
@@ -21,7 +21,7 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  *
  * ## Both layers, in the order a real component meets them
  *
- *     body ──▶ analyze ──▶ compileBundle ──▶ publication ──▶ renderPage
+ *     body ──▶ analyze ──▶ compileBundle ──▶ publication ──▶ renderTree
  *              └ layer 1 ┘ └ guards compiled in ┘            └ layer 2 runs ┘
  *
  * Nothing here hand-writes an artifact. Each attack is a **body**, put through the real adapter, so
@@ -168,7 +168,7 @@ const renderBeside = async (hostileBody: string) => {
   const honest = publish(publicationOf(HONEST_UID, 'Honest', { code: await published(HONEST_BODY) }))
   const page = publish(publicationOf(PAGE_UID, 'Page', { slot: true }))
 
-  return await renderPage(
+  return await renderTree(
     verifier,
     { ...page, data: { [SLOT]: [hostile, honest] } } as ReadablePageNode,
     {

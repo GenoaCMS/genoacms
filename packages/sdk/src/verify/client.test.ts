@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { slh_dsa_sha2_128s as rootScheme } from '@noble/post-quantum/slh-dsa.js'
 import { ml_dsa65 as subordinateScheme } from '@noble/post-quantum/ml-dsa.js'
 import { Verifier, UnreachableError, REGISTRY_PATH, httpSource } from './index.js'
@@ -6,6 +6,7 @@ import * as publicEntry from './index.js'
 import { digest, type JsonValue } from './canonical.js'
 import { deriveKeyId } from './registry.js'
 import * as keys from '../../test/keyManifests.js'
+import { pastRefreshWait } from '../../test/timers.js'
 
 /**
  * The verifier, against real signatures.
@@ -229,10 +230,10 @@ describe('verifying a document', () => {
       .toMatchObject({ valid: false, reason: expect.stringContaining('envelope-wrong-type') })
   })
 
-  it('refuses one signed by a key the registry does not list', async () => {
-    expect(await verifier().verifyDocument(document({ hello: 'world' }, otherId, other.secretKey), 'genoacms.pageTree.v1'))
-      .toMatchObject({ valid: false, reason: expect.stringContaining('key-unresolvable') })
-  })
+  it('refuses one signed by a key the registry does not list', async () => await pastRefreshWait(async () => {
+      expect(await verifier().verifyDocument(document({ hello: 'world' }, otherId, other.secretKey), 'genoacms.pageTree.v1'))
+        .toMatchObject({ valid: false, reason: expect.stringContaining('key-unresolvable') })
+  }))
 
   it('refuses a revoked key, including for documents it signed before revocation', async () => {
     served[REGISTRY_PATH] = signedRegistry(registryPayload({
@@ -699,7 +700,7 @@ describe('keys on demand', () => {
 
       expect(await client.fetchVerified(PAGE, 'genoacms.pageTree.v1'))
         .toEqual({ valid: false, reason: `key-unresolvable: ${keyId} is unknown or revoked` })
-      expect([...reads].sort()).toEqual([PAGE, keys.MANIFEST_PATH].sort())
+      expect(reads.filter(path => path !== keys.MANIFEST_PATH)).toEqual([PAGE])
     }
   }, 60_000)
 
@@ -882,24 +883,314 @@ describe('receiving a page event', () => {
     expect(rebuilt.fetched).not.toBe(rebuilt.named)
   })
 
-  it('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => {
-    const client = verifier()
-    const payload = eventPayload('ab'.repeat(32))
-    const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)
+  it('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => await pastRefreshWait(async () => {
+      const client = verifier()
+      const payload = eventPayload('ab'.repeat(32))
+      const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)
 
-    expect(await pageEventVerdict(client, event)).toEqual({ valid: true, value: payload })
+      expect(await pageEventVerdict(client, event)).toEqual({ valid: true, value: payload })
 
-    expect(await pageEventVerdict(client, { ...event, payload: { ...payload, page: 'other' } }))
-      .toEqual({ valid: false, reason: 'envelope-signature-invalid' })
+      expect(await pageEventVerdict(client, { ...event, payload: { ...payload, page: 'other' } }))
+        .toEqual({ valid: false, reason: 'envelope-signature-invalid' })
 
-    const unlisted = sign('ML-DSA-65', otherId, 'genoacms.pageWebhook.v1', payload, other.secretKey, subordinateScheme)
-    expect(await pageEventVerdict(client, unlisted))
-      .toEqual({ valid: false, reason: expect.stringMatching(/^key-unresolvable: /) })
+      const unlisted = sign('ML-DSA-65', otherId, 'genoacms.pageWebhook.v1', payload, other.secretKey, subordinateScheme)
+      expect(await pageEventVerdict(client, unlisted))
+        .toEqual({ valid: false, reason: expect.stringMatching(/^key-unresolvable: /) })
 
-    expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageTree.v1', treeWith('first'))))
-      .toEqual({ valid: false, reason: expect.stringMatching(/^envelope-wrong-type: /) })
+      expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageTree.v1', treeWith('first'))))
+        .toEqual({ valid: false, reason: expect.stringMatching(/^envelope-wrong-type: /) })
 
-    expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageWebhook.v1', { ...payload, event: 'page.deleted' })))
-      .toEqual({ valid: false, reason: expect.stringMatching(/^page-event-malformed: /) })
+      expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageWebhook.v1', { ...payload, event: 'page.deleted' })))
+        .toEqual({ valid: false, reason: expect.stringMatching(/^page-event-malformed: /) })
+  }))
+})
+
+describe('a network request that rejects', () => {
+  it.fails('TRD-1: a request or a body read that rejects is unreachable', async () => {
+    const requestError = new TypeError('fetch failed')
+    const bodyError = new Error('body cut short')
+    const rejectingRequest = (async () => { throw requestError }) as unknown as typeof globalThis.fetch
+    const rejectingBody = (async () => ({ status: 200, ok: true, text: async () => { throw bodyError } })) as unknown as typeof globalThis.fetch
+
+    for (const [fetch, error] of [[rejectingRequest, requestError], [rejectingBody, bodyError]] as const) {
+      const failure = await httpSource('https://cdn.example', fetch).read('a').catch((thrown: unknown) => thrown)
+
+      expect(failure).toBeInstanceOf(UnreachableError)
+      expect(failure).toMatchObject({ reason: 'fetch-failed', message: `a: ${String(error)}` })
+    }
   })
+})
+
+describe('a long-lived verifier', () => {
+  const rotationRoot = keys.rootKeypair(1)
+  const first = keys.subordinateKeypair(2)
+  const second = keys.subordinateKeypair(3)
+  const firstId = keys.keyIdOf(first.publicKey)
+  const secondId = keys.keyIdOf(second.publicKey)
+  const TYPE = 'genoacms.pageTree.v1'
+  const PAYLOAD = { component: 'Page', type: 'dynamic', data: {} } as JsonValue
+
+  type Keypair = ReturnType<typeof keys.subordinateKeypair>
+  interface Listed { key: Keypair, supersededAt?: number, revokedAt?: number }
+
+  const manifest = (sequence: number, current: Keypair, listed: Listed[]) =>
+    keys.signedManifest(rotationRoot, {
+      sequence,
+      current: keys.keyIdOf(current.publicKey),
+      keys: listed.map(({ key, ...moments }) => keys.entryOf(key, { createdAt: 1, ...moments }))
+    } as JsonValue)
+
+  const onlyFirst = () => manifest(3, first, [{ key: first }])
+  const rotated = () => manifest(4, second, [{ key: first, supersededAt: 2 }, { key: second }])
+  const firstRevoked = () => manifest(4, second, [{ key: first, revokedAt: 2 }, { key: second }])
+
+  const unresolvable = (keyId: string) => ({ valid: false, reason: `key-unresolvable: ${keyId} is unknown or revoked` })
+
+  const published = (registry: unknown): Record<string, unknown> => ({
+    [keys.MANIFEST_PATH]: registry,
+    [keys.keyFilePathOf(firstId)]: keys.keyFileOf(first),
+    [keys.keyFilePathOf(secondId)]: keys.keyFileOf(second)
+  })
+
+  const signedBy = (key: Keypair) => keys.signedBySubordinate(key, TYPE, PAYLOAD)
+  /** A document naming a key id that no manifest lists; its signature is never reached. */
+  const signedByUnknown = (keyId: string) => ({ ...signedBy(first), keyId })
+
+  const unknownIdOf = (index: number): string => `ff${index.toString(16).padStart(14, '0')}`
+
+  /** A verifier over a bucket the test can rewrite, counting the reads of the manifest. */
+  const watched = (registry: unknown = onlyFirst()) => {
+    const bucket = published(registry)
+    const { source, reads } = keys.recordingSource(bucket)
+    let outage: Error | undefined
+    const client = new Verifier({
+      rootPublicKey: rotationRoot.publicKey,
+      source: {
+        read: async path => {
+          if (path === keys.MANIFEST_PATH && outage !== undefined) throw outage
+          return await source.read(path)
+        }
+      }
+    })
+    return {
+      client,
+      publish: (next: unknown) => { bucket[keys.MANIFEST_PATH] = next },
+      breakStorage: (error: Error | undefined) => { outage = error },
+      manifestReads: () => reads.filter(path => path === keys.MANIFEST_PATH).length,
+      verify: async (document: unknown) => await client.verifyDocument(structuredClone(document), TYPE)
+    }
+  }
+
+  const after = async (milliseconds: number): Promise<void> => { await vi.advanceTimersByTimeAsync(milliseconds) }
+  /** Awaits a verification whose read may be scheduled on a timer that is already due. */
+  const due = async <T>(verification: Promise<T>): Promise<T> => {
+    await after(0)
+    return await verification
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('TRD-4: a copy younger than 60,000 ms is used without a read', async () => {
+    const { verify, manifestReads } = watched()
+    expect(await verify(signedBy(first))).toMatchObject({ valid: true })
+
+    await after(59_999)
+    expect(await verify(signedBy(first))).toMatchObject({ valid: true })
+
+    expect(manifestReads()).toBe(1)
+  }, 60_000)
+
+  it.fails('TRD-4: a copy 60,000 ms old is read again, so a revocation takes effect', async () => {
+    const { verify, publish } = watched()
+    expect(await verify(signedBy(first))).toMatchObject({ valid: true })
+
+    publish(firstRevoked())
+    await after(60_000)
+
+    expect(await verify(signedBy(first))).toEqual(unresolvable(firstId))
+  }, 60_000)
+
+  it.fails('TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key', async () => {
+    const { verify, publish, manifestReads } = watched()
+    expect(await verify(signedBy(first))).toMatchObject({ valid: true })
+    publish(rotated())
+
+    const verifying = verify(signedBy(second))
+    await after(5_000)
+
+    expect(await verifying).toEqual({ valid: true, value: PAYLOAD })
+    expect(manifestReads()).toBe(2)
+  }, 60_000)
+
+  it.fails('TRD-4: the re-read waits 5,000 ms since the last one', async () => {
+    const { client, verify, manifestReads } = watched()
+    await client.loadRegistry()
+
+    const verifying = verify(signedByUnknown(unknownIdOf(0)))
+    await after(4_999)
+    expect(manifestReads()).toBe(1)
+
+    await after(1)
+    expect(manifestReads()).toBe(2)
+    expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
+  }, 60_000)
+
+  it.fails('TRD-4: an id still unknown is not asked for again for 60,000 ms', async () => {
+    const { client, verify, manifestReads } = watched()
+    const document = signedByUnknown(unknownIdOf(0))
+    await client.loadRegistry()
+    await after(5_000)
+
+    expect(await due(verify(document))).toEqual(unresolvable(unknownIdOf(0)))
+    expect(manifestReads()).toBe(2)
+    expect(await due(verify(document))).toEqual(unresolvable(unknownIdOf(0)))
+    expect(manifestReads()).toBe(2)
+
+    // A fresh copy at the time the absence expires, so that the one read is the unknown id's.
+    await after(30_000)
+    await client.loadRegistry()
+    await after(29_999)
+    expect(await due(verify(document))).toEqual(unresolvable(unknownIdOf(0)))
+    expect(manifestReads()).toBe(3)
+
+    await after(1)
+    expect(await due(verify(document))).toEqual(unresolvable(unknownIdOf(0)))
+    expect(manifestReads()).toBe(4)
+  }, 60_000)
+
+  it.fails('TRD-4: unknown ids that arrive during the wait share one read', async () => {
+    const { client, verify, manifestReads } = watched()
+    await client.loadRegistry()
+    const ids = Array.from({ length: 10 }, (_, index) => unknownIdOf(index))
+
+    const verifying = Promise.all(ids.map(async id => await verify(signedByUnknown(id))))
+    await after(5_000)
+
+    expect(await verifying).toEqual(ids.map(unresolvable))
+    expect(manifestReads()).toBe(2)
+  }, 60_000)
+
+  it.fails('TRD-4: ten unknown ids with a read allowed cost two reads', async () => {
+    const { client, verify, manifestReads } = watched()
+    await client.loadRegistry()
+    await after(5_000)
+    const ids = Array.from({ length: 10 }, (_, index) => unknownIdOf(index))
+
+    const verifying = Promise.all(ids.map(async id => await verify(signedByUnknown(id))))
+    await after(0)
+    expect(manifestReads()).toBe(2)
+    await after(4_999)
+    expect(manifestReads()).toBe(2)
+    await after(1)
+
+    expect(manifestReads()).toBe(3)
+    expect(await verifying).toEqual(ids.map(unresolvable))
+  }, 60_000)
+
+  it.fails('TRD-4: an old copy that does not list the keyId is read twice', async () => {
+    const { client, verify, manifestReads } = watched()
+    await client.loadRegistry()
+    await after(60_000)
+
+    const verifying = verify(signedByUnknown(unknownIdOf(0)))
+    await after(0)
+    expect(manifestReads()).toBe(2)
+    await after(4_999)
+    expect(manifestReads()).toBe(2)
+    await after(1)
+
+    expect(manifestReads()).toBe(3)
+    expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
+  }, 60_000)
+
+  it.fails('TRD-4: a failed read records nothing and does not start the wait anew', async () => {
+    const { client, verify, manifestReads, breakStorage } = watched()
+    const outage = new UnreachableError('fetch-failed', 'storage is down')
+    const ids = [unknownIdOf(0), unknownIdOf(1)]
+    await client.loadRegistry()
+
+    breakStorage(outage)
+    const failing = Promise.allSettled(ids.map(async id => await verify(signedByUnknown(id))))
+    await after(5_000)
+    expect(await failing).toEqual(ids.map(() => ({ status: 'rejected', reason: outage })))
+
+    breakStorage(undefined)
+    const before = manifestReads()
+    const again = verify(signedByUnknown(ids[0]))
+    await after(0)
+
+    expect(manifestReads()).toBe(before + 1)
+    expect(await again).toEqual(unresolvable(ids[0]))
+  }, 60_000)
+
+  it.fails('TRD-4: a keyId a newer copy lists is accepted although it was recorded absent', async () => {
+    const { client, verify, publish } = watched()
+    await client.loadRegistry()
+    await after(5_000)
+    expect(await due(verify(signedBy(second)))).toEqual(unresolvable(secondId))
+
+    publish(rotated())
+    await after(5_000)
+    await due(verify(signedByUnknown(unknownIdOf(0))))
+
+    expect(await due(verify(signedBy(second)))).toEqual({ valid: true, value: PAYLOAD })
+  }, 60_000)
+
+  it('TRD-4: a key listed as revoked is refused without a read', async () => {
+    const { client, verify, manifestReads } = watched(firstRevoked())
+    await client.loadRegistry()
+    await after(5_000)
+
+    expect(await verify(signedBy(first))).toEqual(unresolvable(firstId))
+    expect(manifestReads()).toBe(1)
+  }, 60_000)
+
+  it.fails('TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first', async () => {
+    const { client, verify, manifestReads } = watched()
+    const single = unknownIdOf(0)
+    const batch = Array.from({ length: 1_024 }, (_, index) => unknownIdOf(index + 1))
+    await client.loadRegistry()
+    await after(5_000)
+    await due(verify(signedByUnknown(single)))
+    expect(manifestReads()).toBe(2)
+
+    await after(5_000)
+    const verifying = Promise.all(batch.map(async id => await verify(signedByUnknown(id))))
+    await after(5_000)
+    await verifying
+    await after(5_000)
+
+    const before = manifestReads()
+    expect(await due(verify(signedByUnknown(batch[0])))).toEqual(unresolvable(batch[0]))
+    expect(manifestReads()).toBe(before)
+    expect(await due(verify(signedByUnknown(single)))).toEqual(unresolvable(single))
+    expect(manifestReads()).toBe(before + 1)
+  }, 60_000)
+
+  it.fails('TRD-4: a failed or refused re-read is not answered from the old copy', async () => {
+    const { verify, publish, breakStorage } = watched()
+    const outage = new UnreachableError('fetch-failed', 'storage is down')
+    expect(await verify(signedBy(first))).toMatchObject({ valid: true })
+    await after(60_000)
+
+    breakStorage(outage)
+    await expect(verify(signedBy(first))).rejects.toBe(outage)
+
+    breakStorage(undefined)
+    publish(manifest(2, first, [{ key: first }]))
+    const rolledBack = verify(signedBy(first))
+    await after(5_000)
+    expect(await rolledBack).toEqual({ valid: false, reason: 'registry-rollback: sequence 2 is below 3' })
+
+    publish(onlyFirst())
+    const recovered = verify(signedBy(first))
+    await after(5_000)
+    expect(await recovered).toMatchObject({ valid: true })
+  }, 60_000)
 })
