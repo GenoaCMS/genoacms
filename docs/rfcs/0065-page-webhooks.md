@@ -1024,7 +1024,7 @@ receiver.
    `config.ts`, `index.ts`, `load/webhooks.ts`, `rules.ts`; the host's access to the `webhooks`
    stanza (stop point in §Specification). Remove the markers of GRT-1 and LDR-23.
 4. **Policy.** `webhookOrigins` in `policy.ts` and `policy.server.ts`, the security screen. Add
-   `webhookOrigins: []` to the `ORIGINS` and `CONFIGURED` fixtures, which tests first cannot add while
+   `webhookOrigins: []` to the `ORIGINS` and `CONFIGURED` fixtures, and to `policy.test.ts`'s `OTHERS` defaults, which tests first cannot add while
    the stored policy refuses the member. Remove POL-1's markers.
 5. **Webhooks module.** `envelope.ts` types; `webhooks/event.ts`, `delivery.server.ts`,
    `records.server.ts`, `settings.ts`, `settings.server.ts`, `pageBuilt.server.ts`, `user.server.ts`.
