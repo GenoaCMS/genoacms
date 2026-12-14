@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
-import type { NodeFailure, Viewed } from '@genoacms/sdk'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { DraftPage, NodeFailure, Page, Viewed } from '@genoacms/sdk'
 import {
   ViewContext, useProvidedGenoa, type GenoaPageProps, type ReactComponent
 } from './context.js'
@@ -11,6 +11,20 @@ const useLatest = <T,>(value: T): RefObject<T> => {
   const latest = useRef(value)
   useLayoutEffect(() => { latest.current = value })
   return latest
+}
+
+/** The page, or the draft of it while a preview holds one. */
+const useDrafted = (page: Page): Page => {
+  const genoa = useProvidedGenoa()
+  const [draft, setDraft] = useState<DraftPage>()
+  useEffect(() => {
+    const unfollow = genoa.ondraft(page.name, setDraft)
+    return () => {
+      unfollow()
+      setDraft(undefined)
+    }
+  }, [genoa, page.name])
+  return draft?.name === page.name ? draft : page
 }
 
 /** The view of one page, derived again when the page changes, with a key that replaces the old one. */
@@ -38,7 +52,7 @@ const useRefusal = (viewed: Viewed<ReactComponent>, onrefused: GenoaPageProps['o
 
 /** Shows a page in the application's own tree (FWK-2). */
 const GenoaPage = ({ page, passthrough, onrefused, onfailure }: GenoaPageProps): ReactNode => {
-  const { key, viewed } = useView(page, passthrough, onfailure)
+  const { key, viewed } = useView(useDrafted(page), passthrough, onfailure)
   useRefusal(viewed, onrefused)
   if (!viewed.ok) return null
   return (

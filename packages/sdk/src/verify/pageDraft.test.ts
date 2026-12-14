@@ -60,7 +60,7 @@ const MALFORMED: ReadonlyArray<[unknown, string]> = [
 ]
 
 describe('reading a signed page draft', () => {
-  it.fails('PRV-1: a signed draft is accepted with its name, time and tree', async () => {
+  it('PRV-1: a signed draft is accepted with its name, time and tree', async () => {
     expect(await readDraft(signedDraft(TREE))).toEqual({
       valid: true,
       value: { draft: true, name: 'home', signedAt: SIGNED_AT, root: TREE }
@@ -81,14 +81,14 @@ describe('reading a signed page draft', () => {
     expect(await genoa.page('home')).toEqual({ ok: false, name: 'home', kind: 'refused', reason: WRONG_TYPE })
   }, SIGNING_MS)
 
-  it.fails('PRV-1: a published tree is not a draft', async () => {
+  it('PRV-1: a published tree is not a draft', async () => {
     expect(await readDraft(signed(TREE_DOCUMENT, TREE))).toEqual({
       valid: false,
       reason: 'envelope-wrong-type: expected genoacms.pageDraft.v1, found genoacms.pageTree.v1'
     })
   }, SIGNING_MS)
 
-  it.fails('PRV-1: a changed payload is refused', async () => {
+  it('PRV-1: a changed payload is refused', async () => {
     const envelope = signedDraft(TREE)
     const changed = (over: Record<string, unknown>) =>
       ({ ...envelope, payload: draftPayload(TREE, over) as unknown as JsonValue })
@@ -99,7 +99,7 @@ describe('reading a signed page draft', () => {
     expect(await readDraft(changed({ draft: false }))).toEqual(refused)
   }, SIGNING_MS)
 
-  it.fails('PRV-1: a draft of a revoked key is refused', async () => {
+  it('PRV-1: a draft of a revoked key is refused', async () => {
     const next = keys.subordinateKeypair(3)
     const revoked = {
       ...bucket(),
@@ -114,7 +114,7 @@ describe('reading a signed page draft', () => {
       .toEqual({ valid: false, reason: `key-unresolvable: ${currentId} is unknown or revoked` })
   }, SIGNING_MS)
 
-  it.fails('PRV-1: a malformed payload is refused member by member', async () => {
+  it('PRV-1: a malformed payload is refused member by member', async () => {
     const verifier = verifierOf() as any
 
     for (const [payload, what] of MALFORMED) {
@@ -124,11 +124,11 @@ describe('reading a signed page draft', () => {
     }
   }, SIGNING_MS)
 
-  it.fails('PRV-1: a signedAt beyond the safe integers is malformed', async () => {
+  it('PRV-1: a signedAt beyond the safe integers is malformed', async () => {
     expect(await readDraft(signedDraft(TREE, { signedAt: 2 ** 53 }))).toEqual(malformed('signedAt'))
   }, SIGNING_MS)
 
-  it.fails('PRV-1: the age of a draft is not judged', async () => {
+  it('PRV-1: the age of a draft is not judged', async () => {
     for (const signedAt of [0, 4_102_444_800_000]) {
       expect(await readDraft(signedDraft(TREE, { signedAt })))
         .toMatchObject({ valid: true, value: { signedAt } })

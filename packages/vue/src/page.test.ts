@@ -279,7 +279,7 @@ describe('GenoaPage in Vue', () => {
       .toContain('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
   })
 
-  it.fails('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
+  it('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
     const { target, ondraft, hand } = await showDrafting()
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
 
@@ -289,7 +289,7 @@ describe('GenoaPage in Vue', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it.fails('FWK-2: a discarded draft gives the page back', async () => {
+  it('FWK-2: a discarded draft gives the page back', async () => {
     const { target, hand } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -299,7 +299,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it.fails('FWK-2: a page of the same name keeps the draft', async () => {
+  it('FWK-2: a page of the same name keeps the draft', async () => {
     const { target, follows, hand, pass } = await showDrafting()
     await hand(drafted())
 
@@ -312,7 +312,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
   })
 
-  it.fails('FWK-2: a page of another name drops the draft', async () => {
+  it('FWK-2: a page of another name drops the draft', async () => {
     const { target, ondraft, follows, hand, pass } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -326,7 +326,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it.fails('FWK-2: a failed page shows a draft of its name', async () => {
+  it('FWK-2: a failed page shows a draft of its name', async () => {
     const onrefused = vi.fn()
     const { target, ondraft, hand } = await showDrafting(absent(), { onrefused })
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
@@ -336,7 +336,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
   })
 
-  it.fails('FWK-2: unmounting stops following', async () => {
+  it('FWK-2: unmounting stops following', async () => {
     const shownPage = await showDrafting()
 
     apps.splice(apps.indexOf(shownPage.app), 1)

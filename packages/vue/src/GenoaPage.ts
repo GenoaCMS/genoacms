@@ -1,5 +1,8 @@
-import { defineComponent, h, onMounted, shallowRef, watch, type Component, type PropType, type VNode } from 'vue'
-import type { NodeFailure, Page, ResolvedNode, Viewed } from '@genoacms/sdk'
+import {
+  computed, defineComponent, h, onMounted, shallowRef, watch,
+  type Component, type PropType, type Ref, type VNode
+} from 'vue'
+import type { DraftPage, Genoa, NodeFailure, Page, ResolvedNode, Viewed } from '@genoacms/sdk'
 import { providedGenoa, provideView, type VueView } from './context.js'
 import { PageNode } from './Node.js'
 
@@ -26,6 +29,21 @@ const ShownView = defineComponent({
 const shownView = ({ key, viewed }: Shown): VNode | null =>
   viewed.ok ? h(ShownView, { key, view: viewed.view, root: viewed.root }) : null
 
+/** The page, or the draft of it while a preview holds one. Followed once mounted, so not on a server. */
+const useDrafted = (genoa: Genoa, page: () => Page): Readonly<Ref<Page>> => {
+  const draft = shallowRef<DraftPage>()
+  onMounted(() => {
+    watch(() => page().name, (name, _before, onCleanup) => {
+      const unfollow = genoa.ondraft(name, handed => { draft.value = handed })
+      onCleanup(() => {
+        unfollow()
+        draft.value = undefined
+      })
+    }, { immediate: true })
+  })
+  return computed(() => draft.value?.name === page().name ? draft.value : page())
+}
+
 /** Shows a page in the application's own tree (FWK-2). */
 const GenoaPage = defineComponent({
   name: 'GenoaPage',
@@ -46,8 +64,9 @@ const GenoaPage = defineComponent({
       })
     })
 
-    const shown = shallowRef(shownFor(props.page))
-    watch(() => props.page, page => { shown.value = shownFor(page) })
+    const current = useDrafted(genoa, () => props.page)
+    const shown = shallowRef(shownFor(current.value))
+    watch(current, page => { shown.value = shownFor(page) })
 
     const tellRefusal = (): void => {
       const { viewed } = shown.value

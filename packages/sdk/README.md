@@ -130,6 +130,60 @@ component the whole network.
 A node whose code fails is left out, reported in `rendered.failures` and to `onfailure`; the rest of
 the page renders. `rendered.unmount()` removes what a framework package mounted.
 
+## Previewing drafts
+
+A site can show the saved, unpublished draft of a page in place. It opts in on a hoist that reads,
+naming the origin of the page editor's window:
+
+```ts
+genoa.preview({ origin: 'https://cms.example.com' })   // answers a function that closes it
+```
+
+A framework package's `<GenoaPage>` then shows drafts of its page. Without one, say which page is
+shown with `genoa.ondraft`, and swap it:
+
+```js
+genoa.preview({ origin: 'https://cms.example.com' })
+
+const page = await genoa.page('home')
+genoa.ondraft('home', async draft => {          // undefined: the draft is discarded
+  const next = await genoa.render(draft ?? page)
+  if (next.ok) main.replaceChildren(next.value)
+  else if (!draft) main.replaceChildren()       // nothing is published to go back to
+})
+```
+
+The CMS does not send drafts yet.
+
+### The messages
+
+The site talks to its parent window only, and hears only that window at exactly `origin`. Every
+message carries `protocol: 'genoacms.preview.v1'`.
+
+| From | `kind` | Members | |
+| :--- | :--- | :--- | :--- |
+| editor | `draft` | `id`, `draft` | A signed draft to show |
+| site | `ready` | `page` | The page is shown. The editor answers with its latest draft of it |
+| site | `accepted` | `id` | The draft reached the page's listeners |
+| site | `refused` | `id`, `reason` | What is shown stays |
+
+### A draft
+
+A draft is a signed envelope of the type `genoacms.pageDraft.v1`, signed by a subordinate key, whose
+payload has exactly these members:
+
+```ts
+interface PageDraft {
+  draft: true
+  name: string             // the page's name
+  signedAt: number         // ms since the Unix epoch: an older draft never replaces a newer one
+  root: ReadablePageNode   // the tree publishing the page would write
+}
+```
+
+`verifier.pageDraft(envelope)` verifies and reads one. A draft is never a published page:
+`genoa.page` refuses one. It has no expiry, and the SDK keeps it in memory only.
+
 ## Two entry points
 
 - `@genoacms/sdk`: everything, starting with `hoistGenoa`.

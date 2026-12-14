@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { Page } from '@genoacms/sdk'
+  import type { DraftPage, Page } from '@genoacms/sdk'
   import {
     providedGenoa, provideView, type GenoaPageProps, type SvelteComponent, type SvelteView
   } from './context.js'
@@ -13,7 +13,19 @@
   const viewOf = (shown: Page) => untrack(() =>
     genoa.view<SvelteComponent>(shown, { passthrough, onfailure: failure => onfailure?.(failure) }))
 
-  const viewed = $derived(viewOf(page))
+  // FWK-2
+  const name = $derived(page.name)
+  let draft = $state.raw<DraftPage>()
+  const viewed = $derived(viewOf(draft?.name === page.name ? draft : page))
+
+  $effect(() => {
+    const followed = name
+    const unfollow = untrack(() => genoa.ondraft(followed, handed => { draft = handed }))
+    return () => {
+      unfollow()
+      draft = undefined
+    }
+  })
 
   provideView(() => (viewed as { view: SvelteView }).view)
 

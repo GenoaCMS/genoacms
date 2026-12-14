@@ -17,6 +17,7 @@ import {
 } from './publication.js'
 import type { JsonValue } from './canonical.js'
 import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.js'
+import { PAGE_DRAFT_DOCUMENT, readPageDraft, type PageDraft } from './pageDraft.js'
 
 /**
  * A verifier bound to one instance.
@@ -326,6 +327,19 @@ class Verifier {
     if (!verified.valid) return verified
 
     const read = readPageEvent(verified.value)
+    if (!read.ok) return { valid: false, reason: read.reason }
+    return { valid: true, value: read.value }
+  }
+
+  /**
+   * A draft the CMS signed for a preview: its signature verified, then its payload read. A draft has
+   * no expiry, and it is never a published page.
+   */
+  async pageDraft (candidate: unknown): Promise<Verdict<PageDraft>> {
+    const verified = await this.verifyDocument(candidate, PAGE_DRAFT_DOCUMENT)
+    if (!verified.valid) return verified
+
+    const read = readPageDraft(verified.value)
     if (!read.ok) return { valid: false, reason: read.reason }
     return { valid: true, value: read.value }
   }

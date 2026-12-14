@@ -184,7 +184,7 @@ describe('hoisting the SDK', () => {
     }
   }, SIGNING_MS)
 
-  it.fails('INI-1, PRV-2: only a reading hoist has preview', async () => {
+  it('INI-1, PRV-2: only a reading hoist has preview', async () => {
     const { source } = keys.recordingSource(bucket())
 
     const reading = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source }) as any

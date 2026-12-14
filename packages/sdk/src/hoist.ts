@@ -5,6 +5,9 @@ import {
   type PrebuiltComponents, type RenderCallOptions, type RenderSettings, type Rendered
 } from './execute/render.js'
 import { readPage, type Page } from './page.js'
+import { createDraftBoard, type DraftBoard, type ShowDraft } from './preview/board.js'
+import { openChannel, requireOrigin, type PreviewOptions } from './preview/channel.js'
+import type { Accepting } from './preview/accept.js'
 import type { ComponentRenderer, Viewed } from './execute/renderer.js'
 import type { DocumentResolvers } from './execute/resolve.js'
 import type { ModuleLoader } from './execute/module.js'
@@ -31,12 +34,19 @@ interface ReadingOptions extends RenderingOptions, Omit<VerifierOptions, 'source
 interface Genoa {
   render: (page: Page, options?: RenderCallOptions) => Promise<Rendered>
   view: <C>(page: Page, options?: RenderCallOptions) => Viewed<C>
+  /**
+   * Says that the page `name` is shown, so that a preview may hand `show` a draft of it. Answers a
+   * function that says it no longer is.
+   */
+  ondraft: (name: string, show: ShowDraft) => () => void
 }
 
 /** A hoisted SDK that also reads them: its verifier's key manifest has been read and verified. */
 interface ReadingGenoa extends Genoa {
   verifier: Verifier
   page: (name: string) => Promise<Page>
+  /** Accepts the drafts the page editor posts to this window. Answers a function that stops. */
+  preview: (options: PreviewOptions) => () => void
 }
 
 // INI-2
@@ -55,7 +65,8 @@ const settingsFor = (
   onfailure: call.onfailure
 })
 
-const renderingGenoa = (options: RenderingOptions): Genoa => ({
+const renderingGenoa = (options: RenderingOptions, board: DraftBoard = createDraftBoard()): Genoa => ({
+  ondraft: board.follow,
   render: async (page, call) => page.ok
     ? await renderPageNode(page.root, settingsFor(options, call))
     : { ok: false, reason: page.reason },
@@ -68,15 +79,29 @@ const requireTrustedRegistry = async (verifier: Verifier): Promise<void> => {
   if (!registry.valid) throw new Error(registry.reason)
 }
 
+// PRV-2
+const previewing = (accepting: Omit<Accepting, 'isOpen'>): ReadingGenoa['preview'] => {
+  let close = (): void => {}
+  return options => {
+    requireOrigin(options)
+    close()
+    close = openChannel(accepting, options)
+    return close
+  }
+}
+
 const readingGenoa = async (
   { storage, documents = {}, rootPublicKey, platforms, minimumRegistrySequence, ...rendering }: ReadingOptions
 ): Promise<ReadingGenoa> => {
   const verifier = new Verifier({ rootPublicKey, platforms, minimumRegistrySequence, source: storage })
   await requireTrustedRegistry(verifier)
+  const board = createDraftBoard()
+  const genoa = renderingGenoa(rendering, board)
   return {
-    ...renderingGenoa(rendering),
+    ...genoa,
     verifier,
-    page: async name => await readPage(verifier, name, documents)
+    page: async name => await readPage(verifier, name, documents),
+    preview: previewing({ verifier, documents, board, view: page => genoa.view(page) })
   }
 }
 

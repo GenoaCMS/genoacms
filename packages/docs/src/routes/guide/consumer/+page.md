@@ -371,6 +371,59 @@ document is requested once per page, and every component referencing it is hande
 | A resolver rejects with anything else | `genoa.page` rejects |
 | The page references a collection with no resolver | The page is refused: `document-resolver-missing: 'articles'` |
 
+## Previewing drafts
+
+A page editor that shows your site in a frame can hand it the saved, unpublished draft of a page,
+which your site then shows in place of the published one. It is one line, on a hoist that reads:
+
+```js
+const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: svelte({ Hero }) })
+genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaPage> now shows drafts of its page
+```
+
+:::note
+The CMS does not send drafts yet, so turning preview on changes nothing today.
+:::
+
+`origin` is that of your CMS, written as a URL parser writes it: no path, no trailing slash. Drafts
+are accepted from the parent window at that origin only, and each is verified against your root key
+like any published document. `preview` answers a function that closes the channel.
+
+A draft has no expiry. The SDK keeps it in memory only and never answers it from `genoa.page`.
+
+**Pages rendered on a server** need a hoist that reads in the browser too, with `documents` resolvers
+that work there. Reading the key manifest costs every visitor a request, so you may hoist only when
+the site is framed (`window.parent !== window`).
+
+### Without a framework package
+
+Say which page is shown, and swap it yourself:
+
+```js
+genoa.preview({ origin: 'https://cms.example.com' })
+
+const page = await genoa.page('home')
+genoa.ondraft('home', async draft => {          // undefined: the draft is discarded
+  const next = await genoa.render(draft ?? page)
+  if (next.ok) main.replaceChildren(next.value)
+  else if (!draft) main.replaceChildren()       // nothing is published to go back to
+})
+```
+
+`ondraft` answers a function that says the page is no longer shown. A page that was never published
+can be previewed too, as long as your site shows it and calls `ondraft` with its name.
+
+### Let the CMS frame your site
+
+The browser refuses to frame a site whose headers forbid it, and the SDK cannot tell. Allow your
+CMS's origin:
+
+```
+Content-Security-Policy: frame-ancestors 'self' https://cms.example.com
+```
+
+Remove any `X-Frame-Options` header: it cannot name another origin.
+
 ## Verifying without executing
 
 ```js
