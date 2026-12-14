@@ -1019,6 +1019,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | `TRD-1: a request or a body read that rejects is unreachable` | An `httpSource` whose `fetch` rejects, then one whose body read rejects | `read('a')` | Rejects with `UnreachableError`, reason `fetch-failed`, message `a: <error>` |
 | `TRD-4: a copy younger than 60,000 ms is used without a read` | A loaded verifier | A second document at 59,999 ms | One manifest read in total |
 | `TRD-4: a copy 60,000 ms old is read again, so a revocation takes effect` | A manifest then revoking the key | Verified again at 60,000 ms | `key-unresolvable: <keyId> is unknown or revoked` |
+| `VFY-1, TRD-4: a revoked or unknown key is refused before any key file is fetched` (the existing `VFY-1` test, renamed) | A manifest revoking one key, and a key it does not list | A document of each, past the 5,000 ms wait | `key-unresolvable: <keyId> is unknown or revoked`, no key file read, and one manifest read for the revoked key, two for the unknown |
 | `TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key` | A rotation after the first read | A document of the new key | Accepted, after two manifest reads |
 | `TRD-4: the re-read waits 5,000 ms since the last one` | A read just made | A document of an unknown key | No second read before 5,000 ms, one after |
 | `TRD-4: an id still unknown is not asked for again for 60,000 ms` | An id no manifest lists | Verified twice, then after 60,000 ms | One extra read, none for the second, then one again |

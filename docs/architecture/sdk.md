@@ -215,6 +215,7 @@ sequenceDiagram
     A->>P: save the page
     P->>E: the signed draft of the saved page (PRV-1, PRV-2)
   end
+  Note over P,E: the editor answers each ready with its latest draft (PRV-2)
   E->>S: read the signing key's file and the pinned publications (PRV-3, RSL-1)
   E-->>C: the draft as a page, held in memory only (PRV-3)
   C-->>A: the draft, in place of the published page (FWK-2)
@@ -439,6 +440,8 @@ genoa.ondraft('home', async draft => {            // undefined: the draft is dis
 })
 ```
 
+A listener added while a draft is held gets it at once, and the editor answers each `ready` with its
+latest draft (PRV-2). So a page shown again gets its draft back.
 *Why:* the SDK cannot tell which of the pages it read is on screen. A draft is the plain data
 `genoa.page` answers, so it renders as a published page does. A page never published can be
 previewed, since a failed page carries its name too (RSL-4).
@@ -998,6 +1001,7 @@ and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` cal
 | A `page` of the same name is passed while a draft is shown | The draft stays |
 | The draft is discarded (PRV-2) | `page` is shown again |
 | A `page` of another name is passed | The draft is dropped, and the new page is shown |
+| A `page` of the dropped draft's name is passed later | `page` is shown, until `ondraft` hands over a draft |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
 inside the framework tree is handled as the framework handles any other. Neither `view.report` nor
@@ -1046,7 +1050,7 @@ with the first of these. A draft has no expiry, and its age is not judged.
 | The payload is not an object with exactly those four members | `page-draft-malformed: payload` |
 | `draft` is not `true` | `page-draft-malformed: draft` |
 | `name` is not a non-empty string | `page-draft-malformed: name` |
-| `signedAt` is not a non-negative integer | `page-draft-malformed: signedAt` |
+| `signedAt` is not a non-negative safe integer (`Number.isSafeInteger`) | `page-draft-malformed: signedAt` |
 | `root` is not a tree (TRD-2) | `page-draft-malformed: root: <TRD-2's reason>` |
 
 - Test: none yet
@@ -1073,19 +1077,28 @@ no longer is. No channel is open until `preview` is called.
 
 | Case | Outcome |
 | :-- | :-- |
-| `origin` is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
+| `origin` does not parse, or is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
 | There is no window, or the window has no parent window | Nothing is listened to and nothing is sent |
-| A `message` event from the parent window and of `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
-| Any other `message` event | Ignored, with no reply |
-| `preview` is called again | The earlier channel is closed, which discards its drafts, and the new one opened |
-| The channel is closed | Later messages are ignored, a draft still being resolved is dropped, and each listener holding a draft is given `undefined` |
+| A `message` event from the parent window, its `origin` exactly equal to `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
+| Any other `message` event, whatever its `data` | Ignored, with no reply |
+| `preview` is called again, with a valid `origin` | The earlier channel is closed, as in the next row, and the new one opened |
+| The channel is closed | Later messages are ignored, a draft still being resolved is dropped with no reply, and each listener holding a draft is given `undefined` |
+
+`preview` judges `origin` first, before it looks for a window or touches an open channel. So an
+invalid one throws on a server too, and a call that throws leaves the open channel working. The close
+function of a channel that a later `preview` replaced does nothing.
 
 Every message the site sends goes to the parent window, with `origin` as its target origin. An open
-channel sends `ready` on every `ondraft` call. On opening, it sends one for each page name already
-shown.
+channel sends `ready` on every `ondraft` call, also for a page shown again. On opening, it sends one
+for each page name already shown.
+
+A listener added for a name whose draft is held is given that draft during the `ondraft` call. The
+sender of drafts answers each `ready` with its latest draft of that page, when it has one (issue
+#30). So a page shown again, its draft forgotten (PRV-3), shows the published page until the sender
+answers.
 
 - Test: none yet
-- Level: unit (wanted e2e: core does not send drafts yet)
+- Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
 - State: new (RFC-0068)
 
 #### PRV-3 · Showing a draft
@@ -1097,13 +1110,13 @@ require draft.signedAt is not older than the one shown for draft.name
 page = resolve draft.root with the hoisted documents      // RSL-1, RSL-3
 require that genoa.view(page) accepts it                  // RND-3
 require the listener and the order again
-call every listener of draft.name with page               // nothing is stored
+call every listener of draft.name with page               // kept in memory only
 send accepted with the message's id
 ```
 
 A listener is given a `DraftPage`, `{ ok: true, name, root }`, which is a `Page` (RSL-4), or
 `undefined` when the draft is discarded (PRV-2). The SDK keeps a draft in memory only: it writes it
-to no storage and no cache, and `genoa.page` never answers it. A failed
+to no storage, web storage included, and to no cache. `genoa.page` never answers it. A failed
 requirement sends `refused` with the message's `id` and this reason:
 
 | Case | Reason |
@@ -1116,12 +1129,17 @@ requirement sends `refused` with the message's `id` and this reason:
 | Reading fails as RSL-4 answers `unreachable` | the `unreachable` reason of RSL-4 |
 | Anything else is thrown | `preview-failed: <error>`, and the error goes to `console.error` |
 
-A refused draft changes nothing that is shown. So a draft older than the one shown is never shown,
-whatever order their verifications finish in. A draft signed at the same time as the shown one is
-not superseded, and replaces it. The time of the draft shown for a name is forgotten
-when the name's last listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and the
-others are still called.
+A refused draft changes neither what is shown nor its time. A draft of a name with no listener is
+refused before any publication it pins is read.
+
+The order is judged again when a draft's resolution finishes. So a draft older than the one shown is
+never shown, whatever order they finish in. Only a later `signedAt` supersedes. Of drafts of one page
+with an equal `signedAt`, the one that finishes resolving last is shown.
+
+The shown draft and its time are kept while the name has a listener. They are forgotten when its last
+listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and
+the others are still called.
 
 - Test: none yet
-- Level: unit (wanted e2e: core does not send drafts yet)
+- Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
 - State: new (RFC-0068)

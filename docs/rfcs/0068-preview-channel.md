@@ -23,7 +23,8 @@ instead of the published page.
 
 Implements `sdk.md` FU7 (preview channel) and FU9 (preview decisions of issue #30), with FD10, FD13,
 FD14 and FD15. This is the receiving side of issue #30, and it defines the format of a signed draft.
-Building, signing and posting drafts in core stays under issue #30.
+Building, signing and posting drafts in core stays under issue #30. Core must also answer each
+`ready` with its latest draft of that page (PRV-2).
 
 A framework application adds one line:
 
@@ -103,6 +104,7 @@ and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` cal
 | A `page` of the same name is passed while a draft is shown | The draft stays |
 | The draft is discarded (PRV-2) | `page` is shown again |
 | A `page` of another name is passed | The draft is dropped, and the new page is shown |
+| A `page` of the dropped draft's name is passed later | `page` is shown, until `ondraft` hands over a draft |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
 inside the framework tree is handled as the framework handles any other.
@@ -145,7 +147,7 @@ with the first of these. A draft has no expiry, and its age is not judged.
 | The payload is not an object with exactly those four members | `page-draft-malformed: payload` |
 | `draft` is not `true` | `page-draft-malformed: draft` |
 | `name` is not a non-empty string | `page-draft-malformed: name` |
-| `signedAt` is not a non-negative integer | `page-draft-malformed: signedAt` |
+| `signedAt` is not a non-negative safe integer (`Number.isSafeInteger`) | `page-draft-malformed: signedAt` |
 | `root` is not a tree (TRD-2) | `page-draft-malformed: root: <TRD-2's reason>` |
 
 #### PRV-2 · The preview channel (`sdk.md`)
@@ -168,16 +170,25 @@ no longer is. No channel is open until `preview` is called.
 
 | Case | Outcome |
 | :-- | :-- |
-| `origin` is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
+| `origin` does not parse, or is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
 | There is no window, or the window has no parent window | Nothing is listened to and nothing is sent |
-| A `message` event from the parent window and of `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
-| Any other `message` event | Ignored, with no reply |
-| `preview` is called again | The earlier channel is closed, which discards its drafts, and the new one opened |
-| The channel is closed | Later messages are ignored, a draft still being resolved is dropped, and each listener holding a draft is given `undefined` |
+| A `message` event from the parent window, its `origin` exactly equal to `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
+| Any other `message` event, whatever its `data` | Ignored, with no reply |
+| `preview` is called again, with a valid `origin` | The earlier channel is closed, as in the next row, and the new one opened |
+| The channel is closed | Later messages are ignored, a draft still being resolved is dropped with no reply, and each listener holding a draft is given `undefined` |
+
+`preview` judges `origin` first, before it looks for a window or touches an open channel. So an
+invalid one throws on a server too, and a call that throws leaves the open channel working. The close
+function of a channel that a later `preview` replaced does nothing.
 
 Every message the site sends goes to the parent window, with `origin` as its target origin. An open
-channel sends `ready` on every `ondraft` call. On opening, it sends one for each page name already
-shown.
+channel sends `ready` on every `ondraft` call, also for a page shown again. On opening, it sends one
+for each page name already shown.
+
+A listener added for a name whose draft is held is given that draft during the `ondraft` call. The
+sender of drafts answers each `ready` with its latest draft of that page, when it has one (issue
+#30). So a page shown again, its draft forgotten (PRV-3), shows the published page until the sender
+answers.
 
 #### PRV-3 · Showing a draft (`sdk.md`)
 
@@ -188,13 +199,13 @@ require draft.signedAt is not older than the one shown for draft.name
 page = resolve draft.root with the hoisted documents      // RSL-1, RSL-3
 require that genoa.view(page) accepts it                  // RND-3
 require the listener and the order again
-call every listener of draft.name with page               // nothing is stored
+call every listener of draft.name with page               // kept in memory only
 send accepted with the message's id
 ```
 
 A listener is given a `DraftPage`, `{ ok: true, name, root }`, which is a `Page` (RSL-4), or
 `undefined` when the draft is discarded (PRV-2). The SDK keeps a draft in memory only: it writes it
-to no storage and no cache, and `genoa.page` never answers it. A failed
+to no storage, web storage included, and to no cache. `genoa.page` never answers it. A failed
 requirement sends `refused` with the message's `id` and this reason:
 
 | Case | Reason |
@@ -207,11 +218,16 @@ requirement sends `refused` with the message's `id` and this reason:
 | Reading fails as RSL-4 answers `unreachable` | the `unreachable` reason of RSL-4 |
 | Anything else is thrown | `preview-failed: <error>`, and the error goes to `console.error` |
 
-A refused draft changes nothing that is shown. So a draft older than the one shown is never shown,
-whatever order their verifications finish in. A draft signed at the same time as the shown one is
-not superseded, and replaces it. The time of the draft shown for a name is forgotten
-when the name's last listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and the
-others are still called.
+A refused draft changes neither what is shown nor its time. A draft of a name with no listener is
+refused before any publication it pins is read.
+
+The order is judged again when a draft's resolution finishes. So a draft older than the one shown is
+never shown, whatever order they finish in. Only a later `signedAt` supersedes. Of drafts of one page
+with an equal `signedAt`, the one that finishes resolving last is shown.
+
+The shown draft and its time are kept while the name has a listener. They are forgotten when its last
+listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and
+the others are still called.
 
 ### Use case and scenarios
 
@@ -240,6 +256,7 @@ sequenceDiagram
     A->>P: save the page
     P->>E: the signed draft of the saved page (PRV-1, PRV-2)
   end
+  Note over P,E: the editor answers each ready with its latest draft (PRV-2)
   E->>S: read the signing key's file and the pinned publications (PRV-3, RSL-1)
   E-->>C: the draft as a page, held in memory only (PRV-3)
   C-->>A: the draft, in place of the published page (FWK-2)
@@ -293,9 +310,9 @@ The system diagram of the documentation index does not change: core does not sen
 
 ## Non-goals
 
-- Core's sending side: building, signing and posting drafts, the permission to do so, and what the
-  page editor shows. It stays under issue #30.
-- Updates while typing, and any debouncing. A draft is sent when the editor opens a page whose saved state differs from its publication, and after each save.
+- Core's sending side: building, signing and posting drafts, answering each `ready`, the permission
+  to do so, and what the page editor shows. It stays under issue #30.
+- Updates while typing, and any debouncing. A draft is sent when the editor opens a page whose saved state differs from its publication, after each save, and in answer to each `ready`.
 - Data that a component fetches on a server.
 - Sites that do not run the SDK.
 - A preview key of its own, or any expiry of a draft.
@@ -341,6 +358,10 @@ The system diagram of the documentation index does not change: core does not sen
 - **Unpublished documents:** resolvers run as the site's visitor, so a draft document they do not
   answer is left out.
 - **Copies:** the SDK keeps no draft, but the site's listener is given plain data and could store it.
+- **Kept nowhere:** the tests show only that `genoa.page` does not answer a draft and that web
+  stores are untouched. A copy kept by any other means would pass them.
+- **Stubbed window:** the channel tests run in Node. Real `MessageEvent` origins and `WindowProxy`
+  identity are not exercised, so a browser run stays wanted.
 - **Rotation:** the first draft signed by a new key can wait up to 5 seconds (TRD-4).
 - **Traffic:** every saved draft reads each publication it pins again.
 - **Server clocks:** two server instances whose clocks disagree can stamp a later save earlier, and
@@ -388,15 +409,17 @@ interface DraftBoard {
   followed: () => string[]
   isSuperseded: (name: string, signedAt: number) => boolean   // signedAt < the shown draft's
   show: (page: DraftPage, signedAt: number) => void
-  discard: () => void                                          // undefined to holders, times forgotten
+  discard: () => void                                          // undefined to holders, drafts and times forgotten
   onfollow: (hook: (name: string) => void) => () => void
 }
 const createDraftBoard = (): DraftBoard
 ```
 
-- `follow` calls the `onfollow` hook on every registration.
+- `follow` calls the `onfollow` hook on every registration, and gives the new listener a held draft
+  before it returns.
+- `show` keeps the page and its time for the name.
 - `show` and `discard` catch what a listener throws, and pass it to `console.error`.
-- Removing a name's last listener deletes its time.
+- Removing a name's last listener deletes its draft and time.
 
 ### Accepting a draft (PRV-3)
 
@@ -435,10 +458,12 @@ const openChannel = (accepting: Omit<Accepting, 'isOpen'>, options: PreviewOptio
 - A message is read when `event.source === window.parent`, `event.origin === origin`, and `data` has
   `protocol: 'genoacms.preview.v1'`, `kind: 'draft'` and a string `id`.
 - Post with `window.parent.postMessage(message, origin)`.
-- Closing removes the listener and the `onfollow` hook, then calls `board.discard()`.
+- Closing removes the listener and the `onfollow` hook, then calls `board.discard()`. A channel
+  already closed does nothing.
+- The origin is checked before `window` is read.
 
 `packages/sdk/src/hoist.ts` creates the board, gives every answer `ondraft`, and gives the reading
-answer `preview`, which closes an open channel first. `packages/sdk/src/index.ts` exports the types
+answer `preview`. It checks the options, then closes an open channel, then opens the new one. `packages/sdk/src/index.ts` exports the types
 `PreviewOptions`, `PreviewMessage`, `DraftPage` and `PageDraft`.
 
 ### Framework packages (FWK-2)
@@ -487,36 +512,42 @@ They dispatch `Object.assign(new Event('message'), { data, origin, source })`.
 | `PRV-1: a draft is never read as a published page` | A draft envelope stored at a page's path | `verifier.pageTree` | `envelope-wrong-type: expected genoacms.pageTree.v1, found genoacms.pageDraft.v1` |
 | `PRV-1: genoa.page refuses a draft stored at a page's path` | A draft envelope stored at the path of `home` | `genoa.page('home')` | `kind: 'refused'` with that reason |
 | `PRV-1: a published tree is not a draft` | A signed page tree | `verifier.pageDraft` | `envelope-wrong-type: expected genoacms.pageDraft.v1, found genoacms.pageTree.v1` |
-| `PRV-1: a changed payload is refused` | A draft whose `name` was altered after signing | `verifier.pageDraft` | `envelope-signature-invalid` |
+| `PRV-1: a changed payload is refused` | Drafts whose `name`, `signedAt` or `draft` was altered after signing | `verifier.pageDraft` | `envelope-signature-invalid` |
 | `PRV-1: a draft of a revoked key is refused` | A manifest revoking the signing key | `verifier.pageDraft` | `key-unresolvable: <keyId> is unknown or revoked` |
 | `PRV-1: a malformed payload is refused member by member` | Signed payloads, each breaking one row of the table | `verifier.pageDraft` | That row's `page-draft-malformed: …` |
-| `PRV-1: the age of a draft is not judged` | A draft whose `signedAt` is 0 | `verifier.pageDraft` | Valid |
+| `PRV-1: the age of a draft is not judged` | Drafts whose `signedAt` is 0 and far in the future | `verifier.pageDraft` | Valid |
+| `PRV-1: a signedAt beyond the safe integers is malformed` | A signed draft whose `signedAt` is 2^53 | `verifier.pageDraft` | `page-draft-malformed: signedAt` |
 
 ### `packages/sdk/src/preview/channel.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PRV-2: an origin that is not one is refused` | `*`, a URL with a path or trailing slash, an `ftp:` URL | `genoa.preview` on each | Throws the `TypeError` |
+| `PRV-2: an origin that is not one is refused` | `*`, a path or trailing slash, `ftp:`, an upper-case host, a default port, no scheme, `null`, an empty string | `genoa.preview` on each, and on `http://localhost:5173` | Each throws the `TypeError`, the last does not |
+| `PRV-2: an invalid origin throws without a window too` | No `window` global | `genoa.preview` with `*` | Throws the `TypeError` |
+| `PRV-2: a call that throws leaves the open channel working` | A shown draft of `home` | `preview` with `*`, then a later draft | The call throws, the listener gets no `undefined`, and the draft is `accepted` |
 | `PRV-2: without a window nothing happens` | No `window` global | `genoa.preview` | Answers a close function, and throws nothing |
 | `PRV-2: without a parent window nothing is listened to` | `window.parent` is `window` | A valid draft message | No listener call, nothing posted |
-| `PRV-2: messages from elsewhere are ignored` | Another origin, another source, another protocol, no string `id` | Each is dispatched | No listener call, nothing posted |
-| `PRV-2: ready is sent for every page shown, to the origin` | `home` followed before `preview`, `about` after | `preview`, then `ondraft` | Two `ready` messages, each with `origin` as target |
+| `PRV-2: messages from elsewhere are ignored` | Other and look-alike origins, other sources, another protocol or kind, no string `id`, `data` that is no object | Each is dispatched, then a genuine draft | Only the genuine draft reaches the listener and is answered |
+| `PRV-2: ready is sent for every page shown, to the origin` | `home` followed twice before `preview` | `about` and `home` are followed, then `news` is followed, unfollowed and followed again | One `ready` per name on opening and one per later call, each with `origin` as target |
 | `PRV-2: a second preview replaces the channel` | A shown draft of `home` | `preview` with another origin | The listener gets `undefined`, `ready` goes to the new origin, and the first origin is ignored |
-| `PRV-2: closing discards the draft` | An accepted draft | The close function | The listener gets `undefined`, and a later draft is ignored |
-| `PRV-2, PRV-3: a draft resolving at close is dropped` | A gated publication read | Closed, then the gate opens | No listener call with a draft, no reply |
+| `PRV-2: the close function of a replaced channel does nothing` | A replaced channel, and a draft shown by the new one | The first close function, then a later draft | The listener gets no `undefined`, and the draft is `accepted` |
+| `PRV-2: a new listener gets the held draft at once` | An accepted draft of `home` | `home` and `about` are followed | The new listener of `home` has the draft when `ondraft` returns, `about` has none, and each sends `ready` |
+| `PRV-2: closing discards the draft` | An accepted draft | The close function, then a later draft and a new listener | The holder gets `undefined`, the new listener and the others nothing, and nothing more is posted |
+| `PRV-2, PRV-3: a draft resolving at close is dropped` | A gated publication read | The channel is closed or replaced, then the gate opens | No listener call, no reply |
 | `PRV-3, FJ2a: an accepted draft reaches every listener of its page` | Two listeners of `home` | A draft of `home` | Both get `{ ok: true, name: 'home', root }`, and `accepted` carries the `id` |
 | `PRV-3, RSL-3, FJ2a: a draft resolves its documents with the hoisted resolvers` | A draft with a reference | It is posted | The listener's page holds the resolver's document |
-| `PRV-3: a draft is kept nowhere` | No tree for `home`, an accepted draft | `genoa.page('home')` | `kind: 'absent'` |
+| `PRV-3: a draft is kept nowhere` | No tree for `home`, watched web stores, an accepted draft | `genoa.page('home')`, before and after a tree is published | `absent`, then the published tree. No web store is touched |
 | `PRV-3, FJ2b: a draft of a page not shown is refused` | A listener of `about` only | A draft of `home` | `preview-page-not-shown: 'home'`, no publication read |
 | `PRV-3, FJ2b: an older draft never replaces a newer one` | A newer draft accepted | An older one | `preview-draft-superseded: 'home'`, the listener not called again |
 | `PRV-3: a draft signed at the same time replaces the shown one` | A draft accepted | Another with the same `signedAt` | `accepted`, and the listener gets the second |
+| `PRV-3: of equal drafts the one that finishes last is shown` | The first draft's publication read is gated | A second of equal `signedAt` is accepted, then the gate opens | The first is `accepted` too, and the listener gets it last |
 | `PRV-3: an older draft that finishes last is refused` | The older draft's publication read is gated | The newer is accepted, then the gate opens | The older answers `preview-draft-superseded: 'home'` |
 | `PRV-3: a page unshown during resolution is refused` | A gated publication read | The listener unregisters, then the gate opens | `preview-page-not-shown: 'home'` |
-| `PRV-3: the time is forgotten with the last listener` | A newer draft accepted, then unfollowed and followed | An older draft | `accepted` |
-| `PRV-3, FJ2b: a draft that does not verify is refused` | A page tree posted as a draft | It is posted | `envelope-wrong-type: …`, the listener not called |
-| `PRV-3, FJ2b: a draft that cannot be resolved changes nothing` | A draft with an unpublished node | It is posted | `node-unpublished: …`, the listener not called |
+| `PRV-3: the time is forgotten with the last listener` | Two listeners, a newer draft accepted | An older draft comes after one leaves, and again after both leave and a third follows | Superseded, then `accepted`. The third got only the older draft |
+| `PRV-3, FJ2b: a draft that does not verify is refused` | A page tree, an altered draft, an unflagged one, an unsigned payload and no draft | Each is posted | Each is refused with its envelope or `page-draft-malformed` reason, the listener not called |
+| `PRV-3, FJ2b: a draft that cannot be resolved changes nothing` | A shown draft | A draft of a later time with an unpublished node, then a sound one of a time between | `node-unpublished: …`, then `accepted` |
 | `PRV-3, FJ2b: a draft using an unregistered component is refused` | A hoist lacking one component | It is posted | `component-not-supplied: …` |
-| `PRV-3: unreachable storage is answered as such` | A source throwing `UnreachableError` for a publication | A draft is posted | `refused` with `fetch-failed: …` |
+| `PRV-3: unreachable storage is answered as such` | A source and a resolver that throw `UnreachableError` | A draft needing each is posted | `fetch-failed: …` and `resolver-failed: …`, the listener not called |
 | `PRV-3: a key manifest that cannot be re-read is answered as unreachable` | A copy 60,000 ms old, a source then throwing `UnreachableError` | A draft is posted, so `verifier.pageDraft` throws | `refused` with `fetch-failed: …`, the listener not called |
 | `PRV-3: an unexpected error is answered and logged` | A resolver throwing a `TypeError` | A draft is posted | `preview-failed: TypeError: …`, and `console.error` got the error |
 | `PRV-3: a throwing listener does not stop the others` | Two listeners, the first throws | A draft is posted | The second is called, and `accepted` is sent |
@@ -534,7 +565,7 @@ They dispatch `Object.assign(new Event('message'), { data, origin, source })`.
 | `FWK-2, FJ2a: a draft of the shown page replaces it` | A mounted `GenoaPage`, a spied `ondraft` | The listener gets a draft | Only the draft's content |
 | `FWK-2: a discarded draft gives the page back` | A shown draft | The listener gets `undefined` | The page's content |
 | `FWK-2: a page of the same name keeps the draft` | A shown draft | Another `page` of the name | The draft stays |
-| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name | The new page, and `ondraft` called with its name |
+| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name, then one of the first name | Each new page is shown, not the draft, and `ondraft` is called with the other name |
 | `FWK-2: a failed page shows a draft of its name` | A `page` of kind `absent` | The listener gets a draft | The draft's content |
 | `FWK-2: unmounting stops following` | A mounted `GenoaPage` | Unmounted | The unfollow function was called |
 | `FWK-2: a server render follows nothing` | A spied `ondraft` | Rendered with `svelte/server` | `ondraft` not called |
@@ -546,7 +577,7 @@ They dispatch `Object.assign(new Event('message'), { data, origin, source })`.
 | `FWK-2, FJ2a: a draft of the shown page replaces it` | A rendered `GenoaPage`, a spied `ondraft` | The listener gets a draft | Only the draft's content |
 | `FWK-2: a discarded draft gives the page back` | A shown draft | The listener gets `undefined` | The page's content |
 | `FWK-2: a page of the same name keeps the draft` | A shown draft | Another `page` of the name | The draft stays |
-| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name | The new page, and `ondraft` called with its name |
+| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name, then one of the first name | Each new page is shown, not the draft, and `ondraft` is called with the other name |
 | `FWK-2: a failed page shows a draft of its name` | A `page` of kind `absent` | The listener gets a draft | The draft's content |
 | `FWK-2: unmounting stops following` | A rendered `GenoaPage` | Unmounted | The unfollow function was called |
 | `FWK-2: a server render follows nothing` | A spied `ondraft` | `renderToString` | `ondraft` not called |
@@ -558,7 +589,7 @@ They dispatch `Object.assign(new Event('message'), { data, origin, source })`.
 | `FWK-2, FJ2a: a draft of the shown page replaces it` | A mounted `GenoaPage`, a spied `ondraft` | The listener gets a draft | Only the draft's content |
 | `FWK-2: a discarded draft gives the page back` | A shown draft | The listener gets `undefined` | The page's content |
 | `FWK-2: a page of the same name keeps the draft` | A shown draft | Another `page` of the name | The draft stays |
-| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name | The new page, and `ondraft` called with its name |
+| `FWK-2: a page of another name drops the draft` | A shown draft | A `page` of another name, then one of the first name | Each new page is shown, not the draft, and `ondraft` is called with the other name |
 | `FWK-2: a failed page shows a draft of its name` | A `page` of kind `absent` | The listener gets a draft | The draft's content |
 | `FWK-2: unmounting stops following` | A mounted `GenoaPage` | Unmounted | The unfollow function was called |
 | `FWK-2: a server render follows nothing` | A spied `ondraft` | `renderToString` | `ondraft` not called |
