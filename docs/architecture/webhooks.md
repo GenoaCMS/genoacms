@@ -3,12 +3,10 @@ type: architecture
 title: Page webhooks
 prefix: WH
 codes: [EVT, DLV, HKS]
-verified: dfc17c18
+verified: 0bf6d1d4
 ---
 
 # Page webhooks
-
-Every statement of this document is **New** (RFC-0065).
 
 ## Design
 
@@ -273,7 +271,9 @@ None.
 
 ### Verification
 
-None yet: every statement is **New** (RFC-0065).
+Every statement names the tests that carry its ID. The `unit` tests run in Node, and the screen's
+components in Chromium (vitest browser). `packages/core/e2e/webhooks.test.ts` walks WHJ1a to WHJ2c
+at `e2e` against a receiver the run serves itself.
 
 **WHS1.** 2026-12-14, falsification audit of every statement RFC-0065 adds or changes, and scenario
 audit of WHJ3a and WHJ3b, at `8c10c2f4`, by an agent that wrote none of the code, with throwaway
@@ -302,18 +302,16 @@ interface PageEvent {
 One build has one `deliveryId`, carried by the envelope sent to each of the page's URLs and by every
 resend of it (DLV-3). Each envelope signed has its own `sentAt`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 #### EVT-2 · The tree digest
 
 `treeDigest` is the SHA-256 of the UTF-8 bytes of the RFC 8785 canonical form of the payload of the
 tree the build wrote (`components.md` TRE-1), as 64 lowercase hexadecimal characters.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageEvent.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 #### EVT-3 · The request
 
@@ -323,9 +321,8 @@ not read. Anything else fails it with a reason: `redirect <status>` for a status
 which is never followed; `status <status>` for any other status; `timeout` when no response arrives
 within the attempt's time (DLV-1); and `network: <message>` when the request fails otherwise.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 ### Delivery
 
@@ -360,9 +357,8 @@ fail with the reason of the last attempt
 Delivering answers `{ delivered: string[], failed: Array<{ url: string, reason: string }> }`, each
 list in the order of the URLs given, each distinct URL once, and throws for none of the failures this statement names.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 #### DLV-2 · The delivery record
 
@@ -395,9 +391,8 @@ URL. A failure to write the record first sends nothing: every URL fails with
 `[genoacms:webhooks] delivery <deliveryId> ended but its record was not updated: <message>`, and
 leaves the answer as it is.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/src/lib/script/webhooks/records.server.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 #### DLV-3 · Resending
 
@@ -414,9 +409,8 @@ record changed in between, or is gone, resending fails with an error whose messa
 `conflict/modified-since:`, after the requests were sent, and leaves the record as it found it. It
 answers as DLV-1.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/records.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 #### DLV-4 · Deleting a failed delivery
 
@@ -425,9 +419,8 @@ Deleting names a delivery by its `deliveryId`; a value that is not a lowercase v
 deletes `.genoacms/webhooks/deliveries/<deliveryId>.json`, whatever the file holds, a record or
 not, and sends nothing. Deleting a delivery that has no file succeeds and changes nothing.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/records.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/page.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 ### Settings
 
@@ -443,9 +436,8 @@ not, and sends nothing. Deleting a delivery that has no file succeeds and change
 Each setting is an integer. A value that is not an integer within its bounds is refused with
 `webhooks/invalid-setting: <setting> must be an integer from <min> to <max>`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/settings.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 #### HKS-2 · Where a setting comes from
 
@@ -454,9 +446,8 @@ LDR-23); without one, the stored settings' value (HKS-3); without one, its defau
 setting the stanza declares is **declared**. Each delivery (DLV-1) and each resend (DLV-3) reads the
 stored settings once.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/settings.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 #### HKS-3 · The stored settings
 
@@ -470,9 +461,8 @@ delivery takes no setting from them and logs `[genoacms:webhooks] the stored web
 not be read (<reason>). Delivery uses genoa.config and the defaults until they are saved on
 /configuration/webhooks.`
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/settings.server.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 ### The webhooks screen
 
@@ -488,9 +478,8 @@ could not be read: <reason>. Delivery uses genoa.config and the defaults until t
 and offers the declared values and the defaults. Stored settings that are unreachable answer 503
 with the reason.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/DeliverySettings.browser.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 #### HKS-5 · Saving the settings
 
@@ -505,9 +494,8 @@ fail with 409 `{ reason }` and write nothing; the reason of a changed document s
 the declared value or the default applies (HKS-2); one that is not a number is a value that is not an
 integer, never 0. A submitted value of a declared setting is ignored.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/settings.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/page.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)
 
 #### HKS-6 · Failed deliveries
 
@@ -528,6 +516,5 @@ checks `config:webhooks:manage` (HKS-4) before it reads its fields, and is refus
 `{ reason: 'permission-denied' }` without it. A missing or empty `deliveryId` then fails with 400 `{ reason: 'webhooks/delivery-id-required' }`, and a
 refusal of DLV-3 or DLV-4 with 409 `{ reason }`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/webhooks/FailedDelivery.browser.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0065)

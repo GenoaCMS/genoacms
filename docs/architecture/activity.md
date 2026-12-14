@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 prefix: A
 codes: [ACT, LOG]
-verified: c2f814b3
+verified: 0bf6d1d4
 ---
 
 # The activity record
@@ -288,51 +288,54 @@ read, not run.
 
 #### ACT-1 · What is recorded
 
-With a logging provider configured (LOG-4), each operation in this table writes an entry
-with its action and target, whether a person reaches it in the admin interface or an agent through
-`/mcp`. Names are as the operation receives them; a target member a table cell lists in brackets is
-an array.
+With a logging provider configured, LOG-4 (the config), each operation below writes an entry with its action and target, whether reached in the admin interface or through `/mcp`. Names are as the operation receives them; a target member in brackets is an array.
 
 | Action | Target | Operations |
 | :-- | :-- | :-- |
-| `component.register` | `{ component, name }` on `succeeded`; `{ name }` on `failed` | `components.md` CMP-6, `agent-access.md` TOL-3 |
-| `component.header.save` | `{ component }` | CMP-8, TOL-4 |
-| `component.source.save` | `{ component }` | SRC-4, TOL-5 |
-| `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | HIS-1 |
-| `component.publish` | `{ component }` | PUB-1, TOL-6 |
-| `component.delete` | `{ component }` | CMP-9, TOL-7 |
-| `page.create` | `{ page }` | PGE-2, TOL-9 |
-| `page.edit` | `{ page, node }` | PGE-4, PGE-5, PGE-12, TOL-10 to TOL-13 |
-| `page.preview-url` | `{ page }` | PGE-6, TOL-14 |
-| `page.undo`, `page.redo` | `{ page }` | PGE-7 |
-| `page.build` | `{ page }` | TRE-1, TOL-15 |
-| `page.delete` | `{ [pages] }` | PGE-8, TOL-15 |
-| `document.create` | `{ collection, document }` on `succeeded`; `{ collection }` on `failed` | `collections.md` DOC-5, TOL-21 |
-| `document.update` | `{ collection, document }` | DOC-5, TOL-22 |
-| `document.delete` | `{ collection, [documents] }` | DOC-6, DOC-7, TOL-23 |
-| `storage.upload` | `{ bucket, [items] }` | `storage.md` BRW-6, TOL-26 |
-| `storage.create-directory` | `{ bucket, directory }` | BRW-7, TOL-28 |
-| `storage.move` | `{ bucket, [items], destination }` | BRW-8, BRW-9, TOL-27, TOL-28 |
-| `storage.delete` | `{ bucket, [items] }` | BRW-10, TOL-27, TOL-28 |
-| `role.create`, `role.update`, `role.delete` | `{ role }` | `authorization.md` ROL-5, ADM-2 |
-| `account.create`, `account.update`, `account.delete` | `{ account }` | ADM-3, ENF-3 |
-| `agent.create`, `agent.update`, `agent.token`, `agent.revoke` | `{ agent }` | AGT-3 |
-| `policy.update` | `{}` | `signing.md` POL-2, written from the security screen |
-| `key.rotate` | `{}` | KEY-3 |
-| `key.revoke` | `{ key }` | KEY-4 |
-| `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3, ACT-7 | |
-| `permission.denied` | ACT-4 | |
+| `component.register` | `{ component, name }` on `succeeded`; `{ name }` on `failed` | CMP-6 (registering a component), TOL-3 (creating a component) |
+| `component.header.save` | `{ component }` | CMP-8 (saving a header), TOL-4 (describing a component) |
+| `component.source.save` | `{ component }` | SRC-4 (saving a body), TOL-5 (a component's source) |
+| `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | HIS-1 (undo and redo) |
+| `component.publish` | `{ component }` | PUB-1 (publishing), TOL-6 (publishing a component) |
+| `component.delete` | `{ component }` | CMP-9 (deleting a component), TOL-7 (deleting a component) |
+| `page.create` | `{ page }` | PGE-2 (creating a page), TOL-9 (creating a page) |
+| `page.edit` | `{ page, node }` | PGE-4 (edit values), PGE-5 (add node), PGE-12 (edit link), TOL-10 (add node), TOL-11 (set values), TOL-12 (move node), TOL-13 (remove node) |
+| `page.preview-url` | `{ page }` | PGE-6 (the preview URL), TOL-14 (the preview URL) |
+| `page.webhook-urls` | `{ page }` | PGE-18 (a page's webhook URLs), TOL-30 (the webhook URLs) |
+| `page.undo`, `page.redo` | `{ page }` | PGE-7 (undo and redo) |
+| `page.build` | `{ page }` | TRE-1 (building a page), TRE-6 (building tells webhooks), TOL-15 (building and deleting) |
+| `page.delete` | `{ [pages] }` | PGE-8 (deleting a page), TOL-15 (building and deleting) |
+| `document.create` | `{ collection, document }` on `succeeded`; `{ collection }` on `failed` | DOC-5 (creating and updating), TOL-21 (creating a document) |
+| `document.update` | `{ collection, document }` | DOC-5 (creating and updating), TOL-22 (updating a document) |
+| `document.delete` | `{ collection, [documents] }` | DOC-6 (deleting one), DOC-7 (deleting several), TOL-23 (deleting a document) |
+| `storage.upload` | `{ bucket, [items] }` | BRW-6 (uploading), TOL-26 (uploading an object) |
+| `storage.create-directory` | `{ bucket, directory }` | BRW-7 (creating a directory), TOL-28 (directories) |
+| `storage.move` | `{ bucket, [items], destination }` | BRW-8 (renaming), BRW-9 (moving here), TOL-27 (moving/deleting), TOL-28 (directories) |
+| `storage.delete` | `{ bucket, [items] }` | BRW-10 (deleting), TOL-27 (moving/deleting), TOL-28 (directories) |
+| `role.create`, `role.update`, `role.delete` | `{ role }` | ROL-5 (managing roles), ADM-2 (changing roles) |
+| `account.create`, `account.update`, `account.delete` | `{ account }` | ADM-3 (changing accounts), ENF-3 (configuration permissions) |
+| `agent.create`, `agent.update`, `agent.token`, `agent.revoke` | `{ agent }` | AGT-3 (administering agents) |
+| `policy.update` | `{}` | POL-2 (sequence and mark), written from the security screen |
+| `key.rotate` | `{}` | KEY-3 (rotating) |
+| `key.revoke` | `{ key }` | KEY-4 (revoking) |
+| `webhooks.settings.update` | `{}` | HKS-5 (saving the settings) |
+| `webhooks.resend` | `{ delivery }` | DLV-3 (resending), HKS-6 (failed deliveries) |
+| `webhooks.delete` | `{ delivery }` | DLV-4 (deleting a failed delivery), HKS-6 (failed deliveries) |
+| `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3 (sessions and MCP auth), ACT-7 (failed sign-ins and refused tokens) | |
+| `permission.denied` | ACT-4 (denials) | |
 
-`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited;
-adding a child names the added node on `succeeded` and its parent on `failed`, and a target names no
-`node` when the edit has none. A `storage.move` `destination` is the new name of the item for a
-single item and the destination directory for a selection. `account` and `agent` are subjects,
-`key` a key id. Nothing else writes an entry: not a read, a refresh of a session, an automatic
-rotation or issuance of a key, root rotation (`signing.md` REG-5), the creation of absent manifests
-or policy (`authorization.md` MAN-2, POL-1), or a quarantine (MAN-3). Without a logging provider,
-no operation writes anything and every operation behaves as it would without this document.
+`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`.
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`
+Nothing else writes an entry:
+
+- Reads or session refreshes.
+- Automatic key rotation, key issuance, or root rotation, REG-5 (what root rotation writes).
+- Creating absent manifests or policy, MAN-2 (absent manifest created signed) and POL-1 (the policy document), or a quarantine, MAN-3 (rejected manifest quarantined).
+- Requests sending a page's webhook events while it is built, DLV-1 (delivering an event), which `page.build` covers.
+
+Without a logging provider, no operation writes anything and every operation behaves as it would without this document.
+
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`
 - Level: unit, e2e
 
 #### ACT-2 · Post-write recording in the service layer

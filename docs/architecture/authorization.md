@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 prefix: Z
 codes: [ROL, GRT, MAN, TIR, RES, ADM, ENF]
-verified: 8f3747a9
+verified: 0bf6d1d4
 ---
 
 # Authorization in core
@@ -422,8 +422,7 @@ service fails with 409 `{ reason }`.
 
 #### GRT-1 · The vocabulary
 
-These nineteen strings are the permissions, and nothing else is one. A string is a permission only
-if it is one of them exactly; a name every object inherits, such as `constructor`, is not.
+These twenty strings are the permissions, and nothing else is one. A string is a permission only if it is one of them exactly; an inherited object name such as `constructor` is not.
 
 | Permission | Domain | Scope |
 | :-- | :-- | :-- |
@@ -431,7 +430,7 @@ if it is one of them exactly; a name every object inherits, such as `constructor
 | `db:collection:read`, `db:collection:write`, `db:collection:delete` | database | collection |
 | `components:read`, `components:register`, `components:modify`, `components:code` | content | instance |
 | `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish`, `pages:delete` | content | instance |
-| `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage` | configuration | instance |
+| `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:webhooks:manage` | configuration | instance |
 
 A permission scoped to a bucket or a collection is resource-scoped; the others are instance-scoped.
 
@@ -766,23 +765,26 @@ AUTHN-12).
 | listing roles and accounts on `/configuration/iam` | `config:roles:manage` or `config:users:manage` |
 | listing the buckets, collections and fields a grant can name | `config:roles:manage` |
 | creating, replacing or deleting a role | `config:roles:manage` |
-| creating an account with no roles, replacing an account with the same set of roles, removing an account | `config:users:manage` |
-| creating an account with roles, replacing an account with another set of roles, changing an account's roles | `config:users:manage` and `config:roles:manage` |
+| creating an account with no roles, replacing one with the same roles, or removing one | `config:users:manage` |
+| creating an account with roles, replacing one with different roles, or changing roles | `config:users:manage` and `config:roles:manage` |
 | reading or changing the security policy | `config:security:manage` |
+| reading or changing webhook delivery settings: HKS-4 (the screen), HKS-5 (saving the settings) | `config:webhooks:manage` |
+| listing, resending, or deleting failed deliveries: HKS-6 (failed deliveries), DLV-3 (resending), DLV-4 (deleting) | `config:webhooks:manage` |
 
-Whether creating or replacing an account changes its roles is decided against the stored account the
-write replaces, none for a new account, comparing the roles as sets, so order does not count. A
-subject starting with `agent:` is never an account (ADM-3). Creating, replacing and assigning demand
-`config:users:manage` first, then the lock (TIR-4), then `config:roles:manage` (when the roles
-change for creating and replacing, always for assigning), then the refusals of ADM-3; a denial
-writes nothing. A write that the decision no longer matches when it lands fails with
-`manifest/conflict` (ADM-1). Agents follow the same permission and lock rules (`agent-access.md`
-AGT-3).
+Whether creating or replacing an account changes its roles is decided against the stored account replaced, or none for a new account. Roles are compared as sets, so order does not count. A subject starting with `agent:` is never an account, ADM-3 (changing accounts).
 
-The catalog of grantable resources gives names only: every configured bucket, and every collection
-with the names of its fields, a collection whose definition cannot be read with none.
+Creating, replacing, and assigning run these checks in order, and a denial writes nothing:
 
-- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
+1. Require `config:users:manage`.
+2. Check the lock, TIR-4 (the lock).
+3. Require `config:roles:manage` when roles change for creating or replacing, and always for assigning.
+4. Apply the refusals of ADM-3 (changing accounts).
+
+A write whose decision no longer matches when it lands fails with `manifest/conflict`, ADM-1 (conditional administration writes). Agents follow the same permission and lock rules, AGT-3 (administering agents).
+
+The catalog of grantable resources gives names only. It lists every configured bucket and every collection with its field names, or none for a collection whose definition cannot be read.
+
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/user.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
 - Level: unit
 
 #### ENF-4 · Interface gates

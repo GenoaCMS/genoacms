@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 8f3747a9
+verified: 0bf6d1d4
 ---
 
 # Signing in core
@@ -619,44 +619,43 @@ and then reads its payload by `webhooks.md` EVT-1, refusing one that does not ma
 answers EVT-2's digest of a tree, so that a receiver compares it with `treeDigest`. Both are exported
 from `@genoacms/sdk/verify`.
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/pageEvent.test.ts`, `packages/sdk/src/verify/client.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 ### The security policy
 
 #### POL-1 · The policy document
 
-`.genoacms/security/policy.json` holds the security policy: an envelope signed by the root
-with the type `genoacms.securityPolicy.v2`, whose payload has these members and no other, each an
-integer within its bounds except `fetchOrigins`:
+`.genoacms/security/policy.json` holds the security policy as a root-signed envelope of type `genoacms.securityPolicy.v2`. Its payload has these members and no other, each an integer within bounds except `fetchOrigins` and `webhookOrigins`:
 
 | Member | Bounds | Governs |
 | :-- | :-- | :-- |
-| `sequence` | at least 1 | POL-2 |
-| `subordinateKeyRotationDays` | 1 to 365 | when the current key rotates as it is used (REG-7) |
+| `sequence` | at least 1 | POL-2 (sequence and mark) |
+| `subordinateKeyRotationDays` | 1 to 365 | when the current key rotates on use, REG-7 (signing with the current key) |
 | `accessTokenMinutes` | 1 to 1440 | the lifetime of an access token |
-| `grantCacheSeconds` | 0 to 300 | how long resolved grants are cached (`authorization.md` RES-4) |
+| `grantCacheSeconds` | 0 to 300 | how long resolved grants are cached, RES-4 (cached resolutions) |
 | `refreshTokenDays` | 1 to 365 | the lifetime of a session |
-| `maxFuel` | 1000 to 1,000,000,000 | the guard ceilings compiled into a dynamic component |
-| `maxDepth` | 8 to 10,000 | |
-| `maxAllocation` | 1000 to 1,000,000,000 | |
-| `fetchOrigins` | at most 64 origins, each scheme, host and optional port | the origins a dynamic component may fetch from |
-| `signInFailuresPerPair` | 1 to 100, default 5 | the failed sign-ins of one email from one address before refusal (`contracts/authentication.md` AUTHN-8) |
-| `signInFailuresPerAddress` | 1 to 10,000, default 50 | the failed sign-ins from one address before refusal |
+| `maxFuel` | 1000 to 1,000,000,000 | guard ceilings compiled into a dynamic component |
+| `maxDepth` | 8 to 10,000 | guard ceilings compiled into a dynamic component |
+| `maxAllocation` | 1000 to 1,000,000,000 | guard ceilings compiled into a dynamic component |
+| `fetchOrigins` | at most 64 origins (scheme, host, optional port) | origins a dynamic component may fetch from |
+| `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a page webhook may target: PGE-18 (a page's webhook URLs), DLV-1 (delivering an event) |
+| `signInFailuresPerPair` | 1 to 100, default 5 | failed sign-ins per email and address before refusal, AUTHN-8 (limits before any provider) |
+| `signInFailuresPerAddress` | 1 to 10,000, default 50 | failed sign-ins from one address before refusal |
 | `signInWindowMinutes` | 1 to 1,440, default 15 | how long a failed sign-in counts |
 
-A stored document that omits any of `signInFailuresPerPair`, `signInFailuresPerAddress` or
-`signInWindowMinutes` remains valid and takes the omitted values from `host.security` or the
-defaults (`contracts/authentication.md` AUTHN-11).
+An origin is a string with scheme `https:` or `http:` that equals the origin a URL parser reads from it. A list naming one origin twice is refused.
 
-When nothing is stored at the path and the mark (POL-2) is absent or 0, the instance writes the
-policy of the `security` stanza of `genoa.config`, with sequence 1, only if still nothing is there.
-When nothing is stored and the mark is above 0, the policy is damaged (POL-3) with
-`policy-absent: nothing is stored, but the mark is <mark>`. Any other failure to read it propagates.
+A stored document omitting `signInFailuresPerPair`, `signInFailuresPerAddress`, or `signInWindowMinutes` stays valid and takes them from `host.security` or defaults, AUTHN-11 (sign-in limits are security policy). A stored document omitting `webhookOrigins` stays valid and takes it from `host.security.webhookOrigins`, or `[]`. The `/configuration/security` screen edits `webhookOrigins` under `Webhook origins`, just as it edits `fetchOrigins` under `Allowed origins`.
 
-- Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`
-- Level: unit
+| Case | Condition | Outcome |
+| :-- | :-- | :-- |
+| First start | Nothing stored at the path and mark, POL-2 (sequence and mark), is absent or 0 | Writes the `security` stanza policy with sequence 1, conditionally if still absent |
+| Missing after write | Nothing stored at the path and mark is above 0 | Policy is damaged, POL-3 (a damaged policy), with `policy-absent: nothing is stored, but the mark is <mark>` |
+| Other read failure | Storage read fails with any other error | Failure propagates |
+
+- Test: `packages/core/src/lib/script/securityPolicy/policy.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`, `packages/core/e2e/securityPolicy.test.ts`
+- Level: unit, e2e
 
 #### POL-2 · The policy's sequence and mark
 

@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 prefix: T
 codes: [AGT, MCP, TOL]
-verified: c2f814b3
+verified: 0bf6d1d4
 ---
 
 # Agent access
@@ -366,15 +366,13 @@ A token is only ever issued to, and only ever resolves to, an agent.
 
 #### AGT-5 · The ceiling
 
-An agent holds no permission of the `configuration` domain (`config:users:manage`,
-`config:roles:manage`, `config:keys:manage`, `config:security:manage`) and no grant whose permission
-is the wildcard `*`. A role exceeds the ceiling when one of its grants does.
+An agent holds no permission of the `configuration` domain (`config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:webhooks:manage`) and no grant whose permission is `*`. A role exceeds the ceiling when one of its grants does.
 
 | Where | Refusal |
 | :-- | :-- |
-| the config, at load: an agent assigned a declared role that exceeds it | the server does not start: `authorization/agent-ceiling: <subject> is assigned <role>, which grants permissions an agent cannot hold.` |
-| administration: assigning such a role to an agent, or changing a role an agent holds so it exceeds it | refused with the same message |
-| resolution: an agent whose roles exceed it anyway, such as a declared assignment of a stored role | the agent resolves with no grants, every tool call is denied, and the error is logged |
+| config, at load: an agent assigned a declared role that exceeds the ceiling | server does not start: `authorization/agent-ceiling: <subject> is assigned <role>, which grants permissions an agent cannot hold.` |
+| administration: assigning such a role to an agent, or editing an agent's role to exceed it | refused with the same message |
+| resolution: an agent whose roles exceed it anyway, such as a declared assignment of a stored role | resolves with no grants, every tool call is denied, and the error is logged |
 
 - Test: `packages/config/src/load/agents.test.ts`, `packages/core/src/lib/script/agents/ceiling.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/agents/administration.server.test.ts`
 - Level: unit
@@ -520,13 +518,13 @@ published page pins the component.
 
 #### TOL-8 · Reading pages
 
-`list_pages()` returns `[{ name, lastModified, built }]`, `built` saying whether a published tree
-exists. `get_page({ name })` returns:
+`list_pages()` returns `[{ name, lastModified, built }]`, where `built` indicates whether a published tree exists. `get_page({ name })` returns:
 
 ```ts
 interface PageView {
   name: string
   previewURL: string
+  webhookURLs?: string[]                         // present exactly when the caller holds pages:publish (PGE-18)
   root: string                                   // the root node's uid
   nodes: Array<{
     uid: string
@@ -540,8 +538,7 @@ interface PageView {
 }
 ```
 
-Only nodes reachable from the root are listed. An unknown page fails with
-`pages/no-such-page: <name>`.
+Only nodes reachable from the root are listed. An unknown page fails with `pages/no-such-page: <name>`.
 
 - Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
@@ -572,14 +569,9 @@ publication, `pages/not-accepted: <name>` for a component whose name the slot's 
 
 #### TOL-11 · Setting values
 
-`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces
-those values of the node and returns `{ version }`. Each value must match its attribute's type
-(`components.md` CMP-3) and meta-schema; one that does not fails with
-`pages/invalid-value: <attribute uid>: <what does not match>`, and nothing is written. An attribute
-of type `components` fails with `pages/slot-not-a-value: <uid>`: slots change through TOL-10,
-TOL-12 and TOL-13.
+`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components.md` CMP-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components.md` PGE-14 (Saving document references). One that does not fails with `pages/invalid-value: <attribute uid>: <what does not match>`, a permission denial from PGE-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `pages/slot-not-a-value: <uid>`. Slots change through TOL-10 (Adding a node), TOL-12 (Moving a node), and TOL-13 (Removing a node).
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit, e2e
 
 #### TOL-12 · Moving a node
@@ -636,14 +628,16 @@ Each tool requires the permissions of the operation it performs, checked by the 
 | `create_component`, `delete_component` | `components:register` |
 | `update_component` | `components:modify` |
 | `get_component_source`, `save_component_source` | `components:code` |
-| `publish_component` | as `components.md` CMP-11 |
+| `publish_component` | as CMP-11 (component permissions) |
 | `list_pages`, `get_page` | `pages:read` |
 | `create_page`, `add_node`, `move_node`, `remove_node` | `pages:read`, `pages:structure_edit` |
-| `set_values`, `set_preview_url` | `pages:read`, `pages:content_edit` |
+| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection, PGE-14 (saving document references) |
+| `set_preview_url` | `pages:read`, `pages:content_edit` |
+| `set_webhook_urls` | `pages:read`, `pages:publish` |
 | `build_page` | `pages:read`, `pages:content_edit`, `pages:publish` |
 | `delete_page` | `pages:delete` |
 
-- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
 
 #### TOL-30 · The webhook URLs
@@ -652,9 +646,8 @@ Each tool requires the permissions of the operation it performs, checked by the 
 does, and returns `{ version }`. It fails with PGE-18's reasons as its error messages, and records no
 step, as `set_preview_url` does not (TOL-16).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 ### Collection tools
 

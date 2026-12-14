@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 prefix: F
 codes: [INI, TRD, PBL, RSL, RND]
-verified: dfc17c18
+verified: 0bf6d1d4
 ---
 
 # Consumer SDK
@@ -76,7 +76,7 @@ sequenceDiagram
   E-->>C: the rendered page, and the nodes left out (RND-1)
 ```
 
-**FJ1b. A site renders a page that references documents.** INI-1, TRD-3, RSL-3, RND-1. **New** (RFC-0064).
+**FJ1b. A site renders a page that references documents.** INI-1, TRD-3, RSL-3, RND-1.
 
 ```mermaid
 sequenceDiagram
@@ -124,21 +124,20 @@ tree is requested before any node is resolved, and nodes of one publication shar
 *Why:* a page is one wave of fetches, not one per node or per depth.
 *Cost:* a page that fails early may already have requested publications it then discards.
 
-**FD4. The site resolves documents, one resolver per collection (RSL-3).** **New** (RFC-0064).
+**FD4. The site resolves documents, one resolver per collection (RSL-3).**
 The SDK holds no database access; the site gives `documents`, a callback per collection name, when it
 hoists the SDK (INI-1).
 *Why:* a document is the site's own data, read where it lives (`components.md` ND23), and each
 collection may live in another database.
 *Cost:* a site registers a resolver for every collection its pages reference.
 
-**FD5. A missing resolver refuses the page; a missing document is left out (RSL-3).** **New** (no
-RFC yet).
+**FD5. A missing resolver refuses the page; a missing document is left out (RSL-3).**
 *Why:* a missing resolver is a site not given what the page is built from, as a missing prebuilt
 component is (RSL-2), and is refused for the same reason. A missing document is a deletion the CMS
 allows (`components.md` NU16), so a page has to survive it.
 *Cost:* a component may receive fewer documents than its attribute's `minItems`.
 
-**FD6. Initialization fails when the key manifest cannot be trusted (INI-1).** **New** (RFC-0064). `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
+**FD6. Initialization fails when the key manifest cannot be trusted (INI-1).** `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
 *Why:* the CMS and its bucket are not trusted, and every document is verified against the manifest:
 a site that cannot verify the manifest can verify nothing, and should learn it when it starts, not
 once per page.
@@ -161,8 +160,7 @@ verification by `signing.md` VFY.
 ### Verification
 
 The tests are `unit`, in Node with vitest, in `packages/sdk/src/`. Rendering is tested with jsdom.
-The demos render pages the CMS signed (`components.md` Verification), outside every level. No test
-yet carries an ID of this document.
+The demos render pages the CMS signed (`components.md` Verification), outside every level.
 
 **FS1.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, and
 scenario audit of FJ1b, at `8c10c2f4`, by an agent that wrote none of the code. Removing a step of
@@ -193,9 +191,8 @@ interface Genoa {
 
 `resolve` and `render` resolve with that verifier and with `documents`, `{}` when absent.
 
-- Test: none yet
+- Test: `packages/sdk/src/hoist.test.ts`
 - Level: unit
-- State: new (RFC-0064)
 
 ### Reading the tree
 
@@ -209,7 +206,7 @@ global `fetch`: a 404 answers `undefined`, another status that is not OK throws
 [`components.md`](components.md) CMP-1: a page tree at `.genoacms/pages/readables/<name>`, a
 publication at `.genoacms/components/public/<uid>/<publicationId>.json`.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/verify/client.test.ts`
 - Level: unit
 
 #### TRD-2 · Reading a page tree
@@ -227,11 +224,11 @@ shown:
 | `publicationId` and `uid` are each a string or absent | `node-publication-id-not-a-string`, `node-uid-not-a-string` |
 | `uid` and `publicationId` are both present or both absent | `node-half-pinned` |
 | `data` is an object | `node-missing-data` |
-| every value of `data` is a boolean, a number, a string, an array of strings, or an array of nodes | `node-attribute-not-a-value (at '<name>')`, or a child's reason followed by ` (at '<name>')` |
+| every value of `data` is a boolean, a number, a string, an array of strings, an array of references — TRD-3 (References in a tree) — or an array of nodes | `node-attribute-not-a-value (at '<name>')`, or a child's reason followed by ` (at '<name>')` |
 
 An empty array reads as an array of strings.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageTree.test.ts`
 - Level: unit
 
 #### TRD-3 · References in a tree
@@ -241,9 +238,8 @@ A value of `data` MAY also be an array of references, each an object with exactl
 read as strings when all its members are strings, as references when all are references, and as
 nodes otherwise. Walking a tree (`walkTree`, `pinnedPublications`) visits nodes only.
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/pageTree.test.ts`
 - Level: unit
-- State: new (RFC-0064)
 
 ### Publications
 
@@ -264,7 +260,7 @@ shown:
 
 A valid answer carries the publication, and the bundle selected when it is dynamic.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/publication.test.ts`
 - Level: unit
 
 #### PBL-2 · A publication's parameters
@@ -276,7 +272,7 @@ order. A publication is refused when the order names an attribute it does not de
 (`publication-attribute-unnamed: …`), or two titles are equal once trimmed
 (`publication-duplicate-attribute-name: …`).
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/verify/publication.test.ts`
 - Level: unit
 
 ### Resolution
@@ -295,7 +291,8 @@ interface ResolvedNode {
   values: ResolvedValue[]           // in parameter order (PBL-2)
   executable?: PublishedExecutable  // present exactly when dynamic
 }
-type ResolvedValue = boolean | number | string | readonly string[] | readonly ResolvedNode[]
+type ResolvedValue =
+  boolean | number | string | readonly string[] | readonly ResolvedNode[] | readonly unknown[]
 ```
 
 Every publication the tree pins is requested before any node is resolved, and each `uid` and
@@ -305,17 +302,18 @@ Resolution refuses the page with the first fault in depth-first page order: a no
 PBL-1 or PBL-2 refuses (its reason), or a parameter the node holds no value for
 (`node-missing-attribute: …`). A failure to read a document rejects.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/execute/resolve.test.ts`
 - Level: unit
 
 #### RSL-2 · The prebuilt components a page needs
 
 `componentsUsed(root)` lists the publication names of a resolved tree, each once, in the order first
 met. `missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks.
-`isChildren(value)` is true for an array whose members are all objects, as a slot's are, and for
-an empty array.
+`isChildren(value)` is true for an array whose members are all objects, as a slot's are, and for an
+empty array. It is never true for a list of documents resolution built — RSL-3 (Resolving documents)
+— empty or not, whatever the documents hold.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/execute/resolve.test.ts`
 - Level: unit
 
 #### RSL-3 · Resolving documents
@@ -336,9 +334,8 @@ order of the references; every node referencing one document is given the same v
 tree stores empty is an empty array, whatever its attribute's type, and reaches the component as
 one either way.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/hoist.test.ts`
 - Level: unit
-- State: new (RFC-0064)
 
 ### Rendering
 
@@ -355,7 +352,7 @@ whose component throws (`component-threw: <error>`), trips a guard (`guard-exhau
 in its place, and reported in `failures` as `{ component, reason }`; when it is the root, the page
 fails with that reason. The answer is `{ ok: true, value, failures }` or `{ ok: false, reason }`.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/execute/render.test.ts`
 - Level: unit
 
 #### RND-2 · Running a dynamic component
@@ -373,5 +370,5 @@ refuses the tags `script`, `iframe`, `object`, `embed`, `link`, `base`, `meta`, 
 `frameset` and `style`, in any case (`dom-refused-tag: …`). Without a host document every call throws `no-document: …`. The
 rendered page is adopted into the host document.
 
-- Test: unverified (written from the code; no test carries the ID yet)
+- Test: `packages/sdk/src/execute/dom.test.ts`, `packages/sdk/src/execute/module.test.ts`, `packages/sdk/src/execute/render.test.ts`
 - Level: unit

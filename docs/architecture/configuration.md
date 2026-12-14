@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 prefix: K
 codes: [CFG, LDR]
-verified: ab0f3821
+verified: 0bf6d1d4
 ---
 
 # Configuration
@@ -206,9 +206,7 @@ the file itself first, then every file it imported.
 
 #### CFG-3 · The config's shape
 
-`@genoacms/config` exports these types. `authorization` and `security` are typed as
-`AuthorizationConfig` and `SecurityConfig`, also exported; what they mean is specified where they are used
-([`authorization.md`](authorization.md), [`signing.md`](signing.md)).
+`@genoacms/config` exports these types, including `AuthorizationConfig`, `SecurityConfig`, and `WebhooksConfig`. Their meanings are specified in [`authorization.md`](authorization.md), [`signing.md`](signing.md), and [`webhooks.md`](webhooks.md).
 
 ```ts
 interface ProviderEntry<S extends string = string, O = unknown> { readonly adapter: S, readonly options: O }
@@ -234,11 +232,13 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
   deployment?: { targets: TP, default?: keyof TP & string }   // a build requires a target
   authorization: AuthorizationConfig
   security: SecurityConfig
+  webhooks?: WebhooksConfig           // webhooks.md HKS-1; a declared setting binds (HKS-2)
 }
+
+type WebhooksConfig = Partial<Record<'attempts' | 'attemptTimeoutSeconds' | 'backoffMilliseconds' | 'budgetSeconds', number>>
 ```
 
-Under `tsc --strict`, a bucket or database naming a provider that is not a key of its `providers`
-is an error, and so is a `deployment.default` naming no target.
+Under `tsc --strict`, a bucket or database naming a provider not in its `providers` is an error, as is a `deployment.default` naming no target.
 
 - Test: unverified (the types are checked by `tsc` in `packages/config/test/types/config.test.ts`, which writes no report)
 - Level: unit
@@ -258,7 +258,7 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (CFG-2), loads
-its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 and the agent rules of
+its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22, LDR-23 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGT-1, AGT-5), then builds the manifest (LDR-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
 `secrets.providers`, `languages.providers` and `deployment.targets`; its path is
@@ -431,9 +431,8 @@ at `webhooks` reads `must be an object`. Each of its members is one of the setti
 and each is an integer within that setting's bounds, or the same issue at `webhooks.<setting>`
 reads `must be an integer from <min> to <max>`.
 
-- Test: none yet
+- Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
-- State: new (RFC-0065)
 
 ### Issues and the manifest
 
