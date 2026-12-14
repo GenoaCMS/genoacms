@@ -344,19 +344,19 @@ describe('telling a consumer what it has not supplied', () => {
     }
   } as never)
 
-  it.fails('RSL-2: lists every component a tree uses, each once', () => {
+  it('RSL-2: lists every component a tree uses, each once', () => {
     expect(componentsUsed(tree())).toEqual(['Page', 'Card', 'Hero'])
   })
 
-  it.fails('RSL-2: names what is missing', () => {
+  it('RSL-2: names what is missing', () => {
     expect(missingComponents(tree(), ['Page'])).toEqual(['Card'])
   })
 
-  it.fails('RSL-2: says nothing when everything is supplied', () => {
+  it('RSL-2: says nothing when everything is supplied', () => {
     expect(missingComponents(tree(), ['Page', 'Card'])).toEqual([])
   })
 
-  it.fails('RSL-2: does not ask a consumer for a dynamic component', () => {
+  it('RSL-2: does not ask a consumer for a dynamic component', () => {
     // Its code came from the CMS and arrives in the publication, so there is nothing to supply.
     expect(missingComponents(tree(), ['Page', 'Card'])).not.toContain('Hero')
   })
@@ -713,7 +713,7 @@ describe('prop names in resolution', () => {
     expect(resolved.ok && resolved.value.values).toEqual(['second', 'first'])
   })
 
-  it.fails('RSL-2: componentsUsed and missingComponents traverse named slots on prebuilt nodes and positional slots on dynamic nodes', () => {
+  it('RSL-2: componentsUsed and missingComponents traverse named slots on prebuilt nodes and positional slots on dynamic nodes', () => {
     const identity = (name: string) => ({ component: name, name, uid: name, publicationId: 'p' })
     const prebuilt = (name: string, values: Record<string, unknown> = {}, slots: string[] = []) =>
       ({ ...identity(name), type: 'prebuilt', values, slots })

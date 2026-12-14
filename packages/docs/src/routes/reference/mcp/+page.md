@@ -33,8 +33,9 @@ attributes' order. Each item is:
 | Field | |
 | :--- | :--- |
 | `uid` | *optional*. Keeps the attribute, and its values on pages; omit it for a new attribute. A `uid` the component does not have, or one given twice, fails with `components/unknown-attribute:` |
+| `name` | *required*. The prop name: an ASCII letter followed by ASCII letters, digits or `_`, unique in the component and not reserved. `''` saves a draft, which cannot be published |
 | `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `link`, `storageResource`, `documentReference`, `components` |
-| `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; the attribute is named after its `title` |
+| `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; `title` is its label in the page editor |
 
 `get_component` returns the attributes in this same shape, so a read can be edited and saved back.
 The component's `type` cannot change.

@@ -369,7 +369,7 @@ describe('prop names of stored components', () => {
     }
   })
 
-  it.fails('CMP-8, CMP-15: updateComponent returns fail with prop-name error message and writes nothing', async () => {
+  it('CMP-8, CMP-15: updateComponent returns fail with prop-name error message and writes nothing', async () => {
     for (const type of KINDS) {
       const stored = storedOfKind(type)
       storeComponent(stored)

@@ -1,8 +1,8 @@
-import { attributeNames } from '../verify/publication.js'
+import { attributeNames, attributeProps } from '../verify/publication.js'
 import { walkTree, isNodeList, isReferenceList } from '../verify/pageTree.js'
 import type { Verifier } from '../verify/client.js'
 import type {
-  ComponentPublication, ComponentType, PublishedExecutable
+  AttributeProp, ComponentPublication, PublishedExecutable
 } from '../verify/publication.js'
 import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
 
@@ -13,7 +13,7 @@ import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
  *
  * Rendering is framework-specific and verification is not. Everything between them is *also* not:
  * fetching each node's publication, checking it against the pin, joining the page's keyed values to
- * the component's positional parameters, and doing the same for every child. That work is identical
+ * what the component takes, and doing the same for every child. That work is identical
  * whether the answer ends up as DOM, as React elements, as Vue vnodes, or as anything else — and
  * until this file existed it was welded to the DOM renderer, so a consumer wanting framework
  * components of its own had to either reimplement it or give up on them.
@@ -46,7 +46,7 @@ import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
  * between this file and `render.ts` the same split as the one between the two failure rules.
  */
 
-/** The values a resolved node carries, in the order its component's parameters take them. */
+/** One value a resolved node carries. */
 type ResolvedValue =
   | boolean
   | number
@@ -58,15 +58,7 @@ type ResolvedValue =
 /** How the consumer reads a referenced document: one resolver per collection, called with its id. */
 type DocumentResolvers = Record<string, (id: string) => Promise<unknown>>
 
-/**
- * One node, verified and ready to be rendered by anything.
- *
- * `values` is already in parameter order, so a renderer never consults `attributeOrder` itself and
- * never sees the page's keys. That is deliberate: the join between the two is the step most likely to
- * be got wrong, it is invisible when it is wrong, and it should be done once here rather than once
- * per framework.
- */
-interface ResolvedNode {
+interface ResolvedNodeBase {
   /**
    * What the **page** called this component.
    *
@@ -81,17 +73,33 @@ interface ResolvedNode {
    * does, whenever somebody renames the component, and the two then differ legitimately.
    */
   name: string
-  type: ComponentType
   publication: ComponentPublication
-  values: ResolvedValue[]
-  /**
-   * The bundle this runtime will run.
-   *
-   * Present exactly when the component is dynamic. A wrapper that meets one renders that subtree
-   * through the DOM renderer — see the note above.
-   */
-  executable?: PublishedExecutable
 }
+
+/** A node of a component the consuming application supplies. */
+interface ResolvedPrebuiltNode extends ResolvedNodeBase {
+  type: 'prebuilt'
+  /** Keyed by prop name (PBL-2). */
+  values: Record<string, ResolvedValue>
+  executable?: never
+}
+
+/** A node of a component written in the CMS. */
+interface ResolvedDynamicNode extends ResolvedNodeBase {
+  type: 'dynamic'
+  /** In parameter order (PBL-2). */
+  values: ResolvedValue[]
+  /** The bundle this runtime will run. A wrapper renders such a subtree through the DOM renderer. */
+  executable: PublishedExecutable
+}
+
+/**
+ * One node, verified and ready to be rendered by anything.
+ *
+ * `values` is already bound to what the component takes, so a renderer never consults
+ * `attributeOrder` itself and never sees the page's keys.
+ */
+type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
 
 type Resolved =
   | { ok: true, value: ResolvedNode }
@@ -140,14 +148,17 @@ const documentRequests = (documents: DocumentResolvers): (reference: DocumentRef
   }
 }
 
+const nodeValues = (node: ResolvedNode): readonly ResolvedValue[] =>
+  node.type === 'prebuilt' ? Object.values(node.values) : node.values
+
+const childrenOf = (node: ResolvedNode): ResolvedNode[] => nodeValues(node).filter(isChildren).flat()
+
 /** Every published name a resolved tree asks for, each once, in the order first met. */
 const componentsUsed = (root: ResolvedNode): string[] => {
   const names: string[] = []
   const walk = (node: ResolvedNode): void => {
     if (!names.includes(node.name)) names.push(node.name)
-    for (const value of node.values) {
-      if (isChildren(value)) for (const child of value) walk(child)
-    }
+    childrenOf(node).forEach(walk)
   }
   walk(root)
   return names
@@ -171,16 +182,14 @@ const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): stri
   const dynamic = new Set<string>()
   const walk = (node: ResolvedNode): void => {
     if (node.type === 'dynamic') dynamic.add(node.name)
-    for (const value of node.values) {
-      if (isChildren(value)) for (const child of value) walk(child)
-    }
+    childrenOf(node).forEach(walk)
   }
   walk(root)
   return wanted.filter(name => !dynamic.has(name) && !available.has(name))
 }
 
 /**
- * Verifies every node of a page, resolves its references, and puts its values in parameter order.
+ * Verifies every node of a page, resolves its references, and binds its values (RSL-1).
  *
  * The tree must already be verified — `Verifier.pageTree` returns one, and refuses an unverifiable
  * page rather than degrading to it. What this adds is the *second* signature on every node: the
@@ -261,28 +270,25 @@ const resolvePageWith = async (
   }
 
   /**
-   * The values for one node, with its children resolved first.
+   * The values for one node under the given page keys, with its children resolved first.
    *
    * Depth first, because a parent's slot *is* its resolved children — there is no node to describe
    * until everything beneath it has been described.
    */
   const valuesFor = async (
-    publication: ComponentPublication,
-    node: ReadablePageNode
+    node: ReadablePageNode,
+    keys: readonly string[]
   ): Promise<{ ok: true, value: ResolvedValue[] } | { ok: false, reason: string }> => {
-    const names = attributeNames(publication)
-    if (!names.ok) return { ok: false, reason: names.reason }
-
     const values: ResolvedValue[] = []
-    for (const name of names.value) {
-      if (!(name in node.data)) {
+    for (const key of keys) {
+      if (!Object.hasOwn(node.data, key)) {
         return {
           ok: false,
-          reason: `node-missing-attribute: '${node.component}' takes "${name}", which this page ` +
+          reason: `node-missing-attribute: '${node.component}' takes "${key}", which this page ` +
             'holds no value for'
         }
       }
-      const value = node.data[name]
+      const value = node.data[key]
       if (isReferenceList(value)) {
         values.push(await documentsFor(value))
         continue
@@ -302,26 +308,43 @@ const resolvePageWith = async (
     return { ok: true, value: values }
   }
 
+  const namedValues = (props: AttributeProp[], values: ResolvedValue[]): Record<string, ResolvedValue> =>
+    Object.fromEntries(props.map((prop, index) => [prop.name, values[index]]))
+
+  // RSL-1
+  const resolvePrebuilt = async (node: ReadablePageNode, base: ResolvedNodeBase): Promise<Resolved> => {
+    const props = attributeProps(base.publication)
+    if (!props.ok) return refuse(props.reason)
+
+    const values = await valuesFor(node, props.value.map(prop => prop.key))
+    if (!values.ok) return refuse(values.reason)
+
+    return { ok: true, value: { ...base, type: 'prebuilt', values: namedValues(props.value, values.value) } }
+  }
+
+  // RSL-1
+  const resolveDynamic = async (
+    node: ReadablePageNode, base: ResolvedNodeBase, executable: PublishedExecutable
+  ): Promise<Resolved> => {
+    const keys = attributeNames(base.publication)
+    if (!keys.ok) return refuse(keys.reason)
+
+    const values = await valuesFor(node, keys.value)
+    if (!values.ok) return refuse(values.reason)
+
+    return { ok: true, value: { ...base, type: 'dynamic', values: values.value, executable } }
+  }
+
   const resolveNode = async (node: ReadablePageNode): Promise<Resolved> => {
     const published = await publicationFor(node)
     if (!published.ok) return refuse(published.reason)
 
     const { publication, executable } = published.value
+    const base = { component: node.component, name: publication.name, publication }
 
-    const values = await valuesFor(publication, node)
-    if (!values.ok) return refuse(values.reason)
-
-    return {
-      ok: true,
-      value: {
-        component: node.component,
-        name: publication.name,
-        type: publication.type,
-        publication,
-        values: values.value,
-        ...(executable === undefined ? {} : { executable })
-      }
-    }
+    return publication.type === 'prebuilt'
+      ? await resolvePrebuilt(node, base)
+      : await resolveDynamic(node, base, executable as PublishedExecutable)
   }
 
   startFetching(tree)
@@ -333,4 +356,7 @@ const resolvePage = async (verifier: Verifier, tree: ReadablePageNode): Promise<
   await resolvePageWith(verifier, tree, {})
 
 export { resolvePage, resolvePageWith, isChildren, componentsUsed, missingComponents }
-export type { ResolvedNode, ResolvedValue, Resolved, DocumentResolvers }
+export type {
+  ResolvedNode, ResolvedNodeBase, ResolvedPrebuiltNode, ResolvedDynamicNode, ResolvedValue, Resolved,
+  DocumentResolvers
+}

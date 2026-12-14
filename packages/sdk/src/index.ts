@@ -20,5 +20,8 @@ export { loadModule, entryFunction, defaultLoader } from './execute/module.js'
 export type {
   Rendered, RenderOptions, PrebuiltComponents, ComponentFunction, NodeFailure
 } from './execute/render.js'
-export type { ResolvedNode, ResolvedValue, Resolved, DocumentResolvers } from './execute/resolve.js'
+export type {
+  ResolvedNode, ResolvedNodeBase, ResolvedPrebuiltNode, ResolvedDynamicNode, ResolvedValue, Resolved,
+  DocumentResolvers
+} from './execute/resolve.js'
 export type { ModuleLoader, ModuleNamespace, Loaded } from './execute/module.js'

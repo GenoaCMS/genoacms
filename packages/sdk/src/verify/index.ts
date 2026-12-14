@@ -32,6 +32,6 @@ export { PAGE_EVENT_DOCUMENT, readPageEvent, pageTreeDigest } from './pageEvent.
 export type { PageEvent } from './pageEvent.js'
 
 export {
-  PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames
+  PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames, attributeProps
 } from './publication.js'
-export type { ComponentPublication, PublishedExecutable, ComponentType } from './publication.js'
+export type { ComponentPublication, PublishedExecutable, ComponentType, AttributeProp } from './publication.js'

@@ -8,14 +8,12 @@
    * Rendering a GenoaCMS page as **Svelte components**.
    *
    * By the time this runs the SDK has fetched every publication, verified every signature, checked
-   * every pin, and put each node's values into its component's parameter order — none of it
+   * every pin, and bound each node's values to what its component takes — none of it
    * framework-shaped. What is left is turning that into components.
    *
-   * ## Positional in, named out
+   * ## Named props
    *
-   * A GenoaCMS component's attributes are positional; a Svelte component takes named props.
-   * `bindings` says which becomes which, in the signed order. Spreading the page's own keys instead
-   * would spread the attribute *titles*, which a Svelte component has no reason to be named after.
+   * A prebuilt node's values arrive keyed by prop name (RSL-1), so they spread onto the component.
    *
    * ## A slot arrives as its children, and a component renders them with `<GenoaChildren>`
    *
@@ -36,26 +34,10 @@
   const { node }: { node: ResolvedNode } = $props()
 
   const bindings = bindingsOf()
-  const binding = $derived(bindings[node.name])
-
-  /**
-   * Each positional value under the prop name this consumer gave it.
-   *
-   * Not called `props`: a local of that name collides with the `$props` rune in the code Svelte
-   * generates, and the error it produces — "`$props` used before its declaration" — points at the
-   * rune rather than at the variable shadowing it.
-   */
-  const attributes = $derived(
-    binding === undefined
-      ? {}
-      : Object.fromEntries(node.values.map((value, index) =>
-          [binding.props[index] ?? `value${index}`, value]))
-  )
-
-  const Component = $derived(binding?.component)
+  const Component = $derived(bindings[node.name])
 </script>
 
-{#if node.executable !== undefined}
+{#if node.type === 'dynamic'}
   <DomSubtree {node} />
 {:else if Component === undefined}
   <!--
@@ -67,5 +49,5 @@
     <pre>This application has no component for '{node.name}'.</pre>
   </div>
 {:else}
-  <Component {...attributes} />
+  <Component {...node.values} />
 {/if}

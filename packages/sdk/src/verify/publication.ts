@@ -1,5 +1,7 @@
 import { isGuardCeilings } from '@genoacms/internal/guards'
 import type { GuardCeilings } from '@genoacms/internal/guards'
+import { propNameIssue } from '@genoacms/internal/attributes'
+import type { PropNameIssue } from '@genoacms/internal/attributes'
 import type { JsonValue } from './canonical.js'
 import type { Read } from './pageTree.js'
 
@@ -307,6 +309,85 @@ const runnableOn = (
   return { ok: true, value: runnable }
 }
 
+interface AttributeProp {
+  /** The prop name a prebuilt component receives the value under. */
+  name: string
+  /** The key the value is stored under in page node data. */
+  key: string
+}
+
+interface DescribedAttribute {
+  reference: string
+  attribute: Record<string, JsonValue>
+  title: string
+}
+
+// PBL-2
+const PROP_NAME_REFUSALS: Record<PropNameIssue, (reference: string, name: JsonValue | undefined) => string> = {
+  missing: reference => `publication-attribute-missing-prop-name: ${reference}`,
+  invalid: (reference, name) => `publication-attribute-invalid-prop-name: ${reference}: "${String(name)}"`,
+  reserved: (reference, name) => `publication-attribute-reserved-prop-name: ${reference}: "${String(name)}"`
+}
+
+// PBL-2
+const describedAttribute = (
+  publication: ComponentPublication,
+  reference: string,
+  titles: Set<string>
+): Read<DescribedAttribute> => {
+  const attribute = publication.attributes[reference]
+  // The order names something the attributes do not describe, so one parameter has no name and
+  // therefore no value. Calling the component anyway would leave every later argument in place and
+  // this one undefined, with nothing to say which.
+  if (!isRecord(attribute)) {
+    return failed(`publication-unknown-attribute: the order names ${reference}, which is not described`)
+  }
+  const schema = attribute.schema
+  if (!isRecord(schema)) return failed(`publication-attribute-missing-schema: ${reference}`)
+  if (typeof schema.title !== 'string') {
+    return failed(`publication-attribute-unnamed: ${reference} has no name to look a value up by`)
+  }
+
+  const title = schema.title
+  if (titles.has(title.trim())) {
+    return failed(
+      `publication-duplicate-attribute-name: two attributes are named "${title.trim()}", so a ` +
+      'page stores one value where two belong'
+    )
+  }
+  titles.add(title.trim())
+  return { ok: true, value: { reference, attribute, title } }
+}
+
+const readInOrder = <Value>(
+  publication: ComponentPublication,
+  read: (described: DescribedAttribute) => Read<Value>
+): Read<Value[]> => {
+  const values: Value[] = []
+  const titles = new Set<string>()
+
+  for (const reference of publication.attributeOrder) {
+    const described = describedAttribute(publication, reference, titles)
+    if (!described.ok) return described
+    const value = read(described.value)
+    if (!value.ok) return value
+    values.push(value.value)
+  }
+
+  return { ok: true, value: values }
+}
+
+// PBL-2
+const propOf = ({ reference, attribute, title }: DescribedAttribute, taken: Set<string>): Read<AttributeProp> => {
+  const name = attribute.name
+  const issue = propNameIssue(name)
+  if (issue !== undefined) return failed(PROP_NAME_REFUSALS[issue](reference, name))
+  const prop = name as string
+  if (taken.has(prop)) return failed(`publication-duplicate-prop-name: "${prop}"`)
+  taken.add(prop)
+  return { ok: true, value: { name: prop, key: title } }
+}
+
 /**
  * The name of each attribute, in the order the component's parameters take them.
  *
@@ -332,36 +413,13 @@ const runnableOn = (
  * same reason this SDK refuses a bundle whose entry was never exported. A rule the producer enforces
  * protects documents made after it; a rule the consumer enforces protects the documents it is handed.
  */
-const attributeNames = (publication: ComponentPublication): Read<string[]> => {
-  const names: string[] = []
-  const seen = new Set<string>()
+const attributeNames = (publication: ComponentPublication): Read<string[]> =>
+  readInOrder(publication, ({ title }) => ({ ok: true, value: title }))
 
-  for (const reference of publication.attributeOrder) {
-    const attribute = publication.attributes[reference]
-    // The order names something the attributes do not describe, so one parameter has no name and
-    // therefore no value. Calling the component anyway would leave every later argument in place and
-    // this one undefined, with nothing to say which.
-    if (!isRecord(attribute)) {
-      return failed(`publication-unknown-attribute: the order names ${reference}, which is not described`)
-    }
-    const schema = attribute.schema
-    if (!isRecord(schema)) return failed(`publication-attribute-missing-schema: ${reference}`)
-    if (typeof schema.title !== 'string') {
-      return failed(`publication-attribute-unnamed: ${reference} has no name to look a value up by`)
-    }
-
-    const name = schema.title
-    if (seen.has(name.trim())) {
-      return failed(
-        `publication-duplicate-attribute-name: two attributes are named "${name.trim()}", so a ` +
-        'page stores one value where two belong'
-      )
-    }
-    seen.add(name.trim())
-    names.push(name)
-  }
-
-  return { ok: true, value: names }
+/** Each attribute's prop name and page-data key, in attribute order: what a prebuilt component takes. */
+const attributeProps = (publication: ComponentPublication): Read<AttributeProp[]> => {
+  const taken = new Set<string>()
+  return readInOrder(publication, described => propOf(described, taken))
 }
 
 export {
@@ -370,7 +428,8 @@ export {
   readPublication,
   matchesPin,
   runnableOn,
-  attributeNames
+  attributeNames,
+  attributeProps
 }
 
-export type { ComponentPublication, PublishedExecutable, ComponentType }
+export type { ComponentPublication, PublishedExecutable, ComponentType, AttributeProp }

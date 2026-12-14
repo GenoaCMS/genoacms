@@ -253,7 +253,7 @@ describe('the prop names a save refuses', () => {
     })
   }
 
-  it.fails('CMP-5, CMP-8, CMP-15: saving a header of either kind refuses non-empty invalid prop names before reading or writing', async () => {
+  it('CMP-5, CMP-8, CMP-15: saving a header of either kind refuses non-empty invalid prop names before reading or writing', async () => {
     for (const type of KINDS) {
       entries.set('c1', entry({ type }))
       accessed.length = 0
@@ -264,7 +264,7 @@ describe('the prop names a save refuses', () => {
     }
   })
 
-  it.fails('CMP-5, CMP-8, CMP-15: saving a header of either kind allows empty prop names and refuses reserved or duplicate ones', async () => {
+  it('CMP-5, CMP-8, CMP-15: saving a header of either kind allows empty prop names and refuses reserved or duplicate ones', async () => {
     for (const type of KINDS) {
       entries.set('c1', entry({ type }))
 

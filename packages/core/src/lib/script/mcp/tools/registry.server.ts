@@ -31,9 +31,10 @@ const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'lin
 
 const attributeInput = object({
   uid: { ...identifier, description: 'Keeps the attribute and its values on pages; omit for a new attribute.' },
+  name: { type: 'string', description: 'Prop name (CMP-15); empty string allowed on save.' },
   type: { enum: ATTRIBUTE_TYPES },
   schema: { type: 'object', description: 'The meta-schema of the attribute, with title, description and required.' }
-}, ['type', 'schema'])
+}, ['name', 'type', 'schema'])
 
 const tool = (name: string, description: string, inputSchema: JsonSchema, handler: Tool['handler']): Tool =>
   ({ name, description, inputSchema, handler })

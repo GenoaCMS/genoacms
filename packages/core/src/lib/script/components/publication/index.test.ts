@@ -602,7 +602,7 @@ describe('publishing and prop names', () => {
     publishedSignature: PUBLISHED_SIGNATURE
   })
 
-  it.fails('PUB-4, PUB-6, CMP-15: publishComponent refuses a header of either kind with an unqualified prop name and writes nothing', async () => {
+  it('PUB-4, PUB-6, CMP-15: publishComponent refuses a header of either kind with an unqualified prop name and writes nothing', async () => {
     const unqualified: Array<[string, RegExp]> = [
       ['', /^components\/missing-prop-name: /],
       [UUID_NAME, /^components\/invalid-prop-name: /]

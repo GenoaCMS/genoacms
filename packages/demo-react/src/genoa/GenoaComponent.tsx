@@ -6,38 +6,26 @@ import { renderResolved, isChildren, type RenderOptions, type ResolvedNode, type
  *
  * This is the wrapper — the whole of what a React consumer writes, and the reason `resolvePage`
  * exists separately from `renderPage`. The SDK has already fetched every publication, verified every
- * signature, checked every pin and put each node's values into its component's parameter order.
+ * signature, checked every pin and bound each node's values to what its component takes.
  * What is left is turning that into elements, which is the only part React has an opinion about.
  *
- * ## Positional in, named out
+ * ## Named props
  *
- * A GenoaCMS component's attributes are **positional** — the signed `attributeOrder` is what says
- * which value is which. React components take **named** props. So a consumer maps one to the other,
- * and that mapping is `componentFor` below: each component declares the names it wants, in order.
- *
- * Doing it any other way means guessing. The page's own keys are the attribute *titles*, which a
- * React component has no reason to be named after, and a wrapper that spread them as props would
- * hand `<Card Title=… body=…>` to a component expecting `title` and `text`.
+ * A prebuilt node's values arrive keyed by prop name (RSL-1), so they become the component's props.
  *
  * ## Dynamic components are not React components, and cannot be
  *
  * A component authored in the CMS is compiled to a function that returns a **DOM node** and takes its
- * slot as `Node[]`. It cannot receive React children and cannot be an element. So a node carrying an
- * `executable` is handed to the SDK's DOM renderer as a whole subtree, and the node that comes back
+ * slot as `Node[]`. It cannot receive React children and cannot be an element. So a dynamic node
+ * is handed to the SDK's DOM renderer as a whole subtree, and the node that comes back
  * is placed in a `<div>` by `DomSubtree`.
  *
  * That is not a gap in this wrapper. It is what compiling a component for the web means, and every
  * framework wrapper does the same thing with it.
  */
 
-/** A React component for a published one, and the prop names its values map onto, in order. */
-interface Binding {
-  component: ComponentType<Record<string, unknown>>
-  /** The prop each positional value becomes. Must match the publication's `attributeOrder`. */
-  props: readonly string[]
-}
-
-type Bindings = Record<string, Binding>
+/** The React component for each published name. Its props arrive keyed by prop name (RND-1). */
+type Bindings = Record<string, ComponentType<Record<string, unknown>>>
 
 /**
  * A subtree the CMS compiled, rendered by the SDK and placed as it stands.
@@ -67,17 +55,16 @@ const DomSubtree = ({ node, options }: { node: ResolvedNode, options?: RenderOpt
  * SDK's own renderer uses, expressed in React's terms.
  */
 const GenoaComponent = ({ node, bindings, options }: { node: ResolvedNode, bindings: Bindings, options?: RenderOptions }): ReactNode => {
-  if (node.executable !== undefined) return createElement(DomSubtree, { node, options })
+  if (node.type === 'dynamic') return createElement(DomSubtree, { node, options })
 
-  const binding = bindings[node.name]
-  if (binding === undefined) {
+  const component = bindings[node.name]
+  if (component === undefined) {
     // Refused rather than skipped. A page naming a component this application does not have is a
     // page it cannot render; dropping the section would serve a page quietly missing part of itself.
     throw new Error(`component-not-supplied: this application has no component for '${node.name}'`)
   }
 
-  const asProp = (value: ResolvedValue, index: number): [string, unknown] => {
-    const name = binding.props[index] ?? `value${index}`
+  const asProp = ([name, value]: [string, ResolvedValue]): [string, unknown] => {
     if (!isChildren(value)) return [name, value]
     return [
       name,
@@ -86,9 +73,9 @@ const GenoaComponent = ({ node, bindings, options }: { node: ResolvedNode, bindi
     ]
   }
 
-  const props = Object.fromEntries(node.values.map(asProp))
-  return createElement(binding.component, props)
+  const props = Object.fromEntries(Object.entries(node.values).map(asProp))
+  return createElement(component, props)
 }
 
 export { GenoaComponent, DomSubtree }
-export type { Binding, Bindings }
+export type { Bindings }

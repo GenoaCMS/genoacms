@@ -10,7 +10,7 @@ One of four demos that render the same page from the same SDK. They differ **onl
 | | |
 | :--- | :--- |
 | **`src/genoa/`** | **Boilerplate.** The wrapper that turns the SDK's resolved tree into plain JavaScript components. You copy this once and rarely touch it. Here it is **nothing** — `renderResolved` already returns a DOM node, so there is no wrapper to write. |
-| **`src/components/`** | **Yours.** Ordinary plain JavaScript components that know nothing about GenoaCMS, plus the map saying which published component each one implements and in what order its values arrive. |
+| **`src/components/`** | **Yours.** Ordinary plain JavaScript components that know nothing about GenoaCMS, plus the map saying which published component each one implements. |
 
 Everything shared with the other three demos — fetching, verifying, and reading the bucket — lives in
 `@genoacms/demo-support`, so none of it is in either directory.
@@ -34,13 +34,13 @@ says so and says what to do about it rather than rendering blank.
 
 ## The component contract
 
-A published component's attributes are **positional** — the signed `attributeOrder` decides which
-value is which. Your components take named props. `src/components/` holds the map between them:
+A published prebuilt component's attributes arrive as a single **named props** object, keyed by each
+attribute's signed prop name from the CMS. `src/components/index.ts` maps each published name to a
+plain function taking that props object:
 
 ```ts
-demoCard: { component: DemoCard, props: ['title', 'body'] }
+const demoCard = ({ title, body }: { title: string, body: string }): Node => ...
 ```
 
-That list must match what the CMS published. Nothing enforces it: get it out of step and the right
-values land in the wrong props **with every signature still valid**. On the CMS's side that mistake
-is impossible by construction; on this side it is an ordinary bug.
+Your function's destructured prop names must match the prop names set in the CMS; reordering
+attributes in the CMS does not change which prop receives which value.

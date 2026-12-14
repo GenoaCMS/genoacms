@@ -98,7 +98,7 @@ describe('component tools', () => {
     expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
   })
 
-  it.fails('TOL-2, TOL-4: a component read with get_component saves back through update_component unchanged', async () => {
+  it('TOL-2, TOL-4: a component read with get_component saves back through update_component unchanged', async () => {
     const read = await useTool(agent, 'get_component', { uid: card.uid })
     expect(read.attributes).toEqual(card.attributeOrder.map((uid: string) => {
       const { name, type, schema } = card.attributes[uid]
@@ -111,7 +111,7 @@ describe('component tools', () => {
     expect(storedHeader(card.uid).attributeOrder).toEqual(card.attributeOrder)
   })
 
-  it.fails('TOL-4: attributes are a list; uids are kept, new ones generated, unknown ones refused', async () => {
+  it('TOL-4: attributes are a list; uids are kept, new ones generated, unknown ones refused', async () => {
     const count = { name: 'count', type: 'number', schema: { type: 'number', title: 'count', description: '', required: false, maximum: 5 } }
     const saved = await useTool(agent, 'update_component', {
       uid: card.uid,
@@ -194,7 +194,7 @@ describe('component tools', () => {
     expect(memory.has(definitionPath(source.uid))).toBe(false)
   })
 
-  it.fails('TOL-16: each changing call records exactly one step', async () => {
+  it('TOL-16: each changing call records exactly one step', async () => {
     await useTool(agent, 'update_component', {
       uid: card.uid,
       version: headerVersion(card.uid),
@@ -271,7 +271,7 @@ describe('component tools and prop names', () => {
     uid: subjectUid, version: headerVersion(subjectUid), name: 'Subject', attributes
   })
 
-  it.fails('TOL-2, TOL-4: get_component returns each attribute\'s name and round-trips through update_component', async () => {
+  it('TOL-2, TOL-4: get_component returns each attribute\'s name and round-trips through update_component', async () => {
     storeSubject('prebuilt', 'Hero heading', 'heading')
 
     const read = await useTool(agent, 'get_component', { uid: subjectUid })
@@ -282,7 +282,7 @@ describe('component tools and prop names', () => {
     expect(storedHeader(subjectUid).attributes[attributeUid].name).toBe('heading')
   })
 
-  it.fails('TOL-4, MCP-4: update_component refuses attributes missing name as invalid arguments', async () => {
+  it('TOL-4, MCP-4: update_component refuses attributes missing name as invalid arguments', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'Hero heading', 'heading')
       const { name: _name, ...unnamed } = inputNamed('heading')
@@ -294,7 +294,7 @@ describe('component tools and prop names', () => {
     }
   })
 
-  it.fails('TOL-4, CMP-15: update_component stores explicit or empty name and refuses invalid or reserved names on both kinds', async () => {
+  it('TOL-4, CMP-15: update_component stores explicit or empty name and refuses invalid or reserved names on both kinds', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'Hero heading', 'previous')
 
@@ -313,7 +313,7 @@ describe('component tools and prop names', () => {
     }
   })
 
-  it.fails('TOL-6, PUB-4: publish_component surfaces PUB-4 prop-name refusal', async () => {
+  it('TOL-6, PUB-4: publish_component surfaces PUB-4 prop-name refusal', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'heading', '')
 

@@ -2,7 +2,9 @@ import { isGuardExhausted } from '@genoacms/internal/guards'
 import { facadeFor, inertDocumentFrom, hostDocument, unavailable, type DomFacade } from './dom.js'
 import { loadModule, entryFunction, type ModuleLoader } from './module.js'
 import { resolvePageWith, isChildren, missingComponents } from './resolve.js'
-import type { ResolvedNode, ResolvedValue, DocumentResolvers } from './resolve.js'
+import type {
+  ResolvedNode, ResolvedPrebuiltNode, ResolvedDynamicNode, ResolvedValue, DocumentResolvers
+} from './resolve.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
 
@@ -12,7 +14,7 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  * ## One of several renderers, and the one every consumer needs some of
  *
  * `resolvePage` does everything that is not framework-specific: verifying each node's publication,
- * checking it against the pin, and putting the page's values into the component's parameter order.
+ * checking it against the pin, and binding the page's values to what the component takes.
  * This file is what turns that into a document — and it is not the only thing that can. A React or
  * Vue wrapper consumes the same resolved tree and renders its own components instead.
  *
@@ -23,8 +25,8 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  *
  * ## A rendered child is a `Node`
  *
- * A component is a function taking its values positionally and returning a DOM node; a slot arrives
- * as `readonly Node[]`, already rendered. That is deliberately the smallest thing every browser
+ * A component is a function returning a DOM node — a prebuilt one takes one props object, a dynamic
+ * one takes its values positionally (RND-1); a slot arrives as `readonly Node[]`, already rendered. That is deliberately the smallest thing every browser
  * framework can accept without the SDK adopting one.
  *
  * The SDK builds no nodes of its own. Components do, and this orchestrates them.
@@ -51,8 +53,11 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  * is reported as a page-level failure carrying the reason the node gave.
  */
 
-/** A component: given its attribute values in order, it returns a node. */
-type ComponentFunction = (...args: never[]) => unknown
+/** A prebuilt component: given its props, keyed by prop name, it returns a node (RND-1). */
+type ComponentFunction = (props: never) => unknown
+
+/** A dynamic component's entry: given its values in parameter order, it returns a node (RND-2). */
+type DynamicFunction = (...args: never[]) => unknown
 
 /**
  * The consumer's own components, by name.
@@ -142,8 +147,8 @@ type NodeRendered =
   | { ok: false, reason: string }
 
 /** A component this renderer can call, or why it cannot be reached. */
-type Callable =
-  | { ok: true, value: ComponentFunction }
+type Callable<Component> =
+  | { ok: true, value: Component }
   | { ok: false, reason: string }
 
 const contain = (reason: string): NodeRendered => ({ ok: false, reason })
@@ -168,7 +173,7 @@ const isNode = (value: unknown): value is Node => {
  * Evaluating a module and reaching its default export are both ways a **verified** artifact turns out
  * to be unrunnable, so both are contained to the node.
  */
-const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Callable> => {
+const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Callable<DynamicFunction>> => {
   const loaded = await loadModule(code, loader)
   if (!loaded.ok) return { ok: false, reason: loaded.reason }
 
@@ -190,14 +195,10 @@ const reasonFor = (error: unknown): string =>
     : `component-threw: ${String(error)}`
 
 /** Calls a component, containing whatever it does wrong to the node that named it. */
-const invoke = (
-  component: ComponentFunction,
-  values: unknown[],
-  node: ResolvedNode
-): NodeRendered => {
+const invoke = (call: () => unknown, node: ResolvedNode): NodeRendered => {
   let result: unknown
   try {
-    result = (component as (...args: unknown[]) => unknown)(...values)
+    result = call()
   } catch (error) {
     return contain(reasonFor(error))
   }
@@ -259,19 +260,19 @@ const renderResolved = async (
   }
   const failures: NodeFailure[] = []
   /** One module per publication, however many nodes run it. Twenty placements is one evaluation. */
-  const modules = new Map<string, Callable>()
+  const modules = new Map<string, Callable<DynamicFunction>>()
 
-  const componentFor = async (node: ResolvedNode): Promise<Callable> => {
-    if (node.executable === undefined) {
-      const supplied = components[node.name]
-      // Reached only when a component vanished between the check up front and here, which cannot
-      // happen for one render — kept because the alternative is calling `undefined`.
-      if (typeof supplied !== 'function') {
-        return { ok: false, reason: `component-not-supplied: '${node.name}'` }
-      }
-      return { ok: true, value: supplied }
+  const suppliedFor = (node: ResolvedPrebuiltNode): Callable<ComponentFunction> => {
+    const supplied = components[node.name]
+    // Reached only when a component vanished between the check up front and here, which cannot
+    // happen for one render — kept because the alternative is calling `undefined`.
+    if (typeof supplied !== 'function') {
+      return { ok: false, reason: `component-not-supplied: '${node.name}'` }
     }
+    return { ok: true, value: supplied }
+  }
 
+  const moduleFor = async (node: ResolvedDynamicNode): Promise<Callable<DynamicFunction>> => {
     const key = `${node.publication.uid}/${node.publication.publicationId}`
     const remembered = modules.get(key)
     if (remembered !== undefined) return remembered
@@ -309,19 +310,46 @@ const renderResolved = async (
     return children.map(child => child.ownerDocument === target ? child : target.adoptNode(child))
   }
 
-  const valuesFor = async (node: ResolvedNode): Promise<unknown[]> => {
+  // Only a dynamic component is untrusted code holding the nodes. A prebuilt one is this
+  // application's own and already has the page.
+  const propsFor = async (node: ResolvedPrebuiltNode): Promise<Record<string, unknown>> => {
+    const props: Record<string, unknown> = {}
+    for (const [prop, value] of Object.entries(node.values)) {
+      props[prop] = isChildren(value) ? await renderChildren(value) : value
+    }
+    return props
+  }
+
+  const argumentsFor = async (node: ResolvedDynamicNode): Promise<unknown[]> => {
     const values: unknown[] = []
     for (const value of node.values) {
-      if (!isChildren(value)) {
-        values.push(value)
-        continue
-      }
-      const children = await renderChildren(value)
-      // Only a dynamic component is untrusted code holding the nodes. A prebuilt one is this
-      // application's own and already has the page.
-      values.push(node.executable === undefined ? children : given(children))
+      values.push(isChildren(value) ? given(await renderChildren(value)) : value)
     }
     return values
+  }
+
+  // RND-1
+  const renderPrebuilt = async (node: ResolvedPrebuiltNode): Promise<NodeRendered> => {
+    const component = suppliedFor(node)
+    if (!component.ok) return component
+
+    const props = await propsFor(node)
+    const call = component.value as (props: Record<string, unknown>) => unknown
+    return invoke(() => call(props), node)
+  }
+
+  // RND-1, RND-2
+  const renderDynamic = async (node: ResolvedDynamicNode): Promise<NodeRendered> => {
+    const component = await moduleFor(node)
+    if (!component.ok) return component
+
+    // Appended, never inserted: the attributes ahead of them are addressed by position, and the
+    // reserved parameters follow in the order the compiler emitted them. `bridge` is skipped
+    // deliberately: leaving it undefined runs the default the artifact carries, which is the one
+    // holding the signed allowlist.
+    const values = [...await argumentsFor(node), net, undefined, facade(), passthrough]
+    const call = component.value as (...args: unknown[]) => unknown
+    return invoke(() => call(...values), node)
   }
 
   /**
@@ -331,26 +359,7 @@ const renderResolved = async (
    * until every child beneath it has been.
    */
   const renderNode = async (node: ResolvedNode): Promise<NodeRendered> => {
-    const component = await componentFor(node)
-    if (!component.ok) {
-      failures.push({ component: node.component, reason: component.reason })
-      return component
-    }
-
-    // Appended, never inserted: the attributes ahead of it are addressed by position, and the
-    // reserved two follow in the order the compiler emitted them. Only a dynamic component gets
-    // them — a prebuilt one is this application's own code.
-    const values = await valuesFor(node)
-    const rendered = invoke(
-      component.value,
-      node.executable === undefined
-        ? values
-        // The reserved parameters, in the order the compiler emitted them. `bridge` is skipped
-        // deliberately: leaving it undefined runs the default the artifact carries, which is the
-        // one holding the signed allowlist.
-        : [...values, net, undefined, facade(), passthrough],
-      node
-    )
+    const rendered = node.type === 'prebuilt' ? await renderPrebuilt(node) : await renderDynamic(node)
     if (!rendered.ok) failures.push({ component: node.component, reason: rendered.reason })
     return rendered
   }

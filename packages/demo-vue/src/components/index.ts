@@ -24,33 +24,29 @@ import type { Bindings } from '../genoa/GenoaComponent'
  * This consumer's components — ordinary single-file Vue components, which is the point.
  *
  * They take named props and know nothing about GenoaCMS. The only GenoaCMS-shaped thing here is
- * `bindings`, which says which positional value becomes which prop.
- *
- * **`props` must match the publication's `attributeOrder`.** The signed order decides which value is
- * which; this list decides what each is called. Out of step, the right values land in the wrong props
- * with every signature valid.
+ * `bindings`, which says which component each published name is.
  */
 const bindings: Bindings = {
-  demoPage: { component: DemoPage, props: ['body'] },
-  demoSection: { component: DemoSection, props: ['heading', 'content'] },
-  demoCard: { component: DemoCard, props: ['title', 'body'] },
-  demoNote: { component: DemoNote, props: ['text', 'order'] },
-  sitePage: { component: SitePage, props: ['brand', 'tagline', 'ctaLabel', 'ctaLink', 'body', 'footer'] },
-  siteHero: { component: Hero, props: ['eyebrow', 'heading', 'lead', 'primaryLabel', 'primaryLink', 'secondaryLabel', 'secondaryLink', 'aside', 'background'] },
-  siteStats: { component: StatsBand, props: ['stats'] },
-  siteStat: { component: Stat, props: ['value', 'label'] },
-  siteMarquee: { component: Marquee, props: ['text'] },
-  siteSection: { component: Section, props: ['anchor', 'eyebrow', 'heading', 'intro', 'content'] },
-  siteGalaxy: { component: GalaxySection, props: ['anchor', 'eyebrow', 'heading', 'intro', 'content'] },
-  siteDuo: { component: Duo, props: ['anchor', 'startEyebrow', 'startHeading', 'startIntro', 'start', 'endEyebrow', 'endHeading', 'endIntro', 'end'] },
-  siteCarousel: { component: Carousel, props: ['label', 'perView', 'items'] },
-  siteGrid: { component: Grid, props: ['columns', 'items'] },
-  siteFeature: { component: FeatureCard, props: ['tag', 'title', 'body'] },
-  siteSpeaker: { component: SpeakerCard, props: ['name', 'role', 'photo', 'talk'] },
-  siteAgendaItem: { component: AgendaItem, props: ['time', 'title', 'speaker', 'track'] },
-  siteTicket: { component: TicketTier, props: ['name', 'price', 'perks', 'highlighted', 'ctaLabel', 'ctaLink'] },
-  siteFaq: { component: FaqItem, props: ['question', 'answer'] },
-  siteContact: { component: ContactCard, props: ['heading', 'lines', 'email', 'phone'] }
+  demoPage: DemoPage,
+  demoSection: DemoSection,
+  demoCard: DemoCard,
+  demoNote: DemoNote,
+  sitePage: SitePage,
+  siteHero: Hero,
+  siteStats: StatsBand,
+  siteStat: Stat,
+  siteMarquee: Marquee,
+  siteSection: Section,
+  siteGalaxy: GalaxySection,
+  siteDuo: Duo,
+  siteCarousel: Carousel,
+  siteGrid: Grid,
+  siteFeature: FeatureCard,
+  siteSpeaker: SpeakerCard,
+  siteAgendaItem: AgendaItem,
+  siteTicket: TicketTier,
+  siteFaq: FaqItem,
+  siteContact: ContactCard
 }
 
 export { bindings }

@@ -212,7 +212,7 @@ describe('the prop names a publication carries', () => {
     expect((error as Error).message, type).toBe(message)
   }
 
-  it.fails('PUB-4, CMP-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names', () => {
+  it('PUB-4, CMP-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names', () => {
     for (const type of KINDS) {
       expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
       expectRefusal(type, naming([{ uid: 'a', name: 'attr-1', title: 'One' }]), invalid('attr-1'))
@@ -221,14 +221,14 @@ describe('the prop names a publication carries', () => {
     }
   })
 
-  it.fails('PUB-4, CMP-15: an empty prop name is refused with the titled or the untitled message', () => {
+  it('PUB-4, CMP-15: an empty prop name is refused with the titled or the untitled message', () => {
     for (const type of KINDS) {
       expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
       expectRefusal(type, naming([{ uid: 'a', name: '', title: '' }]), missingUntitled('a'))
     }
   })
 
-  it.fails('PUB-4: publishing refuses the first violation in attributeOrder', () => {
+  it('PUB-4: publishing refuses the first violation in attributeOrder', () => {
     const over = {
       ...naming([{ uid: 'a', name: '', title: 'One' }, { uid: 'b', name: 'key', title: 'Two' }]),
       attributeOrder: ['b', 'a']

@@ -18,7 +18,7 @@ import '@genoacms/demo-support/site.css'
  *
  * ## What a component is here
  *
- * A function taking its attribute values **positionally** and returning a node. See `src/components/`,
+ * A function taking one props object and returning a node (RND-1). See `src/components/`,
  * which is the whole of what a consumer writes here — there is no `src/genoa/`, because there is no
  * wrapper to write.
  */

@@ -254,7 +254,7 @@ describe('prop names', () => {
     return undefined
   }
 
-  it.fails('CMP-15: requireValidPropNames accepts qualifying names, slots, and empty names when allowed', async () => {
+  it('CMP-15: requireValidPropNames accepts qualifying names, slots, and empty names when allowed', async () => {
     const { requireValidPropNames } = await importModule(PATH)
     const header = headerWith(
       prop('a', 'title', 'Title'), prop('b', 'children', 'Children'), prop('c', 'start', 'Start'),
@@ -264,7 +264,7 @@ describe('prop names', () => {
     expect(() => requireValidPropNames(header, { allowEmpty: true })).not.toThrow()
   })
 
-  it.fails('CMP-15: requireValidPropNames refuses invalid syntax, all 11 reserved names, and duplicates', async () => {
+  it('CMP-15: requireValidPropNames refuses invalid syntax, all 11 reserved names, and duplicates', async () => {
     const { requireValidPropNames, PropNameError } = await importModule(PATH)
     const refused: Array<[ComponentHeader, string]> = [
       ...['1bad', 'a-b', ' head'].map(name => [headerWith(prop('a', name, 'One')), invalid(name)] as [ComponentHeader, string]),
@@ -280,7 +280,7 @@ describe('prop names', () => {
     }
   })
 
-  it.fails('CMP-15: requireValidPropNames refuses empty prop names when allowEmpty is false', async () => {
+  it('CMP-15: requireValidPropNames refuses empty prop names when allowEmpty is false', async () => {
     const { requireValidPropNames, PropNameError } = await importModule(PATH)
     const refused: Array<[ComponentHeader, string]> = [
       [
@@ -300,7 +300,7 @@ describe('prop names', () => {
     }
   })
 
-  it.fails('CMP-15: the refusal names the first violation in attributeOrder', async () => {
+  it('CMP-15: the refusal names the first violation in attributeOrder', async () => {
     const { requireValidPropNames } = await importModule(PATH)
     const header = { ...headerWith(prop('a', '1bad', 'One'), prop('b', 'key', 'Two')), attributeOrder: ['b', 'a'] }
 

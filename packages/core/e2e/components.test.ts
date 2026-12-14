@@ -391,7 +391,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText('export default function component'))
   })
 
-  it.fails('SRC-3, CMP-3: the signature names a parameter after the attribute\'s prop name, not after its label or uid', async () => {
+  it('SRC-3, CMP-3: the signature names a parameter after the attribute\'s prop name, not after its label or uid', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EDynamic${run}d`)
 
@@ -405,7 +405,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText('heading: string'))
   })
 
-  it.fails('NJ1d, CMP-15, CMP-8: registrar shows Label and empty Prop name and refuses invalid or reserved names', async () => {
+  it('NJ1d, CMP-15, CMP-8: registrar shows Label and empty Prop name and refuses invalid or reserved names', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -427,7 +427,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it.fails('NJ1d, CMP-15, CMP-8: registrar saves qualifying Prop name on both prebuilt and dynamic components', async () => {
+  it('NJ1d, CMP-15, CMP-8: registrar saves qualifying Prop name on both prebuilt and dynamic components', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -445,7 +445,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it.fails('NJ1d, CMP-15, CMP-8: registrar refuses one prop name on two attributes and writes nothing', async () => {
+  it('NJ1d, CMP-15, CMP-8: registrar refuses one prop name on two attributes and writes nothing', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -463,7 +463,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it.fails('NJ1d, CMP-15, CMP-8, PUB-4: a dynamic component saves an empty prop name, and publishing it is refused', async () => {
+  it('NJ1d, CMP-15, CMP-8, PUB-4: a dynamic component saves an empty prop name, and publishing it is refused', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EPropEmpty${run}`)
     await addAttribute(page, 'string')
@@ -477,7 +477,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await publishedObjects(uid)).toStrictEqual([])
   })
 
-  it.fails('NJ3d, PUB-4, PUB-6, CMP-15: publishing refuses a component with an empty prop name and succeeds once named', async () => {
+  it('NJ3d, PUB-4, PUB-6, CMP-15: publishing refuses a component with an empty prop name and succeeds once named', async () => {
     const { page } = session
     const uid = await registerPrebuilt(page, `E2EPropPublish${run}`)
     await addAttribute(page, 'string')

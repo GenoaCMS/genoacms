@@ -136,7 +136,7 @@ describe('publishing', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('PUB-1, PUB-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
+  it('PUB-1, PUB-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeComponent(header(dynamic.uid, 'Hero', [{ ...attribute.string('heading', 'heading'), name: '' }], 'dynamic'), 'return heading')
     memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake'))

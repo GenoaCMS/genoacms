@@ -1,8 +1,8 @@
 # Writing a framework wrapper
 
 `@genoacms/sdk` is headless. It fetches a published page, verifies every signature, checks every pin
-and works out which value goes to which of a component's parameters — and then stops, because
-everything after that is framework-shaped.
+and binds each value to what its component takes — and then stops, because everything after that is
+framework-shaped.
 
 A **wrapper** is the piece that turns the SDK's answer into your framework's components. It is
 usually 40–60 lines. This document is how to write one, and there is a prompt at the end you can hand
@@ -28,19 +28,29 @@ const resolved = await resolvePage(verifier, page.value)
 `resolvePage` returns a tree of `ResolvedNode`:
 
 ```ts
-interface ResolvedNode {
+type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
+
+interface ResolvedNodeBase {
   name: string              // the published name — what your component map is keyed by
   component: string         // what the *page* called it; for reporting only
-  type: 'prebuilt' | 'dynamic'
   publication: ComponentPublication
-  values: ResolvedValue[]   // already in the component's parameter order
-  executable?: PublishedExecutable   // present exactly for a dynamic component
+}
+
+interface ResolvedPrebuiltNode extends ResolvedNodeBase {
+  type: 'prebuilt'
+  values: Record<string, ResolvedValue>   // keyed by prop name
+}
+
+interface ResolvedDynamicNode extends ResolvedNodeBase {
+  type: 'dynamic'
+  values: ResolvedValue[]                 // in parameter order
+  executable: PublishedExecutable
 }
 ```
 
-**`values` is the important part.** It is already in the order the publication signed, so a wrapper
-never reads `attributeOrder` and never sees the page's own keys. A slot appears in `values` as an
-array of child `ResolvedNode`s — use `isChildren(value)` to tell one from a list of URLs.
+**`values` is the important part.** A prebuilt node's is already a props object, so a wrapper never
+reads `attributeOrder` and never sees the page's own keys. A slot appears in it as an array of child
+`ResolvedNode`s — use `isChildren(value)` to tell one from a list of URLs.
 
 ## The five rules
 
@@ -48,19 +58,14 @@ array of child `ResolvedNode`s — use `isChildren(value)` to tell one from a li
 name it was released under never changes. A page carries whatever the component was called when the
 page was built, and renaming a component in the CMS makes the two differ legitimately.
 
-**2. Map positional values to named props explicitly.** GenoaCMS attributes are positional; almost
-every framework's components take named props. Write the mapping down:
+**2. Pass `node.values` as the props.** It is keyed by the prop names set in the CMS, so the map holds
+components and nothing else:
 
 ```ts
-const bindings = {
-  Hero: { component: Hero, props: ['heading', 'body'] },
-  Card: { component: Card, props: ['title', 'text'] }
-}
+const bindings = { Hero, Card }
 ```
 
-The `props` list must match the publication's `attributeOrder`. Nothing enforces that — the signed
-order decides which value is which, and getting your list out of step puts the right values in the
-wrong props **with every signature still valid**.
+Your components' prop names must be the ones set in the registrar.
 
 **3. Recurse into slots first.** A parent is rendered with its children already built.
 
@@ -70,7 +75,7 @@ itself. `missingComponents(tree, Object.keys(bindings))` gives you the list up f
 
 **5. Hand a dynamic component to the SDK.** A component authored in the CMS is compiled to a
 function that returns a **DOM node** and takes its slot as `Node[]`. It cannot take React children or
-Vue vnodes and cannot be one. When `node.executable` is present, call `renderResolved(node)` on that
+Vue vnodes and cannot be one. When `node.type` is `'dynamic'`, call `renderResolved(node)` on that
 whole subtree and place the node it returns:
 
 ```tsx
@@ -126,13 +131,10 @@ Copy this, fill in the framework, and paste it along with your component list.
 > The SDK exposes `resolvePage(verifier, tree)`, which returns a tree of `ResolvedNode`:
 >
 > ```ts
-> interface ResolvedNode {
->   name: string            // the published component name
->   component: string       // what the page called it; reporting only
->   type: 'prebuilt' | 'dynamic'
->   values: ResolvedValue[] // already in the component's parameter order
->   executable?: { platform: string, executableCode: string, compiledAt: number }
-> }
+> type ResolvedNode =
+>   | { type: 'prebuilt', name: string, component: string, values: Record<string, ResolvedValue> }
+>   | { type: 'dynamic', name: string, component: string, values: ResolvedValue[],
+>       executable: { platform: string, executableCode: string, compiledAt: number } }
 > type ResolvedValue = boolean | number | string | readonly string[] | readonly ResolvedNode[]
 > ```
 >
@@ -144,13 +146,13 @@ Copy this, fill in the framework, and paste it along with your component list.
 > components, following these rules exactly:
 >
 > 1. Resolve each node's component from a map keyed by `node.name` (**not** `node.component`).
-> 2. The map holds, per component, the framework component and an ordered list of prop names. Map
->    `values[i]` to `props[i]`. Do not derive prop names from anything else.
+> 2. The map holds, per component, the framework component. A prebuilt node's `values` is keyed by
+>    prop name: pass each entry as the prop of that name. Do not derive prop names from anything else.
 > 3. For a value where `isChildren(value)` is true, recurse into each child first and pass the
 >    results as that prop.
 > 4. If `node.name` is not in the map, **fail the whole render** with a clear error. Do not skip the
 >    node and do not render a placeholder.
-> 5. If `node.executable` is present, do not try to render it as a framework component. Call
+> 5. If `node.type` is `'dynamic'`, do not try to render it as a framework component. Call
 >    `renderResolved(node, options)`, await it, and place the returned DOM node into a host element
 >    using the framework's ref/action mechanism. Never use `innerHTML` or an equivalent. `options`
 >    are the render options the application gave the wrapper — `components`, `passthrough`,
@@ -158,7 +160,7 @@ Copy this, fill in the framework, and paste it along with your component list.
 > 6. Pass the component map through context/provider rather than threading it through every
 >    component's props.
 >
-> My components are: &lt;LIST EACH COMPONENT, ITS PUBLISHED NAME, AND ITS PROPS IN ORDER&gt;
+> My components are: &lt;LIST EACH COMPONENT, ITS PUBLISHED NAME, AND ITS PROPS&gt;
 >
 > Write idiomatic **&lt;FRAMEWORK&gt;**. Explain any place where the framework cannot express one of
 > these rules directly.

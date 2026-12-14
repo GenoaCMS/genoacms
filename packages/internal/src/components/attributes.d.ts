@@ -48,8 +48,7 @@ type AttributeType =
 interface AttributeBase {
   // stable identity, preserved across re-analysis so page relations survive
   uid: AttributeReference
-  // derived from the component function's parameter name, and the key under
-  // which the attribute is stored in ComponentHeaderAttributes
+  /** The prop name: a prebuilt component's prop key, a dynamic component's parameter name (CMP-15). */
   name: string
 }
 
@@ -281,6 +280,18 @@ type Attribute =
   | DocumentReferenceAttribute
   | ComponentsAttribute
 
+/** Why a value does not qualify as a prop name. */
+type PropNameIssue = 'missing' | 'invalid' | 'reserved'
+
+/** What a qualifying prop name matches. */
+export const PROP_NAME_PATTERN: RegExp
+
+/** The names no prop may take. */
+export const RESERVED_PROP_NAMES: ReadonlySet<string>
+
+/** Why a value does not qualify as a prop name, or `undefined` when it does. */
+export function propNameIssue (name: unknown): PropNameIssue | undefined
+
 /** Attributes keyed by their stable uid, which is how a page node refers to one. */
 type ComponentHeaderAttributes = Record<AttributeReference, Attribute>
 
@@ -321,5 +332,6 @@ export type {
   DocumentReferenceAttribute,
   ComponentsAttribute,
   Attribute,
-  ComponentHeaderAttributes
+  ComponentHeaderAttributes,
+  PropNameIssue
 }

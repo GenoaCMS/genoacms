@@ -219,21 +219,21 @@ const signatureNamed = (name: string, title = 'Hero heading') =>
   signatureOf(shapeOf(propAttribute('a', name, title)))
 
 describe('a parameter is its prop name', () => {
-  it.fails('SRC-3: a parameter is named by the prop name, not the label or the uid', () => {
+  it('SRC-3: a parameter is named by the prop name, not the label or the uid', () => {
     const { text, diagnostics } = signatureOf(shapeOf(propAttribute('u-1', 'heading', 'Hero heading')))
 
     expect(diagnostics).toEqual([])
     expect(attributeParameters(text)).toEqual(['heading: string'])
   })
 
-  it.fails('SRC-3: an empty prop name is refused as unnameable and declares no parameter', () => {
+  it('SRC-3: an empty prop name is refused as unnameable and declares no parameter', () => {
     const { text, diagnostics } = signatureNamed('')
 
     expect(diagnostics).toEqual([refusal('unnameable-attribute', EMPTY_PROP_NAME)])
     expect(attributeParameters(text)).toEqual([])
   })
 
-  it.fails('SRC-3: a prop name of invalid syntax is refused, not converted', () => {
+  it('SRC-3: a prop name of invalid syntax is refused, not converted', () => {
     for (const name of ['Heading text', 'heading-text', '1st', '_a', 'název']) {
       const { text, diagnostics } = signatureNamed(name)
 
@@ -242,7 +242,7 @@ describe('a parameter is its prop name', () => {
     }
   })
 
-  it.fails('SRC-3: a prop name reserved by CMP-15 or by the adapter is refused', () => {
+  it('SRC-3: a prop name reserved by CMP-15 or by the adapter is refused', () => {
     const reserved = [
       'key', 'ref', 'is', 'passthrough', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
       'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf', 'bridge', 'dom'
@@ -261,7 +261,7 @@ describe('a parameter is its prop name', () => {
     ])
   })
 
-  it.fails('SRC-3: a prop name that TypeScript reserves is refused, not suffixed', () => {
+  it('SRC-3: a prop name that TypeScript reserves is refused, not suffixed', () => {
     for (const name of ['class', 'default', 'await', 'arguments']) {
       const { text, diagnostics } = signatureNamed(name)
 
@@ -270,7 +270,7 @@ describe('a parameter is its prop name', () => {
     }
   })
 
-  it.fails('SRC-3: a prop name two attributes carry declares one parameter and refuses the second', () => {
+  it('SRC-3: a prop name two attributes carry declares one parameter and refuses the second', () => {
     const { text, diagnostics } = signatureOf(shapeOf(
       propAttribute('a', 'heading', 'First'),
       propAttribute('b', 'heading', 'Second', 'number')
@@ -280,7 +280,7 @@ describe('a parameter is its prop name', () => {
     expect(attributeParameters(text)).toEqual(['heading: string'])
   })
 
-  it.fails('SRC-3: prop names differing only in case are different parameters', () => {
+  it('SRC-3: prop names differing only in case are different parameters', () => {
     const { text, diagnostics } = signatureOf(shapeOf(
       propAttribute('a', 'heading', 'First'),
       propAttribute('b', 'Heading', 'Second')
@@ -290,7 +290,7 @@ describe('a parameter is its prop name', () => {
     expect(attributeParameters(text)).toEqual(['heading: string', 'Heading: string'])
   })
 
-  it.fails('SRC-3: the preview names every parameter by its prop name, in attributeOrder', () => {
+  it('SRC-3: the preview names every parameter by its prop name, in attributeOrder', () => {
     const shape = shapeOf(
       propAttribute('a', 'heading', 'Heading text'),
       propAttribute('b', 'bordered', 'Show border', 'boolean')

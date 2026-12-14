@@ -7,14 +7,14 @@ const RESERVED = [
 ]
 
 describe('prop names', () => {
-  it.fails('CMP-15: propNameIssue accepts ASCII identifiers and rejects empty strings', () => {
+  it('CMP-15: propNameIssue accepts ASCII identifiers and rejects empty strings', () => {
     for (const name of ['a', 'title', 'ctaLink', 'item_1', 'Key', 'Passthrough', 'children']) {
       expect(attributes.propNameIssue(name), name).toBeUndefined()
     }
     expect(attributes.propNameIssue('')).toBe('missing')
   })
 
-  it.fails('CMP-15: propNameIssue rejects invalid syntax and all 11 reserved names', () => {
+  it('CMP-15: propNameIssue rejects invalid syntax and all 11 reserved names', () => {
     for (const name of ['1a', '_a', 'a-b', 'a b', 'název', '__proto__']) {
       expect(attributes.propNameIssue(name), name).toBe('invalid')
     }

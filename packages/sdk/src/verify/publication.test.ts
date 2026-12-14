@@ -375,7 +375,7 @@ describe('the props a prebuilt component receives', () => {
     attributeOrder
   }))
 
-  it.fails('PBL-2: attributeProps returns prop names paired with schema.title keys in attributeOrder', () => {
+  it('PBL-2: attributeProps returns prop names paired with schema.title keys in attributeOrder', () => {
     const value = naming([
       { reference: 'a1', name: 'heading', title: 'Hero heading' },
       { reference: 'a2', name: 'body', title: 'Main body' }
@@ -387,7 +387,7 @@ describe('the props a prebuilt component receives', () => {
     })
   })
 
-  it.fails('PBL-2: attributeProps refuses missing, invalid, reserved, and duplicate prop names', () => {
+  it('PBL-2: attributeProps refuses missing, invalid, reserved, and duplicate prop names', () => {
     const refused: Array<[string | undefined, string]> = [
       [undefined, 'publication-attribute-missing-prop-name: a1'],
       ['', 'publication-attribute-missing-prop-name: a1'],
@@ -407,7 +407,7 @@ describe('the props a prebuilt component receives', () => {
     ]))).toEqual({ ok: false, reason: 'publication-duplicate-prop-name: "title"' })
   })
 
-  it.fails('PBL-2: attributeProps allows children and multiple slots', () => {
+  it('PBL-2: attributeProps allows children and multiple slots', () => {
     const value = naming([
       { reference: 'a1', name: 'children', title: 'Children' },
       { reference: 'a2', name: 'start', title: 'Start' },
@@ -420,7 +420,7 @@ describe('the props a prebuilt component receives', () => {
     })
   })
 
-  it.fails('PBL-2: attributeProps refuses the first violation in attributeOrder', () => {
+  it('PBL-2: attributeProps refuses the first violation in attributeOrder', () => {
     const value = naming(
       [{ reference: 'a', name: '1a', title: 'One' }, { reference: 'b', name: 'key', title: 'Two' }],
       ['b', 'a']

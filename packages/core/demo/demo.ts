@@ -62,9 +62,10 @@ async function createComponent (page: Page, component: DemoComponent): Promise<v
   for (const attribute of component.attributes) {
     await page.getByRole('button', { name: 'Add attribute' }).click()
     await page.getByRole('dialog', { name: 'New attribute' }).getByRole('button', { name: attribute.type, exact: true }).click()
-    const field = page.getByLabel('Name:').last()
+    const field = page.getByLabel('Label:').last()
     await shown(field)
     await field.fill(attribute.name)
+    await page.getByLabel('Prop name:').last().fill(attribute.name)
   }
   await page.getByRole('button', { name: 'Submit' }).click()
   await shown(page.getByText(/success|saved|updated/i))

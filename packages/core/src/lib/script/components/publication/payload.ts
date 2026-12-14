@@ -3,6 +3,7 @@ import type { GuardCeilings } from '@genoacms/internal/guards'
 import { isGuardCeilings } from '@genoacms/internal/guards'
 import type { ExecutablePlatform } from '@genoacms/internal/executable'
 import type { ComponentHeader, ComponentType } from '../componentHeader/component/types'
+import { propNameViolation } from '../componentHeader/component/attributeNames'
 import type { DocumentType, SignedEnvelope } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { digest } from '#lib/script/signing/canonical.js'
@@ -236,6 +237,13 @@ const requireCodeMatchingType = (
   return requireDistinctPlatforms(executables.map(buildExecutable))
 }
 
+// PUB-4, CMP-15
+const requirePublishablePropNames = (header: ComponentHeader): void => {
+  const violation = propNameViolation(header, { allowEmpty: false })
+  if (violation === undefined) return
+  throw new PublicationPayloadError('attributes', violation.message)
+}
+
 /**
  * Builds the payload.
  *
@@ -254,6 +262,7 @@ const buildComponentPublication = (
   executables?: PublishedExecutable[]
 ): ComponentPublication => {
   const compiled = requireCodeMatchingType(header.type, executables)
+  requirePublishablePropNames(header)
   return {
     uid: requireIdentifier('uid', header.uid),
     publicationId: requireIdentifier('publicationId', subject.publicationId),
@@ -315,6 +324,7 @@ type SignedComponentPublication =
 export {
   PUBLICATION_DOCUMENT,
   PublicationPayloadError,
+  requirePublishablePropNames,
   buildComponentPublication,
   describingDigest,
   publicationPayload

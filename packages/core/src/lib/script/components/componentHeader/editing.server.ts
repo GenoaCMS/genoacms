@@ -8,7 +8,8 @@ import {
 import { recordChange, undo, redo } from '#lib/script/undoRedo/index.js'
 import {
   requireDistinctAttributeNames,
-  requireUnreservedAttributeNames
+  requireUnreservedAttributeNames,
+  requireValidPropNames
 } from './component/attributeNames'
 import type { ComponentHeader, ComponentHeaderReference } from './component/types'
 import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
@@ -74,6 +75,7 @@ const saveComponentHeader = async (entry: ComponentHeader, version: string): Pro
   // valid — and this is the one place both kinds of component are written through.
   requireDistinctAttributeNames(entry)
   requireUnreservedAttributeNames(entry)
+  requireValidPropNames(entry, { allowEmpty: true }) // CMP-5, CMP-15
 
   const [previous, adjunct] = await Promise.all([getComponentHeader(entry.uid), getComponentHeaderHistory(entry.uid)])
   if (previous === null) {

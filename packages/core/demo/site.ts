@@ -62,6 +62,7 @@ async function describe (uid: string, spec: ComponentSpec): Promise<void> {
   const kept = new Map(current.attributes.map(each => [each.schema.title, each]))
   const attributes = spec.attributes.map(each => ({
     ...(kept.get(each.name)?.type === each.type ? { uid: kept.get(each.name)?.uid } : {}),
+    name: each.name,
     type: each.type,
     schema: schemaOf(each)
   }))

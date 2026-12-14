@@ -132,6 +132,17 @@ await renderPage(verifier, page.value, { components: { Hero, Card } })
 
 The key is the component's **published name**, not the name your page happened to use.
 
+Each one is called with a single props object, keyed by the **prop name** set on each attribute in
+the registrar. A slot's prop holds its rendered children, and a component with no attributes gets
+`{}`:
+
+```ts
+const Hero = ({ title, image, body }: HeroProps) => { /* … return a Node */ }
+```
+
+Reordering attributes in the CMS changes nothing here. Their type is
+`ComponentFunction = (props: never) => unknown`, so a typed function needs no cast.
+
 Two mistakes are checked up front and **fail the whole page** rather than one node: a component you
 did not supply, and a name bound to something that is not a function. Both are facts about your
 application rather than about the documents, and every other node of that component would fail
@@ -266,22 +277,32 @@ const resolved = await resolvePage(verifier, page.value)
 ```
 
 `resolvePage` does everything that is *not* framework-shaped — fetching each node's publication,
-checking the pin, and joining the page's keyed values to the component's positional parameters — and
-returns a tree of `ResolvedNode`:
+checking the pin, and binding the page's keyed values to what the component takes — and returns a
+tree of `ResolvedNode`:
 
 ```ts
-interface ResolvedNode {
+type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
+
+interface ResolvedNodeBase {
   component: string       // what the page called it; for reporting
   name: string            // the published name — what your map is keyed by
-  type: 'prebuilt' | 'dynamic'
   publication: ComponentPublication
-  values: ResolvedValue[] // already in parameter order
-  executable?: PublishedExecutable
+}
+
+interface ResolvedPrebuiltNode extends ResolvedNodeBase {
+  type: 'prebuilt'
+  values: Record<string, ResolvedValue>   // keyed by prop name
+}
+
+interface ResolvedDynamicNode extends ResolvedNodeBase {
+  type: 'dynamic'
+  values: ResolvedValue[]                 // in parameter order
+  executable: PublishedExecutable
 }
 ```
 
-`values` is **already ordered**, so a wrapper spreads it into a component and is done. Use
-`isChildren(value)` to tell a slot of child nodes from an ordinary value.
+A prebuilt node's `values` is **already a props object**, so a wrapper spreads it into a component
+and is done. Use `isChildren(value)` to tell a slot of child nodes from an ordinary value.
 
 Writing that wrapper for your framework is about thirty lines. `packages/sdk/WRAPPERS.md` documents
 the five rules it must follow, and includes a prompt for an LLM to write it for you.

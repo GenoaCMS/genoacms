@@ -23,6 +23,7 @@ type Args = Record<string, unknown>
 
 interface AttributeInput {
   uid?: string
+  name: string
   type: Attribute['type']
   schema: Attribute['schema']
 }
@@ -53,7 +54,7 @@ async function listComponents (ctx: AuthContext) {
 }
 
 // TOL-2, TOL-4
-const attributeInputOf = ({ uid, type, schema }: Attribute): AttributeInput => ({ uid, type, schema })
+const attributeInputOf = ({ uid, name, type, schema }: Attribute): AttributeInput => ({ uid, name, type, schema })
 
 /** TOL-2 */
 async function getComponentTool (ctx: AuthContext, { uid }: Args) {
@@ -81,7 +82,7 @@ function attributeOf (input: AttributeInput, existing: ComponentHeader, taken: S
   const unknown = input.uid !== undefined && (!Object.hasOwn(existing.attributes, uid) || taken.has(uid))
   if (unknown) throw new Error(`components/unknown-attribute: ${uid}`)
   taken.add(uid)
-  return { uid, name: input.schema.title, type: input.type, schema: input.schema } as Attribute
+  return { uid, name: input.name, type: input.type, schema: input.schema } as Attribute
 }
 
 function headerWith (existing: ComponentHeader, name: string, inputs: AttributeInput[]): ComponentHeader {

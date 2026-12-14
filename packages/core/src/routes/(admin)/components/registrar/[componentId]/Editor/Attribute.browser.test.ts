@@ -28,7 +28,7 @@ function openEditor (attribute: ReturnType<typeof unnamedHeading>): void {
 }
 
 describe('the inputs of an attribute', () => {
-  it.fails('CMP-15: registrar shows Label and Prop name inputs for attributes', async () => {
+  it('CMP-15: registrar shows Label and Prop name inputs for attributes', async () => {
     const attribute = reactive(unnamedHeading())
     openEditor(attribute)
 

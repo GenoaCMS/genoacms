@@ -5,16 +5,13 @@ import { renderResolved, isChildren, type RenderOptions, type ResolvedNode, type
  * Rendering a GenoaCMS page as **Vue components**.
  *
  * The Vue half of what `resolvePage` makes possible. By the time anything here runs, the SDK has
- * fetched every publication, verified every signature, checked every pin and put each node's values
- * into its component's parameter order — none of which is framework-shaped. What is left is turning
+ * fetched every publication, verified every signature, checked every pin and bound each node's
+ * values to what its component takes — none of which is framework-shaped. What is left is turning
  * that into vnodes.
  *
- * ## Positional in, named out
+ * ## Named props
  *
- * A GenoaCMS component's attributes are positional; a Vue component takes named props. `bindings`
- * says which becomes which, in the order the publication signed. A wrapper that spread the page's own
- * keys as props would be spreading the attribute *titles*, which a Vue component has no reason to be
- * named after.
+ * A prebuilt node's values arrive keyed by prop name (RSL-1), so they become the component's props.
  *
  * ## Slots arrive as vnodes, not as a slot function
  *
@@ -29,14 +26,8 @@ import { renderResolved, isChildren, type RenderOptions, type ResolvedNode, type
  * and the node it returns is placed. Every framework wrapper does the same with one.
  */
 
-/** A Vue component for a published one, and the prop names its values map onto, in order. */
-interface Binding {
-  component: Component
-  /** The prop each positional value becomes. Must match the publication's `attributeOrder`. */
-  props: readonly string[]
-}
-
-type Bindings = Record<string, Binding>
+/** The Vue component for each published name. Its props arrive keyed by prop name (RND-1). */
+type Bindings = Record<string, Component>
 
 /**
  * A subtree the CMS compiled, rendered by the SDK and placed as it stands.
@@ -78,26 +69,25 @@ const GenoaComponent = defineComponent({
   setup (props) {
     return (): VNode => {
       const { node, bindings, options } = props
-      if (node.executable !== undefined) return h(DomSubtree, { node, options })
+      if (node.type === 'dynamic') return h(DomSubtree, { node, options })
 
-      const binding = bindings[node.name]
-      if (binding === undefined) {
+      const component = bindings[node.name]
+      if (component === undefined) {
         // Refused rather than skipped: a page naming a component this application does not have is a
         // page it cannot render, and a gap would serve a page quietly missing part of itself.
         throw new Error(`component-not-supplied: this application has no component for '${node.name}'`)
       }
 
-      const asProp = (value: ResolvedValue, index: number): [string, unknown] => {
-        const name = binding.props[index] ?? `value${index}`
+      const asProp = ([name, value]: [string, ResolvedValue]): [string, unknown] => {
         if (!isChildren(value)) return [name, value]
         return [name, value.map((child, position) =>
           h(GenoaComponent, { node: child, bindings, options, key: `${child.name}-${position}` }))]
       }
 
-      return h(binding.component, Object.fromEntries(node.values.map(asProp)))
+      return h(component, Object.fromEntries(Object.entries(node.values).map(asProp)))
     }
   }
 })
 
 export { GenoaComponent, DomSubtree }
-export type { Binding, Bindings }
+export type { Bindings }

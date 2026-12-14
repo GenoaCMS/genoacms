@@ -25,32 +25,28 @@ import type { Bindings } from '../genoa/context'
  *
  * They take named props and know nothing about GenoaCMS; a slot arrives as a snippet, which is what
  * a Svelte developer expects children to be. The only GenoaCMS-shaped thing here is this map.
- *
- * **`props` must match the publication's `attributeOrder`.** The signed order decides which value is
- * which; this list decides what each is called. Out of step, the right values land in the wrong props
- * with every signature valid.
  */
 const bindings: Bindings = {
-  demoPage: { component: DemoPage as never, props: ['body'] },
-  demoSection: { component: DemoSection as never, props: ['heading', 'content'] },
-  demoCard: { component: DemoCard as never, props: ['title', 'body'] },
-  demoNote: { component: DemoNote as never, props: ['text', 'order'] },
-  sitePage: { component: SitePage as never, props: ['brand', 'tagline', 'ctaLabel', 'ctaLink', 'body', 'footer'] },
-  siteHero: { component: Hero as never, props: ['eyebrow', 'heading', 'lead', 'primaryLabel', 'primaryLink', 'secondaryLabel', 'secondaryLink', 'aside', 'background'] },
-  siteStats: { component: StatsBand as never, props: ['stats'] },
-  siteStat: { component: Stat as never, props: ['value', 'label'] },
-  siteMarquee: { component: Marquee as never, props: ['text'] },
-  siteSection: { component: Section as never, props: ['anchor', 'eyebrow', 'heading', 'intro', 'content'] },
-  siteGalaxy: { component: GalaxySection as never, props: ['anchor', 'eyebrow', 'heading', 'intro', 'content'] },
-  siteDuo: { component: Duo as never, props: ['anchor', 'startEyebrow', 'startHeading', 'startIntro', 'start', 'endEyebrow', 'endHeading', 'endIntro', 'end'] },
-  siteCarousel: { component: Carousel as never, props: ['label', 'perView', 'items'] },
-  siteGrid: { component: Grid as never, props: ['columns', 'items'] },
-  siteFeature: { component: FeatureCard as never, props: ['tag', 'title', 'body'] },
-  siteSpeaker: { component: SpeakerCard as never, props: ['name', 'role', 'photo', 'talk'] },
-  siteAgendaItem: { component: AgendaItem as never, props: ['time', 'title', 'speaker', 'track'] },
-  siteTicket: { component: TicketTier as never, props: ['name', 'price', 'perks', 'highlighted', 'ctaLabel', 'ctaLink'] },
-  siteFaq: { component: FaqItem as never, props: ['question', 'answer'] },
-  siteContact: { component: ContactCard as never, props: ['heading', 'lines', 'email', 'phone'] }
+  demoPage: DemoPage as never,
+  demoSection: DemoSection as never,
+  demoCard: DemoCard as never,
+  demoNote: DemoNote as never,
+  sitePage: SitePage as never,
+  siteHero: Hero as never,
+  siteStats: StatsBand as never,
+  siteStat: Stat as never,
+  siteMarquee: Marquee as never,
+  siteSection: Section as never,
+  siteGalaxy: GalaxySection as never,
+  siteDuo: Duo as never,
+  siteCarousel: Carousel as never,
+  siteGrid: Grid as never,
+  siteFeature: FeatureCard as never,
+  siteSpeaker: SpeakerCard as never,
+  siteAgendaItem: AgendaItem as never,
+  siteTicket: TicketTier as never,
+  siteFaq: FaqItem as never,
+  siteContact: ContactCard as never
 }
 
 export { bindings }

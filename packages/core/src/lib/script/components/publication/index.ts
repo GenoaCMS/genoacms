@@ -13,7 +13,7 @@ import type { CompiledComponent } from '../editor/compilation'
 import { guardCeilings, type SecurityPolicy } from '#lib/script/securityPolicy/policy.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { signComponentPublication } from './payload.server'
-import { describingDigest } from './payload'
+import { describingDigest, requirePublishablePropNames } from './payload'
 import { peekUnverifiedHeader } from '#lib/script/signing/envelope.js'
 import { resolveVerificationKey } from '#lib/script/signing/keyResolution.server.js'
 import {
@@ -281,6 +281,7 @@ const publishComponent = async (
 ): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> => {
   const subject = await readSubject(order.componentId)
   await requireSomethingToPublish(subject)
+  requirePublishablePropNames(subject.header) // PUB-1
 
   const publicationId = crypto.randomUUID()
   const publishedAt = Date.now()

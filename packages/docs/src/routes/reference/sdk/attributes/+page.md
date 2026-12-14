@@ -66,9 +66,11 @@ This is the field that matters most to a consumer, and it is easy to miss.
 node.data[publication.attributes[uid].schema.title]
 ```
 
-Not `attribute.name`, which is the component's *parameter* name. `attributeNames(publication)`
-resolves this for you, in parameter order, and `resolvePage` goes further and hands back the values
-themselves already ordered.
+Not `attribute.name`, which is the attribute's **prop name**: the key a prebuilt component receives
+the value under, and the parameter name of a dynamic one. `attributeNames(publication)` answers the
+page-data keys of a dynamic component in parameter order, `attributeProps(publication)` answers the
+`{ name, key }` pairs of a prebuilt one, and `resolvePage` goes further and hands back the values
+themselves already bound.
 
 ### Numbers
 
@@ -194,8 +196,8 @@ interface ComponentsAttributeMetaSchema {
 
 ## What a consumer is expected to read, and what it is not
 
-A consumer reads each attribute's **name** — and, if it wants to describe the component in its own
-interface, `title` and `description`.
+A consumer reads each attribute's **title**, which keys a page's data, and its **prop name** — and,
+if it wants to describe the component in its own interface, `description`.
 
 It is **not** expected to re-check constraints. `minLength`, `maximum`, `pattern` and the rest are
 the CMS's validation vocabulary, enforced when a value is authored. A renderer receives values that
@@ -210,7 +212,10 @@ passes over everything else.
 `uid` is what survives a rename: re-analysing a component keeps the uid, so pages that already store
 values under the old arrangement keep working.
 
-The **name** is what a page's data is keyed by, which is why the CMS refuses to register two
-attributes with the same name. `attributeNames` enforces the same rule at read time and refuses a
-publication with a duplicate name, an attribute with no name, or an `attributeOrder` entry naming an
-attribute that is not described.
+The **title** is what a page's data is keyed by, which is why the CMS refuses to save two attributes
+with the same title. `attributeNames` and `attributeProps` enforce the same rule at read time and
+refuse a publication with a duplicate title, an attribute with no title, or an `attributeOrder`
+entry naming an attribute that is not described.
+
+`attributeProps` also refuses a prop name that does not qualify: it must start with an ASCII letter,
+contain only ASCII letters, digits or `_`, be unique in the component, and not be reserved.
