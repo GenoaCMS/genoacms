@@ -1134,11 +1134,12 @@ Building it refuses, before signing, when any of these holds:
 | Timestamp that is not a finite number | Refused |
 | Prebuilt component with `executables`, or dynamic component with none | Refused |
 | Empty `executableCode`, non-positive/non-integer ceilings, or duplicate platform | Refused |
-| Attribute whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` (omitting `"<title>" ` when `schema.title` is empty) |
+| Attribute with a `schema.title` whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` |
+| Attribute whose `name` is empty and `schema.title` empty or absent | Refused with `components/missing-prop-name: attribute <uid> has no prop name. Set a prop name on every attribute before publishing.` |
 | Attribute whose `name` is invalid, reserved, or duplicated (CMP-15) | Refused with the exact CMP-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
 
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
-syntax, reserved, duplicate. A dynamic component's publication has one executable.
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. A dynamic component's publication has one executable.
 
 - Test: none yet
 - Level: unit, e2e

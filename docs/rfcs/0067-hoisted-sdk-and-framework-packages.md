@@ -264,7 +264,7 @@ type PageFailureKind = 'absent' | 'refused' | 'unreachable'
 
 type Page =
   | { ok: true, name: string, root: ResolvedNode }
-  | { ok: false, kind: PageFailureKind, reason: string }
+  | { ok: false, name: string, kind: PageFailureKind, reason: string }
 ```
 
 | Condition | `kind` | `reason` |
@@ -277,8 +277,8 @@ type Page =
 
 These are the only failures answered as `unreachable`. A `Source` or a resolver signals an outage by
 throwing an `UnreachableError`, which the package root exports. Any other error, such as a
-`TypeError` thrown by the site's resolver, makes `genoa.page` reject with that same error. `name` in
-an accepted page is the name asked for.
+`TypeError` thrown by the site's resolver, makes `genoa.page` reject with that same error. `name` is
+the name asked for, in a failed page too.
 
 #### RND-1 · Rendering a page (`sdk.md`)
 
@@ -409,7 +409,8 @@ Every framework package exports both, used as in this Svelte example:
 ```
 
 `<GenoaPage>` takes `page`, and optionally `passthrough`, `onrefused: (reason: string) => void` and
-`onfailure: (failure: NodeFailure) => void`. `<Children>` takes `nodes`, a slot's value.
+`onfailure: (failure: NodeFailure) => void`. `<Children>` takes `nodes`, a slot's value. `passthrough`
+and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` call (INI-2, RND-1).
 
 | Case | Outcome |
 | :-- | :-- |
@@ -421,8 +422,12 @@ Every framework package exports both, used as in this Svelte example:
 | Another `page` is passed | The new page replaces the old |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
-inside the framework tree is handled as the framework handles any other. A component outside a
-provided hoist fails with `genoa-not-provided: …`.
+inside the framework tree is handled as the framework handles any other.
+
+| Used outside its provider | Fails with |
+| :-- | :-- |
+| `<GenoaPage>` outside a provided hoist | `genoa-not-provided: GenoaPage is outside a provided hoist` |
+| `<Children>` outside a `<GenoaPage>` or a mounted component | `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
 ### `signing.md`
 
@@ -725,8 +730,14 @@ const slotValues = (node: ResolvedNode): ReadonlyArray<readonly ResolvedNode[]>
 New `packages/sdk/src/page.ts`:
 
 ```ts
+type Page =
+  | { ok: true, name: string, root: ResolvedNode }
+  | { ok: false, name: string, kind: PageFailureKind, reason: string }
+
 const readPage = async (verifier: Verifier, name: string, documents: DocumentResolvers): Promise<Page>
 ```
+
+- Every failed page carries `name`, the one `readPage` was given.
 
 - Wrap each resolver: an `UnreachableError` it rejects with or throws becomes
   `new UnreachableError('resolver-failed', `${collection}/${id}: ${error.reason}: ${error.message}`)`.
@@ -900,12 +911,14 @@ const loadPage = async (settings: InstanceSettings, hoisting: Hoisting, options:
 | `packages/demo-svelte/package.json`, `src/routes/+page.svelte`, `src/components/**`, `src/genoa/**` | Use `@genoacms/svelte`, delete the wrapper. |
 | `packages/demo-react/package.json`, `src/main.tsx`, `src/components/**`, `src/genoa/**` | Use `@genoacms/react`, delete the wrapper. |
 | `packages/demo-vue/package.json`, `src/main.ts`, `src/components/**`, `src/genoa/**` | Use `@genoacms/vue`, delete the wrapper. |
-| `packages/demo-vanilla/src/main.ts` | Use the hoist. |
+| `packages/demo-vanilla/src/main.ts`, `package.json` | Use the hoist. Build workspace dependencies in `dev` and `build`. |
 | `packages/demo-svelte/README.md`, `demo-react/README.md`, `demo-vue/README.md`, `demo-vanilla/README.md` | Describe the new wiring. |
 | `packages/demo-deploy/build.sh` | Build the three framework packages before the demos. |
 | `packages/docs/src/routes/guide/consumer/+page.md`, `guide/concepts/+page.md`, `guide/introduction/+page.md`, `guide/stability/+page.md` | Hoist, grants, framework packages, and `UnreachableError` from a site's own source or resolver. |
 | `packages/docs/src/routes/reference/sdk/attributes/+page.md`, `reference/sdk/documents/+page.md` | New entry points and node shape. |
 | `.changeset/hoisted-sdk.md` | `@genoacms/sdk` minor, the three new packages listed at their first version. |
+| Tests | The test files under `## Tests`. |
+| `packages/sdk/src/verify/attacks.test.ts`, `execute/attacks.test.ts` | Move off the removed `renderPage` and `resolvePage` to `renderTree` and `resolveTree`. |
 | `pnpm-lock.yaml` | Updated by `pnpm install`. |
 | `docs/architecture/sdk.md`, `signing.md`, `docs/README.md`, `docs/MAP.md`, `docs/rfcs/README.md` | Updated to current after the code (Steps 5). |
 
@@ -925,6 +938,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | `INI-1: half a configuration is refused` | Only `storage`, then only `rootPublicKey` | `hoistGenoa` | Rejects with `TypeError: rootPublicKey and storage are given together or not at all` |
 | `INI-2, RND-2: a dynamic component has no network unless granted` | A component that calls its data bridge, no grant, then `fetch: false` | Rendered | The node fails, and the global `fetch` is not called |
 | `INI-2: fetch true grants the environment's fetch, and a function grants itself` | `fetch: true`, then a spy | Rendered | The global `fetch` is called, then the spy |
+| `INI-2, RND-2: a granted document owns the rendered nodes` | `grants.document` set to a second document, a dynamic component | `genoa.render` | `value.ownerDocument` is the granted document |
 | `INI-2: a passthrough of one call is shallow-merged over the hoisted one` | Hoisted `{ a: 1, b: 1, c: { x: 1, y: 1 } }` | Rendered with `{ b: 2, c: { x: 2 } }`, then without | The component receives `{ a: 1, b: 2, c: { x: 2 } }`, then the hoisted object, unchanged |
 
 ### `packages/sdk/src/page.test.ts` (unit)
@@ -933,6 +947,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | :-- | :-- | :-- | :-- |
 | `RSL-4, RSL-1, FJ1c: a page is plain data that renders after a JSON round trip` | A page with two slots and a document list | `genoa.page`, `JSON.parse(JSON.stringify(page))`, then a rendering hoist | Equal to the original, rendered the same, the documents not treated as children |
 | `RSL-4, FJ1e: an unpublished name is absent` | No tree | `genoa.page('home')` | `kind: 'absent'`, `page-absent: nothing is published as 'home'` |
+| `RSL-4: a failed page carries the name asked for` | No tree for `home`, then a tampered one | `genoa.page('home')` | `ok: false` with `name: 'home'` both times |
 | `RSL-4, TRD-2, FJ1e: a tree or publication that does not verify is refused` | A tampered tree, then a tampered publication | `genoa.page` | `kind: 'refused'` with the verifier's reason |
 | `RSL-4, FJ1e: storage that signals an outage is unreachable` | A source throwing `UnreachableError` for the tree, then for a publication, then answering non-JSON | `genoa.page` on each | `kind: 'unreachable'` with `fetch-failed: …` twice, then `not-json: …`, and no rejection |
 | `RSL-4, RSL-3, FJ1e: a resolver that signals an outage is unreachable` | A resolver rejecting with `UnreachableError('database-down', 'no route')` for one id | `genoa.page` | `kind: 'unreachable'`, `resolver-failed: authors/a1: database-down: no route` |
@@ -950,6 +965,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | `TRD-4: an id still unknown is not asked for again for 60,000 ms` | An id no manifest lists | Verified twice, then after 60,000 ms | One extra read, none for the second, then one again |
 | `TRD-4: unknown ids at once share one read` | Ten documents of ten unknown ids | Verified together | One extra manifest read |
 | `TRD-4: a key listed as revoked is refused without a read` | A kept copy revoking it | Verified | Refused, no read |
+| `TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first` | One unknown id recorded, then 5,000 ms later 1,024 more at once | 5,000 ms later one of the 1,024 is asked, then the first | No read, then one read |
 | `TRD-4: a failed or refused re-read is not answered from the old copy` | A copy past 60,000 ms, then a throwing read, then a rolled-back manifest | Verified | Throws, then `registry-rollback: …`, then accepted once reading works |
 
 ### `packages/sdk/src/execute/resolve.test.ts` (unit)
@@ -966,7 +982,7 @@ Existing tests keep their assertions on verification and containment. Those that
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `RND-1: a failed page renders nothing and answers its reason` | A page with `ok: false` | `genoa.render` | `{ ok: false, reason }` |
+| `RND-1: a failed page renders nothing and answers its reason` | `{ ok: false, name: 'home', kind: 'absent', reason }` | `genoa.render` | `{ ok: false, reason }` |
 | `RND-1: onfailure receives each node fault` | A child that throws | `genoa.render` with `onfailure` | Called once, `failures` holds the same entry |
 | `RND-1, RND-2: renderResolved grants no network unless given a fetch` | A component that calls its bridge | `renderResolved(root)` | The node fails |
 
@@ -981,6 +997,7 @@ Existing tests keep their assertions on verification and containment. Those that
 | `RND-3: unmount calls every Unmount once` | Two mounted nodes | `unmount` twice | Each `Unmount` called once |
 | `RND-3: a plain record with a mount key is not a renderer` | `components: { mount: fn }` | A page using a component named `mount` | `fn` is called as a component |
 | `RND-3: view refuses an unregistered component` | A renderer lacking one name | `genoa.view(page)` | `component-not-supplied: …` |
+| `RND-3: view refuses a failed page with its reason` | A page with `ok: false` | `genoa.view(page)` | `{ ok: false, reason }`, the page's reason |
 | `RND-3, RND-1: without a document a prebuilt node fails` | No `document` | `genoa.render` | `{ ok: false }` with `no-document: …` |
 
 ### `packages/sdk/src/manifest.test.ts` (unit)
@@ -1001,6 +1018,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `FWK-2: a new page replaces the old` | A mounted page | `page` changes | Only the new content |
 | `FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one` | A mixed page | Rendered with `svelte/server` | Prebuilt markup present, the dynamic element empty |
 | `FWK-2: outside a provided hoist the component fails` | No provider | Mounted | Throws `genoa-not-provided: GenoaPage is outside a provided hoist` |
+| `FWK-2: without onrefused a refusal reaches console.error` | A page using an unregistered component, no `onrefused` | Mounted | `console.error` gets the reason |
+| `FWK-2: GenoaPage forwards passthrough and onfailure` | Dynamic nodes, one reading `passthrough` and one throwing | Mounted with both props | The component gets the value, and `onfailure` the fault |
+| `FWK-2: Children outside a GenoaPage fails` | `Children` alone, under a provided hoist | Mounted | Throws `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
 ### `packages/react/src/page.test.tsx` (unit)
 
@@ -1014,6 +1034,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `FWK-2: a new page replaces the old` | A rendered page | `page` changes | Only the new content |
 | `FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one` | A mixed page | `renderToString` | Prebuilt markup present, the dynamic element empty |
 | `FWK-2: outside a provided hoist the component fails` | No provider | Rendered | Throws `genoa-not-provided: GenoaPage is outside a provided hoist` |
+| `FWK-2: without onrefused a refusal reaches console.error` | A page using an unregistered component, no `onrefused` | Rendered | `console.error` gets the reason |
+| `FWK-2: GenoaPage forwards passthrough and onfailure` | Dynamic nodes, one reading `passthrough` and one throwing | Rendered with both props | The component gets the value, and `onfailure` the fault |
+| `FWK-2: Children outside a GenoaPage fails` | `Children` alone, under a provided hoist | Rendered | Throws `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
 ### `packages/vue/src/page.test.ts` (unit)
 
@@ -1027,6 +1050,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `FWK-2: a new page replaces the old` | A mounted page | `page` changes | Only the new content |
 | `FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one` | A mixed page | `renderToString` | Prebuilt markup present, the dynamic element empty |
 | `FWK-2: outside a provided hoist the component fails` | No provider | Mounted | Throws `genoa-not-provided: GenoaPage is outside a provided hoist` |
+| `FWK-2: without onrefused a refusal reaches console.error` | A page using an unregistered component, no `onrefused` | Mounted | `console.error` gets the reason |
+| `FWK-2: GenoaPage forwards passthrough and onfailure` | Dynamic nodes, one reading `passthrough` and one throwing | Mounted with both props | The component gets the value, and `onfailure` the fault |
+| `FWK-2: Children outside a GenoaPage fails` | `Children` alone, under a provided hoist | Mounted | Throws `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
 ## Steps
 
@@ -1039,6 +1065,9 @@ Existing tests keep their assertions on verification and containment. Those that
 5. **Documents to current:** remove the RFC-0067 markers of `sdk.md`, fill the `- Test:` lines,
    mark FF1 and FF4 fixed, update `verified` and `docs/README.md`, regenerate `docs/MAP.md`, and set
    `status: auditing` with `commits`.
+
+   INI-1 and FWK-2 of `sdk.md` carry RFC-0068's text. They stay at `State: new (RFC-0068)` with
+   `Test: none yet` until RFC-0068 lands. Audit them against this RFC's `## Specification`.
 6. **Audit:** as below.
 
 **Stop points for the owner:** each new package needs a first publish on npm and a trusted publisher

@@ -668,7 +668,7 @@ type PageFailureKind = 'absent' | 'refused' | 'unreachable'
 
 type Page =
   | { ok: true, name: string, root: ResolvedNode }
-  | { ok: false, kind: PageFailureKind, reason: string }
+  | { ok: false, name: string, kind: PageFailureKind, reason: string }
 ```
 
 | Condition | `kind` | `reason` |
@@ -681,8 +681,8 @@ type Page =
 
 These are the only failures answered as `unreachable`. A `Source` or a resolver signals an outage by
 throwing an `UnreachableError`, which the package root exports. Any other error, such as a
-`TypeError` thrown by the site's resolver, makes `genoa.page` reject with that same error. `name` in
-an accepted page is the name asked for.
+`TypeError` thrown by the site's resolver, makes `genoa.page` reject with that same error. `name` is
+the name asked for, in a failed page too.
 
 - Test: none yet
 - Level: unit
@@ -837,7 +837,8 @@ Every framework package exports both, used as in this Svelte example:
 ```
 
 `<GenoaPage>` takes `page`, and optionally `passthrough`, `onrefused: (reason: string) => void` and
-`onfailure: (failure: NodeFailure) => void`. `<Children>` takes `nodes`, a slot's value.
+`onfailure: (failure: NodeFailure) => void`. `<Children>` takes `nodes`, a slot's value. `passthrough`
+and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` call (INI-2, RND-1).
 
 | Case | Outcome |
 | :-- | :-- |
@@ -849,8 +850,12 @@ Every framework package exports both, used as in this Svelte example:
 | Another `page` is passed | The new page replaces the old |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
-inside the framework tree is handled as the framework handles any other. A component outside a
-provided hoist fails with `genoa-not-provided: …`.
+inside the framework tree is handled as the framework handles any other.
+
+| Used outside its provider | Fails with |
+| :-- | :-- |
+| `<GenoaPage>` outside a provided hoist | `genoa-not-provided: GenoaPage is outside a provided hoist` |
+| `<Children>` outside a `<GenoaPage>` or a mounted component | `genoa-not-provided: Children is outside a GenoaPage or a mounted component` |
 
 - Test: none yet
 - Level: unit

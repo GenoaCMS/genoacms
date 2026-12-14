@@ -143,11 +143,12 @@ refuses, before signing, when any of these holds:
 | Bad timestamp | `publishedAt` or `compiledAt` is not finite | Refused |
 | Code/kind mismatch | Prebuilt carries `executables`, or dynamic carries none | Refused |
 | Bad bundle | Empty `executableCode`, invalid ceilings, or duplicate `platform` | Refused |
-| Missing prop name | Any attribute `name` is `''` | `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` (omitting `"<title>" ` when `schema.title` is empty) |
+| Missing prop name, titled | Any attribute `name` is `''` and `schema.title` is not empty | `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` |
+| Missing prop name, untitled | Any attribute `name` is `''` and `schema.title` is empty or absent | `components/missing-prop-name: attribute <uid> has no prop name. Set a prop name on every attribute before publishing.` |
 | Invalid, reserved, or duplicate prop name | Any attribute `name` fails CMP-15 (Prop names) | Exact CMP-15 error message |
 
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
-syntax, reserved, duplicate. Changing an attribute's `name` changes the description digest in PUB-2
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Changing an attribute's `name` changes the description digest in PUB-2
 (No change, no publication), so republishing after naming props is allowed. A dynamic component's
 publication has one executable.
 
@@ -409,6 +410,10 @@ sequenceDiagram
 
 ## Implementation
 
+RFC-0066 is implemented first of the three. In `sdk.md`, RSL-1, RSL-2 and RND-1 already carry
+RFC-0067's text: they stay at `State: new (RFC-0067)` with `Test: none yet`. This RFC implements its
+own `## Specification` of them and leaves those markers.
+
 ### Shared prop-name vocabulary (`@genoacms/internal/attributes`)
 
 In `packages/internal/src/components/attributes.js` and `attributes.d.ts`, export the canonical
@@ -616,7 +621,8 @@ export function requireValidPropNames (
 | :-- | :-- | :-- | :-- |
 | `CMP-15: requireValidPropNames accepts qualifying names, slots, and empty names when allowed` | Prebuilt header with `title`, `children`, `start`, `end`, and `''` | `requireValidPropNames(header, { allowEmpty: true })` runs | Does not throw |
 | `CMP-15: requireValidPropNames refuses invalid syntax, all 11 reserved names, and duplicates` | Prebuilt headers with `'1bad'`, `'a-b'`, `' head'`, each of the 11 reserved names, and duplicate `'title'` | `requireValidPropNames(header, { allowEmpty: true })` runs | Throws `PropNameError` with exact `components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:` message |
-| `CMP-15: requireValidPropNames refuses empty prop names when allowEmpty is false` | Prebuilt header with `name: ''` (with and without `schema.title`) | `requireValidPropNames(header, { allowEmpty: false })` runs | Throws `PropNameError` with `components/missing-prop-name:` naming title and uid (or uid alone when title is empty) |
+| `CMP-15: requireValidPropNames refuses empty prop names when allowEmpty is false` | Prebuilt header with `name: ''` (with and without `schema.title`) | `requireValidPropNames(header, { allowEmpty: false })` runs | Throws `PropNameError` with PUB-4's titled message, or its untitled one without a title |
+| `CMP-15: the refusal names the first violation in attributeOrder` | Keys `a` (`name: '1bad'`) then `b` (`name: 'key'`), with `attributeOrder` `['b', 'a']` | `requireValidPropNames` runs | Throws the `components/reserved-prop-name: "key" …` message |
 
 ### `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts` (unit)
 
@@ -643,6 +649,8 @@ export function requireValidPropNames (
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `PUB-4, CMP-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names` | Prebuilt and dynamic headers with `''`, `'attr-1'`, `'ref'`, and duplicate `'title'` | `buildComponentPublication` runs | Throws `PublicationPayloadError` with exact `components/missing-prop-name:`, `invalid`, `reserved`, or `duplicate` message |
+| `PUB-4, CMP-15: an empty prop name is refused with the titled or the untitled message` | `name: ''` with `schema.title` `'Hero heading'`, then with `''` | `buildComponentPublication` runs | PUB-4's titled message, then its untitled one, each filled in exactly |
+| `PUB-4: publishing refuses the first violation in attributeOrder` | Keys `a` (`name: ''`) then `b` (`name: 'key'`), with `attributeOrder` `['b', 'a']` | `buildComponentPublication` runs | Throws the `components/reserved-prop-name:` message of `b` |
 | `PUB-2: changing an attribute's prop name changes describingDigest` | Header before and after renaming `attribute.name` from UUID to `'heading'` | `describingDigest` computed on both | Digests differ |
 
 ### `packages/core/src/lib/script/components/publication/index.test.ts` (unit)
@@ -676,6 +684,7 @@ export function requireValidPropNames (
 | `PBL-2: attributeProps returns prop names paired with schema.title keys in attributeOrder` | Prebuilt publication with `a1` (`name: 'heading'`, `title: 'Hero heading'`) and `a2` (`name: 'body'`, `title: 'Main body'`) | `attributeProps` runs | Returns `{ ok: true, value: [{ name: 'heading', key: 'Hero heading' }, { name: 'body', key: 'Main body' }] }` |
 | `PBL-2: attributeProps refuses missing, invalid, reserved, and duplicate prop names` | Prebuilt publications with missing/`''`, `'550e8400-e29b'`, `'1a'`, each of 11 reserved names, and duplicate `'title'` | `attributeProps` runs on each | Refuses with `publication-attribute-missing-prop-name:`, `invalid-prop-name:`, `reserved-prop-name:`, or `duplicate-prop-name:` |
 | `PBL-2: attributeProps allows children and multiple slots` | Prebuilt publication with `children`, `start`, `end` | `attributeProps` runs | Returns `{ ok: true, value: [...] }` |
+| `PBL-2: attributeProps refuses the first violation in attributeOrder` | Keys `a` (`name: '1a'`) then `b` (`name: 'key'`), with `attributeOrder` `['b', 'a']` | `attributeProps` runs | `publication-attribute-reserved-prop-name: b: "key"` |
 
 ### `packages/sdk/src/execute/resolve.test.ts` (unit)
 
@@ -704,8 +713,8 @@ export function requireValidPropNames (
    - Implement SDK changes (`verify/publication.ts`, `verify/index.ts`, `execute/resolve.ts`, `execute/render.ts`, `src/index.ts`).
    - Update all four demos (`demo-svelte`, `demo-react`, `demo-vue`, `demo-vanilla`), demo seeders (`demo.ts`, `site.ts`), `e2e/pages.test.ts`, `e2e/components.test.ts`, `e2e/mcp.test.ts`, existing test fixtures, `WRAPPERS.md`, and `packages/docs`.
    - Remove every `it.fails` marker without changing assertions, and commit with `commit-subject`.
-4. **Documents to current:** remove `State: new (RFC-0066)` and `**New** (RFC-0066)` markers from `components.md`, `agent-access.md`, and `sdk.md`, fill `- Test:` lines, update `verified`, `docs/README.md`, and regenerate `docs/MAP.md`; set `status: auditing` with `commits`.
-5. **Audit:** run falsification audits on every added or changed statement and scenario audits on NJ1d, NJ3d, and FJ1a by an agent that wrote none of the code. Amend this RFC for any open finding, then set `status: implemented` with `audit`.
+4. **Documents to current:** remove `State: new (RFC-0066)` and `**New** (RFC-0066)` markers from `components.md`, `agent-access.md`, and `sdk.md`, fill their `- Test:` lines, update `verified`, `docs/README.md`, and regenerate `docs/MAP.md`; set `status: auditing` with `commits`. RSL-1, RSL-2 and RND-1 of `sdk.md` stay at `State: new (RFC-0067)` with `Test: none yet`.
+5. **Audit:** run falsification audits on every added or changed statement and scenario audits on NJ1d and NJ3d by an agent that wrote none of the code. Amend this RFC for any open finding, then set `status: implemented` with `audit`.
 
 ## Verification
 
@@ -718,12 +727,15 @@ pnpm --filter @genoacms/core run test:unit
 # all unit and browser tests pass
 pnpm -r build
 # all packages including demo-svelte, demo-react, demo-vue, demo-vanilla, and docs build with 0 errors
-node scripts/test-level.mjs e2e --target gcp
+node scripts/test-level.mjs e2e --target packages/core:e2e/components.test.ts
+node scripts/test-level.mjs e2e --target packages/core:e2e/pages.test.ts
+node scripts/test-level.mjs e2e --target packages/core:e2e/mcp.test.ts
 # in CI on main or locally with e2e credentials: all pass, NJ1d and NJ3d covered
 ```
 
 Run a falsification audit on every statement this RFC adds or changes (CMP-2, CMP-3, CMP-5, CMP-8,
-CMP-15, PUB-4, TOL-2, TOL-4, TOL-6, PBL-2, RSL-1, RSL-2, RND-1). Also run a scenario audit on NJ1d,
-NJ3d, and FJ1a (WORKFLOW §6.3), by an agent that did not write the code. Record the audits as
-Verification entries and name them in `audit`. Until no finding is open, this RFC stays `auditing`
+CMP-15, PUB-4, TOL-2, TOL-4, TOL-6, PBL-2, RSL-1, RSL-2, RND-1). Audit RSL-1, RSL-2 and RND-1
+against this RFC's `## Specification`, since `sdk.md` holds RFC-0067's text of them. Also run a
+scenario audit on NJ1d and NJ3d (WORKFLOW §6.3), by an agent that did not write the code. FJ1a is
+audited under RFC-0067. Record the audits as Verification entries and name them in `audit`. Until no finding is open, this RFC stays `auditing`
 and findings are fixed by amending it (WORKFLOW §8.2).
