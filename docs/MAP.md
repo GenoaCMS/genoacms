@@ -102,6 +102,7 @@ flowchart LR
   subgraph doc1 ["Components and pages"]
     NJ3(["Publish a component"])
     NJ6(["Build a page"])
+    NJ9(["Preview a saved page"])
   end
   subgraph doc2 ["Consumer SDK"]
     FJ1(["Render a page"])
@@ -111,9 +112,10 @@ flowchart LR
     WHJ2(["Resend or delete a failed delivery"])
     WHJ3(["Receive a page event"])
   end
-  actor --- NJ3 & NJ6 & FJ1 & FJ2 & WHJ2 & WHJ3
+  actor --- NJ3 & NJ6 & NJ9 & FJ1 & FJ2 & WHJ2 & WHJ3
   click NJ3 "architecture/components.md"
   click NJ6 "architecture/components.md"
+  click NJ9 "architecture/components.md"
   click FJ1 "architecture/sdk.md"
   click FJ2 "architecture/sdk.md"
   click WHJ2 "architecture/webhooks.md"
@@ -216,6 +218,7 @@ flowchart LR
     NJ6(["Build a page"])
     NJ7(["Delete pages"])
     NJ8(["Set a page's webhooks"])
+    NJ9(["Preview a saved page"])
   end
   subgraph doc5 ["Authentication contract"]
     CJ1(["Sign in"])
@@ -227,7 +230,7 @@ flowchart LR
     BJ2(["Manage files and directories"])
     BJ3(["Pick files for a field"])
   end
-  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
+  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
   click AJ1 "architecture/activity.md"
   click AJ2 "architecture/activity.md"
   click ZJ2 "architecture/authorization.md"
@@ -244,6 +247,7 @@ flowchart LR
   click NJ6 "architecture/components.md"
   click NJ7 "architecture/components.md"
   click NJ8 "architecture/components.md"
+  click NJ9 "architecture/components.md"
   click CJ1 "architecture/contracts/authentication.md"
   click CJ2 "architecture/contracts/authentication.md"
   click CJ3 "architecture/contracts/authentication.md"
@@ -466,6 +470,11 @@ flowchart LR
 | DOC-6 · Deleting one document | e2e | OJ4b | [architecture/collections.md](architecture/collections.md) |
 | DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
+| DRF-1 · A draft of the saved page (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-2 · The preview frame (new) | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
+| DRF-3 · Sending drafts (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-4 · What the editor says about the preview (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-5 · The build record (new) | unit, e2e | NJ6a, NJ9a | [architecture/components.md](architecture/components.md) |
 | DST-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
@@ -642,14 +651,14 @@ flowchart LR
 | PCK-4 · Picked values | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PGE-1 · A page entry | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-2 · Creating a page | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
-| PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b | [architecture/components.md](architecture/components.md) |
+| PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b, NJ9a | [architecture/components.md](architecture/components.md) |
 | PGE-4 · Editing a node | unit, e2e | NJ5b, NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-5 · Adding a child node | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
-| PGE-6 · The preview URL and files | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
+| PGE-6 · The preview URL and files | unit, e2e | NJ5b, NJ9c | [architecture/components.md](architecture/components.md) |
 | PGE-7 · Undoing and redoing a page | unit, e2e | NJ5c | [architecture/components.md](architecture/components.md) |
 | PGE-8 · Deleting pages | unit, e2e | NJ7a | [architecture/components.md](architecture/components.md) |
 | PGE-9 · Pages and the components they use | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
-| PGE-10 · Page permissions | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-10 · Page permissions | unit | NJ9a | [architecture/components.md](architecture/components.md) |
 | PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
@@ -663,8 +672,8 @@ flowchart LR
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
 | PRV-1 · A signed page draft | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-2 · The preview channel | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-3 · Showing a draft | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-2 · The preview channel | unit | FJ2a, FJ2b, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-3 · Showing a draft | unit | FJ2a, FJ2b, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
@@ -784,7 +793,7 @@ flowchart LR
 | TOL-11 · Setting values | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-12 · Moving a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-13 · Removing a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-14 · The preview URL | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-14 · The preview URL | unit | NJ9c | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-15 · Building and deleting a page | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-16 · Edits are undoable | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-17 · Tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
@@ -854,21 +863,24 @@ flowchart LR
   doc3["Collections"]
   doc4["Components and pages"]
   doc5["Logging contract"]
-  doc6["Signing in core"]
-  doc7["Storage in core"]
-  doc8["Page webhooks"]
+  doc6["Consumer SDK"]
+  doc7["Signing in core"]
+  doc8["Storage in core"]
+  doc9["Page webhooks"]
   doc1 ---|AJ1a, AJ1c| doc5
-  doc2 ---|TJ2a, TJ3a| doc4
-  doc3 ---|BJ3a| doc7
-  doc4 ---|NJ8b| doc6
-  doc4 ---|NJ6b, NJ6c| doc8
-  doc6 ---|WHJ3a, WHJ3b| doc8
+  doc2 ---|NJ9c, TJ2a, TJ3a| doc4
+  doc3 ---|BJ3a| doc8
+  doc4 ---|NJ9a, NJ9b| doc6
+  doc4 ---|NJ8b| doc7
+  doc4 ---|NJ6b, NJ6c| doc9
+  doc7 ---|WHJ3a, WHJ3b| doc9
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/collections.md"
   click doc4 "architecture/components.md"
   click doc5 "architecture/contracts/logging.md"
-  click doc6 "architecture/signing.md"
-  click doc7 "architecture/storage.md"
-  click doc8 "architecture/webhooks.md"
+  click doc6 "architecture/sdk.md"
+  click doc7 "architecture/signing.md"
+  click doc8 "architecture/storage.md"
+  click doc9 "architecture/webhooks.md"
 ```

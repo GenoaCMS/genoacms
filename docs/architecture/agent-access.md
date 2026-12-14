@@ -605,6 +605,11 @@ the node and every node below it from the page. Removing the root fails with
 
 `set_preview_url({ page, version, url })` sets the page's `previewURL` and returns `{ version }`.
 
+**New** (RFC-0069). It accepts the `url` that `components.md` PGE-6 accepts. That is `''`, or an
+absolute `http:` or `https:` URL with no user name or password. Any other is refused before the page
+is read, and nothing is written. The tool answers a result with `isError: true` and the text
+`pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`.
+
 - Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
 

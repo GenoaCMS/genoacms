@@ -57,7 +57,7 @@ document covers what the SDK does with a page tree and the publications it pins,
 packages do. Out of scope, and specified elsewhere: resolving keys, the key manifest and the
 consumer's mark ([`signing.md`](signing.md) VFY); the envelope ([`signing.md`](signing.md) ENV); what
 core writes into a tree and a publication ([`components.md`](components.md) TRE, PUB); and how the
-page editor builds, signs and sends a draft (issue #30).
+page editor builds, signs and sends a draft ([`components.md`](components.md) DRF).
 
 ### Use cases
 
