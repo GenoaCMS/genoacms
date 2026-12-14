@@ -7,13 +7,7 @@ import { GalaxySection } from './GalaxySection'
 import { Duo } from './Duo'
 import { Carousel } from './Carousel'
 
-/**
- * This consumer's components — ordinary React components, which is the point.
- *
- * They take **named props** and know nothing about GenoaCMS. A React developer writes these the way
- * they write anything else: hooks, state, context, all of it available. The only GenoaCMS-shaped
- * things in this file are `Children`, which renders a slot, and `components`, keyed by published name.
- */
+/** Ordinary React components; only `Children`, which renders a slot, is GenoaCMS's. */
 
 const DemoPage = ({ body }: { body: readonly ResolvedNode[] }): ReactNode =>
   <main className={ui.demoPage}><Children nodes={body} /></main>
@@ -36,6 +30,7 @@ const DemoNote = ({ text, order }: { text: string, order: number }): ReactNode =
     <p className={ui.demoNoteText}>{text}</p>
   </aside>
 
+/** Keyed by published name (RND-1). */
 const components = {
   demoPage: DemoPage,
   demoSection: DemoSection,

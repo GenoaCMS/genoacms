@@ -1,5 +1,7 @@
 declare global {
-  namespace App {}
+  namespace App {
+    interface Error { detail?: string }
+  }
 }
 
 export {}

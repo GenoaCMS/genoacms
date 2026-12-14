@@ -19,12 +19,7 @@ import GalaxySection from './site/GalaxySection.svelte'
 import Duo from './site/Duo.svelte'
 import Carousel from './site/Carousel.svelte'
 
-/**
- * This consumer's components — ordinary Svelte components, which is the point.
- *
- * They take named props and know nothing about GenoaCMS beyond `Children`, which renders a slot.
- * The only GenoaCMS-shaped thing here is this record, keyed by published name.
- */
+/** This consumer's components, keyed by published name (RND-1). */
 const components = {
   demoPage: DemoPage,
   demoSection: DemoSection,

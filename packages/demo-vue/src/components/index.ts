@@ -19,12 +19,7 @@ import GalaxySection from './site/GalaxySection.vue'
 import Duo from './site/Duo.vue'
 import Carousel from './site/Carousel.vue'
 
-/**
- * This consumer's components — ordinary single-file Vue components, which is the point.
- *
- * They take named props and know nothing about GenoaCMS beyond `Children`, which renders a slot.
- * The only GenoaCMS-shaped thing here is this record, keyed by published name.
- */
+/** This consumer's components, keyed by published name (RND-1). */
 const components = {
   demoPage: DemoPage,
   demoSection: DemoSection,

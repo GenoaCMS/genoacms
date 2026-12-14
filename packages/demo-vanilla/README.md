@@ -12,12 +12,56 @@ One of four demos that render the same page from the same SDK. They differ **onl
 | **`@genoacms/sdk`** | All of it. `genoa.render` returns a DOM node, so there is no integration package. |
 | **`src/components/`** | **Yours.** Plain functions returning DOM nodes, and `index.ts` naming which published component each one implements. |
 
-The application hoists the SDK once, with its components and its grants, and reads the page with
-`genoa.page`. That, and reading the bucket, is shared by all four demos and lives in
-`@genoacms/demo-support`.
+## The hoist
+
+`src/genoa.ts` hoists the SDK once, and everything imports it from there:
+
+```ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey,
+  storage: httpSource(origin),
+  components,
+  grants: { passthrough }
+})
+
+if (cmsOrigin) genoa.preview({ origin: cmsOrigin })
+```
+
+The settings come from `src/env.ts`. `src/page.ts` imports it, reads the page and swaps in drafts:
+
+```ts
+import { genoa } from './genoa'
+
+const page = await genoa.page(pageName)
+
+const show = async (draft?: DraftPage) => {
+  const next = await genoa.render(draft ?? page)
+  if (next.ok) main.replaceChildren(next.value, ...failureNote(next.failures))
+  else if (!draft) main.replaceChildren(refusalBox(notRendered(next.reason)))
+}
+
+await show()
+genoa.ondraft(page.name, draft => { void show(draft) })
+```
+
+`src/main.ts` imports `src/page.ts` dynamically inside a `try`, so a bad setting or a hoist that rejects is shown as a sentence.
+
+The parsing of the settings, the sentences shown when something fails, the styles and reading the
+bucket are shared by all four demos and live in `@genoacms/demo-support`. Nothing there calls the SDK
+for you.
 
 For a framework without a package,
 [`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write a renderer.
+
+## Previewing drafts
+
+With `VITE_GENOACMS_CMS_ORIGIN` set to the CMS's origin, the application calls
+`genoa.preview({ origin })` after the hoist. A page editor of that origin, framing this site, may then
+post a signed draft of the saved page, and `genoa.ondraft` renders it in place of the published page. Unset, the preview is off.
+
+The CMS does not send drafts yet.
 
 ## Running it
 

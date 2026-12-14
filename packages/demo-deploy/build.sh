@@ -21,9 +21,10 @@ functions="$here/functions"
 
 : "${VITE_GENOACMS_ROOT_PUBLIC_KEY:?set it to the instance root anchor, from Configuration -> Keys}"
 : "${VITE_GENOACMS_PAGE:=siteHome}"
+: "${VITE_GENOACMS_CMS_ORIGIN:=}"
 : "${GENOACMS_BUCKET:=genoacms}"
-: "${GENOACMS_REGISTRY_SEQUENCE_SECRET:=projects/genoacms/secrets/GENOACMS_KEY_REGISTRY_SEQUENCE/versions/latest}"
-export VITE_GENOACMS_ROOT_PUBLIC_KEY VITE_GENOACMS_PAGE
+# Exported even when empty, so that a demo's local `.env` cannot turn the preview on in a deploy.
+export VITE_GENOACMS_ROOT_PUBLIC_KEY VITE_GENOACMS_PAGE VITE_GENOACMS_CMS_ORIGIN
 
 # Each demo is its own site, so each fetches from its own origin at the root. No base path, and
 # nothing cross-origin.
@@ -49,8 +50,7 @@ cp "$packages/demo-support/dist/bucket.js" "$functions/bucket.js"
 # Generated rather than committed, because `.env` is gitignored repository-wide -- a checked-in one
 # would be absent from a fresh clone and the deploy would come up unconfigured. It holds no secret:
 # the name of a bucket, and an identity is still required to read it.
-printf 'GENOACMS_BUCKET=%s\nGENOACMS_REGISTRY_SEQUENCE_SECRET=%s\n' \
-  "$GENOACMS_BUCKET" "$GENOACMS_REGISTRY_SEQUENCE_SECRET" > "$functions/.env"
+printf 'GENOACMS_BUCKET=%s\n' "$GENOACMS_BUCKET" > "$functions/.env"
 
 for demo in react vue vanilla; do
   echo "--- building $demo"

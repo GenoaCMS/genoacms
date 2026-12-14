@@ -10,14 +10,69 @@ One of four demos that render the same page from the same SDK. They differ **onl
 | | |
 | :--- | :--- |
 | **`@genoacms/svelte`** | The integration: `svelte(components)` for the hoist, and `provideGenoa`, `GenoaPage` and `Children`. Nothing of it is copied into this application. |
-| **`src/components/`** | **Yours.** Ordinary SvelteKit components, `index.ts` naming which published component each one implements, and `ShownPage.svelte`, which provides the hoisted SDK and shows the page. |
+| **`src/components/`** | **Yours.** Ordinary SvelteKit components, `index.ts` naming which published component each one implements. |
 
-The application hoists the SDK once, with its components and its grants, and reads the page with
-`genoa.page`. That, and reading the bucket, is shared by all four demos and lives in
-`@genoacms/demo-support`.
+## The hoist
+
+`src/lib/genoa.ts` hoists the SDK once, and everything imports it from there:
+
+```ts
+import { hoistGenoa } from '@genoacms/sdk'
+import { svelte } from '@genoacms/svelte'
+import { storage } from '#storage'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey,
+  storage,
+  components: svelte(components),
+  grants: { passthrough }
+})
+
+if (cmsOrigin) genoa.preview({ origin: cmsOrigin })
+```
+
+The settings come from `src/lib/env.ts`. The page is read in a universal `load`, so it runs on the server
+and again in the browser:
+
+```ts
+// src/routes/+page.ts
+export const load: PageLoad = async () => {
+  const { genoa } = await import('#lib/genoa.js')
+  const { pageName } = await import('#lib/env.js')
+  return { page: await genoa.page(pageName) }
+}
+```
+
+```svelte
+<!-- src/routes/+page.svelte -->
+<script lang="ts">
+  import { genoa } from '#lib/genoa.js'
+
+  const { data }: PageProps = $props()
+  provideGenoa(genoa)
+</script>
+
+<GenoaPage page={data.page} />
+```
+
+The page is shown by name, so its drafts are followed. A bad setting or a hoist that rejects fails the
+import. `src/hooks.client.ts` and `src/hooks.server.ts` turn the error into a sentence, and
+`src/routes/+error.svelte` shows it.
+
+The parsing of the settings, the sentences shown when something fails, the styles and reading the
+bucket are shared by all four demos and live in `@genoacms/demo-support`. Nothing there calls the SDK
+for you.
 
 For a framework without a package,
 [`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write a renderer.
+
+## Previewing drafts
+
+With `VITE_GENOACMS_CMS_ORIGIN` set to the CMS's origin, the application calls
+`genoa.preview({ origin })` after the hoist. A page editor of that origin, framing this site, may then
+post a signed draft of the saved page, and `<GenoaPage>` shows it in place of the published page. Unset, the preview is off.
+
+The CMS does not send drafts yet.
 
 ## Running it
 
@@ -39,10 +94,19 @@ The published documents are served by a **real route** — `src/routes/artifacts
 other three use. A route survives `vite build`, so this demo can be built and previewed the way
 it would actually be deployed.
 
-The page is fetched in the browser and **not in `load`**, deliberately. SvelteKit would happily
-verify on the server and send the result down — and that is exactly what must not happen here.
-The claim is that a consumer verifies *for itself*; a page that arrived already verified has had
-that done on its behalf by something the browser cannot check.
+**The page is rendered on the server and verified again in the browser.** The server's HTML is what a
+visitor sees first. The browser then hoists with the same root key, reads the page itself and hydrates
+with what it verified, so nothing the server read is taken on trust: a document the browser refuses
+replaces the server's rendering with the refusal. For that reason the page is read in `+page.ts` and
+not in `+page.server.ts`, whose data the browser would be handed.
+
+The two sides differ only in where they read from, which `#storage` in `package.json` selects. The
+browser reads `/artifacts`; the server, which cannot fetch a relative URL, reads the bucket behind
+that route (`src/lib/storage.server.ts`). An absolute `VITE_GENOACMS_ORIGIN` is read by both.
+
+A component written in the CMS is an empty element in the server's HTML, filled in the browser. A
+server whose storage is unreachable when it first hoists answers errors until it restarts (FF5 in
+`docs/architecture/sdk.md`).
 
 ## The component contract
 

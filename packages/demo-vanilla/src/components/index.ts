@@ -2,20 +2,6 @@ import type { PrebuiltComponents } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import * as site from './site'
 
-/**
- * This consumer's components, as plain functions returning DOM nodes.
- *
- * ## The contract
- *
- * A component takes one props object, keyed by the prop names set in the CMS, and returns a `Node`
- * (RND-1). A slot arrives as `readonly Node[]` — its children, already rendered.
- *
- * ## Keyed by the published name
- *
- * Not by the name in the page. A publication is immutable, so the name it was released under never
- * changes; a page carries whatever the component was called when the page was built.
- */
-
 const element = (tag: string, className: string, ...children: Array<Node | string>): HTMLElement => {
   const node = document.createElement(tag)
   node.className = className
@@ -38,6 +24,7 @@ const demoCard = ({ title, body }: { title: string, body: string }): Node =>
 const demoNote = ({ text, order }: { text: string, order: number }): Node =>
   element('aside', ui.demoNote, element('span', ui.demoNoteOrder, String(order)), element('p', ui.demoNoteText, text))
 
+/** This consumer's components, keyed by published name (RND-1). */
 const components: PrebuiltComponents = {
   demoPage,
   demoSection,

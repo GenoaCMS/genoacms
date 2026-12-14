@@ -12,12 +12,52 @@ One of four demos that render the same page from the same SDK. They differ **onl
 | **`@genoacms/react`** | The integration: `react(components)` for the hoist, and `GenoaProvider`, `GenoaPage` and `Children`. Nothing of it is copied into this application. |
 | **`src/components/`** | **Yours.** Ordinary React components, and `index.tsx` naming which published component each one implements. |
 
-The application hoists the SDK once, with its components and its grants, and reads the page with
-`genoa.page`. That, and reading the bucket, is shared by all four demos and lives in
-`@genoacms/demo-support`.
+## The hoist
+
+`src/genoa.ts` hoists the SDK once, and everything imports it from there:
+
+```ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { react } from '@genoacms/react'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey,
+  storage: httpSource(origin),
+  components: react(components),
+  grants: { passthrough }
+})
+
+if (cmsOrigin) genoa.preview({ origin: cmsOrigin })
+```
+
+The settings come from `src/env.ts`. `src/App.tsx` imports it and shows the page, by name, so its drafts are followed:
+
+```tsx
+import { genoa } from './genoa'
+
+const page = await genoa.page(pageName)
+
+<GenoaProvider genoa={genoa}>
+  <GenoaPage page={page} onrefused={setRefused} />
+</GenoaProvider>
+```
+
+`src/main.tsx` imports `src/App.tsx` dynamically inside a `try`, so a bad setting or a hoist that rejects is shown as a sentence.
+
+The parsing of the settings, the sentences shown when something fails, the styles and reading the
+bucket are shared by all four demos and live in `@genoacms/demo-support`. Nothing there calls the SDK
+for you.
 
 For a framework without a package,
 [`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write a renderer.
+
+## Previewing drafts
+
+With `VITE_GENOACMS_CMS_ORIGIN` set to the CMS's origin, the application calls
+`genoa.preview({ origin })` after the hoist. A page editor of that origin, framing this site, may then
+post a signed draft of the saved page, and `<GenoaPage>` shows it in place of the published page. Unset, the preview is off.
+
+The CMS does not send drafts yet.
 
 ## Running it
 
