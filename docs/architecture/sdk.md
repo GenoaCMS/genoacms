@@ -150,6 +150,8 @@ site's to do.
 | # | Finding | State |
 | :-- | :-- | :-- |
 | FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | open, issue #48; to be fixed by the refactor of FU3 |
+| FF2 | **The test of FJ1b still passes when `hoistGenoa` answers before it verifies the key manifest.** Breaks nothing observable today, since the first page read verifies it. The test of INI-1 that would fail did not carry FJ1b. Found 2026-12-14 by FS1. | fixed by amending RFC-0064: that test of INI-1 carries FJ1b |
+| FF3 | **The test of FJ1b still passes when documents are fetched only after the publications.** Its tree holds one reference and its storage answers at once, so the order of the fetches cannot be seen. The test of RSL-3 that gates the publications did not carry FJ1b. Found 2026-12-14 by FS1. | fixed by amending RFC-0064: that test of RSL-3 carries FJ1b |
 
 ### History
 
@@ -161,6 +163,10 @@ verification by `signing.md` VFY.
 The tests are `unit`, in Node with vitest, in `packages/sdk/src/`. Rendering is tested with jsdom.
 The demos render pages the CMS signed (`components.md` Verification), outside every level. No test
 yet carries an ID of this document.
+
+**FS1.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, and
+scenario audit of FJ1b, at `8c10c2f4`, by an agent that wrote none of the code. Removing a step of
+FJ1b left its test passing twice: FF2, FF3.
 
 ## Specification
 

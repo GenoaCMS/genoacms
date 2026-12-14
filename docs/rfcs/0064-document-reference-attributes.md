@@ -327,6 +327,16 @@ Existing SDK tests gain statement-ID prefixes without changing assertions:
 | `packages/sdk/src/execute/module.test.ts` | every `it` | `RND-2: ` |
 | `packages/sdk/src/execute/dom.test.ts` | every `it` | `RND-2: ` |
 
+### Audit amendment (NS4, FS1)
+
+The audits NS4 and FS1 found NF35, FF2 and FF3, fixed as follows:
+
+| Finding | Change |
+| :-- | :-- |
+| NF35 | `referencesOf` takes only array values, and from them only objects whose `collection` and `id` are strings. |
+| FF2 | The test `INI-1: hoisting verifies the key manifest before it answers` carries FJ1b in its title. No assertion changes. |
+| FF3 | The test `RSL-3: every document is resolved once and all at once, with the publications` carries FJ1b in its title. No assertion changes. |
+
 ## Files
 
 **Modify or create only:**
@@ -359,6 +369,8 @@ Existing SDK tests gain statement-ID prefixes without changing assertions:
 | `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/evidence/permissionMatrix.test.ts` | Harness only: mock `./references.server`; await `authorize` and pass `addedReferences: []` in `applyPageEdit` stub. |
 | Tests | As listed under Tests and Implementation (existing SDK test retitling). |
 | `docs/architecture/components.md`, `sdk.md`, `agent-access.md`, `collections.md`, `docs/README.md`, `docs/MAP.md` | Updated to current after the code (Steps 6). |
+| `packages/core/src/lib/script/components/page/references.server.ts`, `references.server.test.ts` | **Audit amendment.** A damaged stored value references nothing (NF35). |
+| `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/execute/resolve.test.ts` | **Audit amendment.** One title each gains FJ1b (FF2, FF3). |
 
 ## Tests
 
@@ -405,6 +417,7 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 | `PGE-15: the documents of a node are read whole, without the user's permissions` | Stored reference into a collection with a field no grant names | `readReferencedDocuments` runs | Every field of the document is in `fields`, in COL-4 order, with its kind |
 | `PGE-15: each reference answers found, absent, no collection, or the failure` | Four references: found, missing document, `collection/not-found`, read throwing `boom` | `readReferencedDocuments` runs | States are `found`, `absent`, `no-collection`, and `failed` with `boom` |
 | `PGE-15: only the stored references of the node are read` | Target node and a second node of the page with other references | `readReferencedDocuments` runs for the first node | Only the first node's documents are requested |
+| `PGE-15: a damaged stored value references nothing` | A node whose `documentReference` values are `null`, `'corrupted'`, and `[null, 'x', { collection: 1, id: 'a' }, { collection: 'authors', id: '1' }]` | The node's documents are read | Only `authors/1` is read, and nothing rejects |
 
 ### `packages/core/src/lib/script/components/page/pages.test.ts` (unit)
 
@@ -517,7 +530,7 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 | :-- | :-- | :-- | :-- |
 | `RSL-3: a reference without a resolver refuses the page before anything is fetched` | Tree referencing `a` and `b`, resolvers for neither | Resolution runs | Refuses `document-resolver-missing: 'a', 'b'`; no publication or resolver requested |
 | `RSL-3: a reference without a resolver refuses the page before anything is fetched` | Tree referencing `constructor`, resolvers `{}` | Resolution runs | Refuses `document-resolver-missing: 'constructor'` |
-| `RSL-3: every document is resolved once and all at once, with the publications` | Two nodes referencing `a/1` and one `a/2`, resolvers and publications gated | Resolution starts, then releases | `a/1` and `a/2` requested once before release; both nodes hold same (`===`) `a/1` |
+| `RSL-3, FJ1b: every document is resolved once and all at once, with the publications` | Two nodes referencing `a/1` and one `a/2`, resolvers and publications gated | Resolution starts, then releases | `a/1` and `a/2` requested once before release; both nodes hold same (`===`) `a/1` |
 | `RSL-3: documents arrive in reference order, an undefined answer left out` | References `a/1`, `a/2`, `a/3`, where `a/2` answers `undefined` and `a/3` settles before `a/1` | Resolution finishes | Value is `[doc1, doc3]`; list is frozen and `doc1` is not |
 | `RSL-3, RSL-2: a list of documents is never children, whatever it holds` | Document shaped as `ResolvedNode` with `executable` | Resolved and rendered | `isChildren` is false; component receives list as is, evaluating no bundle |
 | `RSL-3, RSL-2: a list of documents is never children, whatever it holds` | Resolver answering `undefined` for the only reference | Resolved | `isChildren` is false for the empty list too |
@@ -529,7 +542,7 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `INI-1: hoisting verifies the key manifest before it answers` | Source counting reads | `hoistGenoa` (imported from package root) resolves | Manifest read and verified, no tree read, `genoa.verifier` uses given `platforms` |
+| `INI-1, FJ1b: hoisting verifies the key manifest before it answers` | Source counting reads | `hoistGenoa` (imported from package root) resolves | Manifest read and verified, no tree read, `genoa.verifier` uses given `platforms` |
 | `INI-1: hoisting rejects an absent, unreachable or refused manifest` | Source with absent manifest | `hoistGenoa` runs | Rejects with `UnreachableError('registry-absent')` |
 | `INI-1: hoisting rejects an absent, unreachable or refused manifest` | Unreachable source | `hoistGenoa` runs | Rejects with the source's error |
 | `INI-1: hoisting rejects an absent, unreachable or refused manifest` | Source with refused manifest | `hoistGenoa` runs | Rejects with `Error('registry-rollback: …')` |
@@ -544,6 +557,7 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 5. **language adapter and SDK**: `emit.ts`, `pageTree.ts`, `resolve.ts`, `render.ts`, `hoist.ts`, `index.ts`, and the docs site pages. Remove every `it.fails` of this RFC and change no assertion. Commit with the subject above.
 6. **Documents to current.** Apply the changed statement text, remove `State:` from added statements, and name their test files alongside `sdk.md`'s existing statements. Remove **New** from NJ1c, NJ5d, FJ1b, and the ND/FD entries. Update `verified`, README rows, and `MAP.md`, and set `status: auditing` with `commits`.
 7. **Audit**: a falsification audit of every statement above, and a scenario audit of NJ1c, NJ5d, and FJ1b, by an agent that wrote none of the code. Findings amend this RFC.
+8. **Audit amendment.** Retitle the two tests of FF2 and FF3, and write the test of NF35 as an expected failure. Commit them alone. Then apply §Implementation's audit amendment, remove the marker, and commit the code alone.
 
 ## Verification
 

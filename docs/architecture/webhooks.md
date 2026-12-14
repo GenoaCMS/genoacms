@@ -263,6 +263,9 @@ under the same document type.
 | # | Finding | State |
 | :-- | :-- | :-- |
 | WHF1 | **Two resends at once, a resend and a delete, or a resend while its build is still delivering, can lose a failure record, so a URL that never got the event drops off `Failed deliveries`.** Breaks the intent of DLV-3. The storage contract has no conditional delete and `uploadObject` returns no version (`components.md` NF21), so neither DLV-3's delete nor DLV-2's final write can be conditional. Found 2026-12-13 while drafting RFC-0065. | open, deferred by the user 2026-12-13 |
+| WHF2 | **A principal without `config:webhooks:manage` who sends `resend` or `delete` without a `deliveryId` is told the field is missing instead of being refused.** Breaks `authorization.md` ENF-1 and HKS-4. The actions checked the field before the services checked the permission. Found 2026-12-14 by WHS1. | fixed by amending RFC-0065: HKS-6 orders the permission first |
+| WHF3 | **A wait that ends past the budget starts one more attempt with no time left, and its `timeout` replaces the last answer as the reason.** DLV-1 checked the deadline only before the wait, so a late timer let the next attempt start at the deadline. Found 2026-12-14 by WHS1. | fixed by amending RFC-0065: DLV-1 stops after a wait that reaches the deadline |
+| WHF4 | **A record listing one URL twice stops `Failed deliveries` from rendering, so no failed delivery can be resent or deleted from the screen.** Breaks HKS-6. DLV-2 matched such a record, and the screen keys outstanding URLs by URL. The CMS never writes one (DLV-1 tells each URL once), but a damaged or hand-edited file can hold one. Found 2026-12-14 by WHS1. | fixed by amending RFC-0065: such a record does not match DLV-2 and is listed `unreadable` |
 
 ### History
 
@@ -271,6 +274,11 @@ None.
 ### Verification
 
 None yet: every statement is **New** (RFC-0065).
+
+**WHS1.** 2026-12-14, falsification audit of every statement RFC-0065 adds or changes, and scenario
+audit of WHJ3a and WHJ3b, at `8c10c2f4`, by an agent that wrote none of the code, with throwaway
+tests in Node and Chromium. Counterexamples: WHF2 to WHF4. WHJ1a, WHJ1b, WHJ2a to WHJ2c,
+`components.md` NJ6b, NJ6c, NJ8a and NJ8b are tested only at `e2e`, and were not audited.
 
 ## Specification
 
@@ -345,6 +353,7 @@ for attempt in 1..attempts:
   delay = backoffMilliseconds × 2^(attempt − 1)
   if now + delay >= deadline: stop
   wait delay
+  if now >= deadline: stop
 fail with the reason of the last attempt
 ```
 
@@ -375,7 +384,7 @@ a lowercase version 4 UUID (EVT-1) equal to the file's name without `.json`; `ev
 exactly `event`, equal to `page.built`, `page`, a non-empty string, and `treeDigest`, 64 lowercase
 hexadecimal characters (EVT-2); `createdAt` a string that `new Date(createdAt).toISOString()`
 returns unchanged; and `outstanding` a non-empty array of objects, each with exactly `url`, `reason`
-and `at`, strings, `at` of the same form as `createdAt`.
+and `at`, strings, `at` of the same form as `createdAt`, and no two with the same `url`.
 
 It first lists every URL with the reason `pending`. When the delivery ends, the record is deleted if
 every URL was delivered, and otherwise rewritten with only the URLs that failed, each with its
@@ -514,8 +523,9 @@ and the card leaves the list. A file there that is not JSON or does not match DL
 version 4 UUID before `.json`. With no file there, the screen shows `No failed deliveries.` A file
 gone between the listing and its read is left out. When the directory cannot be listed, or a file in
 it cannot be read for another reason than its absence, loading the screen answers 503 with the
-reason. A
-missing or empty `deliveryId` fails with 400 `{ reason: 'webhooks/delivery-id-required' }`, and a
+reason. Each action
+checks `config:webhooks:manage` (HKS-4) before it reads its fields, and is refused with 403
+`{ reason: 'permission-denied' }` without it. A missing or empty `deliveryId` then fails with 400 `{ reason: 'webhooks/delivery-id-required' }`, and a
 refusal of DLV-3 or DLV-4 with 409 `{ reason }`.
 
 - Test: none yet

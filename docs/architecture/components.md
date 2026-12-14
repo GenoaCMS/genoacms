@@ -549,6 +549,7 @@ otherwise.
 | NF32 | **`/components/pages` could record a `components:read` denial asynchronously after answering, and the PGE-10 test would not notice (PGE-10).** The test inspected activity records immediately after `load` resolved, missing an unawaited fire-and-forget denial. Found 2026-12-10 by the falsification audit of RFC-0054 (NS1). | fixed, RFC-0054 (`e21aecff`) |
 | NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
+| NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
 
 ### History
 
@@ -622,6 +623,10 @@ threw `TypeError` instead of treating a draft with a `null`/non-object node or a
 unreadable (`CMP-10`, `PGE-8`). Fixed in `8f3747a9` and closed the surviving test gaps
 (`dependents.server.test.ts`, `catalog.test.ts`, `tree/index.test.ts`, `publication/io.server.test.ts`,
 `pages/actions.test.ts`).
+
+**NS4.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, at
+`8c10c2f4`, by an agent that wrote none of the code, with throwaway unit tests. Counterexample:
+NF35. NJ1c and NJ5d are tested only at `e2e`, and were not audited for scenarios.
 
 ## Specification
 
@@ -1313,7 +1318,9 @@ attributes reference, and nothing a request names otherwise. It reads them with 
 beyond the `pages:read` that opening the page needs, and does not apply the field restrictions of
 `collections.md` DOC-2 (ND25). It reads them after the node answers, so opening a page reads what
 PGE-13 says and no more before it answers. Each read answers the document, its absence, the
-collection's absence (`collection/not-found`, COL-2), or the failure's message.
+collection's absence (`collection/not-found`, COL-2), or the failure's message. A stored value that
+is not an array references nothing, and neither does an entry of one that is not an object whose
+`collection` and `id` are strings.
 
 - Test: none yet
 - Level: unit

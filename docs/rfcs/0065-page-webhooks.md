@@ -786,6 +786,16 @@ Register `tool('set_webhook_urls', 'Sets the webhook URLs of a page.', object({ 
 
 **Test harnesses and docs site:** Unit tests needing HTTP start a `node:http` server on `127.0.0.1`, port 0, in-process, never mocking `fetch`. `packages/core/e2e/receiver.ts` runs an in-process `node:http` server on `127.0.0.1`, port 0, recording requests and returning test-controlled statuses, with `http://127.0.0.1:<port>` added on `/configuration/security` in `beforeAll`. `packages/docs` adds a receiver guide under `Operations` as `Page webhooks` (`/guide/webhooks/`).
 
+### Audit amendment (WHS1)
+
+The audit WHS1 found WHF2 to WHF4, fixed as follows:
+
+| Finding | Change |
+| :-- | :-- |
+| WHF2 | In `resend` and `delete` of `/configuration/webhooks`, call `requirePermission(ctx, 'config:webhooks:manage')` before reading `deliveryId`. `withPermissionActions` already turns the denial into 403 `{ reason: 'permission-denied' }`. |
+| WHF3 | In `deliverTo`, after `await plan.sleep(delay)`, return the last attempt's reason when `Date.now() >= plan.deadline`. |
+| WHF4 | `parseDeliveryRecord` refuses a record whose `outstanding` repeats a `url`, so the screen lists it as unreadable. |
+
 ## Files
 
 **Modify or create only:**
@@ -832,6 +842,9 @@ Register `tool('set_webhook_urls', 'Sets the webhook URLs of a page.', object({ 
 | `packages/docs/src/routes/guide/webhooks/+page.md` (**new**), `packages/docs/vite.config.ts` | Add receiver guide listed in sidebar under `Operations` as `Page webhooks` (`/guide/webhooks/`). |
 | `packages/docs/src/routes/guide/authorization/+page.md`, `packages/docs/src/routes/guide/agents/+page.md`, `packages/docs/src/routes/reference/mcp/+page.md` | Document `config:webhooks:manage` permission and `set_webhook_urls` MCP tool. |
 | `docs/architecture/*.md`, `docs/README.md`, `docs/MAP.md` | Update architecture docs, index, and map to current (step 8). |
+| `packages/core/src/routes/(admin)/configuration/webhooks/+page.server.ts`, `page.server.test.ts` | **Audit amendment.** Permission before `deliveryId` (WHF2). |
+| `packages/core/src/lib/script/webhooks/delivery.server.ts`, `delivery.server.test.ts` | **Audit amendment.** No attempt after a wait that reaches the deadline (WHF3). |
+| `packages/core/src/lib/script/webhooks/records.server.ts`, `records.server.test.ts` | **Audit amendment.** A repeated outstanding `url` does not match DLV-2 (WHF4). |
 
 ## Tests
 
@@ -904,6 +917,7 @@ Every test is written first, marked `it.fails`, by a session that has not seen t
 | `DLV-1: a page is told at most 16 distinct URLs` | 18 listed-origin URLs where the second duplicates the first | Delivered | First 16 distinct URLs get 1 request each, 17th fails `too-many-urls`, first appears once |
 | `DLV-1: an origin the policy does not list is sent nothing` | Only receiver A's origin listed | Delivered to A and B | A is `delivered`, B fails `origin-not-allowed: <B's origin>` with 0 requests, order preserved |
 | `DLV-1: a URL breaking PGE-18's rules is sent nothing and fails with invalid-url, before its origin is checked` | Receiver A listed, B unlisted; `not a url`, `ftp://127.0.0.1:<port>/h`, `http://user:pw@127.0.0.1:<port>/h`, 2049-char `http://127.0.0.1:<port>/…` (B's port), and A | Delivered | Resolves; first four fail `invalid-url` (not `origin-not-allowed`) in order, B gets 0 requests, A gets 1 and is `delivered` |
+| `DLV-1: a wait that ends past the deadline starts no further attempt` | Receiver answering 503; `attempts: 3`, `backoffMilliseconds: 100`, `budgetSeconds: 1`, a `sleep` that moves the clock past the deadline | Delivered | 1 request received, fails `status 503` |
 
 ### `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts` (unit)
 
@@ -936,6 +950,7 @@ Uses memory storage honoring preconditions.
 | `DLV-4: an unreadable file is deleted too, and an absent one is not an error` | File `<uuid>.json` holding `{}`, then no file for a UUID | Deleted | First is removed; second resolves leaving storage unchanged |
 | `DLV-4: an id that is not a version 4 UUID touches nothing` | `../security/policy`, `junk`, and uppercase UUID of an existing record | Deleted | Each throws `webhooks/no-such-delivery: <id>` and storage is unchanged |
 | `DLV-3: a resend checks the origins again` | Record whose URL's origin was removed from the policy | Resent | Sends nothing and record keeps the URL with `origin-not-allowed: <origin>` |
+| `DLV-2: a record listing one URL twice does not match` | `<uuid>.json` matching DLV-2 except that `outstanding` holds `https://hooks.test/h` twice | Records listed | Listed as `{ ok: false, name: '<uuid>.json', deliveryId: '<uuid>' }` |
 
 ### `packages/core/src/lib/script/webhooks/settings.test.ts` (unit)
 
@@ -979,6 +994,7 @@ Uses memory storage honoring preconditions.
 | `HKS-6: records list newest first, then each unreadable file by its name, with its deliveryId only when named by one` | Records at `t1 < t2`, `junk.json`, and `<uuid>.json` holding `{}` | `load` runs | Lists `t2`, `t1`, `{ ok: false, name: '<uuid>.json', deliveryId: '<uuid>' }`, then `{ ok: false, name: 'junk.json' }` (no `deliveryId`) |
 | `HKS-5: a blank field restores the default, a non-numeric one is refused` | Stored `{ backoffMilliseconds: 500, attempts: 4 }` | `save` runs with `backoffMilliseconds=` (blank) and `attempts=4` | Stored becomes `{ attempts: 4 }` and screen shows `backoffMilliseconds` 1000 |
 | `HKS-5: a blank field restores the default, a non-numeric one is refused` | Stored settings | `save` runs with `attempts=abc` | 409 `webhooks/invalid-setting: attempts must be an integer from 1 to 5` and nothing changes |
+| `HKS-6, ENF-1: resend and delete refuse a principal without the permission before reading the deliveryId` | Principal with no grants | `resend` posts no `deliveryId`, `delete` posts an empty one | Each answers 403 `{ reason: 'permission-denied' }` |
 
 ### `packages/core/src/routes/(admin)/configuration/webhooks/DeliverySettings.browser.test.ts` (unit)
 
@@ -1116,6 +1132,7 @@ These tests run in listed order in one file, sharing `packages/core/e2e/receiver
 7. **Screen, SDK, docs site.** Implement `/configuration/webhooks`, the index card, navigation, SDK (`pageEvent.ts`, `client.ts`, `index.ts`), docs pages, `e2e/receiver.ts`, and `e2e/webhooks.test.ts`. Remove remaining markers and commit the code alone with `commit-subject`.
 8. **Documents to current.** In each `architecture` doc, drop `State: new (RFC-0065)` and **New** notes, add new `Test:` files, apply changed statements, and set `verified`. Update `docs/README.md`, run `node docs/tools/map.mjs docs`, set `status: auditing` with `commits`, and commit docs alone.
 9. **Audit.** Run a falsification audit on all added or changed statements and a scenario audit on NJ6b, NJ6c, NJ8a, NJ8b, WHJ1a, WHJ1b, WHJ2a, WHJ2b, WHJ2c, WHJ3a, WHJ3b by an agent that wrote no code. Fix findings by amending this RFC (WORKFLOW §8.2), then set `status: implemented` with `audit`.
+10. **Audit amendment.** Write the three tests of WHF2 to WHF4 as expected failures and commit them alone. Then apply §Implementation's audit amendment, remove their markers, and commit the code alone.
 
 ## Verification
 
