@@ -107,6 +107,24 @@ describe('delivering an event', () => {
     expect(receiver.requests).toHaveLength(1)
   })
 
+  it.fails('DLV-1: a wait that ends past the deadline starts no further attempt', async () => {
+    const receiver = await startReceiver({ status: 503 })
+    const settings = { ...SETTINGS, backoffMilliseconds: 100, budgetSeconds: 1 }
+    const now = Date.now.bind(Date)
+    let slept = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + slept)
+    const sleep = vi.fn(async (_ms: number) => { slept += settings.budgetSeconds * 1_000 })
+
+    try {
+      const outcome = await deliver({ urls: [receiver.url], settings, sleep })
+
+      expect(receiver.requests).toHaveLength(1)
+      expect(outcome).toEqual({ delivered: [], failed: [{ url: receiver.url, reason: 'status 503' }] })
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
   it('DLV-1: every URL is sent at once', async () => {
     const first = await startReceiver({ status: 200, delayMs: 800 })
     const second = await startReceiver({ status: 200, delayMs: 800 })

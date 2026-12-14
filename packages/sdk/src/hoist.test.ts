@@ -69,7 +69,7 @@ const bucket = (): Record<string, unknown> => ({
 const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
 
 describe('hoisting the SDK', () => {
-  it('INI-1: hoisting verifies the key manifest before it answers', async () => {
+  it('INI-1, FJ1b: hoisting verifies the key manifest before it answers', async () => {
     const { source, reads } = keys.recordingSource(bucket())
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, platforms: [ELSEWHERE_PLATFORM] })

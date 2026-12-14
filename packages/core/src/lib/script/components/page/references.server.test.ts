@@ -148,4 +148,20 @@ describe('reading the referenced documents', () => {
     expect(read.map((each: Parsed) => `${each.collection}/${each.id}`)).toEqual(['test/d1'])
     expect(database.read).toEqual(['test/d1'])
   })
+
+  it.fails('PGE-15: a damaged stored value references nothing', async () => {
+    memoryDatabase.set('authors', '1', { name: 'Ada' })
+    const damaged = header('damaged', 'Damaged', ['r1', 'r2', 'r3'].map(uid => attribute.documentReference(uid, 'authors')))
+
+    const outcome = await outcomeOf(async () => await readReferencedDocuments(node('n1', damaged, {
+      r1: null,
+      r2: 'corrupted',
+      r3: [null, 'x', { collection: 1, id: 'a' }, reference('authors', '1')]
+    })))
+
+    expect(outcome).not.toHaveProperty('thrown')
+    expect(outcome.returned).toMatchObject([{ collection: 'authors', id: '1', state: 'found' }])
+    expect(outcome.returned).toHaveLength(1)
+    expect(database.read).toEqual(['authors/1'])
+  })
 })

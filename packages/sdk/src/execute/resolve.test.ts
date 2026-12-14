@@ -490,7 +490,7 @@ describe('resolving documents', () => {
     expect(asked).toEqual([])
   })
 
-  it('RSL-3: every document is resolved once and all at once, with the publications', async () => {
+  it('RSL-3, FJ1b: every document is resolved once and all at once, with the publications', async () => {
     const pins: string[] = []
     const requested: string[] = []
     const pubResolvers = new Map<string, (value: unknown) => void>()
