@@ -462,7 +462,7 @@ describe('the matrix is complete over the service surface', () => {
     expect(operationNames).toEqual(expect.arrayContaining(exported))
   })
 
-  it('covers every export of the webhooks service', async () => {
+  it('ENF-1: covers every export of the webhooks service', async () => {
     const service = await webhooks()
     const exported = Object.keys(service).filter(key => typeof service[key] === 'function')
 
@@ -494,7 +494,7 @@ describe('the permission matrix', () => {
     }))
   )
 
-  it.each(cells)('$roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
+  it.each(cells)('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
     expect(await isAllowed(roleName, operation)).toBe(expected)
   })
 })
@@ -507,7 +507,7 @@ describe('default deny', () => {
     }
   })
 
-  it('refuses a principal with no grants at RFC-0065\'s service functions', async () => {
+  it('ENF-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
     for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
@@ -636,7 +636,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
-  it('is permitted there too', async () => {
+  it('ENF-3, PGE-10: is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0065) {
       await operations[operation](declaredAdmin)
