@@ -40,6 +40,7 @@ const page = await genoa.page('home')
 genoa.ondraft('home', async draft => {            // undefined: the draft is discarded
   const next = await genoa.render(draft ?? page)
   if (next.ok) main.replaceChildren(next.value)
+  else if (!draft) main.replaceChildren()       // nothing is published to go back to
 })
 ```
 
@@ -494,7 +495,7 @@ The view is derived again from whatever is shown.
 | `packages/vue/src/GenoaPage.ts` | Show drafts (FWK-2). |
 | Tests | The test files under `## Tests`. |
 | `packages/docs/src/routes/guide/consumer/+page.md` | Turning preview on, the swap without a framework package, framing headers. |
-| `.changeset/preview-channel.md` | `@genoacms/sdk` and the three framework packages, patch. |
+| `.changeset/preview-channel.md` | `@genoacms/sdk` only, patch. The framework packages are not yet published, and first publish as `0.1.0` (RFC-0067). |
 | `docs/architecture/sdk.md`, `docs/README.md`, `docs/MAP.md`, `docs/rfcs/README.md` | Updated to current after the code (Steps 5). |
 
 ## Tests

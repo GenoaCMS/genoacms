@@ -437,6 +437,7 @@ origin that frames the site. Revoking its key is the only way to end it.
 genoa.ondraft('home', async draft => {            // undefined: the draft is discarded
   const next = await genoa.render(draft ?? page)
   if (next.ok) main.replaceChildren(next.value)
+  else if (!draft) main.replaceChildren()       // nothing is published to go back to
 })
 ```
 
