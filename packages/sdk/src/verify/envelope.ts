@@ -1,23 +1,7 @@
 import { digest, CanonicalizationError, type JsonValue } from './canonical.js'
 import { getAlgorithm, isAlgorithmName } from './algorithms.js'
 
-/**
- * The signed envelope, and what verifying one means.
- *
- * ## The signature is not over the payload
- *
- * It is over the digest of `{ alg, keyId, type, payload }`, rebuilt here from the envelope. The
- * outer fields exist only so the right key can be found before verification, and binding them closes
- * three substitutions available to anyone who can write to the storage: weakening `alg` to a lesser
- * recognized algorithm, rewriting `keyId` to a key whose signatures they can produce, and presenting
- * one document's valid signature as another document.
- *
- * ## `expectedType` is a parameter, not something read from the envelope
- *
- * A verifier that accepted whatever `type` the document declared would verify a genuine signature
- * over a genuine document and simply be looking at the wrong one. The caller knows what it asked
- * storage for; that is what has to match.
- */
+// ENV-1, ENV-2, ENV-5
 
 interface SignedEnvelope {
   alg: string
@@ -134,8 +118,7 @@ const verifyEnvelope = (
       payload: envelope.payload
     })
   } catch (error) {
-    // The payload came from storage and may hold something JCS cannot represent. That is a failed
-    // verification, not a crash.
+    // ENV-5
     const reason = error instanceof CanonicalizationError ? error.message : String(error)
     return { valid: false, reason: `envelope-payload-uncanonicalizable: ${reason}` }
   }

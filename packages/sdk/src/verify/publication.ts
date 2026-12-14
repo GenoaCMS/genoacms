@@ -5,53 +5,7 @@ import type { PropNameIssue } from '@genoacms/internal/attributes'
 import type { JsonValue } from './canonical.js'
 import type { Read } from './pageTree.js'
 
-/**
- * A published component: what it accepts, and the code to run if it has any.
- *
- * Re-stated from the published format rather than imported from the CMS, for the reason the page
- * tree is: this is what an application receives, and an application has no reason to depend on the
- * thing that produced it.
- *
- * ## One document, where there were two
- *
- * A publication used to arrive as a header and an executable, signed separately and fetched
- * separately. Both could be genuine and still not belong together — a correctly signed description
- * from one release beside correctly signed code from another, the shapes disagreeing, the bundle
- * called with the wrong parameter list, and neither document invalid. A `sharesPublication` check
- * existed to catch exactly that, and it was the kind of check every test of the happy path passes
- * without.
- *
- * **That check is gone because the pairing is gone.** One document cannot be paired with itself
- * wrongly. What remains of the property is a *shape* rule, enforced by the reader below: a prebuilt
- * component's payload carries no bundle, a dynamic one's carries at least one. Those two used to be
- * cross-document failures discovered after two fetches and two verifications; they are now malformed
- * payloads discovered before anything is run.
- *
- * ## What is checked, and in what order
- *
- * The signature comes first and is not this file's business. What is left afterwards are the things
- * a valid signature does not settle:
- *
- * - **Is it shaped like a publication at all?** A signature attests to bytes, not to their shape.
- *   Whoever holds the signing key can sign a malformed payload, and that is precisely what a
- *   compromised key produces.
- * - **Is this the publication the page asked for?** A genuine, correctly signed release of an older
- *   publication can be moved onto the path a newer one occupies. Every signature stays valid; only
- *   comparing what the page pinned against what the document says it is catches it.
- * - **Can this runtime execute it?** A bundle built for another platform is a correctly signed
- *   artifact meant for somebody else, not a corrupted one.
- *
- * ## Why the description is signed at all
- *
- * A signed bundle attests to *what a component does*. It says nothing about what the component
- * **accepts** — the parameter list is emitted from the description, so an unsigned one is something
- * anyone between the CMS and the consumer may rewrite. The bundle would still verify, and would be
- * called with the right values in the wrong parameters. Nothing about the code could reveal it.
- *
- * It is also the whole of what a **prebuilt** component publishes. Such a component's code lives in
- * the consuming application, so its description is the entire artifact, and `attributeOrder` is the
- * only thing that says which of the host's parameters receives which value.
- */
+// PBL-1, PBL-2, ND7, FD24
 
 const PUBLICATION_DOCUMENT = 'genoacms.componentPublication.v1'
 
@@ -124,7 +78,7 @@ const nonEmptyString = (value: JsonValue | undefined): value is string =>
 const isStringArray = (value: JsonValue | undefined): value is string[] =>
   Array.isArray(value) && value.every(entry => typeof entry === 'string')
 
-/** Reads one bundle, refusing anything a runtime would have to guess about. */
+// PBL-1
 const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
   if (!isRecord(candidate)) return failed('executable-not-an-object')
 
@@ -132,31 +86,15 @@ const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
 
   if (!nonEmptyString(platform)) return failed('executable-missing-platform')
   if (typeof compiledAt !== 'number') return failed('executable-missing-compiled-at')
-  // Empty code is not a bundle with nothing in it — it is a component that renders nothing while
-  // carrying a signature saying it was meant to.
+  // PBL-1
   if (!nonEmptyString(executableCode)) return failed('executable-missing-code')
-  // Refused rather than defaulted. A bundle whose bounds cannot be read is one this SDK has nothing
-  // to compare a consumer's budget against, and inventing a ceiling here would be this SDK deciding
-  // a limit the instance never signed.
+  // PBL-1
   if (!isGuardCeilings(ceilings)) return failed('executable-missing-ceilings')
 
   return { ok: true, value: { platform, executableCode, compiledAt, ceilings } }
 }
 
-/**
- * Reads the list of bundles, and refuses one that contradicts the declared kind.
- *
- * **These are the two refusals the merge inherited.** They used to be answers about a *pair* — a
- * bundle sitting beside a prebuilt description, a dynamic description with no bundle beside it — and
- * could only be reached after fetching and verifying two documents. They are now answers about one
- * payload's shape.
- *
- * Refused rather than reconciled, in both directions. A prebuilt component's code is the consuming
- * application's, so a bundle here is either a description that was swapped or code nobody asked for;
- * choosing which document to believe would be guessing. A dynamic component with no bundle is a
- * release that renders nothing, and it is kept apart from "nothing is published here", which the
- * caller reads as an unpublished component.
- */
+// PBL-1
 const readExecutables = (
   type: ComponentType,
   candidate: JsonValue | undefined
@@ -181,8 +119,7 @@ const readExecutables = (
     executables.push(read.value)
   }
 
-  // Two bundles for one target do not say which to run, and whichever a consumer picked would be
-  // signed — so nothing downstream could report the ambiguity. Refused here instead.
+  // PBL-1
   const platforms = new Set(executables.map(executable => executable.platform))
   if (platforms.size !== executables.length) {
     return failed('publication-duplicate-platforms: several bundles claim the same target')
@@ -201,17 +138,14 @@ const readPublication = (payload: JsonValue): Read<ComponentPublication> => {
 
   if (!nonEmptyString(uid)) return failed('publication-missing-uid')
   if (!nonEmptyString(publicationId)) return failed('publication-missing-publication-id')
-  // Attribution is what makes the audit trail real, so a publication attributing itself to nobody is
-  // refused rather than read anonymously.
+  // PBL-1
   if (!nonEmptyString(publisherId)) return failed('publication-missing-publisher-id')
   if (typeof publishedAt !== 'number') return failed('publication-missing-published-at')
   if (typeof note !== 'string') return failed('publication-missing-note')
   if (type !== 'prebuilt' && type !== 'dynamic') return failed('publication-unknown-type')
   if (!nonEmptyString(name)) return failed('publication-missing-name')
   if (!isRecord(attributes)) return failed('publication-missing-attributes')
-  // **The order is not optional and not cosmetic.** It is what maps values onto parameters, so a
-  // publication without it is one whose component cannot be called correctly — and calling it anyway
-  // would put the right values in the wrong places with every signature valid.
+  // PBL-1, PBL-2
   if (!isStringArray(attributeOrder)) return failed('publication-missing-attribute-order')
 
   const executables = readExecutables(type, payload.executables)
@@ -229,7 +163,6 @@ const readPublication = (payload: JsonValue): Read<ComponentPublication> => {
       name,
       attributes,
       attributeOrder,
-      // Omitted rather than set to undefined, so what is read back matches what was signed.
       ...(executables.value === undefined ? {} : { executables: executables.value })
     }
   }
@@ -336,9 +269,6 @@ const describedAttribute = (
   titles: Set<string>
 ): Read<DescribedAttribute> => {
   const attribute = publication.attributes[reference]
-  // The order names something the attributes do not describe, so one parameter has no name and
-  // therefore no value. Calling the component anyway would leave every later argument in place and
-  // this one undefined, with nothing to say which.
   if (!isRecord(attribute)) {
     return failed(`publication-unknown-attribute: the order names ${reference}, which is not described`)
   }

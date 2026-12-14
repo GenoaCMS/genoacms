@@ -1,24 +1,8 @@
 import type { JsonValue } from './canonical.js'
-// The same vocabulary the publication uses, imported rather than restated. A node's `type` is a
-// claim about the component's kind and the publication is the signed answer to it — two spellings of
-// one union here would let the two drift and make the comparison between them unwritable.
+// PBL-1
 import type { ComponentType } from './publication.js'
 
-/**
- * The published page, as a consumer receives it.
- *
- * This is a **re-statement** of the shape the CMS publishes, not an import of it. The SDK is
- * installed by applications that have no reason to depend on the CMS, and the document is a
- * published format rather than an internal type — so it is described here, from the outside, in the
- * terms a consumer sees.
- *
- * ## Read only what has been verified
- *
- * Nothing here is reached before a signature has been checked. The reader takes a payload the
- * verifier has already accepted, and exists to say what that payload has to look like before a
- * renderer walks it — because a valid signature over a malformed tree is still a malformed tree, and
- * an attacker who compromised the signing key produces exactly that.
- */
+// TRD-2, TRD-3
 
 const PAGE_TREE_DOCUMENT = 'genoacms.pageTree.v1'
 
@@ -103,9 +87,7 @@ const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
   }
   if (!Array.isArray(value)) return failed('node-attribute-not-a-value')
 
-  // Links and storage resources resolve to lists of URLs; a slot resolves to a list of nodes. An
-  // empty array is both and neither, and reading it as a list of strings is safe because both render
-  // as nothing.
+  // TRD-2, TRD-3
   if (value.every(member => typeof member === 'string')) {
     return { ok: true, value: value as string[] }
   }
@@ -120,25 +102,17 @@ const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
   return { ok: true, value: nodes }
 }
 
-/**
- * Reads one node, refusing anything a renderer would have to guess about.
- *
- * `publicationId` is accepted only as a string or as absent. Present-but-not-a-string would otherwise
- * reach the publication lookup as something that is neither a pin nor an unpublished node.
- */
+// TRD-2
 const readNode = (candidate: JsonValue): Read<ReadablePageNode> => {
   if (!isRecord(candidate)) return failed('node-not-an-object')
 
   const { component, type, uid, publicationId, data } = candidate
   if (typeof component !== 'string' || component.length === 0) return failed('node-missing-component')
-  // Required, and not defaulted. Defaulting to `prebuilt` would make a node with the member stripped
-  // out resolve against the consumer's local map instead of the code the CMS published for it, and
-  // defaulting to `dynamic` would send a consumer looking for a bundle that was never meant to
-  // exist. Neither guess is one a renderer should make on a signed document's behalf.
+  // TRD-2
   if (type !== 'prebuilt' && type !== 'dynamic') return failed('node-unknown-type')
   if (publicationId !== undefined && typeof publicationId !== 'string') return failed('node-publication-id-not-a-string')
   if (uid !== undefined && typeof uid !== 'string') return failed('node-uid-not-a-string')
-  // Either alone is a pin nobody can resolve: a publication is at `{uid}/{publicationId}`.
+  // TRD-2
   if ((uid === undefined) !== (publicationId === undefined)) return failed('node-half-pinned')
   if (!isRecord(data)) return failed('node-missing-data')
 
@@ -154,7 +128,6 @@ const readNode = (candidate: JsonValue): Read<ReadablePageNode> => {
     value: {
       component,
       type,
-      // Omitted rather than set to undefined, so what is read back matches what was signed.
       ...(uid === undefined ? {} : { uid }),
       ...(publicationId === undefined ? {} : { publicationId }),
       data: read

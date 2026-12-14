@@ -6,7 +6,7 @@ import type { DraftPage, Genoa, NodeFailure, Page, ResolvedNode, Viewed } from '
 import { providedGenoa, provideView, type VueView } from './context.js'
 import { PageNode } from './Node.js'
 
-/** The view of one page, with a key that replaces what the page before it rendered. */
+// FWK-2
 interface Shown {
   key: number
   viewed: Viewed<Component>
@@ -29,7 +29,7 @@ const ShownView = defineComponent({
 const shownView = ({ key, viewed }: Shown): VNode | null =>
   viewed.ok ? h(ShownView, { key, view: viewed.view, root: viewed.root }) : null
 
-/** The page, or the draft of it while a preview holds one. Followed once mounted, so not on a server. */
+// FWK-2
 const useDrafted = (genoa: Genoa, page: () => Page): Readonly<Ref<Page>> => {
   const draft = shallowRef<DraftPage>()
   onMounted(() => {

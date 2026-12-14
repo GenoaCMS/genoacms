@@ -3,10 +3,10 @@ import type { Page } from '../page.js'
 /** A draft as a page. */
 type DraftPage = Extract<Page, { ok: true }>
 
-/** Shows a draft, or, given nothing, the published page again. */
+// PRV-2
 type ShowDraft = (draft?: DraftPage) => void
 
-/** The pages one hoisted SDK shows, and the drafts held for them. */
+// PRV-2, PRV-3
 interface DraftBoard {
   follow: (name: string, show: ShowDraft) => () => void
   follows: (name: string) => boolean

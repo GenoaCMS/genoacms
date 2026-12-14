@@ -13,7 +13,7 @@ const useLatest = <T,>(value: T): RefObject<T> => {
   return latest
 }
 
-/** The page, or the draft of it while a preview holds one. */
+// FWK-2
 const useDrafted = (page: Page): Page => {
   const genoa = useProvidedGenoa()
   const [draft, setDraft] = useState<DraftPage>()
@@ -27,7 +27,7 @@ const useDrafted = (page: Page): Page => {
   return draft?.name === page.name ? draft : page
 }
 
-/** The view of one page, derived again when the page changes, with a key that replaces the old one. */
+// FWK-2
 const useView = (
   page: GenoaPageProps['page'],
   passthrough: GenoaPageProps['passthrough'],

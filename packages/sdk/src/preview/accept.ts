@@ -6,7 +6,7 @@ import type { Viewed } from '../execute/renderer.js'
 import { pageOfTree, unreachableReason } from '../page.js'
 import type { DraftBoard, DraftPage } from './board.js'
 
-/** What a draft is judged with, and shown on. */
+// PRV-3
 interface Accepting {
   verifier: Verifier
   documents: DocumentResolvers
@@ -15,7 +15,7 @@ interface Accepting {
   isOpen: () => boolean
 }
 
-/** What the sender of a draft is told, nothing once the channel is closed. */
+// PRV-2, PRV-3
 type Answer = { kind: 'accepted' } | { kind: 'refused', reason: string } | undefined
 
 const refused = (reason: string): Answer => ({ kind: 'refused', reason })

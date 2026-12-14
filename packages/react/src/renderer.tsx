@@ -8,7 +8,7 @@ import { ViewContext, type ReactComponent, type ReactView } from './context.js'
 const failureOf = (node: ResolvedPrebuiltNode, error: unknown): NodeFailure =>
   ({ component: node.component, reason: `component-threw: ${String(error)}` })
 
-/** React refuses to unmount a root while it renders, which is when a page removes a mounted one. */
+// FWK-1, FD23
 const unmountAfterTheCurrentRender = (root: Root): Unmount => () => {
   queueMicrotask(() => { root.unmount() })
 }

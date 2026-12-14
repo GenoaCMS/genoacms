@@ -6,45 +6,7 @@ import type {
 } from '../verify/publication.js'
 import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
 
-/**
- * A verified page, prepared for rendering — by anything.
- *
- * ## What this is for
- *
- * Rendering is framework-specific and verification is not. Everything between them is *also* not:
- * fetching each node's publication, checking it against the pin, joining the page's keyed values to
- * what the component takes, and doing the same for every child. That work is identical
- * whether the answer ends up as DOM, as React elements, as Vue vnodes, or as anything else — and
- * until this file existed it was welded to the DOM renderer, so a consumer wanting framework
- * components of its own had to either reimplement it or give up on them.
- *
- * **Nothing here touches a document.** No node is created, no module is evaluated, and no component
- * is called. What comes out is a description: which component each node is, and what to call it with.
- *
- * ## The two halves of a wrapper, and why a dynamic component is different
- *
- * A **prebuilt** component's code is the consuming application's, so a framework wrapper renders it
- * with its own component of that name — a React component, a Svelte one — and that is the whole point
- * of resolving without rendering.
- *
- * A **dynamic** component's code was authored in the CMS and compiled for the web. It is a function
- * that returns a DOM node and takes its slot as `Node[]`, so it cannot be handed React children and
- * cannot itself be a React element. A wrapper meeting one hands that **whole subtree** to the DOM
- * renderer and places the node it gets back. That is not a limitation of this design; it is what
- * compiling a component to `web-esmodule` means, and every wrapper does the same thing with it.
- *
- * ## Failures here are the page's
- *
- * Everything this file can discover is a fact about the *documents*: a publication that is absent,
- * does not verify, is not the one the page pinned, or describes parameters the page holds no value
- * for. Each of those is either tampering or two signed documents disagreeing, and the plausible
- * tampering leaves something that looks entirely ordinary — so there is nothing safe to degrade to
- * and resolution fails whole.
- *
- * The other kind of failure — a verified artifact whose *code* will not run — cannot happen here,
- * because nothing here runs anything. It belongs to whoever renders, which is what makes the split
- * between this file and `render.ts` the same split as the one between the two failure rules.
- */
+// RSL-1, FD1, FD2
 
 /** One value a resolved node carries. */
 type ResolvedValue =
@@ -111,12 +73,12 @@ type Resolution =
   | { ok: true, value: ResolvedNode }
   | { ok: false, reason: string }
 
-/** A node's values in parameter order, and which of them are slots. */
+// RSL-1
 type BoundValues =
   | { ok: true, values: ResolvedValue[], slots: number[] }
   | { ok: false, reason: string }
 
-/** A verified publication and the bundle this runtime selected, or why neither is available. */
+// PBL-1
 type Publication =
   | { ok: true, value: { publication: ComponentPublication, executable?: PublishedExecutable } }
   | { ok: false, reason: string }
@@ -192,20 +154,7 @@ const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): stri
   return wanted.filter(name => !dynamic.has(name) && !available.has(name))
 }
 
-/**
- * Verifies every node of a page, resolves its references, and binds its values (RSL-1).
- *
- * The tree must already be verified — `Verifier.pageTree` returns one, and refuses an unverifiable
- * page rather than degrading to it. What this adds is the *second* signature on every node: the
- * publication it pinned, which is a separate document signed at a separate time.
- *
- * Each publication is fetched and verified **once**, however many nodes pin it. A page placing one
- * card twenty times is one signature check, not twenty.
- *
- * Every publication the page pins is requested at once, whatever its depth, so a page costs one wave
- * of fetches rather than one per node. The answer does not depend on which arrives first: a page with
- * several faults reports the first in depth-first page order.
- */
+// RSL-1, FD3
 const resolveTree = async (
   verifier: Verifier, tree: ReadablePageNode, documents: DocumentResolvers
 ): Promise<Resolution> => {
@@ -223,14 +172,7 @@ const resolveTree = async (
     return documentList(answered)
   }
 
-  /**
-   * The verified publication for each pin, fetched once.
-   *
-   * The **publication** is cached and the resolved node is not, and the difference matters: two
-   * nodes of one component share a publication and carry different values, so caching the node would
-   * render the second with the first's content. A failure is cached too — the same broken
-   * publication pinned twenty times is one answer, not twenty round trips to reach it.
-   */
+  // RSL-1, FD3
   const cache = new Map<string, Promise<Publication>>()
 
   const publicationFor = async (node: ReadablePageNode): Promise<Publication> => {
@@ -273,12 +215,7 @@ const resolveTree = async (
     return { ok: true, value: verdict.value }
   }
 
-  /**
-   * The values for one node under the given page keys, with its children resolved first.
-   *
-   * Depth first, because a parent's slot *is* its resolved children — there is no node to describe
-   * until everything beneath it has been described.
-   */
+  // RSL-1
   const valuesFor = async (node: ReadablePageNode, keys: readonly string[]): Promise<BoundValues> => {
     const values: ResolvedValue[] = []
     const slots: number[] = []

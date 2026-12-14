@@ -7,52 +7,12 @@ import type { ResolvedNode, ResolvedPrebuiltNode, ResolvedDynamicNode } from './
 import type { Fetch } from './grants.js'
 import type { Page } from '../page.js'
 
-/**
- * Rendering a resolved page into DOM.
- *
- * ## One of several renderers, and the one every consumer needs some of
- *
- * Resolution does everything that is not framework-specific: verifying each node's publication,
- * checking it against the pin, and binding the page's values to what the component takes.
- * This file is what turns that into a document — and it is not the only thing that can. A framework
- * renders the same resolved tree with its own components, through a `ComponentRenderer`.
- *
- * Every framework still needs **this**, though, for two reasons. A **dynamic** component is compiled to
- * a function that returns a DOM node and takes its slot as `Node[]`, so a framework meeting one hands
- * the whole subtree here and places what comes back. And a consumer with no framework at all has
- * nothing else.
- *
- * ## A rendered child is a `Node`
- *
- * A component is a function returning a DOM node — a prebuilt one takes one props object, a dynamic
- * one takes its values positionally (RND-1); a slot arrives as `readonly Node[]`, already rendered. That is deliberately the smallest thing every browser
- * framework can accept without the SDK adopting one.
- *
- * ## What can fail here, and what cannot
- *
- * Only one kind of thing: **a verified artifact whose code will not run.** A bundle that throws while
- * evaluating, one with no default export, a component that raises, a component that returns something
- * that is not a node. All of them are an author's mistake rather than a fact about the documents, so
- * each fails **its own node only** — the node contributes nothing to its parent's slot and is
- * reported in `failures`. Nothing is invented in its place, because a stand-in would put content on
- * the page that no component produced.
- *
- * A component stopped by its own **runtime guard** is contained the same way and reported apart. The
- * two are different events: one is a bug, the other is a bound doing what it was compiled to do, and
- * a consumer deciding whether a page is worth showing wants to know which it met.
- *
- * Everything that fails the *page* was already decided by resolution. The one exception is a
- * component this consumer has not supplied — that is a fact about the consumer, not the documents,
- * and it is checked up front so the page is refused rather than rendered with a hole.
- *
- * The root is where the two rules meet: if the root's own code will not run there is no page, so it
- * is reported as a page-level failure carrying the reason the node gave.
- */
+// RND-1, RND-2, RND-3, FD2
 
 /** A prebuilt component: given its props, keyed by prop name, it returns a node (RND-1). */
 type ComponentFunction = (props: never) => unknown
 
-/** A dynamic component's entry: given its values in parameter order, it returns a node (RND-2). */
+// RND-2
 type DynamicFunction = (...args: never[]) => unknown
 
 /**
@@ -115,7 +75,6 @@ type Rendered =
   | { ok: true, value: Node, failures: NodeFailure[], unmount: Unmount }
   | { ok: false, reason: string }
 
-/** Everything one render is made with. */
 interface RenderSettings {
   components: PrebuiltComponents | ComponentRenderer
   passthrough: Record<string, unknown>
@@ -125,23 +84,22 @@ interface RenderSettings {
   onfailure?: (failure: NodeFailure) => void
 }
 
-/** A single node's answer: rendered, or the reason its code would not run. */
+// RND-1
 type NodeRendered =
   | { ok: true, value: Node }
   | { ok: false, reason: string }
 
-/** A component this renderer can call, or why it cannot be reached. */
 type Callable<Component> =
   | { ok: true, value: Component }
   | { ok: false, reason: string }
 
-/** What the renders made for one call share. One module per publication (RND-2). */
+// RND-2
 interface Session {
   settings: RenderSettings
   modules: Map<string, Promise<Callable<DynamicFunction>>>
 }
 
-/** RND-3: the mounts and faults of one render, which its parents own too. */
+// RND-3
 class RenderScope {
   readonly failures: NodeFailure[] = []
   readonly #unmounts: Unmount[] = []
@@ -168,7 +126,7 @@ class RenderScope {
   }
 }
 
-/** RND-2: the inert document one render builds dynamic nodes in, made on first use. */
+// RND-2
 class Workshop {
   #inert: Document | undefined
   #facade: DomFacade | undefined
@@ -180,10 +138,7 @@ class Workshop {
     return this.#facade
   }
 
-  /**
-   * Children moved into the document a dynamic component's own nodes live in: one built from the
-   * page's document would lead its parent to `window`.
-   */
+  // RND-2, NF24
   given (children: Node[]): Node[] {
     this.facade()
     const inert = this.#inert
@@ -191,7 +146,7 @@ class Workshop {
     return children.map(child => child.ownerDocument === inert ? child : inert.adoptNode(child))
   }
 
-  /** A finished tree, moved out of the inert document when it was built there. */
+  // RND-2
   placed (node: Node): Node {
     if (this.host === undefined || this.#inert === undefined) return node
     return node.ownerDocument === this.#inert ? this.host.adoptNode(node) : node
@@ -226,12 +181,7 @@ const isNode = (value: unknown): value is Node => {
   return typeof candidate.nodeType === 'number' && typeof candidate.nodeName === 'string'
 }
 
-/**
- * The entry function of a published bundle.
- *
- * Evaluating a module and reaching its default export are both ways a **verified** artifact turns out
- * to be unrunnable, so both are contained to the node.
- */
+// RND-2, FD2
 const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Callable<DynamicFunction>> => {
   const loaded = await loadModule(code, loader)
   if (!loaded.ok) return { ok: false, reason: loaded.reason }
@@ -241,19 +191,13 @@ const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Ca
   return { ok: true, value: entry.value }
 }
 
-/**
- * Why a component stopped.
- *
- * A guard trip is recognized by the error's shape rather than by `instanceof`: a consumer may run
- * components in a worker or a sandboxed iframe, where `Error` is a different constructor and the
- * check would answer `false` for a genuine trip.
- */
+// RND-1, FD21
 const reasonFor = (error: unknown): string =>
   isGuardExhausted(error)
     ? `guard-exhausted: ${error.guard} (limit ${error.limit})`
     : `component-threw: ${String(error)}`
 
-/** Calls a component, containing whatever it does wrong to the node that named it. */
+// RND-1, FD2
 const invoke = (call: () => unknown, node: ResolvedNode): NodeRendered => {
   let result: unknown
   try {
@@ -290,10 +234,7 @@ const recordRefusal = (root: ResolvedNode, components: PrebuiltComponents): stri
   return `component-not-a-function: ${described}`
 }
 
-/**
- * Why a page cannot be rendered with what the consumer supplied. Asked before anything renders: every
- * node of a missing component would fail identically, and containment is for an author's bug.
- */
+// RND-1, RSL-2
 const pageRefusal = (root: ResolvedNode, components: RenderSettings['components']): string | undefined =>
   isRenderer(components) ? rendererRefusal(root, components) : recordRefusal(root, components)
 
@@ -309,7 +250,7 @@ const viewOf = <C>(session: Session, scope?: RenderScope): PageView<C> => ({
   report: failure => reportFailure(session, failure, scope)
 })
 
-/** A slot's children, in order, with any whose code would not run left out. */
+// RND-1
 const renderChildren = async (children: readonly ResolvedNode[], rendering: Rendering): Promise<Node[]> => {
   const rendered: Node[] = []
   for (const child of children) {
@@ -356,8 +297,7 @@ const renderDynamic = async (node: ResolvedDynamicNode, rendering: Rendering): P
 
   const { fetch, passthrough } = rendering.session.settings
   const values = await argumentsFor(node, rendering)
-  // The reserved parameters, in the order the compiler emits them. The bridge is left undefined, so
-  // the artifact's own default runs, which holds the signed allowlist.
+  // RND-2, INI-2
   const reserved = [fetch, undefined, rendering.workshop.facade(), passthrough]
   const call = component.value as (...args: unknown[]) => unknown
   return invoke(() => call(...values, ...reserved), node)
@@ -371,7 +311,7 @@ const renderCalled = async (node: ResolvedPrebuiltNode, rendering: Rendering): P
   return invoke(() => call(props), node)
 }
 
-/** A framework cannot mount at once while the caller of `render` is itself rendering. */
+// RND-3
 const callerStackUnwound = async (): Promise<void> => { await Promise.resolve() }
 
 const mountHost = (): Element | undefined => {
@@ -418,7 +358,7 @@ const renderPrebuilt = async (node: ResolvedPrebuiltNode, rendering: Rendering):
     : await renderCalled(node, rendering)
 }
 
-/** One node, with its children rendered first: a component is handed its slot already rendered. */
+// RND-1
 const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<NodeRendered> => {
   const rendered = node.type === 'prebuilt'
     ? await renderPrebuilt(node, rendering)
@@ -432,7 +372,7 @@ const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<Nod
 const answerWith = (value: Node, scope: RenderScope): Rendered =>
   ({ ok: true, value, failures: scope.failures, unmount: () => { scope.unmount() } })
 
-/** A failed render hands out no `unmount`, so what it mounted is removed here. */
+// RND-3
 const discarded = (scope: RenderScope, reason: string): Rendered => {
   scope.unmount()
   return { ok: false, reason }
@@ -445,8 +385,7 @@ const renderScoped = async (root: ResolvedNode, session: Session, scope: RenderS
   const workshop = new Workshop(hostDocument(session.settings.document))
   const rendered = await renderNode(root, { session, scope, workshop })
   scope.answer()
-  // A component that will not run fails only its own node, and when that node is the root there is
-  // no page left to return.
+  // RND-1, FD2
   return rendered.ok ? answerWith(workshop.placed(rendered.value), scope) : discarded(scope, rendered.reason)
 }
 

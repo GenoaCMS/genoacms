@@ -53,7 +53,7 @@ const resolvedPage = async (
   return { ok: true, name, root: resolved.value }
 }
 
-/** A verified tree as a page, published or drafted. */
+// RSL-4, PRV-3
 const pageOfTree = async (
   verifier: Verifier, name: string, tree: ReadablePageNode, documents: DocumentResolvers
 ): Promise<Page> =>

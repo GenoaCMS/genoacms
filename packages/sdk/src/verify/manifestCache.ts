@@ -21,7 +21,7 @@ const sleep = async (milliseconds: number): Promise<void> => {
   await new Promise<void>(resolve => setTimeout(resolve, milliseconds))
 }
 
-/** TRD-4: the last accepted key manifest, and when it is read again. */
+// TRD-4
 class ManifestCache {
   readonly #load: ManifestLoader
   #accepted: AcceptedManifest | undefined
@@ -33,7 +33,6 @@ class ManifestCache {
     this.#load = load
   }
 
-  /** The fresh copy, or a read of the manifest. */
   async current (): Promise<Verdict<KeyRegistry>> {
     if (this.#accepted !== undefined && !this.#isExpired(this.#accepted)) {
       return { valid: true, value: this.#accepted.registry }
@@ -41,7 +40,6 @@ class ManifestCache {
     return await this.#loadOnce()
   }
 
-  /** The manifest to look `keyId` up in, read again once when the current one does not list it. */
   async listing (keyId: string): Promise<Verdict<KeyRegistry>> {
     const current = await this.current()
     if (!current.valid) return current
@@ -72,7 +70,7 @@ class ManifestCache {
     return this.#recordedAbsent(keyId, second)
   }
 
-  /** Every lookup waiting at once is answered by the same, rate-limited read. */
+  // TRD-4
   async #coalescedRefresh (): Promise<Verdict<KeyRegistry>> {
     this.#scheduledRefresh ??= this.#waitThenLoad()
     return await this.#scheduledRefresh
@@ -94,10 +92,7 @@ class ManifestCache {
     return await this.#inFlight
   }
 
-  /**
-   * A read is over in the step it answers: its manifest is held, and no later lookup joins it or the
-   * refresh that asked for it.
-   */
+  // TRD-4
   async #read (): Promise<Verdict<KeyRegistry>> {
     try {
       const verdict = await this.#load()
