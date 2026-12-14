@@ -391,17 +391,112 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText('export default function component'))
   })
 
-  it('SRC-3, CMP-3: the signature names a parameter after the attribute, not after its identifier', async () => {
+  it.fails('SRC-3, CMP-3: the signature names a parameter after the attribute\'s prop name, not after its label or uid', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EDynamic${run}d`)
 
     await addAttribute(page, 'string')
-    await page.getByLabel('Name:').last().pressSequentially('heading')
+    await page.getByLabel('Label:').last().pressSequentially('Heading text')
+    await page.getByLabel('Prop name:').last().pressSequentially('heading')
     await submitHeader(page)
     await reported(page, 'Component updated')
 
     await visit(page, `/components/editor/${uid}`)
     await shown(page.getByText('heading: string'))
+  })
+
+  it.fails('NJ1d, CMP-15, CMP-8: registrar shows Label and empty Prop name and refuses invalid or reserved names', async () => {
+    const { page } = session
+    const registrations = [registerPrebuilt, registerDynamic]
+    for (const [index, registerKind] of registrations.entries()) {
+      const uid = await registerKind(page, `E2EPropName${run}${index}`)
+      await addAttribute(page, 'string')
+      await shown(page.getByLabel('Label:'))
+      const propName = page.getByLabel('Prop name:')
+      expect(await propName.inputValue()).toBe('')
+
+      await propName.fill('1bad')
+      await submitHeader(page)
+      await reported(page, /components\/invalid-prop-name:/)
+
+      await propName.fill('key')
+      await submitHeader(page)
+      await reported(page, /components\/reserved-prop-name:/)
+
+      expect((await storedHeader(uid)).attributes).toStrictEqual({})
+    }
+  })
+
+  it.fails('NJ1d, CMP-15, CMP-8: registrar saves qualifying Prop name on both prebuilt and dynamic components', async () => {
+    const { page } = session
+    const registrations = [registerPrebuilt, registerDynamic]
+    for (const [index, registerKind] of registrations.entries()) {
+      await registerKind(page, `E2EPropSaved${run}${index}`)
+      await addAttribute(page, 'string')
+      await page.getByLabel('Label:').fill('heading')
+      await page.getByLabel('Prop name:').fill('heading')
+      await submitHeader(page)
+      await reported(page, 'Component updated')
+
+      await page.reload()
+      await hydrated(page)
+      await expect.poll(async () => await page.getByLabel('Label:').inputValue(), { timeout: SLOW_MS }).toBe('heading')
+      await expect.poll(async () => await page.getByLabel('Prop name:').inputValue(), { timeout: SLOW_MS }).toBe('heading')
+    }
+  })
+
+  it.fails('NJ1d, CMP-15, CMP-8: registrar refuses one prop name on two attributes and writes nothing', async () => {
+    const { page } = session
+    const registrations = [registerPrebuilt, registerDynamic]
+    for (const [index, registerKind] of registrations.entries()) {
+      const uid = await registerKind(page, `E2EPropTwice${run}${index}`)
+      for (const [position, label] of ['First', 'Second'].entries()) {
+        await addAttribute(page, 'string')
+        await page.getByLabel('Label:').nth(position).fill(label)
+        await page.getByLabel('Prop name:').nth(position).fill('heading')
+      }
+
+      await submitHeader(page)
+
+      await reported(page, /components\/duplicate-prop-name:/)
+      expect((await storedHeader(uid)).attributes).toStrictEqual({})
+    }
+  })
+
+  it.fails('NJ1d, CMP-15, CMP-8, PUB-4: a dynamic component saves an empty prop name, and publishing it is refused', async () => {
+    const { page } = session
+    const uid = await registerDynamic(page, `E2EPropEmpty${run}`)
+    await addAttribute(page, 'string')
+    expect(await page.getByLabel('Prop name:').inputValue()).toBe('')
+    await submitHeader(page)
+    await reported(page, 'Component updated')
+
+    await publishRegistered(page)
+
+    await reported(page, /components\/missing-prop-name:/)
+    expect(await publishedObjects(uid)).toStrictEqual([])
+  })
+
+  it.fails('NJ3d, PUB-4, PUB-6, CMP-15: publishing refuses a component with an empty prop name and succeeds once named', async () => {
+    const { page } = session
+    const uid = await registerPrebuilt(page, `E2EPropPublish${run}`)
+    await addAttribute(page, 'string')
+    expect(await page.getByLabel('Prop name:').inputValue()).toBe('')
+    await submitHeader(page)
+    await reported(page, 'Component updated')
+
+    await publishRegistered(page)
+    await reported(page, /components\/missing-prop-name:/)
+    expect(await publishedObjects(uid)).toStrictEqual([])
+
+    await visit(page, `/components/registrar/${uid}`)
+    await page.getByLabel('Prop name:').fill('heading')
+    await submitHeader(page)
+    await reported(page, 'Component updated')
+
+    await publishRegistered(page)
+    await reported(page, 'Component published')
+    await expect.poll(async () => (await publishedObjects(uid)).length, { timeout: SLOW_MS }).toBe(1)
   })
 
   it('NJ2a, SRC-4: a saved draft is kept', async () => {

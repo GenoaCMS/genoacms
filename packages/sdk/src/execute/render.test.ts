@@ -26,7 +26,7 @@ import { JSDOM } from 'jsdom'
 const element = (name: string, children: unknown[] = []): Node =>
   ({ nodeType: 1, nodeName: name, children }) as unknown as Node
 
-interface AttributeSpec { reference: string, title: string }
+interface AttributeSpec { reference: string, name: string, title: string }
 
 const publicationOf = (
   over: {
@@ -48,7 +48,7 @@ const publicationOf = (
     type: over.type ?? 'prebuilt',
     name: over.name ?? 'Hero',
     attributes: Object.fromEntries(
-      attributes.map(one => [one.reference, { uid: one.reference, schema: { title: one.title } }])
+      attributes.map(one => [one.reference, { uid: one.reference, name: one.name, schema: { title: one.title } }])
     ),
     attributeOrder: attributes.map(one => one.reference),
     ...(over.code === undefined
@@ -126,59 +126,59 @@ describe('rendering a node', () => {
 })
 
 describe('passing values to parameters', () => {
-  it('RND-1: passes them in the publication\'s order, not the page\'s', async () => {
+  it.fails('RND-1: passes them in the publication\'s order, not the page\'s', async () => {
     // **The property the resolution seam exists for.** A component's attributes are positional and a node's data is
     // keyed, so the order has to come from the signed publication. Written with the page's keys in
     // the opposite order, so a renderer reading `data` would pass them the wrong way round and this
     // would fail.
     published(publicationOf({
-      attributes: [{ reference: 'a1', title: 'Heading' }, { reference: 'a2', title: 'Body' }]
+      attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }, { reference: 'a2', name: 'body', title: 'Body' }]
     }))
     let received: unknown[] = []
 
     await renderPage(
       verifier,
       node({ data: { Body: 'second', Heading: 'first' } as never }),
-      { components: { Hero: (...values: unknown[]) => { received = values; return element('DIV') } } }
+      { components: { Hero: (...args: unknown[]) => { received = args; return element('DIV') } } }
     )
 
-    expect(received).toEqual(['first', 'second'])
+    expect(received).toEqual([{ heading: 'first', body: 'second' }])
   })
 
-  it('RND-1: looks a value up by the attribute\'s name and finds it through the uid', async () => {
+  it.fails('RND-1: looks a value up by the attribute\'s name and finds it through the uid', async () => {
     // The join this whole path rests on: the order is uids, the page's keys are names, and the
     // publication's attributes are what connects them.
-    published(publicationOf({ attributes: [{ reference: 'ref-9f2c', title: 'Heading' }] }))
+    published(publicationOf({ attributes: [{ reference: 'ref-9f2c', name: 'heading', title: 'Heading' }] }))
     let received: unknown[] = []
 
     await renderPage(
       verifier,
       node({ data: { Heading: 'Welcome' } as never }),
-      { components: { Hero: (...values: unknown[]) => { received = values; return element('DIV') } } }
+      { components: { Hero: (...args: unknown[]) => { received = args; return element('DIV') } } }
     )
 
     // A prebuilt component is the consumer's own code and receives its attributes and nothing else.
-    expect(received).toEqual(['Welcome'])
+    expect(received).toEqual([{ heading: 'Welcome' }])
   })
 
-  it('RND-1: passes a list of resolved URLs through as it stands', async () => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Links' }] }))
+  it.fails('RND-1: passes a list of resolved URLs through as it stands', async () => {
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'links', title: 'Links' }] }))
     let received: unknown[] = []
 
     await renderPage(
       verifier,
       node({ data: { Links: ['https://example.com'] } as never }),
-      { components: { Hero: (...values: unknown[]) => { received = values; return element('DIV') } } }
+      { components: { Hero: (...args: unknown[]) => { received = args; return element('DIV') } } }
     )
 
-    expect(received).toEqual([['https://example.com']])
+    expect(received).toEqual([{ links: ['https://example.com'] }])
   })
 
   it('RND-1: refuses a page holding no value for a parameter', async () => {
     // The page and the publication it pinned were written from one description, so a gap means one
     // of the two has been changed since. Calling anyway would leave the parameter undefined with
     // nothing to say which of the two documents is wrong.
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Heading' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] }))
 
     const rendered = await renderPage(verifier, node({ data: {} }), {
       components: { Hero: () => element('DIV') }
@@ -193,7 +193,7 @@ describe('passing values to parameters', () => {
     // made before that rule existed is still out there and still verifies. The page would store one
     // value where two belong.
     published(publicationOf({
-      attributes: [{ reference: 'a1', title: 'Heading' }, { reference: 'a2', title: 'Heading' }]
+      attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }, { reference: 'a2', name: 'subheading', title: 'Heading' }]
     }))
 
     const rendered = await renderPage(verifier, node({ data: { Heading: 'x' } as never }), {
@@ -204,7 +204,7 @@ describe('passing values to parameters', () => {
   })
 
   it('RND-1: refuses an order naming an attribute the publication does not describe', async () => {
-    const publication = publicationOf({ attributes: [{ reference: 'a1', title: 'Heading' }] })
+    const publication = publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] })
     publication.attributeOrder = ['a1', 'a2']
     published(publication)
 
@@ -218,7 +218,7 @@ describe('passing values to parameters', () => {
 
 describe('slots', () => {
   const withChild = () => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({
       uid: 'component-2', publicationId: 'publication-2', name: 'Card'
     }))
@@ -230,29 +230,29 @@ describe('slots', () => {
   const child = (): ReadablePageNode =>
     node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
 
-  it('RND-1: hands a component its children already rendered', async () => {
+  it.fails('RND-1: hands a component its children already rendered', async () => {
     withChild()
     const card = element('ARTICLE')
     let received: unknown[] = []
 
     await renderPage(verifier, parent(child()), {
       components: {
-        Hero: (...values: unknown[]) => { received = values; return element('SECTION') },
+        Hero: (...args: unknown[]) => { received = args; return element('SECTION') },
         Card: () => card
       }
     })
 
-    expect(received).toEqual([[card]])
+    expect(received).toEqual([{ body: [card] }])
   })
 
-  it('RND-1: keeps the children in the order the page holds them', async () => {
+  it.fails('RND-1: keeps the children in the order the page holds them', async () => {
     withChild()
     let made = 0
     let received: Node[] = []
 
     await renderPage(verifier, parent(child(), child(), child()), {
       components: {
-        Hero: (children: Node[]) => { received = children; return element('SECTION') },
+        Hero: ({ body }: { body: Node[] }) => { received = body; return element('SECTION') },
         // Numbered as they are built, so the assertion below is about the order the slot arrives in
         // rather than about three interchangeable nodes.
         Card: () => element(`CARD-${made++}`)
@@ -276,15 +276,15 @@ describe('slots', () => {
     expect(order).toEqual(['child', 'parent'])
   })
 
-  it('RND-1: does not mistake an empty slot for a list of URLs', async () => {
+  it.fails('RND-1: does not mistake an empty slot for a list of URLs', async () => {
     withChild()
     let received: unknown[] = []
 
     await renderPage(verifier, parent(), {
-      components: { Hero: (...values: unknown[]) => { received = values; return element('SECTION') } }
+      components: { Hero: (...args: unknown[]) => { received = args; return element('SECTION') } }
     })
 
-    expect(received).toEqual([[]])
+    expect(received).toEqual([{ body: [] }])
   })
 })
 
@@ -342,7 +342,7 @@ describe('a fault in the documents fails the page', () => {
   it('RND-1: fails the whole page for a fault in a child, not just that child', async () => {
     // **The test that keeps the split honest in the direction that matters.** Containing this would
     // serve a page with the tampered node quietly missing from it.
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     answers.set('component-2/publication-2', { valid: false, reason: 'signature-invalid' })
 
     const rendered = await renderPage(
@@ -357,7 +357,7 @@ describe('a fault in the documents fails the page', () => {
 
 describe('a fault in the code fails one node', () => {
   const parentOf = (...children: ReadablePageNode[]): ReadablePageNode => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     return node({ data: { Body: children } as never })
   }
 
@@ -366,19 +366,19 @@ describe('a fault in the code fails one node', () => {
     return node({ component: name, uid: 'component-2', publicationId })
   }
 
-  it('RND-1: leaves a child out when its component throws, and renders the rest', async () => {
+  it.fails('RND-1: leaves a child out when its component throws, and renders the rest', async () => {
     const tree = parentOf(broken('Bad', 'publication-2'))
     let received: unknown[] = []
 
     const rendered = await renderPage(verifier, tree, {
       components: {
-        Hero: (...values: unknown[]) => { received = values; return element('SECTION') },
+        Hero: (...args: unknown[]) => { received = args; return element('SECTION') },
         Bad: () => { throw new Error('author bug') }
       }
     })
 
     expect(rendered.ok).toBe(true)
-    expect(received).toEqual([[]])
+    expect(received).toEqual([{ body: [] }])
   })
 
   it('RND-1: reports the node that failed and the reason', async () => {
@@ -396,7 +396,7 @@ describe('a fault in the code fails one node', () => {
     ])
   })
 
-  it('RND-1: invents nothing in the failed child\'s place', async () => {
+  it.fails('RND-1: invents nothing in the failed child\'s place', async () => {
     // A stand-in would put something on the page that no component produced, which is worse than a
     // gap: it is content nobody signed.
     const tree = parentOf(broken('Bad', 'publication-2'), broken('Bad', 'publication-2'))
@@ -404,7 +404,7 @@ describe('a fault in the code fails one node', () => {
 
     await renderPage(verifier, tree, {
       components: {
-        Hero: (children: Node[]) => { received = children; return element('SECTION') },
+        Hero: ({ body }: { body: Node[] }) => { received = body; return element('SECTION') },
         Bad: () => { throw new Error('author bug') }
       }
     })
@@ -448,7 +448,7 @@ describe('a component stopped by its own guard', () => {
     Object.assign(new Error(`over its ${guard} budget`), { name: 'GuardExhausted', guard, limit })
 
   const parentOf = (...children: ReadablePageNode[]): ReadablePageNode => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     return node({ data: { Body: children } as never })
   }
 
@@ -556,7 +556,7 @@ describe('what a dynamic component is handed in its slot', () => {
   it('RND-2: hands over a prebuilt child that leads nowhere', async () => {
     const host = page()
     published(publicationOf({
-      type: 'dynamic', code: 'ignored', attributes: [{ reference: 'a1', title: 'Body' }]
+      type: 'dynamic', code: 'ignored', attributes: [{ reference: 'a1', name: 'body', title: 'Body' }]
     }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Leaf' }))
     let received: Node[] = []
@@ -605,11 +605,11 @@ describe('what the renderer hands back', () => {
     expect(rendered.ok && rendered.value.ownerDocument).toBe(host)
   })
 
-  it('RND-1: leaves a prebuilt component children where that component built them', async () => {
+  it.fails('RND-1: leaves a prebuilt component children where that component built them', async () => {
     // Adoption is for untrusted code holding a node. A prebuilt component is the consuming
     // application's own, and moving its nodes between documents is not the renderer's business.
     const host = page()
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Leaf' }))
     let received: Node[] = []
 
@@ -623,7 +623,7 @@ describe('what the renderer hands back', () => {
       {
         document: host,
         components: {
-          Hero: (children: Node[]) => { received = children; return host.createElement('div') },
+          Hero: ({ body }: { body: Node[] }) => { received = body; return host.createElement('div') },
           Leaf: () => host.createElement('span')
         }
       }
@@ -650,11 +650,11 @@ describe('a dynamic component', () => {
     expect(rendered.ok && rendered.value).toBe(built)
   })
 
-  it('RND-2: is not given to a prebuilt component, whose code the consumer already owns', async () => {
+  it.fails('RND-2: is not given to a prebuilt component, whose code the consumer already owns', async () => {
     // The boundary of the channel. A prebuilt component is this application's own function and can
     // close over anything it needs, so handing it a capability object would add an argument its
     // author never declared and shift nothing into place.
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Heading' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] }))
     let received: unknown[] = []
 
     await renderPage(
@@ -662,11 +662,11 @@ describe('a dynamic component', () => {
       node({ data: { Heading: 'Welcome' } as never }),
       {
         passthrough: { locale: {} },
-        components: { Hero: (...values: unknown[]) => { received = values; return element('DIV') } }
+        components: { Hero: (...args: unknown[]) => { received = args; return element('DIV') } }
       }
     )
 
-    expect(received).toEqual(['Welcome'])
+    expect(received).toEqual([{ heading: 'Welcome' }])
   })
 
   it('RND-2: receives what the consumer supplied, after its attributes', async () => {
@@ -674,7 +674,7 @@ describe('a dynamic component', () => {
     published(publicationOf({
       type: 'dynamic',
       code: 'ignored',
-      attributes: [{ reference: 'a1', title: 'Heading' }]
+      attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }]
     }))
     let received: unknown[] = []
 
@@ -696,7 +696,7 @@ describe('a dynamic component', () => {
     // By reference, so a capability holding state is one capability. Building it per invocation
     // would make that silently impossible and is the obvious way to write this wrongly.
     const supplied = { shared: {} }
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({
       uid: 'component-2',
       publicationId: 'publication-2',
@@ -728,7 +728,7 @@ describe('a dynamic component', () => {
     published(publicationOf({
       type: 'dynamic',
       code: 'ignored',
-      attributes: [{ reference: 'a1', title: 'Heading' }]
+      attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }]
     }))
     let received: unknown[] = []
 
@@ -764,7 +764,7 @@ describe('a dynamic component', () => {
 
   it('RND-2: contains a bundle that will not evaluate to the node that used it', async () => {
     // A verified artifact that is simply wrong. Its signature is fine; its code is not.
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'throw new Error("boom")' }))
 
     const rendered = await renderPage(
@@ -778,7 +778,7 @@ describe('a dynamic component', () => {
   })
 
   it('RND-2: contains a bundle with no default export', async () => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'ignored' }))
 
     const rendered = await renderPage(
@@ -802,7 +802,7 @@ describe('resolving one publication once', () => {
    */
 
   const threeCards = (): ReadablePageNode => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Card' }))
     const card = node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
     return node({ data: { Body: [card, card, card] } as never })
@@ -817,7 +817,7 @@ describe('resolving one publication once', () => {
   })
 
   it('RND-1: evaluates a repeated bundle once', async () => {
-    published(publicationOf({ attributes: [{ reference: 'a1', title: 'Body' }] }))
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({
       uid: 'component-2', publicationId: 'publication-2', type: 'dynamic', code: 'ignored'
     }))
@@ -854,5 +854,74 @@ describe('resolving one publication once', () => {
     })
 
     expect(asked.filter(one => one === 'component-2/publication-2')).toHaveLength(2)
+  })
+})
+
+describe('what each kind of component is called with', () => {
+  it.fails('RND-1: calls a prebuilt component with one named props object, including multiple slots', async () => {
+    published(publicationOf({
+      attributes: [
+        { reference: 'a1', name: 'heading', title: 'Heading' },
+        { reference: 'a2', name: 'start', title: 'Start' },
+        { reference: 'a3', name: 'end', title: 'End' }
+      ]
+    }))
+    published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'First' }))
+    published(publicationOf({ uid: 'component-3', publicationId: 'publication-3', name: 'Second' }))
+    const first = element('ARTICLE')
+    const second = element('ASIDE')
+    const given: unknown[][] = []
+    const leaves: unknown[][] = []
+
+    const rendered = await renderPage(
+      verifier,
+      node({
+        data: {
+          Heading: 'Welcome',
+          Start: [node({ component: 'First', uid: 'component-2', publicationId: 'publication-2' })],
+          End: [node({ component: 'Second', uid: 'component-3', publicationId: 'publication-3' })]
+        } as never
+      }),
+      {
+        components: {
+          Hero: (...args: unknown[]) => { given.push(args); return element('SECTION') },
+          First: (...args: unknown[]) => { leaves.push(args); return first },
+          Second: (...args: unknown[]) => { leaves.push(args); return second }
+        }
+      }
+    )
+
+    expect(rendered.ok).toBe(true)
+    expect(given).toEqual([[{ heading: 'Welcome', start: [first], end: [second] }]])
+    expect(leaves).toEqual([[{}], [{}]])
+  })
+
+  it('RND-1: calls a dynamic component positionally with its values and reserved arguments', async () => {
+    published(publicationOf({
+      type: 'dynamic',
+      code: 'ignored',
+      attributes: [
+        { reference: 'a1', name: 'heading', title: 'Heading' },
+        { reference: 'a2', name: 'body', title: 'Body' }
+      ]
+    }))
+    const net = async () => undefined
+    const passthrough = { locale: 'en' }
+    let received: unknown[] = []
+
+    await renderPage(
+      verifier,
+      node({ type: 'dynamic', data: { Body: 'second', Heading: 'first' } as never }),
+      {
+        fetch: net,
+        passthrough,
+        loader: async () => ({ default: (...args: unknown[]) => { received = args; return element('DIV') } })
+      }
+    )
+
+    expect(received).toHaveLength(6)
+    expect(received.slice(0, 4)).toEqual(['first', 'second', net, undefined])
+    expect(Object.keys(received[4] as object).sort()).toEqual(['element', 'fragment', 'text'])
+    expect(received[5]).toBe(passthrough)
   })
 })

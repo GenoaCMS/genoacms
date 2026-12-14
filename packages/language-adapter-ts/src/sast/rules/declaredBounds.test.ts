@@ -93,6 +93,26 @@ describe('what the refusal tells the author', () => {
   })
 })
 
+describe('which parameter a numeric attribute is', () => {
+  it.fails('SRC-3, PUB-3: the declared-bound rule reads a numeric parameter by its prop name', async () => {
+    const rows = {
+      uid: 'a',
+      name: 'rows',
+      type: 'number',
+      schema: { type: 'number', title: 'Row count', description: '', required: false }
+    } as unknown as Attribute
+
+    const found = await diagnosticsIn({
+      body: 'for (let i = 0; i < rows; i++) { void i }\nreturn null',
+      shape: shapeOf(rows)
+    })
+
+    expect(found).toMatchObject([{ rule: 'SAST-07', severity: 'fatal' }])
+    expect(found[0].message).toContain('`rows`')
+    expect(found[0].message).toContain('"Row count"')
+  })
+})
+
 describe('a value that arrives through the capability object', () => {
   const withCapability = { body: 'for (let i = 0; i < passthrough.limit; i++) { void i }\nreturn null', shape: unbounded }
 

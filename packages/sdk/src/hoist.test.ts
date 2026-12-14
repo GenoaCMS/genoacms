@@ -28,7 +28,7 @@ const publication = {
   note: 'released',
   type: 'prebuilt',
   name: 'Hero',
-  attributes: { r: { uid: 'r', schema: { title: 'Authors' } } },
+  attributes: { r: { uid: 'r', name: 'authors', schema: { title: 'Authors' } } },
   attributeOrder: ['r']
 } as JsonValue
 
@@ -101,7 +101,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
+  it.fails('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []
@@ -114,15 +114,15 @@ describe('hoisting the SDK', () => {
     const page = (verdict as { valid: true, value: ReadablePageNode }).value
     const resolved = await genoa.resolve(page)
     expect(resolved.ok).toBe(true)
-    expect((resolved as { ok: true, value: { values: unknown[] } }).value.values).toEqual([[ada]])
+    expect((resolved as { ok: true, value: { values: unknown } }).value.values).toEqual({ authors: [ada] })
     expect(requested.splice(0)).toEqual(['1'])
     const rendered = await genoa.render(page, {
-      components: { Hero: (...values: unknown[]) => { received = values; return element('ARTICLE') } }
+      components: { Hero: (...args: unknown[]) => { received = args; return element('ARTICLE') } }
     })
 
     expect(rendered.ok).toBe(true)
     expect(requested).toEqual(['1'])
-    expect(received).toEqual([[ada]])
-    expect((received[0] as unknown[])[0]).toBe(ada)
+    expect(received).toEqual([{ authors: [ada] }])
+    expect((received[0] as { authors: unknown[] }).authors[0]).toBe(ada)
   }, SIGNING_MS)
 })

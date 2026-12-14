@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Attribute, ComponentHeaderAttributes } from '@genoacms/internal/attributes'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
-import { assemble, identifierFor, runtimeType, signatureOf } from './emit.js'
+import { assemble, runtimeType, signatureOf } from './emit.js'
 
 /**
  * Emitting the entry function a body is wrapped in.
@@ -11,15 +11,12 @@ import { assemble, identifierFor, runtimeType, signatureOf } from './emit.js'
  * else, so there is no second place for it to drift.
  */
 
-/**
- * An attribute as the registrar stores one.
- *
- * `name` is deliberately set to the uid, which is what the registrar actually writes: the field is
- * left over from deriving shapes out of code, and the name a person types goes to `schema.title`.
- * A fixture that put the real name in both would pass whichever field the emitter read.
- */
+/** An attribute whose prop name and label are one identifier, for tests that do not tell them apart. */
 const attribute = (uid: string, name: string, type: Attribute['type']): Attribute =>
-  ({ uid, name: uid, type, schema: { title: name, description: '', required: false } } as Attribute)
+  ({ uid, name, type, schema: { title: name, description: '', required: false } } as Attribute)
+
+const propAttribute = (uid: string, name: string, title: string, type: Attribute['type'] = 'string'): Attribute =>
+  ({ uid, name, type, schema: { title, description: '', required: false } } as Attribute)
 
 const shapeOf = (...attributes: Attribute[]): ComponentShape => {
   const byUid: ComponentHeaderAttributes = {}
@@ -144,74 +141,7 @@ describe('the runtime type an author receives', () => {
   })
 })
 
-describe('turning an attribute name into a parameter name', () => {
-  it('accepts one that is already an identifier', async () => {
-    expect(identifierFor('heading')).toBe('heading')
-  })
-
-  it('keeps the case a person typed, so two names differing only in case do not collide', async () => {
-    expect(identifierFor('Heading Text')).toBe('HeadingText')
-    expect(identifierFor('heading text')).toBe('headingText')
-  })
-
-  it('joins the words of a name a person would type in the registrar', async () => {
-    // `Heading text` is a reasonable thing to call an attribute and an impossible parameter name.
-    expect(identifierFor('Heading text')).toBe('HeadingText')
-  })
-
-  it('does not begin with a digit', async () => {
-    expect(identifierFor('2nd heading')).toBe('_2ndHeading')
-  })
-
-  it('steps around a reserved word', async () => {
-    expect(identifierFor('class')).toBe('class_')
-  })
-
-  it('reports a name with nothing usable in it', async () => {
-    expect(identifierFor('---')).toBeUndefined()
-  })
-
-  it('reads the name a person typed, not the uid stored beside it', async () => {
-    // The registrar writes the typed name to `schema.title` and leaves `name` holding the uid, so
-    // emitting from `name` produced parameters called `_3f2a1b…` — signatures nobody can write
-    // against, which is how this was found.
-    const { text } = signatureOf(shapeOf(attribute('3f2a1b04-0000-4000-8000-000000000000', 'heading', 'string')))
-
-    expect(text).toContain('heading: string')
-    expect(text).not.toContain('3f2a1b04')
-  })
-
-  it('says an attribute is unnamed rather than reporting an empty identifier', async () => {
-    // The ordinary case: added in the registrar and not yet named.
-    const unnamed = { uid: 'u', name: 'u', type: 'string', schema: { title: '', description: '', required: false } } as Attribute
-    const { diagnostics } = signatureOf(shapeOf(unnamed))
-
-    expect(diagnostics).toMatchObject([{ rule: 'unnameable-attribute' }])
-    expect(diagnostics[0].message).toMatch(/no name yet/i)
-  })
-})
-
 describe('what the emitter refuses', () => {
-  it('refuses two attributes that would become the same parameter', async () => {
-    // `heading text` and `heading-text` are different names in the registrar and the same
-    // identifier in code. Suffixing silently would hand the author a parameter they never chose.
-    const { diagnostics } = assemble('return null', shapeOf(
-      attribute('a', 'heading text', 'string'),
-      attribute('b', 'heading-text', 'string')
-    ))
-
-    expect(diagnostics).toHaveLength(1)
-    expect(diagnostics[0]).toMatchObject({ severity: 'fatal', rule: 'colliding-attribute-names' })
-    expect(diagnostics[0].message).toContain('heading text')
-    expect(diagnostics[0].message).toContain('heading-text')
-  })
-
-  it('refuses an attribute whose name normalizes to nothing', async () => {
-    const { diagnostics } = assemble('return null', shapeOf(attribute('a', '???', 'string')))
-
-    expect(diagnostics).toMatchObject([{ severity: 'fatal', rule: 'unnameable-attribute' }])
-  })
-
   it('says nothing about a shape it can emit', async () => {
     // Paired with the refusals: a check that refuses everything passes a deny test just as happily.
     const { diagnostics } = assemble('return null', shapeOf(
@@ -256,18 +186,117 @@ describe('the signature shown to the author', () => {
   })
 
   it('carries the same refusals, so the editor can say why there is no signature', async () => {
-    const shape = shapeOf(attribute('a', 'heading text', 'string'), attribute('b', 'heading-text', 'string'))
+    const shape = shapeOf(attribute('a', 'heading', 'string'), attribute('b', 'heading', 'string'))
 
     expect(signatureOf(shape).diagnostics).toMatchObject([{ rule: 'colliding-attribute-names' }])
   })
+})
 
-  it('names every parameter an author has to write against', async () => {
-    const { text } = signatureOf(shapeOf(
-      attribute('a', 'Heading text', 'string'),
-      attribute('b', 'Show border', 'boolean')
+const EMPTY_PROP_NAME = 'One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.'
+
+const invalidPropName = (name: string): string =>
+  `The prop name "${name}" cannot be a parameter name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.`
+
+const reservedPropName = (name: string): string =>
+  `The prop name "${name}" is reserved and cannot name a parameter. Choose another prop name.`
+
+const reservedWord = (name: string): string =>
+  `The prop name "${name}" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.`
+
+const duplicatePropName = (name: string): string =>
+  `More than one attribute has the prop name "${name}". Each attribute must have a unique prop name.`
+
+const refusal = (rule: string, message: string) => ({ type: 'language-rule', severity: 'fatal', rule, message })
+
+/** The parameters declared ahead of the reserved arguments. */
+const attributeParameters = (text: string): string[] =>
+  text.slice(text.indexOf('(\n') + 2, text.indexOf('  __genoaNet'))
+    .split('\n')
+    .map(line => line.trim().replace(/,$/, ''))
+    .filter(line => line !== '')
+
+const signatureNamed = (name: string, title = 'Hero heading') =>
+  signatureOf(shapeOf(propAttribute('a', name, title)))
+
+describe('a parameter is its prop name', () => {
+  it.fails('SRC-3: a parameter is named by the prop name, not the label or the uid', () => {
+    const { text, diagnostics } = signatureOf(shapeOf(propAttribute('u-1', 'heading', 'Hero heading')))
+
+    expect(diagnostics).toEqual([])
+    expect(attributeParameters(text)).toEqual(['heading: string'])
+  })
+
+  it.fails('SRC-3: an empty prop name is refused as unnameable and declares no parameter', () => {
+    const { text, diagnostics } = signatureNamed('')
+
+    expect(diagnostics).toEqual([refusal('unnameable-attribute', EMPTY_PROP_NAME)])
+    expect(attributeParameters(text)).toEqual([])
+  })
+
+  it.fails('SRC-3: a prop name of invalid syntax is refused, not converted', () => {
+    for (const name of ['Heading text', 'heading-text', '1st', '_a', 'název']) {
+      const { text, diagnostics } = signatureNamed(name)
+
+      expect(diagnostics, name).toEqual([refusal('unnameable-attribute', invalidPropName(name))])
+      expect(attributeParameters(text), name).toEqual([])
+    }
+  })
+
+  it.fails('SRC-3: a prop name reserved by CMP-15 or by the adapter is refused', () => {
+    const reserved = [
+      'key', 'ref', 'is', 'passthrough', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
+      'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf', 'bridge', 'dom'
+    ]
+    for (const name of reserved) {
+      const { text, diagnostics } = signatureNamed(name)
+
+      expect(diagnostics, name).toEqual([refusal('reserved-parameter-name', reservedPropName(name))])
+      expect(attributeParameters(text), name).toEqual([])
+    }
+
+    const twice = signatureOf(shapeOf(propAttribute('a', 'key', 'First'), propAttribute('b', 'key', 'Second')))
+    expect(twice.diagnostics).toEqual([
+      refusal('reserved-parameter-name', reservedPropName('key')),
+      refusal('reserved-parameter-name', reservedPropName('key'))
+    ])
+  })
+
+  it.fails('SRC-3: a prop name that TypeScript reserves is refused, not suffixed', () => {
+    for (const name of ['class', 'default', 'await', 'arguments']) {
+      const { text, diagnostics } = signatureNamed(name)
+
+      expect(diagnostics, name).toEqual([refusal('reserved-parameter-name', reservedWord(name))])
+      expect(attributeParameters(text), name).toEqual([])
+    }
+  })
+
+  it.fails('SRC-3: a prop name two attributes carry declares one parameter and refuses the second', () => {
+    const { text, diagnostics } = signatureOf(shapeOf(
+      propAttribute('a', 'heading', 'First'),
+      propAttribute('b', 'heading', 'Second', 'number')
     ))
 
-    expect(text).toContain('HeadingText: string')
-    expect(text).toContain('ShowBorder: boolean')
+    expect(diagnostics).toEqual([refusal('colliding-attribute-names', duplicatePropName('heading'))])
+    expect(attributeParameters(text)).toEqual(['heading: string'])
+  })
+
+  it.fails('SRC-3: prop names differing only in case are different parameters', () => {
+    const { text, diagnostics } = signatureOf(shapeOf(
+      propAttribute('a', 'heading', 'First'),
+      propAttribute('b', 'Heading', 'Second')
+    ))
+
+    expect(diagnostics).toEqual([])
+    expect(attributeParameters(text)).toEqual(['heading: string', 'Heading: string'])
+  })
+
+  it.fails('SRC-3: the preview names every parameter by its prop name, in attributeOrder', () => {
+    const shape = shapeOf(
+      propAttribute('a', 'heading', 'Heading text'),
+      propAttribute('b', 'bordered', 'Show border', 'boolean')
+    )
+    shape.attributeOrder = ['b', 'a']
+
+    expect(attributeParameters(signatureOf(shape).text)).toEqual(['bordered: boolean', 'heading: string'])
   })
 })

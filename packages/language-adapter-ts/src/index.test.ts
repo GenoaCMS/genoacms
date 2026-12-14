@@ -40,7 +40,7 @@ describe('checking what the author wrote', () => {
     // author never wrote.
     const result = await adapter.analyze({
       body: 'return null',
-      shape: shapeOf(attribute('a', 'heading text', 'string'), attribute('b', 'heading-text', 'string'))
+      shape: shapeOf(attribute('a', 'heading', 'string'), attribute('b', 'heading', 'string'))
     })
 
     expect(result.diagnostics).toMatchObject([{ severity: 'fatal', rule: 'colliding-attribute-names' }])

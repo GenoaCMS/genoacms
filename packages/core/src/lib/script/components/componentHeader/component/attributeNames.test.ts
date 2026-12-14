@@ -9,6 +9,7 @@ import {
   isReservedAttributeName
 } from './attributeNames'
 import type { Attribute, ComponentHeader } from './types'
+import { importModule } from '#lib/script/testing/requests.js'
 
 /**
  * An attribute's name is its identity in a published page.
@@ -222,5 +223,87 @@ describe('a name the component already uses', () => {
 
     expect(isReservedAttributeName(fromElsewhere)).toBe(true)
     expect(isReservedAttributeName(new Error('storage unreachable'))).toBe(false)
+  })
+})
+
+describe('prop names', () => {
+  const PATH = '#lib/script/components/componentHeader/component/attributeNames.js'
+  const RESERVED = [
+    'key', 'ref', 'is', 'passthrough', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
+    'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf'
+  ]
+
+  const prop = (uid: string, name: string, title?: string): Attribute => ({
+    ...attribute(uid, title),
+    name
+  } as Attribute)
+
+  const invalid = (name: string): string =>
+    `components/invalid-prop-name: "${name}" is not a valid prop name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.`
+  const reserved = (name: string): string =>
+    `components/reserved-prop-name: "${name}" is a reserved prop name. Choose another prop name.`
+  const duplicate = (name: string): string =>
+    `components/duplicate-prop-name: "${name}" is used by more than one attribute. Each attribute must have a unique prop name.`
+
+  const thrownBy = (run: () => void): Error | undefined => {
+    try {
+      run()
+    } catch (error) {
+      return error as Error
+    }
+    return undefined
+  }
+
+  it.fails('CMP-15: requireValidPropNames accepts qualifying names, slots, and empty names when allowed', async () => {
+    const { requireValidPropNames } = await importModule(PATH)
+    const header = headerWith(
+      prop('a', 'title', 'Title'), prop('b', 'children', 'Children'), prop('c', 'start', 'Start'),
+      prop('d', 'end', 'End'), prop('e', '', 'Draft')
+    )
+
+    expect(() => requireValidPropNames(header, { allowEmpty: true })).not.toThrow()
+  })
+
+  it.fails('CMP-15: requireValidPropNames refuses invalid syntax, all 11 reserved names, and duplicates', async () => {
+    const { requireValidPropNames, PropNameError } = await importModule(PATH)
+    const refused: Array<[ComponentHeader, string]> = [
+      ...['1bad', 'a-b', ' head'].map(name => [headerWith(prop('a', name, 'One')), invalid(name)] as [ComponentHeader, string]),
+      ...RESERVED.map(name => [headerWith(prop('a', name, 'One')), reserved(name)] as [ComponentHeader, string]),
+      [headerWith(prop('a', 'title', 'One'), prop('b', 'title', 'Two')), duplicate('title')]
+    ]
+
+    expect(RESERVED).toHaveLength(11)
+    for (const [header, message] of refused) {
+      const error = thrownBy(() => requireValidPropNames(header, { allowEmpty: true }))
+      expect(error, message).toBeInstanceOf(PropNameError)
+      expect(error?.message).toBe(message)
+    }
+  })
+
+  it.fails('CMP-15: requireValidPropNames refuses empty prop names when allowEmpty is false', async () => {
+    const { requireValidPropNames, PropNameError } = await importModule(PATH)
+    const refused: Array<[ComponentHeader, string]> = [
+      [
+        headerWith(prop('a', '', 'Hero heading')),
+        'components/missing-prop-name: attribute "Hero heading" (a) has no prop name. Set a prop name on every attribute before publishing.'
+      ],
+      [
+        headerWith(prop('a', '')),
+        'components/missing-prop-name: attribute a has no prop name. Set a prop name on every attribute before publishing.'
+      ]
+    ]
+
+    for (const [header, message] of refused) {
+      const error = thrownBy(() => requireValidPropNames(header, { allowEmpty: false }))
+      expect(error, message).toBeInstanceOf(PropNameError)
+      expect(error?.message).toBe(message)
+    }
+  })
+
+  it.fails('CMP-15: the refusal names the first violation in attributeOrder', async () => {
+    const { requireValidPropNames } = await importModule(PATH)
+    const header = { ...headerWith(prop('a', '1bad', 'One'), prop('b', 'key', 'Two')), attributeOrder: ['b', 'a'] }
+
+    expect(thrownBy(() => requireValidPropNames(header))?.message).toBe(reserved('key'))
   })
 })

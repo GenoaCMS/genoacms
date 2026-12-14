@@ -77,9 +77,10 @@ async function addAttribute (page: Page, type: AttributeType, name: string): Pro
   await button(page, 'Add attribute').click()
   const dialog = page.getByRole('dialog', { name: 'New attribute' })
   await dialog.getByRole('button', { name: attributeTypeLabel(type), exact: true }).click()
-  const field = page.getByLabel('Name:').last()
+  const field = page.getByLabel('Label:').last()
   await shown(field)
   await field.fill(name)
+  await page.getByLabel('Prop name:').last().fill(name)
 }
 
 async function submitHeader (page: Page): Promise<void> {

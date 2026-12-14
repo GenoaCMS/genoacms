@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   readPublication, matchesPin, runnableOn, attributeNames, type ComponentPublication
 } from './publication.js'
+import * as publications from './publication.js'
 import type { JsonValue } from './canonical.js'
 
 /**
@@ -352,5 +353,79 @@ describe('the names a page stores its values under', () => {
     })
 
     expect(attributeNames(read(payload)).ok).toBe(false)
+  })
+})
+
+describe('the props a prebuilt component receives', () => {
+  const RESERVED = [
+    'key', 'ref', 'is', 'passthrough', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
+    'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf'
+  ]
+
+  const attributeProps = (value: ComponentPublication): unknown =>
+    (publications as unknown as { attributeProps: (value: ComponentPublication) => unknown }).attributeProps(value)
+
+  const naming = (
+    entries: Array<{ reference: string, name?: string, title: string }>,
+    attributeOrder = entries.map(one => one.reference)
+  ): ComponentPublication => read(prebuilt({
+    attributes: Object.fromEntries(entries.map(({ reference, name, title }) =>
+      [reference, { uid: reference, ...(name === undefined ? {} : { name }), schema: { title } }]
+    )),
+    attributeOrder
+  }))
+
+  it.fails('PBL-2: attributeProps returns prop names paired with schema.title keys in attributeOrder', () => {
+    const value = naming([
+      { reference: 'a1', name: 'heading', title: 'Hero heading' },
+      { reference: 'a2', name: 'body', title: 'Main body' }
+    ])
+
+    expect(attributeProps(value)).toEqual({
+      ok: true,
+      value: [{ name: 'heading', key: 'Hero heading' }, { name: 'body', key: 'Main body' }]
+    })
+  })
+
+  it.fails('PBL-2: attributeProps refuses missing, invalid, reserved, and duplicate prop names', () => {
+    const refused: Array<[string | undefined, string]> = [
+      [undefined, 'publication-attribute-missing-prop-name: a1'],
+      ['', 'publication-attribute-missing-prop-name: a1'],
+      ['550e8400-e29b', 'publication-attribute-invalid-prop-name: a1: "550e8400-e29b"'],
+      ['1a', 'publication-attribute-invalid-prop-name: a1: "1a"'],
+      ...RESERVED.map(name => [name, `publication-attribute-reserved-prop-name: a1: "${name}"`] as [string, string])
+    ]
+
+    expect(RESERVED).toHaveLength(11)
+    for (const [name, reason] of refused) {
+      expect(attributeProps(naming([{ reference: 'a1', name, title: 'One' }])), reason)
+        .toEqual({ ok: false, reason })
+    }
+    expect(attributeProps(naming([
+      { reference: 'a1', name: 'title', title: 'One' },
+      { reference: 'a2', name: 'title', title: 'Two' }
+    ]))).toEqual({ ok: false, reason: 'publication-duplicate-prop-name: "title"' })
+  })
+
+  it.fails('PBL-2: attributeProps allows children and multiple slots', () => {
+    const value = naming([
+      { reference: 'a1', name: 'children', title: 'Children' },
+      { reference: 'a2', name: 'start', title: 'Start' },
+      { reference: 'a3', name: 'end', title: 'End' }
+    ])
+
+    expect(attributeProps(value)).toEqual({
+      ok: true,
+      value: [{ name: 'children', key: 'Children' }, { name: 'start', key: 'Start' }, { name: 'end', key: 'End' }]
+    })
+  })
+
+  it.fails('PBL-2: attributeProps refuses the first violation in attributeOrder', () => {
+    const value = naming(
+      [{ reference: 'a', name: '1a', title: 'One' }, { reference: 'b', name: 'key', title: 'Two' }],
+      ['b', 'a']
+    )
+
+    expect(attributeProps(value)).toEqual({ ok: false, reason: 'publication-attribute-reserved-prop-name: b: "key"' })
   })
 })
