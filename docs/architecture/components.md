@@ -185,7 +185,7 @@ sequenceDiagram
   participant S as Default bucket
   U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
   P->>S: read header and pointer (PUB-1)
-  P->>P: check every attribute's prop name before signing (PUB-4, CMP-15)
+  P->>P: check every attribute's prop name before analysis and signing (PUB-1, PUB-4, CMP-15)
   P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
   U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
   U->>P: publishComponentRemote again (PUB-1)
@@ -367,7 +367,8 @@ first.
 | NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
 | NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
 | NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
-| NU19 | 2026-12-14: **New** (RFC-0066). Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional. A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
+| NU19 | 2026-12-14: **New** (RFC-0066). Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
+| NU20 | 2026-12-14: **New** (RFC-0066). The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -548,6 +549,10 @@ such a URL is a secret, and `pages:read` is held by every editor.
 *Why:* refusing legacy headers under CMP-4 would make existing components vanish from the catalog instead of letting authors name their props and republish. Applying the same prop-name rules to dynamic components documents each parameter and lets a later RFC switch them to named props without migrating data. Allowing an empty prop name on save lets authors configure attributes before publishing without losing drafts.
 *Cost:* an author can save a draft with an empty prop name and hit the refusal at publish time; saving an untouched legacy component of either kind requires fixing its UUID prop names first.
 
+**ND30. **New** (RFC-0066). A dynamic component's parameter is its prop name, or nothing (SRC-3, PUB-1).** It supersedes the conversion of `schema.title` into an identifier, which only the adapter's source recorded. A name the adapter cannot declare is refused, never altered. Publishing checks prop names before analysis.
+*Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
+*Cost:* CMP-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -720,7 +725,7 @@ An attribute is `{ uid, name, type, schema }`, where `schema` is a meta-schema o
 `Attribute` union of `@genoacms/internal/attributes`. Its label in the page editor and its key in
 the published page tree (TRE-2) is `schema.title`. `name` is the prop name for every attribute
 (CMP-15): for a prebuilt component it is the key under which the consuming site receives its value,
-and for a dynamic component it names the parameter. `uid` keeps its role as identity.
+and for a dynamic component it names the parameter (SRC-3). `uid` keeps its role as identity.
 
 | `type` | `schema.type` | Value on a page (PGE-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
@@ -986,8 +991,33 @@ The preview is the language adapter's `emitSignature` of the header's `attribute
 `attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
 shape being emitted. It is returned, not raised, when it has diagnostics.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/core/e2e/components.test.ts`
+The `typescript` adapter declares one parameter per attribute, in `attributeOrder`, before the
+reserved arguments (`sdk.md` RND-2). A parameter's name is the attribute's prop name,
+`attribute.name`, unchanged (CMP-15). Neither `schema.title` nor `uid` names a parameter.
+
+An attribute whose prop name cannot name a parameter gets none, and one `fatal` diagnostic. Its
+`type` is `language-rule`, and the first matching row decides it:
+
+| Prop name | `rule` | `message` |
+| :-- | :-- | :-- |
+| empty | `unnameable-attribute` | `One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.` |
+| of invalid syntax (CMP-15) | `unnameable-attribute` | `The prop name "<name>" cannot be a parameter name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| reserved by CMP-15, or `bridge` or `dom` | `reserved-parameter-name` | `The prop name "<name>" is reserved and cannot name a parameter. Choose another prop name.` |
+| a reserved word of TypeScript | `reserved-parameter-name` | `The prop name "<name>" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.` |
+| taken by an earlier parameter | `colliding-attribute-names` | `More than one attribute has the prop name "<name>". Each attribute must have a unique prop name.` |
+
+The reserved words of TypeScript are these:
+
+```text
+arguments await break case catch class const continue debugger default delete do else enum
+eval export extends false finally for function if implements import in instanceof interface
+let new null package private protected public return static super switch this throw true try
+typeof var void while with yield
+```
+
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### SRC-4 · Saving a body
 
@@ -1061,6 +1091,7 @@ check permissions (CMP-11)
 read the header            — none: components/no-such-component: <uid> does not exist.
 read the definition (dynamic) and the pointer
 apply PUB-2
+refuse an unqualified prop name (PUB-4)
 publicationId = random UUID; publishedAt = now (ms since epoch)
 dynamic: read the security policy once; analyze (PUB-3); compile (PUB-3); emit the signature
 sign the publication (PUB-4) with the current subordinate key
@@ -1069,8 +1100,9 @@ write the publication once, then the pointer and, for a dynamic component, the d
 
 The publisher is the principal's subject, never a value of the request.
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: none yet
 - Level: unit, e2e
+- State: new (RFC-0066)
 
 #### PUB-2 · No change, no publication
 
@@ -1139,7 +1171,7 @@ Building it refuses, before signing, when any of these holds:
 | Attribute whose `name` is invalid, reserved, or duplicated (CMP-15) | Refused with the exact CMP-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
 
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
-syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. A dynamic component's publication has one executable.
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUB-3's analysis, so both kinds are refused with these messages (PUB-1). A dynamic component's publication has one executable.
 
 - Test: none yet
 - Level: unit, e2e

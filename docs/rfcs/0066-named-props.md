@@ -7,8 +7,8 @@ commits: []
 audit: []
 depends: [64]
 architecture: [architecture/components.md, architecture/agent-access.md, architecture/sdk.md]
-changes: [CMP-15 added, CMP-2 editorial, CMP-3 compatible, CMP-5 breaking, CMP-8 breaking, PUB-4 breaking, TOL-2 compatible, TOL-4 breaking, TOL-6 compatible, PBL-2 breaking, RSL-1 breaking, RSL-2 compatible, RND-1 breaking]
-commit-subject: "feat(internal,core,sdk,demos,docs)!: named props (RFC-0066)"
+changes: [CMP-15 added, SRC-3 breaking, PUB-1 compatible, CMP-2 editorial, CMP-3 compatible, CMP-5 breaking, CMP-8 breaking, PUB-4 breaking, TOL-2 compatible, TOL-4 breaking, TOL-6 compatible, PBL-2 breaking, RSL-1 breaking, RSL-2 compatible, RND-1 breaking]
+commit-subject: "feat(internal,core,sdk,language-adapter-ts,demos,docs)!: named props (RFC-0066)"
 ---
 
 # RFC-0066: Named props
@@ -26,6 +26,17 @@ Implements `components.md` NU19 (prop names) and `sdk.md` FU5 (named props) and 
 by prop name). Dynamic components carry prop names under the same CMS rules while keeping
 positional parameters at render time so a later RFC can switch them without migrating data.
 
+The TypeScript language adapter names a dynamic component's parameters by prop name, no longer by a
+name converted from the label (`components.md` NU20). Existing signatures change, existing bodies
+must be edited to match, and no backward compatibility is kept.
+
+```ts
+// Before: the parameter is converted from the label "Hero heading"
+export default function component (HeroHeading: string, /* reserved arguments */) {
+// After: the parameter is the prop name
+export default function component (heading: string, /* reserved arguments */) {
+```
+
 Before and after in a consuming site:
 
 ```ts
@@ -42,8 +53,8 @@ const vanillaHero = ({ title, image, body }: HeroProps) => ...
 
 This RFC adds CMP-15 (Prop names) and scenarios NJ1d (setting prop names) and NJ3d (publishing
 refuses an unqualified prop name) to `components.md`. It amends CMP-2 (A component header), CMP-3
-(Attributes), CMP-5 (Attribute names), CMP-8 (Saving a header), and PUB-4 (The publication) in
-`components.md`. In `agent-access.md`, it amends TOL-2 (Reading components), TOL-4 (Describing a
+(Attributes), CMP-5 (Attribute names), CMP-8 (Saving a header), SRC-3 (The signature preview), PUB-1
+(Publishing), and PUB-4 (The publication) in `components.md`. In `agent-access.md`, it amends TOL-2 (Reading components), TOL-4 (Describing a
 component), and TOL-6 (Publishing a component). In `sdk.md`, it amends PBL-2 (A publication's
 parameters), RSL-1 (Resolving a page), RSL-2 (The prebuilt components a page needs), RND-1
 (Rendering a page), and FJ1a (rendering a verified page).
@@ -132,6 +143,47 @@ refusal in its error toast.
 | Reserved name | `name` is in the 11 reserved names | `components/reserved-prop-name: "<name>" is a reserved prop name. Choose another prop name.` |
 | Duplicate name | Two attributes carry the same non-empty `name` | `components/duplicate-prop-name: "<name>" is used by more than one attribute. Each attribute must have a unique prop name.` |
 
+#### SRC-3 · The signature preview (`components.md`)
+
+The preview is the language adapter's `emitSignature` of the header's `attributes` and
+`attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
+shape being emitted. It is returned, not raised, when it has diagnostics.
+
+The `typescript` adapter declares one parameter per attribute, in `attributeOrder`, before the
+reserved arguments (`sdk.md` RND-2). A parameter's name is the attribute's prop name,
+`attribute.name`, unchanged (CMP-15). Neither `schema.title` nor `uid` names a parameter.
+
+An attribute whose prop name cannot name a parameter gets none, and one `fatal` diagnostic. Its
+`type` is `language-rule`, and the first matching row decides it:
+
+| Prop name | `rule` | `message` |
+| :-- | :-- | :-- |
+| empty | `unnameable-attribute` | `One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.` |
+| of invalid syntax (CMP-15) | `unnameable-attribute` | `The prop name "<name>" cannot be a parameter name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| reserved by CMP-15, or `bridge` or `dom` | `reserved-parameter-name` | `The prop name "<name>" is reserved and cannot name a parameter. Choose another prop name.` |
+| a reserved word of TypeScript | `reserved-parameter-name` | `The prop name "<name>" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.` |
+| taken by an earlier parameter | `colliding-attribute-names` | `More than one attribute has the prop name "<name>". Each attribute must have a unique prop name.` |
+
+The reserved words of TypeScript are these:
+
+```text
+arguments await break case catch class const continue debugger default delete do else enum
+eval export extends false finally for function if implements import in instanceof interface
+let new null package private protected public return static super switch this throw true try
+typeof var void while with yield
+```
+
+#### PUB-1 · Publishing (`components.md`)
+
+As now, with one step added to the order of publishing, between `apply PUB-2` and the
+`publicationId`:
+
+```pseudo
+apply PUB-2
+refuse an unqualified prop name (PUB-4)
+publicationId = random UUID; publishedAt = now (ms since epoch)
+```
+
 #### PUB-4 · The publication (`components.md`)
 
 Payload shape as now (`genoacms.componentPublication.v1` is unchanged). Building a publication
@@ -148,7 +200,9 @@ refuses, before signing, when any of these holds:
 | Invalid, reserved, or duplicate prop name | Any attribute `name` fails CMP-15 (Prop names) | Exact CMP-15 error message |
 
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
-syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Changing an attribute's `name` changes the description digest in PUB-2
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported.
+Publishing checks them before PUB-3's analysis, so both kinds are refused with these messages (PUB-1).
+Changing an attribute's `name` changes the description digest in PUB-2
 (No change, no publication), so republishing after naming props is allowed. A dynamic component's
 publication has one executable.
 
@@ -323,7 +377,7 @@ sequenceDiagram
   rect rgba(26,127,55,0.15)
     U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
     P->>S: read header and pointer (PUB-1)
-    P->>P: check every attribute's prop name before signing (PUB-4, CMP-15)
+    P->>P: check every attribute's prop name before analysis and signing (PUB-1, PUB-4, CMP-15)
     P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
     U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
     U->>P: publishComponentRemote again (PUB-1)
@@ -352,8 +406,9 @@ sequenceDiagram
 
 ## Non-goals
 
-- Calling dynamic components with named props or changing the TypeScript language adapter: dynamic
-  components keep positional parameters at render time.
+- Calling dynamic components with named props: they keep positional parameters at render time.
+- The Rust language adapter's parameter names: follows later.
+- Rewriting existing dynamic bodies to the new parameter names.
 - Bumping the publication document type `genoacms.componentPublication.v1`.
 - Changing page tree storage keys (`node.data` remains keyed by `schema.title`).
 - Plain-data pages, `genoa.page`, moving prebuilt components or grants onto `hoistGenoa`, or
@@ -370,6 +425,7 @@ sequenceDiagram
 - Reordering attributes in the registrar can no longer swap values across props in a consuming site.
 - Enforcing the same prop-name rules on both component kinds keeps the registrar and agent API
   uniform and lets a later RFC switch dynamic components to named props without migrating data.
+- Changing a label no longer renames a dynamic component's parameter or breaks its body.
 - Framework wrappers drop every parallel `props: [...]` list and spread `node.values` directly,
   cutting boilerplate and eliminating silent drift.
 - Keeping `ComponentFunction = (props: never) => unknown` lets consumers pass typed destructured
@@ -381,6 +437,11 @@ sequenceDiagram
 - Breaking change with no backward compatibility or migration: existing components of either kind
   whose attribute names are UUIDs are refused on save until renamed, and old prebuilt publications
   are refused by the SDK until republished.
+- Every existing dynamic body written against label-derived names must be edited by hand.
+- CMP-15 accepts words TypeScript reserves, such as `class`. A dynamic component saves such a prop
+  name, and its preview and publication refuse it.
+- One fault reads differently in two places: the preview shows SRC-3's diagnostic, and publishing
+  shows PUB-4's message.
 - Requiring `name` on every attribute in `update_component` breaks callers that omit it, in return
   for explicit prop names with no accidental coupling to `schema.title`.
 - Renaming the registrar's `Name:` input to `Label:` beside `Prop name:` clarifies both fields for
@@ -402,6 +463,10 @@ sequenceDiagram
   continues to render until republished, while the CMS refuses to save or republish it.
 - **Existing prebuilt components with zero attributes:** they have no attributes to fail prop-name
   checks, so their existing publications remain accepted by the SDK without republishing.
+- **The declared-bound rule reads parameter names:** `SAST-07` finds numeric parameters by name. If
+  only the emitter changes, an unbounded loop passes analysis with no diagnostic.
+- **A prop name can shadow a global:** an attribute named `Math` hides `Math` inside the body, as a
+  label converted to that word did before.
 - **Existing test fixtures:** existing unit and end-to-end suites build attributes with hyphenated
   names, fill `Name:` in the registrar, or omit `name` in `update_component`. Those fixtures must be
   updated with the code.
@@ -489,6 +554,40 @@ export function requireValidPropNames (
   unconditionally for both component kinds before returning the payload, and throw
   `new PublicationPayloadError('attributes', violation.message)` when present.
 
+- In `payload.ts`, put that check in an exported function, which `buildComponentPublication` calls:
+
+```ts
+function requirePublishablePropNames (header: ComponentHeader): void
+```
+
+- In `packages/core/src/lib/script/components/publication/index.ts`, `publishComponent` calls it with
+  `subject.header` right after `requireSomethingToPublish` (PUB-1). Without this, a dynamic component
+  is refused by the adapter's analysis with SRC-3's message instead of PUB-4's.
+
+### TypeScript language adapter (`SRC-3`)
+
+In `packages/language-adapter-ts/src/emit.ts`:
+
+- A parameter is declared as `attribute.name`. Delete `identifierFor` and `nameOf`; `schema.title` is
+  not read. Keep the `RESERVED` set of TypeScript's words, and suffix none of them.
+- Judge each attribute in this order and push at most one `language-rule`, `fatal` diagnostic, with
+  SRC-3's `rule` and exact `message`:
+
+| Order | Test | `rule` |
+| :-- | :-- | :-- |
+| 1 | `propNameIssue(name) === 'missing'` | `unnameable-attribute` |
+| 2 | `propNameIssue(name) === 'invalid'` | `unnameable-attribute` |
+| 3 | `propNameIssue(name) === 'reserved'`, or `name` is `BRIDGE` or `DOM` | `reserved-parameter-name` |
+| 4 | `RESERVED.has(name)` | `reserved-parameter-name` |
+| 5 | `name` already declared | `colliding-attribute-names` |
+
+- `propNameIssue` comes from `@genoacms/internal/attributes`.
+- Replace the doc comments that explain title-derived names with a reference: `// SRC-3, ND30`.
+
+In `packages/language-adapter-ts/src/sast/rules/declaredBounds.ts`, `numericParameters` keys each
+numeric attribute by `attribute.name`, and drops the `identifierFor` import. Its message still quotes
+`schema.title` as the attribute's name.
+
 ### Core registrar UI and MCP (`CMP-15`, `TOL-2`, `TOL-4`)
 
 - `packages/core/src/routes/(admin)/components/registrar/[componentId]/AddAttribute.svelte`:
@@ -563,20 +662,30 @@ export function requireValidPropNames (
 - `packages/core/e2e/pages.test.ts`: in `addAttribute`, switch `page.getByLabel('Name:').last()`
   to `page.getByLabel('Label:').last()` and fill `page.getByLabel('Prop name:').last()` with `name`.
 - `packages/core/e2e/components.test.ts`: in the existing `SRC-3, CMP-3` test, switch
-  `page.getByLabel('Name:').last()` to `page.getByLabel('Label:').last()`.
+  `page.getByLabel('Name:').last()` to `page.getByLabel('Label:').last()` and fill its `Prop name:`.
 - `packages/core/e2e/mcp.test.ts`: add `name: title` to `stringAttribute` and `slotAttribute`
   helpers so every `update_component` call supplies required `name`.
 - `packages/core/src/lib/script/testing/components.ts`: keep `attribute.*` setting `name: title`
   (already qualifies in tests where `title` is an identifier); add optional `propName` parameter if
   needed by tests.
 - Existing test fixtures to adapt for the breaking contract (no behavior dropped):
+  - `packages/language-adapter-ts/src/emit.test.ts`: delete the `turning an attribute name into a
+    parameter name` block, which tests `identifierFor`. Replace the refusals of `heading text` with
+    `heading-text` and of `???`, and the `HeadingText` preview case, with the SRC-3 tests below.
+  - `emit.test.ts` and `index.test.ts` of the adapter: a collision is one prop name on two
+    attributes. Fixtures of other tests give `name` and `schema.title` the same identifier.
+  - `packages/core/e2e/components.test.ts`, the `SRC-3, CMP-3` test: retitle it, fill `Label:` with
+    `Heading text` and `Prop name:` with `heading`, and expect `heading: string`.
+  - `packages/core/demo/site.ts`: the four dynamic bodies need no edit, since each attribute's prop
+    name equals the parameter name the body already uses.
   - `packages/core/src/lib/script/components/publication/payload.test.ts` and `index.test.ts`: change
     fixture `name: 'attr-1'` and `'attr-2'` to qualifying prop names (`'heading'`, `'body'`) on all
     valid prebuilt and dynamic fixtures.
   - `packages/core/src/lib/script/mcp/tools/components.test.ts`: include `name` in the `get_component`
     round-trip assertion on `card` and on every attribute passed to `update_component` (`TOL-4` and
     `TOL-16`).
-  - `packages/sdk/src/execute/resolve.test.ts`, `render.test.ts`, `attacks.test.ts`, `hoist.test.ts`:
+  - `packages/sdk/src/execute/resolve.test.ts`, `render.test.ts`, `attacks.test.ts`, and
+    `packages/sdk/src/hoist.test.ts`:
     include `name` on prebuilt fixture attributes and update prebuilt assertions/callbacks from
     positional arrays to named props objects.
 
@@ -593,6 +702,9 @@ export function requireValidPropNames (
 | `packages/core/src/lib/script/components/publication/payload.ts` | Enforce `propNameViolation(header, { allowEmpty: false })` for both kinds in `buildComponentPublication` (PUB-4). |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/AddAttribute.svelte`, `Editor/Attribute.svelte` | Initialize new attributes with `name: ''`; rename `Name:` to `Label:` and render `Prop name:` on both kinds (CMP-15). |
 | `packages/core/src/lib/script/mcp/tools/registry.server.ts`, `components.server.ts` | Require `name` on `attributeInput`; return `name` from `get_component` (TOL-2); store `input.name` in `update_component` (TOL-4). |
+| `packages/core/src/lib/script/components/publication/index.ts` | Refuse unqualified prop names before the policy read and analysis (PUB-1). |
+| `packages/language-adapter-ts/src/emit.ts` | Name parameters by `attribute.name`, refuse what cannot be declared, delete `identifierFor` (SRC-3). |
+| `packages/language-adapter-ts/src/sast/rules/declaredBounds.ts` | Key numeric parameters by `attribute.name` (SRC-3, PUB-3). |
 | `packages/sdk/src/verify/publication.ts`, `verify/index.ts` | Export `AttributeProp` and `attributeProps(publication)` enforcing CMP-15 prop-name rules (PBL-2). |
 | `packages/sdk/src/execute/resolve.ts`, `src/index.ts` | Discriminate `ResolvedNode` on `type`; resolve prebuilt nodes via `attributeProps` into `Record<string, ResolvedValue>` (RSL-1, RSL-2). |
 | `packages/sdk/src/execute/render.ts` | Type `ComponentFunction = (props: never) => unknown`; invoke prebuilt components with one props object (RND-1). |
@@ -601,7 +713,7 @@ export function requireValidPropNames (
 | `packages/demo-vue/src/genoa/GenoaComponent.ts`, `src/components/index.ts` | Drop `Binding.props`; map `Object.entries(node.values)` in Vue wrapper. |
 | `packages/demo-vanilla/src/components/index.ts`, `src/components/site.ts` | Accept single destructured props object in every prebuilt vanilla component. |
 | `packages/core/demo/demo.ts`, `packages/core/demo/site.ts` | Switch `Name:` to `Label:` and fill `Prop name:` in browser seeder; send `name` in MCP seeder. |
-| `packages/docs/src/routes/guide/consumer/+page.md`, `reference/sdk/attributes/+page.md`, `reference/sdk/documents/+page.md`, `reference/mcp/+page.md`, `packages/sdk/WRAPPERS.md` | Document named props, `ResolvedNode` union, `attributeProps`, `ComponentFunction`, and required MCP `name`. |
+| `packages/docs/src/routes/guide/consumer/+page.md`, `reference/sdk/attributes/+page.md`, `reference/sdk/documents/+page.md`, `reference/mcp/+page.md`, `guide/language-adapters/+page.md`, `packages/sdk/WRAPPERS.md` | Document named props, `ResolvedNode` union, `attributeProps`, `ComponentFunction`, required MCP `name`, and parameters named by prop name. |
 | `packages/core/e2e/pages.test.ts`, `packages/core/e2e/mcp.test.ts` | Switch `Name:` to `Label:` and fill `Prop name:` in `addAttribute`; pass `name` in MCP e2e helpers. |
 | Tests | Unit, browser, and e2e test files listed under Tests (plus fixture updates noted in Implementation). |
 | `docs/architecture/components.md`, `agent-access.md`, `sdk.md`, `docs/README.md`, `docs/MAP.md` | Updated to current after code lands (Steps 4). |
@@ -653,6 +765,34 @@ export function requireValidPropNames (
 | `PUB-4: publishing refuses the first violation in attributeOrder` | Keys `a` (`name: ''`) then `b` (`name: 'key'`), with `attributeOrder` `['b', 'a']` | `buildComponentPublication` runs | Throws the `components/reserved-prop-name:` message of `b` |
 | `PUB-2: changing an attribute's prop name changes describingDigest` | Header before and after renaming `attribute.name` from UUID to `'heading'` | `describingDigest` computed on both | Digests differ |
 
+### `packages/core/src/lib/script/components/publication/publishing.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `PUB-1, PUB-4: an unqualified prop name is refused before the policy is read and anything is analyzed` | Dynamic component on a fake adapter, with an attribute whose `name` is `''` | `publishComponent` runs | Rejects with `components/missing-prop-name:`; no policy read, no adapter call, no publication |
+
+### `packages/language-adapter-ts/src/emit.test.ts` (unit)
+
+Each fixture here gives `name` and `schema.title` different values, so reading either field is told
+apart. Refusals are compared with SRC-3's exact messages.
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `SRC-3: a parameter is named by the prop name, not the label or the uid` | uid `u-1`, `name: 'heading'`, title `Hero heading` | `signatureOf` runs | No diagnostics; declares `heading: string`, neither `HeroHeading` nor `u-1` |
+| `SRC-3: an empty prop name is refused as unnameable and declares no parameter` | `name: ''`, title `Hero heading` | `signatureOf` runs | One `unnameable-attribute` diagnostic; no parameter from the title |
+| `SRC-3: a prop name of invalid syntax is refused, not converted` | Names `Heading text`, `heading-text`, `1st`, `_a`, `název`, one at a time | `signatureOf` runs on each | `unnameable-attribute` quoting the name; no attribute parameter |
+| `SRC-3: a prop name reserved by CMP-15 or by the adapter is refused` | The 11 reserved names, `bridge` and `dom`, then `key` on two attributes | `signatureOf` runs on each | `reserved-parameter-name` once per attribute |
+| `SRC-3: a prop name that TypeScript reserves is refused, not suffixed` | Names `class`, `default`, `await`, `arguments` | `signatureOf` runs on each | `reserved-parameter-name`; no suffixed parameter |
+| `SRC-3: a prop name two attributes carry declares one parameter and refuses the second` | Two attributes named `heading`, with different titles | `signatureOf` runs | One `colliding-attribute-names` diagnostic; `heading` declared once |
+| `SRC-3: prop names differing only in case are different parameters` | Names `heading` and `Heading` | `signatureOf` runs | No diagnostics; both declared |
+| `SRC-3: the preview names every parameter by its prop name, in attributeOrder` | `heading` then `bordered`, with `attributeOrder` reversed | `signatureOf` runs | `bordered: boolean` precedes `heading: string` |
+
+### `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `SRC-3, PUB-3: the declared-bound rule reads a numeric parameter by its prop name` | Number attribute `name: 'rows'`, title `Row count`, no maximum | A body loops up to `rows` | One `SAST-07` naming `rows` and `Row count` |
+
 ### `packages/core/src/lib/script/components/publication/index.test.ts` (unit)
 
 | Title | Given | When | Then |
@@ -675,6 +815,9 @@ export function requireValidPropNames (
 | :-- | :-- | :-- | :-- |
 | `NJ1d, CMP-15, CMP-8: registrar shows Label and empty Prop name and refuses invalid or reserved names` | Registered prebuilt and dynamic components with an added attribute | User checks `Label:` and empty `Prop name:`, submits `'1bad'`, then `'key'` | Both saves fail with visible error toasts naming `components/invalid-prop-name:` and `components/reserved-prop-name:` |
 | `NJ1d, CMP-15, CMP-8: registrar saves qualifying Prop name on both prebuilt and dynamic components` | Registered prebuilt and dynamic components | User sets `Label:` and `Prop name:` to `'heading'` on each, saves, and reloads | `'heading'` persists across reload on both kinds |
+| `NJ1d, CMP-15, CMP-8: registrar refuses one prop name on two attributes and writes nothing` | Registered prebuilt and dynamic components, each with two added attributes labelled `First` and `Second` | User sets both `Prop name:` to `heading` and submits | Error toast naming `components/duplicate-prop-name:`; the stored header has no attribute |
+| `NJ1d, CMP-15, CMP-8, PUB-4: a dynamic component saves an empty prop name, and publishing it is refused` | Registered dynamic component with an added attribute whose `Prop name:` is empty | User submits, then publishes | `Component updated`; publishing shows `components/missing-prop-name:` and writes nothing |
+| `SRC-3, CMP-3: the signature names a parameter after the attribute's prop name, not after its label or uid` | Registered dynamic component with a string attribute, label `Heading text`, prop name `heading` | User saves and opens the code editor | The signature shows `heading: string` |
 | `NJ3d, PUB-4, PUB-6, CMP-15: publishing refuses a component with an empty prop name and succeeds once named` | Prebuilt component saved with an attribute whose `Prop name:` is empty | User publishes, then fills `'heading'`, saves, and publishes again | First publish shows `components/missing-prop-name:` and writes nothing; second publish succeeds |
 
 ### `packages/sdk/src/verify/publication.test.ts` (unit)
@@ -706,10 +849,12 @@ export function requireValidPropNames (
 ## Steps
 
 1. **Baseline:** run `node docs/tools/check-docs.mjs docs`, `pnpm --filter @genoacms/internal --filter @genoacms/sdk --filter @genoacms/language-adapter-ts test`, and `pnpm --filter @genoacms/core run test:unit`; record counts.
-2. **Tests first:** write the new tests under `## Tests` with `it.fails` (by an agent that has not seen the implementation) and commit them on their own.
+2. **Tests first:** write the new tests under `## Tests` with `it.fails` (by an agent that has not seen the implementation) and commit them on their own. The
+   fixture changes of the adapter's tests listed above belong to the same commit.
 3. **Implementation:**
    - Add shared prop-name helpers to `@genoacms/internal/attributes`.
-   - Implement core validation (`attributeNames.ts`, `editing.server.ts`, `update.remote.ts`, `publication/payload.ts`), registrar UI (`AddAttribute.svelte`, `Editor/Attribute.svelte`), and MCP tools (`registry.server.ts`, `components.server.ts`).
+   - Implement core validation (`attributeNames.ts`, `editing.server.ts`, `update.remote.ts`, `publication/payload.ts`, `publication/index.ts`), registrar UI (`AddAttribute.svelte`, `Editor/Attribute.svelte`), and MCP tools (`registry.server.ts`, `components.server.ts`).
+   - Change the TypeScript adapter (`emit.ts`, `sast/rules/declaredBounds.ts`).
    - Implement SDK changes (`verify/publication.ts`, `verify/index.ts`, `execute/resolve.ts`, `execute/render.ts`, `src/index.ts`).
    - Update all four demos (`demo-svelte`, `demo-react`, `demo-vue`, `demo-vanilla`), demo seeders (`demo.ts`, `site.ts`), `e2e/pages.test.ts`, `e2e/components.test.ts`, `e2e/mcp.test.ts`, existing test fixtures, `WRAPPERS.md`, and `packages/docs`.
    - Remove every `it.fails` marker without changing assertions, and commit with `commit-subject`.
@@ -734,7 +879,7 @@ node scripts/test-level.mjs e2e --target packages/core:e2e/mcp.test.ts
 ```
 
 Run a falsification audit on every statement this RFC adds or changes (CMP-2, CMP-3, CMP-5, CMP-8,
-CMP-15, PUB-4, TOL-2, TOL-4, TOL-6, PBL-2, RSL-1, RSL-2, RND-1). Audit RSL-1, RSL-2 and RND-1
+CMP-15, SRC-3, PUB-1, PUB-4, TOL-2, TOL-4, TOL-6, PBL-2, RSL-1, RSL-2, RND-1). Audit RSL-1, RSL-2 and RND-1
 against this RFC's `## Specification`, since `sdk.md` holds RFC-0067's text of them. Also run a
 scenario audit on NJ1d and NJ3d (WORKFLOW §6.3), by an agent that did not write the code. FJ1a is
 audited under RFC-0067. Record the audits as Verification entries and name them in `audit`. Until no finding is open, this RFC stays `auditing`

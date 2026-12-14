@@ -665,7 +665,7 @@ flowchart LR
 | PRV-1 · A signed page draft (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft (new) | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
-| PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
+| PUB-1 · Publishing (new) | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
 | PUB-4 · The publication (new) | unit, e2e | NJ3a, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
@@ -725,7 +725,7 @@ flowchart LR
 | SHL-2 · Error page and correlation ID | unit | — | [architecture/shell.md](architecture/shell.md) |
 | SRC-1 · A source definition | unit | — | [architecture/components.md](architecture/components.md) |
 | SRC-2 · Opening a component's source | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
-| SRC-3 · The signature preview | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
+| SRC-3 · The signature preview (new) | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
 | SRC-4 · Saving a body | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
 | SRC-5 · Leaving with unsaved changes | e2e | NJ2b | [architecture/components.md](architecture/components.md) |
 | STO-1 · Descriptor | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
