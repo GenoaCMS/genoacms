@@ -115,7 +115,7 @@ describe('the delivery record', () => {
     expect(console.warn).toHaveBeenCalledWith(`[genoacms:webhooks] delivery ${kept.deliveryId} ended but its record was not updated: storage/refused`)
   })
 
-  it.fails('DLV-2: a record listing one URL twice does not match', async () => {
+  it('DLV-2: a record listing one URL twice does not match', async () => {
     storeRecord(deliveryRecord(['https://hooks.test/h', 'https://hooks.test/h']))
 
     const listed = await (await records()).listDeliveryRecords()

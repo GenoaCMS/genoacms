@@ -107,7 +107,7 @@ describe('delivering an event', () => {
     expect(receiver.requests).toHaveLength(1)
   })
 
-  it.fails('DLV-1: a wait that ends past the deadline starts no further attempt', async () => {
+  it('DLV-1: a wait that ends past the deadline starts no further attempt', async () => {
     const receiver = await startReceiver({ status: 503 })
     const settings = { ...SETTINGS, backoffMilliseconds: 100, budgetSeconds: 1 }
     const now = Date.now.bind(Date)

@@ -94,10 +94,20 @@ async function referencedDocument (access: DocumentAccess, { collection, id }: D
   }
 }
 
+const isReference = (entry: unknown): entry is DocumentReferenceValue => {
+  if (typeof entry !== 'object' || entry === null) return false
+  const { collection, id } = entry as Record<string, unknown>
+  return typeof collection === 'string' && typeof id === 'string'
+}
+
+// PGE-15
+const storedReferences = (value: unknown): DocumentReferenceValue[] =>
+  Array.isArray(value) ? value.filter(isReference) : []
+
 const referencesOf = (node: ComponentNode): DocumentReferenceValue[] =>
   Object.values(node.data)
     .filter(data => data.type === 'documentReference')
-    .flatMap(data => data.value as DocumentReferenceValue[])
+    .flatMap(data => storedReferences(data.value))
 
 // PGE-15, ND25
 async function readReferencedDocuments (node: ComponentNode): Promise<ReferencedDocument[]> {

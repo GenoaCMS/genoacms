@@ -149,7 +149,7 @@ describe('reading the referenced documents', () => {
     expect(database.read).toEqual(['test/d1'])
   })
 
-  it.fails('PGE-15: a damaged stored value references nothing', async () => {
+  it('PGE-15: a damaged stored value references nothing', async () => {
     memoryDatabase.set('authors', '1', { name: 'Ada' })
     const damaged = header('damaged', 'Damaged', ['r1', 'r2', 'r3'].map(uid => attribute.documentReference(uid, 'authors')))
 

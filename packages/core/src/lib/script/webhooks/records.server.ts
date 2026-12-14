@@ -64,11 +64,18 @@ const isOutstanding = (value: unknown): boolean =>
   hasExactly(value, ['url', 'reason', 'at']) && typeof value.url === 'string' &&
   typeof value.reason === 'string' && isInstant(value.at)
 
+// DLV-2
+const hasDistinctURLs = (outstanding: DeliveryRecord['outstanding']): boolean =>
+  new Set(outstanding.map(entry => entry.url)).size === outstanding.length
+
+const isOutstandingList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length > 0 && value.every(isOutstanding) && hasDistinctURLs(value)
+
 const isRecordOf = (value: unknown, deliveryId: string): value is DeliveryRecord =>
   hasExactly(value, ['deliveryId', 'event', 'createdAt', 'outstanding']) &&
   value.deliveryId === deliveryId && isDeliveryId(deliveryId) &&
   isRecordedEvent(value.event) && isInstant(value.createdAt) &&
-  Array.isArray(value.outstanding) && value.outstanding.length > 0 && value.outstanding.every(isOutstanding)
+  isOutstandingList(value.outstanding)
 
 /** DLV-2's match, for the file named `<deliveryId>.json`; undefined when `value` does not match. */
 function parseDeliveryRecord (value: unknown, deliveryId: string): DeliveryRecord | undefined {

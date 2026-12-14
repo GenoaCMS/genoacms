@@ -1,5 +1,7 @@
 import { error, fail, type Actions } from '@sveltejs/kit'
 import { WEBHOOK_SETTINGS } from '@genoacms/config'
+import type { AuthContext } from '#lib/script/authorization/context.js'
+import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { isConflict } from '#lib/script/components/conflict.js'
@@ -39,6 +41,13 @@ const textOf = (form: FormData, name: string): string => {
 
 const idRequired = () => fail(400, { reason: 'webhooks/delivery-id-required' })
 
+// HKS-4, HKS-6
+const requireDeliveryManager = (locals: App.Locals): AuthContext => {
+  const ctx = requireAuthContext(locals)
+  requirePermission(ctx, 'config:webhooks:manage')
+  return ctx
+}
+
 // HKS-6
 function refusedDelivery (cause: unknown) {
   if (cause instanceof WebhookError) return fail(409, { reason: cause.message })
@@ -55,7 +64,7 @@ export const actions = withPermissionActions({
     return result.ok ? { success: true } : fail(409, { reason: result.reason })
   },
   resend: async ({ request, locals }) => {
-    const ctx = requireAuthContext(locals)
+    const ctx = requireDeliveryManager(locals)
     const deliveryId = textOf(await request.formData(), 'deliveryId')
     if (deliveryId === '') return idRequired()
 
@@ -67,7 +76,7 @@ export const actions = withPermissionActions({
     }
   },
   delete: async ({ request, locals }) => {
-    const ctx = requireAuthContext(locals)
+    const ctx = requireDeliveryManager(locals)
     const deliveryId = textOf(await request.formData(), 'deliveryId')
     if (deliveryId === '') return idRequired()
 

@@ -91,7 +91,7 @@ describe('the webhooks screen actions', () => {
     expect(memory.text(SETTINGS_PATH)).toBe(before)
   })
 
-  it.fails('HKS-6, ENF-1: resend and delete refuse a principal without the permission before reading the deliveryId', async () => {
+  it('HKS-6, ENF-1: resend and delete refuse a principal without the permission before reading the deliveryId', async () => {
     const denied = { status: 403, data: { reason: 'permission-denied' } }
     const stranger = async (action: string, fields: Record<string, string>): Promise<ActionOutcome> =>
       await runAction((await route()).actions, action, fields, { auth: principal([], 'u2'), path: '/configuration/webhooks' })

@@ -73,6 +73,7 @@ async function deliverTo (url: string, plan: Plan): Promise<string | undefined> 
     const delay = plan.settings.backoffMilliseconds * 2 ** (attempt - 1)
     if (attempt >= plan.settings.attempts || Date.now() + delay >= plan.deadline) return sent.reason
     await plan.sleep(delay)
+    if (Date.now() >= plan.deadline) return sent.reason
   }
 }
 
