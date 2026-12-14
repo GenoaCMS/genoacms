@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 prefix: T
 codes: [AGT, MCP, TOL]
-verified: 0bf6d1d4
+verified: 1ab3f18e
 ---
 
 # Agent access
@@ -436,7 +436,7 @@ request with no `Authorization` header records nothing.
 | a refusal: a permission denial, a validation, a conflict | a result with `isError: true` and one text content, the error's message, which starts with its code (`permission-denied:`, `conflict/modified-since:`, …) |
 | any other failure | a result with `isError: true` and the text `tools/failed: <message>`, logged |
 
-- Test: `packages/core/src/lib/script/mcp/protocol.test.ts`
+- Test: `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit
 
 ### Tools
@@ -462,9 +462,8 @@ where each item of `attributes` carries `{ uid, name, type, schema }` in `attrib
 can be saved back through TOL-4 without losing prop names. An unknown `uid` fails with
 `components/no-such-component: <uid> does not exist.`
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit
-- State: new (RFC-0066)
 
 #### TOL-3 · Creating a component
 
@@ -495,9 +494,8 @@ given twice, fails with `components/unknown-attribute: <uid>`. The component mus
 `type` is kept. CMP-4, CMP-5, and CMP-15 apply to both component kinds. An attribute keeps its
 values on pages exactly when its `uid` is kept.
 
-- Test: none yet
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### TOL-5 · A component's source
 
@@ -515,9 +513,8 @@ prebuilt component as SRC-2 does.
 publisher, and returns `{ publicationId, publishedAt, warnings }`. A refusal's message is PUB-2's,
 PUB-3's (with the line and column of a diagnostic included), or PUB-4's.
 
-- Test: none yet
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### TOL-7 · Deleting a component
 

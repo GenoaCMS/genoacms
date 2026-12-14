@@ -2,8 +2,8 @@
 type: rfc
 number: 68
 title: Preview channel
-status: draft
-commits: []
+status: auditing
+commits: [159834b2, 239f09a4]
 audit: []
 depends: [67]
 architecture: [architecture/sdk.md]

@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 0bf6d1d4
+verified: 1ab3f18e
 ---
 
 # Components and pages
@@ -104,7 +104,7 @@ just created has nothing to step.
 **NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. The
 attribute offers every collection of the catalog; choosing none accepts any.
 
-**NJ1d. **New** (RFC-0066). A user sets prop names on a component.** CMP-15, CMP-8.
+**NJ1d. A user sets prop names on a component.** CMP-15, CMP-8.
 
 ```mermaid
 sequenceDiagram
@@ -175,7 +175,7 @@ reported with its line, and nothing is written.
 **NJ3c. A user publishes a prebuilt component.** PUB-1, PUB-4, PUB-5, PUB-6. The publication carries the
 signed header and no executable, and the registrar's dialog passes the note typed into it.
 
-**NJ3d. **New** (RFC-0066). Publishing refuses a component with an unqualified prop name.** PUB-4, PUB-6, CMP-15.
+**NJ3d. Publishing refuses a component with an unqualified prop name.** PUB-4, PUB-6, CMP-15.
 
 ```mermaid
 sequenceDiagram
@@ -367,8 +367,8 @@ first.
 | NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
 | NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
 | NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
-| NU19 | 2026-12-14: **New** (RFC-0066). Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
-| NU20 | 2026-12-14: **New** (RFC-0066). The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
+| NU19 | 2026-12-14: Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
+| NU20 | 2026-12-14: The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -545,11 +545,11 @@ screens and `get_page` leave them out for a principal without `pages:publish`.
 such a URL is a secret, and `pages:read` is held by every editor.
 *Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WHU8).
 
-**ND29. **New** (RFC-0066). Prop names are checked on save and publish for both kinds, never by header validity (CMP-15, PUB-4).** Existing headers carry UUIDs in `attribute.name` and stay readable under CMP-4 and CMP-7. A newly added attribute of either kind starts with an empty `name` that may be saved as a draft; non-empty prop names must qualify on save, and every attribute must have a qualifying prop name before publishing.
+**ND29. Prop names are checked on save and publish for both kinds, never by header validity (CMP-15, PUB-4).** Existing headers carry UUIDs in `attribute.name` and stay readable under CMP-4 and CMP-7. A newly added attribute of either kind starts with an empty `name` that may be saved as a draft; non-empty prop names must qualify on save, and every attribute must have a qualifying prop name before publishing.
 *Why:* refusing legacy headers under CMP-4 would make existing components vanish from the catalog instead of letting authors name their props and republish. Applying the same prop-name rules to dynamic components documents each parameter and lets a later RFC switch them to named props without migrating data. Allowing an empty prop name on save lets authors configure attributes before publishing without losing drafts.
 *Cost:* an author can save a draft with an empty prop name and hit the refusal at publish time; saving an untouched legacy component of either kind requires fixing its UUID prop names first.
 
-**ND30. **New** (RFC-0066). A dynamic component's parameter is its prop name, or nothing (SRC-3, PUB-1).** It supersedes the conversion of `schema.title` into an identifier, which only the adapter's source recorded. A name the adapter cannot declare is refused, never altered. Publishing checks prop names before analysis.
+**ND30. A dynamic component's parameter is its prop name, or nothing (SRC-3, PUB-1).** It supersedes the conversion of `schema.title` into an identifier, which only the adapter's source recorded. A name the adapter cannot declare is refused, never altered. Publishing checks prop names before analysis.
 *Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
 *Cost:* CMP-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
 
@@ -715,9 +715,8 @@ interface ComponentHeader {
 }
 ```
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
 - Level: unit
-- State: new (RFC-0066)
 
 #### CMP-3 · Attributes
 
@@ -742,9 +741,8 @@ Every schema has `title`, `description` and `required`. An unset constraint is a
 `multipleOf`) and page value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
 `minimum`/`maximum` of `0` are preserved.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### CMP-4 · A valid header
 
@@ -767,9 +765,8 @@ with an error whose message starts with `components/reserved-attribute-name:`. B
 read or written, saving a header of either kind also enforces CMP-15 (Prop names) on every non-empty
 `attribute.name`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeNames.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
 - Level: unit
-- State: new (RFC-0066)
 
 #### CMP-6 · Registering a component
 
@@ -794,7 +791,7 @@ one, with its history depth (HIS-1) and the time of its last publication, and an
 `No such component` for a reference with no valid header (`ObjectNotFoundError`, invalid JSON, or
 JSON failing CMP-4). Any other storage failure reading a header propagates.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### CMP-8 · Saving a header
@@ -815,9 +812,8 @@ the step is recorded (HIS-1).
 The form actions `undo` and `redo` of `/components/registrar/<uid>` take the form field `version`
 and step its history (HIS-1, HIS-2).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### CMP-9 · Deleting a component
 
@@ -952,9 +948,8 @@ before anything is read or written on the first violation, and the registrar sho
 | Reserved name | `name` is in the 11 reserved names | `components/reserved-prop-name: "<name>" is a reserved prop name. Choose another prop name.` |
 | Duplicate name | Two attributes carry the same non-empty `name` | `components/duplicate-prop-name: "<name>" is used by more than one attribute. Each attribute must have a unique prop name.` |
 
-- Test: none yet
+- Test: `packages/internal/src/components/attributes.test.js`, `packages/core/src/lib/script/components/componentHeader/component/attributeNames.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Attribute.browser.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 ### Source
 
@@ -1015,9 +1010,8 @@ let new null package private protected public return static super switch this th
 typeof var void while with yield
 ```
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### SRC-4 · Saving a body
 
@@ -1100,9 +1094,8 @@ write the publication once, then the pointer and, for a dynamic component, the d
 
 The publisher is the principal's subject, never a value of the request.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### PUB-2 · No change, no publication
 
@@ -1130,7 +1123,7 @@ either refuses the publication with its message, followed by ` (line <l>)` or
 no fatal diagnostic with `The adapter for '<language>' returned no code and gave no reason`. The
 analysis's warnings are returned to the publisher (PUB-6).
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### PUB-4 · The publication
@@ -1173,9 +1166,8 @@ Building it refuses, before signing, when any of these holds:
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
 syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUB-3's analysis, so both kinds are refused with these messages (PUB-1). A dynamic component's publication has one executable.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0066)
 
 #### PUB-5 · Writing a publication
 
@@ -1211,7 +1203,7 @@ publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It a
 when denied (matching `collections.md` DOC-5 and CMP-6), and answers `{ status: 'fail', text }` with
 the error's message for every other refusal.
 
-- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### PUB-7 · Composable components

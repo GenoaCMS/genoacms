@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 prefix: F
 codes: [INI, TRD, PBL, RSL, RND, FWK, PRV]
-verified: 0bf6d1d4
+verified: 1ab3f18e
 ---
 
 # Consumer SDK
@@ -246,12 +246,12 @@ sequenceDiagram
 | FU1 | 2026-12-13: the SDK gets an architecture document of its own, written from the code at `dfc17c18`. Its statements stay `unverified` until the tests carry their IDs. | this document |
 | FU2 | 2026-12-13, issue #45: the site resolves the documents a page references through callbacks it gives the SDK when it initializes it, one per collection, called with the document's `id`. The SDK resolves them all at once. | FD4, FD5; INI-1, RSL-3 |
 | FU3 | 2026-12-13: the SDK gets an initialization phase, `hoistGenoa`: the site tells it once how to read storage and the database, and it reads and verifies the key manifest then; everything else is done on demand. It comes now as a thin layer over the existing entry points, carrying only what document references need. A later refactor moves the rest onto it: the prebuilt `components` and the other render options, the demos and their wrappers, and the manifest refresh of FF1; it then deprecates and removes `Verifier`, `resolvePage` and `renderPage` as entry points. | FD6; INI-1 |
-| FU4 | 2026-12-14: **New** (RFC-0067). `hoistGenoa` is the one place a site configures the SDK: storage, the document resolvers, the prebuilt components, and the grants given to components written in the CMS (`fetch`, `passthrough`, `document`), set once for every page. The site reads a page with `genoa.page(name)`, which reads, verifies and resolves it into one result with one refusal shape, and renders it through `genoa.render` or a framework package. | FU3, FD7, FF1; INI-1, TRD-2, RSL-1, RSL-3, RND-1, RND-2 |
-| FU5 | 2026-12-14: **New** (RFC-0066). a prebuilt component receives its values as named props. Every attribute of both component kinds carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each prebuilt value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
-| FU6 | 2026-12-14: **New** (RFC-0067). framework integrations are packages of their own (`@genoacms/svelte`, `@genoacms/react`, `@genoacms/vue`), built on a public renderer contract of the SDK that anyone can implement for another framework. The SDK holds no framework code. They replace the wrappers the demos copy. | FD1, FD9, FU4 |
-| FU7 | 2026-12-14: **New** (RFC-0068). a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10; PRV-1 to PRV-3 |
-| FU8 | 2026-12-14: **New** (RFC-0067). `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
-| FU9 | 2026-12-14, issue #30: **New** (RFC-0068). The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | FU7; FD10, FD13, FD14, FD15; PRV-1 to PRV-3 |
+| FU4 | 2026-12-14: `hoistGenoa` is the one place a site configures the SDK: storage, the document resolvers, the prebuilt components, and the grants given to components written in the CMS (`fetch`, `passthrough`, `document`), set once for every page. The site reads a page with `genoa.page(name)`, which reads, verifies and resolves it into one result with one refusal shape, and renders it through `genoa.render` or a framework package. | FU3, FD7, FF1; INI-1, TRD-2, RSL-1, RSL-3, RND-1, RND-2 |
+| FU5 | 2026-12-14: a prebuilt component receives its values as named props. Every attribute of both component kinds carries a prop name, chosen in the registrar and signed in its publication, and the SDK passes each prebuilt value under that name. Reordering attributes in the CMS no longer changes what a component receives. A prebuilt publication signed before prop names existed is refused until it is published again. | `components.md` NU19; FD8; PBL-2, RSL-1, RSL-2, RND-1 |
+| FU6 | 2026-12-14: framework integrations are packages of their own (`@genoacms/svelte`, `@genoacms/react`, `@genoacms/vue`), built on a public renderer contract of the SDK that anyone can implement for another framework. The SDK holds no framework code. They replace the wrappers the demos copy. | FD1, FD9, FU4 |
+| FU7 | 2026-12-14: a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10; PRV-1 to PRV-3 |
+| FU8 | 2026-12-14: `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
+| FU9 | 2026-12-14, issue #30: The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | FU7; FD10, FD13, FD14, FD15; PRV-1 to PRV-3 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -293,8 +293,8 @@ once per page.
 *Cost:* a site whose bucket is unreachable while it starts fails to start, and retrying is the
 site's to do.
 
-**FD7. **New** (RFC-0067). A site configures the SDK once, and reads a page in one call (FU4).** Today a site hoists the
-SDK, reads and checks a tree, then passes its prebuilt components and grants at every render:
+**FD7. A site configures the SDK once, and reads a page in one call (FU4).** Before RFC-0067, a site hoisted the
+SDK, read and checked a tree, then passed its prebuilt components and grants at every render:
 
 ```ts
 const genoa = await hoistGenoa({ rootPublicKey, storage, documents })
@@ -307,7 +307,7 @@ const rendered = await genoa.render(tree.value, {
 if (rendered.ok) main.append(rendered.value)          // rendered.failures: contained component faults
 ```
 
-It then configures everything in one place, and a page is one result:
+A site now configures everything in one place, and a page is one result:
 
 ```ts
 const genoa = await hoistGenoa({
@@ -337,17 +337,17 @@ await genoa.render(page, { passthrough: { locale: request.locale } })   // optio
 `@genoacms/sdk/verify` (FU8). Grants other than `passthrough` cannot differ per render. A `Source` or
 a resolver that throws its own errors makes the read reject until it throws `UnreachableError`.
 
-**FD8. **New** (RFC-0066). Values arrive by prop name, not by position (FU5).** A prebuilt component no longer receives
+**FD8. Values arrive by prop name, not by position (FU5).** A prebuilt component no longer receives
 its values in attribute order:
 
 ```ts
-// today: the site repeats the attribute order, and a reorder in the CMS swaps the props silently
+// before: the site repeated the attribute order, and a reorder in the CMS swapped the props silently
 provideBindings({ Hero: { component: Hero, props: ['title', 'image'] } })
-// then: the publication signs each attribute's prop name, and the SDK passes { title, image }
+// now: the publication signs each attribute's prop name, and the SDK passes { title, image }
 components: svelte({ Hero })
 ```
 
-The prop name is the attribute's `name`, which an attribute today fills with its `uid`; the `uid`
+The prop name is the attribute's `name`, which an attribute filled with its `uid` before RFC-0066; the `uid`
 keeps its role. A name is an ASCII letter followed by ASCII letters, digits or `_`, unique within
 the component, and not one a framework or JavaScript claims (`key`, `ref`, `is`, `passthrough`,
 `constructor` and the other `Object.prototype` names). A consumer in any language can use it as an
@@ -359,9 +359,9 @@ the same rules, while keeping positional parameters at render time.
 be published again, and a publication whose names do not qualify is refused. A publication an agent
 made, whose names are its titles, may qualify by chance. The registrar asks for one more name.
 
-**FD9. **New** (RFC-0067). A framework integration is a package of its own, on a public renderer contract (FU6).** The
-Svelte demo copies four files (`context.ts`, `GenoaComponent.svelte`, `GenoaChildren.svelte`,
-`DomSubtree.svelte`) into every site, and the React and Vue demos one wrapper each. They become
+**FD9. A framework integration is a package of its own, on a public renderer contract (FU6).** The
+Svelte demo copied four files (`context.ts`, `GenoaComponent.svelte`, `GenoaChildren.svelte`,
+`DomSubtree.svelte`) into every site, and the React and Vue demos one wrapper each. They became
 `@genoacms/svelte`, `@genoacms/react` and `@genoacms/vue`:
 
 ```svelte
@@ -376,26 +376,26 @@ framework component into a DOM element. `<GenoaPage>` renders in the framework's
 can, while `genoa.render` and a component under a dynamic one go through `mount`.
 *Cost:* three packages to version and release beside the SDK.
 
-**FD16. **New** (RFC-0067). A component's error in a framework's own tree is the framework's (FWK-1,
+**FD16. A component's error in a framework's own tree is the framework's (FWK-1,
 FWK-2).** Owner decision, 2026-12-14. RND-1 leaves out, or fails the page for, only the components the
 SDK itself calls. A framework package reports what its framework tells it about a mounted component,
 and contains nothing in the tree of `<GenoaPage>`.
 *Why:* a framework has its own error boundaries and handlers, which the application already uses.
 *Cost:* the same broken component fails a page without a framework, and not one shown by a package.
 
-**FD11. **New** (RFC-0067). A page names its slots (RSL-1).** Each resolved node lists which of its values
-hold child nodes. Until now `isChildren` told a slot from a list of documents by the identity of the
+**FD11. A page names its slots (RSL-1).** Each resolved node lists which of its values
+hold child nodes. Until RFC-0067 `isChildren` told a slot from a list of documents by the identity of the
 array, which a page sent from a server to a browser loses.
 *Why:* a page is plain data (FU8), so what a value is must travel with it, as data.
 *Cost:* `isChildren` is gone, and a consumer that walks a page reads `slots`.
 
-**FD12. **New** (RFC-0067). Nothing is granted that the site did not write (INI-2).** A dynamic component has
+**FD12. Nothing is granted that the site did not write (INI-2).** A dynamic component has
 no network unless the hoist grants `fetch`. Before, it got the environment's `fetch` by default.
 *Why:* the grants are one visible place, and code the site has never read should reach only what that
 place names.
 *Cost:* breaking: a site whose components load data must add `fetch: true`.
 
-**FD10. **New** (RFC-0068). A page shown can be replaced by a signed draft, on request (FU7).** A
+**FD10. A page shown can be replaced by a signed draft, on request (FU7).** A
 site opts in on a hoist that reads, and the SDK then accepts the drafts the page editor posts to the
 window:
 
@@ -409,7 +409,7 @@ A draft is refused by the ordinary page path, and a published page by the previe
 *Cost:* the draft format is a contract shared with core. A browser that renders its server's pages
 needs a hoist that reads before it can preview.
 
-**FD13. **New** (RFC-0068). A draft is a signed document type of its own, with the flag inside
+**FD13. A draft is a signed document type of its own, with the flag inside
 (PRV-1).**
 
 ```ts
@@ -422,7 +422,7 @@ is read is refused by every SDK, those without a preview too. The subordinate ke
 new key exists (FU9).
 *Cost:* core's signer and every SDK learn one more type, and the flag repeats what the type says.
 
-**FD14. **New** (RFC-0068). A draft has no expiry, and lives only in memory (PRV-1, PRV-3).** The
+**FD14. A draft has no expiry, and lives only in memory (PRV-1, PRV-3).** The
 SDK writes it to no storage and no cache, and no load path answers it. Closing the channel or the
 preview discards it. `signedAt` only orders drafts: an older one never replaces a newer one.
 *Why:* a draft is used only while an editor has the preview open (FU9). What stops it being misused is
@@ -430,7 +430,7 @@ the origin check, the draft flag, the page's name and that nothing keeps it.
 *Cost:* a signed draft someone kept can be shown again, at any later time, by a window of the CMS's
 origin that frames the site. Revoking its key is the only way to end it.
 
-**FD15. **New** (RFC-0068). The site says which page it shows, and a draft arrives as a page
+**FD15. The site says which page it shows, and a draft arrives as a page
 (PRV-2, PRV-3).** The framework packages say it themselves. A site without one writes the swap:
 
 ```ts
@@ -530,10 +530,10 @@ all that the CMS publishes.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | open, issue #48; fix **New** (RFC-0067, TRD-4) |
+| FF1 | **A long-lived verifier refuses everything signed after a key rotation, and keeps trusting a key revoked since.** Breaks nothing stated for the SDK; core's verifier re-reads the manifest (`signing.md` VFY-1). A `Verifier` keeps the first manifest that verifies for its whole life, and refuses an unknown `keyId` from it without reading again, so a server-side site refuses every tree a rotated-in key signed until it restarts. Found 2026-12-13 by reading `registry()` in `packages/sdk/src/verify/client.ts`. | *History.* Fixed by RFC-0067 (issue #48): TRD-4. |
 | FF2 | **The test of FJ1b still passes when `hoistGenoa` answers before it verifies the key manifest.** Breaks nothing observable today, since the first page read verifies it. The test of INI-1 that would fail did not carry FJ1b. Found 2026-12-14 by FS1. | fixed by amending RFC-0064: that test of INI-1 carries FJ1b |
 | FF3 | **The test of FJ1b still passes when documents are fetched only after the publications.** Its tree holds one reference and its storage answers at once, so the order of the fetches cannot be seen. The test of RSL-3 that gates the publications did not carry FJ1b. Found 2026-12-14 by FS1. | fixed by amending RFC-0064: that test of RSL-3 carries FJ1b |
-| FF4 | **A framework wrapper of the demos cannot show a prebuilt component placed under a dynamic one.** The subtree is left out. Breaks nothing stated, since the wrappers have no document. Cause: each wrapper renders a dynamic subtree with `renderResolved` and passes it no components. Found 2026-12-14 by reading the demos while drafting RFC-0067. | open; to be removed by the renderer contract of RFC-0067 |
+| FF4 | **A framework wrapper of the demos cannot show a prebuilt component placed under a dynamic one.** The subtree is left out. Breaks nothing stated, since the wrappers have no document. Cause: each wrapper renders a dynamic subtree with `renderResolved` and passes it no components. Found 2026-12-14 by reading the demos while drafting RFC-0067. | *History.* Fixed by RFC-0067: the renderer contract (RND-3). |
 
 ### History
 
@@ -604,9 +604,8 @@ interface ReadingGenoa extends Genoa {
 | Manifest unreadable | Reading it throws (TRD-1) | Rejects with that error, `UnreachableError('registry-absent')` when there is none |
 | Manifest refused | It does not verify (`signing.md` VFY-2, VFY-3) | Rejects with an `Error` whose message is the refusal's reason |
 
-- Test: none yet
+- Test: `packages/sdk/src/hoist.test.ts`
 - Level: unit
-- State: new (RFC-0068)
 
 #### INI-2 · Grants to components written in the CMS
 
@@ -637,9 +636,8 @@ not changed. No other grant differs between calls.
 `document` is only what a dynamic component receives. It does not choose the document a mount host is
 made in (RND-3).
 
-- Test: none yet
+- Test: `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/execute/renderer.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 ### Reading the tree
 
@@ -655,9 +653,8 @@ reach storage by throwing an `UnreachableError`. The paths are those of
 [`components.md`](components.md) CMP-1: a page tree at `.genoacms/pages/readables/<name>`, a
 publication at `.genoacms/components/public/<uid>/<publicationId>.json`.
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/client.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### TRD-2 · Reading a page tree
 
@@ -678,7 +675,7 @@ shown:
 
 An empty array reads as an array of strings.
 
-- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageTree.test.ts`
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageTree.test.ts`, `packages/sdk/src/page.test.ts`
 - Level: unit
 
 #### TRD-3 · References in a tree
@@ -715,9 +712,8 @@ core's resolver does, with the same numbers.
 After a failed or refused read, the next verification that needs a read reads again. Such a read does
 not start the 5,000 ms anew. At most 1,024 ids are recorded absent, the oldest dropped first.
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/page.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 ### Publications
 
@@ -763,9 +759,8 @@ For a **dynamic** publication, `attributeNames(publication)` returns those `sche
 | Reserved prop name | `attribute.name` is one of `key`, `ref`, `is`, `passthrough`, `constructor`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString`, `valueOf` | `publication-attribute-reserved-prop-name: <uid>: "<name>"` |
 | Duplicate prop name | Two attributes carry the same `attribute.name` | `publication-duplicate-prop-name: "<name>"` |
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/publication.test.ts`
 - Level: unit
-- State: new (RFC-0066)
 
 ### Resolution
 
@@ -823,9 +818,8 @@ Resolution refuses the page with the first fault in depth-first page order:
 A failure to read a document fails the whole resolution (RSL-4). The package root exports no
 function that resolves a tree on its own.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/page.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### RSL-2 · The prebuilt components a page needs
 
@@ -834,9 +828,8 @@ met. It descends into the values that each node's `slots` lists, and into no oth
 `missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks. Whether a
 value is a slot is told by `slots` alone, never by what the value holds.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/resolve.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### RSL-3 · Resolving documents
 
@@ -857,9 +850,8 @@ object, as `passthrough` is (INI-2). A value the tree stores empty is an empty a
 attribute's type, and reaches the component as one. A document is what its resolver answered, so a
 page crosses a process boundary only as well as its documents do.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/page.test.ts`, `packages/sdk/src/preview/channel.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### RSL-4 · Reading a page by name
 
@@ -889,9 +881,8 @@ throwing an `UnreachableError`, which the package root exports. Any other error,
 `TypeError` thrown by the site's resolver, makes `genoa.page` reject with that same error. `name` is
 the name asked for, in a failed page too.
 
-- Test: none yet
+- Test: `packages/sdk/src/page.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 ### Rendering
 
@@ -945,9 +936,8 @@ is the framework's to handle (FWK-1, FWK-2). `onfailure` is called for every nod
 `components` (a record), `passthrough`, `document`, `fetch` (a function, no network when absent) and
 `loader`. The package root exports no function that reads or resolves and renders in one call.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/render.test.ts`, `packages/sdk/src/execute/renderer.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### RND-2 · Running a dynamic component
 
@@ -967,9 +957,8 @@ rendered page is adopted into the host document.
 A resolved node carries code that rendering runs without verifying it again. A site renders only a
 page its own hoist read, or one received from its own server.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/dom.test.ts`, `packages/sdk/src/execute/module.test.ts`, `packages/sdk/src/execute/render.test.ts`, `packages/sdk/src/hoist.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### RND-3 · The renderer contract
 
@@ -1021,9 +1010,8 @@ other to any depth. A render owns the mounts made for it. It also owns those of 
 call made on the view its mounts were given. Its `unmount` calls each `Unmount` of all of them once,
 nested ones included.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/renderer.test.ts`, `packages/sdk/src/manifest.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 ### Framework packages
 
@@ -1049,9 +1037,8 @@ A component that `mount` mounted may throw, itself or in a child it renders with
   root too.
 - An error of the first rendering is reported during `mount`, so `failures` holds it (RND-3).
 
-- Test: none yet
+- Test: `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
 - Level: unit
-- State: new (RFC-0067)
 
 #### FWK-2 · `<GenoaPage>` and `<Children>`
 
@@ -1096,9 +1083,8 @@ In a browser, a mounted `<GenoaPage>` says that `page.name` is shown, with `geno
 whether `page` is `ok` or not. It stops saying so when it is unmounted or given another name. A
 server render says nothing.
 
-- Test: none yet
+- Test: `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
 - Level: unit
-- State: new (RFC-0068)
 
 ### Preview
 
@@ -1132,9 +1118,8 @@ with the first of these. A draft has no expiry, and its age is not judged.
 | `signedAt` is not a non-negative safe integer (`Number.isSafeInteger`) | `page-draft-malformed: signedAt` |
 | `root` is not a tree (TRD-2) | `page-draft-malformed: root: <TRD-2's reason>` |
 
-- Test: none yet
+- Test: `packages/sdk/src/verify/pageDraft.test.ts`
 - Level: unit (wanted e2e: core does not send drafts yet)
-- State: new (RFC-0068)
 
 #### PRV-2 · The preview channel
 
@@ -1176,9 +1161,8 @@ sender of drafts answers each `ready` with its latest draft of that page, when i
 #30). So a page shown again, its draft forgotten (PRV-3), shows the published page until the sender
 answers.
 
-- Test: none yet
+- Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/hoist.test.ts`
 - Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
-- State: new (RFC-0068)
 
 #### PRV-3 · Showing a draft
 
@@ -1219,6 +1203,5 @@ The shown draft and its time are kept while the name has a listener. They are fo
 listener is gone, or the channel is closed. A listener that throws is reported to `console.error`, and
 the others are still called.
 
-- Test: none yet
+- Test: `packages/sdk/src/preview/channel.test.ts`
 - Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
-- State: new (RFC-0068)

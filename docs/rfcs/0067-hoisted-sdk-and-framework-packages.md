@@ -2,8 +2,8 @@
 type: rfc
 number: 67
 title: Hoisted SDK and framework packages
-status: draft
-commits: []
+status: auditing
+commits: [7122368e, 159834b2, 1e43fc5a]
 audit: []
 depends: [66]
 architecture: [architecture/sdk.md, architecture/signing.md]

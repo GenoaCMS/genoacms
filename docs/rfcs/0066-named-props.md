@@ -2,8 +2,8 @@
 type: rfc
 number: 66
 title: Named props
-status: draft
-commits: []
+status: auditing
+commits: [74cb4b8c, bd772155]
 audit: []
 depends: [64]
 architecture: [architecture/components.md, architecture/agent-access.md, architecture/sdk.md]

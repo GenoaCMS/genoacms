@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 0bf6d1d4
+verified: 1ab3f18e
 ---
 
 # Signing in core
