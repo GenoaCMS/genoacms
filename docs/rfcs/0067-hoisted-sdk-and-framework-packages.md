@@ -22,7 +22,7 @@ renders it directly or through the new `@genoacms/svelte`, `@genoacms/react` and
 packages. A long-running site also picks up key rotations and revocations without a restart.
 
 Implements `sdk.md` FU4 (one configuration point), FU6 (framework packages) and FU8 (plain-data
-pages), with FD7, FD9, FD11 and FD12. It fixes issue #48 (finding FF1), where a long-lived verifier
+pages), with FD7, FD9, FD11, FD12 and FD16. It fixes issue #48 (finding FF1), where a long-lived verifier
 refused everything signed after a key rotation and kept trusting a revoked key. It also removes
 FF4, where a framework wrapper dropped a prebuilt component placed under a dynamic one.
 
@@ -145,11 +145,14 @@ none of them.
 | `fetch` | a function | That function, behind the same origins |
 | `passthrough` | absent | `{}`, the same object for every component of one render |
 | `passthrough` | an object | That object, by reference, when the call gives none |
-| `document` | absent or a `Document` | Nodes built for that document, or for the environment's when absent (RND-2) |
+| `document` | absent or a `Document` | Its nodes made for that document, or for the environment's when absent (RND-2) |
 
 `passthrough` MAY also be given to one `render` or `view` call. It is shallow-merged over the hoisted
 object for that call: the call's keys win, and every other hoisted key stays. The hoisted object is
 not changed. No other grant differs between calls.
+
+`document` is only what a dynamic component receives. It does not choose the document a mount host is
+made in (RND-3).
 
 #### TRD-1 · Reading documents (`sdk.md`)
 
@@ -160,22 +163,26 @@ reach storage by throwing an `UnreachableError`.
 #### TRD-4 · A long-lived verifier re-reads the key manifest (`sdk.md`)
 
 A `Verifier` keeps the manifest it last accepted. Before it resolves a document's `keyId`
-(`signing.md` VFY-1), it reads and verifies the manifest again as these rows say. The numbers are
-those of core's verifier.
+(`signing.md` VFY-1), it reads and verifies the manifest again as these rows say. It behaves as
+core's resolver does, with the same numbers.
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
 | Fresh copy | Accepted less than 60,000 ms ago and lists the `keyId` | Used, with no read |
-| Old copy | Accepted 60,000 ms ago or more | Read again before the key is resolved |
-| Unknown `keyId` | Not listed, and not recorded absent | Read again once, no sooner than 5,000 ms after the last read |
-| Still unknown | A read begun after the lookup does not list it | Refused with `key-unresolvable: …`, and recorded absent for 60,000 ms |
-| Recorded absent | Asked again within 60,000 ms | Refused with no read |
-| Listed as revoked | The kept copy says so | Refused with no read |
-| Read fails | Reading throws | The verification throws, the old copy is not used, and the next one reads again |
-| Read refused | The manifest read does not verify, or is older (`signing.md` VFY-2) | The verification is refused with that reason |
+| Old copy | Accepted 60,000 ms ago or more | Read again at once, before the `keyId` is looked up |
+| Unknown `keyId` | The copy does not list it, and it is not recorded absent | Looked up in a further read, begun no sooner than 5,000 ms after the last accepted one |
+| Unknown after an old copy | The read of an old copy does not list it either | Looked up in a further read as above, so two reads are made, 5,000 ms apart |
+| Lookups during the wait | Unknown ids arrive while such a read waits to begin | All share that one read |
+| Lookups during a read | An unknown id arrives while a read is under way, which does not list it | Looked up in one more read, 5,000 ms after that one, shared by all such lookups |
+| Several at once, read allowed | Ten unknown ids together, 5,000 ms or more after the last accepted read | The first begins a read at once, and the other nine share one more, 5,000 ms later |
+| Still unknown | A read begun after the lookup arrived does not list it | Refused with `key-unresolvable: …`, and recorded absent for 60,000 ms |
+| Recorded absent | Not listed, and asked again within 60,000 ms | Refused with no read of its own. A newer copy that lists the `keyId` overrides the record |
+| Listed as revoked | The copy, read again when old, says so | Refused with no further read |
+| Read fails | Reading throws | Every verification waiting on it throws, and nothing is recorded. An old copy is not used for them |
+| Read refused | The manifest read does not verify, or is older (`signing.md` VFY-2) | Every verification waiting on it is refused with that reason |
 
-Verifications that need a read at the same time share one. At most 1,024 ids are recorded absent,
-the oldest dropped first.
+After a failed or refused read, the next verification that needs a read reads again. Such a read does
+not start the 5,000 ms anew. At most 1,024 ids are recorded absent, the oldest dropped first.
 
 #### RSL-1 · Resolving a page (`sdk.md`)
 
@@ -247,10 +254,12 @@ a tree is refused before any publication is requested or any resolver called. Th
 order. Every reference the tree holds is then resolved at once, with the publications (RSL-1), each
 `collection` and `id` once, by calling that collection's resolver with the `id`. A resolver
 answering `undefined` leaves the reference out. A resolver that rejects fails the page as RSL-4
-says. Refusals and failures surface in depth-first page order, as in RSL-1.
+says. A resolver that throws instead of returning a promise is treated as one that rejects. Refusals
+and failures surface in depth-first page order, as in RSL-1.
 
 A reference value becomes, in a node's `values`, the documents its resolvers answered, in the order
-of the references, and `slots` never lists it. Every node referencing one document is given the same
+of the references, and `slots` never lists it. The list `genoa.page` answers is frozen, and the
+documents in it are not. Every node referencing one document is given the same
 object, as `passthrough` is (INI-2). A value the tree stores empty is an empty array, whatever its
 attribute's type, and reaches the component as one. A document is what its resolver answered, so a
 page crosses a process boundary only as well as its documents do.
@@ -274,6 +283,9 @@ type Page =
 | Resolution refuses it (RSL-1, RSL-3) | `refused` | that refusal's |
 | Reading the manifest, a key file, the tree or a publication throws an `UnreachableError` (TRD-1) | `unreachable` | `<its reason>: <its message>` |
 | A document resolver rejects with an `UnreachableError` | `unreachable` | `resolver-failed: <collection>/<id>: <its reason>: <its message>` |
+
+A key file, and a manifest read again (TRD-4), are read inside `genoa.page`. An outage of either is
+answered as `unreachable` with `<its reason>: <its message>`.
 
 These are the only failures answered as `unreachable`. A `Source` or a resolver signals an outage by
 throwing an `UnreachableError`, which the package root exports. Any other error, such as a
@@ -314,11 +326,17 @@ A function of a record is called with one props object keyed by its attributes' 
 every other prop holds the node's value. A dynamic component is called positionally with its values
 in parameter order, slots rendered the same way, followed by the reserved arguments (RND-2).
 
-A node whose component throws (`component-threw: <error>`), trips a guard
-(`guard-exhausted: <guard> (limit <limit>)`) or returns no DOM node
-(`component-returned-not-a-node: …`) is left out, with nothing in its place. When it is the root, the
-page fails with that reason. `onfailure` is called for every node fault, and `failures` holds those
-met before the promise resolved.
+The SDK itself calls a record's functions and dynamic components. Such a node is left out, with
+nothing in its place, when its component:
+
+- throws (`component-threw: <error>`)
+- trips a guard (`guard-exhausted: <guard> (limit <limit>)`)
+- returns no DOM node (`component-returned-not-a-node: …`)
+
+A node whose `mount` throws is left out the same way (RND-3). When a node left out is the root, the
+page fails with that reason. A framework package's `mount` does not throw a component's error, which
+is the framework's to handle (FWK-1, FWK-2). `onfailure` is called for every node fault, and
+`failures` holds those met before the promise resolved.
 
 `renderResolved(root, options)` renders a resolved node outside a hoist. Its options are
 `components` (a record), `passthrough`, `document`, `fetch` (a function, no network when absent) and
@@ -374,14 +392,23 @@ functions (RND-1).
 `genoa.view(page, options)` answers without waiting. It refuses a page that is not `ok` with its
 `reason`, and a page using an unregistered component with `component-not-supplied: …` (RND-1).
 
-Under `genoa.render`, each prebuilt node becomes a `div` styled `display: contents`, made in the host
-document. `mount` receives it with the node, whose slots the SDK leaves to the renderer. A `mount`
-that throws leaves the node out (`component-threw: <error>`). A fault the renderer meets later
-reaches `view.report`, and so `onfailure`. Without a host document a prebuilt node fails with
-`no-document: …`.
+Under `genoa.render`, each prebuilt node becomes a `div` styled `display: contents`, the mount
+`host`. `mount` receives it with the node, whose slots the SDK leaves to the renderer. `mount` is given
+no grant (INI-2).
+
+`host` is made in the environment's `document`, never in `grants.document`. A root `host` is answered
+still in it, and a `host` under a dynamic parent moves with that parent (RND-2). When the rendered page
+is placed in an element, `host` belongs to that `element.ownerDocument`, as any DOM node does. Without
+an environment document a prebuilt node fails with `no-document: …`.
+
+A `mount` that throws leaves the node out (`component-threw: <error>`). A fault given to `view.report`
+reaches `onfailure`. `failures` holds it when it is reported before the render answers, during
+`mount` included.
 
 `view.render(node)` renders a subtree the same way, so prebuilt and dynamic components nest in each
-other to any depth. `unmount` of an accepted render calls every `Unmount` its mounts returned, once.
+other to any depth. A render owns the mounts made for it. It also owns those of every `view.render`
+call made on the view its mounts were given. Its `unmount` calls each `Unmount` of all of them once,
+nested ones included.
 
 #### FWK-1 · Registering a framework's components (`sdk.md`)
 
@@ -393,9 +420,17 @@ other to any depth. `unmount` of an accepted render calls every `Unmount` its mo
 
 Each factory takes the framework's components by publication name and returns a renderer (RND-3).
 Its `mount` renders the component into the host with the node's `values` as its props, so that
-`<Children>` works inside it, and its `Unmount` removes it. An error the framework reports while
-rendering it reaches `view.report` as `component-threw: <error>`. Each package declares the SDK and
-its framework as peer dependencies. The Svelte package is for Svelte 5, with runes and snippets.
+`<Children>` works inside it, and its `Unmount` removes it. Each package declares the SDK and its
+framework as peer dependencies. The Svelte package is for Svelte 5, with runes and snippets.
+
+A component that `mount` mounted may throw, itself or in a child it renders with `<Children>`:
+
+- `mount` does not throw that error.
+- `view.report`, and so `onfailure`, receives `{ component, reason: 'component-threw: <error>' }`.
+- `component` is that of the node `mount` received.
+- The node's `host` stays, holding whatever the framework left in it, and the render is `ok`, for a
+  root too.
+- An error of the first rendering is reported during `mount`, so `failures` holds it (RND-3).
 
 #### FWK-2 · `<GenoaPage>` and `<Children>` (`sdk.md`)
 
@@ -422,7 +457,9 @@ and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` cal
 | Another `page` is passed | The new page replaces the old |
 
 A dynamic component's nodes are placed, never turned into markup. A prebuilt component's own error
-inside the framework tree is handled as the framework handles any other.
+inside the framework tree is handled as the framework handles any other. Neither `view.report` nor
+`onfailure` receives it. Components under a dynamic node are mounted by `mount`, so FWK-1 covers
+them.
 
 | Used outside its provider | Fails with |
 | :-- | :-- |
@@ -658,6 +695,11 @@ sequenceDiagram
   `failures` misses them, and only `onfailure` reports them.
 - **Unmount:** a caller that drops a rendered node without calling `unmount` keeps framework roots
   alive.
+- **Nested errors:** a child's error is reported under the node `mount` received, so it does not name
+  the broken component.
+- **Late `view.render`:** what a mount renders after its render was unmounted is not stated.
+- **Moving hosts:** under a dynamic parent, a mounted host passes through the inert document before it
+  is placed.
 - **Detached mounting:** `genoa.render` mounts framework components before their host is in the
   document, so a component that measures itself sees no size.
 - **Layout:** a dynamic subtree now sits in a `display: contents` element instead of a block `div`.
@@ -699,9 +741,13 @@ class ManifestCache {
 ```
 
 - Use `Date.now()` and `setTimeout`, so tests drive them with `vi.useFakeTimers()`. Add no option.
-- Behavior follows `packages/core/src/lib/script/signing/keyResolver.ts` (`#refreshedEntry`,
-  `#coalescedRefresh`, `#recordAbsent`). Do not import from core.
-- A read that throws or answers `valid: false` drops the kept copy and is not remembered.
+- Behavior follows `packages/core/src/lib/script/signing/keyResolver.ts` (`resolve`,
+  `#refreshedEntry`, `#coalescedRefresh`, `#waitThenLoad`, `#loadOnce`, `#recordAbsent`). Do not import
+  from core.
+- Keep core's order: `listing` notes whether a read is under way before it joins or schedules one, and
+  a read with no wait starts synchronously.
+- A read that throws or answers `valid: false` is not remembered, and leaves the time of the last
+  accepted read unchanged. It records no id absent.
 - `packages/sdk/src/verify/client.ts`: `httpSource` wraps a rejection of `fetchImpl` or
   `response.text()` as `new UnreachableError('fetch-failed', `${path}: ${String(error)}`)`, and keeps
   its status error as it is (TRD-1).
@@ -720,6 +766,8 @@ const slotValues = (node: ResolvedNode): ReadonlyArray<readonly ResolvedNode[]>
 ```
 
 - `resolveTree` replaces `resolvePageWith`. Delete `resolvePage`, `isChildren` and `documentLists`.
+- Keep `Object.freeze` on the document list (RSL-3), and the call of each resolver inside an `async`
+  function, so that a synchronous throw rejects.
 - A value is a slot when `isNodeList(value)` holds for the tree's data. `slots` holds its prop name
   (prebuilt) or index (dynamic).
 - `componentsUsed` and `missingComponents` walk `slotValues` only.
@@ -791,6 +839,11 @@ const renderPageNode = async (root: ResolvedNode, settings: RenderSettings): Pro
   `style.display = 'contents'`, and its slots are not descended into.
 - With a renderer and no host document, the node fails with
   `no-document: a prebuilt component needs a document to mount in`.
+- The mount host is made with `globalThis.document`, never `settings.document`. `renderPageNode` does not adopt a root
+  that is a mount host into `settings.document`.
+- Each render keeps one list of `Unmount`s. The view its mounts get adds to that list, through nested
+  `view.render` calls.
+- `view.report` appends to the render's `failures` until it answers, and always calls `onfailure`.
 - `componentFor` answers the registered component. A record's up-front messages are unchanged.
 - A renderer counts a component as registered when `Object.hasOwn(components, name)` and the value
   is not `undefined`.
@@ -862,6 +915,8 @@ interface ChildrenProps { nodes: readonly ResolvedNode[] }
   `view.report`.
 - The reported failure is
   `{ component: node.component, reason: `component-threw: ${String(error)}` }`.
+- `mount` catches what the framework throws and reports it, and never rethrows. Svelte wraps `mount`
+  in `try`. React and Vue report through their handlers. `GenoaPage`'s own tree gets no handler.
 
 ### Demos
 
@@ -900,6 +955,7 @@ const loadPage = async (settings: InstanceSettings, hoisting: Hoisting, options:
 | `packages/sdk/src/execute/render.ts`, `renderer.ts`, `grants.ts` | Views, mounting, grants (RND-1, RND-2, RND-3, INI-2). |
 | `packages/sdk/src/page.ts`, `hoist.ts`, `index.ts` | `genoa.page`, the hoist overloads, exports (RSL-4, INI-1). |
 | `packages/sdk/test/pages.ts` | New helper `renderTree(verifier, tree, options)` over `resolveTree` and `renderResolved`, for existing tests. |
+| `packages/sdk/test/timers.ts` | New helper `pastRefreshWait(work)`, for existing tests that now meet the wait of TRD-4. |
 | `packages/sdk/README.md`, `packages/sdk/WRAPPERS.md` | Document the hoist, grants and the renderer contract. Replace the wrapper guide and prompt. |
 | `packages/svelte/package.json`, `tsconfig.json`, `svelte.config.js`, `vitest.config.ts`, `LICENSE`, `README.md` | New package. |
 | `packages/svelte/src/index.ts`, `renderer.ts`, `context.ts`, `GenoaPage.svelte`, `Node.svelte`, `DynamicNode.svelte`, `Children.svelte`, `Mounted.svelte` | Svelte integration (FWK-1, FWK-2). |
@@ -952,6 +1008,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `RSL-4, FJ1e: storage that signals an outage is unreachable` | A source throwing `UnreachableError` for the tree, then for a publication, then answering non-JSON | `genoa.page` on each | `kind: 'unreachable'` with `fetch-failed: …` twice, then `not-json: …`, and no rejection |
 | `RSL-4, RSL-3, FJ1e: a resolver that signals an outage is unreachable` | A resolver rejecting with `UnreachableError('database-down', 'no route')` for one id | `genoa.page` | `kind: 'unreachable'`, `resolver-failed: authors/a1: database-down: no route` |
 | `RSL-4, RSL-3, FJ1e: an unrecognised error rejects the read` | A resolver throwing a `TypeError`, then a source throwing a plain `Error` | `genoa.page` on each | Rejects with that same error object, and answers no page |
+| `RSL-4: a key file that cannot be read is unreachable` | A source throwing `UnreachableError` for the key file | `genoa.page` | `kind: 'unreachable'`, `fetch-failed: …` |
+| `RSL-4, TRD-4: a manifest that cannot be read again is unreachable` | A copy 60,000 ms old, then a throwing manifest read | `genoa.page` | `kind: 'unreachable'`, `fetch-failed: …` |
+| `RSL-3, RSL-4: a resolver that throws at once is treated as one that rejects` | A resolver that is not `async` and throws, first an `UnreachableError`, then a `TypeError` | `genoa.page` | `unreachable` with `resolver-failed: …`, then rejects with the `TypeError` |
 
 ### `packages/sdk/src/verify/client.test.ts` (unit)
 
@@ -963,7 +1022,11 @@ Existing tests keep their assertions on verification and containment. Those that
 | `TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key` | A rotation after the first read | A document of the new key | Accepted, after two manifest reads |
 | `TRD-4: the re-read waits 5,000 ms since the last one` | A read just made | A document of an unknown key | No second read before 5,000 ms, one after |
 | `TRD-4: an id still unknown is not asked for again for 60,000 ms` | An id no manifest lists | Verified twice, then after 60,000 ms | One extra read, none for the second, then one again |
-| `TRD-4: unknown ids at once share one read` | Ten documents of ten unknown ids | Verified together | One extra manifest read |
+| `TRD-4: unknown ids that arrive during the wait share one read` | A read just made, ten unknown ids | Verified together | One extra manifest read, after 5,000 ms |
+| `TRD-4: ten unknown ids with a read allowed cost two reads` | A read 5,000 ms old, ten unknown ids | Verified together | One read at once, a second 5,000 ms later, all refused |
+| `TRD-4: an old copy that does not list the keyId is read twice` | A copy 60,000 ms old | A document of an unknown key | One read at once, a second 5,000 ms later, then refused |
+| `TRD-4: a failed read records nothing and does not start the wait anew` | Two unknown ids, a throwing read, then a working one | Verified | Both throw, then one read at once for the first id again |
+| `TRD-4: a keyId a newer copy lists is accepted although it was recorded absent` | An id recorded absent, then listed and read for another id | Verified | Accepted |
 | `TRD-4: a key listed as revoked is refused without a read` | A kept copy revoking it | Verified | Refused, no read |
 | `TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first` | One unknown id recorded, then 5,000 ms later 1,024 more at once | 5,000 ms later one of the 1,024 is asked, then the first | No read, then one read |
 | `TRD-4: a failed or refused re-read is not answered from the old copy` | A copy past 60,000 ms, then a throwing read, then a rolled-back manifest | Verified | Throws, then `registry-rollback: …`, then accepted once reading works |
@@ -995,6 +1058,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | `RND-3: a mount that throws leaves the node out` | A throwing `mount` for a child | Rendered | `component-threw: …` in `failures`, the rest rendered |
 | `RND-3: a fault reported later reaches onfailure` | A `mount` calling `view.report` after a tick | Rendered with `onfailure` | `onfailure` receives it |
 | `RND-3: unmount calls every Unmount once` | Two mounted nodes | `unmount` twice | Each `Unmount` called once |
+| `RND-3: unmount reaches the mounts made through view.render` | A mount that renders its child with `view.render` | `unmount` of the outer render, twice | Both `Unmount`s called once |
+| `RND-3: a fault reported during mount is in failures` | A `mount` calling `view.report` at once | Rendered with `onfailure` | In `failures`, and `onfailure` called once |
+| `RND-3, INI-2: a mount host is not made in the granted document` | `grants.document` set to a second document | Rendered, then appended in a third document | The host is of the environment's document, then of the third |
 | `RND-3: a plain record with a mount key is not a renderer` | `components: { mount: fn }` | A page using a component named `mount` | `fn` is called as a component |
 | `RND-3: view refuses an unregistered component` | A renderer lacking one name | `genoa.view(page)` | `component-not-supplied: …` |
 | `RND-3: view refuses a failed page with its reason` | A page with `ok: false` | `genoa.view(page)` | `{ ok: false, reason }`, the page's reason |
@@ -1012,7 +1078,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | :-- | :-- | :-- | :-- |
 | `FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots` | A hand-written page, a rendering hoist | Mounted under `provideGenoa` | Props and `Children` appear in order, in one tree |
 | `FWK-1: genoa.render mounts and unmounts a Svelte component` | `svelte(components)` | `genoa.render`, then `unmount` | The markup appears, then is removed |
-| `FWK-1: a component that throws while mounting is reported` | A throwing component | `genoa.render` | `component-threw: …` |
+| `FWK-1: a component that throws while mounting is reported` | A throwing root component | `genoa.render` with `onfailure` | `ok`, with `component-threw: …` in `failures` and given to `onfailure` once |
+| `FWK-1: a child that throws is reported under the mounted node` | A throwing child in a `Gallery` slot | `genoa.render` | `ok`, the failure naming `Gallery` |
+| `FWK-2: a prebuilt component's own error is the framework's` | A throwing component in `GenoaPage` | Shown | The Svelte application gets the error, and `onfailure` is not called |
 | `FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts` | A dynamic node with a prebuilt child and a test loader | Mounted | The dynamic element holds the Svelte component's markup |
 | `FWK-2: a refused page renders nothing and calls onrefused` | A page using an unregistered component | Mounted | No markup, the reason received |
 | `FWK-2: a new page replaces the old` | A mounted page | `page` changes | Only the new content |
@@ -1028,7 +1096,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | :-- | :-- | :-- | :-- |
 | `FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots` | A hand-written page, a rendering hoist | Rendered in `GenoaProvider` | Props and `Children` appear in order, in one tree |
 | `FWK-1: genoa.render mounts and unmounts a React component` | `react(components)` | `genoa.render`, then `unmount` | The markup appears, then is removed |
-| `FWK-1: a component that throws while rendering is reported` | A throwing component | `genoa.render` with `onfailure` | `component-threw: …` |
+| `FWK-1: a component that throws while rendering is reported` | A throwing root component | `genoa.render` with `onfailure` | `ok`, with `component-threw: …` in `failures` and given to `onfailure` once |
+| `FWK-1: a child that throws is reported under the mounted node` | A throwing child in a `Gallery` slot | `genoa.render` | `ok`, the failure naming `Gallery` |
+| `FWK-2: a prebuilt component's own error is the framework's` | A throwing component in `GenoaPage` | Shown | The React application gets the error, and `onfailure` is not called |
 | `FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts` | A dynamic node with a prebuilt child and a test loader | Rendered | The dynamic element holds the component's markup |
 | `FWK-2: a refused page renders nothing and calls onrefused` | A page using an unregistered component | Rendered | No markup, the reason received |
 | `FWK-2: a new page replaces the old` | A rendered page | `page` changes | Only the new content |
@@ -1044,7 +1114,9 @@ Existing tests keep their assertions on verification and containment. Those that
 | :-- | :-- | :-- | :-- |
 | `FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots` | A hand-written page, a rendering hoist | Mounted under `provideGenoa` | Props and `Children` appear in order, in one tree |
 | `FWK-1: genoa.render mounts and unmounts a Vue component` | `vue(components)` | `genoa.render`, then `unmount` | The markup appears, then is removed |
-| `FWK-1: a component that throws while rendering is reported` | A throwing component | `genoa.render` with `onfailure` | `component-threw: …` |
+| `FWK-1: a component that throws while rendering is reported` | A throwing root component | `genoa.render` with `onfailure` | `ok`, with `component-threw: …` in `failures` and given to `onfailure` once |
+| `FWK-1: a child that throws is reported under the mounted node` | A throwing child in a `Gallery` slot | `genoa.render` | `ok`, the failure naming `Gallery` |
+| `FWK-2: a prebuilt component's own error is the framework's` | A throwing component in `GenoaPage` | Shown | The Vue application gets the error, and `onfailure` is not called |
 | `FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts` | A dynamic node with a prebuilt child and a test loader | Mounted | The dynamic element holds the component's markup |
 | `FWK-2: a refused page renders nothing and calls onrefused` | A page using an unregistered component | Mounted | No markup, the reason received |
 | `FWK-2: a new page replaces the old` | A mounted page | `page` changes | Only the new content |
