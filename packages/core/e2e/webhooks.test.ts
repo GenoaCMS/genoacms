@@ -238,7 +238,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     const before = receiver.requests.length
 
     await pressBuild(page)
-    await reported(page, 'Saved')
+    await reported(page, 'Built')
 
     expect(receiver.requests.slice(before)).toMatchObject([{ method: 'POST' }])
     const envelope = envelopeAt(-1)
