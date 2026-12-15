@@ -171,7 +171,7 @@ async function pageWithThree (page: Page, suffix: string): Promise<string[]> {
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
   await expect.poll(async () => await page.getByText(outcome, { exact: true }).count(), { timeout: SLOW_MS }).toBe(0)
-  await button(page, name).click()
+  await page.getByRole('button', { name, exact: true }).click()
   await shown(page.getByText(outcome, { exact: true }))
 }
 
@@ -555,7 +555,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
         headers: { origin: server.origin, 'content-type': captured!.contentType, cookie: `${COOKIE_NAME}=${signedIn.cookie}` }
       })
 
-      expect(response.status).toBe(403)
+      expect(await response.json()).toMatchObject({ type: 'error', status: 403 })
       expect(await objectText(entry)).toBe(before)
     })
 
@@ -624,13 +624,15 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await pressAndWait(page, 'Build', 'Built')
       await expect.poll(async () => await unpublishedBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
 
-      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`${text} again`)
-      await page.locator('body').press('ControlOrMeta+z')
-      await shown(page.getByRole('button', { name: 'Redo' }))
-      await button(page, 'Undo').click()
+      const stringInput = page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox')
+      await stringInput.fill(`${text} again`)
+      await stringInput.blur()
+      await page.keyboard.press('ControlOrMeta+z')
+      await shown(page.getByRole('button', { name: 'Redo', exact: true }))
+      await page.getByRole('button', { name: 'Undo', exact: true }).click()
       await shown(page.getByText('Undid', { exact: true }))
 
-      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`${text} unsaved`)
+      await stringInput.fill(`${text} unsaved`)
       const dialogs: string[] = []
       page.once('dialog', dialog => { dialogs.push(dialog.type()); dialog.dismiss() })
       await page.getByRole('link', { name: 'Pages' }).first().click()
@@ -663,9 +665,10 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await publishedPrebuilt(page, WORK_COMPONENT, 'string', valueOf('string'))
     })
 
-    const treeItems = (page: Page): Locator => page.getByRole('tree').getByRole('treeitem')
-    const nodeMenu = async (page: Page, item: Locator, action: string): Promise<void> => {
-      await item.getByRole('button', { name: /menu/i }).click()
+    const nodeMenus = (page: Page, component: string): Locator =>
+      page.getByRole('tree').getByRole('button', { name: `Node actions ${component} menu`, exact: true })
+    const openNodeMenu = async (page: Page, component: string, action: string): Promise<void> => {
+      await nodeMenus(page, component).first().click()
       await page.getByRole('menuitem', { name: action }).click()
     }
 
@@ -680,26 +683,26 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`projects/acme ${run}`)
       await pressAndWait(page, 'Save', 'Saved')
 
-      await shown(treeItems(page).filter({ hasText: `${WORK_COMPONENT}` }))
+      await shown(nodeMenus(page, WORK_COMPONENT))
       await shown(page.getByText(`projects/acme ${run}`).first())
 
-      await nodeMenu(page, treeItems(page).filter({ hasText: WORK_COMPONENT }).first(), 'Duplicate')
-      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(2)
+      await openNodeMenu(page, WORK_COMPONENT, 'Duplicate')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(2)
       await pressAndWait(page, 'Save', 'Saved')
 
-      await nodeMenu(page, treeItems(page).filter({ hasText: WORK_COMPONENT }).first(), 'Copy')
+      await openNodeMenu(page, WORK_COMPONENT, 'Copy')
       await createPage(page, second, SECTION_COMPONENT)
-      await nodeMenu(page, treeItems(page).first(), 'Paste into slot')
-      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(1)
+      await openNodeMenu(page, SECTION_COMPONENT, 'Paste into slot')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
       await pressAndWait(page, 'Save', 'Saved')
 
       await page.reload()
       await hydrated(page)
-      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(1)
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
       await shown(page.getByText(`projects/acme ${run}`).first())
 
-      await page.locator('body').press('ControlOrMeta+z')
-      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(0)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(0)
     })
   })
 })

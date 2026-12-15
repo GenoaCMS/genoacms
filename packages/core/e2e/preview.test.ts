@@ -133,7 +133,7 @@ async function framedPage (page: Page, name: string, url = site.url(name), compo
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
   await expect.poll(async () => await page.getByText(outcome, { exact: true }).count(), { timeout: SLOW_MS }).toBe(0)
-  await button(page, name).click()
+  await page.getByRole('button', { name, exact: true }).click()
   await shown(page.getByText(outcome, { exact: true }))
 }
 
