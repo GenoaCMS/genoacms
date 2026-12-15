@@ -239,6 +239,26 @@ sequenceDiagram
   Note over E: what is shown stays (PRV-3)
 ```
 
+**FJ2c. Live delegated preview and click-to-select.** **New (RFC-0072).** PRV-1, PRV-2, PRV-3, PRV-4, PRV-5.
+
+```mermaid
+sequenceDiagram
+  actor A as Author
+  participant E as Page editor (browser)
+  participant C as CMS server
+  participant S as SDK in preview frame
+  A->>E: open page editor
+  E->>C: request 10-minute delegated preview grant
+  C-->>E: signed genoacms.previewGrant.v1 envelope (PRV-4)
+  A->>E: edit an attribute while typing
+  E->>S: postMessage({ kind: 'draft', id, draft, grant }) (PRV-2)
+  S->>S: verify grant and delegated draft signature (PRV-4)
+  S-->>A: render live draft with data-genoa-node wrappers (PRV-5)
+  A->>S: click a component in preview
+  S->>E: postMessage({ kind: 'select', page, nodeUid }) (PRV-5)
+  E->>S: postMessage({ kind: 'highlight', page, nodeUid }) (PRV-5)
+```
+
 ### Decisions
 
 | # | Decision | Where |
@@ -252,6 +272,7 @@ sequenceDiagram
 | FU7 | 2026-12-14: a hoisted SDK can open, on request, a channel through which it accepts a page's runtime artifacts while the page is shown, and renders them in place of the current page. It is the receiving side of the page preview (issue #30): signed drafts the page editor posts to the site. The format of a signed draft is defined with this channel, and core sends it under issue #30. | FU4, FD10; PRV-1 to PRV-3 |
 | FU8 | 2026-12-14: `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
 | FU9 | 2026-12-14, issue #30: The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | FU7; FD10, FD13, FD14, FD15; PRV-1 to PRV-3 |
+| FU10 | 2026-12-15, RFC-0072 (**New**): Replaces server-signed drafts with browser-signed drafts backed by a 10-minute `genoacms.previewGrant.v1` envelope signed by a subordinate key (breaking change to preview). Preview drafts carry `nodeUid` on each node, exposed through framework context hooks (`useGenoaNode` / `useGenoaNodeUid`) and `genoa.selectNode` with zero wrapper DOM elements, while verified publications are cached in memory. | FD25, FD26, FD27, FD28; INI-1, TRD-2, RSL-1, RND-1, FWK-1, FWK-2, PRV-1, PRV-2, PRV-3, PRV-4, PRV-5 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -525,6 +546,22 @@ from the description, so an unsigned one could be rewritten: the bundle would st
 called with the right values in the wrong parameters. For a prebuilt component the description is
 all that the CMS publishes.
 *Cost:* changing a description alone takes a new publication.
+
+**FD25. A delegated preview grant scopes an ephemeral keypair to one page and a short lifetime (PRV-4).** **New (RFC-0072).** A `genoacms.previewGrant.v1` envelope signed by a subordinate key binds one `ML-DSA-65` public key to a single `page` and an `expiresAt` at most 900,000 ms after `issuedAt`.
+*Why:* Signing each live edit on the server adds a network round trip per keystroke, while a symmetric token would require sharing a secret with the consuming site. A short-lived delegated public key keeps the SDK's public-key trust model intact and limits exposure to one page and one short window.
+*Cost:* The SDK checks the grant's expiry against the client clock, caches verified grants until expiry, and refuses drafts whose page name does not match the grant.
+
+**FD26. Preview drafts verify through one delegated path, replacing server-signed drafts (PRV-1, PRV-3, PRV-4).** **New (RFC-0072).** Breaking change: every `genoacms.pageDraft.v1` envelope must be accompanied by a valid `genoacms.previewGrant.v1` envelope; direct subordinate-key draft verification is removed.
+*Why:* Matches `signing.md` YD7 (one format, no dual path): removing the legacy path eliminates dual-clock ordering conflicts and keeps verification simple.
+*Cost:* Sites on SDK 0.3.0 must upgrade to preview pages from core after RFC-0072.
+
+**FD27. Preview node binding uses framework context actions/hooks with zero wrapper `<div>` elements (INI-1, TRD-2, RSL-1, RND-1, FWK-1, FWK-2, PRV-5).** **New (RFC-0072).** Published trees refuse `nodeUid` (`node-uid-unexpected`). For preview drafts, framework packages provide `nodeUid` in node context and export `useGenoaNode()` (Svelte `use:` action, React props spread, Vue `v-bind` ref) and `useGenoaNodeUid()` (plus `genoa.selectNode(page, nodeUid)`), stamping `data-genoa-node` directly onto opted-in elements with zero wrapper DOM nodes.
+*Why:* Inserting automatic `<div style="display: contents">` wrappers breaks Three.js scene graphs (Threlte, React Three Fiber, TresJS), `<svg>`, `<table>`, and CSS direct-child combinators (`> *`, `:nth-child`). Context hooks keep named component props pure, emit zero extra DOM, and let 3D/custom components call `genoa.selectNode` directly.
+*Cost:* Prebuilt components opt into click-to-select with one line (`use:editable` / `{...useGenoaNode()}` / `v-bind="useGenoaNode()"`).
+
+**FD28. Click-to-select, two overlays, and publication caching live inside the preview session (PRV-2, PRV-3, PRV-5).** **New (RFC-0072).** Opening `genoa.preview({ origin })` attaches a capture-phase click listener, `pointermove`, `MutationObserver`, `ResizeObserver`, scroll/resize listeners, and two non-interactive overlays (hover and selection); closing removes all of them. `Verifier` caches immutable verified publications and the preview session caches successful document reads (never caching failures) so live typing makes zero publication or document reads beyond TRD-4's 60 s manifest refresh.
+*Why:* Authoring interactions stay inert outside preview, capture-phase interception fires before component handlers, overlays survive draft remounts, and live typing stays fast.
+*Cost:* Clicking a marked node during preview selects it in the editor instead of activating underlying links or buttons.
 
 ### Findings
 
@@ -1206,3 +1243,87 @@ the others are still called.
 
 - Test: `packages/sdk/src/preview/channel.test.ts`
 - Level: unit (wanted e2e: core's run frames a site that does not run the SDK)
+
+#### PRV-4 · Delegated preview grant
+
+A preview grant is a signed envelope (`signing.md` ENV-1) of the type `genoacms.previewGrant.v1`,
+signed by a subordinate key (`signing.md` REG-7). Its payload has exactly these six members:
+
+```ts
+interface PreviewGrant {
+  page: string       // non-empty page name the grant is scoped to
+  alg: 'ML-DSA-65'   // algorithm of the delegated ephemeral key
+  keyId: string      // 16-char lowercase hex SHA-256 prefix of publicKey (signing.md ENV-4)
+  publicKey: string  // canonical padded base64 of the raw 1952-byte ML-DSA-65 public key
+  issuedAt: number   // non-negative safe integer, ms since Unix epoch
+  expiresAt: number  // safe integer > issuedAt, at most issuedAt + 900_000
+}
+```
+
+`verifier.previewGrant(candidate: unknown, now?: number): Promise<Verdict<VerifiedPreviewGrant>>`,
+exported from `@genoacms/sdk/verify`, verifies the envelope (`signing.md` VFY-1, ENV-5, ENV-6) and
+then refuses with the first matching rule (`now` defaults to `Date.now()`). Base64 decoding checks
+re-encoding equality so non-canonical trailing bits are refused.
+
+| Case | Reason |
+| :-- | :-- |
+| The payload is not an object with those exact six members | `preview-grant-malformed: payload` |
+| `page` is not a non-empty string | `preview-grant-malformed: page` |
+| `alg` is not `'ML-DSA-65'` | `preview-grant-malformed: alg` |
+| `publicKey` is not canonical padded base64 of 1952 bytes | `preview-grant-malformed: publicKey` |
+| `keyId` does not equal the 16-char lowercase hex SHA-256 prefix of `publicKey` | `preview-grant-malformed: keyId` |
+| `issuedAt` or `expiresAt` is not a non-negative safe integer, or `expiresAt <= issuedAt` | `preview-grant-malformed: lifetime` |
+| `expiresAt - issuedAt > 900_000` | `preview-grant-ttl-exceeded` |
+| `now >= expiresAt` | `preview-grant-expired` |
+
+Verified grants are cached in memory keyed by the SHA-256 hex digest of the full grant envelope
+(signature included), bounded to 32 entries (oldest evicted first). Before reusing a cached grant,
+the verifier checks `now < cached.expiresAt` and checks `cached.issuerKeyId` against the manifest
+(respecting TRD-4's 60,000 ms refresh and revocations).
+
+`verifier.pageDraft(candidate: unknown, grant: unknown, now?: number): Promise<Verdict<PageDraft>>`
+verifies `grant` first, then verifies `candidate` as `genoacms.pageDraft.v1` against
+`{ alg: grant.alg, publicKey }` requiring `candidate.keyId === grant.keyId`
+(`preview-grant-key-mismatch`), and refuses `draft.name !== grant.page` with
+`preview-grant-wrong-page: '<name>'`.
+
+- State: new (RFC-0072)
+- Test: none yet
+- Level: unit
+
+#### PRV-5 · Interactive node selection and highlight
+
+Published trees omit `nodeUid`, so production renders zero preview attributes. In preview drafts,
+framework packages provide the active node's `nodeUid` via context (without adding any wrapper
+element or mutating component props) and export two helpers:
+
+| Package | Element binding (`data-genoa-node` in preview; no-op in production) | Raw UID helper (for Three.js / custom click) |
+| :-- | :-- | :-- |
+| `@genoacms/svelte` | `const editable = useGenoaNode()` → `<el use:editable>` | `useGenoaNodeUid(): () => string \| undefined` |
+| `@genoacms/react` | `<el {...useGenoaNode()}>` | `useGenoaNodeUid(): string \| undefined` |
+| `@genoacms/vue` | `<el v-bind="useGenoaNode()">` | `useGenoaNodeUid(): ComputedRef<string \| undefined>` |
+
+For dynamic nodes and vanilla `genoa.render` element results, the SDK stamps `data-genoa-node`
+directly on the rendered element (or dynamic host) when `node.nodeUid` is present. `genoa.selectNode(page, nodeUid)`
+posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` when the preview channel
+is open and is a no-op otherwise.
+
+While `genoa.preview({ origin })` (PRV-2) is open, the channel attaches a capture-phase `click`
+listener, `pointermove`, `scroll`/`resize` listeners, and a `MutationObserver` + `ResizeObserver`,
+maintaining two non-interactive `position: fixed` overlays (hover and selection). Measuring an
+element with `[data-genoa-node]` uses `getBoundingClientRect()`, descending through any
+`display: contents` host (such as a dynamic node) with a `Range` fallback if empty.
+
+| Event | Outcome |
+| :-- | :-- |
+| Pointer moves over an element inside `[data-genoa-node]` | Hover overlay frames the matched element's bounding rect |
+| Capture-phase click inside `[data-genoa-node]` on a page with a shown draft | Calls `preventDefault()` and `stopPropagation()`, and posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` to the parent |
+| Component calls `genoa.selectNode(page, nodeUid)` while channel is open | Posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` to the parent |
+| Parent posts `highlight` for a shown page with `nodeUid` | Stores `nodeUid`, frames `[data-genoa-node="<nodeUid>"]` in the selection overlay, and scrolls it into view |
+| Parent posts `highlight` for an unshown page, `nodeUid: null`, or unknown `nodeUid` | Clears selection overlay (unshown page is ignored without error) |
+| DOM mutates after an async/framework render, or layout resizes/scrolls | `MutationObserver`/`ResizeObserver` and scroll/resize listeners recompute the stored selection overlay |
+| The preview channel closes | Disconnects observers and removes all listeners and both overlay elements |
+
+- State: new (RFC-0072)
+- Test: none yet
+- Level: unit
