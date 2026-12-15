@@ -52,6 +52,219 @@ Without `rootPublicKey` and `storage` nothing is read and the hoisted SDK only r
 plain data, so a server can read it and send it to a browser that renders it. The browser then
 renders what the server verified, and trusts the server for it.
 
+## Framework packages
+
+If your components are Svelte, React or Vue components, add the package of your framework. It names
+your components to the SDK and shows the page:
+
+```bash
+npm install @genoacms/sdk @genoacms/svelte   # Svelte 5
+npm install @genoacms/sdk @genoacms/react    # React 19
+npm install @genoacms/sdk @genoacms/vue      # Vue 3
+```
+
+### One module holds the SDK
+
+Hoist once, in a module of its own, and import `genoa` wherever you need it. The key manifest is then
+read once, and every page of your application shares one configuration:
+
+```ts
+// src/genoa.ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { svelte } from '@genoacms/svelte'    // or react, vue
+import Hero from './components/Hero.svelte'
+import Section from './components/Section.svelte'
+import { myRootKey } from './rootKey'        // see "Where the root key comes from"
+
+export const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage: httpSource('https://cdn.example.com'),
+  components: svelte({ Hero, Section })      // react({ … }), vue({ … })
+})
+```
+
+The hoist rejects when the key manifest cannot be read or verified, and importing this module then
+fails with it. Import it dynamically, as `await import('./genoa')`, where you want to catch that and
+show a message of your own.
+
+### Showing a page
+
+Provide `genoa` once, near the root of your application, and show pages anywhere below it.
+
+**Svelte**, here SvelteKit:
+
+```ts
+// src/routes/+page.ts
+import { genoa } from '../genoa'
+
+export const load = async () => ({ page: await genoa.page('home') })
+```
+
+```svelte
+<!-- src/routes/+page.svelte -->
+<script lang="ts">
+  import { GenoaPage, provideGenoa } from '@genoacms/svelte'
+  import { genoa } from '../genoa'
+
+  const { data } = $props()
+  provideGenoa(genoa)
+</script>
+
+<GenoaPage page={data.page} />
+```
+
+**React:**
+
+```tsx
+// src/App.tsx
+import { GenoaPage, GenoaProvider } from '@genoacms/react'
+import { genoa } from './genoa'
+
+const page = await genoa.page('home')
+
+export const App = () =>
+  <GenoaProvider genoa={genoa}>
+    <GenoaPage page={page} />
+  </GenoaProvider>
+```
+
+**Vue:**
+
+```vue
+<!-- src/App.vue -->
+<script setup lang="ts">
+import { onMounted, shallowRef } from 'vue'
+import { GenoaPage, provideGenoa } from '@genoacms/vue'
+import type { Page } from '@genoacms/sdk'
+import { genoa } from './genoa'
+
+provideGenoa(genoa)
+
+const page = shallowRef<Page>()
+onMounted(async () => { page.value = await genoa.page('home') })
+</script>
+
+<template>
+  <GenoaPage v-if="page" :page="page" />
+</template>
+```
+
+| `GenoaPage` takes | |
+| :--- | :--- |
+| `page` | What `genoa.page` answered |
+| `passthrough` | Merged over the hoisted `passthrough` |
+| `onrefused` | Called with the reason when the page cannot be shown. Without it the reason goes to `console.error` |
+| `onfailure` | Called for each component that failed |
+
+A page that cannot be shown renders nothing. Show your own message from `onrefused`, or check
+[`page.ok`](#A-page-is-read,-or-it-says-why-not) yourself.
+
+### Writing the components
+
+A component receives its values as props, under the **prop names** set in the CMS. The prop of a slot
+holds child nodes, which the component places with `Children`:
+
+```svelte
+<!-- src/components/Section.svelte -->
+<script lang="ts">
+  import { Children, type ChildrenProps } from '@genoacms/svelte'
+
+  const { title, cards }: { title: string, cards: ChildrenProps['nodes'] } = $props()
+</script>
+
+<h2>{title}</h2>
+<Children nodes={cards} />
+```
+
+```tsx
+// src/components/Section.tsx
+import { Children, type ChildrenProps } from '@genoacms/react'
+
+export const Section = ({ title, cards }: { title: string, cards: ChildrenProps['nodes'] }) =>
+  <section>
+    <h2>{title}</h2>
+    <Children nodes={cards} />
+  </section>
+```
+
+```vue
+<!-- src/components/Section.vue -->
+<script setup lang="ts">
+import { Children, type ChildrenProps } from '@genoacms/vue'
+
+defineProps<{ title: string, cards: ChildrenProps['nodes'] }>()
+</script>
+
+<template>
+  <h2>{{ title }}</h2>
+  <Children :nodes="cards" />
+</template>
+```
+
+Under `GenoaPage` your components live in your framework's own tree, so their errors are your
+application's to catch. A component under one written in the CMS is mounted on its own, outside your
+application's context, and its errors are reported to `onfailure`.
+
+### Another framework
+
+`defineRenderer` takes your components and one function, `mount`.
+[`WRAPPERS.md`](https://github.com/GenoaCMS/genoacms/blob/main/packages/sdk/WRAPPERS.md) documents
+the contract, and includes a prompt for an LLM to write a renderer for you.
+
+## Rendering on a server
+
+`GenoaPage` renders on a server too. Your own components become markup there. A component written in
+the CMS leaves an empty element, which the browser fills.
+
+If the published documents are served at a URL that both sides can read, the module above already
+works on both. The bucket itself [should stay private](/guide/storage-layout/), so otherwise the server
+reads it directly, and the browser reads through a route of your application. Let your `package.json`
+choose between the two:
+
+```json
+{
+  "imports": {
+    "#storage": {
+      "browser": "./src/storage.ts",
+      "default": "./src/storage.server.ts"
+    }
+  }
+}
+```
+
+```ts
+// src/storage.ts, in the browser
+import { httpSource } from '@genoacms/sdk'
+
+export const storage = httpSource('/artifacts')
+```
+
+`src/storage.server.ts` exports the [bucket source](#Where-the-bytes-come-from) shown below, also as
+`storage`, and `src/genoa.ts` imports `storage` from `#storage`.
+
+:::caution[The route must not serve the whole bucket]
+The bucket also holds what nobody outside may read: unpublished pages, component source, users and
+roles. Match the whole path against these four, and answer 404 to anything else. The route verifies
+nothing, because the browser does.
+
+- `.genoacms/keys/public.json`
+- `.genoacms/keys/public/<keyId>.json`
+- `.genoacms/pages/readables/<name>`
+- `.genoacms/components/public/<uid>/<publicationId>.json`
+:::
+
+In SvelteKit, a `load` in `+page.ts` runs on the server for the first request and again in the
+browser, so each side verifies the page for itself, and [draft previews](#Previewing-drafts) work. A
+`load` in `+page.server.ts` runs on the server only, and the browser renders what it was sent,
+trusting your server for it.
+
+:::caution[A server that starts during a storage outage stays broken]
+A module is evaluated once. If storage is unreachable when your server first imports `src/genoa.ts`,
+the rejected hoist is what every later import gets, and each page fails until the server restarts.
+Let your platform's health check load a page, so that such an instance is replaced. A browser is not
+affected, because a reload evaluates the module again.
+:::
+
 ## Where the root key comes from
 
 Your instance's administrator reads it from **Configuration → Signing keys → Root trust anchor**,
@@ -287,32 +500,7 @@ Because that is what it is. If your application handles data a component must ne
 of the component's attributes and out of `passthrough` — that boundary is the one you control.
 :::
 
-## Framework packages
-
-If your components are React, Vue or Svelte components rather than functions returning nodes, add
-the package of your framework: `@genoacms/react`, `@genoacms/vue` or `@genoacms/svelte`. It names
-your components to the SDK and shows the page:
-
-```js
-import { hoistGenoa, httpSource } from '@genoacms/sdk'
-import { svelte } from '@genoacms/svelte'    // or react, vue
-
-const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: svelte({ Hero, Card }) })
-```
-
-Provide `genoa` to your application (`provideGenoa`, or `<GenoaProvider>` in React) and show the
-page with `<GenoaPage page={page} />`. A component receives its values as props, and renders a slot's
-prop with `<Children nodes={…} />`. Each package's README has the details.
-
-Under `GenoaPage` your components live in your framework's own tree, so their errors are your
-application's to catch. A component under one written in the CMS is mounted on its own, outside your
-application's context, and its errors are reported to `onfailure`.
-
-For another framework, `defineRenderer` takes your components and one function, `mount`.
-`packages/sdk/WRAPPERS.md` documents the contract, and includes a prompt for an LLM to write a
-renderer for you.
-
-### What a resolved page is
+## What a resolved page is
 
 `page.root` is a tree of `ResolvedNode`, with every publication fetched, every pin checked and every
 value bound to what its component takes:
