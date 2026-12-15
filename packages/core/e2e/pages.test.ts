@@ -555,7 +555,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
         headers: { origin: server.origin, 'content-type': captured!.contentType, cookie: `${COOKIE_NAME}=${signedIn.cookie}` }
       })
 
-      expect(await response.json()).toMatchObject({ type: 'error', status: 403 })
+      expect(await response.json()).toMatchObject({ type: 'error', error: { status: 403, message: 'Forbidden' } })
       expect(await objectText(entry)).toBe(before)
     })
 
@@ -631,12 +631,20 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(page.getByRole('button', { name: 'Redo', exact: true }))
       await page.getByRole('button', { name: 'Undo', exact: true }).click()
       await shown(page.getByText('Undid', { exact: true }))
+      await shown(nestedCards(page).filter({ hasText: LEAF_COMPONENT }))
 
+      await nestedCards(page).filter({ hasText: LEAF_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(stringInput)
       await stringInput.fill(`${text} unsaved`)
+      await shown(dirtyBadge(page))
       const dialogs: string[] = []
       page.once('dialog', dialog => { dialogs.push(dialog.type()); dialog.dismiss() })
       await page.getByRole('link', { name: 'Pages' }).first().click()
+      expect(dialogs).toEqual(['confirm'])
       expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)
+      await stringInput.blur()
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(async () => await dirtyBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
     })
 
     it('NJ5e, PGE-12: the internal link picker lists the pages', async () => {
