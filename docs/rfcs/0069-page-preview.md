@@ -203,6 +203,8 @@ with the frame:
 The contents differ when their digest (DRF-5) is not the build record's `contentsDigest`. They also
 differ when the page has no build record, or one that is not a JSON object holding a `contentsDigest`
 of 64 lowercase hex digits. Of the drafts it obtains, the editor holds the one signed last: a draft obtained later but signed earlier is neither held nor posted.
+Once a request for a draft is answered, the answer to a request made before it, a draft or a failure,
+is ignored.
 
 A posted draft is `{ protocol: 'genoacms.preview.v1', kind: 'draft', id, draft }`, with `draft` the
 envelope and `id` a new random UUID for each post. The editor posts only to the frame's window, with
@@ -220,7 +222,9 @@ Below the frame, the editor shows at most one line about the preview:
 | The frame answers the `id` of the latest posted draft with `refused` | `Preview refused: <reason>` |
 | The frame answers that `id` with `accepted` | Nothing |
 | A draft is obtained | Nothing, until the frame answers it |
-| The frame answers an earlier `id` | No change |
+| The frame answers an earlier `id`, or sends an answer without the `id` of a posted draft | No change |
+| The frame answers after obtaining a draft was refused or failed, and before one is obtained | No change |
+| The preview URL changes to another origin | Nothing, until a draft is refused, fails or is answered |
 
 #### DRF-5 · The build record (`components.md`)
 
@@ -469,7 +473,8 @@ RFC-0068 is implemented: `@genoacms/sdk/verify` exports `readPageDraft` and `Pag
 - `setUserPreviewURL` stores any string, and the MCP tool `set_preview_url` calls it.
 - The layout of the page editor frames `data.page.previewURL` when it is not empty, unchecked (NF36).
 - Every save invalidates `pageEditorData`, so the layout's `data.version` changes after it.
-- Deleting a missing object resolves (`contracts/storage.md` STOR-10).
+- Deleting a missing object fails with `ObjectNotFoundError` on every adapter (`contracts/storage.md`
+  STOR-16).
 
 ### Preview URLs (PGE-6, TOL-14, DRF-2)
 
@@ -514,6 +519,8 @@ const readBuildRecord = async (name: string): Promise<PageBuildRecord | null>
   `join`.
 - `contentsDigest`: `bytesToHex(digest(form))`, with `digest` of `signing/canonical.ts` and `form`
   built field by field as DRF-5 gives it, never by spreading a node.
+- `removeBuildRecord`: resolves when `isNotFound`, as a page never built has no record. Other errors
+  propagate.
 - `readBuildRecord`: `null` when `isNotFound`, when the object is not JSON, or when it lacks a
   `contentsDigest` matching `/^[0-9a-f]{64}$/`. Other errors propagate.
 - `generateReadablePageTree`: `removeBuildRecord`, `uploadReadablePageTree`, then `writeBuildRecord`
@@ -606,6 +613,7 @@ interface EditorChannel {
   close: () => void
 }
 
+const heldAfter = (held: SavedPageDraft | undefined, draft: SavedPageDraft, obtained: 'opened' | 'saved'): SavedPageDraft | undefined
 const openEditorChannel = (options: EditorChannelOptions, held?: SavedPageDraft): EditorChannel
 ```
 
@@ -616,7 +624,9 @@ const openEditorChannel = (options: EditorChannelOptions, held?: SavedPageDraft)
 - A `message` is read when `event.source === frame()`, `event.origin === origin`, and `data` is an
   object with `protocol: 'genoacms.preview.v1'`.
 - `ready` with `page === options.page` posts the held draft with a new `id`.
-- `refused` and `accepted` change the status only when `id` is the latest posted.
+- A `null` frame matches no source, so no message is read while there is none.
+- `refused` and `accepted` change the status only when a draft was posted, `id` is the latest posted,
+  and no `unavailable` came since a draft was last obtained.
 - `close` removes the listener, and later calls do nothing.
 - `held` carries the held draft into a channel opened for a new origin.
 
@@ -638,9 +648,13 @@ interface Props { page: string, previewURL: string, version: string }
   later run with another `version` calls it and `saved`.
 - A `{ ok: false }` answer, or a rejection, calls `unavailable` with the reason or the error's
   message (`body.message` of a SvelteKit `HttpError`).
+- Each call of `savedPageDraft` is numbered. An answer or a rejection whose number is below that of
+  one already answered is dropped, and changes neither the held draft nor the status.
+- Opening a channel for an origin sets the status to `quiet`.
 - The status line shows `Preview unavailable: <reason>` or `Preview refused: <reason>`, and nothing
   when `quiet`.
-- The held draft lives in the component, so a new origin's channel starts with it.
+- The held draft lives in the component, so a new origin's channel starts with it. The component
+  holds by `heldAfter`, the rule the channel holds by.
 
 `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte`: replace the
 `{#if data.page.previewURL}` block with
@@ -809,6 +823,9 @@ checks that its target origin is the channel's `origin`.
 | `DRF-4: an answer to an earlier draft changes nothing` | Drafts posted with ids A then B | `refused` with A | Status stays `quiet` |
 | `DRF-4, NJ9b: an unavailable draft is shown` | An open channel | `unavailable('pages/slot-under-minimum: n: s needs at least 1 items')` | Status `unavailable` with that reason |
 | `DRF-4: obtaining a draft clears what was shown` | A refusal shown | `saved` with a new draft | Status `quiet` |
+| `DRF-4: an answer before any draft was posted changes nothing` | An open channel that posted nothing | `refused` without an `id` | `onstatus` is not called |
+| `DRF-3: without a frame no message is read` | A channel whose `frame()` is `null`, opened with a held draft | A `ready`, then `refused` with the new `id`, both with `source` `null` and the origin | `onstatus` is not called |
+| `DRF-4: an answer to a draft posted before an unavailable one changes nothing` | A posted draft, then `unavailable('slot')` | `accepted`, then `refused`, with its `id`; then a `ready`, and `accepted` with the new `id` | Status stays `unavailable` with `slot` after each |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts` (unit)
 
@@ -822,6 +839,9 @@ In Chromium. `./draft.remote` is mocked with a `savedPageDraft` spy.
 | `DRF-3: opening obtains one draft, and only a new version another` | Version `v1` | Mounted, given `v1` again, then `v2` | `savedPageDraft` called twice, each with the page's name |
 | `DRF-4: a refused draft is shown as unavailable` | `savedPageDraft` answers `{ ok: false, reason: 'No page named "home"' }` | Mounted | `Preview unavailable: No page named "home"` |
 | `DRF-4: a failed request shows its message` | `savedPageDraft` rejects with an `Error('Internal Error')` | Mounted | `Preview unavailable: Internal Error` |
+| `DRF-3, DRF-4: a failure answered after a later request is ignored` | The first request pending, the second, for `v2`, answered with a draft | The first rejects | No `Preview unavailable` text |
+| `DRF-3, DRF-4: a draft answered after a later request failed is ignored` | The first request pending, the second, for `v2`, refused with `slot` | The first answers a draft | `Preview unavailable: slot` stays |
+| `DRF-4: a new origin starts with nothing shown` | `Preview refused: superseded` shown | The preview URL changes to another origin | No `Preview refused` text |
 
 ### `packages/core/e2e/preview.test.ts` (e2e)
 

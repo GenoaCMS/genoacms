@@ -1800,6 +1800,8 @@ with the frame:
 The contents differ when their digest (DRF-5) is not the build record's `contentsDigest`. They also
 differ when the page has no build record, or one that is not a JSON object holding a `contentsDigest`
 of 64 lowercase hex digits. Of the drafts it obtains, the editor holds the one signed last: a draft obtained later but signed earlier is neither held nor posted.
+Once a request for a draft is answered, the answer to a request made before it, a draft or a failure,
+is ignored.
 
 A posted draft is `{ protocol: 'genoacms.preview.v1', kind: 'draft', id, draft }`, with `draft` the
 envelope and `id` a new random UUID for each post. The editor posts only to the frame's window, with
@@ -1821,7 +1823,9 @@ Below the frame, the editor shows at most one line about the preview:
 | The frame answers the `id` of the latest posted draft with `refused` | `Preview refused: <reason>` |
 | The frame answers that `id` with `accepted` | Nothing |
 | A draft is obtained | Nothing, until the frame answers it |
-| The frame answers an earlier `id` | No change |
+| The frame answers an earlier `id`, or sends an answer without the `id` of a posted draft | No change |
+| The frame answers after obtaining a draft was refused or failed, and before one is obtained | No change |
+| The preview URL changes to another origin | Nothing, until a draft is refused, fails or is answered |
 
 - Test: none yet
 - Level: unit, e2e
@@ -1859,7 +1863,7 @@ as the build read them (PGE-3), in this form, with no other member:
 | 3. The record is written | `[genoacms:pages] built <name> but did not record what it built: <message>` is logged, and the build succeeds |
 | 4. The webhooks are told (TRE-6) | As TRE-6 says |
 
-The record is not signed, and nothing but DRF-3 reads it. Obtaining a draft reads it. An absent
+Removing an absent record succeeds. The record is not signed, and nothing but DRF-3 reads it. Obtaining a draft reads it. An absent
 record, or one DRF-3 cannot use, is no record. Any other failure to read it fails obtaining the
 draft (DRF-1).
 
