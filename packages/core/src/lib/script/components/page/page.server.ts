@@ -25,6 +25,7 @@ import {
   type ComponentHeaderReader
 } from './entry'
 import { readingOnceEach } from '#lib/script/utils.js'
+import { removeBuildRecord, writeBuildRecord } from './buildRecord.server'
 
 const pageEntriesPath = join('.genoacms', 'pages', 'entries/')
 const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
@@ -167,6 +168,15 @@ interface BuildOutcome {
   webhooks: DeliveryOutcome
 }
 
+/** DRF-5 */
+const recordBuild = async (page: PageEntry<boolean>): Promise<void> => {
+  try {
+    await writeBuildRecord(page.name, page.contents)
+  } catch (error) {
+    console.warn(`[genoacms:pages] built ${page.name} but did not record what it built: ${(error as Error).message}`)
+  }
+}
+
 /**
  * Builds a page's readable tree and publishes it, signed.
  *
@@ -179,7 +189,9 @@ const generateReadablePageTree = async (
   readHeader?: ComponentHeaderReader
 ): Promise<BuildOutcome> => {
   const readableTree = await pageEntryToReadableTree(page, readHeader)
+  await removeBuildRecord(page.name)
   await uploadReadablePageTree(page.name, readableTree)
+  await recordBuild(page)
   // TRE-6
   return { webhooks: await tellPageBuilt(page.name, page.webhookURLs ?? [], readableTree) }
 }
@@ -208,6 +220,16 @@ const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Se
       `[genoacms:pages] deleted the entry for ${name} but not its readable tree: ` +
       `${(error as Error).message}. If the page was ever built, the built copy is still being served.`
     )
+  }
+  await removeDeletedBuildRecord(name)
+}
+
+/** PGE-8, DRF-5 */
+const removeDeletedBuildRecord = async (name: string): Promise<void> => {
+  try {
+    await removeBuildRecord(name)
+  } catch (error) {
+    console.warn(`[genoacms:pages] deleted ${name} but not its build record: ${(error as Error).message}`)
   }
 }
 

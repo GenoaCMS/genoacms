@@ -194,13 +194,13 @@ describe('the page form actions', () => {
 
   const changePreviewURL = async (value: string) => await onNode('changePreviewURL', 'root', { value, version: pageVersion('home') })
 
-  it.fails('PGE-6: changePreviewURL refuses a URL with credentials with 400', async () => {
+  it('PGE-6: changePreviewURL refuses a URL with credentials with 400', async () => {
     const answer = await changePreviewURL('https://user:pass@site.example/')
 
     expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })
   })
 
-  it.fails('PGE-6, NF36: changePreviewURL refuses another scheme with 400', async () => {
+  it('PGE-6, NF36: changePreviewURL refuses another scheme with 400', async () => {
     const answer = await changePreviewURL('javascript:alert(1)')
 
     expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })

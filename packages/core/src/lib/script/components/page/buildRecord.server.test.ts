@@ -46,7 +46,7 @@ beforeEach(() => { memory.clear() })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the digest of a page\'s contents', () => {
-  it.fails('DRF-5: the digest is of the contents in their stored form', async () => {
+  it('DRF-5: the digest is of the contents in their stored form', async () => {
     const { contentsDigest } = await load()
 
     const digest = contentsDigest(withNamesAndSchemas(contentsOf()))
@@ -54,7 +54,7 @@ describe('the digest of a page\'s contents', () => {
     expect(digest).toBe(hexDigestOfJCS(contentsOf()))
   })
 
-  it.fails('DRF-5: a change of any value changes the digest', async () => {
+  it('DRF-5: a change of any value changes the digest', async () => {
     const { contentsDigest } = await load()
 
     const digests = [
@@ -66,7 +66,7 @@ describe('the digest of a page\'s contents', () => {
 })
 
 describe('the build record', () => {
-  it.fails('DRF-3, DRF-5: a record that cannot be used is no record', async () => {
+  it('DRF-3, DRF-5: a record that cannot be used is no record', async () => {
     const { readBuildRecord } = await load()
     memory.set(recordPath('unparsed'), 'not json')
     memory.set(recordPath('empty'), '{}')
@@ -75,7 +75,7 @@ describe('the build record', () => {
     for (const name of ['unparsed', 'empty', 'short']) expect(await readBuildRecord(name), name).toBeNull()
   })
 
-  it.fails('PGE-11, DRF-5: a page name is appended to the path as given', async () => {
+  it('PGE-11, DRF-5: a page name is appended to the path as given', async () => {
     const { pageBuildRecordPath } = await load()
 
     const paths = ['..home', 'home.', 'a b'].map(pageBuildRecordPath)
@@ -83,7 +83,7 @@ describe('the build record', () => {
     expect(paths).toEqual(['.genoacms/pages/builds/..home', '.genoacms/pages/builds/home.', '.genoacms/pages/builds/a b'])
   })
 
-  it.fails('DRF-5: a failure to read the record propagates', async () => {
+  it('DRF-5: a failure to read the record propagates', async () => {
     const { readBuildRecord } = await load()
     const outage = new Error('storage/unavailable')
     vi.spyOn(memoryProviders, 'getObject').mockRejectedValue(outage)

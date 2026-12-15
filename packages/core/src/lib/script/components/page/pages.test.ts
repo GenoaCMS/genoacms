@@ -398,7 +398,7 @@ describe('the preview URL', () => {
 
   const setURL = async (url: string): Promise<unknown> => await setUserPreviewURL(editor, 'home', versionOf(), url)
 
-  it.fails('PGE-6, NF36: a preview URL of another scheme is refused, and nothing is written', async () => {
+  it('PGE-6, NF36: a preview URL of another scheme is refused, and nothing is written', async () => {
     const read = versionOf()
 
     for (const url of ['javascript:alert(1)', 'data:text/html,x', '/home', 'https://user:pass@site.example/']) {
@@ -493,7 +493,7 @@ describe('deleting pages', () => {
     expect(lines.some(line => line.startsWith('[genoacms:pages] deleted the entry for home but not its readable tree: '))).toBe(true)
   })
 
-  it.fails('PGE-8, DRF-5: deleting a page removes its build record', async () => {
+  it('PGE-8, DRF-5: deleting a page removes its build record', async () => {
     await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
     expect(memory.has(buildRecordPath('home'))).toBe(true)
 
@@ -502,7 +502,7 @@ describe('deleting pages', () => {
     expect(memory.has(buildRecordPath('home'))).toBe(false)
   })
 
-  it.fails('PGE-8: a failure to remove the build record is logged, and deletion succeeds', async () => {
+  it('PGE-8: a failure to remove the build record is logged, and deletion succeeds', async () => {
     const lines = captureConsole()
     refuseStorage('deleteObject', buildRecordPath(''), 'record refused')
 
@@ -675,7 +675,7 @@ describe('the build record', () => {
   const changeHeading = async (heading: string): Promise<unknown> =>
     await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
 
-  it.fails('TRE-1, DRF-5: a build writes the digest of the contents it built', async () => {
+  it('TRE-1, DRF-5: a build writes the digest of the contents it built', async () => {
     await build()
 
     const contents = {
@@ -687,7 +687,7 @@ describe('the build record', () => {
     expect(memory.json(buildRecordPath('home'))).toStrictEqual({ contentsDigest: bytesToHex(digest(contents)) })
   })
 
-  it.fails('TRE-1, DRF-5: the record is removed before the tree is written', async () => {
+  it('TRE-1, DRF-5: the record is removed before the tree is written', async () => {
     await build()
     expect(memory.has(buildRecordPath('home'))).toBe(true)
     await changeHeading('second')
@@ -698,7 +698,7 @@ describe('the build record', () => {
     expect(memory.has(buildRecordPath('home'))).toBe(false)
   })
 
-  it.fails('DRF-5: a failure to write the record is logged, and the build succeeds', async () => {
+  it('DRF-5: a failure to write the record is logged, and the build succeeds', async () => {
     const lines = captureConsole()
     refuseStorage('uploadObject', buildRecordPath(''), 'record refused')
 
@@ -871,7 +871,7 @@ describe('setting webhook URLs and telling them', () => {
     })
   })
 
-  it.fails('DRF-5: the record is written before the webhooks are told', async () => {
+  it('DRF-5: the record is written before the webhooks are told', async () => {
     await answering(200)
     const send = globalThis.fetch
     const recordedAtRequest: boolean[] = []

@@ -16,13 +16,17 @@
   const toggleModal = () => {
     isModalOpen = !isModalOpen
   }
+  const failureMessage = (reason: string): string => {
+    if (reason.startsWith('conflict/modified-since')) return 'Changed elsewhere. Reload to see the latest version.'
+    return reason === '' ? 'Edit failed' : reason
+  }
   const enhanceEdit: SubmitFunction = () => {
     const alert = alertPending('Editing')
     return async ({ result }) => {
       alert.close()
       if (result.type !== 'success') {
         const reason = result.type === 'failure' ? String((result.data as Record<string, unknown> | undefined)?.reason ?? '') : ''
-        toastError(reason.startsWith('conflict/modified-since') ? 'Changed elsewhere. Reload to see the latest version.' : 'Edit failed')
+        toastError(failureMessage(reason))
         return
       }
       await invalidate(pageEditorData)

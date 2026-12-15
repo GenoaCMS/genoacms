@@ -17,7 +17,7 @@ const OTHER_URLS = ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/ht
 const CREDENTIAL_URLS = ['https://user:pass@site.example/', 'https://user@site.example/', 'https://:pass@site.example/']
 
 describe('the origin of a preview URL', () => {
-  it.fails('DRF-2: an http or https URL has an origin', async () => {
+  it('DRF-2: an http or https URL has an origin', async () => {
     const { previewOrigin } = await load()
 
     const origins = WEB_URLS.map(([url]) => previewOrigin(url))
@@ -25,19 +25,19 @@ describe('the origin of a preview URL', () => {
     expect(origins).toEqual(WEB_URLS.map(([, origin]) => origin))
   })
 
-  it.fails('DRF-2, NF36: any other URL has none', async () => {
+  it('DRF-2, NF36: any other URL has none', async () => {
     const { previewOrigin } = await load()
 
     for (const url of ['', ...OTHER_URLS]) expect(previewOrigin(url), url).toBeUndefined()
   })
 
-  it.fails('DRF-2: a URL with credentials has no origin', async () => {
+  it('DRF-2: a URL with credentials has no origin', async () => {
     const { previewOrigin } = await load()
 
     for (const url of CREDENTIAL_URLS) expect(previewOrigin(url), url).toBeUndefined()
   })
 
-  it.fails('PGE-6: an empty or a web URL is accepted, nothing else', async () => {
+  it('PGE-6: an empty or a web URL is accepted, nothing else', async () => {
     const { isAcceptedPreviewURL } = await load()
 
     for (const url of ['', ...WEB_URLS.map(([web]) => web)]) expect(isAcceptedPreviewURL(url), url).toBe(true)

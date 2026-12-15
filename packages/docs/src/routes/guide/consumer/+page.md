@@ -381,9 +381,10 @@ const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: 
 genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaPage> now shows drafts of its page
 ```
 
-:::note
-The CMS does not send drafts yet, so turning preview on changes nothing today.
-:::
+The page editor sends the saved page each time its author saves it, and again when your site says it
+is ready. The page's preview URL, set in the editor, must be an `http:` or `https:` URL, without a
+user name or password, of a page of your site that calls `genoa.preview`. The editor posts to that
+URL's origin only, so a site that redirects to another origin receives nothing.
 
 `origin` is that of your CMS, written as a URL parser writes it: no path, no trailing slash. Drafts
 are accepted from the parent window at that origin only, and each is verified against your root key

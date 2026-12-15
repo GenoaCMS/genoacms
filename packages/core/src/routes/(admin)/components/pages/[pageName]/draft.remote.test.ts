@@ -35,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('the savedPageDraft command', () => {
-  it.fails('DRF-1: a draft of a stored page is answered', async () => {
+  it('DRF-1: a draft of a stored page is answered', async () => {
     const answer = await savedPageDraft('home')
 
     expect(answer).toMatchObject({
@@ -44,31 +44,31 @@ describe('the savedPageDraft command', () => {
     })
   })
 
-  it.fails('DRF-1: an absent page is refused by name', async () => {
+  it('DRF-1: an absent page is refused by name', async () => {
     expect(await savedPageDraft('ghost')).toEqual({ ok: false, reason: 'No page named "ghost"' })
   })
 
-  it.fails('DRF-1: a failure of building is answered with its message', async () => {
+  it('DRF-1: a failure of building is answered with its message', async () => {
     storePage(pageEntry('constrained', 'root', [node('root', strict)]))
 
     expect(await savedPageDraft('constrained'))
       .toEqual({ ok: false, reason: 'pages/slot-under-minimum: root: slot-uid needs at least 1 items' })
   })
 
-  it.fails('DRF-1: a link to a page without an entry is answered with its message', async () => {
+  it('DRF-1: a link to a page without an entry is answered with its message', async () => {
     storePage(pageEntry('home', 'n1', [node('n1', linky, { l: [{ isExternal: false, pageName: 'nowhere' }] })]))
 
     expect(await savedPageDraft('home')).toEqual({ ok: false, reason: await storageMessageFor('nowhere') })
   })
 
-  it.fails('DRF-1: only a page name is accepted', async () => {
+  it('DRF-1: only a page name is accepted', async () => {
     for (const argument of ['', 42, { page: 'home' }]) {
       await expect(savedPageDraft(argument), JSON.stringify(argument))
         .rejects.toMatchObject({ status: 400, body: { message: 'pages/invalid-page' } })
     }
   })
 
-  it.fails('DRF-1, PGE-10: a denial propagates', async () => {
+  it('DRF-1, PGE-10: a denial propagates', async () => {
     request.locals = { auth: principal(['components:read']) }
 
     await expect(savedPageDraft('home')).rejects.toBeInstanceOf(PermissionDeniedError)

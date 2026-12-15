@@ -99,7 +99,7 @@ afterEach(() => {
 })
 
 describe('a draft of the saved page', () => {
-  it.fails('DRF-1: a draft is the tree building would write, signed as a page draft', async () => {
+  it('DRF-1: a draft is the tree building would write, signed as a page draft', async () => {
     const { envelope } = await signUserPageDraft(editor, 'home')
 
     const key = await testKeyResolution.resolveVerificationKey(signingKey.keyId)
@@ -109,7 +109,7 @@ describe('a draft of the saved page', () => {
     expect(envelope.payload.root).toStrictEqual(await treeOf('home'))
   })
 
-  it.fails('DRF-1: the SDK reads the payload as a page draft', async () => {
+  it('DRF-1: the SDK reads the payload as a page draft', async () => {
     const { envelope } = await signUserPageDraft(editor, 'home')
 
     const read = readPageDraft(envelope.payload)
@@ -117,14 +117,14 @@ describe('a draft of the saved page', () => {
     expect(read).toMatchObject({ ok: true, value: { draft: true, name: 'home', root: await treeOf('home') } })
   })
 
-  it.fails('DRF-1: signedAt is the time of signing', async () => {
+  it('DRF-1: signedAt is the time of signing', async () => {
     const draft = await signPageDraftAt('home', 1797206400000)
 
     expect(draft.envelope.payload.signedAt).toBe(1797206400000)
     expect(draft.signedAt).toBe(1797206400000)
   })
 
-  it.fails('DRF-1: each node pins its component\'s current publication', async () => {
+  it('DRF-1: each node pins its component\'s current publication', async () => {
     await build()
     storePublication(card.uid, SECOND_PUBLICATION)
 
@@ -134,7 +134,7 @@ describe('a draft of the saved page', () => {
     expect(envelope.payload.root.data.children[0].publicationId).toBe(SECOND_PUBLICATION)
   })
 
-  it.fails('DRF-1: a node of a component never published is signed without a pin', async () => {
+  it('DRF-1: a node of a component never published is signed without a pin', async () => {
     storePage(pageEntry('drafts', 'n1', [node('n1', unpublished)]))
     expect(memory.has(pointerPath(unpublished.uid))).toBe(false)
 
@@ -145,7 +145,7 @@ describe('a draft of the saved page', () => {
     expect(envelope.payload.root).not.toHaveProperty('publicationId')
   })
 
-  it.fails('DRF-1: obtaining a draft writes nothing and tells no webhook', async () => {
+  it('DRF-1: obtaining a draft writes nothing and tells no webhook', async () => {
     await build()
     declareWebhooks({ attempts: 1 })
     storeWebhookPolicy([new URL(WEBHOOK_URL).origin])
@@ -160,14 +160,14 @@ describe('a draft of the saved page', () => {
     expect(sent).not.toHaveBeenCalled()
   })
 
-  it.fails('DRF-1: a draft is never read as a published tree', async () => {
+  it('DRF-1: a draft is never read as a published tree', async () => {
     const { envelope } = await signUserPageDraft(editor, 'home')
     memory.set(treePath('home'), JSON.stringify(envelope))
 
     await expect(getReadablePageTree('home')).rejects.toThrow(/^pages\/tree-unverifiable:/)
   })
 
-  it.fails('DRF-1: a slot under its minimum is refused', async () => {
+  it('DRF-1: a slot under its minimum is refused', async () => {
     storePage(pageEntry('constrained', 'root', [node('root', strict, { 'slot-uid': [] })]))
 
     await expect(signUserPageDraft(editor, 'constrained')).rejects.toMatchObject({
@@ -176,7 +176,7 @@ describe('a draft of the saved page', () => {
     expect(sign).not.toHaveBeenCalled()
   })
 
-  it.fails('DRF-1: an absent page is no such page, a missing link target is not', async () => {
+  it('DRF-1: an absent page is no such page, a missing link target is not', async () => {
     storeHome({ 'links-uid': [{ isExternal: false, pageName: 'nowhere' }] })
 
     const ghost = await signUserPageDraft(editor, 'ghost').catch((cause: unknown) => cause)
@@ -188,7 +188,7 @@ describe('a draft of the saved page', () => {
     expect(linking).not.toBeInstanceOf(PageEditError)
   })
 
-  it.fails('DRF-1, PGE-10: a principal without pages:read is denied', async () => {
+  it('DRF-1, PGE-10: a principal without pages:read is denied', async () => {
     const reads = vi.spyOn(memoryProviders, 'getObject')
     const listings = vi.spyOn(memoryProviders, 'listDirectory')
 
@@ -202,24 +202,24 @@ describe('a draft of the saved page', () => {
 describe('whether the saved page differs from the one built', () => {
   const builtAfterSigning = async (): Promise<boolean> => (await signUserPageDraft(editor, 'home')).built
 
-  it.fails('DRF-3: a page never built differs', async () => {
+  it('DRF-3: a page never built differs', async () => {
     expect(await builtAfterSigning()).toBe(false)
   })
 
-  it.fails('DRF-3: a page built since its last save does not differ', async () => {
+  it('DRF-3: a page built since its last save does not differ', async () => {
     await build()
 
     expect(await builtAfterSigning()).toBe(true)
   })
 
-  it.fails('DRF-3: a saved change makes the page differ', async () => {
+  it('DRF-3: a saved change makes the page differ', async () => {
     await build()
     await setUserValues(editor, 'home', versionOf('home'), 'c1', { 'heading-uid': 'second' })
 
     expect(await builtAfterSigning()).toBe(false)
   })
 
-  it.fails('DRF-3: a component published again does not make the page differ', async () => {
+  it('DRF-3: a component published again does not make the page differ', async () => {
     await build()
     storePublication(card.uid, SECOND_PUBLICATION)
 
@@ -229,7 +229,7 @@ describe('whether the saved page differs from the one built', () => {
     expect(draft.envelope.payload.root.data.children[0].publicationId).toBe(SECOND_PUBLICATION)
   })
 
-  it.fails('DRF-3: an unusable record makes the page differ', async () => {
+  it('DRF-3: an unusable record makes the page differ', async () => {
     await build()
     memory.set('.genoacms/pages/builds/home', '{}')
 

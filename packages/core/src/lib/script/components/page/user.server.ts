@@ -25,6 +25,10 @@ import { requireReadableNewReferences } from './references.server'
 import type { ComponentHeaderReader } from './entry'
 import { undoPageEntryState, redoPageEntryState } from './entry'
 import { webhookURLsRefusal } from './webhookURLs'
+import { INVALID_PREVIEW_URL, isAcceptedPreviewURL } from './preview/origin'
+import { signPageDraft, type SavedPageDraft } from './draft.server'
+import { isNotFound } from '@genoacms/contracts/storage'
+import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { settle, settledValue } from '#lib/script/utils.js'
 
@@ -69,6 +73,24 @@ const getUserPageEntryVersioned = async (ctx: AuthContext, name: string) => {
 const openUserPageEntry = async (ctx: AuthContext, name: string, readHeader?: ComponentHeaderReader) => {
   requirePermission(ctx, 'pages:read')
   return await openPageEntry(name, readHeader)
+}
+
+const isAbsentPage = (error: unknown): boolean => isNotFound(error) || error instanceof NoSuchComponentError
+
+const openPageOfDraft = async (name: string) => {
+  try {
+    return await openPageEntry(name)
+  } catch (error) {
+    if (isAbsentPage(error)) throw new PageEditError('pages/no-such-page', `No page named "${name}"`)
+    throw error
+  }
+}
+
+/** DRF-1, PGE-10: a draft of the saved page, which records no activity. */
+const signUserPageDraft = async (ctx: AuthContext, name: string): Promise<SavedPageDraft> => {
+  requirePermission(ctx, 'pages:read')
+  const { page } = await openPageOfDraft(name)
+  return await signPageDraft(page)
 }
 
 /** Editing values on a page: attributes, storage resources, the preview URL. Conditional on `version` (HIS-2). */
@@ -164,6 +186,7 @@ const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string
   await recordChange(ctx, 'page.preview-url', { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
     requirePermission(ctx, 'pages:content_edit')
+    if (!isAcceptedPreviewURL(url)) throw new PageEditError('pages/invalid-preview-url', INVALID_PREVIEW_URL)
     const { stored } = await readStoredPageEntry(name)
     return await savePageEntry({ ...stored, previewURL: url }, version)
   })
@@ -259,6 +282,7 @@ export {
   getUserPageEntry,
   getUserPageEntryVersioned,
   openUserPageEntry,
+  signUserPageDraft,
   createUserPage,
   editUserNode,
   addUserChildNode,

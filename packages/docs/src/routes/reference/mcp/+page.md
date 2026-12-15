@@ -64,6 +64,9 @@ The component's `type` cannot change.
   the call fails with `pages/invalid-value:` and writes nothing. Attributes of type `components`
   change through `add_node`, `move_node` and `remove_node`, not `set_values`
   (`pages/slot-not-a-value:`).
+- `url` is empty, or an absolute `http:` or `https:` URL without a user name or password. Any other
+  fails with `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`
+  and writes nothing.
 - `urls` is the whole list, at most 16 `https:` or `http:` URLs of origins the security policy lists
   (`pages/too-many-webhook-urls:`, `pages/duplicate-webhook-url:`, `pages/invalid-webhook-url:`,
   `pages/webhook-origin-not-allowed:`).

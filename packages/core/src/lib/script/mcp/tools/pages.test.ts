@@ -111,7 +111,7 @@ describe('page tools', () => {
     expect(memory.has(treePath('home'))).toBe(false)
   })
 
-  it.fails('TOL-14, NF36: set_preview_url refuses another scheme', async () => {
+  it('TOL-14, NF36: set_preview_url refuses another scheme', async () => {
     const before = storedPage('home')
 
     const refused = await setPreviewURL('javascript:alert(1)')
@@ -120,7 +120,7 @@ describe('page tools', () => {
     expect(storedPage('home')).toEqual(before)
   })
 
-  it.fails('TOL-14: set_preview_url refuses a URL with credentials', async () => {
+  it('TOL-14: set_preview_url refuses a URL with credentials', async () => {
     const before = storedPage('home')
 
     const refused = await setPreviewURL('https://user:pass@site.example/')

@@ -6,6 +6,7 @@
   import Build from './Build.svelte'
   import Undo from './Undo.svelte'
   import Redo from './Redo.svelte'
+  import PreviewFrame from './PreviewFrame.svelte'
   import PermissionGate from '#lib/components/PermissionGate.svelte'
 
   const { children, data } = $props()
@@ -44,13 +45,9 @@
 
   <div class="flex-grow grid lg:grid-cols-6">
     <div class="order-1 lg:order-0 lg:col-span-4 min-w-0 flex justify-center items-center bg-surface-100-900/30 border-x border-surface-200-800 p-4">
-      {#if data.page.previewURL}
-        <iframe src={data.page.previewURL} title="Preview" class="w-full h-full border border-surface-200-800 rounded"></iframe>
-      {:else}
-        <div class="text-2xl">
-          No preview URL set
-        </div>
-      {/if}
+      {#key data.page.name}
+        <PreviewFrame page={data.page.name} previewURL={data.page.previewURL} version={data.version} />
+      {/key}
     </div>
     <div class="order-0 lg:order-1 lg:col-span-2 min-w-0">
       {@render children?.()}

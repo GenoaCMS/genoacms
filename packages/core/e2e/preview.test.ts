@@ -239,7 +239,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   describe('a page never built', () => {
     const neverBuilt = once(async () => await framedPage(session.page, pageName('never-built')))
 
-    it.fails('NJ9a, DRF-1, DRF-2, DRF-3: a page never built is previewed when it opens', async () => {
+    it('NJ9a, DRF-1, DRF-2, DRF-3: a page never built is previewed when it opens', async () => {
       const { page } = session
       const name = await neverBuilt()
 
@@ -253,7 +253,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(draft.payload.name).toBe(name)
     })
 
-    it.fails('NJ9a, DRF-1: obtaining a draft writes no tree and no build record', async () => {
+    it('NJ9a, DRF-1: obtaining a draft writes no tree and no build record', async () => {
       const { page } = session
       const name = await neverBuilt()
 
@@ -272,7 +272,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       return name
     })
 
-    it.fails('NJ6a, DRF-5: building records the digest of the contents built', async () => {
+    it('NJ6a, DRF-5: building records the digest of the contents built', async () => {
       const name = await built()
 
       expect(await readStoredJSON(buildRecordPath(name))).toEqual({ contentsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) })
@@ -298,7 +298,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       return name
     }
 
-    it.fails('NJ9a, DRF-3: each save sends a draft holding the saved value', async () => {
+    it('NJ9a, DRF-3: each save sends a draft holding the saved value', async () => {
       const { page } = session
       await openFramedPage(page, 'saved')
       const previous = await latestDraft(page)
@@ -309,7 +309,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(next.payload.signedAt).toBeGreaterThan(previous.payload.signedAt)
     })
 
-    it.fails('NJ9a, DRF-3: a ready is answered with the latest draft', async () => {
+    it('NJ9a, DRF-3: a ready is answered with the latest draft', async () => {
       const { page } = session
       const name = await openFramedPage(page, 'ready')
       await saveValue(page, `first ${run}`)
@@ -325,7 +325,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect((await received(page)).at(-1)?.data.draft.payload.signedAt).toBe(second.payload.signedAt)
     })
 
-    it.fails('NJ9a, DRF-3: typing sends nothing', async () => {
+    it('NJ9a, DRF-3: typing sends nothing', async () => {
       const { page } = session
       await openFramedPage(page, 'typed')
       await settle(page)
@@ -337,7 +337,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(await received(page)).toHaveLength(before)
     })
 
-    it.fails('NJ9a, DRF-4: an accepted draft shows nothing', async () => {
+    it('NJ9a, DRF-4: an accepted draft shows nothing', async () => {
       const { page } = session
       await openFramedPage(page, 'accepted')
 
@@ -350,7 +350,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   })
 
   describe('a draft that cannot be shown', () => {
-    it.fails('NJ9b, DRF-4: a refused draft is shown', async () => {
+    it('NJ9b, DRF-4: a refused draft is shown', async () => {
       const { page } = session
       const name = pageName('refused')
       await framedPage(page, name, site.url(name, 'node-unpublished: Hero'))
@@ -361,7 +361,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       await reported(page, 'Preview refused: node-unpublished: Hero')
     })
 
-    it.fails('NJ9b, DRF-1, DRF-4: a slot under its minimum is shown as unavailable', async () => {
+    it('NJ9b, DRF-1, DRF-4: a slot under its minimum is shown as unavailable', async () => {
       const { page } = session
       const name = pageName('strict')
       await framedPage(page, name, site.url(name), STRICT_COMPONENT)
@@ -375,7 +375,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   })
 
   describe('a preview URL of another scheme', () => {
-    it.fails('NJ9c, PGE-6: a javascript: preview URL is refused in the dialog', async () => {
+    it('NJ9c, PGE-6: a javascript: preview URL is refused in the dialog', async () => {
       const { page } = session
       const name = await framedPage(page, pageName('dialog'))
       await openPage(page, name)
@@ -391,7 +391,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   })
 
   describe('navigating between pages', () => {
-    it.fails('NJ9a, DRF-3: navigating to another page opens it afresh', async () => {
+    it('NJ9a, DRF-3: navigating to another page opens it afresh', async () => {
       const { page } = session
       const a = await framedPage(page, pageName('a'))
       await build(page, a)
@@ -411,7 +411,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   })
 
   describe('a preview URL stored already', () => {
-    it.fails('NJ9c, DRF-2: a stored preview URL with credentials is not framed', async () => {
+    it('NJ9c, DRF-2: a stored preview URL with credentials is not framed', async () => {
       const { page } = session
       const name = pageName('credentials')
       await withStoredPreviewURL(page, name, 'https://user:pass@127.0.0.1:1/')
@@ -419,7 +419,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       await expectNotFramed(page, name)
     })
 
-    it.fails('NJ9c, DRF-2: a stored javascript: preview URL is not framed', async () => {
+    it('NJ9c, DRF-2: a stored javascript: preview URL is not framed', async () => {
       const { page } = session
       const name = pageName('scripted')
       await withStoredPreviewURL(page, name, 'javascript:parent.ran=1')

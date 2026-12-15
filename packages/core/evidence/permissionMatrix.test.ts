@@ -280,7 +280,6 @@ const pagesAfterRFC0069 = async (): Promise<Record<string, (...parameters: unkno
   await importModule('#lib/script/components/page/user.server.js')
 
 const awaitingRFC0069: ReadonlySet<string> = new Set(['signUserPageDraft'])
-const settled = (operation: string): boolean => !awaitingRFC0069.has(operation)
 
 // ---------------------------------------------------------------------------------------------
 // The operation table: every gated service function, invoked for real.
@@ -505,11 +504,7 @@ describe('the permission matrix', () => {
     }))
   )
 
-  it.each(cells.filter(cell => settled(cell.operation)))('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
-    expect(await isAllowed(roleName, operation)).toBe(expected)
-  })
-
-  it.fails.each(cells.filter(cell => !settled(cell.operation)))('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
+  it.each(cells)('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
     expect(await isAllowed(roleName, operation)).toBe(expected)
   })
 })
@@ -517,12 +512,12 @@ describe('the permission matrix', () => {
 describe('default deny', () => {
   it('refuses a principal with no grants at every service function', async () => {
     // The first additional assertion, stated directly rather than inferred from the matrix.
-    for (const operation of operationNames.filter(settled)) {
+    for (const operation of operationNames) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
   })
 
-  it.fails('ENF-1: refuses a principal with no grants at RFC-0069\'s service functions', async () => {
+  it('ENF-1: refuses a principal with no grants at RFC-0069\'s service functions', async () => {
     for (const operation of awaitingRFC0069) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
@@ -643,7 +638,7 @@ describe('a Tier-1 declared administrator', () => {
     // It is now an ordinary declared assignment carrying the wildcard grant, resolved without
     // storage, rather than a special-cased seed administrator.
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
-    for (const operation of operationNames.filter(settled)) {
+    for (const operation of operationNames) {
       let permitted = true
       try {
         await operations[operation](declaredAdmin)
@@ -657,7 +652,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0069\'s service functions', () => {
-  it.fails('ENF-3, PGE-10: is permitted there too', async () => {
+  it('ENF-3, PGE-10: is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0069) {
       await operations[operation](declaredAdmin)

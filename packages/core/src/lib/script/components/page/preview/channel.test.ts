@@ -69,7 +69,7 @@ const latestId = (): string => posted().at(-1).id
 const status = (): PreviewStatus => onstatus.mock.lastCall?.[0] ?? { kind: 'quiet' }
 
 describe('the editor\'s preview channel', () => {
-  it.fails('DRF-3, NJ9a: an opening draft that differs is posted to the frame\'s origin', async () => {
+  it('DRF-3, NJ9a: an opening draft that differs is posted to the frame\'s origin', async () => {
     const channel = await open()
     const draft = draftSignedAt(1)
 
@@ -78,7 +78,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted()).toEqual([{ protocol: PROTOCOL, kind: 'draft', id: expect.stringMatching(UUID), draft: draft.envelope }])
   })
 
-  it.fails('DRF-3: an opening draft of the built contents is neither posted nor held', async () => {
+  it('DRF-3: an opening draft of the built contents is neither posted nor held', async () => {
     const channel = await open()
 
     channel.opened(draftSignedAt(1, true))
@@ -87,7 +87,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted()).toEqual([])
   })
 
-  it.fails('DRF-3, NJ9a: a saved draft is posted even when its contents were built', async () => {
+  it('DRF-3, NJ9a: a saved draft is posted even when its contents were built', async () => {
     const channel = await open()
     const draft = draftSignedAt(1, true)
 
@@ -96,7 +96,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted().map(message => message.draft)).toEqual([draft.envelope])
   })
 
-  it.fails('DRF-3, NJ9a: every ready of the page is answered with the held draft', async () => {
+  it('DRF-3, NJ9a: every ready of the page is answered with the held draft', async () => {
     const channel = await open()
     const draft = draftSignedAt(1)
     channel.saved(draft)
@@ -108,7 +108,7 @@ describe('the editor\'s preview channel', () => {
     expect(new Set(posted().map(message => message.id)).size).toBe(4)
   })
 
-  it.fails('DRF-3: a ready of another page is not answered', async () => {
+  it('DRF-3: a ready of another page is not answered', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     frame.postMessage.mockClear()
@@ -118,7 +118,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted()).toEqual([])
   })
 
-  it.fails('DRF-3: a ready before any draft is not answered', async () => {
+  it('DRF-3: a ready before any draft is not answered', async () => {
     await open()
 
     receive(ready())
@@ -126,7 +126,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted()).toEqual([])
   })
 
-  it.fails('DRF-3: a draft signed earlier never replaces the held one', async () => {
+  it('DRF-3: a draft signed earlier never replaces the held one', async () => {
     const channel = await open()
     const newer = draftSignedAt(2)
     channel.saved(newer)
@@ -139,7 +139,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted().map(message => message.draft)).toEqual([newer.envelope])
   })
 
-  it.fails('DRF-3: messages from elsewhere are ignored', async () => {
+  it('DRF-3: messages from elsewhere are ignored', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     frame.postMessage.mockClear()
@@ -156,7 +156,7 @@ describe('the editor\'s preview channel', () => {
     expect(onstatus).toHaveBeenCalledTimes(statuses)
   })
 
-  it.fails('DRF-3: a closed channel ignores messages and posts nothing', async () => {
+  it('DRF-3: a closed channel ignores messages and posts nothing', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     frame.postMessage.mockClear()
@@ -168,7 +168,7 @@ describe('the editor\'s preview channel', () => {
     expect(posted()).toEqual([])
   })
 
-  it.fails('DRF-3: a channel for a new origin starts with the held draft', async () => {
+  it('DRF-3: a channel for a new origin starts with the held draft', async () => {
     const draft = draftSignedAt(1)
     const first = await open()
     first.saved(draft)
@@ -183,7 +183,7 @@ describe('the editor\'s preview channel', () => {
 })
 
 describe('what the channel says about the preview', () => {
-  it.fails('DRF-4, NJ9b: a refusal of the latest draft is shown', async () => {
+  it('DRF-4, NJ9b: a refusal of the latest draft is shown', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
 
@@ -192,7 +192,7 @@ describe('what the channel says about the preview', () => {
     expect(status()).toEqual({ kind: 'refused', reason: 'node-unpublished: Hero' })
   })
 
-  it.fails('DRF-4: an acceptance of the latest draft shows nothing', async () => {
+  it('DRF-4: an acceptance of the latest draft shows nothing', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     receive(refused(latestId(), 'node-unpublished: Hero'))
@@ -203,7 +203,7 @@ describe('what the channel says about the preview', () => {
     expect(status()).toEqual({ kind: 'quiet' })
   })
 
-  it.fails('DRF-4: an answer to an earlier draft changes nothing', async () => {
+  it('DRF-4: an answer to an earlier draft changes nothing', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     const earlier = latestId()
@@ -215,7 +215,7 @@ describe('what the channel says about the preview', () => {
     expect(status()).toEqual({ kind: 'quiet' })
   })
 
-  it.fails('DRF-4, NJ9b: an unavailable draft is shown', async () => {
+  it('DRF-4, NJ9b: an unavailable draft is shown', async () => {
     const channel = await open()
 
     channel.unavailable('pages/slot-under-minimum: n: s needs at least 1 items')
@@ -223,7 +223,7 @@ describe('what the channel says about the preview', () => {
     expect(status()).toEqual({ kind: 'unavailable', reason: 'pages/slot-under-minimum: n: s needs at least 1 items' })
   })
 
-  it.fails('DRF-4: obtaining a draft clears what was shown', async () => {
+  it('DRF-4: obtaining a draft clears what was shown', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     receive(refused(latestId(), 'node-unpublished: Hero'))
@@ -232,5 +232,41 @@ describe('what the channel says about the preview', () => {
     channel.saved(draftSignedAt(2))
 
     expect(status()).toEqual({ kind: 'quiet' })
+  })
+
+  it('DRF-4: an answer before any draft was posted changes nothing', async () => {
+    await open()
+
+    receive({ protocol: PROTOCOL, kind: 'refused', reason: 'superseded' })
+
+    expect(onstatus).not.toHaveBeenCalled()
+  })
+
+  it('DRF-3: without a frame no message is read', async () => {
+    const { openEditorChannel } = await importModule<{ openEditorChannel: OpenEditorChannel }>('#lib/script/components/page/preview/channel.js')
+    openEditorChannel({ page: 'home', origin: ORIGIN, host, frame: () => null, newId: () => 'id', onstatus }, draftSignedAt(1))
+
+    receive(ready(), { source: null })
+    receive(refused('id', 'superseded'), { source: null })
+
+    expect(onstatus).not.toHaveBeenCalled()
+  })
+
+  it('DRF-4: an answer to a draft posted before an unavailable one changes nothing', async () => {
+    const channel = await open()
+    channel.saved(draftSignedAt(1))
+    const unavailable = { kind: 'unavailable', reason: 'slot' }
+    channel.unavailable('slot')
+
+    receive(accepted(latestId()))
+    expect(status()).toEqual(unavailable)
+    receive(refused(latestId(), 'superseded'))
+    expect(status()).toEqual(unavailable)
+
+    const earlier = latestId()
+    receive(ready())
+    expect(latestId()).not.toBe(earlier)
+    receive(accepted(latestId()))
+    expect(status()).toEqual(unavailable)
   })
 })
