@@ -17,7 +17,11 @@ files from unexpected ones.
 │   ├── users.json             who holds which roles
 │   ├── sessions/              one record per signed-in session
 │   └── rejected/              documents that failed verification
-└── components/                component definitions and revisions
+├── components/                component definitions and revisions
+└── pages/
+    ├── entries/<name>         the page as it is edited, with its undo history
+    ├── readables/<name>       the built page, signed: what your site reads
+    └── builds/<name>          a digest of what the last build used
 ```
 
 :::caution[The default bucket should be private]
@@ -27,8 +31,8 @@ Everything above is internal state. `defaultBucket` should have no public read a
 
 ## Created at first start
 
-An instance creates all of these the first time it starts, before serving anything. **Every one of
-them is signed**, so there is no window in which GenoaCMS reads its own configuration or
+An instance creates its keys, security policy, roles and users the first time it starts, before
+serving anything. **Every one of them is signed**, so there is no window in which GenoaCMS reads its own configuration or
 authorization data without verifying it.
 
 If the bucket is empty after a first run, the instance could not reach it or the secret store — the
@@ -117,6 +121,21 @@ until roles are rebuilt. The startup log names both paths.
 A rejected document is the only record of what was written. Read it before removing it — it is the
 difference between "storage corrupted a file" and "someone edited our permissions".
 :::
+
+### `pages/`
+
+`pages/entries/<name>` is the saved page: its nodes and values, its preview URL and its undo history. It
+is internal, so it is not signed, and it holds changes nobody has published yet.
+
+`pages/readables/<name>` is written by **building** the page. It is signed, and it is the only one of
+the three that a consumer reads.
+
+`pages/builds/<name>` is written with it, and holds a SHA-256 digest of the contents that were built.
+The page editor compares it with the saved page when it opens, to decide whether to send your site a
+[draft](/guide/consumer/#Previewing-drafts). It is not signed and nothing else reads it. Without it
+the page counts as changed until it is built again, as do pages last built by an earlier version.
+
+Deleting a page removes all three.
 
 ## After a key rotation
 
