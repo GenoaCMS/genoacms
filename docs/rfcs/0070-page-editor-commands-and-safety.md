@@ -2,8 +2,8 @@
 type: rfc
 number: 70
 title: Page editor unified working draft, remote commands, and editing safety
-status: draft
-commits: []
+status: auditing
+commits: [2f8b37a6, 52b315c8]
 audit: []
 depends: [69]
 architecture: [architecture/components.md, architecture/activity.md]

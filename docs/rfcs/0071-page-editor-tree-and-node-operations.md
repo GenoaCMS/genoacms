@@ -2,8 +2,8 @@
 type: rfc
 number: 71
 title: Page editor node operations, tree outline, list sorting, and node summaries
-status: draft
-commits: []
+status: auditing
+commits: [2f8b37a6, 52b315c8]
 audit: []
 depends: [70]
 architecture: [architecture/components.md]

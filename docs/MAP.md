@@ -219,7 +219,7 @@ flowchart LR
     NJ7(["Delete pages"])
     NJ8(["Set a page's webhooks"])
     NJ9(["Preview a saved page"])
-    NJ10(["Organize a page's node tree (**New**, RFC-0071)"])
+    NJ10(["Organize a page's node tree"])
   end
   subgraph doc5 ["Authentication contract"]
     CJ1(["Sign in"])
@@ -669,11 +669,11 @@ flowchart LR
 | PGE-16 · Picking documents | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-17 · The referenced documents in the node editor | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-18 · A page's webhook URLs | unit, e2e | NJ8a, NJ8b | [architecture/components.md](architecture/components.md) |
-| PGE-19 · Page editor remote commands and unified working draft (new) | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status (new) | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-21 · Moving, duplicating, and pasting nodes (new) | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-22 · Ordered list editing parity (new) | unit, e2e | — | [architecture/components.md](architecture/components.md) |
-| PGE-23 · Page tree outline, breadcrumbs, and node summaries (new) | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-19 · Page editor remote commands and unified working draft | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
@@ -681,8 +681,8 @@ flowchart LR
 | PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-4 · Delegated preview grant (new) | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-5 · Interactive node selection and highlight (new) | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |

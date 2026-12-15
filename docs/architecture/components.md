@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE, DRF]
-verified: 2587e32c
+verified: 52b315c8
 ---
 
 # Components and pages
@@ -83,7 +83,7 @@ flowchart LR
 | NJ7 | Delete pages | User | |
 | NJ8 | Set a page's webhooks | User | |
 | NJ9 | Preview a saved page | User, Consuming site | |
-| NJ10 | Organize a page's node tree (**New**, RFC-0071) | User | |
+| NJ10 | Organize a page's node tree | User | |
 
 ### Scenarios
 
@@ -276,7 +276,7 @@ sequenceDiagram
   Note over G: the tree carries the references, not the documents (TRE-5)
 ```
 
-**NJ5e. An author edits a working page draft across nodes and saves in one round trip.** **New (RFC-0070).** PGE-3, PGE-4, PGE-19, PGE-20.
+**NJ5e. An author edits a working page draft across nodes and saves in one round trip.** PGE-3, PGE-4, PGE-19, PGE-20.
 
 ```mermaid
 sequenceDiagram
@@ -430,7 +430,7 @@ PGE-6, DRF-2, `agent-access.md` TOL-14. Saving one in the dialog `Edit preview U
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
 an http: or https: URL without credentials` in its place, and obtains and posts no draft.
 
-**NJ10a. An author duplicates and moves a node through the tree outline.** **New (RFC-0071).** PGE-19, PGE-21, PGE-23.
+**NJ10a. An author duplicates and moves a node through the tree outline.** PGE-19, PGE-21, PGE-23.
 
 ```mermaid
 sequenceDiagram
@@ -466,9 +466,9 @@ sequenceDiagram
 | NU19 | 2026-12-14: Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
 | NU20 | 2026-12-14: The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
 | NU21 | 2026-12-14, issue #30: The page editor previews the saved, unpublished page in the consuming site framed at its preview URL. It sends one draft when it opens a page whose saved entry differs from the entry its last build used, then one per save, none while typing. The server builds the draft as building builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. No draft is written to storage. Dynamic components run their published code only. Whoever may open the page may obtain its draft (`pages:read`). A preview URL is empty or an `http:` or `https:` URL without credentials: saving another is refused, and one already stored is not framed. | ND31 to ND36; DRF-1 to DRF-5, PGE-6, PGE-10, `agent-access.md` TOL-14, `sdk.md` FU9 |
-| NU22 | 2026-12-15, RFC-0070 (**New**): The page editor uses a unified client-side working copy of `page.contents` where adding, removing, reordering, and editing values all happen locally at 0 ms and commit atomically through typed remote commands (`savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL`, `setWebhookURLs`) keeping `alertPending`. Node switching stays client-side via shallow routing without losing unsaved edits; leaving the page guards unsaved changes, shortcuts save/undo/redo, Build flags unbuilt changes, and the layout fixes NF37 (`pages` list for link pickers). | ND37, ND38, ND39; PGE-3, PGE-4, PGE-5, PGE-6, PGE-7, PGE-13, PGE-15, PGE-16, PGE-18, PGE-19, PGE-20, NF37 |
-| NU23 | 2026-12-15, RFC-0071 (**New**; issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a collapsible searchable tree outline with breadcrumbs and automatic node summaries, and uniform drag plus keyboard/button sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | ND40, ND41, ND42; PGE-5, PGE-10, PGE-12, PGE-16, PGE-17, PGE-19, PGE-21, PGE-22, PGE-23 |
-| NU24 | 2026-12-15, RFC-0072 (**New**): Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | ND43, ND44, ND45; PGE-10, DRF-1, DRF-2, DRF-3, DRF-4, DRF-5, `sdk.md` FU10, `signing.md` YU9 |
+| NU22 | 2026-12-15, RFC-0070: The page editor uses a unified client-side working copy of `page.contents` where adding, removing, reordering, and editing values all happen locally at 0 ms and commit atomically through typed remote commands (`savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL`, `setWebhookURLs`) keeping `alertPending`. Node switching stays client-side via shallow routing without losing unsaved edits; leaving the page guards unsaved changes, shortcuts save/undo/redo, Build flags unbuilt changes, and the layout fixes NF37 (`pages` list for link pickers). | ND37, ND38, ND39; PGE-3, PGE-4, PGE-5, PGE-6, PGE-7, PGE-13, PGE-15, PGE-16, PGE-18, PGE-19, PGE-20, NF37 |
+| NU23 | 2026-12-15, RFC-0071 (issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a collapsible searchable tree outline with breadcrumbs and automatic node summaries, and uniform drag plus keyboard/button sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | ND40, ND41, ND42; PGE-5, PGE-10, PGE-12, PGE-16, PGE-17, PGE-19, PGE-21, PGE-22, PGE-23 |
+| NU24 | 2026-12-15, RFC-0072: Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | ND43, ND44, ND45; PGE-10, DRF-1, DRF-2, DRF-3, DRF-4, DRF-5, `sdk.md` FU10, `signing.md` YU9 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -715,39 +715,39 @@ reaches internal links in built trees (TRE-3), which only a site's own rendering
 what it shows.
 *Cost:* a refusal of an earlier draft for another reason is not shown.
 
-**ND37. Unified client-side working draft with atomic whole-page remote commands (PGE-19).** **New (RFC-0070).** Every content and structural edit mutates a cloned in-memory working copy of `page.contents` at 0 ms latency (with a local undo/redo stack for unsaved edits). `savePage` and `buildPage` submit the whole working `contents`, diffing against storage on the server to enforce permissions and validations, and return `{ version, page, componentSchemas, canUndo, canRedo, built }` rebuilt from headers (PGE-3).
+**ND37. Unified client-side working draft with atomic whole-page remote commands (PGE-19).** Every content and structural edit mutates a cloned in-memory working copy of `page.contents` at 0 ms latency (with a local undo/redo stack for unsaved edits). `savePage` and `buildPage` submit the whole working `contents`, diffing against storage on the server to enforce permissions and validations, and return `{ version, page, componentSchemas, canUndo, canRedo, built }` rebuilt from headers (PGE-3).
 *Why:* Previously, deleting or reordering a child mutated local state while adding a child wrote directly to the server, causing remove-then-add on `maxItems` slots to fail and wiping unsaved edits. Whole-page working drafts eliminate split-brain persistence, make every edit instant, and cut saves from three round trips to one while keeping `alertPending`.
 *Cost:* Server-side validation of structural edits runs on Save (guided locally by loaded schemas), and `savePage` validates a full `PageContents` diff.
 
-**ND38. Node switching stays in client memory via shallow routing, with lazy referenced-document queries (PGE-3, PGE-15, PGE-16, PGE-19).** **New (RFC-0070).** Clicking another node updates the URL via `goto(url, { shallow: true })` without re-running layout load or losing unsaved edits on the previous node. The layout provides `readableCollections` and `pages` (fixing NF37), and `nodeReferencedDocuments({ page, nodeUid, version })` lazily reads stored references only for nodes that hold `documentReference` attributes.
+**ND38. Node switching stays in client memory via shallow routing, with lazy referenced-document queries (PGE-3, PGE-15, PGE-16, PGE-19).** Clicking another node updates the URL via `goto(url, { shallow: true })` without re-running layout load or losing unsaved edits on the previous node. The layout provides `readableCollections` and `pages` (fixing NF37), and `nodeReferencedDocuments({ page, nodeUid, version })` lazily reads stored references only for nodes that hold `documentReference` attributes.
 *Why:* The entire `page.contents.nodes` map is already in memory, and preserving unsaved edits across node switches lets authors edit multiple nodes before pressing Save once.
 *Cost:* Changing `version` invalidates the client's referenced-document query cache; saved page state must stay in `$state.raw` so editing never mutates the baseline snapshot.
 
-**ND39. Unsaved page edits are guarded on exit, with local-then-server undo/redo and build-state visibility (PGE-20).** **New (RFC-0070).** Leaving the page editor while `dirty` triggers `UnsavedChangesGuard` (switching nodes within the same page never discards work). `Ctrl/Cmd+S` saves, `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` step the local undo stack first and then server history (`undoPage`/`redoPage`), and `Build` displays an unpublished-changes badge when `built` is `false`.
+**ND39. Unsaved page edits are guarded on exit, with local-then-server undo/redo and build-state visibility (PGE-20).** Leaving the page editor while `dirty` triggers `UnsavedChangesGuard` (switching nodes within the same page never discards work). `Ctrl/Cmd+S` saves, `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` step the local undo stack first and then server history (`undoPage`/`redoPage`), and `Build` displays an unpublished-changes badge when `built` is `false`.
 *Why:* Prevents lost work on navigation, gives instant undo/redo while editing, and shows at a glance when saved edits are not yet built.
 *Cost:* In-flight commands suppress keyboard shortcuts so repeated `Ctrl+S` cannot fire a stale version.
 
-**ND40. Tree operations edit the local working draft and are validated whole on Save (PGE-21).** **New (RFC-0071).** Moving, adding at a position, removing, duplicating, and pasting subtrees all execute immediately on the client working copy using pure tree helpers shared with the server. On `savePage`, the server validates shape, node count cap (`<= 200` new nodes per save, acyclic single-parent tree), published component headers, `TOL-11` values, slot `items.enum` / `maxItems`, and `PGE-14` reference rules, requiring `pages:structure_edit` for structure changes and `pages:content_edit` for any changed or non-default attribute values.
+**ND40. Tree operations edit the local working draft and are validated whole on Save (PGE-21).** Moving, adding at a position, removing, duplicating, and pasting subtrees all execute immediately on the client working copy using pure tree helpers shared with the server. On `savePage`, the server validates shape, node count cap (`<= 200` new nodes per save, acyclic single-parent tree), published component headers, `TOL-11` values, slot `items.enum` / `maxItems`, and `PGE-14` reference rules, requiring `pages:structure_edit` for structure changes and `pages:content_edit` for any changed or non-default attribute values.
 *Why:* Keeps every tree operation instant (0 ms) and consistent with ND37 while enforcing every security boundary on the server against untrusted client payloads (NF5, NF6).
 *Cost:* Introducing non-default values via duplicate or paste requires both `pages:structure_edit` and `pages:content_edit` (moving, removing, and adding empty default nodes stay `pages:structure_edit` alone).
 
-**ND41. Ordered list editors share one sortable control with isolated zones, keyboard buttons, and order-preserving pickers (PGE-16, PGE-22).** **New (RFC-0071; issue #57).** `Sortable` requires a unique drag zone `type` per list, adds Move Up and Move Down buttons beside drag handles, and is used by `components`, `documentReference`, `storageResource`, and `link` (with stable client row IDs for links). Picker confirmation keeps existing items in place, removes deselected items, and appends newly selected items in selection order.
+**ND41. Ordered list editors share one sortable control with isolated zones, keyboard buttons, and order-preserving pickers (PGE-16, PGE-22).** `Sortable` requires a unique drag zone `type` per list, adds Move Up and Move Down buttons beside drag handles, and is used by `components`, `documentReference`, `storageResource`, and `link` (with stable client row IDs for links). Picker confirmation keeps existing items in place, removes deselected items, and appends newly selected items in selection order.
 *Why:* All four attributes publish ordered lists, yet three lacked reordering, two lacked per-item removal, pickers destroyed interleaved multi-collection order, and untyped zones allowed cross-list drops.
 *Cost:* Supersedes the "moves to the end" note in ND26.
 
-**ND42. Nodes are distinguished by an automatic summary subtitle, not an editable custom label (PGE-23).** **New (RFC-0071; issue #58).** Slot rows and tree outline items derive a short subtitle (at most 48 characters including `…`) from the node's first non-empty `string`, then `text`/`markdown`, then `documentReference` (`collection/id`), falling back to `#<uid.slice(0,5)>`.
+**ND42. Nodes are distinguished by an automatic summary subtitle, not an editable custom label (PGE-23).** Slot rows and tree outline items derive a short subtitle (at most 48 characters including `…`) from the node's first non-empty `string`, then `text`/`markdown`, then `documentReference` (`collection/id`), falling back to `#<uid.slice(0,5)>`.
 *Why:* Works immediately for every existing page and component with zero schema or storage changes.
 *Cost:* Container nodes holding only child slots still fall back to their short UID prefix.
 
-**ND43. Live preview replaces server-signed drafts with 10-minute delegated `ML-DSA-65` grants (DRF-1, DRF-3).** **New (RFC-0072).** Breaking change: `savedPageDraft` is removed. On page open, the browser generates an ephemeral `ML-DSA-65` keypair and requests a 10-minute `genoacms.previewGrant.v1` envelope (`pages:read`) plus initial lookup maps (`publications`, `pageURLs`, `storageURLs`); any missing pin, link URL, or storage URL introduced while editing is resolved on demand via small `pages:read` queries and cached. Edits build `ReadablePageNode` locally (`marked` + browser `DOMPurify`), sign `genoacms.pageDraft.v1`, and post `{ draft, grant }` debounced 80 ms.
+**ND43. Live preview replaces server-signed drafts with 10-minute delegated `ML-DSA-65` grants (DRF-1, DRF-3).** Breaking change: `savedPageDraft` is removed. On page open, the browser generates an ephemeral `ML-DSA-65` keypair and requests a 10-minute `genoacms.previewGrant.v1` envelope (`pages:read`) plus initial lookup maps (`publications`, `pageURLs`, `storageURLs`); any missing pin, link URL, or storage URL introduced while editing is resolved on demand via small `pages:read` queries and cached. Edits build `ReadablePageNode` locally (`marked` + browser `DOMPurify`), sign `genoacms.pageDraft.v1`, and post `{ draft, grant }` debounced 80 ms.
 *Why:* Eliminates server round trips during live editing and removes dual-clock conflicts by keeping one preview signing path; `documentReference` passes through verbatim (TRE-5), and a shorter TTL for read-only users adds no real restriction since `pages:read` can request another grant.
 *Cost:* Breaking for sites on SDK 0.3.0; any `pages:read` user can sign local preview trees for that page for up to 10 minutes (surviving sign-out until expiry, bounded by CMS-origin iframe check and published component pins); grant refresh is timed from local receipt to prevent clock-skew loops.
 
-**ND44. Live preview always posts an initial draft with `nodeUid` for bidirectional selection (DRF-3, DRF-5, `sdk.md` PRV-5).** **New (RFC-0072).** Even when `built` is `true`, the editor posts a locally-signed draft on page open and on `ready` so every node carries `nodeUid` for click-to-select and highlight, while published trees never carry `nodeUid`.
+**ND44. Live preview always posts an initial draft with `nodeUid` for bidirectional selection (DRF-3, DRF-5, `sdk.md` PRV-5).** Even when `built` is `true`, the editor posts a locally-signed draft on page open and on `ready` so every node carries `nodeUid` for click-to-select and highlight, while published trees never carry `nodeUid`.
 *Why:* If built pages skipped the initial draft, click-to-select would not work until the author made an edit.
 *Cost:* Framing a built page always renders the initial draft once on load.
 
-**ND45. Responsive viewport presets resize the preview frame without altering the preview protocol (DRF-2).** **New (RFC-0072).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets plus a frame reload control that re-signs with a valid grant on `ready`.
+**ND45. Responsive viewport presets resize the preview frame without altering the preview protocol (DRF-2).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets plus a frame reload control that re-signs with a valid grant on `ready`.
 *Why:* Lets authors verify responsive layouts directly beside the node editor with no SDK changes.
 *Cost:* Small toolbar addition above the preview frame.
 
@@ -794,7 +794,7 @@ otherwise.
 | NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
 | NF36 | **A content editor can run script in the CMS as anyone who opens the page.** Breaks nothing stated: no statement says what the page editor frames. The editor frames the stored `previewURL` as given, and `changePreviewURL` (PGE-6) and `set_preview_url` (`agent-access.md` TOL-14) store any string. A `javascript:` URL then runs in the CMS's origin, with the session of whoever opens the page. Found 2026-12-14 by reading the editor's layout while drafting RFC-0069; not reproduced in a browser. | fixed, RFC-0069 (`2587e32c`): PGE-6 and `agent-access.md` TOL-14 refuse to store, and DRF-2 refuses to frame, any URL but `http:` and `https:` |
-| NF37 | **The internal link picker in the page editor is empty (PGE-12).** `Links.svelte` passes `page.data.pages` to `Link.svelte`, but `[pageName]/+layout.server.ts` does not return `pages` (only `/components/pages/+page.server.ts` does). Found 2026-12-15 during adversarial review of RFC-0070. | open (planned fix: RFC-0070) |
+| NF37 | **The internal link picker in the page editor is empty (PGE-12).** `Links.svelte` passes `page.data.pages` to `Link.svelte`, but `[pageName]/+layout.server.ts` does not return `pages` (only `/components/pages/+page.server.ts` does). Found 2026-12-15 during adversarial review of RFC-0070. | fixed (`52b315c8`) |
 
 ### History
 
@@ -1588,7 +1588,7 @@ Each operation requires its permission before writing:
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, PUB-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACT-4 (denials), and offers no component to create a page from.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
@@ -1750,8 +1750,7 @@ without re-running layout load or discarding unsaved edits. Referenced documents
 lazily via `nodeReferencedDocuments({ page, nodeUid, version })` only for nodes holding
 `documentReference` attributes.
 
-- State: new (RFC-0070)
-- Test: none yet
+- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status
@@ -1769,8 +1768,7 @@ The page editor derives `dirty` by comparing the working `contents` against the 
 | Save button | User holds `pages:content_edit` or `pages:structure_edit` | Rendered for either edit role; shows unsaved-changes indicator (`data-dirty="true"`) when `dirty` |
 | Build button | `built` is `false` (DRF-5) | Shows unpublished-changes indicator (`data-unpublished="true"`) |
 
-- State: new (RFC-0070)
-- Test: none yet
+- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.browser.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-21 · Moving, duplicating, and pasting nodes
@@ -1790,8 +1788,7 @@ On `savePage`, adding default-valued nodes, moving, reordering, or removing requ
 `pages:structure_edit`; any changed value or new node carrying non-default values also requires
 `pages:content_edit`, plus `db:collection:read` for every `documentReference` on new nodes (PGE-14).
 
-- State: new (RFC-0071)
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
 - Level: unit, e2e
 
 #### PGE-22 · Ordered list editing parity
@@ -1806,9 +1803,8 @@ wrapping the item list in a link. Confirming a picker in `documentReference` (PG
 `storageResource` keeps still-selected items in their existing positions, removes deselected items,
 and appends newly selected items in selection order.
 
-- State: new (RFC-0071)
-- Test: none yet
-- Level: unit, e2e
+- Test: `packages/core/src/lib/script/components/page/listOrder.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts`
+- Level: unit
 
 #### PGE-23 · Page tree outline, breadcrumbs, and node summaries
 
@@ -1823,14 +1819,13 @@ automatic summary subtitle (at most 48 characters including `…`), chosen by th
 | 4 | None of the above | `#<first 5 chars of node.uid>` |
 
 The page editor renders a collapsible **Page Tree** outline driven by the working `contents.nodes`
-with a search input filtering by component name or summary, click-to-select, drag-and-drop
-reparenting, and a per-node menu (**Add child**, **Add above**, **Add below**, **Duplicate**,
-**Copy**, **Paste into slot**, **Move to…**, **Delete** — with per-slot submenus when a component
-has multiple slots). Above the node editor, breadcrumbs show the path from the root node to the
-active node for one-click navigation.
+with a search input filtering by component name or summary, click-to-select, and a per-node menu
+(**Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**, **Paste into slot**,
+**Move to…**, **Delete** — with per-slot submenus when a component has multiple slots). Above the
+node editor, breadcrumbs show the path from the root node to the active node for one-click
+navigation.
 
-- State: new (RFC-0071)
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/summary.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts`
 - Level: unit, e2e
 
 ### Published page tree
@@ -1940,7 +1935,7 @@ published tree: stored at a tree's path, reading it fails with `pages/tree-unver
 | Building fails (TRE-1, TRE-3) | Refused with the failure's message, such as `pages/slot-under-minimum: …` |
 | The principal lacks `pages:read` | A permission denial (PGE-10) |
 
-- Test: `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### DRF-2 · The preview frame
@@ -1987,7 +1982,7 @@ the preview URL's origin as the target origin. It reads a message only when it c
 window, its origin equals the preview URL's origin, and its `protocol` is `genoacms.preview.v1`. It
 ignores every other message.
 
-- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### DRF-4 · What the editor says about the preview

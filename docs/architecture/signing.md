@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 prefix: Y
 codes: [KEY, ENV, REG, VFY, POL]
-verified: 1ab3f18e
+verified: 52b315c8
 ---
 
 # Signing in core
@@ -157,7 +157,7 @@ in YJ4a until the administrator saves.
 | YU6 | 2026-12-11, RFC-0056. Verification shares the 60 s manifest cache with signing, so revocations from other processes take effect within 60 s and random key IDs cannot exhaust a refresh budget (`collections.md` OF27, OF28). `loadRegistry` treats only `ObjectNotFoundError` as an absent manifest (YF13). Saving on `/configuration/security` repairs a malformed `GENOACMS_SECURITY_POLICY_SEQUENCE` mark by overwriting it (YF9). `packages/core/genoa.config/development.ts` intentionally stays on the `genoacms` bucket for local dev; `test.ts` moves to the dedicated test bucket `genoacms-tests` (YF7). | YD14; REG-3, REG-7, VFY-1, POL-2, POL-3 |
 | YU7 | 2026-12-13, RFC-0065. The security policy carries `webhookOrigins`, the origins a page webhook may be sent to, bounded as `fetchOrigins` is and empty by default, edited on the security screen in a list of its own. A stored policy without it stays valid and takes it from the `security` stanza, as AUTHN-11 does for the sign-in limits, so no new document type. The SDK verifies a page event (`webhooks.md` EVT-1) and computes the digest of a tree. | YD15; POL-1, VFY-4 |
 | YU8 | 2026-12-14: `packages/core/genoa.config/development.ts` uses a bucket of its own, `genoacms-dev`, superseding YU6 for development. Sharing `genoacms` let a local login fail once production rotated its key into Secret Manager, and let local work rotate production keys and edit production content (YF7). The site media bucket `genoacms-public` stays shared. | YF7; REG-3 |
-| YU9 | 2026-12-15, RFC-0072 (**New**): A subordinate `ML-DSA-65` key may sign a short-lived `genoacms.previewGrant.v1` envelope delegating draft signing for one page to an ephemeral browser `ML-DSA-65` keypair. No new algorithm is added, and nothing is written to storage. | YD16; ENV-1, `sdk.md` PRV-4, `components.md` DRF-1 |
+| YU9 | 2026-12-15, RFC-0072: A subordinate `ML-DSA-65` key may sign a short-lived `genoacms.previewGrant.v1` envelope delegating draft signing for one page to an ephemeral browser `ML-DSA-65` keypair. No new algorithm is added, and nothing is written to storage. | YD16; ENV-1, `sdk.md` PRV-4, `components.md` DRF-1 |
 
 **YD1. One permission for seeing and for acting (KEY-1).** There is no read permission for the
 keys.
@@ -283,7 +283,7 @@ so an instance that has run before gets an allowlist nobody saved there until an
 the policy; and a core older than RFC-0065 reads a policy saved with the member as damaged
 (`policy has unexpected fields`).
 
-**YD16. Delegated preview grants reuse `ML-DSA-65` and expire in 10 minutes (ENV-1, `sdk.md` PRV-4).** **New (RFC-0072).** The browser generates an ephemeral `ML-DSA-65` keypair in memory, and the server signs its public key in `genoacms.previewGrant.v1` scoped to one page for 10 minutes (SDK ceiling 15 minutes).
+**YD16. Delegated preview grants reuse `ML-DSA-65` and expire in 10 minutes (ENV-1, `sdk.md` PRV-4).** The browser generates an ephemeral `ML-DSA-65` keypair in memory, and the server signs its public key in `genoacms.previewGrant.v1` scoped to one page for 10 minutes (SDK ceiling 15 minutes).
 *Why:* Both core and `@genoacms/sdk` already ship `@noble/post-quantum` (`ML-DSA-65`), where key generation, signing, and verification take only a few milliseconds in JS. Reusing `ML-DSA-65` keeps end-to-end post-quantum verification with zero new algorithms, zero Web Crypto browser quirks, and no shared secret in consuming sites.
 *Cost:* A grant carries a 2604-character base64 public key plus its subordinate signature in the preview channel, and the editor refreshes the grant every ~9 minutes while open.
 

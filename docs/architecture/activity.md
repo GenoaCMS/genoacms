@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 prefix: A
 codes: [ACT, LOG]
-verified: 0bf6d1d4
+verified: 52b315c8
 ---
 
 # The activity record
@@ -175,7 +175,7 @@ way.
 | AU16 | 2026-11-29: each denial is recorded once, however many boundaries it passes, so one request that meets two denials, such as two reads run together, records two; a selection records its first denial. ACT-4 says so (AF10). RFC-0052. | ACT-4 |
 | AU17 | 2026-11-29: moving a selection checks write permission on every item it counts and its destination before refusing any item, so a person without the permission is denied, never told that an item cannot move below itself (AF9). RFC-0052. | ACT-4, `storage.md` BRW-9 |
 | AU18 | 2026-12-13, RFC-0065. Setting a page's webhook URLs, saving the webhook delivery settings, resending a delivery and deleting one are changes, recorded as `page.webhook-urls`, `webhooks.settings.update`, `webhooks.resend` and `webhooks.delete`. Sending a page's events while building is part of the build, which `page.build` records; nothing records each request. | ACT-1 |
-| AU19 | 2026-12-15, RFC-0070 (**New**): Whole-page saves from the page editor (`savePage`) record `page.edit` with `{ page, [nodes] }` on `succeeded` (sorted UIDs of added, changed, moved, or removed nodes, omitting `nodes` when none changed) and `{ page }` on `failed`; single-node MCP tools keep `{ page, node }`. | ACT-1, `components.md` PGE-4, PGE-19 |
+| AU19 | 2026-12-15, RFC-0070: Whole-page saves from the page editor (`savePage`) record `page.edit` with `{ page, [nodes] }` on `succeeded` (sorted UIDs of added, changed, moved, or removed nodes, omitting `nodes` when none changed) and `{ page }` on `failed`; single-node MCP tools keep `{ page, node }`. | ACT-1, `components.md` PGE-4, PGE-19 |
 
 **AD1. Recording happens post-write inside the service layer, awaited before responding.** ACT-2,
 LOG-3.
