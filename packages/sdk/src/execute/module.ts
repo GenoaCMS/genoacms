@@ -1,32 +1,9 @@
-/**
- * Turning verified `executableCode` into a live ES module.
- *
- * ## Nothing here decides whether the code is trustworthy
- *
- * By the time anything in this file runs, the artifact has been verified and its pin and platform
- * checked. This module is the step *after* that decision, and it makes none of its own — which is
- * why it is a separate entry point from `./verify`. A consumer that only wants a verdict never loads
- * it, and a second-language implementer mirrors the verifier without owning any of this.
- *
- * ## How a module is loaded, and why it depends on the host
- *
- * `import()` needs a URL, and the two ways to give it one are not equally available:
- *
- * - A **blob URL** is what a browser wants. It is a same-origin URL, so it survives a Content
- *   Security Policy that forbids inline script, provided `script-src` permits `blob:`.
- * - A **data URL** is what Node accepts, because `import()` of a `blob:` URL is not implemented
- *   there. Browsers largely refuse `data:` in `script-src`, so it is not a browser fallback — it is
- *   the other host's only route.
- *
- * The consumer chooses where each step runs, so neither choice is imposed: `loadModule` is
- * an option, and a consumer with a stricter policy, a worker, or a sandboxed iframe supplies its
- * own.
- */
+// RND-2, FD1
 
 /** A module's exports, as `import()` yields them. */
 type ModuleNamespace = Record<string, unknown>
 
-/** How source text becomes a module. Replaceable — see the note on hosts above. */
+/** How source text becomes a module. Replaceable. */
 type ModuleLoader = (code: string) => Promise<ModuleNamespace>
 
 /**
@@ -40,13 +17,7 @@ type Loaded<T> =
   | { ok: true, value: T }
   | { ok: false, reason: string }
 
-/**
- * Whether this host imports blob URLs.
- *
- * Tested by looking for a window rather than for `URL.createObjectURL`, which Node also provides
- * while refusing to import what it returns. The question is which host this is, so that is what is
- * asked.
- */
+// RND-2, FD20
 const importsBlobURLs = (): boolean =>
   typeof globalThis.window !== 'undefined' && typeof URL.createObjectURL === 'function'
 
@@ -55,8 +26,7 @@ const fromBlobURL: ModuleLoader = async (code) => {
   try {
     return await import(/* @vite-ignore */ url) as ModuleNamespace
   } finally {
-    // Released whether or not the module evaluated. The import has already read it, and leaving it
-    // behind pins the source in memory for the lifetime of the document.
+    // FD20
     URL.revokeObjectURL(url)
   }
 }

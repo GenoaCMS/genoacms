@@ -28,10 +28,13 @@ export type { KeyRegistry, RegistryKey, KeyFile, ResolvedKey } from './registry.
 export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications } from './pageTree.js'
 export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read } from './pageTree.js'
 
+export { PAGE_DRAFT_DOCUMENT, readPageDraft } from './pageDraft.js'
+export type { PageDraft } from './pageDraft.js'
+
 export { PAGE_EVENT_DOCUMENT, readPageEvent, pageTreeDigest } from './pageEvent.js'
 export type { PageEvent } from './pageEvent.js'
 
 export {
-  PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames
+  PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames, attributeProps
 } from './publication.js'
-export type { ComponentPublication, PublishedExecutable, ComponentType } from './publication.js'
+export type { ComponentPublication, PublishedExecutable, ComponentType, AttributeProp } from './publication.js'

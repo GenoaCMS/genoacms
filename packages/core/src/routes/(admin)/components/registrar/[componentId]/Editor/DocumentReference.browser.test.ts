@@ -56,10 +56,10 @@ async function openEditor (schema: DocumentReferenceSchema, collections: string[
   flushSync()
 }
 
-const checkbox = (name: string) => page.getByRole('checkbox', { name, exact: true })
+const option = (name: string) => page.getByRole('listbox', { name: 'Accepted collections' }).getByRole('option', { name, exact: true })
 const limit = (name: RegExp) => page.getByRole('spinbutton', { name })
 const offered = (): string[] =>
-  [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(input => input.labels?.[0]?.textContent?.trim() ?? '')
+  [...document.querySelectorAll('[role="listbox"] [role="option"]')].map(element => element.textContent?.trim() ?? '')
 
 describe('choosing the accepted collections', () => {
   it('CMP-14: every collection of the catalog is offered, and a vanished one is marked', async () => {
@@ -68,14 +68,14 @@ describe('choosing the accepted collections', () => {
 
     await expect.element(page.getByText('Accepted collections')).toBeInTheDocument()
     expect(offered()).toEqual(['authors', 'articles', 'gone (no longer exists)'])
-    await expect.element(checkbox('authors')).toBeChecked()
-    await expect.element(checkbox('articles')).not.toBeChecked()
-    await expect.element(checkbox('gone (no longer exists)')).toBeChecked()
+    await expect.element(option('authors')).toHaveAttribute('aria-selected', 'true')
+    await expect.element(option('articles')).toHaveAttribute('aria-selected', 'false')
+    await expect.element(option('gone (no longer exists)')).toHaveAttribute('aria-selected', 'true')
 
-    await checkbox('gone (no longer exists)').click()
+    await option('gone (no longer exists)').click()
     expect(schema.items.properties.collection.enum).toEqual(['authors'])
 
-    await checkbox('authors').click()
+    await option('authors').click()
     expect('enum' in schema.items.properties.collection).toBe(false)
     await expect.element(page.getByText('Any collection')).toBeInTheDocument()
   })
@@ -84,8 +84,8 @@ describe('choosing the accepted collections', () => {
     const schema = reactive(schemaAccepting())
     await openEditor(schema, ['authors', 'articles'])
 
-    await checkbox('articles').click()
-    await checkbox('authors').click()
+    await option('articles').click()
+    await option('authors').click()
     expect(schema.items.properties.collection.enum).toEqual(['authors', 'articles'])
 
     await limit(/min/i).fill('1')
@@ -100,7 +100,7 @@ describe('choosing the accepted collections', () => {
     const before = structuredClone(given)
     await openEditor(schema, ['authors', 'articles'])
 
-    await checkbox('authors').click()
+    await option('authors').click()
 
     expect(given).toEqual(before)
     expect(schema.items).not.toBe(given)

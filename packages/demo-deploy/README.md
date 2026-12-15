@@ -11,7 +11,7 @@ Four Firebase Hosting sites, one per demo, and one functions codebase.
 
 | site | what it serves |
 | :--- | :--- |
-| `genoacms-demo-svelte` | Static assets, with everything else rewritten to **`demoSvelte`** — server-rendered. It serves `/artifacts` from its own route. |
+| `genoacms-demo-svelte` | Static assets, with everything else rewritten to **`demoSvelte`**, which renders the page on the server and serves `/artifacts` from its own route. |
 | `genoacms-demo-react` | Static. `/artifacts/**` → **`artifacts`**, everything else → `index.html`. |
 | `genoacms-demo-vue` | Static, same. |
 | `genoacms-demo-vanilla` | Static, same. |
@@ -93,17 +93,11 @@ Verified end to end: with a key planted in `public/react`, `firebase deploy` sto
 
 ## Configuration the functions read
 
-`build.sh` writes `functions/.env` with `GENOACMS_BUCKET` and `GENOACMS_REGISTRY_SEQUENCE_SECRET`, and `firebase deploy` turns it into
-runtime environment variables. It is generated rather than committed because `.env` is gitignored
+`build.sh` writes `functions/.env` with `GENOACMS_BUCKET`, and `firebase deploy` turns it into a
+runtime environment variable. It is generated rather than committed because `.env` is gitignored
 across this repository — a checked-in one would be missing from a fresh clone and the deploy would
-come up unconfigured. It holds no secret: a bucket name and a secret's name, and an identity is
-still needed to read either.
-
-`GENOACMS_REGISTRY_SEQUENCE_SECRET` names the Secret Manager version of the instance's key registry
-mark, defaulting to
-`projects/genoacms/secrets/GENOACMS_KEY_REGISTRY_SEQUENCE/versions/latest`. `demoSvelte` reads it on
-every page load and passes it to the SDK as `minimumRegistrySequence`, so a restored older key
-manifest is refused (VFY-2). When the mark cannot be read the page answers `503`.
+come up unconfigured. It holds no secret: a bucket name, and an identity is still needed to read
+the bucket.
 
 ## Building
 
@@ -112,15 +106,18 @@ VITE_GENOACMS_ROOT_PUBLIC_KEY='…' ./build.sh
 ```
 
 Takes the key from the CMS under *Configuration → Keys → Root trust anchor*, and defaults
-`VITE_GENOACMS_PAGE` to `demoHome`. Both are baked into each bundle, which is correct for both: a
+`VITE_GENOACMS_PAGE` to `siteHome`. Both are baked into each bundle, which is correct for both: a
 consumer's trust anchor is a build-time constant by design.
+
+`VITE_GENOACMS_CMS_ORIGIN`, the CMS's origin, turns on each demo's preview of saved drafts. It is
+baked in the same way, and when it is unset the preview is off.
 
 Output:
 
 - `public/{svelte,react,vue,vanilla}` — one Hosting root per site.
 - `functions/svelte` — the adapter's server output, minus what Hosting serves.
 - `functions/artifacts.js`, `functions/bucket.js` — the copied allowlist and reader.
-- `functions/.env` — `GENOACMS_BUCKET`, `GENOACMS_REGISTRY_SEQUENCE_SECRET`.
+- `functions/.env` — `GENOACMS_BUCKET`.
 
 `public/svelte` has **no `index.html`**, and should not: the HTML comes from `demoSvelte`. Hosting
 serves the assets under `_app/` and everything else falls through to the function.
@@ -151,7 +148,3 @@ was necessary — the functions run as the default compute service account, whic
 needs `roles/storage.objectViewer` on the bucket. Without it every artifact request answers `502` and
 the demos report that storage could not be reached — which is the honest answer, and is what tells
 you the grant is missing.
-
-`demoSvelte` also needs `roles/secretmanager.secretAccessor` on the secret
-`GENOACMS_KEY_REGISTRY_SEQUENCE`. Without it the Svelte demo answers `503`, *The key registry mark
-could not be read.* The other three demos do not read the mark.

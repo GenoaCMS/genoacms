@@ -10,7 +10,6 @@ import type { ComponentShape, SecurityRuleDiagnostic } from '@genoacms/internal/
 import { PASSTHROUGH_PARAMETER } from '@genoacms/internal/languageAdapter'
 import type { Attribute } from '@genoacms/internal/attributes'
 import { violation, locate, parameterReferences } from '../nodes.js'
-import { identifierFor } from '../../emit.js'
 
 /**
  * `SAST-07` — a value that decides how much work happens must say how much it can be.
@@ -45,20 +44,16 @@ const SIZED_CONSTRUCTORS = [
 ]
 
 /** The numeric attributes, by the parameter name each becomes, with whether a maximum was declared. */
-const numericParameters = (shape: ComponentShape): Map<string, { name: string, bounded: boolean }> => {
-  const found = new Map<string, { name: string, bounded: boolean }>()
+const numericParameters = (shape: ComponentShape): Map<string, { title: string, bounded: boolean }> => {
+  const found = new Map<string, { title: string, bounded: boolean }>()
 
   for (const reference of shape.attributeOrder) {
     const attribute = shape.attributes[reference] as Attribute | undefined
     if (attribute === undefined || attribute.type !== 'number') continue
 
-    const name = attribute.schema.title ?? ''
-    const identifier = identifierFor(name)
-    if (identifier === undefined) continue
-
     // Only an upper limit constrains a loop count or an allocation. A minimum is validation.
     const bounded = typeof (attribute.schema as { maximum?: unknown }).maximum === 'number'
-    found.set(identifier, { name, bounded })
+    found.set(attribute.name, { title: attribute.schema.title ?? '', bounded })
   }
 
   return found
@@ -182,7 +177,7 @@ const requireDeclaredBounds = (
         'SAST-07',
         sourceFile,
         reference.getStart(),
-        `\`${identifier}\` ${position}, and the attribute "${attribute.name}" declares no maximum. ` +
+        `\`${identifier}\` ${position}, and the attribute "${attribute.title}" declares no maximum. ` +
         'Give it one in the registrar — a bound is never inferred, because inferring it would change ' +
         'what the component accepts to a value nobody chose.'
       ))

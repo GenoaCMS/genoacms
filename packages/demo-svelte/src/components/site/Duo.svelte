@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
+  import { Children } from '@genoacms/svelte'
   import { ui } from '@genoacms/demo-support/ui'
-  import GenoaChildren from '../../genoa/GenoaChildren.svelte'
 
   const { anchor, startEyebrow, startHeading, startIntro, start, endEyebrow, endHeading, endIntro, end }: {
     anchor: string,
@@ -15,7 +15,7 @@
     {#if eyebrow !== ''}<p class={ui.eyebrow}>{eyebrow}</p>{/if}
     <h2 class={ui.duoHeading}>{heading}</h2>
     {#if intro !== ''}<p class={ui.duoIntro}>{intro}</p>{/if}
-    <div class={ui.content}><GenoaChildren nodes={content} /></div>
+    <div class={ui.content}><Children nodes={content} /></div>
   </div>
 {/snippet}
 

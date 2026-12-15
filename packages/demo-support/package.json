@@ -13,9 +13,9 @@
       "types": "./dist/instance.d.ts",
       "import": "./dist/instance.js"
     },
-    "./page": {
-      "types": "./dist/page.d.ts",
-      "import": "./dist/page.js"
+    "./refusal": {
+      "types": "./dist/refusal.d.ts",
+      "import": "./dist/refusal.js"
     },
     "./artifacts": {
       "types": "./dist/artifacts.d.ts",

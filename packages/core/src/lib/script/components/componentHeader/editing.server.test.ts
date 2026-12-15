@@ -23,18 +23,27 @@ import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
 const VERSION = 'v1'
 const entries = new Map<string, ComponentHeader>()
 const histories = new Map<string, UndoRedoAdjunct<ComponentHeader>>()
+const accessed: string[] = []
 
 vi.mock('./io.server', () => ({
-  getComponentHeader: async (reference: string) =>
-    structuredClone(entries.get(reference)) ?? null,
-  getComponentHeaderVersioned: async (reference: string) =>
-    entries.has(reference) ? { header: structuredClone(entries.get(reference)), version: VERSION } : null,
-  getComponentHeaderHistory: async (reference: string) =>
-    structuredClone(histories.get(reference)) ?? { history: [], future: [] },
+  getComponentHeader: async (reference: string) => {
+    accessed.push('read header')
+    return structuredClone(entries.get(reference)) ?? null
+  },
+  getComponentHeaderVersioned: async (reference: string) => {
+    accessed.push('read header')
+    return entries.has(reference) ? { header: structuredClone(entries.get(reference)), version: VERSION } : null
+  },
+  getComponentHeaderHistory: async (reference: string) => {
+    accessed.push('read history')
+    return structuredClone(histories.get(reference)) ?? { history: [], future: [] }
+  },
   uploadComponentHeader: async (entry: ComponentHeader) => {
+    accessed.push('write header')
     entries.set(entry.uid, structuredClone(entry))
   },
   uploadComponentHeaderHistory: async (reference: string, adjunct: UndoRedoAdjunct<ComponentHeader>) => {
+    accessed.push('write history')
     histories.set(reference, structuredClone(adjunct))
   }
 }))
@@ -61,6 +70,7 @@ const existing = (): void => { entries.set('c1', entry()) }
 beforeEach(() => {
   entries.clear()
   histories.clear()
+  accessed.length = 0
 })
 
 describe('recording what an author did', () => {
@@ -226,5 +236,49 @@ describe('the names a save refuses', () => {
     })
 
     await expect(saveComponentHeader(distinct, VERSION)).resolves.toBeDefined()
+  })
+})
+
+describe('the prop names a save refuses', () => {
+  const KINDS = ['prebuilt', 'dynamic'] as const
+
+  const headerNaming = (type: ComponentHeader['type'], ...names: string[]): ComponentHeader => {
+    const attributes = names.map((name, index) => ({
+      uid: `a${index}`, name, type: 'string', schema: { type: 'string', title: `Title ${index}` }
+    }))
+    return entry({
+      type,
+      attributes: Object.fromEntries(attributes.map(one => [one.uid, one])) as never,
+      attributeOrder: attributes.map(one => one.uid)
+    })
+  }
+
+  it('CMP-5, CMP-8, CMP-15: saving a header of either kind refuses non-empty invalid prop names before reading or writing', async () => {
+    for (const type of KINDS) {
+      entries.set('c1', entry({ type }))
+      accessed.length = 0
+
+      await expect(saveComponentHeader(headerNaming(type, 'bad-name'), VERSION), type)
+        .rejects.toThrow(/^components\/invalid-prop-name: /)
+      expect(accessed, type).toEqual([])
+    }
+  })
+
+  it('CMP-5, CMP-8, CMP-15: saving a header of either kind allows empty prop names and refuses reserved or duplicate ones', async () => {
+    for (const type of KINDS) {
+      entries.set('c1', entry({ type }))
+
+      await expect(saveComponentHeader(headerNaming(type, ''), VERSION), type).resolves.toBeDefined()
+      const saved = structuredClone(entries.get('c1'))
+      accessed.length = 0
+
+      await expect(saveComponentHeader(headerNaming(type, 'key'), VERSION), type)
+        .rejects.toThrow('components/reserved-prop-name: "key" is a reserved prop name. Choose another prop name.')
+      await expect(saveComponentHeader(headerNaming(type, 'title', 'title'), VERSION), type)
+        .rejects.toThrow('components/duplicate-prop-name: "title" is used by more than one attribute. Each attribute must have a unique prop name.')
+
+      expect(accessed.filter(one => one.startsWith('write')), type).toEqual([])
+      expect(entries.get('c1'), type).toEqual(saved)
+    }
   })
 })

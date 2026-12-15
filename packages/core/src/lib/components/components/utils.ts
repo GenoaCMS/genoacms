@@ -28,4 +28,18 @@ function getAttributeTypeIcon (type: AttributeType): AttributeTypeIcon {
   }
 }
 
-export { getAttributeTypeIcon }
+const ATTRIBUTE_TYPE_LABELS: Record<AttributeType, string> = {
+  boolean: 'Boolean',
+  number: 'Number',
+  string: 'String',
+  text: 'Text',
+  markdown: 'Markdown',
+  link: 'Link',
+  storageResource: 'Storage resource',
+  documentReference: 'Document reference',
+  components: 'Components'
+}
+
+const attributeTypeLabel = (type: AttributeType): string => ATTRIBUTE_TYPE_LABELS[type]
+
+export { getAttributeTypeIcon, attributeTypeLabel }

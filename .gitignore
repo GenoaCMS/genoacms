@@ -43,3 +43,7 @@ packages/demo-deploy/functions/package-lock.json
 .firebase/
 reports/
 verification.json
+
+# Vitest browser failure screenshots and attachments
+__screenshots__/
+.vitest-attachments/

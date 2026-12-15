@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { VNode } from 'vue'
+import { Children } from '@genoacms/vue'
+import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 
-defineProps<{ brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: VNode[], footer: string }>()
+defineProps<{ brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: readonly ResolvedNode[], footer: string }>()
 </script>
 
 <template>
@@ -17,7 +18,7 @@ defineProps<{ brand: string, tagline: string, ctaLabel: string, ctaLink: string,
     </div>
   </header>
   <main id="content" :class="ui.main">
-    <component :is="child" v-for="(child, i) in body" :key="i" />
+    <Children :nodes="body" />
   </main>
   <footer :class="ui.footer"><p :class="ui.footerText">{{ footer }}</p></footer>
 </template>

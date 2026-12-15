@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
+  import { Children } from '@genoacms/svelte'
   import { cssImageOf } from '@genoacms/demo-support/site'
   import { ui } from '@genoacms/demo-support/ui'
-  import GenoaChildren from '../../genoa/GenoaChildren.svelte'
 
   const { eyebrow, heading, lead, primaryLabel, primaryLink, secondaryLabel, secondaryLink, aside, background }: {
     eyebrow: string, heading: string, lead: string,
@@ -24,6 +24,6 @@
         {#if secondaryLabel !== ''}<a class={ui.buttonGhost} href={secondaryLink}>{secondaryLabel}</a>{/if}
       </div>
     </div>
-    <div class={ui.heroAside}><GenoaChildren nodes={aside} /></div>
+    <div class={ui.heroAside}><Children nodes={aside} /></div>
   </div>
 </section>

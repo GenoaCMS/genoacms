@@ -40,6 +40,7 @@ const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) 
 /** A pointer that parses but does not validate, which reading refuses with `Invalid publication record`. */
 const storeCorruptPointer = (uid: string): void => { memory.set(pointerPath(uid), '[{}]') }
 const headerless = '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e'
+const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
 
 const createPage = async (fields: Record<string, string>) =>
   await runAction(pagesActions, 'createPage', fields, { auth: structureEditor, path: '/components/pages' })
@@ -189,6 +190,20 @@ describe('the page form actions', () => {
     expect(outcome.status).toBe(400)
     expect(outcome.data.reason).toContain('pages/slot-under-minimum')
     expect(memory.has('.genoacms/pages/readables/constrained')).toBe(false)
+  })
+
+  const changePreviewURL = async (value: string) => await onNode('changePreviewURL', 'root', { value, version: pageVersion('home') })
+
+  it('PGE-6: changePreviewURL refuses a URL with credentials with 400', async () => {
+    const answer = await changePreviewURL('https://user:pass@site.example/')
+
+    expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })
+  })
+
+  it('PGE-6, NF36: changePreviewURL refuses another scheme with 400', async () => {
+    const answer = await changePreviewURL('javascript:alert(1)')
+
+    expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })
   })
 })
 

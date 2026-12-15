@@ -32,7 +32,7 @@ const header = (over: Partial<ComponentHeader> = {}): ComponentHeader => ({
   uid: 'component-1',
   type: 'dynamic',
   name: 'Hero',
-  attributes: { 'attr-1': { uid: 'attr-1', name: 'attr-1', type: 'string' } },
+  attributes: { 'attr-1': { uid: 'attr-1', name: 'heading', type: 'string' } },
   attributeOrder: ['attr-1'],
   ...over
 } as ComponentHeader)
@@ -159,8 +159,8 @@ describe('the digest that decides whether to publish again', () => {
     // attribute is the same one.
     const reordered = header({
       attributes: {
-        'attr-1': { uid: 'attr-1', name: 'attr-1', type: 'string' },
-        'attr-2': { uid: 'attr-2', name: 'attr-2', type: 'string' }
+        'attr-1': { uid: 'attr-1', name: 'heading', type: 'string' },
+        'attr-2': { uid: 'attr-2', name: 'body', type: 'string' }
       } as unknown as ComponentHeader['attributes'],
       attributeOrder: ['attr-2', 'attr-1']
     })
@@ -170,5 +170,77 @@ describe('the digest that decides whether to publish again', () => {
 
   it('PUB-2: moves when the kind changes', () => {
     expect(describingDigest(header({ type: 'prebuilt' }))).not.toBe(describingDigest(header()))
+  })
+})
+
+describe('the prop names a publication carries', () => {
+  const KINDS = ['prebuilt', 'dynamic'] as const
+
+  const missingTitled = (title: string, uid: string): string =>
+    `components/missing-prop-name: attribute "${title}" (${uid}) has no prop name. Set a prop name on every attribute before publishing.`
+  const missingUntitled = (uid: string): string =>
+    `components/missing-prop-name: attribute ${uid} has no prop name. Set a prop name on every attribute before publishing.`
+  const invalid = (name: string): string =>
+    `components/invalid-prop-name: "${name}" is not a valid prop name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.`
+  const reserved = (name: string): string =>
+    `components/reserved-prop-name: "${name}" is a reserved prop name. Choose another prop name.`
+  const duplicate = (name: string): string =>
+    `components/duplicate-prop-name: "${name}" is used by more than one attribute. Each attribute must have a unique prop name.`
+
+  const naming = (entries: Array<{ uid: string, name: string, title: string }>): Partial<ComponentHeader> => ({
+    attributes: Object.fromEntries(entries.map(({ uid, name, title }) =>
+      [uid, { uid, name, type: 'string', schema: { type: 'string', title, description: '', required: false } }]
+    )) as unknown as ComponentHeader['attributes'],
+    attributeOrder: entries.map(one => one.uid)
+  })
+
+  const buildOfKind = (type: 'prebuilt' | 'dynamic', over: Partial<ComponentHeader>) =>
+    build({ type, ...over }, type === 'dynamic' ? [bundle()] : undefined)
+
+  const refusal = (run: () => unknown): unknown => {
+    try {
+      run()
+    } catch (error) {
+      return error
+    }
+    return undefined
+  }
+
+  const expectRefusal = (type: 'prebuilt' | 'dynamic', over: Partial<ComponentHeader>, message: string): void => {
+    const error = refusal(() => buildOfKind(type, over))
+    expect(error, `${type}: ${message}`).toBeInstanceOf(PublicationPayloadError)
+    expect((error as Error).message, type).toBe(message)
+  }
+
+  it('PUB-4, CMP-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names', () => {
+    for (const type of KINDS) {
+      expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
+      expectRefusal(type, naming([{ uid: 'a', name: 'attr-1', title: 'One' }]), invalid('attr-1'))
+      expectRefusal(type, naming([{ uid: 'a', name: 'ref', title: 'One' }]), reserved('ref'))
+      expectRefusal(type, naming([{ uid: 'a', name: 'title', title: 'One' }, { uid: 'b', name: 'title', title: 'Two' }]), duplicate('title'))
+    }
+  })
+
+  it('PUB-4, CMP-15: an empty prop name is refused with the titled or the untitled message', () => {
+    for (const type of KINDS) {
+      expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
+      expectRefusal(type, naming([{ uid: 'a', name: '', title: '' }]), missingUntitled('a'))
+    }
+  })
+
+  it('PUB-4: publishing refuses the first violation in attributeOrder', () => {
+    const over = {
+      ...naming([{ uid: 'a', name: '', title: 'One' }, { uid: 'b', name: 'key', title: 'Two' }]),
+      attributeOrder: ['b', 'a']
+    }
+
+    for (const type of KINDS) expectRefusal(type, over, reserved('key'))
+  })
+
+  it('PUB-2: changing an attribute\'s prop name changes describingDigest', () => {
+    const before = header(naming([{ uid: 'a', name: '550e8400-e29b-41d4-a716-446655440000', title: 'Heading' }]))
+    const after = header(naming([{ uid: 'a', name: 'heading', title: 'Heading' }]))
+
+    expect(describingDigest(after)).not.toBe(describingDigest(before))
   })
 })

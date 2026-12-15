@@ -1,7 +1,7 @@
 # `@genoacms/sdk`
 
 The client SDK for GenoaCMS. It reads what a CMS instance has published, verifies every signature
-against the instance's root public key, and renders published pages in the browser.
+against the instance's root public key, and renders published pages.
 
 It needs two things: the instance's **root public key**, 32 bytes you embed at build time, and a way
 to **read** the instance's storage. It holds no credentials, calls no GenoaCMS service and names no
@@ -13,74 +13,184 @@ npm install @genoacms/sdk
 
 ## Rendering a page
 
+`hoistGenoa` is the one place a site configures the SDK. A page is then one call to read and one to
+render:
+
 ```ts
-import { Verifier, fromBase64, httpSource, renderPage } from '@genoacms/sdk'
+import { hoistGenoa, fromBase64, httpSource } from '@genoacms/sdk'
 
 const rootPublicKey = fromBase64('<the root public key, as the CMS shows it>')
 if (rootPublicKey === undefined) throw new Error('the root public key is not base64')
 
-const verifier = new Verifier({
+const genoa = await hoistGenoa({
   rootPublicKey,
-  source: httpSource('https://storage.example.com/cms-bucket')
+  storage: httpSource('https://storage.example.com/cms-bucket'),
+  components: { Hero, Card }        // your own components, keyed by published name
 })
 
-const page = await verifier.pageTree('home')
-if (page === undefined) throw new Error('nothing is published as "home"')
-if (!page.valid) throw new Error(`the page did not verify: ${page.reason}`)
+const page = await genoa.page('home')
+if (!page.ok) throw new Error(`${page.kind}: ${page.reason}`)
 
-const rendered = await renderPage(verifier, page.value, { components: { /* your prebuilt components */ } })
+const rendered = await genoa.render(page)
 if (rendered.ok) document.body.append(rendered.value)
 ```
+
+`hoistGenoa` reads and verifies the key manifest before it answers, and rejects when it cannot.
 
 The root key is shown in the CMS under *Configuration → Keys → Root trust anchor*, as base64. It is
 the whole trust decision: rotating the root means rebuilding every consumer with the new key.
 
-## Three answers, and only one throws
+With React, Vue or Svelte, add the framework package and keep your own components:
+[`@genoacms/react`](../react/README.md), [`@genoacms/vue`](../vue/README.md),
+[`@genoacms/svelte`](../svelte/README.md).
 
-- **`undefined`**: nothing is published at that path.
-- **`{ valid: false, reason }`**: something is there and it did not verify, malformed signatures
-  and documents included. Do not render it in any form.
-- **A throw**: the answer could not be reached. The SDK throws `UnreachableError` when the instance
-  has no key registry or an object is not JSON at all; a network failure in `httpSource` throws
-  whatever `fetch` throws. None of these is a verdict about any document: do not treat them as
-  invalid, or an outage rejects good content.
+## The options
 
-`httpSource(baseURL)` reads `<baseURL>/<path>` with `fetch`: a 404 is `undefined`, any other
-unsuccessful status throws. For a private bucket, pass your own `source`, an object with
-`read(path): Promise<string | undefined>` built on the client you already have.
+| Option | |
+| :--- | :--- |
+| `rootPublicKey`, `storage` | How pages are read. Given together, or not at all |
+| `components` | Your own components: functions by publication name, or a framework package's renderer |
+| `documents` | How your own documents are read: one resolver per collection, called with the id |
+| `grants` | What components written in the CMS are given: `fetch`, `passthrough`, `document` |
+| `loader` | How a bundle's source text becomes a module |
+| `platforms`, `minimumRegistrySequence` | As a `Verifier` takes them |
 
-## Rollback
+Without `rootPublicKey` and `storage` nothing is read and the hoisted SDK only renders. A page is
+plain data, so a server can read it and send it to a browser that renders it.
+
+## A page is read, or it says why not
+
+`genoa.page(name)` answers one of two shapes:
+
+| `page.ok` | `page.kind` | |
+| :--- | :--- | :--- |
+| `true` | | `page.root` is the resolved tree |
+| `false` | `absent` | Nothing is published under the name |
+| `false` | `refused` | Something is there and it did not verify. Do not render it in any form |
+| `false` | `unreachable` | It could not be read. This is not a verdict about any document |
+
+`unreachable` is answered for an `UnreachableError` only. `httpSource` throws one for a network
+failure and for any unsuccessful status but 404. Every other error rejects, so a bug in your code is
+not reported as an outage. A `storage` or a resolver of your own throws `UnreachableError` to be
+answered that way:
+
+```ts
+import { UnreachableError } from '@genoacms/sdk'
+
+const storage = {
+  read: async (path) => {
+    try {
+      return await bucket.readText(path)          // undefined when nothing is stored
+    } catch (error) {
+      throw new UnreachableError('bucket-unreachable', String(error))
+    }
+  }
+}
+```
+
+## Keys and rollback
+
+A verifier reads the key manifest again when its copy is a minute old, or when a document names a key
+the copy does not list, so a rotated key is picked up without a restart.
 
 A signature says a document came from the instance, not when. A `Verifier` keeps the highest key
 registry `sequence` it has seen and refuses an older registry, but only for its own lifetime: a new
 page load starts with no memory of it. Persisting it is up to you.
 
-## Components
+## Components and grants
 
-A page node is either a **prebuilt** component, whose code lives in your application and which you
-pass in `components`, keyed by the name it was published under, or a **dynamic** component, authored
-in the CMS and executed from its signed bundle. `renderPage` refuses a page that uses a prebuilt
-component you did not supply.
+A page node is either a **prebuilt** component, whose code lives in your application, or a
+**dynamic** component, authored in the CMS and executed from its signed bundle. A page that uses a
+prebuilt component you did not supply is refused.
 
-Dynamic components cannot reach globals or import packages. They reach the network only through a
-bridge compiled into their signed bundle, which allows the origins the CMS signed into it and no
-others; the `fetch` option sets what that bridge calls, for headers or a proxy, and cannot widen the
-list. Whatever you put in the `passthrough` option is handed to every one of them, so what goes
-there is your security decision: passing your own `fetch` there gives every CMS-authored component
-the whole network.
+A prebuilt component takes one props object, keyed by the prop names set in the CMS, and returns a
+DOM node. A slot's prop holds its rendered children.
 
-A node whose code fails is left out and reported in `rendered.failures`; the rest of the page renders.
+A dynamic component gets nothing you did not write in `grants`:
+
+```ts
+const genoa = await hoistGenoa({
+  rootPublicKey,
+  storage,
+  grants: {
+    fetch: true,                     // or your own function; no network when absent
+    passthrough: { formatDate }      // handed to every dynamic component
+  }
+})
+
+await genoa.render(page, { passthrough: { locale } })   // merged over the hoisted one
+```
+
+It reaches the network only through a bridge compiled into its signed bundle, which allows the
+origins the CMS signed into it and no others. `fetch` sets what that bridge calls and cannot widen
+the list. Whatever you put in `passthrough` is granted to code nobody on your side reviewed, so what
+goes there is your security decision: passing your own `fetch` there gives every CMS-authored
+component the whole network.
+
+A node whose code fails is left out, reported in `rendered.failures` and to `onfailure`; the rest of
+the page renders. `rendered.unmount()` removes what a framework package mounted.
+
+## Previewing drafts
+
+A site can show the saved, unpublished draft of a page in place. It opts in on a hoist that reads,
+naming the origin of the page editor's window:
+
+```ts
+genoa.preview({ origin: 'https://cms.example.com' })   // answers a function that closes it
+```
+
+A framework package's `<GenoaPage>` then shows drafts of its page. Without one, say which page is
+shown with `genoa.ondraft`, and swap it:
+
+```js
+genoa.preview({ origin: 'https://cms.example.com' })
+
+const page = await genoa.page('home')
+genoa.ondraft('home', async draft => {          // undefined: the draft is discarded
+  const next = await genoa.render(draft ?? page)
+  if (next.ok) main.replaceChildren(next.value)
+  else if (!draft) main.replaceChildren()       // nothing is published to go back to
+})
+```
+
+The page editor sends the saved page each time its author saves it, to the origin of the page's preview
+URL. Set that URL, in the editor, to a page of your site that calls `genoa.preview`.
+
+### The messages
+
+The site talks to its parent window only, and hears only that window at exactly `origin`. Every
+message carries `protocol: 'genoacms.preview.v1'`.
+
+| From | `kind` | Members | |
+| :--- | :--- | :--- | :--- |
+| editor | `draft` | `id`, `draft` | A signed draft to show |
+| site | `ready` | `page` | The page is shown. The editor answers with its latest draft of it |
+| site | `accepted` | `id` | The draft reached the page's listeners |
+| site | `refused` | `id`, `reason` | What is shown stays |
+
+### A draft
+
+A draft is a signed envelope of the type `genoacms.pageDraft.v1`, signed by a subordinate key, whose
+payload has exactly these members:
+
+```ts
+interface PageDraft {
+  draft: true
+  name: string             // the page's name
+  signedAt: number         // ms since the Unix epoch: an older draft never replaces a newer one
+  root: ReadablePageNode   // the tree publishing the page would write
+}
+```
+
+`verifier.pageDraft(envelope)` verifies and reads one. A draft is never a published page:
+`genoa.page` refuses one. It has no expiry, and the SDK keeps it in memory only.
 
 ## Two entry points
 
-- `@genoacms/sdk`: fetching, verifying, resolving (`resolvePage`) and rendering (`renderPage`,
-  `renderResolved`). Rendering uses the page's `document`; on a server, pass one in the `document`
-  option.
+- `@genoacms/sdk`: everything, starting with `hoistGenoa`.
 - `@genoacms/sdk/verify`: fetching and verifying only. Nothing in it touches the DOM or executes
   code, so a server can use it without shipping an executor.
 
-To render through React, Vue, Svelte or another framework, resolve the page with `resolvePage` and
-write a small wrapper:
+A framework with no package here takes one function, `mount`:
 [`WRAPPERS.md`](https://github.com/GenoaCMS/genoacms/blob/main/packages/sdk/WRAPPERS.md) explains
-how. The
-[consumer guide](https://genoacms.js.org/guide/consumer/) covers every option.
+how. The [consumer guide](https://genoacms.js.org/guide/consumer/) covers every option.

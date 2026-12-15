@@ -80,6 +80,12 @@ the manifest lists the key unrevoked. The file is accepted only if the SHA-256 o
 entry's `digest`, so the file needs no signature of its own. A key file is never rewritten, so it
 may be cached without bound; each verifier fetches it at most once.
 
+### How long a manifest is used
+
+A verifier keeps the last manifest that verified for 60 seconds, then reads it again. A document
+naming a key the manifest does not list reads it again at once, but no sooner than 5 seconds after
+the last read, and a key still unlisted is remembered as absent for 60 seconds.
+
 ### Rollback across page loads
 
 A verifier refuses a manifest with a lower `sequence` than one it has loaded. A fresh verifier has
@@ -153,7 +159,7 @@ interface ComponentPublication {
   type: 'prebuilt' | 'dynamic'
   name: string                 // the published name; what a consumer's map is keyed by
   attributes: Record<string, Attribute>   // keyed by attribute uid
-  attributeOrder: string[]                // attribute uids, in parameter order
+  attributeOrder: string[]                // attribute uids, in order; a dynamic component's parameter order
   executables?: PublishedExecutable[]
 }
 
@@ -182,25 +188,38 @@ Checked in this order when the SDK fetches a publication:
 
 This is the one genuinely awkward corner, and it is worth stating plainly.
 
-- `attributeOrder` is a list of attribute **uids**, in the order the component's parameters take.
-- a page node's `data` is keyed by each attribute's **name**.
-
-They are joined through `attributes[uid].schema.title`:
+- `attributeOrder` is a list of attribute **uids**.
+- a page node's `data` is keyed by each attribute's **title**, `attributes[uid].schema.title`.
+- a component takes each value under the attribute's **prop name**, `attributes[uid].name` — a
+  prebuilt one as a prop, a dynamic one as the parameter at its position.
 
 ```js
-import { attributeNames } from '@genoacms/sdk/verify'
+import { attributeNames, attributeProps } from '@genoacms/sdk/verify'
 
-const names = attributeNames(publication)   // ['Heading', 'Body', 'Cards'] in parameter order
-const values = names.map(name => node.data[name])
+// Each reader answers { ok: true, value } or { ok: false, reason }
+attributeProps(prebuilt).value   // [{ name: 'heading', key: 'Hero heading' }, …]
+attributeNames(dynamic).value    // ['Hero heading', 'Main body'] in parameter order
 ```
 
-`resolvePage` does this for you and hands back `values` already ordered.
+`genoa.page` does this for you and hands back `values` already bound. It lists in `slots` which of
+them hold child nodes.
 
-The uid exists so an attribute can be **renamed** without breaking stored pages; the name is what a
-page's data is keyed by. The CMS refuses to register two attributes with the same name, which is what
-makes the name usable as an identity here. `attributeNames` refuses a publication where that has been
-violated — a duplicate name, an attribute with no name, or an `attributeOrder` entry naming an
-attribute that is not there.
+The uid exists so an attribute can be **retitled** without breaking stored pages; the title is what a
+page's data is keyed by. The CMS refuses to save two attributes with the same title, which is what
+makes it usable as an identity here. Both readers refuse a publication where that has been violated —
+a duplicate title, an attribute with no title, or an `attributeOrder` entry naming an attribute that
+is not there.
+
+`attributeProps` also refuses a prop name that does not qualify:
+
+| Reason | What happened |
+| :--- | :--- |
+| `publication-attribute-missing-prop-name` | An attribute has no prop name |
+| `publication-attribute-invalid-prop-name` | A prop name is not an ASCII letter followed by ASCII letters, digits or `_` |
+| `publication-attribute-reserved-prop-name` | A prop name is reserved, such as `key` or `ref` |
+| `publication-duplicate-prop-name` | Two attributes carry one prop name |
+
+A publication released before prop names existed is refused until it is republished.
 
 ## What each failure reason means
 

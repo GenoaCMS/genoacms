@@ -46,4 +46,4 @@ function webhookURLsRefusal (urls: string[], origins: readonly string[]): Refusa
   return tooMany(urls) ?? duplicated(urls) ?? invalid(urls) ?? unlisted(urls, origins)
 }
 
-export { MAX_WEBHOOK_URLS, MAX_WEBHOOK_URL_LENGTH, isWebhookURL, webhookURLsRefusal }
+export { MAX_WEBHOOK_URLS, MAX_WEBHOOK_URL_LENGTH, hasNoCredentials, isWebhookURL, webhookURLsRefusal }

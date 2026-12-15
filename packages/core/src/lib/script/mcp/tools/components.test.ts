@@ -101,8 +101,8 @@ describe('component tools', () => {
   it('TOL-2, TOL-4: a component read with get_component saves back through update_component unchanged', async () => {
     const read = await useTool(agent, 'get_component', { uid: card.uid })
     expect(read.attributes).toEqual(card.attributeOrder.map((uid: string) => {
-      const { type, schema } = card.attributes[uid]
-      return { uid, type, schema }
+      const { name, type, schema } = card.attributes[uid]
+      return { uid, name, type, schema }
     }))
 
     const saved = await callTool(agent, 'update_component', { uid: card.uid, version: read.version, name: read.name, attributes: read.attributes })
@@ -112,12 +112,12 @@ describe('component tools', () => {
   })
 
   it('TOL-4: attributes are a list; uids are kept, new ones generated, unknown ones refused', async () => {
-    const count = { type: 'number', schema: { type: 'number', title: 'count', description: '', required: false, maximum: 5 } }
+    const count = { name: 'count', type: 'number', schema: { type: 'number', title: 'count', description: '', required: false, maximum: 5 } }
     const saved = await useTool(agent, 'update_component', {
       uid: card.uid,
       version: headerVersion(card.uid),
       name: 'Card v2',
-      attributes: [count, { uid: HEADING, type: 'string', schema: card.attributes[HEADING].schema }]
+      attributes: [count, { uid: HEADING, name: 'heading', type: 'string', schema: card.attributes[HEADING].schema }]
     })
 
     const stored = storedHeader(card.uid)
@@ -141,7 +141,7 @@ describe('component tools', () => {
       uid: card.uid,
       version: headerVersion(card.uid),
       name: 'Card',
-      attributes: [{ uid: HEADING, ...count }, { uid: HEADING, type: 'string', schema: card.attributes[HEADING].schema }]
+      attributes: [{ uid: HEADING, ...count }, { uid: HEADING, name: 'heading', type: 'string', schema: card.attributes[HEADING].schema }]
     })).toMatchObject({ isError: true, text: `components/unknown-attribute: ${HEADING}` })
     expect(memory.snapshot()).toEqual(before)
   })
@@ -199,7 +199,7 @@ describe('component tools', () => {
       uid: card.uid,
       version: headerVersion(card.uid),
       name: 'Renamed',
-      attributes: card.attributeOrder.map((uid: string) => ({ uid, type: card.attributes[uid].type, schema: card.attributes[uid].schema }))
+      attributes: card.attributeOrder.map((uid: string) => ({ uid, name: card.attributes[uid].name, type: card.attributes[uid].type, schema: card.attributes[uid].schema }))
     })
     expect(historyLength(headerHistoryPath(card.uid))).toBe(1)
 
@@ -248,5 +248,79 @@ describe('component tools', () => {
     await expectEachPermissionDemanded([
       ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
     ])
+  })
+})
+
+describe('component tools and prop names', () => {
+  const KINDS = ['prebuilt', 'dynamic'] as const
+  const subjectUid = '2b8d7c4a-3e5f-4071-8c1d-2e3f4a5b6c7d'
+  const attributeUid = '8c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+
+  const storeSubject = (type: 'prebuilt' | 'dynamic', title: string, name: string): void => {
+    storeComponent(header(subjectUid, 'Subject', [{ ...attribute.string(attributeUid, title), name }], type), 'return 1')
+  }
+
+  const inputNamed = (name: string) => ({
+    uid: attributeUid,
+    name,
+    type: 'string',
+    schema: { type: 'string', title: 'Hero heading', description: '', required: false }
+  })
+
+  const update = async (attributes: unknown[]) => await callTool(agent, 'update_component', {
+    uid: subjectUid, version: headerVersion(subjectUid), name: 'Subject', attributes
+  })
+
+  it('TOL-2, TOL-4: get_component returns each attribute\'s name and round-trips through update_component', async () => {
+    storeSubject('prebuilt', 'Hero heading', 'heading')
+
+    const read = await useTool(agent, 'get_component', { uid: subjectUid })
+    expect(read.attributes).toEqual([expect.objectContaining({ uid: attributeUid, name: 'heading' })])
+
+    const saved = await callTool(agent, 'update_component', { uid: subjectUid, version: read.version, name: read.name, attributes: read.attributes })
+    expect(saved.isError, saved.text).toBe(false)
+    expect(storedHeader(subjectUid).attributes[attributeUid].name).toBe('heading')
+  })
+
+  it('TOL-4, MCP-4: update_component refuses attributes missing name as invalid arguments', async () => {
+    for (const type of KINDS) {
+      storeSubject(type, 'Hero heading', 'heading')
+      const { name: _name, ...unnamed } = inputNamed('heading')
+
+      const outcome = await update([unnamed])
+
+      expect(outcome.isError, type).toBe(true)
+      expect(outcome.text.startsWith('tools/invalid-arguments:'), outcome.text).toBe(true)
+    }
+  })
+
+  it('TOL-4, CMP-15: update_component stores explicit or empty name and refuses invalid or reserved names on both kinds', async () => {
+    for (const type of KINDS) {
+      storeSubject(type, 'Hero heading', 'previous')
+
+      for (const name of ['heading', '']) {
+        const outcome = await update([inputNamed(name)])
+        expect(outcome.isError, `${type} "${name}": ${outcome.text}`).toBe(false)
+        expect(storedHeader(subjectUid).attributes[attributeUid].name, type).toBe(name)
+      }
+
+      const refused: Array<[string, string]> = [['bad-name', 'components/invalid-prop-name:'], ['key', 'components/reserved-prop-name:']]
+      for (const [name, prefix] of refused) {
+        const outcome = await update([inputNamed(name)])
+        expect(outcome.isError, `${type} "${name}"`).toBe(true)
+        expect(outcome.text.startsWith(prefix), outcome.text).toBe(true)
+      }
+    }
+  })
+
+  it('TOL-6, PUB-4: publish_component surfaces PUB-4 prop-name refusal', async () => {
+    for (const type of KINDS) {
+      storeSubject(type, 'heading', '')
+
+      const outcome = await callTool(agent, 'publish_component', { uid: subjectUid, note: '' })
+
+      expect(outcome.isError, type).toBe(true)
+      expect(outcome.text.startsWith('components/missing-prop-name:'), outcome.text).toBe(true)
+    }
   })
 })

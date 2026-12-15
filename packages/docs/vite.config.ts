@@ -203,7 +203,7 @@ const config = defineConfig({
           ]
         },
         highlighter: {
-          languages: ['svelte', 'sh', 'bash', 'js', 'html', 'ts', 'md', 'css', 'scss', 'json', 'dotenv']
+          languages: ['svelte', 'sh', 'bash', 'js', 'html', 'ts', 'md', 'css', 'scss', 'json', 'dotenv', 'tsx', 'vue']
         },
         github: 'https://github.com/GenoaCMS/genoacms',
         logo: '/sail.png',

@@ -1,0 +1,432 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { randomBytes } from 'node:crypto'
+import type { Frame, Locator, Page } from 'playwright'
+import { parse as parseFlatted, stringify as stringifyFlatted } from 'flatted'
+import runtime from '@genoacms/adapter-gcp/storage/runtime'
+import { startServer, type RunningServer, type User } from './server'
+import { enabled, removeInstance, writeObject } from './bucket'
+import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
+import { readKeyFile, readManifestPayload, readStoredJSON } from './signing'
+import { startPreviewSite, type PreviewSite } from './previewSite'
+import { verify, fromBase64, type DocumentType, type SignedEnvelope } from '../src/lib/script/signing/envelope'
+import type { AlgorithmName } from '../src/lib/script/signing/algorithms'
+import { attributeTypeLabel } from '../src/lib/components/components/utils'
+import type { AttributeType } from '../src/lib/script/components/componentHeader/component/types'
+
+const password = (): string => randomBytes(18).toString('base64url')
+const run = randomBytes(4).toString('hex')
+
+const ada: User = { subject: 'e2e-ada', email: 'ada@e2e.test', password: password() }
+
+const SETUP_TIMEOUT_MS = 600_000
+const TEARDOWN_TIMEOUT_MS = 120_000
+const TEST_TIMEOUT_MS = 180_000
+const SLOW_MS = 30_000
+const SETTLE_MS = 2_000
+const PROJECT = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
+const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
+
+const DRAFT_TYPE = 'genoacms.pageDraft.v1' as DocumentType
+const NOT_A_WEB_URL = 'The preview URL must be an http: or https: URL without credentials'
+const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
+
+const VALUE = 'headline'
+const SLOT = 'body'
+const COMPONENT = `E2EPreviewed${run}`
+const STRICT_COMPONENT = `E2EStrict${run}`
+const pageName = (suffix: string): string => `e2e-${run}-${suffix}`
+
+interface PageDraft { draft: true, name: string, signedAt: number, root: { data: Record<string, unknown> } }
+type DraftEnvelope = SignedEnvelope & { payload: PageDraft }
+interface Received { origin: string, data: { protocol: string, kind: string, id: string, draft: DraftEnvelope } }
+
+let server: RunningServer
+let session: Session
+let site: PreviewSite
+
+const shown = async (locator: Locator): Promise<void> => { await locator.first().waitFor({ state: 'visible', timeout: SLOW_MS }) }
+const reported = async (page: Page, text: string | RegExp): Promise<void> => { await shown(page.getByText(text)) }
+const button = (page: Page, name: string): Locator => page.getByRole('button', { name })
+const settle = async (page: Page): Promise<void> => { await page.waitForTimeout(SETTLE_MS) }
+const once = <T>(prepare: () => Promise<T>): (() => Promise<T>) => {
+  let prepared: Promise<T> | undefined
+  return async () => await (prepared ??= prepare())
+}
+
+const entryPath = (name: string): string => `.genoacms/pages/entries/${name}`
+const treePath = (name: string): string => `.genoacms/pages/readables/${name}`
+const buildRecordPath = (name: string): string => `.genoacms/pages/builds/${name}`
+
+async function register (page: Page, name: string): Promise<void> {
+  await visit(page, '/components/registrar')
+  await button(page, 'Register component').click()
+  const dialog = page.getByRole('dialog', { name: 'Register a new component' })
+  await dialog.getByLabel('Component name:').fill(name)
+  await dialog.getByRole('radio', { name: 'Already coded in my app' }).check()
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await page.waitForURL(/\/components\/registrar\/[^/]+$/, { timeout: SLOW_MS })
+  await visit(page, new URL(page.url()).pathname)
+}
+
+async function addAttribute (page: Page, type: AttributeType, name: string): Promise<void> {
+  await button(page, 'Add attribute').click()
+  const dialog = page.getByRole('dialog', { name: 'New attribute' })
+  await dialog.getByRole('button', { name: attributeTypeLabel(type), exact: true }).click()
+  const field = page.getByLabel('Label:').last()
+  await shown(field)
+  await field.fill(name)
+  await page.getByLabel('Prop name:').last().fill(name)
+}
+
+async function submitAndPublish (page: Page): Promise<void> {
+  await button(page, 'Submit').click()
+  await reported(page, /updated|saved/i)
+  await button(page, 'Publish').click()
+  const dialog = page.getByRole('dialog', { name: 'Publish the component' })
+  await dialog.getByRole('textbox').last().pressSequentially('published by the end-to-end suite')
+  await dialog.getByRole('button', { name: /publish/i }).click()
+  await reported(page, 'Component published')
+}
+
+async function publishComponents (page: Page): Promise<void> {
+  await register(page, COMPONENT)
+  await addAttribute(page, 'string', VALUE)
+  await submitAndPublish(page)
+
+  await register(page, STRICT_COMPONENT)
+  await addAttribute(page, 'components', SLOT)
+  await page.getByLabel('Minimum instances:').fill('1')
+  await submitAndPublish(page)
+}
+
+async function createPage (page: Page, name: string, component = COMPONENT): Promise<void> {
+  await visit(page, '/components/pages')
+  await button(page, 'Create page').click()
+  const dialog = page.getByRole('dialog', { name: 'Create a new page' })
+  await dialog.getByLabel('Name:').fill(name)
+  await dialog.getByLabel('Component:').selectOption({ label: component })
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.waitForURL(url => url.pathname.startsWith(`/components/pages/${name}/`), { timeout: SLOW_MS })
+}
+
+async function openPage (page: Page, name: string): Promise<void> {
+  await visit(page, `/components/pages/${name}`)
+  await shown(page.getByRole('heading', { name }))
+}
+
+async function submitPreviewURL (page: Page, url: string): Promise<void> {
+  await button(page, 'Update preview URL').click()
+  const dialog = page.getByRole('dialog', { name: 'Edit preview URL:' })
+  await dialog.getByRole('textbox').fill(url)
+  await dialog.getByRole('button', { name: /save/i }).click()
+}
+
+async function framedPage (page: Page, name: string, url = site.url(name), component = COMPONENT): Promise<string> {
+  await createPage(page, name, component)
+  await openPage(page, name)
+  await submitPreviewURL(page, url)
+  await reported(page, 'Edit successful')
+  return name
+}
+
+async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
+  await expect.poll(async () => await page.getByText(outcome).count(), { timeout: SLOW_MS }).toBe(0)
+  await button(page, name).click()
+  await reported(page, outcome)
+}
+
+async function build (page: Page, name: string): Promise<void> {
+  await openPage(page, name)
+  await pressAndWait(page, 'Build', 'Saved')
+}
+
+const valueField = (page: Page): Locator => page.locator('.card').filter({ hasText: VALUE }).getByRole('textbox')
+
+async function saveValue (page: Page, value: string): Promise<void> {
+  await valueField(page).fill(value)
+  await pressAndWait(page, 'Save', 'Saved')
+}
+
+async function objectText (name: string): Promise<string> {
+  const storage = await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
+  const object = await storage.getObject({ bucket: BUCKET, name })
+  const chunks: Buffer[] = []
+  for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+async function withStoredPreviewURL (page: Page, name: string, previewURL: string): Promise<void> {
+  await createPage(page, name)
+  const stored = parseFlatted(await objectText(entryPath(name))) as object
+  await writeObject(entryPath(name), stringifyFlatted({ ...stored, previewURL }))
+}
+
+const siteFrame = (page: Page): Frame | undefined => page.frames().find(frame => frame.url().startsWith(site.origin))
+
+async function loadedSiteFrame (page: Page): Promise<Frame> {
+  await expect.poll(async () => await siteFrame(page)?.evaluate(() => 'received' in window), { timeout: SLOW_MS }).toBe(true)
+  return siteFrame(page) as Frame
+}
+
+async function received (page: Page): Promise<Received[]> {
+  const frame = await loadedSiteFrame(page)
+  return await frame.evaluate(() => (window as unknown as { received: Received[] }).received)
+}
+
+async function drafts (page: Page): Promise<DraftEnvelope[]> {
+  const envelopes = (await received(page)).map(message => message.data.draft)
+  return [...new Map(envelopes.map(envelope => [envelope.signature, envelope])).values()]
+}
+
+async function latestDraft (page: Page): Promise<DraftEnvelope> {
+  await expect.poll(async () => (await drafts(page)).length, { timeout: SLOW_MS }).toBeGreaterThan(0)
+  return (await drafts(page)).at(-1) as DraftEnvelope
+}
+
+async function draftHolding (page: Page, value: string): Promise<DraftEnvelope> {
+  await expect.poll(async () => (await drafts(page)).at(-1)?.payload.root.data[VALUE], { timeout: SLOW_MS }).toBe(value)
+  return await latestDraft(page)
+}
+
+async function sendReady (page: Page, name: string): Promise<void> {
+  const frame = await loadedSiteFrame(page)
+  await frame.evaluate(ready => { window.parent.postMessage({ protocol: 'genoacms.preview.v1', kind: 'ready', page: ready }, '*') }, name)
+}
+
+async function verifiedUnderCurrentKey (envelope: DraftEnvelope): Promise<boolean> {
+  const { current } = await readManifestPayload()
+  const key = await readKeyFile(current)
+  const publicKey = fromBase64(key?.publicKey ?? '')
+  if (key === undefined || publicKey === undefined || envelope.keyId !== current) return false
+  return verify(envelope, DRAFT_TYPE, { alg: key.alg as AlgorithmName, publicKey }).valid
+}
+
+async function navigateByLink (page: Page, name: string): Promise<void> {
+  await page.evaluate(href => {
+    const link = Object.assign(document.createElement('a'), { href, textContent: 'e2e navigation' })
+    document.querySelector('h1')?.after(link)
+    Object.assign(window, { notReloaded: true })
+  }, `/components/pages/${name}`)
+  await page.getByRole('link', { name: 'e2e navigation' }).click()
+  await shown(page.getByRole('heading', { name }))
+  await expect.poll(() => siteFrame(page)?.url(), { timeout: SLOW_MS }).toBe(site.url(name))
+  expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
+}
+
+async function expectNotFramed (page: Page, name: string): Promise<void> {
+  await openPage(page, name)
+  await reported(page, NOT_A_WEB_URL)
+  expect(await page.locator('iframe').count()).toBe(0)
+}
+
+describe.skipIf(!enabled).sequential('page preview through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
+  beforeAll(async () => {
+    await removeInstance()
+    site = await startPreviewSite()
+    server = await startServer({ primary: [ada] })
+    await launchBrowser()
+    session = await signedInSession(server, ada)
+    await publishComponents(session.page)
+  }, SETUP_TIMEOUT_MS)
+
+  afterAll(async () => {
+    await closeBrowser()
+    await server?.stop()
+    await site?.close()
+    await removeInstance()
+  }, TEARDOWN_TIMEOUT_MS)
+
+  describe('a page never built', () => {
+    const neverBuilt = once(async () => await framedPage(session.page, pageName('never-built')))
+
+    it('NJ9a, DRF-1, DRF-2, DRF-3: a page never built is previewed when it opens', async () => {
+      const { page } = session
+      const name = await neverBuilt()
+
+      await openPage(page, name)
+      const draft = await latestDraft(page)
+      await settle(page)
+
+      expect(await drafts(page)).toHaveLength(1)
+      expect((await received(page)).every(message => message.origin === server.origin)).toBe(true)
+      expect(await verifiedUnderCurrentKey(draft)).toBe(true)
+      expect(draft.payload.name).toBe(name)
+    })
+
+    it('NJ9a, DRF-1: obtaining a draft writes no tree and no build record', async () => {
+      const { page } = session
+      const name = await neverBuilt()
+
+      await openPage(page, name)
+      await latestDraft(page)
+
+      expect(await readStoredJSON(treePath(name))).toBeUndefined()
+      expect(await readStoredJSON(buildRecordPath(name))).toBeUndefined()
+    })
+  })
+
+  describe('a built page', () => {
+    const built = once(async () => {
+      const name = await framedPage(session.page, pageName('built'))
+      await build(session.page, name)
+      return name
+    })
+
+    it('NJ6a, DRF-5: building records the digest of the contents built', async () => {
+      const name = await built()
+
+      expect(await readStoredJSON(buildRecordPath(name))).toEqual({ contentsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    })
+
+    it('NJ9a, DRF-3, DRF-5: a page built since its last save is not sent on opening', async () => {
+      const { page } = session
+      const name = await built()
+
+      await openPage(page, name)
+      await sendReady(page, name)
+      await settle(page)
+
+      expect(await received(page)).toEqual([])
+    })
+  })
+
+  describe('an open page', () => {
+    async function openFramedPage (page: Page, suffix: string): Promise<string> {
+      const name = await framedPage(page, pageName(suffix))
+      await openPage(page, name)
+      await latestDraft(page)
+      return name
+    }
+
+    it('NJ9a, DRF-3: each save sends a draft holding the saved value', async () => {
+      const { page } = session
+      await openFramedPage(page, 'each-save')
+      const previous = await latestDraft(page)
+
+      await saveValue(page, `saved ${run}`)
+      const next = await draftHolding(page, `saved ${run}`)
+
+      expect(next.payload.signedAt).toBeGreaterThan(previous.payload.signedAt)
+    })
+
+    it('NJ9a, DRF-3: a ready is answered with the latest draft', async () => {
+      const { page } = session
+      const name = await openFramedPage(page, 'ready')
+      await saveValue(page, `first ${run}`)
+      await draftHolding(page, `first ${run}`)
+      await saveValue(page, `second ${run}`)
+      const second = await draftHolding(page, `second ${run}`)
+      await settle(page)
+      const before = (await received(page)).length
+
+      await sendReady(page, name)
+
+      await expect.poll(async () => (await received(page)).length, { timeout: SLOW_MS }).toBeGreaterThan(before)
+      expect((await received(page)).at(-1)?.data.draft.payload.signedAt).toBe(second.payload.signedAt)
+    })
+
+    it('NJ9a, DRF-3: typing sends nothing', async () => {
+      const { page } = session
+      await openFramedPage(page, 'typed')
+      await settle(page)
+      const before = (await received(page)).length
+
+      await valueField(page).pressSequentially(`typed ${run}`)
+      await settle(page)
+
+      expect(await received(page)).toHaveLength(before)
+    })
+
+    it('NJ9a, DRF-4: an accepted draft shows nothing', async () => {
+      const { page } = session
+      await openFramedPage(page, 'accepted')
+
+      await saveValue(page, `accepted ${run}`)
+      await draftHolding(page, `accepted ${run}`)
+      await settle(page)
+
+      expect(await page.getByText(/Preview (unavailable|refused)/).count()).toBe(0)
+    })
+  })
+
+  describe('a draft that cannot be shown', () => {
+    it('NJ9b, DRF-4: a refused draft is shown', async () => {
+      const { page } = session
+      const name = pageName('refused')
+      await framedPage(page, name, site.url(name, 'node-unpublished: Hero'))
+      await openPage(page, name)
+
+      await saveValue(page, `refused ${run}`)
+
+      await reported(page, 'Preview refused: node-unpublished: Hero')
+    })
+
+    it('NJ9b, DRF-1, DRF-4: a slot under its minimum is shown as unavailable', async () => {
+      const { page } = session
+      const name = pageName('strict')
+      await framedPage(page, name, site.url(name), STRICT_COMPONENT)
+
+      await openPage(page, name)
+
+      await reported(page, /Preview unavailable: pages\/slot-under-minimum: /)
+      await settle(page)
+      expect(await received(page)).toEqual([])
+    })
+  })
+
+  describe('a preview URL of another scheme', () => {
+    it('NJ9c, PGE-6: a javascript: preview URL is refused in the dialog', async () => {
+      const { page } = session
+      const name = await framedPage(page, pageName('dialog'))
+      await openPage(page, name)
+
+      await submitPreviewURL(page, 'javascript:parent.ran=1')
+
+      await reported(page, INVALID_PREVIEW_URL)
+      await page.reload()
+      await hydrated(page)
+      await shown(page.locator('iframe'))
+      expect(await page.locator('iframe').getAttribute('src')).toBe(site.url(name))
+    })
+  })
+
+  describe('navigating between pages', () => {
+    it('NJ9a, DRF-3: navigating to another page opens it afresh', async () => {
+      const { page } = session
+      const a = await framedPage(page, pageName('a'))
+      await build(page, a)
+      await saveValue(page, `changed ${run}`)
+      const b = await framedPage(page, pageName('b'))
+      await build(page, b)
+      await openPage(page, a)
+      expect((await latestDraft(page)).payload.name).toBe(a)
+
+      await navigateByLink(page, b)
+      await sendReady(page, a)
+      await sendReady(page, b)
+      await settle(page)
+
+      expect(await received(page)).toEqual([])
+    })
+  })
+
+  describe('a preview URL stored already', () => {
+    it('NJ9c, DRF-2: a stored preview URL with credentials is not framed', async () => {
+      const { page } = session
+      const name = pageName('credentials')
+      await withStoredPreviewURL(page, name, 'https://user:pass@127.0.0.1:1/')
+
+      await expectNotFramed(page, name)
+    })
+
+    it('NJ9c, DRF-2: a stored javascript: preview URL is not framed', async () => {
+      const { page } = session
+      const name = pageName('scripted')
+      await withStoredPreviewURL(page, name, 'javascript:parent.ran=1')
+
+      await expectNotFramed(page, name)
+
+      expect(await page.evaluate(() => (window as unknown as { ran?: unknown }).ran)).toBeUndefined()
+    })
+  })
+})

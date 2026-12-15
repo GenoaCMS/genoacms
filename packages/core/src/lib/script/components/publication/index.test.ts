@@ -129,7 +129,7 @@ const header = {
   attributes: {
     'attr-1': {
       uid: 'attr-1',
-      name: 'attr-1',
+      name: 'heading',
       type: 'string',
       schema: { title: 'heading', description: '', required: false }
     }
@@ -583,5 +583,52 @@ describe('a damaged security policy', () => {
       .rejects.toThrow('security-policy/damaged: not JSON. An administrator must rewrite it on /configuration/security.')
     expect(compilations.count).toBe(0)
     expect(writes).toEqual([])
+  })
+})
+
+describe('publishing and prop names', () => {
+  const KINDS = ['prebuilt', 'dynamic'] as const
+  const UUID_NAME = '550e8400-e29b-41d4-a716-446655440000'
+
+  const headerNamed = (type: 'prebuilt' | 'dynamic', name: string) => ({
+    ...header,
+    type,
+    attributes: { 'attr-1': { ...header.attributes['attr-1'], name } }
+  })
+
+  const unchangedDefinition = () => ({
+    ...definition,
+    publishedBody: GOOD_SOURCE,
+    publishedSignature: PUBLISHED_SIGNATURE
+  })
+
+  it('PUB-4, PUB-6, CMP-15: publishComponent refuses a header of either kind with an unqualified prop name and writes nothing', async () => {
+    const unqualified: Array<[string, RegExp]> = [
+      ['', /^components\/missing-prop-name: /],
+      [UUID_NAME, /^components\/invalid-prop-name: /]
+    ]
+
+    for (const type of KINDS) {
+      for (const [name, message] of unqualified) {
+        stored = headerNamed(type, name)
+
+        await expect(publishComponent(order, 'user-1'), `${type} "${name}"`).rejects.toThrow(message)
+        expect(writes, `${type} "${name}"`).toEqual([])
+      }
+    }
+  })
+
+  it('PUB-2, PUB-4: naming props on a previously published component allows republishing', async () => {
+    for (const type of KINDS) {
+      writes.length = 0
+      published = { headerDigest: describingDigest(headerNamed(type, UUID_NAME) as never) }
+      stored = headerNamed(type, 'heading')
+      draft = unchangedDefinition()
+
+      await publishComponent(order, 'user-1')
+
+      expect(writes, type).toContain('publication')
+      expect(writes, type).toContain('pointer')
+    }
   })
 })

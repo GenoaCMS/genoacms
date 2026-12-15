@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
+  import { Children } from '@genoacms/svelte'
   import { ui } from '@genoacms/demo-support/ui'
-  import GenoaChildren from '../../genoa/GenoaChildren.svelte'
   import { galaxy } from '../../galaxy'
 
   const { anchor, eyebrow, heading, intro, content }: {
@@ -17,6 +17,6 @@
   </div>
   <div class={ui.galaxyStage}>
     <canvas class={ui.galaxyCanvas} {@attach galaxy.mount}></canvas>
-    <div class={ui.galaxyOverlay}><GenoaChildren nodes={content} /></div>
+    <div class={ui.galaxyOverlay}><Children nodes={content} /></div>
   </div>
 </section>

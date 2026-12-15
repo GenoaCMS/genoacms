@@ -2,8 +2,8 @@
 type: architecture
 title: Components and pages
 prefix: N
-codes: [CMP, SRC, HIS, PUB, PGE, TRE]
-verified: 0bf6d1d4
+codes: [CMP, SRC, HIS, PUB, PGE, TRE, DRF]
+verified: 2587e32c
 ---
 
 # Components and pages
@@ -21,8 +21,8 @@ code when it has some. Building a page signs a tree that pins, for every node, t
 its component current at that moment. A consumer, through `@genoacms/sdk`, verifies both and renders.
 
 This document covers what core does with them: the catalog of component headers, the source of a
-dynamic component, the editing history, publication, page entries and their editing, and the
-published page tree.
+dynamic component, the editing history, publication, page entries and their editing, the
+published page tree, and the preview of a saved page in a consuming site.
 
 ```
 registrar ──CMP──▶ .genoacms/components/headers/<uid>.json (+ .history)
@@ -32,6 +32,8 @@ publish ───PUB──▶ .genoacms/components/public/<uid>/<publicationId>.
                   .genoacms/components/publications/<uid>.json            pointer, rewritten
 pages ─────PGE──▶ .genoacms/pages/entries/<name>                         draft tree, with history
 build ─────TRE──▶ .genoacms/pages/readables/<name>                       signed tree, pins publications
+                  .genoacms/pages/builds/<name>                          digest of the contents built (DRF-5)
+preview ───DRF──▶ nothing stored: a signed draft of the saved page, posted to the site in the editor's frame
                                          ▲
 consumer (@genoacms/sdk) reads the two signed documents, verifies, renders
 ```
@@ -42,7 +44,7 @@ quotes; the language adapter contract and the static analysis ruleset (`@genoacm
 RFC-0011); the security policy that supplies the guard ceilings and the allowed origins; signing
 keys, the key registry and the envelope (no document yet; [`collections.md`](collections.md) COL-7
 uses the same envelope); the grant model behind the permissions named here (no document yet); the
-consumer SDK's verification and rendering ([`sdk.md`](sdk.md)); the storage browser that answers file
+consumer SDK's verification and rendering, and how a site receives a draft ([`sdk.md`](sdk.md) PRV); the storage browser that answers file
 pickers ([`storage.md`](storage.md)).
 
 ### Use cases
@@ -60,9 +62,11 @@ flowchart LR
     NJ6([Build a page])
     NJ7([Delete pages])
     NJ8([Set a page's webhooks])
+    NJ9([Preview a saved page])
   end
-  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8
+  user --- NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9
   NJ6 --- site
+  NJ9 --- site
   NJ3 --- site
   NJ5 -. includes .-> NJ3
 ```
@@ -77,6 +81,7 @@ flowchart LR
 | NJ6 | Build a page | User, Consuming site | |
 | NJ7 | Delete pages | User | |
 | NJ8 | Set a page's webhooks | User | |
+| NJ9 | Preview a saved page | User, Consuming site | |
 
 ### Scenarios
 
@@ -103,6 +108,25 @@ just created has nothing to step.
 
 **NJ1c. A user limits a document reference to some collections.** CMP-14, CMP-13, CMP-8. The
 attribute offers every collection of the catalog; choosing none accepts any.
+
+**NJ1d. A user sets prop names on a component.** CMP-15, CMP-8.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant S as Default bucket
+  U->>R: add attribute to a component (CMP-15)
+  R-->>U: card with Label and empty Prop name (CMP-15)
+  alt user enters a non-qualifying prop name and submits
+    U->>R: updateComponent with invalid, reserved, or duplicate prop name (CMP-8)
+    R-->>U: visible error toast; nothing written (CMP-15, CMP-8)
+  else user leaves prop name empty or enters a qualifying prop name and submits
+    U->>R: updateComponent with version (CMP-8)
+    R->>S: write the header if its version still matches (HIS-2)
+    R-->>U: Component updated, new version (CMP-8)
+  end
+```
 
 **NJ2a. A user codes a dynamic component.** SRC-2, SRC-3, SRC-4, HIS-1.
 
@@ -153,8 +177,26 @@ sequenceDiagram
 **NJ3b. The language adapter refuses the body.** PUB-3, PUB-6. The first fatal diagnostic is
 reported with its line, and nothing is written.
 
-**NJ3c. A user publishes a prebuilt component.** PUB-1, PUB-5, PUB-6. The publication carries the
+**NJ3c. A user publishes a prebuilt component.** PUB-1, PUB-4, PUB-5, PUB-6. The publication carries the
 signed header and no executable, and the registrar's dialog passes the note typed into it.
+
+**NJ3d. Publishing refuses a component with an unqualified prop name.** PUB-4, PUB-6, CMP-15.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant P as Publishing
+  participant S as Default bucket
+  U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
+  P->>S: read header and pointer (PUB-1)
+  P->>P: check every attribute's prop name before analysis and signing (PUB-1, PUB-4, CMP-15)
+  P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
+  U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
+  U->>P: publishComponentRemote again (PUB-1)
+  P->>S: write signed publication and pointer (PUB-2, PUB-4, PUB-5)
+  P-->>U: Component published (PUB-6)
+```
 
 **NJ4a. A user deletes a component.** CMP-9. `Yes, delete` stays disabled until the component's
 name is typed in full; the header, its history, the source directory, the publications and the
@@ -232,7 +274,7 @@ sequenceDiagram
   Note over G: the tree carries the references, not the documents (TRE-5)
 ```
 
-**NJ6a. A user builds a page, and a consuming site reads it.** TRE-1, TRE-2, PGE-9.
+**NJ6a. A user builds a page, and a consuming site reads it.** TRE-1, TRE-2, PGE-9, DRF-5.
 
 ```mermaid
 sequenceDiagram
@@ -244,7 +286,9 @@ sequenceDiagram
   U->>G: Build
   G->>S: read the entry and each component's pointer (TRE-2)
   G->>K: sign the tree, each node pinning its publication (TRE-1, TRE-2)
+  G->>S: remove .genoacms/pages/builds/<name> (DRF-5)
   G->>S: write .genoacms/pages/readables/<name> (TRE-1)
+  G->>S: write .genoacms/pages/builds/<name>, the digest of the contents built (DRF-5)
   C->>S: read the tree and the publications it pins, and verify
   Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (PGE-9)
 ```
@@ -312,6 +356,61 @@ dialog shows `pages/webhook-origin-not-allowed: <origin>`, and nothing is writte
 holding `config:security:manage` adds the origin to `Webhook origins` on `/configuration/security`
 first.
 
+**NJ9a. A user sees the saved page in the consuming site.** DRF-1, DRF-2, DRF-3, DRF-4, DRF-5,
+PGE-10, `sdk.md` PRV-2, PRV-3.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page editor
+  participant K as Current subordinate key
+  participant S as Default bucket
+  participant C as Consuming site, in the frame
+  U->>G: open the page, holding pages:read (PGE-3, PGE-10)
+  G-->>U: the site, framed at its http: or https: preview URL (DRF-2)
+  G->>S: read the entry, its headers and pointers, and its build record (DRF-1, DRF-5)
+  G->>K: sign the draft of the saved page, with the time (DRF-1)
+  C-->>G: ready, with the page's name (PRV-2)
+  opt the entry's contents differ from those its last build recorded (DRF-3, DRF-5)
+    G->>C: the draft, to the preview URL's origin only (DRF-3)
+    C-->>U: the saved page, in place of the published one (PRV-3)
+  end
+  loop each save, build, added node, undo or redo
+    U->>G: save
+    G->>K: sign the draft of the saved page, with the time (DRF-1)
+    G->>C: the draft, also when the contents equal those built (DRF-3)
+    C-->>G: accepted (PRV-3)
+  end
+  C-->>G: ready again, after the site reloads or shows the page again (PRV-2)
+  G->>C: the latest draft (DRF-3)
+  Note over G,S: nothing is written for a draft, and no webhook is told (DRF-1)
+  Note over U,G: typing sends nothing; the editor shows nothing while the site accepts (DRF-4)
+```
+
+**NJ9b. No draft can be built, or the site refuses one.** DRF-1, DRF-4, `sdk.md` PRV-3.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Page editor
+  participant C as Consuming site, in the frame
+  U->>G: save
+  alt a slot under its minimum, or another failure of building (DRF-1)
+    G-->>U: Preview unavailable: <reason> (DRF-4)
+  else the site refuses the draft: a component it lacks, or a node with no publication (node-unpublished)
+    G->>C: the draft (DRF-3)
+    C-->>G: refused, with the reason (PRV-3)
+    G-->>U: Preview refused: <reason> (DRF-4)
+  end
+  Note over C: what the site shows stays (PRV-3)
+```
+
+**NJ9c. A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed.**
+PGE-6, DRF-2, `agent-access.md` TOL-14. Saving one in the dialog `Edit preview URL:` shows
+`pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
+written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
+an http: or https: URL without credentials` in its place, and obtains and posts no draft.
+
 ### Decisions
 
 | # | Decision | Where |
@@ -330,6 +429,9 @@ first.
 | NU16 | 2026-12-13: nothing stops a referenced document or collection from being deleted, or a collection from leaving the accepted ones; the node editor warns of it. A user may add a reference only into a collection they can read. | ND24; PGE-14, PGE-17 |
 | NU17 | 2026-12-13: whoever opens a node sees each document it references whole, read by the server, also from a collection they cannot read; they can only remove such a reference. Accepted as a deliberate exception to the field and collection permissions of `collections.md` DOC-1 and DOC-2. | ND25; PGE-15, PGE-17 |
 | NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
+| NU19 | 2026-12-14: Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
+| NU20 | 2026-12-14: The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
+| NU21 | 2026-12-14, issue #30: The page editor previews the saved, unpublished page in the consuming site framed at its preview URL. It sends one draft when it opens a page whose saved entry differs from the entry its last build used, then one per save, none while typing. The server builds the draft as building builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. No draft is written to storage. Dynamic components run their published code only. Whoever may open the page may obtain its draft (`pages:read`). A preview URL is empty or an `http:` or `https:` URL without credentials: saving another is refused, and one already stored is not framed. | ND31 to ND36; DRF-1 to DRF-5, PGE-6, PGE-10, `agent-access.md` TOL-14, `sdk.md` FU9 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -506,6 +608,76 @@ screens and `get_page` leave them out for a principal without `pages:publish`.
 such a URL is a secret, and `pages:read` is held by every editor.
 *Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WHU8).
 
+**ND29. Prop names are checked on save and publish for both kinds, never by header validity (CMP-15, PUB-4).** Existing headers carry UUIDs in `attribute.name` and stay readable under CMP-4 and CMP-7. A newly added attribute of either kind starts with an empty `name` that may be saved as a draft; non-empty prop names must qualify on save, and every attribute must have a qualifying prop name before publishing.
+*Why:* refusing legacy headers under CMP-4 would make existing components vanish from the catalog instead of letting authors name their props and republish. Applying the same prop-name rules to dynamic components documents each parameter and lets a later RFC switch them to named props without migrating data. Allowing an empty prop name on save lets authors configure attributes before publishing without losing drafts.
+*Cost:* an author can save a draft with an empty prop name and hit the refusal at publish time; saving an untouched legacy component of either kind requires fixing its UUID prop names first.
+
+**ND30. A dynamic component's parameter is its prop name, or nothing (SRC-3, PUB-1).** It supersedes the conversion of `schema.title` into an identifier, which only the adapter's source recorded. A name the adapter cannot declare is refused, never altered. Publishing checks prop names before analysis.
+*Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
+*Cost:* CMP-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
+
+**ND31. A draft is the tree building would write now, built on the server from
+the stored entry (DRF-1).**
+
+```ts
+{ alg: 'ML-DSA-65', keyId, signature, type: 'genoacms.pageDraft.v1',
+  payload: { draft: true, name: 'home', signedAt: 1797206400000, root } }   // root: TRE-2
+```
+
+The request names the page and nothing else, and nothing is stored.
+*Why:* the site then shows what building would publish, each node pinning its component's current
+publication, so only published component code runs (NU21). Nothing a client sends is signed.
+*Cost:* every save builds the tree again: the headers, the pointers, the linked entries and the
+public URLs are read again, and the draft is signed.
+
+**ND32. "Differs from its publication" compares entries, through a record the
+build writes (DRF-3, DRF-5).** Nothing recorded which entry a build used: the tree carries no mark of
+it (TRE-1), the delivery record is deleted once delivered, and `page.build` names only the page. So
+every build records the digest of the contents it built:
+
+```json
+{ "contentsDigest": "3f0c…a91e" }
+```
+
+The draft's answer compares it with the digest of the entry's contents now. A page never built, or
+whose record is absent or unreadable, differs. The record is removed before the tree is written,
+and written after it.
+*Why:* the author decided that a saved change is what differs. Comparing digests reads one small
+object, where comparing trees would read and verify the published tree on every draft. Removing the
+record first means a build that fails halfway leaves none, which counts as differing.
+*Cost:* a component published again since the last build, a changed header, or a linked page's
+changed preview URL does not count as a difference, though a build would publish it. The record is
+not signed: whoever can write the bucket can make the opening draft be sent or withheld, and nothing
+more. A page built before RFC-0069 has no record, so it differs until it is built again.
+
+**ND33. After a save, the draft is sent even when it equals the publication
+(DRF-3).**
+*Why:* the site keeps the draft it was given until another replaces it (`sdk.md` PRV-3). Undoing back
+to the published state, or building, must show that state.
+*Cost:* the site resolves a draft equal to the page it has published.
+
+**ND34. The channel is bound to the frame's window and to the preview URL's
+origin (DRF-3).** The editor posts only to the frame's window, with that origin as the target, and
+reads only messages from that window and origin.
+*Why:* a draft is a signed document with no expiry (`sdk.md` FD14). Any other receiver could keep it,
+and any other sender could answer for the site.
+*Cost:* a site that redirects to another origin, `www.` included, is not previewed until the preview
+URL names where it lands.
+
+**ND35. A preview URL is empty or `http:` or `https:`, when it is saved and when it
+is framed (PGE-6, DRF-2, `agent-access.md` TOL-14, NF36).**
+*Why:* a frame's `javascript:` URL runs in the CMS's origin, and a preview URL is set by any content
+editor or agent. A user name or password in it would reach public trees through internal links
+(TRE-3), as PGE-18 refuses them in webhook URLs. Refusing it on save keeps it out of storage, and checking it when framing covers what
+is stored already, without a migration. The channel also needs an origin.
+*Cost:* a page holding another scheme shows no preview until its URL is changed. Its value still
+reaches internal links in built trees (TRE-3), which only a site's own rendering guards.
+
+**ND36. The editor shows only the answer to the latest draft it posted (DRF-4).**
+*Why:* the site refuses an earlier draft as superseded when a later one wins, which says nothing about
+what it shows.
+*Cost:* a refusal of an earlier draft for another reason is not shown.
+
 ### Findings
 
 Found on 2026-10-27 by reading the code at `8161e000`, and not reproduced, unless the row says
@@ -548,6 +720,7 @@ otherwise.
 | NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
+| NF36 | **A content editor can run script in the CMS as anyone who opens the page.** Breaks nothing stated: no statement says what the page editor frames. The editor frames the stored `previewURL` as given, and `changePreviewURL` (PGE-6) and `set_preview_url` (`agent-access.md` TOL-14) store any string. A `javascript:` URL then runs in the CMS's origin, with the session of whoever opens the page. Found 2026-12-14 by reading the editor's layout while drafting RFC-0069; not reproduced in a browser. | fixed, RFC-0069 (`2587e32c`): PGE-6 and `agent-access.md` TOL-14 refuse to store, and DRF-2 refuses to frame, any URL but `http:` and `https:` |
 
 ### History
 
@@ -645,6 +818,7 @@ Every object is in the default bucket. *Flatted* is the serialization of the `fl
 | publication pointer (PUB-5) | `.genoacms/components/publications/<uid>.json` | Flatted | on every publication |
 | page entry (PGE-1) | `.genoacms/pages/entries/<name>` | Flatted | on every page edit |
 | published page tree (TRE-1) | `.genoacms/pages/readables/<name>` | JSON, signed | on every build |
+| build record (DRF-5) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
 
 A file in `headers/` whose name ends in `.history` is not a component. The catalog's references are
 the other file names, without `.json`.
@@ -664,7 +838,7 @@ interface ComponentHeader {
   type: ComponentType
   name: string                                // a label; not unique, not an identifier
   attributes: Record<string, Attribute>       // keyed by the attribute's uid (CMP-3)
-  attributeOrder: string[]                    // attribute uids, in the order a consumer passes them
+  attributeOrder: string[]                    // attribute uids, in display order (and parameter order for dynamic components)
 }
 ```
 
@@ -674,8 +848,10 @@ interface ComponentHeader {
 #### CMP-3 · Attributes
 
 An attribute is `{ uid, name, type, schema }`, where `schema` is a meta-schema of its value, of the
-`Attribute` union of `@genoacms/internal/attributes`. Its name, as pages and the published tree use
-it, is `schema.title`.
+`Attribute` union of `@genoacms/internal/attributes`. Its label in the page editor and its key in
+the published page tree (TRE-2) is `schema.title`. `name` is the prop name for every attribute
+(CMP-15): for a prebuilt component it is the key under which the consuming site receives its value,
+and for a dynamic component it names the parameter (SRC-3). `uid` keeps its role as identity.
 
 | `type` | `schema.type` | Value on a page (PGE-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
@@ -692,7 +868,7 @@ Every schema has `title`, `description` and `required`. An unset constraint is a
 `multipleOf`) and page value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
 `minimum`/`maximum` of `0` are preserved.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### CMP-4 · A valid header
@@ -709,10 +885,12 @@ not valid reads as absent.
 #### CMP-5 · Attribute names
 
 Before anything is read or written, saving a header (CMP-8) refuses one where two attributes share
-a name, compared as `schema.title` trimmed and case-sensitive, with an error whose message starts
+a `schema.title`, compared trimmed and case-sensitive, with an error whose message starts
 with `components/duplicate-attribute-name:` and quotes each shared name (an empty one as
-`an empty name`). It refuses one with an attribute named `passthrough`, which every component
-receives as a parameter, with an error whose message starts with `components/reserved-attribute-name:`.
+`an empty name`). It refuses one with an attribute whose trimmed `schema.title` is `passthrough`,
+with an error whose message starts with `components/reserved-attribute-name:`. Before anything is
+read or written, saving a header of either kind also enforces CMP-15 (Prop names) on every non-empty
+`attribute.name`.
 
 - Test: `packages/core/src/lib/script/components/componentHeader/component/attributeNames.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`
 - Level: unit
@@ -740,22 +918,28 @@ one, with its history depth (HIS-1) and the time of its last publication, and an
 `No such component` for a reference with no valid header (`ObjectNotFoundError`, invalid JSON, or
 JSON failing CMP-4). Any other storage failure reading a header propagates.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### CMP-8 · Saving a header
 
 The remote command `updateComponent({ header, version })` validates the header against CMP-4 and
-applies CMP-5. A header whose `uid` names no stored component is refused with
-`components/no-such-component: <uid> does not exist.` The header is stored with the stored `type`,
-whatever `type` it carries, conditionally on `version` (HIS-2), and the step is recorded (HIS-1).
-It answers `{ status: 'success', text: 'Component updated', historyLength, futureLength, version }`;
-`{ status: 'fail', text: 'Invalid data' }` for an invalid argument; `{ status: 'fail', text }` with
-the error's message for a CMP-5 refusal, an unknown component or a conflict; and throws any other
-failure. The form actions `undo` and `redo` of `/components/registrar/<uid>` take the form field
-`version` and step its history (HIS-1, HIS-2).
+applies CMP-5 (including CMP-15 on every non-empty `attribute.name`). A header whose `uid` names no
+stored component is refused with `components/no-such-component: <uid> does not exist.` The header is
+stored with the stored `type`, whatever `type` it carries, conditionally on `version` (HIS-2), and
+the step is recorded (HIS-1).
 
-- Test: `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/e2e/components.test.ts`
+| Case | Answer |
+| :-- | :-- |
+| Valid save | `{ status: 'success', text: 'Component updated', historyLength, futureLength, version }` |
+| Invalid argument or CMP-4 failure | `{ status: 'fail', text: 'Invalid data' }` |
+| CMP-5, CMP-15, unknown component, or HIS-2 conflict | `{ status: 'fail', text }` with the error's message |
+| Any other failure | Thrown |
+
+The form actions `undo` and `redo` of `/components/registrar/<uid>` take the form field `version`
+and step its history (HIS-1, HIS-2).
+
+- Test: `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### CMP-9 · Deleting a component
@@ -863,6 +1047,37 @@ unchosen. `minItems` and `maxItems` are edited as for `storageResource`.
 - Test: `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/DocumentReference.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
+#### CMP-15 · Prop names
+
+Every attribute of both component kinds carries its prop name in `attribute.name`, including slots
+(`components` attributes). `children` is not reserved, and a component MAY have several slots. A
+prop name **qualifies** when all three hold:
+
+- it matches `^[A-Za-z][A-Za-z0-9_]*$` (an ASCII letter followed by ASCII letters, digits, or `_`);
+- it is unique within the component (case-sensitive);
+- it is not one of the 11 reserved names: `key`, `ref`, `is`, `passthrough`, `constructor`,
+  `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString`,
+  `valueOf` (the legacy `Object.prototype` names starting with `__` are already excluded by the
+  leading ASCII letter rule).
+
+A stored header whose prop names do not qualify stays valid under CMP-4 and readable under CMP-7.
+On `/components/registrar/<uid>` for both component kinds, each attribute shows a `Label:` input
+bound to `schema.title` and a `Prop name:` input bound to `attribute.name`. Adding a new attribute
+to any component initializes `name` to `''`.
+
+Saving a header of either kind (CMP-8) allows empty `name` (`''`) so drafts can be saved before
+publishing. For every non-empty `attribute.name`, checked in `attributeOrder`, saving refuses
+before anything is read or written on the first violation, and the registrar shows the error text:
+
+| Case | Condition | Error message |
+| :-- | :-- | :-- |
+| Invalid syntax | Non-empty `name` fails `^[A-Za-z][A-Za-z0-9_]*$` | `components/invalid-prop-name: "<name>" is not a valid prop name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| Reserved name | `name` is in the 11 reserved names | `components/reserved-prop-name: "<name>" is a reserved prop name. Choose another prop name.` |
+| Duplicate name | Two attributes carry the same non-empty `name` | `components/duplicate-prop-name: "<name>" is used by more than one attribute. Each attribute must have a unique prop name.` |
+
+- Test: `packages/internal/src/components/attributes.test.js`, `packages/core/src/lib/script/components/componentHeader/component/attributeNames.test.ts`, `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Attribute.browser.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
 ### Source
 
 #### SRC-1 · A source definition
@@ -898,7 +1113,31 @@ The preview is the language adapter's `emitSignature` of the header's `attribute
 `attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
 shape being emitted. It is returned, not raised, when it has diagnostics.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/core/e2e/components.test.ts`
+The `typescript` adapter declares one parameter per attribute, in `attributeOrder`, before the
+reserved arguments (`sdk.md` RND-2). A parameter's name is the attribute's prop name,
+`attribute.name`, unchanged (CMP-15). Neither `schema.title` nor `uid` names a parameter.
+
+An attribute whose prop name cannot name a parameter gets none, and one `fatal` diagnostic. Its
+`type` is `language-rule`, and the first matching row decides it:
+
+| Prop name | `rule` | `message` |
+| :-- | :-- | :-- |
+| empty | `unnameable-attribute` | `One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.` |
+| of invalid syntax (CMP-15) | `unnameable-attribute` | `The prop name "<name>" cannot be a parameter name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| reserved by CMP-15, or `bridge` or `dom` | `reserved-parameter-name` | `The prop name "<name>" is reserved and cannot name a parameter. Choose another prop name.` |
+| a reserved word of TypeScript | `reserved-parameter-name` | `The prop name "<name>" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.` |
+| taken by an earlier parameter | `colliding-attribute-names` | `More than one attribute has the prop name "<name>". Each attribute must have a unique prop name.` |
+
+The reserved words of TypeScript are these:
+
+```text
+arguments await break case catch class const continue debugger default delete do else enum
+eval export extends false finally for function if implements import in instanceof interface
+let new null package private protected public return static super switch this throw true try
+typeof var void while with yield
+```
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### SRC-4 · Saving a body
@@ -973,6 +1212,7 @@ check permissions (CMP-11)
 read the header            — none: components/no-such-component: <uid> does not exist.
 read the definition (dynamic) and the pointer
 apply PUB-2
+refuse an unqualified prop name (PUB-4)
 publicationId = random UUID; publishedAt = now (ms since epoch)
 dynamic: read the security policy once; analyze (PUB-3); compile (PUB-3); emit the signature
 sign the publication (PUB-4) with the current subordinate key
@@ -1010,7 +1250,7 @@ either refuses the publication with its message, followed by ` (line <l>)` or
 no fatal diagnostic with `The adapter for '<language>' returned no code and gave no reason`. The
 analysis's warnings are returned to the publisher (PUB-6).
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### PUB-4 · The publication
@@ -1038,12 +1278,22 @@ interface ComponentPublication {
 }
 ```
 
-Building it refuses, before signing: a blank `uid`, `publicationId`, `publisherId`, `name` or
-`platform`; a timestamp that is not a finite number; a prebuilt component with `executables`; a
-dynamic one with none; an empty `executableCode`; ceilings that are not three positive whole
-numbers; two executables for one platform. A dynamic component's publication has one executable.
+Building it refuses, before signing, when any of these holds:
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/pages.test.ts`
+| Case | Outcome |
+| :-- | :-- |
+| Blank `uid`, `publicationId`, `publisherId`, `name`, or `platform` | Refused |
+| Timestamp that is not a finite number | Refused |
+| Prebuilt component with `executables`, or dynamic component with none | Refused |
+| Empty `executableCode`, non-positive/non-integer ceilings, or duplicate platform | Refused |
+| Attribute with a `schema.title` whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` |
+| Attribute whose `name` is empty and `schema.title` empty or absent | Refused with `components/missing-prop-name: attribute <uid> has no prop name. Set a prop name on every attribute before publishing.` |
+| Attribute whose `name` is invalid, reserved, or duplicated (CMP-15) | Refused with the exact CMP-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
+
+Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUB-3's analysis, so both kinds are refused with these messages (PUB-1). A dynamic component's publication has one executable.
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PUB-5 · Writing a publication
@@ -1080,7 +1330,7 @@ publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It a
 when denied (matching `collections.md` DOC-5 and CMP-6), and answers `{ status: 'fail', text }` with
 the error's message for every other refusal.
 
-- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### PUB-7 · Composable components
@@ -1199,7 +1449,14 @@ The form action `changePreviewURL` reads `value` and `version` and writes `value
 `{ reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as stored, and it
 succeeds on an entry with a node whose component has no header.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+A `value` is accepted when it is `''`, meaning no preview. It is also accepted when a URL parser reads
+it as an absolute `http:` or `https:` URL with no user name or password. Any other fails with 400
+`{ reason: 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials' }`,
+before the entry is read, and nothing is written. The dialog `Edit preview URL:` shows the reason. A
+preview URL stored already is not checked again: other actions write it back as stored, and DRF-2
+decides whether it is framed.
+
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### PGE-7 · Undoing and redoing a page
@@ -1220,11 +1477,13 @@ page entry outside the current deletion batch contains an internal link (`isExte
 Deleting a page removes its entry, and then its published tree. A failure to remove the entry
 propagates. A failure to remove the tree is logged as a warning
 `[genoacms:pages] deleted the entry for <name> but not its readable tree: <message>. …`, and the
-deletion succeeds. The form action `deleteSelected` of `/components/pages` deletes by name, passing
+deletion succeeds. It then removes the page's build record (DRF-5). A failure to
+remove it is logged as a warning
+`[genoacms:pages] deleted <name> but not its build record: <message>`, and the deletion succeeds. The form action `deleteSelected` of `/components/pages` deletes by name, passing
 the whole selected batch as the sibling set, with the input, refusals and answers of CMP-9's
 `deleteSelected`.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`
 - Level: unit, e2e
 
 #### PGE-9 · Pages and the components they use
@@ -1250,23 +1509,24 @@ Each operation requires its permission before writing:
 | setting the webhook URLs, PGE-18 (a page's webhook URLs) | `pages:publish` |
 | adding a collection reference, PGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
 | reading the documents a node references, PGE-15 (reading referenced documents) | `pages:read` alone |
+| obtaining a draft of the saved page, DRF-1 (a draft of the saved page) | `pages:read` alone |
 | deleting, PGE-8 (deleting a page) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, PUB-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACT-4 (denials), and offers no component to create a page from.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
 
 A page name has 1 to 200 characters, none of them `/`, `\` or a control character (U+0000 to
-U+001F, U+007F), and is neither `.` nor `..`. It is appended to `.genoacms/pages/entries/` and
-`.genoacms/pages/readables/` as given, never through a path library. Creating a page with any other
+U+001F, U+007F), and is neither `.` nor `..`. It is appended to `.genoacms/pages/entries/`,
+`.genoacms/pages/readables/` and `.genoacms/pages/builds/` as given, never through a path library. Creating a page with any other
 name fails with 400 `{ reason: 'pages/invalid-name' }`, and with a name an entry already has, with
 409 `{ reason: 'pages/exists' }`; nothing is written. A page is created only if no entry of its name
 exists (`ifAbsent`).
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`
+- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`
 - Level: unit
 
 #### PGE-12 · Editing a link
@@ -1403,10 +1663,11 @@ slot holds fewer children than `minItems`, building fails with `pages/slot-under
 entry into a tree (TRE-2) from its root node, signs it as an envelope of the type
 `genoacms.pageTree.v1` with the current subordinate key, as COL-7 describes the envelope, and writes
 it to `.genoacms/pages/readables/<name>`, replacing any tree there. The tree records neither who
-built it nor when. Reading a tree back verifies it; one that does not verify fails with an error
+built it nor when. Before writing the tree, building removes the page's build
+record, and after it writes the record anew (DRF-5). Reading a tree back verifies it; one that does not verify fails with an error
 whose message starts with `pages/tree-unverifiable:`, and an absent one is none.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`
 - Level: unit, e2e
 
 #### TRE-2 · A node of the tree
@@ -1467,4 +1728,140 @@ webhooks failed: <url> (<reason>), …. An administrator can resend them on /con
 naming each URL that failed with its reason.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Level: unit, e2e
+
+### Page preview
+
+#### DRF-1 · A draft of the saved page
+
+Obtaining a draft of a page builds, from the page's stored entry, the tree that building would write
+now (TRE-1, TRE-2, TRE-3, TRE-5), with TRE-1's refusal of a slot under its minimum. It signs the tree
+with the current subordinate key (`signing.md` REG-7) as an envelope of the type
+`genoacms.pageDraft.v1`, whose payload is [`sdk.md`](sdk.md) PRV-1's:
+
+```ts
+{
+  draft: true,
+  name: string,       // the entry's name
+  signedAt: number,   // when it was signed, ms since the Unix epoch
+  root: ReadablePageNode
+}
+```
+
+A request names the page, and nothing else it carries goes into the draft. A node of a component with
+no publication is signed without a pin (TRE-2): the site refuses such a draft with `node-unpublished`
+(`sdk.md` RSL-1), and DRF-4 shows it. Obtaining a draft writes no draft, no tree, no build record and
+no delivery record, and tells no webhook (TRE-6). A draft is never read as a
+published tree: stored at a tree's path, reading it fails with `pages/tree-unverifiable:` (TRE-1).
+
+| Case | Outcome |
+| :-- | :-- |
+| No entry has the name, or a node's component has no header | Refused with `No page named "<name>"` |
+| Building fails (TRE-1, TRE-3) | Refused with the failure's message, such as `pages/slot-under-minimum: …` |
+| The principal lacks `pages:read` | A permission denial (PGE-10) |
+
+- Test: `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
+- Level: unit, e2e
+
+#### DRF-2 · The preview frame
+
+The page editor shows the consuming site beside the node editor:
+
+| Preview URL | Shown |
+| :-- | :-- |
+| `''` | `No preview URL set`, and no frame |
+| Not an absolute URL, of a scheme other than `http:` and `https:`, or with a user name or password | `The preview URL must be an http: or https: URL without credentials`, and no frame |
+| Any other | A frame titled `Preview`, loading the preview URL |
+
+The second row is the rule by which PGE-6 refuses to store a preview URL. A preview URL stored before
+that rule held is not framed either, and nothing migrates it. The preview URL's **origin** is the
+origin of that URL, as a URL parser writes it. Without a frame, the editor obtains no draft and posts
+nothing. A changed preview URL is framed once the editor holds
+the entry that has it.
+
+- Test: `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Level: unit, e2e
+
+#### DRF-3 · Sending drafts
+
+While a page is open in the editor with a frame (DRF-2), the editor speaks `sdk.md` PRV-2's protocol
+with the frame:
+
+| When | The editor |
+| :-- | :-- |
+| It opens the page, also by navigating from another page | Obtains a draft (DRF-1), holding nothing from before. It holds and posts it only when the entry's contents differ from those its last build recorded (DRF-5) |
+| It holds an entry of another version than before, as after any save, build, added node, undo or redo | Obtains a draft, holds it and posts it, also when the contents equal those built |
+| The frame sends `ready` whose `page` is the page's name | Posts the draft it holds, when it holds one |
+| The frame sends `ready` of another page | Nothing |
+| The user types in the node editor | Nothing |
+
+The contents differ when their digest (DRF-5) is not the build record's `contentsDigest`. They also
+differ when the page has no build record, or one that is not a JSON object holding a `contentsDigest`
+of 64 lowercase hex digits. Of the drafts it obtains, the editor holds the one signed last: a draft obtained later but signed earlier is neither held nor posted.
+Once a request for a draft is answered, the answer to a request made before it, a draft or a failure,
+is ignored.
+
+A posted draft is `{ protocol: 'genoacms.preview.v1', kind: 'draft', id, draft }`, with `draft` the
+envelope and `id` a new random UUID for each post. The editor posts only to the frame's window, with
+the preview URL's origin as the target origin. It reads a message only when it comes from the frame's
+window, its origin equals the preview URL's origin, and its `protocol` is `genoacms.preview.v1`. It
+ignores every other message.
+
+- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Level: unit, e2e
+
+#### DRF-4 · What the editor says about the preview
+
+Below the frame, the editor shows at most one line about the preview:
+
+| Case | Shown |
+| :-- | :-- |
+| Obtaining a draft is refused (DRF-1) or fails | `Preview unavailable: <reason>`, the refusal's reason or the failure's message |
+| The frame answers the `id` of the latest posted draft with `refused` | `Preview refused: <reason>` |
+| The frame answers that `id` with `accepted` | Nothing |
+| A draft is obtained | Nothing, until the frame answers it |
+| The frame answers an earlier `id`, or sends an answer without the `id` of a posted draft | No change |
+| The frame answers after obtaining a draft was refused or failed, and before one is obtained | No change |
+| The preview URL changes to another origin | Nothing, until a draft is refused, fails or is answered |
+
+- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Level: unit, e2e
+
+#### DRF-5 · The build record
+
+Every build of a page records the digest of the contents it built, at `.genoacms/pages/builds/<name>`,
+as JSON:
+
+```ts
+interface PageBuildRecord {
+  contentsDigest: string   // 64 lowercase hex digits
+}
+```
+
+`contentsDigest` is the SHA-256 of the JCS canonical form (`signing.md` ENV-2) of the entry's contents
+as the build read them (PGE-3), in this form, with no other member:
+
+```ts
+{
+  rootNodeUid: string,
+  nodes: Record<string, {                  // keyed by node uid
+    uid: string,
+    entryReference: string,
+    data: Record<string, { uid: string, name: string, type: AttributeType, value: AttributeValue }>
+  }>
+}
+```
+
+| Step of a build | Outcome when it fails |
+| :-- | :-- |
+| 1. The record is removed, before the tree is written | The build fails, and writes nothing |
+| 2. The tree is written (TRE-1) | The build fails, with no record |
+| 3. The record is written | `[genoacms:pages] built <name> but did not record what it built: <message>` is logged, and the build succeeds |
+| 4. The webhooks are told (TRE-6) | As TRE-6 says |
+
+Removing an absent record succeeds. The record is not signed, and nothing but DRF-3 reads it. Obtaining a draft reads it. An absent
+record, or one DRF-3 cannot use, is no record. Any other failure to read it fails obtaining the
+draft (DRF-1).
+
+- Test: `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e

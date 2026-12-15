@@ -1,0 +1,329 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { createContext, useContext, act, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { hoistGenoa } from '@genoacms/sdk'
+import {
+  card, gallery, pageOf, prebuiltNode, dynamicNode, asideLoader, readingOrThrowingLoader, textsOf,
+  placeholdersIn
+} from '../test/pages.js'
+
+const ENTRY = './index.js'
+const PARTS = 'h1, article'
+
+const entry = async () => await import(/* @vite-ignore */ ENTRY) as any
+
+const Theme = createContext<string | undefined>(undefined)
+
+const componentsUsing = (Children: any) => ({
+  Gallery: ({ title, start, end }: { title: string, start: unknown, end: unknown }) => (
+    <section data-theme={useContext(Theme)}>
+      <h1>{title}</h1>
+      <div data-start=''><Children nodes={start} /></div>
+      <div data-end=''><Children nodes={end} /></div>
+    </section>
+  ),
+  Card: ({ label }: { label: string }) => <article data-theme={useContext(Theme)}>{label}</article>
+})
+
+const hoisted = async (supplied?: Record<string, unknown>, options: Record<string, unknown> = {}) => {
+  const { react, Children } = await entry()
+  const components = react(supplied ?? componentsUsing(Children))
+  return await hoistGenoa({ components, ...options } as never) as any
+}
+
+/** The provided hoist and a `theme` context around `GenoaPage`. */
+const shown = async (genoa: unknown, page: unknown, props: Record<string, unknown> = {}): Promise<ReactNode> => {
+  const { GenoaProvider, GenoaPage } = await entry()
+  return (
+    <Theme.Provider value='dark'>
+      <GenoaProvider genoa={genoa}><GenoaPage page={page} {...props} /></GenoaProvider>
+    </Theme.Provider>
+  )
+}
+
+const inAct = async (work: () => unknown): Promise<void> => {
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  environment.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    await act(async () => { await work() })
+  } finally {
+    environment.IS_REACT_ACT_ENVIRONMENT = false
+  }
+}
+
+const roots: Root[] = []
+
+const show = async (element: ReactNode) => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(target)
+  roots.push(root)
+  await inAct(() => root.render(element))
+  return { target, root }
+}
+
+const unregistered = () => pageOf(prebuiltNode('Missing'))
+
+/** A page read by name that could not be shown (RSL-4). */
+const absent = () => ({ ok: false, name: 'home', kind: 'absent', reason: "page-absent: nothing is published as 'home'" })
+
+const pageNamed = (name: string, root: unknown) => ({ ok: true, name, root })
+
+interface Follow { name: string, show: (draft?: unknown) => void, unfollow: ReturnType<typeof vi.fn> }
+
+/** The hoist with a spied `ondraft`, which keeps each listener so that a test can hand it drafts. */
+const followingSpy = (genoa: Record<string, unknown>) => {
+  const follows: Follow[] = []
+  const ondraft = vi.fn((name: string, show: Follow['show']) => {
+    const unfollow = vi.fn()
+    follows.push({ name, show, unfollow })
+    return unfollow
+  })
+  return { genoa: { ...genoa, ondraft }, ondraft, follows }
+}
+
+const drafted = () => pageOf(card('drafted'))
+
+/** A rendered `GenoaPage` whose listener the test holds. */
+const showDrafting = async (page: unknown = gallery(), props: Record<string, unknown> = {}) => {
+  const spy = followingSpy(await hoisted())
+  const { target, root } = await show(await shown(spy.genoa, page, props))
+  await vi.waitFor(() => expect(spy.follows).toHaveLength(1))
+  const hand = async (draft?: unknown): Promise<void> => {
+    await inAct(() => spy.follows.at(-1)!.show(draft))
+  }
+  const pass = async (next: unknown): Promise<void> => {
+    const element = await shown(spy.genoa, next, props)
+    await inAct(() => root.render(element))
+  }
+  return { target, root, ...spy, hand, pass }
+}
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) await inAct(() => root.unmount())
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+describe('GenoaPage in React', () => {
+  it('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
+    const { target } = await show(await shown(await hoisted(), gallery()))
+
+    expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
+    expect(textsOf(target, '[data-start] article')).toEqual(['one', 'two'])
+    expect(textsOf(target, '[data-end] article')).toEqual(['three'])
+    expect([...target.querySelectorAll('section, article')].map(one => one.getAttribute('data-theme')))
+      .toEqual(['dark', 'dark', 'dark', 'dark'])
+  })
+
+  it('FWK-1: genoa.render mounts and unmounts a React component', async () => {
+    const genoa = await hoisted()
+
+    const rendered = await genoa.render(gallery())
+
+    expect(rendered).toMatchObject({ ok: true, failures: [] })
+    const host = rendered.value as Element
+    await vi.waitFor(() => expect(textsOf(host, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
+
+    rendered.unmount()
+    await vi.waitFor(() => expect(host.querySelector('section, article')).toBeNull())
+  })
+
+  it('FWK-1: a component that throws while rendering is reported', async () => {
+    const genoa = await hoisted({ Broken: () => { throw new Error('broken') } })
+    const onfailure = vi.fn()
+
+    const rendered = await genoa.render(pageOf(prebuiltNode('Broken')), { onfailure })
+
+    expect(rendered).toMatchObject({ ok: true, failures: [{ component: 'Broken', reason: 'component-threw: Error: broken' }] })
+    expect(onfailure).toHaveBeenCalledTimes(1)
+    expect(onfailure).toHaveBeenCalledWith({ component: 'Broken', reason: 'component-threw: Error: broken' })
+  })
+
+  it('FWK-1: a child that throws is reported under the mounted node', async () => {
+    const { Children } = await entry()
+    const Broken = (): never => { throw new Error('broken') }
+    const genoa = await hoisted({ ...componentsUsing(Children), Broken })
+    const onfailure = vi.fn()
+
+    const rendered = await genoa.render(gallery([prebuiltNode('Broken')], []), { onfailure })
+
+    expect(rendered).toMatchObject({ ok: true, failures: [{ component: 'Gallery', reason: 'component-threw: Error: broken' }] })
+    expect(onfailure).toHaveBeenCalledTimes(1)
+    expect(onfailure).toHaveBeenCalledWith({ component: 'Gallery', reason: 'component-threw: Error: broken' })
+  })
+
+  it('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
+    const genoa = await hoisted({ Broken: () => { throw new Error('broken') } })
+    const onfailure = vi.fn()
+    const element = await shown(genoa, pageOf(prebuiltNode('Broken')), { onfailure })
+    const uncaught = vi.fn()
+    const root = createRoot(document.body.appendChild(document.createElement('div')), { onUncaughtError: uncaught })
+    roots.push(root)
+
+    expect(() => renderToString(element)).toThrow('broken')
+    root.render(element)
+    await vi.waitFor(() => expect(uncaught).toHaveBeenCalled())
+
+    expect(uncaught).toHaveBeenCalledWith(expect.objectContaining({ message: 'broken' }), expect.anything())
+    expect(onfailure).not.toHaveBeenCalled()
+  })
+
+  it('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
+    const genoa = await hoisted(undefined, { loader: asideLoader })
+
+    const { target } = await show(await shown(genoa, pageOf(dynamicNode('Panel', [[card('inside')]], [0]))))
+
+    await vi.waitFor(() => expect(textsOf(target, '[data-dynamic] article')).toEqual(['inside']))
+    const placed = target.querySelector<HTMLElement>('[data-dynamic]')!
+    expect(placed.parentElement?.style.display).toBe('contents')
+  })
+
+  it('FWK-2: a refused page renders nothing and calls onrefused', async () => {
+    const onrefused = vi.fn()
+
+    const { target } = await show(await shown(await hoisted(), unregistered(), { onrefused }))
+
+    await vi.waitFor(() => expect(onrefused).toHaveBeenCalledWith(expect.stringMatching(/^component-not-supplied: /)))
+    expect(target.textContent).toBe('')
+    expect(target.querySelector('section, article')).toBeNull()
+  })
+
+  it('FWK-2: a new page replaces the old', async () => {
+    const genoa = await hoisted()
+    const { target, root } = await show(await shown(genoa, gallery()))
+
+    const next = await shown(genoa, pageOf(card('fresh')))
+    await inAct(() => root.render(next))
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
+    expect(target.querySelector('section')).toBeNull()
+  })
+
+  it('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
+    const genoa = await hoisted()
+
+    const markup = renderToString(await shown(genoa, gallery([dynamicNode('Badge', ['x'])])))
+
+    const rendered = new DOMParser().parseFromString(markup, 'text/html').body
+    expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'three'])
+    const start = rendered.querySelector('[data-start]')!
+    expect(start.textContent).toBe('')
+    expect(placeholdersIn(start)).toHaveLength(1)
+  })
+
+  it('FWK-2: outside a provided hoist the component fails', async () => {
+    const { GenoaPage } = await entry()
+
+    expect(() => renderToString(<GenoaPage page={gallery()} />))
+      .toThrow('genoa-not-provided: GenoaPage is outside a provided hoist')
+  })
+
+  it('FWK-2: without onrefused a refusal reaches console.error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await show(await shown(await hoisted(), unregistered()))
+
+    await vi.waitFor(() => expect(error.mock.calls.flat().map(String).join(' '))
+      .toContain('component-not-supplied: '))
+  })
+
+  it('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
+    const genoa = await hoisted(undefined, {
+      grants: { passthrough: { locale: 'en', site: 'voyage' } },
+      loader: readingOrThrowingLoader
+    })
+    const onfailure = vi.fn()
+    const page = gallery([dynamicNode('Reader')], [dynamicNode('Thrower')])
+
+    const { target } = await show(await shown(genoa, page, { passthrough: { locale: 'cs' }, onfailure }))
+
+    await vi.waitFor(() => expect(textsOf(target, 'b')).toEqual(['cs voyage']))
+    await vi.waitFor(() => expect(onfailure)
+      .toHaveBeenCalledWith({ component: 'Thrower', reason: 'component-threw: Error: dynamic broke' }))
+  })
+
+  it('FWK-2: Children outside a GenoaPage fails', async () => {
+    const { GenoaProvider, Children } = await entry()
+    const genoa = await hoisted()
+
+    expect(() => renderToString(<GenoaProvider genoa={genoa}><Children nodes={[card('one')]} /></GenoaProvider>))
+      .toThrow('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
+  })
+
+  it('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
+    const { target, ondraft, hand } = await showDrafting()
+    expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
+
+    await hand(drafted())
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+    expect(target.querySelector('section')).toBeNull()
+  })
+
+  it('FWK-2: a discarded draft gives the page back', async () => {
+    const { target, hand } = await showDrafting()
+    await hand(drafted())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+
+    await hand(undefined)
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
+  })
+
+  it('FWK-2: a page of the same name keeps the draft', async () => {
+    const { target, follows, hand, pass } = await showDrafting()
+    await hand(drafted())
+
+    await pass(pageOf(card('fresh')))
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+    expect(follows).toHaveLength(1)
+    expect(follows[0].unfollow).not.toHaveBeenCalled()
+    await hand(undefined)
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
+  })
+
+  it('FWK-2: a page of another name drops the draft', async () => {
+    const { target, ondraft, follows, hand, pass } = await showDrafting()
+    await hand(drafted())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+
+    await pass(pageNamed('about', card('elsewhere')))
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['elsewhere']))
+    expect(follows[0].unfollow).toHaveBeenCalledTimes(1)
+    expect(ondraft).toHaveBeenLastCalledWith('about', expect.any(Function))
+    await pass(gallery())
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
+  })
+
+  it('FWK-2: a failed page shows a draft of its name', async () => {
+    const onrefused = vi.fn()
+    const { target, ondraft, hand } = await showDrafting(absent(), { onrefused })
+    expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
+
+    await hand(drafted())
+
+    await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
+  })
+
+  it('FWK-2: unmounting stops following', async () => {
+    const shownPage = await showDrafting()
+
+    roots.splice(roots.indexOf(shownPage.root), 1)
+    await inAct(() => shownPage.root.unmount())
+
+    expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
+  })
+
+  it('FWK-2: a server render follows nothing', async () => {
+    const { genoa, ondraft } = followingSpy(await hoisted())
+
+    const markup = renderToString(await shown(genoa, gallery()))
+
+    const rendered = new DOMParser().parseFromString(markup, 'text/html').body
+    expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
+    expect(ondraft).not.toHaveBeenCalled()
+  })
+})

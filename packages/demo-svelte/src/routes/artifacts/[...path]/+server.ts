@@ -4,29 +4,7 @@ import { isPublishedDocument } from '@genoacms/demo-support/artifacts'
 import { serveArtifact } from '@genoacms/demo-support/bucket'
 import type { RequestHandler } from './$types'
 
-/**
- * The published documents, served on to the browser.
- *
- * **A real route rather than dev-server middleware**, which is what having SvelteKit buys this demo
- * over the other three: it survives `vite build`, so this application can be built and previewed the
- * way it would actually be deployed. The three plain-Vite demos use `artifactProxy()`, which exists
- * only while `vite dev` is running.
- *
- * The decisions are not duplicated. `isPublishedDocument` is the shared allowlist and `serveArtifact`
- * is the shared reader; what this file adds is how a SvelteKit response is written.
- *
- * ## A pipe, not a verifier
- *
- * Nothing here reads what it serves. It does not parse the JSON, check a signature, or care which
- * document it is — the browser does all of that, holding the root public key, exactly as it would
- * against a public bucket. **If this route lied about a document, the browser would refuse it.**
- *
- * ## Credentials
- *
- * Dynamic variables of `$app/env/private` (`src/env.ts`), so the service account is read when the server
- * runs and never at build time — a build artifact with a service account baked into it is one nobody
- * can safely publish.
- */
+/** A pipe, not a verifier: the browser checks every signature, and the allowlist decides what leaves. */
 
 export const GET: RequestHandler = async ({ params, setHeaders }) => {
   const path = params.path

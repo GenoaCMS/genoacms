@@ -1,23 +1,77 @@
 import { Verifier, type Source, type VerifierOptions } from './verify/client.js'
-import { resolvePageWith, type DocumentResolvers, type Resolved } from './execute/resolve.js'
-import { renderPageWith, type RenderOptions, type Rendered } from './execute/render.js'
-import type { ReadablePageNode } from './verify/pageTree.js'
+import { grantedFetch, type Grants } from './execute/grants.js'
+import {
+  renderPageNode, viewPage,
+  type PrebuiltComponents, type RenderCallOptions, type RenderSettings, type Rendered
+} from './execute/render.js'
+import { readPage, type Page } from './page.js'
+import { createDraftBoard, type DraftBoard, type ShowDraft } from './preview/board.js'
+import { openChannel, requireOrigin, type PreviewOptions } from './preview/channel.js'
+import type { Accepting } from './preview/accept.js'
+import type { ComponentRenderer, Viewed } from './execute/renderer.js'
+import type { DocumentResolvers } from './execute/resolve.js'
+import type { ModuleLoader } from './execute/module.js'
 
-/** What a consumer tells the SDK once, when it starts. */
-interface HoistOptions extends Omit<VerifierOptions, 'source'> {
+/** What a site that only renders tells the SDK. */
+interface RenderingOptions {
+  /** The site's own components: a record of functions by publication name, or a renderer. */
+  components?: PrebuiltComponents | ComponentRenderer
+  /** What components written in the CMS are given. */
+  grants?: Grants
+  /** How source text becomes a module. */
+  loader?: ModuleLoader
+}
+
+/** What a site that reads pages tells the SDK. */
+interface ReadingOptions extends RenderingOptions, Omit<VerifierOptions, 'source'> {
   /** How the instance's documents are read. */
   storage: Source
   /** How the consumer's own documents are read, keyed by collection name. */
   documents?: DocumentResolvers
 }
 
-/** A hoisted SDK: its verifier's key manifest has been read and verified. */
+/** A hoisted SDK that renders pages. */
 interface Genoa {
-  verifier: Verifier
-  pageTree: (name: string) => ReturnType<Verifier['pageTree']>
-  resolve: (tree: ReadablePageNode) => Promise<Resolved>
-  render: (tree: ReadablePageNode, options?: RenderOptions) => Promise<Rendered>
+  render: (page: Page, options?: RenderCallOptions) => Promise<Rendered>
+  view: <C>(page: Page, options?: RenderCallOptions) => Viewed<C>
+  /**
+   * Says that the page `name` is shown, so that a preview may hand `show` a draft of it. Answers a
+   * function that says it no longer is.
+   */
+  ondraft: (name: string, show: ShowDraft) => () => void
 }
+
+/** A hoisted SDK that also reads them: its verifier's key manifest has been read and verified. */
+interface ReadingGenoa extends Genoa {
+  verifier: Verifier
+  page: (name: string) => Promise<Page>
+  /** Accepts the drafts the page editor posts to this window. Answers a function that stops. */
+  preview: (options: PreviewOptions) => () => void
+}
+
+// INI-2
+const passthroughFor = (
+  hoisted: Record<string, unknown> = {}, call?: Record<string, unknown>
+): Record<string, unknown> => call === undefined ? hoisted : { ...hoisted, ...call }
+
+const settingsFor = (
+  { components = {}, grants = {}, loader }: RenderingOptions, call: RenderCallOptions = {}
+): RenderSettings => ({
+  components,
+  passthrough: passthroughFor(grants.passthrough, call.passthrough),
+  document: grants.document,
+  fetch: grantedFetch(grants.fetch),
+  loader,
+  onfailure: call.onfailure
+})
+
+const renderingGenoa = (options: RenderingOptions, board: DraftBoard = createDraftBoard()): Genoa => ({
+  ondraft: board.follow,
+  render: async (page, call) => page.ok
+    ? await renderPageNode(page.root, settingsFor(options, call))
+    : { ok: false, reason: page.reason },
+  view: (page, call) => viewPage(page, settingsFor(options, call))
+})
 
 // FD6
 const requireTrustedRegistry = async (verifier: Verifier): Promise<void> => {
@@ -25,23 +79,53 @@ const requireTrustedRegistry = async (verifier: Verifier): Promise<void> => {
   if (!registry.valid) throw new Error(registry.reason)
 }
 
-const genoaOf = (verifier: Verifier, documents: DocumentResolvers): Genoa => ({
-  verifier,
-  pageTree: async name => await verifier.pageTree(name),
-  resolve: async tree => await resolvePageWith(verifier, tree, documents),
-  render: async (tree, options) => await renderPageWith(verifier, tree, documents, options)
-})
+// PRV-2
+const previewing = (accepting: Omit<Accepting, 'isOpen'>): ReadingGenoa['preview'] => {
+  let close = (): void => {}
+  return options => {
+    requireOrigin(options)
+    close()
+    close = openChannel(accepting, options)
+    return close
+  }
+}
+
+const readingGenoa = async (
+  { storage, documents = {}, rootPublicKey, platforms, minimumRegistrySequence, ...rendering }: ReadingOptions
+): Promise<ReadingGenoa> => {
+  const verifier = new Verifier({ rootPublicKey, platforms, minimumRegistrySequence, source: storage })
+  await requireTrustedRegistry(verifier)
+  const board = createDraftBoard()
+  const genoa = renderingGenoa(rendering, board)
+  return {
+    ...genoa,
+    verifier,
+    page: async name => await readPage(verifier, name, documents),
+    preview: previewing({ verifier, documents, board, view: page => genoa.view(page) })
+  }
+}
+
+const isHalfConfigured = ({ rootPublicKey, storage }: Partial<ReadingOptions>): boolean =>
+  (rootPublicKey === undefined) !== (storage === undefined)
 
 /**
- * Initializes the SDK: reads and verifies the key manifest, and answers only once it can be trusted.
+ * The one place a site configures the SDK.
  *
- * Rejects with the error reading the manifest raised, or with an `Error` naming why it was refused.
+ * Given `rootPublicKey` and `storage` it reads and verifies the key manifest, and answers only once
+ * it can be trusted: it rejects with the error reading the manifest raised, or with an `Error` naming
+ * why it was refused. Given neither, nothing is read and the answer only renders.
  */
-const hoistGenoa = async ({ storage, documents = {}, ...options }: HoistOptions): Promise<Genoa> => {
-  const verifier = new Verifier({ ...options, source: storage }) // INI-1
-  await requireTrustedRegistry(verifier)
-  return genoaOf(verifier, documents)
+function hoistGenoa (options: ReadingOptions): Promise<ReadingGenoa>
+function hoistGenoa (options: RenderingOptions): Promise<Genoa>
+async function hoistGenoa (options: ReadingOptions | RenderingOptions): Promise<Genoa> {
+  // INI-1
+  if (isHalfConfigured(options as Partial<ReadingOptions>)) {
+    throw new TypeError('rootPublicKey and storage are given together or not at all')
+  }
+  return 'storage' in options && options.storage !== undefined
+    ? await readingGenoa(options)
+    : renderingGenoa(options)
 }
 
 export { hoistGenoa }
-export type { Genoa, HoistOptions }
+export type { Genoa, ReadingGenoa, ReadingOptions, RenderingOptions }

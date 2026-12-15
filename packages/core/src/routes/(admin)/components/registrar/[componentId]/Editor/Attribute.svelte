@@ -56,8 +56,12 @@
   </div>
   <div class="flex items-center">
     <Label class="flex-grow min-w-0">
-      Name:
+      Label:
       <Input bind:value={value.schema.title}/>
+    </Label>
+    <Label class="flex-grow min-w-0 ms-4">
+      Prop name:
+      <Input bind:value={value.name}/>
     </Label>
     <div class="ms-4 mt-auto shrink-0 whitespace-nowrap">
       <Checkbox bind:checked={value.schema.required}>

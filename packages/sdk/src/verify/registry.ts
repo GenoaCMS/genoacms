@@ -2,12 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { fromBase64 } from './envelope.js'
 import type { JsonValue } from './canonical.js'
 
-/**
- * The key manifest and the key files it binds (REG-1, REG-2).
- *
- * A single bad entry rejects the **whole** manifest. Keeping the entries that happen to validate
- * would let whoever corrupted one choose which keys survive.
- */
+// REG-1, REG-2
 
 /** A key the manifest lists. Its public key is in its key file, bound by `digest`. */
 interface RegistryKey {

@@ -4,19 +4,26 @@
   "private": true,
   "description": "A Svelte consumer rendering a GenoaCMS page through @genoacms/sdk",
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#storage": {
+      "browser": "./src/lib/storage.ts",
+      "default": "./src/lib/storage.server.ts"
+    }
+  },
   "scripts": {
-    "dev": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite dev",
-    "build": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite build",
+    "dev": "pnpm --filter \"@genoacms/demo-svelte^...\" run build && vite dev",
+    "build": "pnpm --filter \"@genoacms/demo-svelte^...\" run build && vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@google-cloud/secret-manager": "^7.0.0",
     "@google-cloud/storage": "^7.7.0"
   },
   "devDependencies": {
     "@genoacms/demo-support": "workspace:*",
     "@genoacms/sdk": "workspace:*",
+    "@genoacms/svelte": "workspace:*",
     "@genoacms/sveltekit-adapter-cloud-run-functions": "workspace:*",
     "@sveltejs/kit": "^3.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

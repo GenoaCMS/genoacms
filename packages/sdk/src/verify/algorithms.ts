@@ -1,34 +1,14 @@
 import { slh_dsa_sha2_128s as slhDsaSha2128s } from '@noble/post-quantum/slh-dsa.js'
 import { ml_dsa65 as mlDsa65 } from '@noble/post-quantum/ml-dsa.js'
 
-/**
- * The algorithms a verifier recognizes, by their exact specification names.
- *
- * **An unknown algorithm is rejected, never defaulted.** A verifier that fell back to a default
- * would verify a document against an algorithm its signer never used, and the outcome would say
- * nothing either way.
- *
- * The subordinate algorithm is expected to change. Each key in the registry carries its own `alg`,
- * so nothing here assumes one — an implementation that hardcoded ML-DSA-65 would break at the first
- * migration rather than report one.
- *
- * This is the one place the SDK and the CMS necessarily agree: both call the same library for the
- * primitive itself. Their agreement therefore attests to the framing — the canonical form, the
- * digest, what the signature covers — and not to the correctness of the underlying scheme.
- */
+// ENV-1, ENV-3, ENV-6, FD22
 
 interface VerificationAlgorithm {
   readonly name: string
   readonly verify: (signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array) => boolean
 }
 
-/**
- * Wraps a scheme so a malformed input reads as "does not verify" rather than as a crash.
- *
- * Everything reaching here came from storage, and a verifier that threw on a truncated signature
- * would turn a tampered document into an unhandled error — which fails, but in a shape a caller
- * cannot distinguish from the network being down.
- */
+// ENV-5
 const guarded = (
   name: string,
   scheme: { verify: (sig: Uint8Array, msg: Uint8Array, key: Uint8Array) => boolean }

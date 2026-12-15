@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
+  import { Children } from '@genoacms/svelte'
   import { ui } from '@genoacms/demo-support/ui'
-  import GenoaChildren from '../../genoa/GenoaChildren.svelte'
 
   const { brand, tagline, ctaLabel, ctaLink, body, footer }: {
     brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: readonly ResolvedNode[], footer: string
@@ -18,5 +18,5 @@
     <a class={ui.headerCta} href={ctaLink}>{ctaLabel}</a>
   </div>
 </header>
-<main class={ui.main} id="content"><GenoaChildren nodes={body} /></main>
+<main class={ui.main} id="content"><Children nodes={body} /></main>
 <footer class={ui.footer}><p class={ui.footerText}>{footer}</p></footer>

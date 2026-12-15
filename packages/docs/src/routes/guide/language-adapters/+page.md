@@ -89,8 +89,11 @@ page using the attribute — silently.
 Writes out the declaration a body will be wrapped in, so an author can read it.
 
 The editor shows a body and nothing else. Without this, an author writes against parameters that
-nothing on screen names, inferring the list from the registrar and guessing how each attribute's name
-became an identifier.
+nothing on screen names.
+
+Each parameter is named by the attribute's **prop name**, `attribute.name`, unchanged — never by its
+title or uid. A prop name the language cannot declare is refused with a `fatal` diagnostic, not
+altered.
 
 It comes from the adapter rather than the CMS for the same reason assembly does: the syntax, the type
 each attribute becomes, and the name each is given are facts about the target language. **A preview

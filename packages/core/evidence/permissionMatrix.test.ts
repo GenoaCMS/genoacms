@@ -165,6 +165,10 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   deletePageEntry: async () => {}
 }))
 
+vi.mock('#lib/script/components/page/draft.server.js', () => ({
+  signPageDraft: async () => ({ envelope: {}, signedAt: 0, built: false })
+}))
+
 vi.mock('#lib/script/authorization/declared.server.js', () => ({
   isAdministrationLocked: () => false
 }))
@@ -272,6 +276,11 @@ const awaitingRFC0065: ReadonlySet<string> = new Set([
 ])
 const DELIVERY_ID = '0b5c6a3e-2f4d-4c8a-9e1b-7d3f5a6c8e90'
 
+const pagesAfterRFC0069 = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
+  await importModule('#lib/script/components/page/user.server.js')
+
+const awaitingRFC0069: ReadonlySet<string> = new Set(['signUserPageDraft'])
+
 // ---------------------------------------------------------------------------------------------
 // The operation table: every gated service function, invoked for real.
 // ---------------------------------------------------------------------------------------------
@@ -366,6 +375,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserPageEntry: ctx => pagesService.getUserPageEntry(ctx, 'home'),
   getUserPageEntryVersioned: ctx => pagesService.getUserPageEntryVersioned(ctx, 'home'),
   openUserPageEntry: ctx => pagesService.openUserPageEntry(ctx, 'home'),
+  signUserPageDraft: async ctx => await (await pagesAfterRFC0069()).signUserPageDraft(ctx, 'home'),
   createUserPage: ctx => pagesService.createUserPage(ctx, 'about', 'uid-1'),
   editUserNode: ctx => pagesService.editUserNode(ctx, 'home', 'v1', {}),
   addUserChildNode: ctx => pagesService.addUserChildNode(ctx, 'home', 'v1', { parent: 'root', slot: 'slot', componentUID: 'uid-1' }),
@@ -507,6 +517,12 @@ describe('default deny', () => {
     }
   })
 
+  it('ENF-1: refuses a principal with no grants at RFC-0069\'s service functions', async () => {
+    for (const operation of awaitingRFC0069) {
+      expect(await isAllowed('Nobody', operation)).toBe(false)
+    }
+  })
+
   it('ENF-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
     for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
@@ -631,6 +647,15 @@ describe('a Tier-1 declared administrator', () => {
         permitted = false
       }
       expect(permitted).toBe(true)
+    }
+  })
+})
+
+describe('a Tier-1 declared administrator, at RFC-0069\'s service functions', () => {
+  it('ENF-3, PGE-10: is permitted there too', async () => {
+    const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
+    for (const operation of awaitingRFC0069) {
+      await operations[operation](declaredAdmin)
     }
   })
 })

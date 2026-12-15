@@ -68,8 +68,8 @@ async function useTool (name: string, args: unknown): Promise<Parsed> {
   return outcome.output
 }
 
-const stringAttribute = (title: string) => ({ type: 'string', schema: { type: 'string', title, description: '', required: false } })
-const slotAttribute = (title: string, accepted: string[]) => ({ type: 'components', schema: { type: 'array', title, description: '', required: false, items: { type: 'string', enum: accepted } } })
+const stringAttribute = (title: string) => ({ name: title, type: 'string', schema: { type: 'string', title, description: '', required: false } })
+const slotAttribute = (title: string, accepted: string[]) => ({ name: title, type: 'components', schema: { type: 'array', title, description: '', required: false, items: { type: 'string', enum: accepted } } })
 
 async function readObject (name: string): Promise<unknown> {
   const storage = await runtime.create({ projectId }, { name: 'e2e', resources: [bucket] })

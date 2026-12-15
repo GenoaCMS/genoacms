@@ -1,4 +1,5 @@
 import { PASSTHROUGH_PARAMETER } from '@genoacms/internal/languageAdapter'
+import { propNameIssue } from '@genoacms/internal/attributes'
 import { BRIDGE_FACTORY } from './guards/runtime.js'
 import type { Attribute, AttributeType } from '@genoacms/internal/attributes'
 import type { ComponentShape, Diagnostic } from '@genoacms/internal/languageAdapter'
@@ -20,24 +21,9 @@ import type { ComponentShape, Diagnostic } from '@genoacms/internal/languageAdap
  * source had to declare, which is why a component named `my-hero` could be created and never
  * published. Emitting a fixed name separates the two: the name is free text and the identifier is
  * ours.
- *
- * ## Parameters are named after attributes, and attribute names are not identifiers
- *
- * An attribute is named in the registrar, where `Heading text` is a perfectly reasonable thing to
- * type. A parameter cannot be called that, so names are normalized — and normalizing can make two
- * distinct attributes collide, which is reported rather than resolved silently. Emitting `p0`, `p1`
- * instead would dodge both problems and leave the author writing a body against parameters with no
- * meaning, which is worse than being asked to rename something.
- *
- * **The name is `schema.title`, not `name`.** An attribute carries both, and the one called `name`
- * is not the one a person typed: it held the parameter name read out of a hand-written signature,
- * and an attribute added in the registrar has no signature to read, so it is filled with the
- * attribute's uid. Everything a person sees already uses `schema.title` — the registrar's own Name
- * field writes it, and the page editor labels its inputs from it. Emitting from `name` produced
- * parameters called `_3f2a1b…`, which is unusable to write against.
  */
 
-/** Reserved words that would be syntax errors as a parameter name. Not exhaustive by design — */
+// SRC-3
 const RESERVED = new Set([
   'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do',
   'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in',
@@ -84,24 +70,6 @@ const runtimeType = (type: AttributeType): string => {
   }
 }
 
-/** An identifier for an attribute, or `undefined` if nothing usable survives normalization. */
-const identifierFor = (name: string): string | undefined => {
-  const stripped = name
-    .replace(/[^\p{L}\p{N}_$]+(.)?/gu, (_, next: string | undefined) => next?.toUpperCase() ?? '')
-  if (stripped.length === 0) return undefined
-  const safe = /^[\p{L}_$]/u.test(stripped) ? stripped : `_${stripped}`
-  return RESERVED.has(safe) ? `${safe}_` : safe
-}
-
-/**
- * What a person calls this attribute.
- *
- * `schema.title` is the field the registrar's Name input writes and the page editor labels from, so
- * it is the name in every sense that matters to a person. `attribute.name` is left over from
- * deriving shapes out of code and now holds a uid.
- */
-const nameOf = (attribute: Attribute): string => attribute.schema.title ?? ''
-
 /** The attributes a shape names, in the order a consumer calls them. */
 const orderedAttributes = (shape: ComponentShape): Attribute[] =>
   shape.attributeOrder
@@ -113,61 +81,65 @@ interface Parameters {
   diagnostics: Diagnostic[]
 }
 
-/**
- * The parameter list, and everything wrong with it.
- *
- * A collision is **fatal**: two parameters of the same name is not valid TypeScript, and guessing a
- * suffix would hand the author a parameter whose name they never chose and cannot predict.
- */
+interface ParameterRefusal {
+  applies: (name: string, declared: ReadonlySet<string>) => boolean
+  rule: 'unnameable-attribute' | 'reserved-parameter-name' | 'colliding-attribute-names'
+  message: (name: string) => string
+}
+
+// SRC-3, ND30
+const PARAMETER_REFUSALS: ParameterRefusal[] = [
+  {
+    applies: name => propNameIssue(name) === 'missing',
+    rule: 'unnameable-attribute',
+    message: () => 'One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.'
+  },
+  {
+    applies: name => propNameIssue(name) === 'invalid',
+    rule: 'unnameable-attribute',
+    message: name =>
+      `The prop name "${name}" cannot be a parameter name. A prop name must start with an ASCII letter and ` +
+      'contain only ASCII letters, digits, or underscores.'
+  },
+  {
+    applies: name => propNameIssue(name) === 'reserved' || name === BRIDGE || name === DOM,
+    rule: 'reserved-parameter-name',
+    message: name => `The prop name "${name}" is reserved and cannot name a parameter. Choose another prop name.`
+  },
+  {
+    applies: name => RESERVED.has(name),
+    rule: 'reserved-parameter-name',
+    message: name =>
+      `The prop name "${name}" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.`
+  },
+  {
+    applies: (name, declared) => declared.has(name),
+    rule: 'colliding-attribute-names',
+    message: name => `More than one attribute has the prop name "${name}". Each attribute must have a unique prop name.`
+  }
+]
+
+const refusalOf = (name: string, declared: ReadonlySet<string>): Diagnostic | undefined => {
+  const refusal = PARAMETER_REFUSALS.find(candidate => candidate.applies(name, declared))
+  if (refusal === undefined) return undefined
+  return { type: 'language-rule', severity: 'fatal', rule: refusal.rule, message: refusal.message(name) }
+}
+
+const declarationOf = (attribute: Attribute): string => `  ${attribute.name}: ${runtimeType(attribute.type)}`
+
 const parametersOf = (shape: ComponentShape): Parameters => {
   const diagnostics: Diagnostic[] = []
-  const taken = new Map<string, string>()
+  const declared = new Set<string>()
   const declarations: string[] = []
 
   for (const attribute of orderedAttributes(shape)) {
-    const name = nameOf(attribute)
-    const identifier = identifierFor(name)
-    if (identifier !== undefined && RESERVED_PARAMETER_NAMES.includes(identifier)) {
-      // The registrar refuses this name at creation. Repeated here because the emitted signature is
-      // this package's to keep valid, and two parameters of one name do not compile.
-      diagnostics.push({
-        type: 'language-rule',
-        severity: 'fatal',
-        rule: 'reserved-parameter-name',
-        message:
-          `The attribute "${name}" becomes the parameter \`${identifier}\`, which every component ` +
-          'already receives. Rename the attribute.'
-      })
+    const refusal = refusalOf(attribute.name, declared)
+    if (refusal !== undefined) {
+      diagnostics.push(refusal)
       continue
     }
-    if (identifier === undefined) {
-      diagnostics.push({
-        type: 'language-rule',
-        severity: 'fatal',
-        rule: 'unnameable-attribute',
-        message: name.trim() === ''
-          // The ordinary case: an attribute was added and never named. Saying so is more use than
-          // reporting that an empty string cannot be an identifier.
-          ? 'One attribute has no name yet. Name it in the registrar, and it becomes a parameter.'
-          : `The attribute "${name}" cannot become a parameter name. Give it a name containing ` +
-            'at least one letter, digit or underscore.'
-      })
-      continue
-    }
-    const owner = taken.get(identifier)
-    if (owner !== undefined) {
-      diagnostics.push({
-        type: 'language-rule',
-        severity: 'fatal',
-        rule: 'colliding-attribute-names',
-        message:
-          `The attributes "${owner}" and "${name}" both become the parameter ` +
-          `\`${identifier}\`. Rename one of them so the two can be told apart in code.`
-      })
-      continue
-    }
-    taken.set(identifier, name)
-    declarations.push(`  ${identifier}: ${runtimeType(attribute.type)}`)
+    declared.add(attribute.name)
+    declarations.push(declarationOf(attribute))
   }
 
   return { text: declarations.join(',\n'), diagnostics }
@@ -297,7 +269,6 @@ export {
   RESERVED_PARAMETER_NAMES,
   assemble,
   signatureOf,
-  identifierFor,
   runtimeType
 }
 export type { Assembly }

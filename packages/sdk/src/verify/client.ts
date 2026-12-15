@@ -3,6 +3,7 @@ import { peekUnverifiedHeader, rejectBeforeKey, verifyEnvelope } from './envelop
 import {
   KEY_REGISTRY_DOCUMENT, readRegistry, readKeyFile, type KeyRegistry, type RegistryKey, type ResolvedKey
 } from './registry.js'
+import { ManifestCache } from './manifestCache.js'
 import { PAGE_TREE_DOCUMENT, readPageTree, type ReadablePageNode } from './pageTree.js'
 import {
   PUBLICATION_DOCUMENT,
@@ -16,53 +17,9 @@ import {
 } from './publication.js'
 import type { JsonValue } from './canonical.js'
 import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.js'
+import { PAGE_DRAFT_DOCUMENT, readPageDraft, type PageDraft } from './pageDraft.js'
 
-/**
- * A verifier bound to one instance.
- *
- * ## Two things, and nothing else
- *
- * The specification is explicit that a verifier needs the instance's **root public key**, embedded
- * at build time, and the ability to **fetch** from its storage. No other configuration, no network
- * service, no clock. Everything this class does follows from those two.
- *
- * "The ability to fetch" arrives as a `Source`, which is one method. The SDK keeps every path, the
- * order they are visited in, and what each is verified as — a consumer never assembles a URL or
- * decides what to read next. What it supplies is how bytes are obtained, which is the only part that
- * depends on where the instance's storage is and who is allowed to read it.
- *
- * That seam is why the SDK holds no credentials and names no storage vendor. A consumer reading a
- * private bucket implements `read` with the client it already has; one reading a CDN uses the HTTP
- * source below and passes a base URL.
- *
- * The root key is 32 bytes and is the consumer's to supply — it is the whole trust decision, and it
- * is why rotating the root means redeploying every consumer while rotating a subordinate means
- * publishing a new registry.
- *
- * ## Stateful about rollback, and it says so
- *
- * A signature says a document came from the instance, **not when**. So an older manifest replays a
- * valid signature and undoes whatever a newer one recorded — a revocation, above all. This verifier
- * keeps the highest `sequence` it has seen and refuses anything below it (VFY-2).
- *
- * Without `minimumRegistrySequence` that protection holds for the lifetime of the instance it is
- * used through, and not across one. A consumer that can read the instance's secret mark
- * `GENOACMS_KEY_REGISTRY_SEQUENCE`, stored as `<prefix>__GENOACMS_KEY_REGISTRY_SEQUENCE` under an
- * instance prefix, passes it, and then a restored older manifest is refused on the first load too.
- *
- * ## Two answers, and a third thing that is not an answer
- *
- * A verifier answers **valid** or **invalid**, and the specification is explicit that malformed
- * input is invalid rather than an error — an implementation that raises on a truncated signature
- * turns a failed verification into a crashed request. So a verdict is **returned**.
- *
- * Failing to *fetch* is neither verdict, and is the one thing that **throws**. A caller that treated
- * an outage as "invalid" would reject good documents whenever the network faltered; one that treated
- * it as valid would accept anything during an outage. Making one a return value and the other an
- * exception is what stops the two being confused at a call site.
- */
-
-/** Either answer a verifier has. Never thrown — see the note above. */
+/** Either answer a verifier has. Never thrown. */
 type Verdict<T> =
   | { valid: true, value: T }
   | { valid: false, reason: string }
@@ -107,6 +64,15 @@ interface VerifierOptions {
   minimumRegistrySequence?: number
 }
 
+/** TRD-1 */
+const unreachableOnRejection = async <T>(path: string, request: () => Promise<T>): Promise<T> => {
+  try {
+    return await request()
+  } catch (error) {
+    throw new UnreachableError('fetch-failed', `${path}: ${String(error)}`)
+  }
+}
+
 /**
  * A `Source` that reads over HTTP, for a consumer serving artifacts from a CDN or a public origin.
  *
@@ -117,12 +83,12 @@ const httpSource = (baseURL: string, fetchImpl: typeof globalThis.fetch = global
   const origin = baseURL.replace(/\/+$/, '')
   return {
     read: async (path) => {
-      const response = await fetchImpl(`${origin}/${path}`)
+      const response = await unreachableOnRejection(path, async () => await fetchImpl(`${origin}/${path}`))
       if (response.status === 404) return undefined
       if (!response.ok) {
         throw new UnreachableError('fetch-failed', `${path}: HTTP ${response.status}`)
       }
-      return await response.text()
+      return await unreachableOnRejection(path, async () => await response.text())
     }
   }
 }
@@ -179,16 +145,16 @@ const initialMark = (minimumRegistrySequence: number | undefined): number => {
   return minimumRegistrySequence
 }
 
+/** A verifier bound to one instance. */
 class Verifier {
   readonly #rootPublicKey: Uint8Array
   readonly #source: Source
   readonly #platforms: readonly string[]
 
-  /** The highest manifest sequence seen, or the consumer's mark. See the note on rollback above. */
+  // VFY-2
   #highWaterMark: number
-  #registry: KeyRegistry | undefined
-  #registryLoad: Promise<Verdict<KeyRegistry>> | undefined
-  /** VFY-1: one resolution per key id and digest; one that rejects is dropped. */
+  readonly #manifest = new ManifestCache(async () => await this.#readRegistry())
+  // VFY-1
   readonly #resolutions = new Map<string, Promise<ResolvedKey | string>>()
 
   constructor (options: VerifierOptions) {
@@ -201,12 +167,7 @@ class Verifier {
     this.#highWaterMark = initialMark(options.minimumRegistrySequence)
   }
 
-  /**
-   * Reads a path and parses it, keeping "nothing there" apart from "not JSON".
-   *
-   * An absent object is reported as `undefined` for the caller to interpret. Text that is not JSON is
-   * a transport-shaped failure: nothing arrived that could be judged either way.
-   */
+  // TRD-1
   async #readJSON (path: string): Promise<unknown | undefined> {
     const text = await this.#source.read(path)
     if (text === undefined) return undefined
@@ -217,17 +178,15 @@ class Verifier {
     }
   }
 
-  /**
-   * Fetches the registry and establishes it, in the order the specification sets out.
-   *
-   * Verified against the **root** rather than through itself: the registry is what makes every other
-   * key resolvable, so it cannot be resolved through the thing it defines. That is what makes the
-   * chain terminate.
-   */
   async loadRegistry (): Promise<Verdict<KeyRegistry>> {
+    const verdict = await this.#readRegistry()
+    if (verdict.valid) this.#manifest.remember(verdict.value)
+    return verdict
+  }
+
+  async #readRegistry (): Promise<Verdict<KeyRegistry>> {
     const candidate = await this.#readJSON(REGISTRY_PATH)
-    // An instance with no registry is not an instance this SDK can verify anything against, so this
-    // is a failure to reach rather than a document that did not verify.
+    // TRD-1
     if (candidate === undefined) throw new UnreachableError('registry-absent', REGISTRY_PATH)
 
     const verified = verifyEnvelope(candidate, KEY_REGISTRY_DOCUMENT, { alg: ROOT_ALGORITHM, publicKey: this.#rootPublicKey })
@@ -244,23 +203,12 @@ class Verifier {
     }
 
     this.#highWaterMark = registry.sequence
-    this.#registry = registry
     return { valid: true, value: registry }
   }
 
-  /** The established registry, loading it on first use. Callers asking at once share one load. */
+  /** The established registry, read on first use and again once it is old. Callers asking at once share one read. */
   async registry (): Promise<Verdict<KeyRegistry>> {
-    if (this.#registry !== undefined) return { valid: true, value: this.#registry }
-    this.#registryLoad ??= this.#loadRegistryOnce()
-    return await this.#registryLoad
-  }
-
-  async #loadRegistryOnce (): Promise<Verdict<KeyRegistry>> {
-    try {
-      return await this.loadRegistry()
-    } finally {
-      this.#registryLoad = undefined
-    }
+    return await this.#manifest.current()
   }
 
   /** VFY-1, REG-2 */
@@ -295,7 +243,7 @@ class Verifier {
     const header = peekUnverifiedHeader(candidate)
     if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
 
-    const registry = await this.registry()
+    const registry = await this.#manifest.listing(header.keyId) // TRD-4
     if (!registry.valid) return registry
 
     const entry = registry.value.keys.find(key => key.keyId === header.keyId)
@@ -322,6 +270,19 @@ class Verifier {
     if (!verified.valid) return verified
 
     const read = readPageEvent(verified.value)
+    if (!read.ok) return { valid: false, reason: read.reason }
+    return { valid: true, value: read.value }
+  }
+
+  /**
+   * A draft the CMS signed for a preview: its signature verified, then its payload read. A draft has
+   * no expiry, and it is never a published page.
+   */
+  async pageDraft (candidate: unknown): Promise<Verdict<PageDraft>> {
+    const verified = await this.verifyDocument(candidate, PAGE_DRAFT_DOCUMENT)
+    if (!verified.valid) return verified
+
+    const read = readPageDraft(verified.value)
     if (!read.ok) return { valid: false, reason: read.reason }
     return { valid: true, value: read.value }
   }
@@ -373,8 +334,7 @@ class Verifier {
       valid: true,
       value: {
         publication: pinned.value,
-        // Omitted rather than set to undefined, so a prebuilt component's result has no such key —
-        // `'executable' in value` is then the same question as "does this have code".
+        // PBL-1
         ...(runnable.value === undefined ? {} : { executable: runnable.value })
       }
     }
@@ -410,8 +370,7 @@ class Verifier {
     if (verified === undefined) return undefined
     if (!verified.valid) return verified
 
-    // Verified and still unusable is possible: a signature attests to the bytes, not to the shape.
-    // Whoever holds the signing key can sign a malformed tree.
+    // TRD-2
     const tree = readPageTree(verified.value)
     if (!tree.ok) return { valid: false, reason: tree.reason }
     return { valid: true, value: tree.value }

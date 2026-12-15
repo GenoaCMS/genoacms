@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { analyze, compileBundle } from '@genoacms/language-adapter-ts/runtime'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
-import { renderPage } from './render.js'
+import { renderTree } from '../../test/pages.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadablePageNode } from '../verify/pageTree.js'
 
@@ -21,7 +21,7 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  *
  * ## Both layers, in the order a real component meets them
  *
- *     body ──▶ analyze ──▶ compileBundle ──▶ publication ──▶ renderPage
+ *     body ──▶ analyze ──▶ compileBundle ──▶ publication ──▶ renderTree
  *              └ layer 1 ┘ └ guards compiled in ┘            └ layer 2 runs ┘
  *
  * Nothing here hand-writes an artifact. Each attack is a **body**, put through the real adapter, so
@@ -101,7 +101,7 @@ const publicationOf = (
   note: '',
   type: over.code === undefined ? 'prebuilt' : 'dynamic',
   name,
-  attributes: over.slot === true ? { a1: { uid: 'a1', schema: { title: SLOT } } } : {},
+  attributes: over.slot === true ? { a1: { uid: 'a1', name: 'children', schema: { title: SLOT } } } : {},
   attributeOrder: over.slot === true ? ['a1'] : [],
   ...(over.code === undefined
     ? {}
@@ -168,15 +168,15 @@ const renderBeside = async (hostileBody: string) => {
   const honest = publish(publicationOf(HONEST_UID, 'Honest', { code: await published(HONEST_BODY) }))
   const page = publish(publicationOf(PAGE_UID, 'Page', { slot: true }))
 
-  return await renderPage(
+  return await renderTree(
     verifier,
     { ...page, data: { [SLOT]: [hostile, honest] } } as ReadablePageNode,
     {
       document,
       components: {
-        Page: (...values: unknown[]) => {
+        Page: ({ children }: { children: Node[] }) => {
           const held = document.createElement('main')
-          for (const child of values[0] as Node[]) held.appendChild(child)
+          for (const child of children) held.appendChild(child)
           return held
         }
       }

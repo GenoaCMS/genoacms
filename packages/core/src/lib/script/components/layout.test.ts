@@ -344,3 +344,43 @@ describe('attributes', () => {
     expect(validate(withoutName)).toBe(false)
   })
 })
+
+describe('prop names of stored components', () => {
+  const KINDS = ['prebuilt', 'dynamic'] as const
+  const UUID_NAME = '550e8400-e29b-41d4-a716-446655440000'
+
+  const storedOfKind = (type: 'prebuilt' | 'dynamic'): Parsed => header(
+    type === 'prebuilt' ? card.uid : hero.uid,
+    'Card',
+    [{ ...attribute.string('a', 'Heading'), name: UUID_NAME }],
+    type
+  )
+
+  it('CMP-4, CMP-7, CMP-15: a stored header of either kind with UUID prop names stays valid and readable', async () => {
+    const validate = validator(componentHeaderSchema)
+
+    for (const type of KINDS) {
+      const stored = storedOfKind(type)
+      storeComponent(stored)
+
+      expect(validate(JSON.parse(JSON.stringify(stored))), type).toBe(true)
+      const shown = await registrarOne.load({ params: { componentId: stored.uid }, locals: request.locals } as never) as Parsed
+      expect(shown.componentHeader, type).toEqual(JSON.parse(JSON.stringify(stored)))
+    }
+  })
+
+  it('CMP-8, CMP-15: updateComponent returns fail with prop-name error message and writes nothing', async () => {
+    for (const type of KINDS) {
+      const stored = storedOfKind(type)
+      storeComponent(stored)
+      const before = memory.snapshot()
+      const sent = { ...stored, attributes: { a: { ...stored.attributes.a, name: 'constructor' } } }
+
+      const answer = await call(updateComponentCommand, { header: sent, version: version(headerPath(stored.uid)) })
+
+      expect(answer.status, type).toBe('fail')
+      expect(answer.text.startsWith('components/reserved-prop-name:'), answer.text).toBe(true)
+      expect(memory.snapshot(), type).toEqual(before)
+    }
+  })
+})

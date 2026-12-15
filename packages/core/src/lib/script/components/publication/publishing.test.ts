@@ -136,6 +136,18 @@ describe('publishing', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
+  it('PUB-1, PUB-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
+    fakes.adapters.fake = fakeAdapter()
+    storeComponent(header(dynamic.uid, 'Hero', [{ ...attribute.string('heading', 'heading'), name: '' }], 'dynamic'), 'return heading')
+    memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake'))
+
+    await expect(publishComponent(order(dynamic.uid), 'publisher-7')).rejects.toThrow(/^components\/missing-prop-name: /)
+
+    expect(fakes.policyReads).toBe(0)
+    expect(fakes.calls).toEqual([])
+    expect(publicationsOf(dynamic.uid)).toEqual([])
+  })
+
   it('PUB-1: the publisher is the principal\'s subject, never a value of the request', async () => {
     storeComponent(prebuilt)
 

@@ -5,8 +5,8 @@
   "description": "A plain JavaScript consumer rendering a GenoaCMS page through @genoacms/sdk",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite",
-    "build": "pnpm --filter @genoacms/sdk run build && pnpm --filter @genoacms/demo-support run build && vite build",
+    "dev": "pnpm --filter \"@genoacms/demo-vanilla^...\" run build && vite",
+    "build": "pnpm --filter \"@genoacms/demo-vanilla^...\" run build && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit"
   },

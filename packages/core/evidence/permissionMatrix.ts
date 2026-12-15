@@ -89,6 +89,7 @@ const matrixOperations = [
   'getUserPageEntry',
   'getUserPageEntryVersioned',
   'openUserPageEntry',
+  'signUserPageDraft',
   'createUserPage',
   'editUserNode',
   'addUserChildNode',
@@ -216,7 +217,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   Copywriter: {
     grants: [instanceGrant('pages:read'), instanceGrant('pages:content_edit')],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
       'saveUserPageContent', 'editUserNode', 'setUserValues', 'setUserPreviewURL'
     ]
   },
@@ -227,7 +228,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       instanceGrant('pages:structure_edit')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
       'saveUserPageContent', 'saveUserPageStructure', 'revertUserPageEntry',
       'createUserPage', 'editUserNode', 'addUserChildNode', 'moveUserNode', 'removeUserNode',
       'setUserValues', 'setUserPreviewURL', 'stepUserPage'
@@ -245,7 +246,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       instanceGrant('pages:publish')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
       'saveUserPageContent', 'generateUserReadablePageTree', 'setUserWebhookURLs',
       'editUserNode', 'setUserValues', 'setUserPreviewURL'
     ]

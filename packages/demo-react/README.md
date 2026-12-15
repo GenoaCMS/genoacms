@@ -3,20 +3,62 @@
 One CMS-authored page, fetched, verified and rendered by a React application holding nothing but a
 32-byte public key.
 
-One of four demos that render the same page from the same SDK. They differ **only** in the wrapper.
+One of four demos that render the same page from the same SDK. They differ **only** in how their framework shows the page.
 
-## The two directories, and why they are separate
+## How it is wired
 
 | | |
 | :--- | :--- |
-| **`src/genoa/`** | **Boilerplate.** The wrapper that turns the SDK's resolved tree into React components. You copy this once and rarely touch it. Here it is `src/genoa/GenoaComponent.tsx`. |
-| **`src/components/`** | **Yours.** Ordinary React components that know nothing about GenoaCMS, plus the map saying which published component each one implements and in what order its values arrive. |
+| **`@genoacms/react`** | The integration: `react(components)` for the hoist, and `GenoaProvider`, `GenoaPage` and `Children`. Nothing of it is copied into this application. |
+| **`src/components/`** | **Yours.** Ordinary React components, and `index.tsx` naming which published component each one implements. |
 
-Everything shared with the other three demos — fetching, verifying, and reading the bucket — lives in
-`@genoacms/demo-support`, so none of it is in either directory.
+## The hoist
 
-[`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write the `genoa/` half for a
-framework that has no demo here, and carries a prompt you can hand to an LLM to write it for you.
+`src/genoa.ts` hoists the SDK once, and everything imports it from there:
+
+```ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { react } from '@genoacms/react'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey,
+  storage: httpSource(origin),
+  components: react(components),
+  grants: { passthrough }
+})
+
+if (cmsOrigin) genoa.preview({ origin: cmsOrigin })
+```
+
+The settings come from `src/env.ts`. `src/App.tsx` imports it and shows the page, by name, so its drafts are followed:
+
+```tsx
+import { genoa } from './genoa'
+
+const page = await genoa.page(pageName)
+
+<GenoaProvider genoa={genoa}>
+  <GenoaPage page={page} onrefused={setRefused} />
+</GenoaProvider>
+```
+
+`src/main.tsx` imports `src/App.tsx` dynamically inside a `try`, so a bad setting or a hoist that rejects is shown as a sentence.
+
+The parsing of the settings, the sentences shown when something fails, the styles and reading the
+bucket are shared by all four demos and live in `@genoacms/demo-support`. Nothing there calls the SDK
+for you.
+
+For a framework without a package,
+[`packages/sdk/WRAPPERS.md`](../sdk/WRAPPERS.md) explains how to write a renderer.
+
+## Previewing drafts
+
+With `VITE_GENOACMS_CMS_ORIGIN` set to the CMS's origin, the application calls
+`genoa.preview({ origin })` after the hoist. A page editor of that origin, framing this site, may then
+post a signed draft of the saved page, and `<GenoaPage>` shows it in place of the published page. Unset, the preview is off.
+
+The editor sends the saved page each time its author saves it. Set the page's preview URL, in the
+editor, to the address of this site.
 
 ## Running it
 
@@ -34,13 +76,13 @@ says so and says what to do about it rather than rendering blank.
 
 ## The component contract
 
-A published component's attributes are **positional** — the signed `attributeOrder` decides which
-value is which. Your components take named props. `src/components/` holds the map between them:
+A component receives its values as **named props**, keyed by each attribute's signed prop name from
+the CMS, and renders a slot with `<Children nodes={…} />`. `src/components/index.tsx` maps each
+published name to your React component:
 
 ```ts
-demoCard: { component: DemoCard, props: ['title', 'body'] }
+const components = { demoCard: DemoCard }
 ```
 
-That list must match what the CMS published. Nothing enforces it: get it out of step and the right
-values land in the wrong props **with every signature still valid**. On the CMS's side that mistake
-is impossible by construction; on this side it is an ordinary bug.
+Your component's prop names must match the prop names set in the CMS; reordering attributes in the
+CMS does not change which prop receives which value.

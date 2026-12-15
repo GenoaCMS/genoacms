@@ -1,6 +1,6 @@
 <script lang="ts">
   import { attributeTypeInits } from '#lib/script/components/componentHeader/component/attributeInits.js'
-  import { getAttributeTypeIcon } from '#lib/components/components/utils.js'
+  import { getAttributeTypeIcon, attributeTypeLabel } from '#lib/components/components/utils.js'
   import CardLink from '#lib/components/CardLink.svelte'
   import { Modal } from '#lib/components/ui/index.js'
 
@@ -15,13 +15,10 @@
   }
   function add (type: string, schema: object) {
     const uid = crypto.randomUUID()
-    // A prebuilt attribute has no component code to derive a name from, and its user-facing label
-    // lives in schema.title, so the uid stands in. `name` is not optional: AttributeBase declares
-    // it and the analyzer sets it, and omitting it here made prebuilt attributes a different shape
-    // from coded ones — which additionalProperties: false now rejects rather than tolerates.
+    // CMP-15
     const init = {
       uid,
-      name: uid,
+      name: '',
       type,
       schema
     }
@@ -45,7 +42,7 @@
       <CardLink
         icon={icon.icon}
         color={icon.color}
-        text={type.name}
+        text={attributeTypeLabel(type.name)}
         onclick={() => {
           add(type.name, type.schema)
           isModalOpen = false

@@ -1,0 +1,19 @@
+import { defineComponent, h, type PropType } from 'vue'
+import type { ResolvedNode } from '@genoacms/sdk'
+import { providedView } from './context.js'
+import { DynamicNode } from './DynamicNode.js'
+
+const PageNode = defineComponent({
+  name: 'GenoaNode',
+  props: {
+    node: { type: Object as PropType<ResolvedNode>, required: true }
+  },
+  setup (props) {
+    const view = providedView()
+    return () => props.node.type === 'dynamic'
+      ? h(DynamicNode, { node: props.node })
+      : h(view.componentFor(props.node), props.node.values)
+  }
+})
+
+export { PageNode }

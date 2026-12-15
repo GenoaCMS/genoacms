@@ -1,4 +1,5 @@
 import { PASSTHROUGH_PARAMETER } from '@genoacms/internal/languageAdapter'
+import { propNameIssue } from '@genoacms/internal/attributes'
 import type { Attribute, ComponentHeader } from './types'
 
 /**
@@ -20,20 +21,17 @@ import type { Attribute, ComponentHeader } from './types'
  *
  * ## Refused at the header, which is below every surface
  *
- * The registrar authors both kinds of component, so this is the one place both pass through. A
- * dynamic component would also be caught later — the emitter turns names into parameters and refuses
- * a collision between two of those — but only at publication, and only for one of the two kinds. A
- * prebuilt component has no emitter and would reach a consumer unchallenged.
+ * The registrar authors both kinds of component, so this is the one place both pass through.
  *
  * ## Compared with the ends trimmed
  *
  * `Body` and `Body ` are different keys and would not collide in storage, but they are the same name
  * to the person reading them, and telling them apart in a list of attributes is not something anyone
  * should have to do. Case is **not** folded: `Body` and `body` are different names that a person
- * chose to write differently, and both survive into distinct parameters.
+ * chose to write differently.
  */
 
-/** What a person calls this attribute. `schema.title` is what the registrar's Name field writes. */
+/** What a person calls this attribute. `schema.title` is what the registrar's Label field writes. */
 const nameOf = (attribute: Attribute): string => (attribute.schema.title ?? '').trim()
 
 /**
@@ -103,12 +101,7 @@ const requireDistinctAttributeNames = (header: ComponentHeader): void => {
 /**
  * Names an attribute may not take, because a component already receives a parameter so called.
  *
- * Refused here rather than only at publication: the registrar authors **prebuilt** components too,
- * and those never reach an emitter. Caught at creation, an author renames a field; caught at commit,
- * they have already written a body against a parameter that was never going to exist.
- *
- * Compared case-sensitively and with the ends trimmed, matching how the parameter is emitted —
- * `Passthrough` becomes a different identifier, compiles beside it, and costs nobody anything.
+ * Compared case-sensitively and with the ends trimmed.
  */
 const RESERVED_ATTRIBUTE_NAMES = new Set<string>([PASSTHROUGH_PARAMETER])
 
@@ -143,7 +136,82 @@ const requireUnreservedAttributeNames = (header: ComponentHeader): void => {
   throw new ReservedAttributeNameError(reserved)
 }
 
+type PropNameProblemKind = 'missing' | 'invalid' | 'reserved' | 'duplicate'
+
+interface PropNameViolation {
+  kind: PropNameProblemKind
+  message: string
+}
+
+interface PropNameOptions {
+  allowEmpty?: boolean
+}
+
+const describeAttribute = (attribute: Attribute, uid: string): string => {
+  const title = attribute.schema?.title ?? ''
+  return title === '' ? uid : `"${title}" (${uid})`
+}
+
+// PUB-4, CMP-15
+const PROP_NAME_MESSAGES: Record<PropNameProblemKind, (attribute: Attribute, uid: string) => string> = {
+  missing: (attribute, uid) =>
+    `components/missing-prop-name: attribute ${describeAttribute(attribute, uid)} has no prop name. ` +
+    'Set a prop name on every attribute before publishing.',
+  invalid: ({ name }) =>
+    `components/invalid-prop-name: "${name}" is not a valid prop name. A prop name must start with an ` +
+    'ASCII letter and contain only ASCII letters, digits, or underscores.',
+  reserved: ({ name }) =>
+    `components/reserved-prop-name: "${name}" is a reserved prop name. Choose another prop name.`,
+  duplicate: ({ name }) =>
+    `components/duplicate-prop-name: "${name}" is used by more than one attribute. ` +
+    'Each attribute must have a unique prop name.'
+}
+
+class PropNameError extends Error {
+  constructor (readonly kind: PropNameProblemKind, message: string) {
+    super(message)
+    this.name = 'PropNameError'
+  }
+}
+
+/** Recognized by name for the same reason as its neighbors: two module graphs, two copies of a class. */
+const isPropNameError = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'PropNameError'
+
+const orderedAttributes = (header: ComponentHeader): Array<[string, Attribute]> =>
+  (header.attributeOrder ?? Object.keys(header.attributes))
+    .filter(uid => Object.hasOwn(header.attributes, uid))
+    .map(uid => [uid, header.attributes[uid]])
+
+const propNameProblem = (name: string, taken: Set<string>): PropNameProblemKind | undefined =>
+  propNameIssue(name) ?? (taken.has(name) ? 'duplicate' : undefined)
+
+// CMP-15
+const propNameViolation = (
+  header: ComponentHeader,
+  { allowEmpty = false }: PropNameOptions = {}
+): PropNameViolation | undefined => {
+  const taken = new Set<string>()
+  for (const [uid, attribute] of orderedAttributes(header)) {
+    const kind = propNameProblem(attribute.name, taken)
+    if (kind === 'missing' && allowEmpty) continue
+    if (kind !== undefined) return { kind, message: PROP_NAME_MESSAGES[kind](attribute, uid) }
+    taken.add(attribute.name)
+  }
+  return undefined
+}
+
+const requireValidPropNames = (header: ComponentHeader, options?: PropNameOptions): void => {
+  const violation = propNameViolation(header, options)
+  if (violation === undefined) return
+  throw new PropNameError(violation.kind, violation.message)
+}
+
 export {
+  PropNameError,
+  isPropNameError,
+  propNameViolation,
+  requireValidPropNames,
   nameOf,
   RESERVED_ATTRIBUTE_NAMES,
   reservedAttributeNames,
@@ -155,3 +223,4 @@ export {
   DuplicateAttributeNameError,
   isDuplicateAttributeName
 }
+export type { PropNameProblemKind }
