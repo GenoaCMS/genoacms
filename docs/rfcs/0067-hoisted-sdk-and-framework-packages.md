@@ -683,9 +683,10 @@ sequenceDiagram
 - A `Source` or resolver that throws its database client's own errors rejects, until it wraps each
   outage in `UnreachableError`.
 - A render cannot remove a hoisted `passthrough` key, only override it.
-- The peer range `>=0.2.1 <1.0.0` admits `@genoacms/sdk` 0.2.x, which has no `defineRenderer`. Such an
-  install gets no peer warning, and fails when a framework package is imported. A range starting at
-  `0.3.0` is refused by changesets while the workspace SDK is `0.2.1`.
+- The peer range starts at `0.3.0`, the first SDK with `defineRenderer`. The packages' `0.1.0` accepts
+  `0.2.1` too, because changesets refuses a range that excludes the workspace SDK, then `0.2.1`. Where a
+  package manager picks that SDK, the import of `0.1.0` fails.
+- An SDK `1.0.0` needs a release of each framework package that widens the range.
 - The changesets option that keeps the new packages below `1.0.0` is marked experimental, and may
   change in a patch release of changesets.
 
@@ -881,7 +882,7 @@ Each of `packages/svelte`, `packages/react` and `packages/vue` has:
   "license": "MIT",
   "files": ["dist"],
   "scripts": { "build": "rimraf dist && svelte-package -i src -o dist && rimraf --glob .svelte-kit \"dist/**/*.test.*\"", "prepare": "pnpm run build", "test": "vitest run" },
-  "peerDependencies": { "@genoacms/sdk": ">=0.2.1 <1.0.0", "svelte": "^5.29.0" }
+  "peerDependencies": { "@genoacms/sdk": ">=0.3.0 <1.0.0", "svelte": "^5.29.0" }
 }
 ```
 
@@ -891,7 +892,7 @@ Each of `packages/svelte`, `packages/react` and `packages/vue` has:
 | `@genoacms/react` | `react ^19.0.0`, `react-dom ^19.0.0` | `tsc`, with `jsx: react-jsx` |
 | `@genoacms/vue` | `vue ^3.5.0` | `tsc`, render functions only, no single-file components |
 
-- The SDK peer range is `>=0.2.1 <1.0.0` in all three, not `workspace:^`, so that a minor release of
+- The SDK peer range is `>=0.3.0 <1.0.0` in all three, not `workspace:^`, so that a minor release of
   the SDK stays inside it. In `devDependencies` the SDK stays `workspace:^`.
 - `svelte-package` leaves copies of the tests in `.svelte-kit` and `dist`. The build removes them, so
   that vitest does not run them and npm does not publish them.
