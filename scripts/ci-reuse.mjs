@@ -21,6 +21,7 @@ const ORIGINS = 'origins.json'
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf-8' }).trim()
 const gitOrNull = (...args) => { try { return git(...args) } catch { return null } }
+const treeOrNull = (revision) => gitOrNull('rev-parse', '--verify', '--quiet', `${revision}^{tree}`)
 const testedArtifactName = (tree) => `tested-${tree}`
 
 function endToEndTargets () {
@@ -102,9 +103,20 @@ function ownOrigin () {
   return { run: process.env.GITHUB_RUN_ID, commit: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}') }
 }
 
+/** `origin` at the commit of this history that has its tree, or unchanged when neither HEAD nor its first parent has (WORKFLOW §11.1). */
+function atLastingCommit (origin) {
+  const holder = ['HEAD^1', 'HEAD'].find(revision => treeOrNull(revision) === origin.tree)
+  return holder === undefined ? origin : { ...origin, commit: git('rev-parse', holder) }
+}
+
+function readOrigins (reusedDir) {
+  const origins = JSON.parse(readFileSync(join(reusedDir, ORIGINS), 'utf-8'))
+  return Object.fromEntries(Object.entries(origins).map(([report, origin]) => [report, atLastingCommit(origin)]))
+}
+
 function collect (basis, reusedDir) {
   const versionIndependentReports = new Set(endToEndTargets().filter(t => t.versionIndependent).map(t => t.report))
-  const reusedOrigins = basis === '' ? {} : JSON.parse(readFileSync(join(reusedDir, ORIGINS), 'utf-8'))
+  const reusedOrigins = basis === '' ? {} : readOrigins(reusedDir)
   const reused = Object.keys(reusedOrigins).filter(report => isReusedOn(basis, report, versionIndependentReports))
   copyReused(reusedDir, reused)
   const own = reportsUnder(join(ROOT, REPORTS)).filter(report => !reused.includes(report) && !NEVER_REUSED_LEVELS.has(levelOf(report)))
