@@ -624,7 +624,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await button(page, 'Undo').click()
 
       const dialogs: string[] = []
-      page.once('dialog', dialog => { dialogs.push(dialog.type()); void dialog.dismiss() })
+      page.once('dialog', dialog => { dialogs.push(dialog.type()); dialog.dismiss() })
       await page.locator('body').press('ControlOrMeta+z')
       await page.getByRole('link', { name: 'Pages' }).first().click()
       expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)

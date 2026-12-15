@@ -1,4 +1,4 @@
-import { inject, provide, type Component, type InjectionKey } from 'vue'
+import { computed, inject, provide, type Component, type ComputedRef, type InjectionKey } from 'vue'
 import type { Genoa, NodeFailure, Page, PageView, ResolvedNode } from '@genoacms/sdk'
 
 type VueView = PageView<Component>
@@ -40,5 +40,22 @@ const providedView = (): VueView => {
   return view
 }
 
-export { provideGenoa, providedGenoa, provideView, providedView }
+const NODE_UID: InjectionKey<() => string | undefined> = Symbol('genoa.nodeUid')
+
+const provideNodeUid = (uid: () => string | undefined): void => {
+  provide(NODE_UID, uid)
+}
+
+const injectedNodeUid = (): (() => string | undefined) => inject(NODE_UID, () => undefined)
+
+/** PRV-5: the uid of the node this component renders, in a preview draft only. */
+const useGenoaNodeUid = (): ComputedRef<string | undefined> => computed(injectedNodeUid())
+
+/** PRV-5: the attributes that make an element selectable in the preview; empty outside a draft. */
+const useGenoaNode = (): ComputedRef<Record<string, string>> => {
+  const uid = injectedNodeUid()
+  return computed((): Record<string, string> => uid() === undefined ? {} : { 'data-genoa-node': uid() as string })
+}
+
+export { provideGenoa, providedGenoa, provideView, providedView, provideNodeUid, useGenoaNode, useGenoaNodeUid }
 export type { VueView, GenoaPageProps, ChildrenProps }

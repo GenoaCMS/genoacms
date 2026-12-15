@@ -144,7 +144,7 @@
     }}
     class="p-4"
   >
-    <Sortable data={form.attributeOrder} onorder={reorder} isId>
+    <Sortable data={form.attributeOrder} onorder={reorder} isId type="component-header-attributes">
       {#snippet item(attributeUid)}
         {@const attribute = form.attributes[attributeUid]}
         <Attribute

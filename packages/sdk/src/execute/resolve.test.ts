@@ -829,7 +829,7 @@ describe('the node uid of a draft', () => {
     const resolved = await resolveAlone(verifier, tree)
 
     expect(resolved.ok && (resolved.value as { nodeUid?: string }).nodeUid).toBe('root-uid')
-    const [first, second] = (resolved.ok ? slotsOf(resolved.value) : []) as Array<Record<string, unknown>>
+    const [first, second] = (resolved.ok ? (valuesOf(resolved.value).body as Array<Record<string, unknown>>) : [])
     expect(first.nodeUid).toBe('leaf-uid')
     expect('nodeUid' in second).toBe(false)
 

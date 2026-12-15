@@ -1,19 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PreconditionFailedError } from '@genoacms/contracts/storage'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePage, storedHeader, storedDefinition, storedPage,
-  headerPath, definitionPath, entryPath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePage, storedHeader, storedDefinition, storedPage, headerPath, definitionPath, entryPath } from '#lib/script/testing/componentStorage.js'
 import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { pageRequest as request, runPageAction } from '#lib/script/testing/pageCommands.js'
 
-const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
-
-vi.mock('$app/server', () => ({
-  command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
-  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
-  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
-  getRequestEvent: () => request
+vi.mock('$app/server', async () => ({
+  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
@@ -23,7 +18,6 @@ const { updateComponent: updateComponentCommand } = await import('../../../route
 const { saveComponentRemote: saveComponentForm } = await import('../../../routes/(admin)/components/editor/[componentId]/save.remote')
 const { actions: registrarActions } = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const { actions: editorActions } = await import('../../../routes/(admin)/components/editor/[componentId]/+page.server')
-const { actions: nodeActions } = await import('../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
 
 const updateComponent = async (argument: unknown): Promise<Parsed> => await (updateComponentCommand as unknown as (argument: unknown) => Promise<unknown>)(argument)
 const saveComponentRemote = async (argument: unknown): Promise<Parsed> => await (saveComponentForm as unknown as (argument: unknown) => Promise<unknown>)(argument)
@@ -47,7 +41,7 @@ const saveBody = async (body: string, version: string): Promise<Parsed> =>
 
 async function savePage (heading: string, version: string) {
   const sent = node('n1', card, { heading })
-  return await runAction(nodeActions, 'update', { componentNode: JSON.stringify(sent), version }, {
+  return await runPageAction('update', { componentNode: JSON.stringify(sent), version }, {
     auth: editor,
     params: { pageName: 'home', nodeUid: 'n1' },
     path: '/components/pages/home/n1'
@@ -59,7 +53,7 @@ const registrarStep = async (action: 'undo' | 'redo', version: string) =>
 const editorStep = async (action: 'undo' | 'redo', version: string) =>
   await runAction(editorActions, action, { version }, { auth: editor, params: { componentId: source.uid }, path: `/components/editor/${source.uid}` })
 const pageStep = async (action: 'undo' | 'redo', version: string) =>
-  await runAction(nodeActions, action, { version }, { auth: editor, params: { pageName: 'home', nodeUid: 'n1' }, path: '/components/pages/home/n1' })
+  await runPageAction(action, { version }, { auth: editor, params: { pageName: 'home', nodeUid: 'n1' }, path: '/components/pages/home/n1' })
 
 beforeEach(() => {
   memory.clear()

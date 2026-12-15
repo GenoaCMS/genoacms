@@ -331,4 +331,27 @@ describe('selecting a node in Svelte', () => {
     expect(drafted.target.firstElementChild?.getAttribute('data-genoa-node')).toBe('hero-1')
     expect(drafted.target.querySelectorAll('div')).toHaveLength(0)
   })
+
+  it('FWK-1, FWK-2, PRV-5: Svelte useGenoaNode updates data-genoa-node reactively across published -> draft -> published transitions', async () => {
+    let push: ((draft?: Page) => void) | undefined
+    const base = await hoisted(await editable())
+    const genoa = {
+      ...base,
+      ondraft: (_name: string, showDraft: (draft?: Page) => void) => {
+        push = showDraft
+        return () => { push = undefined }
+      }
+    }
+
+    const mounted = await show(genoa, pageOf(draftNode()))
+    expect(mounted.target.querySelector('section')?.getAttribute('data-genoa-node')).toBeNull()
+
+    push?.(pageOf(draftNode('hero-live')))
+    flushSync()
+    expect(mounted.target.querySelector('section')?.getAttribute('data-genoa-node')).toBe('hero-live')
+
+    push?.(undefined)
+    flushSync()
+    expect(mounted.target.querySelector('section')?.getAttribute('data-genoa-node')).toBeNull()
+  })
 })

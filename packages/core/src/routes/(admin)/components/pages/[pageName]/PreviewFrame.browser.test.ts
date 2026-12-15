@@ -7,11 +7,12 @@ import { attribute, header, node } from '#lib/script/testing/components.js'
 interface PreviewFrameProps {
   page: string
   previewURL: string
-  version: string
+  workingContents: Record<string, unknown>
+  componentSchemas: Record<string, unknown>
+  activeNodeUid: string
 }
 
-const { savedPageDraft, issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, goto } = vi.hoisted(() => ({
-  savedPageDraft: vi.fn(),
+const { issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, goto } = vi.hoisted(() => ({
   issuePreviewGrant: vi.fn(),
   resolvePreviewComponentPin: vi.fn(),
   resolvePreviewLinkURL: vi.fn(),
@@ -19,24 +20,18 @@ const { savedPageDraft, issuePreviewGrant, resolvePreviewComponentPin, resolvePr
   goto: vi.fn()
 }))
 
-vi.mock('./draft.remote', () => ({ savedPageDraft, issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL }))
+vi.mock('./draft.remote', () => ({ issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL }))
 vi.mock('$app/navigation', () => ({ goto }))
 
 const NOT_A_WEB_URL = 'The preview URL must be an http: or https: URL without credentials'
 const SITE_URL = 'http://localhost:1/home'
 
-const draft = {
-  envelope: { type: 'genoacms.pageDraft.v1', payload: { draft: true, name: 'home', signedAt: 1 } },
-  signedAt: 1,
-  built: false
-}
-
 let mounted: ReturnType<typeof mount> | undefined
 const scripted = window as unknown as { ran?: unknown }
 
 beforeEach(() => {
-  savedPageDraft.mockReset()
-  savedPageDraft.mockResolvedValue({ ok: true, draft })
+  issuePreviewGrant.mockReset()
+  issuePreviewGrant.mockResolvedValue({ grant: { alg: 'ML-DSA-65', keyId: 'issuer', type: 'genoacms.previewGrant.v1', payload: { page: 'home' }, signature: 'Z3JhbnQ=' }, issuedAt: Date.now(), expiresAt: Date.now() + 600_000, publications: {}, pageURLs: {}, storageURLs: {} })
 })
 
 afterEach(() => {
@@ -52,23 +47,17 @@ const previewFrame = async (): Promise<Component<PreviewFrameProps>> => {
   return (await import(/* @vite-ignore */ path)).default
 }
 
-const show = async (previewURL: string, version = 'v1'): Promise<PreviewFrameProps> => {
-  const props = reactive<PreviewFrameProps>({ page: 'home', previewURL, version })
+const show = async (previewURL: string): Promise<PreviewFrameProps> => {
+  const props = reactive<PreviewFrameProps>({
+    page: 'home',
+    previewURL,
+    workingContents: { rootNodeUid: 'root', nodes: { root: { uid: 'root', entryReference: 'section', name: 'Section', data: {} } } },
+    componentSchemas: {},
+    activeNodeUid: 'root'
+  })
   mounted = mount(await previewFrame(), { target: document.body, props })
   flushSync()
   return props
-}
-
-const pendingDraft = (): PromiseWithResolvers<unknown> => {
-  const pending = Promise.withResolvers<unknown>()
-  savedPageDraft.mockReturnValueOnce(pending.promise)
-  return pending
-}
-
-const showVersion = async (props: PreviewFrameProps, version: string): Promise<void> => {
-  props.version = version
-  flushSync()
-  await pause()
 }
 
 const frames = (): NodeListOf<HTMLIFrameElement> => document.querySelectorAll('iframe')
@@ -80,7 +69,7 @@ describe('the preview frame', () => {
 
     await expect.element(page.getByText('No preview URL set')).toBeVisible()
     expect(frames()).toHaveLength(0)
-    expect(savedPageDraft).not.toHaveBeenCalled()
+    expect(issuePreviewGrant).not.toHaveBeenCalled()
   })
 
   it('DRF-2, NF36: a javascript: preview URL is never framed', async () => {
@@ -90,7 +79,7 @@ describe('the preview frame', () => {
     await expect.element(page.getByText(NOT_A_WEB_URL)).toBeVisible()
     expect(frames()).toHaveLength(0)
     expect(scripted.ran).toBeUndefined()
-    expect(savedPageDraft).not.toHaveBeenCalled()
+    expect(issuePreviewGrant).not.toHaveBeenCalled()
   })
 
   it('DRF-2: an http URL is framed', async () => {
@@ -98,62 +87,6 @@ describe('the preview frame', () => {
 
     await expect.element(page.getByTitle('Preview')).toBeInTheDocument()
     expect(document.querySelector('iframe[title="Preview"]')?.getAttribute('src')).toBe(SITE_URL)
-  })
-
-  it('DRF-3: opening obtains one draft, and only a new version another', async () => {
-    const props = await show(SITE_URL)
-    await pause()
-
-    props.version = 'v1'
-    flushSync()
-    await pause()
-    expect(savedPageDraft).toHaveBeenCalledTimes(1)
-
-    props.version = 'v2'
-    flushSync()
-    await pause()
-    expect(savedPageDraft.mock.calls).toEqual([['home'], ['home']])
-  })
-
-  it('DRF-4: a refused draft is shown as unavailable', async () => {
-    savedPageDraft.mockResolvedValue({ ok: false, reason: 'No page named "home"' })
-
-    await show(SITE_URL)
-
-    await expect.element(page.getByText('Preview unavailable: No page named "home"')).toBeVisible()
-  })
-
-  it('DRF-4: a failed request shows its message', async () => {
-    savedPageDraft.mockRejectedValue(new Error('Internal Error'))
-
-    await show(SITE_URL)
-
-    await expect.element(page.getByText('Preview unavailable: Internal Error')).toBeVisible()
-  })
-
-  it('DRF-3, DRF-4: a failure answered after a later request is ignored', async () => {
-    const first = pendingDraft()
-    const props = await show(SITE_URL)
-    await showVersion(props, 'v2')
-    expect(savedPageDraft).toHaveBeenCalledTimes(2)
-
-    first.reject(new Error('Internal Error'))
-    await pause()
-
-    expect(document.body.textContent).not.toContain('Preview unavailable')
-  })
-
-  it('DRF-3, DRF-4: a draft answered after a later request failed is ignored', async () => {
-    const first = pendingDraft()
-    savedPageDraft.mockResolvedValueOnce({ ok: false, reason: 'slot' })
-    const props = await show(SITE_URL)
-    await showVersion(props, 'v2')
-    await expect.element(page.getByText('Preview unavailable: slot')).toBeVisible()
-
-    first.resolve({ ok: true, draft })
-    await pause()
-
-    await expect.element(page.getByText('Preview unavailable: slot')).toBeVisible()
   })
 
   it('DRF-4: a new origin starts with nothing shown', async () => {
@@ -225,9 +158,12 @@ const live = async (): Promise<{ props: LiveProps, site: { postMessage: ReturnTy
 }
 
 const fromSite = (site: unknown, data: unknown): void => {
-  window.dispatchEvent(new MessageEvent('message', { data, origin: LIVE_ORIGIN, source: site as Window }))
+  const event = new MessageEvent('message', { data, origin: LIVE_ORIGIN })
+  Object.defineProperty(event, 'source', { value: site })
+  window.dispatchEvent(event)
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sentOf = (site: { postMessage: ReturnType<typeof vi.fn> }, kind: string): Array<Record<string, any>> =>
   site.postMessage.mock.calls.map(([message]) => message).filter(message => message.kind === kind)
 
@@ -254,7 +190,7 @@ describe('the live delegated preview', () => {
     expect(drafts.length).toBe(before + 1)
     expect(drafts.at(-1)?.draft.payload.root.data.heading).toBe('typed more')
     expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
-    for (const lookup of [resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, savedPageDraft]) expect(lookup).not.toHaveBeenCalled()
+    for (const lookup of [resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL]) expect(lookup).not.toHaveBeenCalled()
 
     await page.getByRole('button', { name: 'Mobile' }).click()
     expect(getComputedStyle(frames()[0].parentElement as HTMLElement).width).toBe('375px')
@@ -316,4 +252,3 @@ describe('the live delegated preview', () => {
     expect(sentOf(site, 'draft').length).toBe(before)
   })
 })
-

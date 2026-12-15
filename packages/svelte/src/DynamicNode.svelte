@@ -27,4 +27,4 @@
     element => untrack(() => placeInto(element, shown, current))
 </script>
 
-<div style="display: contents" {@attach placing(node, view())}></div>
+<div style="display: contents" data-genoa-node={node.nodeUid} {@attach placing(node, view())}></div>

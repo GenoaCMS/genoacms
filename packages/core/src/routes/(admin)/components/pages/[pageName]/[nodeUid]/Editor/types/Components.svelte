@@ -2,66 +2,60 @@
   import type { AttributeData } from '#lib/script/components/page/entry/types.js'
   import type {
     ComponentsAttributeType,
-    ComponentHeader,
-    ComponentsAttributeMetaSchema
+    ComponentHeader
   } from '#lib/script/components/componentHeader/component/types.js'
-  import { page } from '$app/state'
-  import { enhance } from '$app/forms'
-  import { toastError } from '#lib/script/alert.svelte.js'
-  import { invalidate } from '$app/navigation'
-  import { pageEditorData } from '#lib/script/components/page/editorData.js'
-  import Component from './Component.svelte'
+  import { extractSubtreeSnapshot } from '#lib/script/components/page/summary.js'
+  import { readSubtreeClipboard, writeSubtreeClipboard } from '#lib/script/components/page/clipboard.js'
+  import { toastError, toastSuccess } from '#lib/script/alert.svelte.js'
+  import ComponentPicker from '../../../ComponentPicker.svelte'
   import Subcomponent from './Subcomponent.svelte'
-  import { Card, Modal } from '#lib/components/ui/index.js'
+  import { Card } from '#lib/components/ui/index.js'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
-  import NothingToCompose from '#lib/components/components/NothingToCompose.svelte'
-  import ComposableComponentsState from '../../../../ComposableComponentsState.svelte'
   import Sortable from '#lib/components/Sortable.svelte'
-  import type { SubmitFunction } from '$app/forms'
+  import { useEditorState } from '../../../editorContext.js'
 
   interface Props {
     data: AttributeData<ComponentsAttributeType>
     onvalue: (data: AttributeData<ComponentsAttributeType>['value']) => void
   }
   const { data, onvalue }: Props = $props()
-  let isModalOpen = $state(false)
-  const allNodes = $derived(page.data.page.contents.nodes)
+  const editor = useEditorState()
 
-  const toggleModal = () => {
-    isModalOpen = !isModalOpen
+  let isModalOpen = $state(false)
+  let position = $state<number | undefined>()
+  const allNodes = $derived(editor.workingContents.nodes)
+  const parentUid = $derived(editor.activeNodeUid)
+
+  const openPicker = (at?: number) => {
+    position = at
+    isModalOpen = true
   }
-  /**
-   * The components this slot will accept.
-   *
-   * An **absent** `items.enum` means "any component", the same as an empty one. Unset constraints are
-   * omitted rather than written as an empty value, so a slot declared without a component list has no
-   * `enum` key at all — and reading `.length` off it threw, taking the editor down.
-   */
-  const getPossibleSubcomponents = (
-    components: Array<ComponentHeader>,
-    dataSchema: ComponentsAttributeMetaSchema
-  ) => {
-    const allowed = dataSchema.items?.enum
-    if (!Array.isArray(allowed) || allowed.length === 0) return components
-    return components.filter((component) => allowed.includes(component.name))
+  // PGE-2, PGE-21
+  function addComponent (schema: ComponentHeader) {
+    editor.addChild(parentUid, data.uid, schema, position)
   }
-  const CONFLICT = 'Changed elsewhere. Reload to see the latest version.'
-  const addComponent: SubmitFunction = () => {
-    isModalOpen = false
-    return ({ result }) => {
-      if (result.type !== 'success') {
-        const reason = result.type === 'failure' ? String((result.data as Record<string, unknown> | undefined)?.reason ?? '') : ''
-        toastError(reason.startsWith('conflict/modified-since') ? CONFLICT : 'Failed to add component')
-        return
-      }
-      invalidate(pageEditorData)
+  const indexOf = (uid: string): number => data.value.indexOf(uid)
+  const addAbove = (uid: string) => { openPicker(indexOf(uid)) }
+  const addBelow = (uid: string) => { openPicker(indexOf(uid) + 1) }
+  const deleteNode = (uid: string) => { editor.removeNode(uid) }
+  const duplicate = (uid: string) => { editor.duplicateNode(uid) }
+
+  // PGE-21
+  function copy (uid: string) {
+    const snapshot = extractSubtreeSnapshot(editor.workingContents, uid)
+    if (snapshot === undefined) return
+    writeSubtreeClipboard(snapshot)
+    toastSuccess('Copied')
+  }
+  function paste () {
+    const snapshot = readSubtreeClipboard()
+    if (snapshot === undefined) {
+      toastError('Nothing copied yet')
+      return
     }
+    editor.pasteSubtree(parentUid, data.uid, snapshot)
   }
-  function deleteNode (uid: string) {
-    const index = data.value.indexOf(uid)
-    data.value.splice(index, 1)
-    onvalue(data.value)
-  }
+  const headerOf = (uid: string): ComponentHeader | undefined => editor.componentSchemas[allNodes[uid]?.entryReference]
 </script>
 
 <Card size="xl" class="p-4">
@@ -74,57 +68,37 @@
     </h3>
   </div>
   <div class="flex flex-col">
-    <Sortable data={data.value} onorder={onvalue} isId>
-      {#snippet item(id)}
+    <Sortable data={data.value} onorder={onvalue} isId type="page-slot-{data.uid}">
+      {#snippet item(id, controls)}
         {@const node = allNodes[id]}
-        <Subcomponent {node} ondelete={deleteNode} />
+        {#if node !== undefined}
+          <Subcomponent
+            {node}
+            attributeOrder={headerOf(id)?.attributeOrder}
+            {controls}
+            ondelete={deleteNode}
+            onaddabove={addAbove}
+            onaddbelow={addBelow}
+            onduplicate={duplicate}
+            oncopy={copy}
+          />
+        {/if}
       {/snippet}
     </Sortable>
   </div>
-  <div class="w-full flex py-3">
+  <div class="w-full flex items-center justify-center gap-6 py-3">
     <button
       type="button"
-      onclick={toggleModal}
-      class="cursor-pointer mx-auto"
+      onclick={() => { openPicker() }}
+      class="cursor-pointer"
       aria-label="Add component"
     >
       <i class="bi bi-plus-circle text-4xl"></i>
     </button>
+    <button type="button" class="cursor-pointer" aria-label="Paste into slot" title="Paste into slot" onclick={paste}>
+      <i class="bi bi-clipboard-plus text-3xl"></i>
+    </button>
   </div>
 </Card>
 
-<!--
-  Drawn from the **composable** catalog, not the whole one: a slot may only be filled with a
-  component that has been published. The slot's own `enum` narrows it further, and the two are
-  different refusals — one says the component cannot be used anywhere yet, the other that this slot
-  does not accept it.
--->
-{#snippet picker(composableComponents: Array<ComponentHeader>)}
-  {@const possibleSubcomponents = getPossibleSubcomponents(composableComponents, data.schema)}
-  {#if composableComponents.length === 0}
-    <!-- Nothing is published at all. Distinguished from the slot accepting none of what is, below. -->
-    <NothingToCompose />
-  {:else if possibleSubcomponents.length === 0}
-    <p class="text-center p-5 opacity-70">
-      None of the published components is accepted by this slot.
-    </p>
-  {/if}
-  <div class="w-full grid grid-cols-4 gap-5 p-5">
-    {#each possibleSubcomponents as componentSchema (componentSchema.uid)}
-      <form
-        action="?/addChildNode"
-        method="post"
-        use:enhance={addComponent}
-        class="col-span-1"
-      >
-        <input type="hidden" name="attributeUID" value={data.uid} />
-        <input type="hidden" name="version" value={page.data.version} />
-        <Component schema={componentSchema} />
-      </form>
-    {/each}
-  </div>
-{/snippet}
-
-<Modal title="Add a new component" bind:open={isModalOpen}>
-  <ComposableComponentsState components={page.data.composableComponents} children={picker} />
-</Modal>
+<ComponentPicker bind:open={isModalOpen} slot={data.schema} onpick={addComponent} />

@@ -5,10 +5,8 @@ import { budgetsFrom } from '@genoacms/internal/guards'
 import { guardCeilings } from '#lib/script/securityPolicy/policy.js'
 import { verify } from '#lib/script/signing/envelope.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, storeComponent, storePublication, storedDefinition, storedHeader, readFlatted,
-  headerPath, definitionPath, pointerPath
-} from '#lib/script/testing/components.js'
+import { attribute, header } from '#lib/script/testing/components.js'
+import { storeComponent, storePublication, storedDefinition, storedHeader, readFlatted, headerPath, definitionPath, pointerPath } from '#lib/script/testing/componentStorage.js'
 import { testSecurityPolicy, signingKey, testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'

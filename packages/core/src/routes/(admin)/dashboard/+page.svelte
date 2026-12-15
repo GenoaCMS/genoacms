@@ -31,7 +31,7 @@
     Recent activity
   </h2>
   <Grid>
-    {#each activityTracker.records as record}
+    {#each activityTracker.records as record, index (index)}
       <ActivityRecord {record} />
     {/each}
   </Grid>

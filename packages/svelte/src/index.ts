@@ -1,5 +1,6 @@
 export { svelte } from './renderer.js'
-export { provideGenoa } from './context.js'
+export { provideGenoa, useGenoaNodeUid } from './context.js'
+export { useGenoaNode } from './nodeAction.svelte.js'
 export { default as GenoaPage } from './GenoaPage.svelte'
 export { default as Children } from './Children.svelte'
 export type { GenoaPageProps, ChildrenProps } from './context.js'

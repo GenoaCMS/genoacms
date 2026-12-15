@@ -5,19 +5,16 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storePage } from '#lib/script/testing/componentStorage.js'
 import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { pageRequest as request } from '#lib/script/testing/pageCommands.js'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 
-const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
-
-vi.mock('$app/server', () => ({
-  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
-  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
-  getRequestEvent: () => request
+vi.mock('$app/server', async () => ({
+  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')

@@ -18,14 +18,14 @@
 
 <label class="flex items-center cursor-pointer {className}">
     <div class="relative">
-        <input type="checkbox" bind:checked class="sr-only" {...rest} />
+        <input type="checkbox" bind:checked class="absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" {...rest} />
         <div
-            class="block bg-surface-300-700 w-10 h-6 rounded-full transition-colors duration-200 ease-in-out {checked
+            class="pointer-events-none block bg-surface-300-700 w-10 h-6 rounded-full transition-colors duration-200 ease-in-out {checked
               ? 'bg-primary-500'
               : ''}"
         ></div>
         <div
-            class="dot absolute left-1 top-1 bg-surface-50-950 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out {checked
+            class="dot pointer-events-none absolute left-1 top-1 bg-surface-50-950 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out {checked
               ? 'transform translate-x-4'
               : ''}"
         ></div>

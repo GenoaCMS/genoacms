@@ -33,7 +33,7 @@ const readPageDraft = (payload: JsonValue): Read<PageDraft> => {
   if (!hasExactMembers(payload)) return malformed('payload')
   const broken = SCALARS.find(([name, holds]) => !holds(payload[name]))
   if (broken !== undefined) return malformed(broken[0])
-  const root = readNode(payload.root)
+  const root = readNode(payload.root, { allowNodeUid: true })
   if (!root.ok) return malformed(`root: ${root.reason}`)
   return {
     ok: true,

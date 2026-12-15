@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { resolve } from '$app/paths'
   import type { DocumentReferenceValue } from '#lib/script/components/componentHeader/attribute/types.js'
   import type { ReferencedDocument } from '#lib/script/components/page/references.server.js'
@@ -12,8 +13,9 @@
     document: Promise<ReferencedDocument | undefined>
     isAccepted: boolean
     onremove: () => void
+    ordering?: Snippet
   }
-  const { reference, document, isAccepted, onremove }: Props = $props()
+  const { reference, document, isAccepted, onremove, ordering }: Props = $props()
 
   type Unread = Exclude<ReferencedDocument, { state: 'found' }>
 
@@ -45,6 +47,7 @@
         <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
       </Button>
     </PermissionGate>
+    {@render ordering?.()}
     <button type="button" onclick={onremove} aria-label="Remove {reference.collection}/{reference.id}" title="Remove"
       class="btn-icon btn-icon-sm text-surface-600-400 hover:preset-tonal-error">
       <i class="bi bi-x-lg" aria-hidden="true"></i>

@@ -140,6 +140,13 @@ Copy this, fill in the framework, and paste it.
 > Write idiomatic **&lt;FRAMEWORK&gt;**. Explain any place where the framework cannot express one of
 > these rules directly.
 
+## Selecting a node
+
+A resolved node of a preview draft carries `nodeUid`. A wrapper provides it to the component it renders
+(context in Svelte, a provider in React, `provide` in Vue) with **no wrapper element**, and exports
+`useGenoaNode()`, which gives a component the `data-genoa-node` attribute for it — only when `nodeUid` is
+present — and `useGenoaNodeUid()`. A dynamic node's host element carries the attribute itself.
+
 ## Server rendering
 
 Components build DOM nodes, so rendering needs a document. A server can read a page with a hoist that

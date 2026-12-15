@@ -31,6 +31,9 @@ export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, Publi
 export { PAGE_DRAFT_DOCUMENT, readPageDraft } from './pageDraft.js'
 export type { PageDraft } from './pageDraft.js'
 
+export { PREVIEW_GRANT_DOCUMENT, MAX_PREVIEW_GRANT_TTL_MS, readPreviewGrant } from './previewGrant.js'
+export type { PreviewGrant, VerifiedPreviewGrant } from './previewGrant.js'
+
 export { PAGE_EVENT_DOCUMENT, readPageEvent, pageTreeDigest } from './pageEvent.js'
 export type { PageEvent } from './pageEvent.js'
 

@@ -36,8 +36,8 @@ const signed = (alg: string, keyId: string, type: string, payload: JsonValue, se
   signature: toBase64(scheme.sign(digest({ alg, keyId, type, payload } as JsonValue), secretKey))
 })
 
-const root = rootScheme.keygen(new Uint8Array(rootScheme.lengths.seed).fill(1))
-const issuer = subordinate.keygen(new Uint8Array(subordinate.lengths.seed).fill(2))
+const root = rootScheme.keygen(new Uint8Array(rootScheme.lengths.seed as number).fill(1))
+const issuer = subordinate.keygen(new Uint8Array(subordinate.lengths.seed as number).fill(2))
 const issuerId = keyIdOf(issuer.publicKey)
 
 const served = (): Record<string, unknown> => ({
@@ -114,6 +114,7 @@ describe('the live draft of the browser', () => {
     expect(draft).toMatchObject({ alg: 'ML-DSA-65', keyId: signer.keyId, type: 'genoacms.pageDraft.v1' })
     expect(draft.payload).toMatchObject({ draft: true, name: 'home', signedAt: ISSUED_AT + 500 })
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const verifier = new Verifier({ rootPublicKey: root.publicKey, source: { read: async path => path in served() ? JSON.stringify(served()[path]) : undefined } }) as any
     const grant = grantFor(signer.publicKeyBase64, signer.keyId)
     const verdict = await verifier.pageDraft(draft, grant, NOW)

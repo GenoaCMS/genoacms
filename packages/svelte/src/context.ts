@@ -42,5 +42,14 @@ const providedView = (): (() => SvelteView) => {
   return view
 }
 
-export { provideGenoa, providedGenoa, provideView, providedView }
+const NODE_UID = Symbol('genoa.nodeUid')
+
+const provideNodeUid = (uid: () => string | undefined): void => {
+  setContext(NODE_UID, uid)
+}
+
+/** PRV-5: the uid of the node this component renders, in a preview draft only. */
+const useGenoaNodeUid = (): string | undefined => getContext<(() => string | undefined) | undefined>(NODE_UID)?.()
+
+export { NODE_UID, provideGenoa, providedGenoa, provideView, providedView, provideNodeUid, useGenoaNodeUid }
 export type { SvelteComponent, SvelteView, GenoaPageProps, ChildrenProps }

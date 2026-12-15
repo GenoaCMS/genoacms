@@ -2,22 +2,51 @@ import { command, getRequestEvent } from '$app/server'
 import { error } from '@sveltejs/kit'
 import { isNotFound } from '@genoacms/contracts/storage'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { signUserPageDraft } from '#lib/script/components/page/user.server.js'
-import type { SavedPageDraft } from '#lib/script/components/page/draft.server.js'
+import {
+  issueUserPreviewGrant,
+  resolveUserPreviewComponentPin,
+  resolveUserPreviewLinkURL,
+  resolveUserPreviewStorageURL
+} from '#lib/script/components/page/user.server.js'
 import { PageEditError } from '#lib/script/components/page/edits.js'
+import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 
-type DraftAnswer = { ok: true, draft: SavedPageDraft } | { ok: false, reason: string }
+const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
-const isAnswerable = (cause: unknown): cause is Error => cause instanceof PageEditError || isNotFound(cause)
+const contextOfRequest = () => requireAuthContext(getRequestEvent().locals)
 
-// DRF-1, PGE-10
-export const savedPageDraft = command('unchecked', async (page: string): Promise<DraftAnswer> => {
-  if (typeof page !== 'string' || page === '') error(400, 'pages/invalid-page')
-  const ctx = requireAuthContext(getRequestEvent().locals)
+// DRF-1: a refusal of the preview is answered with its message, which the editor shows (DRF-4).
+async function answering<T> (run: () => Promise<T>): Promise<T> {
   try {
-    return { ok: true, draft: await signUserPageDraft(ctx, page) }
+    return await run()
   } catch (cause) {
-    if (isAnswerable(cause)) return { ok: false, reason: cause.message }
+    if (cause instanceof PageEditError) error(cause.code === 'pages/no-such-page' ? 404 : 400, cause.message)
+    if (isNotFound(cause) || cause instanceof NoSuchComponentError) error(404, (cause as Error).message)
     throw cause
   }
+}
+
+// DRF-1, PRV-4, PGE-10
+export const issuePreviewGrant = command('unchecked', async (input: { page: string, publicKey: string }) => {
+  if (!isNonEmptyString(input?.page)) error(400, 'pages/invalid-page')
+  if (typeof input.publicKey !== 'string') error(400, 'pages/invalid-preview-key')
+  return await answering(async () => await issueUserPreviewGrant(contextOfRequest(), input.page, input.publicKey))
+})
+
+// DRF-1, PGE-10
+export const resolvePreviewComponentPin = command('unchecked', async (componentUID: string) => {
+  if (!isNonEmptyString(componentUID)) error(400, 'pages/invalid-component')
+  return await answering(async () => await resolveUserPreviewComponentPin(contextOfRequest(), componentUID))
+})
+
+// DRF-1, PGE-10
+export const resolvePreviewLinkURL = command('unchecked', async (pageName: string) => {
+  if (!isNonEmptyString(pageName)) error(400, 'pages/invalid-page')
+  return await answering(async () => await resolveUserPreviewLinkURL(contextOfRequest(), pageName))
+})
+
+// DRF-1, PGE-10
+export const resolvePreviewStorageURL = command('unchecked', async (resource: { bucket: string, name: string }) => {
+  if (!isNonEmptyString(resource?.bucket) || !isNonEmptyString(resource.name)) error(400, 'pages/invalid-resource')
+  return await answering(async () => await resolveUserPreviewStorageURL(contextOfRequest(), resource))
 })

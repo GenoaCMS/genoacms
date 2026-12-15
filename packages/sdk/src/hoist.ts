@@ -6,7 +6,7 @@ import {
 } from './execute/render.js'
 import { readPage, type Page } from './page.js'
 import { createDraftBoard, type DraftBoard, type ShowDraft } from './preview/board.js'
-import { openChannel, requireOrigin, type PreviewOptions } from './preview/channel.js'
+import { openChannel, requireOrigin, type OpenChannel, type PreviewOptions } from './preview/channel.js'
 import type { Accepting } from './preview/accept.js'
 import type { ComponentRenderer, Viewed } from './execute/renderer.js'
 import type { DocumentResolvers } from './execute/resolve.js'
@@ -39,6 +39,11 @@ interface Genoa {
    * function that says it no longer is.
    */
   ondraft: (name: string, show: ShowDraft) => () => void
+  /**
+   * Tells the page editor that the node `nodeUid` of `page` was chosen, for a renderer that has no DOM
+   * element to click. Does nothing while no preview channel is open.
+   */
+  selectNode: (page: string, nodeUid: string) => void
 }
 
 /** A hoisted SDK that also reads them: its verifier's key manifest has been read and verified. */
@@ -65,8 +70,11 @@ const settingsFor = (
   onfailure: call.onfailure
 })
 
-const renderingGenoa = (options: RenderingOptions, board: DraftBoard = createDraftBoard()): Genoa => ({
+const renderingGenoa = (
+  options: RenderingOptions, board: DraftBoard = createDraftBoard(), selectNode: Genoa['selectNode'] = () => {}
+): Genoa => ({
   ondraft: board.follow,
+  selectNode,
   render: async (page, call) => page.ok
     ? await renderPageNode(page.root, settingsFor(options, call))
     : { ok: false, reason: page.reason },
@@ -79,15 +87,17 @@ const requireTrustedRegistry = async (verifier: Verifier): Promise<void> => {
   if (!registry.valid) throw new Error(registry.reason)
 }
 
-// PRV-2
-const previewing = (accepting: Omit<Accepting, 'isOpen'>): ReadingGenoa['preview'] => {
-  let close = (): void => {}
-  return options => {
+// PRV-2, PRV-5
+const previewing = (accepting: Omit<Accepting, 'isOpen'>) => {
+  let channel: OpenChannel | undefined
+  const preview: ReadingGenoa['preview'] = options => {
     requireOrigin(options)
-    close()
-    close = openChannel(accepting, options)
-    return close
+    channel?.close()
+    channel = openChannel(accepting, options)
+    return channel.close
   }
+  const selectNode: Genoa['selectNode'] = (page, nodeUid) => { channel?.select(page, nodeUid) }
+  return { preview, selectNode }
 }
 
 const readingGenoa = async (
@@ -96,12 +106,15 @@ const readingGenoa = async (
   const verifier = new Verifier({ rootPublicKey, platforms, minimumRegistrySequence, source: storage })
   await requireTrustedRegistry(verifier)
   const board = createDraftBoard()
-  const genoa = renderingGenoa(rendering, board)
+  let selecting: Genoa['selectNode'] = () => {}
+  const genoa = renderingGenoa(rendering, board, (page, nodeUid) => { selecting(page, nodeUid) })
+  const { preview, selectNode } = previewing({ verifier, documents, board, view: page => genoa.view(page) })
+  selecting = selectNode
   return {
     ...genoa,
     verifier,
     page: async name => await readPage(verifier, name, documents),
-    preview: previewing({ verifier, documents, board, view: page => genoa.view(page) })
+    preview
   }
 }
 

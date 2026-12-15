@@ -1,6 +1,14 @@
-import type { SavedPageDraft } from '../draft.server'
+import type { SignedEnvelope } from '#lib/script/signing/envelope.js'
 
 const PROTOCOL = 'genoacms.preview.v1'
+
+/** DRF-3: a locally signed draft with the grant that lets the frame verify it. */
+interface PreviewDraft {
+  envelope: SignedEnvelope
+  grant: SignedEnvelope
+  signedAt: number
+  built: boolean
+}
 
 type PreviewStatus =
   | { kind: 'quiet' }
@@ -14,11 +22,13 @@ interface EditorChannelOptions {
   frame: () => Pick<Window, 'postMessage'> | null
   newId?: () => string
   onstatus: (status: PreviewStatus) => void
+  onselect?: (nodeUid: string) => void
 }
 
 interface EditorChannel {
-  opened: (draft: SavedPageDraft) => void
-  saved: (draft: SavedPageDraft) => void
+  opened: (draft: PreviewDraft) => void
+  saved: (draft: PreviewDraft) => void
+  highlight: (nodeUid: string | null) => void
   unavailable: (reason: string) => void
   close: () => void
 }
@@ -27,13 +37,13 @@ type Obtained = 'opened' | 'saved'
 
 const QUIET: PreviewStatus = { kind: 'quiet' }
 
-const isSuperseded = (held: SavedPageDraft | undefined, draft: SavedPageDraft): boolean =>
+const isSuperseded = (held: PreviewDraft | undefined, draft: PreviewDraft): boolean =>
   held !== undefined && draft.signedAt < held.signedAt
 
-const isHeldWhenObtained = (draft: SavedPageDraft, obtained: Obtained): boolean => obtained === 'saved' || !draft.built
+const isHeldWhenObtained = (draft: PreviewDraft, obtained: Obtained): boolean => obtained === 'saved' || !draft.built
 
 /** DRF-3: the draft held once `draft` is obtained. */
-const heldAfter = (held: SavedPageDraft | undefined, draft: SavedPageDraft, obtained: Obtained): SavedPageDraft | undefined =>
+const heldAfter = (held: PreviewDraft | undefined, draft: PreviewDraft, obtained: Obtained): PreviewDraft | undefined =>
   !isSuperseded(held, draft) && isHeldWhenObtained(draft, obtained) ? draft : held
 
 const isRecord = (data: unknown): data is Record<string, unknown> => typeof data === 'object' && data !== null
@@ -41,7 +51,7 @@ const isRecord = (data: unknown): data is Record<string, unknown> => typeof data
 const isPreviewMessage = (data: unknown): data is Record<string, unknown> => isRecord(data) && data.protocol === PROTOCOL
 
 /** DRF-3, DRF-4 */
-const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: SavedPageDraft): EditorChannel => {
+const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: PreviewDraft): EditorChannel => {
   const newId = options.newId ?? (() => crypto.randomUUID())
   let held = initiallyHeld
   let latestId: string | undefined
@@ -51,10 +61,10 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: SavedP
   const post = (): void => {
     if (held === undefined) return
     latestId = newId()
-    options.frame()?.postMessage({ protocol: PROTOCOL, kind: 'draft', id: latestId, draft: held.envelope }, options.origin)
+    options.frame()?.postMessage({ protocol: PROTOCOL, kind: 'draft', id: latestId, draft: held.envelope, grant: held.grant }, options.origin)
   }
 
-  const obtain = (draft: SavedPageDraft, obtained: Obtained): void => {
+  const obtain = (draft: PreviewDraft, obtained: Obtained): void => {
     if (closed || isSuperseded(held, draft)) return
     isUnavailable = false
     options.onstatus(QUIET)
@@ -78,8 +88,14 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: SavedP
     if (message.kind === 'refused' && typeof message.reason === 'string') options.onstatus({ kind: 'refused', reason: message.reason })
   }
 
+  const selected = (message: Record<string, unknown>): void => {
+    if (message.page !== options.page || typeof message.nodeUid !== 'string' || message.nodeUid === '') return
+    options.onselect?.(message.nodeUid)
+  }
+
   const read = (message: Record<string, unknown>): void => {
     if (message.kind === 'ready' && message.page === options.page) post()
+    else if (message.kind === 'select') selected(message)
     else answered(message)
   }
 
@@ -98,6 +114,10 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: SavedP
   return {
     opened: draft => { obtain(draft, 'opened') },
     saved: draft => { obtain(draft, 'saved') },
+    highlight: nodeUid => {
+      if (closed) return
+      options.frame()?.postMessage({ protocol: PROTOCOL, kind: 'highlight', page: options.page, nodeUid }, options.origin)
+    },
     unavailable,
     close: () => {
       closed = true
@@ -106,6 +126,6 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: SavedP
   }
 }
 
-export type { PreviewStatus, EditorChannel, EditorChannelOptions }
+export type { PreviewDraft, PreviewStatus, EditorChannel, EditorChannelOptions }
 
 export { heldAfter, openEditorChannel }

@@ -4,6 +4,7 @@ import DocumentReference from './DocumentReference.svelte'
 import { page } from 'vitest/browser'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { reactive } from '#lib/script/testing/reactive.svelte.js'
+import { STORED_REFERENCES } from '../../../storedReferences.js'
 import { cellOf } from '../../../../../../collections/[collectionName]/listing.js'
 import '../../../../../../../../app.css'
 
@@ -18,8 +19,7 @@ type ReferencedDocument = Reference & (
 
 const mockedPage = vi.hoisted(() => ({
   data: {
-    pickable: {} as Record<string, string[]>,
-    referencedDocuments: Promise.resolve([]) as Promise<unknown[]>,
+    readableCollections: [] as string[],
     grants: [] as unknown[]
   }
 }))
@@ -28,6 +28,7 @@ const pickedDocument = vi.hoisted(() => vi.fn(async (reference: { collection: st
 
 vi.mock('$app/state', () => ({ page: mockedPage }))
 vi.mock('../../documents.remote', () => ({ pickedDocument }))
+vi.mock('../../../page.remote.js', () => ({ nodeReferencedDocuments: vi.fn() }))
 
 let mounted: ReturnType<typeof mount> | undefined
 const channels: BroadcastChannel[] = []
@@ -86,13 +87,13 @@ function attributeData ({ value, accepted, maxItems }: Opening) {
 async function open (opening: Opening): Promise<{ sent: () => Reference[][] }> {
   const sent: Reference[][] = []
   mockedPage.data = {
-    pickable: { 'refs-1': opening.pickable ?? [] },
-    referencedDocuments: opening.documents ?? Promise.resolve([]),
+    readableCollections: opening.pickable ?? [],
     grants: opening.grants ?? []
   }
   const data = reactive(attributeData(opening))
   mounted = mount(DocumentReference as unknown as Component<Record<string, unknown>>, {
     target: document.body,
+    context: new Map([[STORED_REFERENCES, async () => await (opening.documents ?? Promise.resolve([]))]]),
     props: {
       data,
       onvalue: (next: Reference[]) => {

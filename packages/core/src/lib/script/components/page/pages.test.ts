@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isRedirect } from '@sveltejs/kit'
 import { memory, memoryProviders, refuseStorage } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePublication, storePage,
-  storedPage, publicationIdOf, entryPath, treePath, headerPath, pointerPath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storePublication, storePage, storedPage, publicationIdOf, entryPath, treePath, headerPath, pointerPath } from '#lib/script/testing/componentStorage.js'
 import { captureConsole, clearDeclarations, declareWebhooks } from '#lib/script/testing/host.js'
 import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
 import { startReceiver, closeReceivers, type Receiver } from '#lib/script/testing/receiver.js'
@@ -18,7 +16,9 @@ import { createAuthContext } from '#lib/script/authorization/context.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { PageEditError } from './edits'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
+import { pageRequest, runPageAction } from '#lib/script/testing/pageCommands.js'
 
+vi.mock('$app/server', async () => (await import('#lib/script/testing/pageCommands.js')).appServerMock)
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
   return {
@@ -49,6 +49,7 @@ const pagesList = await import('../../../../routes/(admin)/components/pages/+pag
 const pageLayout = await import('../../../../routes/(admin)/components/pages/[pageName]/+layout.server')
 const pageRoot = await import('../../../../routes/(admin)/components/pages/[pageName]/+page.server')
 const nodeRoute = await import('../../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
+const pageRemote = await import('../../../../routes/(admin)/components/pages/[pageName]/page.remote') as unknown as Record<string, (argument: unknown) => Promise<Parsed>>
 const { getReadablePageTree } = await import('./tree/io.server')
 const { getUserPageEntry, generateUserReadablePageTree, editUserNode, setUserPreviewURL, setUserValues } = await import('./user.server')
 const { deletePageEntry } = await import('./page.server')
@@ -61,7 +62,7 @@ const hero = header('0b6f5a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Hero', [
 const [HEADING] = hero.attributeOrder
 
 const onNode = async (action: string, fields: Record<string, string>, nodeUid = 'n1', auth = editor, pageName = 'home') =>
-  await runAction(nodeRoute.actions, action, fields, { auth, params: { pageName, nodeUid }, path: `/components/pages/${pageName}/${nodeUid}` })
+  await runPageAction(action, fields, { auth, params: { pageName, nodeUid } })
 const versionOf = (name = 'home'): string => memory.versionOf(entryPath(name)) as string
 const buildRecordPath = (name: string): string => `.genoacms/pages/builds/${name}`
 const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
@@ -79,6 +80,7 @@ const loadLayout = async (pageName: string, auth = editor): Promise<Parsed> =>
 
 beforeEach(() => {
   memory.clear()
+  pageRequest.locals = { auth: editor }
   storePublishedComponent(hero)
   storePage(pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' })]))
 })
@@ -138,7 +140,7 @@ describe('opening a page', () => {
     expect(missing.thrown).toMatchObject({ status: 307, location: 'n1' })
 
     const present = await nodeRoute.load({ params: { nodeUid: 'n1' }, parent: async () => ({ page }), locals: { auth: editor } } as never)
-    expect(present.node.uid).toBe('n1')
+    expect(present).toEqual({ nodeUid: 'n1' })
   })
 
   it('PGE-3: reading rebuilds each node from its component\'s current header', async () => {
@@ -272,9 +274,9 @@ describe('document references on a page', () => {
   const onPage = (permissions: Grant[]) => createAuthContext('subject-1', permissions)
   const everywhere = (permission: string): Grant => ({ permission, resource: '*' }) as Grant
   const onCollection = (id: string): Grant => ({ permission: 'db:collection:read', resource: { scope: 'collection', id } }) as Grant
-  const openNode = async (auth = editor): Promise<Parsed> => {
-    const { page } = await loadLayout('library', auth)
-    return await nodeRoute.load({ params: { nodeUid: 'n1' }, parent: async () => ({ page }), locals: { auth } } as never)
+  const referencedDocuments = async (auth = editor): Promise<Parsed> => {
+    pageRequest.locals = { auth }
+    return await pageRemote.nodeReferencedDocuments({ page: 'library', nodeUid: 'n1', version: versionOf('library') })
   }
 
   beforeEach(() => {
@@ -312,26 +314,21 @@ describe('document references on a page', () => {
     expect(storedPage('restricted')).toEqual(before)
   })
 
-  it('PGE-13, PGE-15: opening a page does not wait for the referenced documents', async () => {
-    vi.spyOn(memoryDatabase, 'getDocument').mockImplementation(async () => await new Promise<never>(() => {}))
+  it('PGE-13, PGE-15: opening a page reads no referenced document', async () => {
+    const reading = vi.spyOn(memoryDatabase, 'getDocument').mockImplementation(async () => await new Promise<never>(() => {}))
 
-    const opened = await openNode()
-    const settled = await Promise.race([
-      Promise.resolve(opened.referencedDocuments).then(() => 'settled'),
-      new Promise(resolve => setTimeout(() => { resolve('pending') }, 50))
-    ])
+    const opened = await loadLayout('library')
 
-    expect(opened.node.uid).toBe('n1')
-    expect(typeof opened.referencedDocuments?.then).toBe('function')
-    expect(settled).toBe('pending')
+    expect(opened.page.contents.nodes.n1.uid).toBe('n1')
+    expect(opened).not.toHaveProperty('referencedDocuments')
+    expect(reading).not.toHaveBeenCalled()
   })
 
   it('PGE-15, PGE-10: a reader with pages:read alone sees the referenced documents whole', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
     const reader = onPage([everywhere('pages:read'), everywhere('components:read')])
 
-    const opened = await openNode(reader)
-    const documents = await opened.referencedDocuments
+    const documents = await referencedDocuments(reader)
 
     expect(documents).toEqual([{
       collection: 'test',
@@ -346,12 +343,14 @@ describe('document references on a page', () => {
     }])
   })
 
-  it('PGE-16: pickable holds the accepted collections the user can read, in the catalog\'s order', async () => {
+  it('PGE-16: readableCollections holds the collections the user can read, in the catalog\'s order, with the pages for internal links', async () => {
     const reader = onPage([everywhere('pages:read'), everywhere('components:read'), onCollection('authors'), onCollection('test')])
 
-    const opened = await openNode(reader)
+    const opened = await loadLayout('library', reader)
 
-    expect(opened.pickable).toEqual({ 'limited-uid': ['test', 'authors'], 'any-uid': ['test', 'authors'] })
+    expect(opened.readableCollections).toEqual(['test', 'authors'])
+    expect([...opened.pages].sort()).toEqual(['home', 'library'])
+    expect(opened.built).toBe(false)
   })
 })
 
@@ -702,7 +701,7 @@ describe('the build record', () => {
     const lines = captureConsole()
     refuseStorage('uploadObject', buildRecordPath(''), 'record refused')
 
-    await expect(build()).resolves.toEqual({ webhooks: { delivered: [], failed: [] } })
+    await expect(build()).resolves.toEqual({ webhooks: { delivered: [], failed: [] }, built: false })
 
     expect(memory.has(treePath('home'))).toBe(true)
     expect(lines.some(line => line.startsWith('[genoacms:pages] built home but did not record what it built: '))).toBe(true)
@@ -862,7 +861,7 @@ describe('setting webhook URLs and telling them', () => {
 
     const answer = await build()
 
-    expect(answer).toEqual({ webhooks: { delivered: [receiver.url], failed: [] } })
+    expect(answer).toEqual({ webhooks: { delivered: [receiver.url], failed: [] }, built: true })
     expect(receiver.requests).toHaveLength(1)
     const stored = memory.json(treePath('home'))
     expect(treesAtRequest).toEqual([stored])
@@ -890,7 +889,7 @@ describe('setting webhook URLs and telling them', () => {
 
     const answer = await build()
 
-    expect(answer).toEqual({ webhooks: { delivered: [], failed: [{ url: receiver.url, reason: 'status 503' }] } })
+    expect(answer).toEqual({ webhooks: { delivered: [], failed: [{ url: receiver.url, reason: 'status 503' }] }, built: true })
     expect(await getReadablePageTree('home')).toMatchObject({ component: 'Hero' })
   })
 
@@ -899,7 +898,7 @@ describe('setting webhook URLs and telling them', () => {
 
     const answer = await build()
 
-    expect(answer).toEqual({ webhooks: { delivered: [], failed: [] } })
+    expect(answer).toEqual({ webhooks: { delivered: [], failed: [] }, built: true })
     expect(recordNames()).toEqual([])
   })
 

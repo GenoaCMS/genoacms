@@ -12,7 +12,11 @@
   import PickerButton from '#lib/components/editors/PickerButton.svelte'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
   import { ITC } from '#lib/script/utils.js'
+  import OrderControls from '#lib/components/OrderControls.svelte'
+  import Sortable from '#lib/components/Sortable.svelte'
+  import { mergeOrderedSelection } from '#lib/script/components/page/listOrder.js'
   import ReferencedDocument from './ReferencedDocument.svelte'
+  import { useStoredReferences } from '../../../storedReferences.js'
   import { pickedDocument } from '../../documents.remote'
 
   interface Props {
@@ -33,11 +37,19 @@
   const accepted = $derived(data.schema.items.properties.collection.enum)
 
   // PGE-17
+  const readStoredReferences = useStoredReferences()
   const openedWith = new Set(untrack(() => data.value ?? []).map(keyOf))
   const reads: Record<string, Promise<Read | undefined>> = {}
+  let stored: Promise<Read[]> | undefined
 
   async function readStored (reference: DocumentReferenceValue): Promise<Read | undefined> {
-    const documents: Read[] = await page.data.referencedDocuments
+    stored ??= readStoredReferences()
+    let documents: Read[]
+    try {
+      documents = await stored
+    } catch {
+      return await readAsUser(reference)
+    }
     return documents.find(document => keyOf(document) === keyOf(reference))
   }
 
@@ -80,7 +92,8 @@
   }
 
   function replaceReferencesInto (collection: string, ids: string[]) {
-    onvalue([...referencesOutside(collection), ...ids.map(id => ({ collection, id }))])
+    const selected = ids.map(id => ({ collection, id }))
+    onvalue(mergeOrderedSelection(references, selected, keyOf, reference => reference.collection === collection))
   }
 
   async function offerSelection (collection: string, channel: ITC) {
@@ -103,7 +116,10 @@
     return { collection, href: `${collectionHref}?selectionId=${selectionId}`, channel }
   }
 
-  const pickable: string[] = untrack(() => page.data.pickable?.[data.uid] ?? [])
+  const pickable: string[] = untrack(() => {
+    const readable: string[] = page.data.readableCollections ?? []
+    return accepted === undefined ? readable : readable.filter(name => accepted.includes(name))
+  })
   const pickers = pickable.map(openPicker)
   const choosable = $derived(pickers.filter(picker => hasRoom(picker.collection)))
 
@@ -126,16 +142,26 @@
     </h3>
   </div>
   <div class="flex flex-col gap-2">
-    {#each references as reference (keyOf(reference))}
-      <ReferencedDocument
-        {reference}
-        document={documentOf(reference)}
-        isAccepted={accepted?.includes(reference.collection) ?? true}
-        onremove={() => remove(reference)}
-      />
+    {#if references.length > 0}
+      <Sortable data={references} {keyOf} type="document-references-{data.uid}" onorder={onvalue}>
+        {#snippet item(reference, controls)}
+          <div class="py-1">
+            <ReferencedDocument
+              {reference}
+              document={documentOf(reference)}
+              isAccepted={accepted?.includes(reference.collection) ?? true}
+              onremove={() => remove(reference)}
+            >
+              {#snippet ordering()}
+                <OrderControls label="{reference.collection}/{reference.id}" {...controls} />
+              {/snippet}
+            </ReferencedDocument>
+          </div>
+        {/snippet}
+      </Sortable>
     {:else}
       <p>No document referenced yet</p>
-    {/each}
+    {/if}
     {#each choosable as picker (picker.collection)}
       <PickerButton href={picker.href} label="Choose from {picker.collection}" icon="bi-collection" />
     {/each}

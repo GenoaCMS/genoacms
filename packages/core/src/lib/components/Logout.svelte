@@ -2,6 +2,7 @@
   import { applyAction, enhance } from '$app/forms'
   import { alertPending, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import type { SubmitFunction } from '$app/forms'
+  import { clearSubtreeClipboard } from '#lib/script/components/page/clipboard.js'
 
   const enhanceLogout: SubmitFunction = () => {
     const processing = alertPending('Logging out')
@@ -11,6 +12,7 @@
         toastError('Failed to logout')
         return
       }
+      clearSubtreeClipboard()
       toastSuccess('Logged out')
       applyAction(result)
     }

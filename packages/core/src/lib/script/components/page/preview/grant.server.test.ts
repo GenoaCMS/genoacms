@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ml_dsa65 as scheme } from '@noble/post-quantum/ml-dsa.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storePublishedComponent, storePage, publicationIdOf
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storePublishedComponent, storePage, publicationIdOf } from '#lib/script/testing/componentStorage.js'
 import { signingKey, testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 import { verify, type DocumentType } from '#lib/script/signing/envelope.js'
@@ -34,7 +33,7 @@ const toBase64 = (bytes: Uint8Array): string => {
   return btoa(binary)
 }
 
-const ephemeral = scheme.keygen(new Uint8Array(scheme.lengths.seed).fill(9))
+const ephemeral = scheme.keygen(new Uint8Array(scheme.lengths.seed as number).fill(9))
 const publicKey = toBase64(ephemeral.publicKey)
 
 const grantService = async (): Promise<Parsed> => await importModule('#lib/script/components/page/preview/grant.server.js')

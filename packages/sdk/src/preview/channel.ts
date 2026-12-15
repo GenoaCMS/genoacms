@@ -1,5 +1,6 @@
-import { acceptDraft, type Accepting } from './accept.js'
+import { acceptDraft, rememberingDocuments, type Accepting } from './accept.js'
 import type { DraftBoard } from './board.js'
+import { attachPreviewInspector, type Inspector } from './inspect.js'
 
 const PROTOCOL = 'genoacms.preview.v1'
 const ORIGIN_ERROR = 'preview origin must be an origin such as https://cms.example.com'
@@ -12,12 +13,15 @@ interface PreviewOptions {
 
 /** What the page editor posts to a site, and what the site posts back. */
 type PreviewMessage =
-  | { protocol: typeof PROTOCOL, kind: 'draft', id: string, draft: unknown }
+  | { protocol: typeof PROTOCOL, kind: 'draft', id: string, draft: unknown, grant: unknown }
+  | { protocol: typeof PROTOCOL, kind: 'highlight', page: string, nodeUid: string | null }
   | { protocol: typeof PROTOCOL, kind: 'ready', page: string }
   | { protocol: typeof PROTOCOL, kind: 'accepted', id: string }
   | { protocol: typeof PROTOCOL, kind: 'refused', id: string, reason: string }
+  | { protocol: typeof PROTOCOL, kind: 'select', page: string, nodeUid: string }
 
 type DraftMessage = Extract<PreviewMessage, { kind: 'draft' }>
+type HighlightMessage = Extract<PreviewMessage, { kind: 'highlight' }>
 type Send = (message: PreviewMessage) => void
 
 const parsedURL = (text: string): URL | undefined => {
@@ -54,17 +58,25 @@ const announcingWith = (send: Send) => (page: string): void => {
   send({ protocol: PROTOCOL, kind: 'ready', page })
 }
 
-const answeringWith = (accepting: Accepting, send: Send) => async ({ id, draft }: DraftMessage): Promise<void> => {
-  const answer = await acceptDraft(accepting, draft)
+const isHighlightMessage = (data: unknown): data is HighlightMessage => {
+  const message = data as Partial<HighlightMessage> | null | undefined
+  return message?.protocol === PROTOCOL && message.kind === 'highlight' && typeof message.page === 'string' &&
+    (message.nodeUid === null || typeof message.nodeUid === 'string')
+}
+
+const answeringWith = (accepting: Accepting, send: Send) => async ({ id, draft, grant }: DraftMessage): Promise<void> => {
+  const answer = await acceptDraft(accepting, draft, grant)
   if (answer !== undefined) send({ protocol: PROTOCOL, id, ...answer })
 }
 
-// PRV-2
-const draftsFrom = (framed: Window, origin: string, receive: (message: DraftMessage) => unknown) =>
-  (event: MessageEvent): void => {
-    if (event.source !== framed.parent || event.origin !== origin) return
-    if (isDraftMessage(event.data)) receive(event.data)
-  }
+// PRV-2, PRV-5
+const messagesFrom = (
+  framed: Window, origin: string, receive: { draft: (message: DraftMessage) => unknown, highlight: (message: HighlightMessage) => unknown }
+) => (event: MessageEvent): void => {
+  if (event.source !== framed.parent || event.origin !== origin) return
+  if (isDraftMessage(event.data)) receive.draft(event.data)
+  else if (isHighlightMessage(event.data)) receive.highlight(event.data)
+}
 
 const listenTo = (framed: Window, listener: (event: MessageEvent) => void): (() => void) => {
   framed.addEventListener('message', listener)
@@ -77,27 +89,49 @@ const announceShown = (board: DraftBoard, announce: (name: string) => void): (()
   return unhook
 }
 
-const openIn = (framed: Window, accepting: Omit<Accepting, 'isOpen'>, origin: string): (() => void) => {
+/** What an open channel offers its owner. */
+interface OpenChannel {
+  close: () => void
+  /** PRV-5: tells the editor which node of `page` the visitor chose. */
+  select: (page: string, nodeUid: string) => void
+}
+
+const noChannel: OpenChannel = { close: () => {}, select: () => {} }
+
+const selectingWith = (send: Send, isOpen: () => boolean) => (page: string, nodeUid: string): void => {
+  if (isOpen()) send({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
+}
+
+const closingWith = (steps: Array<() => void>, finish: () => void): (() => void) => {
   let open = true
-  const send = sendingTo(framed, origin)
-  const answer = answeringWith({ ...accepting, isOpen: () => open }, send)
-  const unlisten = listenTo(framed, draftsFrom(framed, origin, answer))
-  const unhook = announceShown(accepting.board, announcingWith(send))
   return () => {
     if (!open) return
     open = false
-    unlisten()
-    unhook()
-    accepting.board.discard()
+    for (const step of steps) step()
+    finish()
   }
 }
 
+const openIn = (framed: Window, accepting: Omit<Accepting, 'isOpen'>, origin: string): OpenChannel => {
+  let open = true
+  const send = sendingTo(framed, origin)
+  const select = selectingWith(send, () => open)
+  const remembering = { ...accepting, documents: rememberingDocuments(accepting.documents) }
+  const inspector: Inspector = attachPreviewInspector({ board: accepting.board, select })
+  const answer = answeringWith({ ...remembering, isOpen: () => open }, send)
+  const highlight = ({ page, nodeUid }: HighlightMessage): void => { inspector.highlight(page, nodeUid) }
+  const unlisten = listenTo(framed, messagesFrom(framed, origin, { draft: answer, highlight }))
+  const unhook = announceShown(accepting.board, announcingWith(send))
+  const close = closingWith([() => { open = false }, unlisten, unhook, inspector.close], () => { accepting.board.discard() })
+  return { close, select }
+}
+
 // PRV-2
-const openChannel = (accepting: Omit<Accepting, 'isOpen'>, options: PreviewOptions): (() => void) => {
+const openChannel = (accepting: Omit<Accepting, 'isOpen'>, options: PreviewOptions): OpenChannel => {
   requireOrigin(options)
   const framed = framedWindow()
-  return framed === undefined ? () => {} : openIn(framed, accepting, options.origin)
+  return framed === undefined ? noChannel : openIn(framed, accepting, options.origin)
 }
 
 export { openChannel, requireOrigin }
-export type { PreviewOptions, PreviewMessage }
+export type { PreviewOptions, PreviewMessage, OpenChannel }

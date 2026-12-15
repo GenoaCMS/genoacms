@@ -1,0 +1,137 @@
+import type { PageContents } from '#lib/script/components/page/entry/types.js'
+import type { PageSnapshot } from '#lib/script/components/page/snapshot.server.js'
+import type { DeliveryOutcome } from '#lib/script/webhooks/delivery.server.js'
+import { alertPending, toastError, toastSuccess, toastWarning } from '#lib/script/alert.svelte.js'
+import type { PageEditorState } from './editorState.svelte.js'
+import { buildPage, redoPage, savePage, setPreviewURL, setWebhookURLs, undoPage } from './page.remote.js'
+
+const CONFLICT = 'Changed elsewhere. Reload to see the latest version.'
+
+type Contents = PageContents<boolean>
+
+interface Refused { ok: false, status: number, reason: string, saved?: PageSnapshot }
+type Answer<Extra = object> = ({ ok: true } & PageSnapshot & Extra) | Refused
+
+/** PGE-4: the contents without what only the server derives — names and schemas. */
+function submittableContents (contents: Contents): unknown {
+  const nodes = Object.fromEntries(Object.entries(contents.nodes).map(([uid, node]) => [uid, {
+    uid: node.uid,
+    entryReference: node.entryReference,
+    data: Object.fromEntries(Object.entries(node.data).map(([key, item]) => [key, { uid: item.uid, type: item.type, value: item.value }]))
+  }]))
+  return { rootNodeUid: contents.rootNodeUid, nodes }
+}
+
+const failureMessage = (reason: string, fallback: string): string => {
+  if (reason.startsWith('conflict/modified-since')) return CONFLICT
+  return reason === '' ? fallback : `${fallback}: ${reason}`
+}
+
+async function pending<T> (editor: PageEditorState, label: string, run: () => Promise<T>): Promise<T> {
+  const alert = alertPending(label)
+  editor.isBusy = true
+  try {
+    return await run()
+  } finally {
+    alert.close()
+    editor.isBusy = false
+  }
+}
+
+const inputOf = (editor: PageEditorState, pageName: string) => ({
+  page: pageName,
+  version: editor.version,
+  contents: submittableContents(editor.workingContents)
+})
+
+// TRE-6
+function webhookWarning (webhooks: DeliveryOutcome | undefined): string | undefined {
+  if (webhooks === undefined || webhooks.failed.length === 0) return undefined
+  const sent = webhooks.delivered.length + webhooks.failed.length
+  const failures = webhooks.failed.map(({ url, reason }) => `${url} (${reason})`).join(', ')
+  return `Built, but ${webhooks.failed.length} of ${sent} webhooks failed: ${failures}. ` +
+    'An administrator can resend them on /configuration/webhooks.'
+}
+
+function refuse (editor: PageEditorState, answer: Refused, fallback: string): false {
+  if (answer.saved !== undefined) editor.applySnapshot(answer.saved)
+  toastError(failureMessage(answer.reason, fallback))
+  return false
+}
+
+async function attempt<T extends Answer> (editor: PageEditorState, fallback: string, run: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const answer = await run()
+    if (answer.ok) return answer
+    refuse(editor, answer, fallback)
+  } catch (cause) {
+    toastError(failureMessage(cause instanceof Error ? cause.message : '', fallback))
+  }
+  return undefined
+}
+
+/** PGE-4, PGE-19 */
+async function saveWorkingPage (editor: PageEditorState, pageName: string): Promise<boolean> {
+  const answer = await pending(editor, 'Saving', async () => await attempt(editor, 'Error saving', async () => await savePage(inputOf(editor, pageName)) as Answer))
+  if (answer === undefined) return false
+  editor.applySnapshot(answer as PageSnapshot)
+  toastSuccess('Saved')
+  return true
+}
+
+/** PGE-4, DRF-5, TRE-6 */
+async function buildWorkingPage (editor: PageEditorState, pageName: string): Promise<boolean> {
+  const answer = await pending(editor, 'Building', async () => await attempt(editor, 'Error building', async () => await buildPage(inputOf(editor, pageName)) as Answer<{ webhooks?: DeliveryOutcome }>))
+  if (answer === undefined) return false
+  editor.applySnapshot(answer as PageSnapshot)
+  const warning = webhookWarning((answer as { webhooks?: DeliveryOutcome }).webhooks)
+  if (warning === undefined) toastSuccess('Built')
+  else toastWarning(warning)
+  return true
+}
+
+/** PGE-7, PGE-20 */
+async function stepServerHistory (editor: PageEditorState, pageName: string, direction: 'undo' | 'redo'): Promise<boolean> {
+  const step = direction === 'undo' ? undoPage : redoPage
+  const verb = direction === 'undo' ? 'Undo' : 'Redo'
+  const answer = await pending(editor, direction === 'undo' ? 'Undoing' : 'Redoing', async () => await attempt(editor, `${verb} failed`, async () => await step({ page: pageName, version: editor.version }) as Answer))
+  if (answer === undefined) return false
+  editor.applySnapshot(answer as PageSnapshot)
+  toastSuccess(direction === 'undo' ? 'Undid' : 'Redid')
+  return true
+}
+
+/** PGE-20: unsaved steps first, then the saved history, which waits while there is anything unsaved. */
+const canStep = (editor: PageEditorState, direction: 'undo' | 'redo'): boolean => {
+  const local = direction === 'undo' ? editor.localHistory : editor.localFuture
+  const server = direction === 'undo' ? editor.canUndo : editor.canRedo
+  return !editor.isBusy && (local.length > 0 || (server && !editor.dirty))
+}
+
+async function step (editor: PageEditorState, pageName: string, direction: 'undo' | 'redo'): Promise<boolean> {
+  if (!canStep(editor, direction)) return false
+  const local = direction === 'undo' ? editor.undoLocal() : editor.redoLocal()
+  return local || await stepServerHistory(editor, pageName, direction)
+}
+
+/** PGE-6 */
+async function savePreviewURL (editor: PageEditorState, pageName: string, value: string): Promise<boolean> {
+  const answer = await pending(editor, 'Editing', async () => await setPreviewURL({ page: pageName, version: editor.version, value }))
+  if (!answer.ok) return refuse(editor, answer as Refused, 'Edit failed')
+  editor.applyPreviewURL(answer.version, answer.previewURL)
+  toastSuccess('Edit successful')
+  return true
+}
+
+/** PGE-18 */
+async function saveWebhookURLs (editor: PageEditorState, pageName: string, urls: string[]): Promise<boolean> {
+  const answer = await pending(editor, 'Saving', async () => await setWebhookURLs({ page: pageName, version: editor.version, urls }))
+  if (!answer.ok) return refuse(editor, answer as Refused, 'Webhook URLs not saved')
+  editor.applyWebhookURLs(answer.version, answer.webhookURLs)
+  toastSuccess('Webhook URLs saved')
+  return true
+}
+
+export {
+  canStep, step, submittableContents, saveWorkingPage, buildWorkingPage, stepServerHistory, savePreviewURL, saveWebhookURLs, webhookWarning
+}

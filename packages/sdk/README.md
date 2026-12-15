@@ -153,8 +153,32 @@ genoa.ondraft('home', async draft => {          // undefined: the draft is disca
 })
 ```
 
-The page editor sends the saved page each time its author saves it, to the origin of the page's preview
-URL. Set that URL, in the editor, to a page of your site that calls `genoa.preview`.
+The page editor sends its working copy — saved or not — each time its author edits it, to the origin of the
+page's preview URL. Set that URL, in the editor, to a page of your site that calls `genoa.preview`.
+
+### Who signs a draft
+
+The editor's browser creates an ephemeral ML-DSA-65 key, and the CMS answers with a **preview grant**
+(`genoacms.previewGrant.v1`): the instance's signing key vouches for that public key, for one page, for ten
+minutes. The browser signs each draft with the ephemeral key and sends it with the grant. The SDK verifies
+the grant first, then the draft against the key the grant delegates, and refuses a draft of any page but
+the granted one. A grant that has expired, or whose key does not match, is refused
+(`preview-grant-expired`, `preview-grant-key-mismatch`, `preview-grant-wrong-page`).
+
+### Selecting a node
+
+A draft node carries the editor's `nodeUid`. A framework package's `useGenoaNode` stamps
+`data-genoa-node` on the element a component chooses, in drafts only, and adds no wrapper element:
+
+| Package | Use |
+| :--- | :--- |
+| `@genoacms/svelte` | `const editable = useGenoaNode()` then `<section use:editable>` |
+| `@genoacms/react` | `<section {...useGenoaNode()}>` |
+| `@genoacms/vue` | `const attrs = useGenoaNode()` then `h('section', attrs.value)` |
+
+`useGenoaNodeUid()` answers the uid itself, for a renderer that has no HTML elements. In a preview, a click
+on a stamped element selects that node in the editor, and `genoa.selectNode(page, nodeUid)` does the same
+from code. The editor frames the selected node while it is shown.
 
 ### The messages
 
@@ -163,7 +187,9 @@ message carries `protocol: 'genoacms.preview.v1'`.
 
 | From | `kind` | Members | |
 | :--- | :--- | :--- | :--- |
-| editor | `draft` | `id`, `draft` | A signed draft to show |
+| editor | `draft` | `id`, `draft`, `grant` | A draft signed by the granted ephemeral key, and its grant |
+| editor | `highlight` | `page`, `nodeUid` | Frame this node, or none when `nodeUid` is `null` |
+| site | `select` | `page`, `nodeUid` | The author clicked this node |
 | site | `ready` | `page` | The page is shown. The editor answers with its latest draft of it |
 | site | `accepted` | `id` | The draft reached the page's listeners |
 | site | `refused` | `id`, `reason` | What is shown stays |

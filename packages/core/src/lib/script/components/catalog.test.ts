@@ -1,11 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, storeComponent, storePublication, storePage, pageEntry, node,
-  headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath,
-  storedHeader, storedDefinition, readFlatted
-} from '#lib/script/testing/components.js'
+import { attribute, header, pageEntry, node } from '#lib/script/testing/components.js'
+import { storeComponent, storePublication, storePage, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, storedHeader, storedDefinition, readFlatted } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
 import { stringify as stringifyFlatted } from 'flatted'
 import { sign } from '#lib/script/signing/envelope.js'

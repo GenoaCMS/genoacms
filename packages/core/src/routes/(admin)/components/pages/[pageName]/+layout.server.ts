@@ -2,17 +2,18 @@ import type { LayoutServerLoad } from './$types'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import type { ComponentHeaderReader } from '#lib/script/components/page/entry/index.js'
-import { openUserPageEntry } from '#lib/script/components/page/user.server.js'
+import { listUserPages, openUserPageEntry } from '#lib/script/components/page/user.server.js'
+import { pageSnapshot } from '#lib/script/components/page/snapshot.server.js'
 import { sharedHeaderReader } from '#lib/script/components/page/page.server.js'
 import { listUserComposableComponents } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { recordIfDenied } from '#lib/script/activity/record.server.js'
 import { hasPermission } from '#lib/script/authorization/enforce.js'
+import { getCollectionReferences } from '#lib/script/database/database.server.js'
 import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import { settle, settledValue, type Settled } from '#lib/script/utils.js'
 import { isNotFound } from '@genoacms/contracts/storage'
 import { error } from '@sveltejs/kit'
-import { pageEditorData } from '#lib/script/components/page/editorData.js'
 
 type OpenedPage = Awaited<ReturnType<typeof openUserPageEntry>>
 
@@ -39,31 +40,31 @@ const startComposableListing = (
   }
 }
 
-// PGE-18
-const visiblePage = (ctx: AuthContext, page: OpenedPage['page']): OpenedPage['page'] => {
-  if (hasPermission(ctx, 'pages:publish')) return page
-  const { webhookURLs: _webhookURLs, ...visible } = page
-  return visible
-}
+// PGE-16
+const readableCollectionsOf = (ctx: AuthContext): string[] =>
+  getCollectionReferences().filter(name => hasPermission(ctx, 'db:collection:read', name))
 
 // PGE-13, HIS-1
-const editorData = (ctx: AuthContext, { page, version, headers }: OpenedPage, composableComponents: Promise<ComponentHeader[]>) => ({
-  page: { ...visiblePage(ctx, page), history: [], future: [] },
-  version: version ?? '',
-  componentSchemas: headers,
+const editorData = (
+  ctx: AuthContext,
+  opened: OpenedPage,
+  composableComponents: Promise<ComponentHeader[]>,
+  pages: string[]
+) => ({
+  ...pageSnapshot(ctx, opened, opened.built),
   composableComponents,
-  canUndo: !!page.history.length,
-  canRedo: !!page.future.length
+  readableCollections: readableCollectionsOf(ctx),
+  pages
 })
 
-export const load: LayoutServerLoad = async ({ params, locals, depends }) => {
-  depends(pageEditorData)
+export const load: LayoutServerLoad = async ({ params, locals }) => {
   const ctx = requireAuthContext(locals)
   const { pageName } = params
   const readHeader = sharedHeaderReader()
 
   const opening = settle(openOrNullWhenAbsent(ctx, pageName, readHeader))
   const listing = startComposableListing(ctx, readHeader)
+  const pages = settle(listUserPages(ctx))
   const opened = await opening
   // ACT-4, AU16: a denial the listing's one overtakes still ends a request that met it
   if (!listing.ok && !opened.ok) await recordIfDenied(ctx, opened.error)
@@ -76,5 +77,5 @@ export const load: LayoutServerLoad = async ({ params, locals, depends }) => {
     composableComponents.catch(() => undefined)
     return error(404, { message: `No page named "${pageName}"` })
   }
-  return editorData(ctx, opened.value, composableComponents)
+  return editorData(ctx, opened.value, composableComponents, settledValue(await pages))
 }

@@ -1,11 +1,7 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
-  import type { SubmitFunction } from '$app/forms'
-  import { invalidate } from '$app/navigation'
-  import { page } from '$app/state'
   import { Button, Input, Label, Modal } from '#lib/components/ui/index.js'
-  import { alertPending, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
-  import { pageEditorData } from '#lib/script/components/page/editorData.js'
+  import { useEditorState } from './editorContext.js'
+  import { saveWebhookURLs } from './editorCommands.js'
 
   interface Props {
     urls: string[]
@@ -39,24 +35,10 @@
     listed = listed.filter((_, position) => position !== index)
   }
 
-  const failureOf = (reason: string): string => {
-    if (reason.startsWith('conflict/modified-since')) return 'Changed elsewhere. Reload to see the latest version.'
-    return reason || 'Webhook URLs not saved'
-  }
+  const editor = useEditorState()
 
-  const enhanceSave: SubmitFunction = () => {
-    const alert = alertPending('Saving')
-    return async ({ result }) => {
-      alert.close()
-      if (result.type !== 'success') {
-        const reason = result.type === 'failure' ? String((result.data as Record<string, unknown> | undefined)?.reason ?? '') : ''
-        toastError(failureOf(reason))
-        return
-      }
-      await invalidate(pageEditorData)
-      toastSuccess('Webhook URLs saved')
-      isModalOpen = false
-    }
+  async function save () {
+    if (await saveWebhookURLs(editor, editor.savedPage.name, listed)) isModalOpen = false
   }
 </script>
 
@@ -85,12 +67,8 @@
       </Label>
       <Button preset="tonal" type="button" onclick={add}>Add</Button>
     </div>
-    <form action="?/changeWebhookURLs" method="post" use:enhance={enhanceSave}>
-      <input type="hidden" name="version" value={page.data.version} />
-      <input type="hidden" name="urls" value={JSON.stringify(listed)} />
-      <Button preset="filled" class="w-full" type="submit">
-        Save
-      </Button>
-    </form>
+    <Button preset="filled" class="w-full" type="button" onclick={save}>
+      Save
+    </Button>
   </div>
 </Modal>

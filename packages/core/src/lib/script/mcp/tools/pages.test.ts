@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  publicationIdOf, attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage,
-  entryPath, treePath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { publicationIdOf, storeComponent, storePublishedComponent, storePage, storedPage, entryPath, treePath } from '#lib/script/testing/componentStorage.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'

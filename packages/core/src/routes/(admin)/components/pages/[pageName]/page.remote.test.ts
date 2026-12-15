@@ -7,9 +7,8 @@ import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
-import {
-  attribute, header, node, pageEntry, storePublishedComponent, storePage, storedPage, entryPath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storePublishedComponent, storePage, storedPage, entryPath } from '#lib/script/testing/componentStorage.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
 
 const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))

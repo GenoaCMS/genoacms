@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, entryPath,
-  headerPath, pointerPath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storePage, storedPage, entryPath, headerPath, pointerPath } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { runPageAction } from '#lib/script/testing/pageCommands.js'
 import { declareWebhooks, clearDeclarations } from '#lib/script/testing/host.js'
 import { startReceiver, closeReceivers } from '#lib/script/testing/receiver.js'
 import { storeWebhookPolicy } from '#lib/script/testing/webhooks.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 
+vi.mock('$app/server', async () => (await import('#lib/script/testing/pageCommands.js')).appServerMock)
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
@@ -20,7 +20,6 @@ vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#l
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
 const { actions: pagesActions } = await import('./+page.server')
-const { actions: nodeActions } = await import('./[pageName]/[nodeUid]/+page.server')
 const { load: loadEditorData } = await import('./[pageName]/+layout.server')
 
 const structureEditor = principal(['components:read', 'pages:read', 'pages:structure_edit', 'pages:content_edit'])
@@ -45,7 +44,7 @@ const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be 
 const createPage = async (fields: Record<string, string>) =>
   await runAction(pagesActions, 'createPage', fields, { auth: structureEditor, path: '/components/pages' })
 const onNode = async (action: string, nodeUid: string, fields: Record<string, string>, auth = structureEditor) =>
-  await runAction(nodeActions, action, fields, { auth, params: { pageName: 'home', nodeUid }, path: `/components/pages/home/${nodeUid}` })
+  await runPageAction(action, fields, { auth, params: { pageName: 'home', nodeUid } })
 
 beforeEach(() => {
   memory.clear()
@@ -182,10 +181,10 @@ describe('the page form actions', () => {
     ]))
 
     const emptied = node('root', requiredSection, { [SLOT]: [] })
-    const outcome = await runAction(nodeActions, 'updateAndGenerateTree', {
+    const outcome = await runPageAction('updateAndGenerateTree', {
       componentNode: JSON.stringify(emptied),
       version: pageVersion('constrained')
-    }, { auth: publisher, params: { pageName: 'constrained', nodeUid: 'root' }, path: '/components/pages/constrained/root' })
+    }, { auth: publisher, params: { pageName: 'constrained', nodeUid: 'root' } })
 
     expect(outcome.status).toBe(400)
     expect(outcome.data.reason).toContain('pages/slot-under-minimum')
@@ -249,7 +248,7 @@ describe('webhooks of a page', () => {
   it('PGE-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
     listing([`${LISTED}/h`])
     const pageFor = async (auth: typeof publisher): Promise<Parsed> => {
-      const data = await loadEditorData({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never) as Parsed
+      const data = await loadEditorData({ params: { pageName: 'home' }, locals: { auth } } as never) as Parsed
       data.composableComponents?.catch?.(() => {})
       return data.page
     }

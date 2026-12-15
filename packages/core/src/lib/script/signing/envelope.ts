@@ -23,6 +23,7 @@ const DOCUMENT_TYPES = [
   'genoacms.componentPublication.v1',
   'genoacms.pageTree.v1',
   'genoacms.pageDraft.v1',
+  'genoacms.previewGrant.v1',
   'genoacms.collectionDefinition.v1',
   'genoacms.agents.v1',
   'genoacms.activityEntry.v1',

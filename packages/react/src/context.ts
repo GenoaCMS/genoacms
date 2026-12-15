@@ -37,5 +37,16 @@ const useProvidedView = (): ReactView => {
   return view
 }
 
-export { GenoaProvider, ViewContext, useProvidedGenoa, useProvidedView }
+const NodeUidContext = createContext<string | undefined>(undefined)
+
+/** PRV-5: the uid of the node this component renders, in a preview draft only. */
+const useGenoaNodeUid = (): string | undefined => useContext(NodeUidContext)
+
+/** PRV-5: the attributes that make an element selectable in the preview; empty outside a draft. */
+const useGenoaNode = (): Record<string, string> => {
+  const uid = useGenoaNodeUid()
+  return uid === undefined ? {} : { 'data-genoa-node': uid }
+}
+
+export { GenoaProvider, ViewContext, NodeUidContext, useProvidedGenoa, useProvidedView, useGenoaNode, useGenoaNodeUid }
 export type { ReactComponent, ReactView, GenoaPageProps, ChildrenProps }

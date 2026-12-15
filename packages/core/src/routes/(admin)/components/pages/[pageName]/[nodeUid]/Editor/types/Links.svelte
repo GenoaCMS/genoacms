@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import type { AttributeData } from '#lib/script/components/page/entry/types.js'
   import type { LinkAttributeType } from '#lib/script/components/componentHeader/component/types.js'
   import type { LinkAttributeValue } from '#lib/script/components/componentHeader/attribute/types.js'
   import Link from './Link.svelte'
   import { Card } from '#lib/components/ui/index.js'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
+  import OrderControls from '#lib/components/OrderControls.svelte'
+  import Sortable from '#lib/components/Sortable.svelte'
   import { page } from '$app/state'
 
   interface Props {
@@ -12,20 +15,30 @@
     onvalue: (value: LinkAttributeValue[]) => void
   }
   const { data, onvalue }: Props = $props()
-  const links = $state(data.value)
-  const showAddLink = $derived(!data.schema.maxItems || links.length < data.schema.maxItems)
+
+  interface Row { id: string, link: LinkAttributeValue }
+
+  // PGE-22, PGE-12
+  let rows = $state.raw<Row[]>(untrack(() => (data.value ?? []).map(link => ({ id: crypto.randomUUID(), link: structuredClone($state.snapshot(link)) }))))
+  const showAddLink = $derived(!data.schema.maxItems || rows.length < data.schema.maxItems)
+
+  function emit (next: Row[]) {
+    rows = next
+    onvalue(next.map(row => structuredClone($state.snapshot(row.link))))
+  }
 
   function addLink () {
     // No `url` member. The shared vocabulary omits whichever member the other kind uses, and an
     // empty string is a second way to say "unset" that canonicalizes to different bytes.
-    const linkValue: LinkAttributeValue = { isExternal: false, pageName: '' }
-    links.push(linkValue)
-    onvalue(links)
+    emit([...rows, { id: crypto.randomUUID(), link: { isExternal: false, pageName: '' } }])
   }
 
-  function updateLink (index: number, link: LinkAttributeValue) {
-    links[index] = link
-    onvalue(links)
+  function updateLink (id: string, link: LinkAttributeValue) {
+    emit(rows.map(row => row.id === id ? { id, link } : row))
+  }
+
+  function removeLink (id: string) {
+    emit(rows.filter(row => row.id !== id))
   }
 </script>
 
@@ -38,15 +51,23 @@
       {data.name}
     </h3>
   </div>
-  {#each links as link, i (i)}
-    <Link value={link} pages={page.data.pages} onvalue={(value) => updateLink(i, value)} />
-    {#if i < links.length - 1}
-      <hr class="my-4" />
-    {/if}
-  {/each}
+  <Sortable data={rows} keyOf={row => row.id} type="page-links-{data.uid}" onorder={emit}>
+    {#snippet item(row, controls)}
+      <div class="py-2">
+        <Link value={row.link} pages={page.data.pages} onvalue={(value) => updateLink(row.id, value)} />
+        <div class="flex justify-end gap-1 px-3">
+          <OrderControls {...controls} />
+          <button type="button" class="btn-icon btn-icon-sm hover:preset-tonal-error" aria-label="Remove" onclick={() => removeLink(row.id)}>
+            <i class="bi bi-trash" aria-hidden="true"></i>
+          </button>
+        </div>
+        <hr class="my-2" />
+      </div>
+    {/snippet}
+  </Sortable>
   {#if showAddLink}
     <div class="flex">
-      <button class="mt-4 mx-auto" onclick={addLink} aria-label="Add link">
+      <button type="button" class="mt-4 mx-auto" onclick={addLink} aria-label="Add link">
         <i class="bi bi-plus-circle text-4xl"></i>
       </button>
     </div>
