@@ -1,5 +1,14 @@
 # @genoacms/demo-vue
 
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [[`adf7f70`](https://github.com/GenoaCMS/genoacms/commit/adf7f704bd01e82890e4218326dfc0c6f9780655), [`1e43fc5`](https://github.com/GenoaCMS/genoacms/commit/1e43fc5a6554b75f02fe320115afaa8729564ad3), [`bd77215`](https://github.com/GenoaCMS/genoacms/commit/bd772155b483a57534148873b3ee1bb31e39e741), [`adf7f70`](https://github.com/GenoaCMS/genoacms/commit/adf7f704bd01e82890e4218326dfc0c6f9780655), [`239f09a`](https://github.com/GenoaCMS/genoacms/commit/239f09a40de804c86c474b28714812ed9d1ff611)]:
+  - @genoacms/sdk@0.3.0
+  - @genoacms/demo-support@0.0.3
+  - @genoacms/vue@0.1.0
+
 ## 0.0.2
 
 ### Patch Changes
