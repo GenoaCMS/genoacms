@@ -156,7 +156,7 @@ framework packages own nothing: they run inside the process of the site that lin
 | [`architecture/adapter-minio.md`](architecture/adapter-minio.md) | `M` | `MIO` | the S3-compatible storage adapter, `adapter-minio` | yes. 13 statements, all naming a test (RFC-0037). |
 | [`architecture/storage.md`](architecture/storage.md) | `B` | `STS`, `BRW` | storage in core: the permission-checked user layer, the storage browser and its picker mode | yes. 23 current statements, all naming a test (RFC-0038, RFC-0040, RFC-0041 `auditing`). |
 | [`architecture/collections.md`](architecture/collections.md) | `O` | `COL`, `DOC`, `LST`, `EDT`, `PCK` | collections in core: the catalog, the document service with field masking, the listing and its selection, the document page and editor, the pickers | yes. 39 current statements, all naming a test (RFC-0041 `auditing`). |
-| [`architecture/components.md`](architecture/components.md) | `N` | `CMP`, `SRC`, `HIS`, `PUB`, `PGE`, `TRE`, `DRF` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries, the published page tree and the preview of a saved page | yes. 56 current statements, all naming a test; RFC-0045 gave the screens' statements `e2e` tests; CMP-13, CMP-14, PGE-14 to PGE-17 and TRE-5 in RFC-0064 `auditing`; PGE-18 and TRE-6 in RFC-0065 `auditing`; CMP-15 and the changes of RFC-0066 in RFC-0066 `auditing`; DRF-1 to DRF-5 in RFC-0069 `auditing`, their `e2e` level not yet run. |
+| [`architecture/components.md`](architecture/components.md) | `N` | `CMP`, `SRC`, `HIS`, `PUB`, `PGE`, `TRE`, `DRF` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries, the published page tree and the preview of a saved page | yes. 56 current statements, all naming a test; RFC-0045 gave the screens' statements `e2e` tests; CMP-13, CMP-14, PGE-14 to PGE-17 and TRE-5 in RFC-0064 `auditing`; PGE-18 and TRE-6 in RFC-0065 `auditing`; CMP-15 and the changes of RFC-0066 in RFC-0066 `auditing`; DRF-1 to DRF-5 in RFC-0069 `auditing`. |
 | [`architecture/authorization.md`](architecture/authorization.md) | `Z` | `ROL`, `GRT`, `MAN`, `TIR`, `RES`, `ADM`, `ENF` | authorization in core: the permission model, the signed manifests, Tier-1 declarations, resolution, administration, enforcement, the roles screen | yes. ROL's 5 statements name a test at `e2e` (RFC-0045); the other 26, written from the code on 2026-11-20, are `unverified`; ZF3 to ZF13 open. |
 | [`architecture/webhooks.md`](architecture/webhooks.md) | `WH` | `EVT`, `DLV`, `HKS` | page webhooks: the signed page event, its delivery inside the build, the record of a failed delivery and resending it, the delivery settings and their screen | yes. 13 current statements, all naming a test (RFC-0065 `auditing`). |
 | [`architecture/signing.md`](architecture/signing.md) | `Y` | `KEY` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: KEY at `e2e` (RFC-0045), ENV, REG and VFY at `unit` (RFC-0048; VFY-4 in RFC-0065 `auditing`), POL at `unit` and `e2e` (RFC-0049, RFC-0065 `auditing`), REG-7 at `unit` (RFC-0053 `auditing`). |
@@ -222,6 +222,10 @@ differs from its first parent only by a version change, as the changesets versio
 the run reuses only core's `e2e` reports, and runs every other level again: the CLI's `e2e` test packs
 the packages, whose manifests carry the versions. A run without either runs every level. The
 artifact is never taken from a fork's run.
+
+A pull request's run tests a merge commit that GitHub makes for it and that `main` never holds. A run
+that reuses a report therefore names the commit of its own history with the report's tree, its first
+parent or itself, so that a later run can compare its commit with that one.
 
 ### Test levels
 
