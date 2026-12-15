@@ -300,7 +300,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('NJ9a, DRF-3: each save sends a draft holding the saved value', async () => {
       const { page } = session
-      await openFramedPage(page, 'saved')
+      await openFramedPage(page, 'each-save')
       const previous = await latestDraft(page)
 
       await saveValue(page, `saved ${run}`)
