@@ -153,7 +153,8 @@ genoa.ondraft('home', async draft => {          // undefined: the draft is disca
 })
 ```
 
-The CMS does not send drafts yet.
+The page editor sends the saved page each time its author saves it, to the origin of the page's preview
+URL. Set that URL, in the editor, to a page of your site that calls `genoa.preview`.
 
 ### The messages
 

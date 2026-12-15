@@ -57,7 +57,8 @@ With `VITE_GENOACMS_CMS_ORIGIN` set to the CMS's origin, the application calls
 `genoa.preview({ origin })` after the hoist. A page editor of that origin, framing this site, may then
 post a signed draft of the saved page, and `<GenoaPage>` shows it in place of the published page. Unset, the preview is off.
 
-The CMS does not send drafts yet.
+The editor sends the saved page each time its author saves it. Set the page's preview URL, in the
+editor, to the address of this site.
 
 ## Running it
 
