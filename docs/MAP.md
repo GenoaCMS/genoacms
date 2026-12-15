@@ -470,11 +470,11 @@ flowchart LR
 | DOC-6 · Deleting one document | e2e | OJ4b | [architecture/collections.md](architecture/collections.md) |
 | DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
-| DRF-1 · A draft of the saved page (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-2 · The preview frame (new) | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
-| DRF-3 · Sending drafts (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-4 · What the editor says about the preview (new) | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-5 · The build record (new) | unit, e2e | NJ6a, NJ9a | [architecture/components.md](architecture/components.md) |
+| DRF-1 · A draft of the saved page | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-2 · The preview frame | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
+| DRF-3 · Sending drafts | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-4 · What the editor says about the preview | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-5 · The build record | unit, e2e | NJ6a, NJ9a | [architecture/components.md](architecture/components.md) |
 | DST-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |

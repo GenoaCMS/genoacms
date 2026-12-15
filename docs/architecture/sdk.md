@@ -1120,7 +1120,7 @@ with the first of these. A draft has no expiry, and its age is not judged.
 | `root` is not a tree (TRD-2) | `page-draft-malformed: root: <TRD-2's reason>` |
 
 - Test: `packages/sdk/src/verify/pageDraft.test.ts`
-- Level: unit (wanted e2e: core does not send drafts yet)
+- Level: unit (wanted e2e: core's run frames a site that does not run the SDK)
 
 #### PRV-2 · The preview channel
 
@@ -1163,7 +1163,7 @@ sender of drafts answers each `ready` with its latest draft of that page, when i
 answers.
 
 - Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/hoist.test.ts`
-- Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
+- Level: unit (wanted e2e: core's run frames a site that does not run the SDK)
 
 #### PRV-3 · Showing a draft
 
@@ -1205,4 +1205,4 @@ listener is gone, or the channel is closed. A listener that throws is reported t
 the others are still called.
 
 - Test: `packages/sdk/src/preview/channel.test.ts`
-- Level: unit (wanted e2e: core does not send drafts yet, so no run posts a real browser message)
+- Level: unit (wanted e2e: core's run frames a site that does not run the SDK)

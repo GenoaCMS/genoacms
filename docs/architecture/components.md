@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE, DRF]
-verified: 1ab3f18e
+verified: 2587e32c
 ---
 
 # Components and pages
@@ -431,7 +431,7 @@ an http: or https: URL without credentials` in its place, and obtains and posts 
 | NU18 | 2026-12-13, RFC-0065. A page lists webhook URLs beside its preview URL, several of them, set as the preview URL is (PGE-6: conditional on `version`, no undo step), and setting them needs `pages:publish`, the permission of the one who decides what visitors are served, not `pages:content_edit`. Agents set them with a tool of their own and the same permission. Building the page sends each URL a signed event (`webhooks.md`). Issue #31. | ND27, ND28; PGE-1, PGE-10, PGE-18, TRE-6, `agent-access.md` TOL-8, TOL-17, TOL-30 |
 | NU19 | 2026-12-14: Every attribute of both component kinds has a prop name, set in the registrar and signed in the publication (`sdk.md` FU5). For prebuilt components, the site receives each value under that prop name; for dynamic components, it names the parameter while calls stay positional (SRC-3). A prop name is an ASCII letter followed by ASCII letters, digits or `_`, unique within the component, so consumers in any language can use it (`sdk.md` FD8). | ND29; CMP-2, CMP-3, CMP-5, CMP-8, CMP-15, PUB-4, `agent-access.md` TOL-2, TOL-4, TOL-6 |
 | NU20 | 2026-12-14: The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
-| NU21 | 2026-12-14, issue #30: **New** (RFC-0069). The page editor previews the saved, unpublished page in the consuming site framed at its preview URL. It sends one draft when it opens a page whose saved entry differs from the entry its last build used, then one per save, none while typing. The server builds the draft as building builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. No draft is written to storage. Dynamic components run their published code only. Whoever may open the page may obtain its draft (`pages:read`). A preview URL is empty or an `http:` or `https:` URL without credentials: saving another is refused, and one already stored is not framed. | ND31 to ND36; DRF-1 to DRF-5, PGE-6, PGE-10, `agent-access.md` TOL-14, `sdk.md` FU9 |
+| NU21 | 2026-12-14, issue #30: The page editor previews the saved, unpublished page in the consuming site framed at its preview URL. It sends one draft when it opens a page whose saved entry differs from the entry its last build used, then one per save, none while typing. The server builds the draft as building builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. No draft is written to storage. Dynamic components run their published code only. Whoever may open the page may obtain its draft (`pages:read`). A preview URL is empty or an `http:` or `https:` URL without credentials: saving another is refused, and one already stored is not framed. | ND31 to ND36; DRF-1 to DRF-5, PGE-6, PGE-10, `agent-access.md` TOL-14, `sdk.md` FU9 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -616,7 +616,7 @@ such a URL is a secret, and `pages:read` is held by every editor.
 *Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
 *Cost:* CMP-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
 
-**ND31. **New** (RFC-0069). A draft is the tree building would write now, built on the server from
+**ND31. A draft is the tree building would write now, built on the server from
 the stored entry (DRF-1).**
 
 ```ts
@@ -630,7 +630,7 @@ publication, so only published component code runs (NU21). Nothing a client send
 *Cost:* every save builds the tree again: the headers, the pointers, the linked entries and the
 public URLs are read again, and the draft is signed.
 
-**ND32. **New** (RFC-0069). "Differs from its publication" compares entries, through a record the
+**ND32. "Differs from its publication" compares entries, through a record the
 build writes (DRF-3, DRF-5).** Nothing recorded which entry a build used: the tree carries no mark of
 it (TRE-1), the delivery record is deleted once delivered, and `page.build` names only the page. So
 every build records the digest of the contents it built:
@@ -650,13 +650,13 @@ changed preview URL does not count as a difference, though a build would publish
 not signed: whoever can write the bucket can make the opening draft be sent or withheld, and nothing
 more. A page built before RFC-0069 has no record, so it differs until it is built again.
 
-**ND33. **New** (RFC-0069). After a save, the draft is sent even when it equals the publication
+**ND33. After a save, the draft is sent even when it equals the publication
 (DRF-3).**
 *Why:* the site keeps the draft it was given until another replaces it (`sdk.md` PRV-3). Undoing back
 to the published state, or building, must show that state.
 *Cost:* the site resolves a draft equal to the page it has published.
 
-**ND34. **New** (RFC-0069). The channel is bound to the frame's window and to the preview URL's
+**ND34. The channel is bound to the frame's window and to the preview URL's
 origin (DRF-3).** The editor posts only to the frame's window, with that origin as the target, and
 reads only messages from that window and origin.
 *Why:* a draft is a signed document with no expiry (`sdk.md` FD14). Any other receiver could keep it,
@@ -664,7 +664,7 @@ and any other sender could answer for the site.
 *Cost:* a site that redirects to another origin, `www.` included, is not previewed until the preview
 URL names where it lands.
 
-**ND35. **New** (RFC-0069). A preview URL is empty or `http:` or `https:`, when it is saved and when it
+**ND35. A preview URL is empty or `http:` or `https:`, when it is saved and when it
 is framed (PGE-6, DRF-2, `agent-access.md` TOL-14, NF36).**
 *Why:* a frame's `javascript:` URL runs in the CMS's origin, and a preview URL is set by any content
 editor or agent. A user name or password in it would reach public trees through internal links
@@ -673,7 +673,7 @@ is stored already, without a migration. The channel also needs an origin.
 *Cost:* a page holding another scheme shows no preview until its URL is changed. Its value still
 reaches internal links in built trees (TRE-3), which only a site's own rendering guards.
 
-**ND36. **New** (RFC-0069). The editor shows only the answer to the latest draft it posted (DRF-4).**
+**ND36. The editor shows only the answer to the latest draft it posted (DRF-4).**
 *Why:* the site refuses an earlier draft as superseded when a later one wins, which says nothing about
 what it shows.
 *Cost:* a refusal of an earlier draft for another reason is not shown.
@@ -720,7 +720,7 @@ otherwise.
 | NF33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUB-7, CMP-3).** The NF30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF34 | **A `components:read` denial recorded after a short delay on `/components/pages` could pass the PGE-10 test when run alone (PGE-10).** A single `setTimeout(0)` flush missed a 10 ms delayed denial when `permissions.test.ts` ran with `-t`. Found 2026-12-10 by the falsification re-audit of RFC-0054 (NS2). | fixed, RFC-0054 (`e0258434`) |
 | NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
-| NF36 | **A content editor can run script in the CMS as anyone who opens the page.** Breaks nothing stated: no statement says what the page editor frames. The editor frames the stored `previewURL` as given, and `changePreviewURL` (PGE-6) and `set_preview_url` (`agent-access.md` TOL-14) store any string. A `javascript:` URL then runs in the CMS's origin, with the session of whoever opens the page. Found 2026-12-14 by reading the editor's layout while drafting RFC-0069; not reproduced in a browser. | fixed, RFC-0069: PGE-6 and `agent-access.md` TOL-14 refuse to store, and DRF-2 refuses to frame, any URL but `http:` and `https:` |
+| NF36 | **A content editor can run script in the CMS as anyone who opens the page.** Breaks nothing stated: no statement says what the page editor frames. The editor frames the stored `previewURL` as given, and `changePreviewURL` (PGE-6) and `set_preview_url` (`agent-access.md` TOL-14) store any string. A `javascript:` URL then runs in the CMS's origin, with the session of whoever opens the page. Found 2026-12-14 by reading the editor's layout while drafting RFC-0069; not reproduced in a browser. | fixed, RFC-0069 (`2587e32c`): PGE-6 and `agent-access.md` TOL-14 refuse to store, and DRF-2 refuses to frame, any URL but `http:` and `https:` |
 
 ### History
 
@@ -818,7 +818,7 @@ Every object is in the default bucket. *Flatted* is the serialization of the `fl
 | publication pointer (PUB-5) | `.genoacms/components/publications/<uid>.json` | Flatted | on every publication |
 | page entry (PGE-1) | `.genoacms/pages/entries/<name>` | Flatted | on every page edit |
 | published page tree (TRE-1) | `.genoacms/pages/readables/<name>` | JSON, signed | on every build |
-| build record (DRF-5). **New** (RFC-0069) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
+| build record (DRF-5) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
 
 A file in `headers/` whose name ends in `.history` is not a component. The catalog's references are
 the other file names, without `.json`.
@@ -1449,14 +1449,14 @@ The form action `changePreviewURL` reads `value` and `version` and writes `value
 `{ reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as stored, and it
 succeeds on an entry with a node whose component has no header.
 
-**New** (RFC-0069). A `value` is accepted when it is `''`, meaning no preview. It is also accepted when a URL parser
-reads it as an absolute `http:` or `https:` URL with no user name or password. Any other fails with 400
+A `value` is accepted when it is `''`, meaning no preview. It is also accepted when a URL parser reads
+it as an absolute `http:` or `https:` URL with no user name or password. Any other fails with 400
 `{ reason: 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials' }`,
 before the entry is read, and nothing is written. The dialog `Edit preview URL:` shows the reason. A
 preview URL stored already is not checked again: other actions write it back as stored, and DRF-2
 decides whether it is framed.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### PGE-7 · Undoing and redoing a page
@@ -1477,13 +1477,13 @@ page entry outside the current deletion batch contains an internal link (`isExte
 Deleting a page removes its entry, and then its published tree. A failure to remove the entry
 propagates. A failure to remove the tree is logged as a warning
 `[genoacms:pages] deleted the entry for <name> but not its readable tree: <message>. …`, and the
-deletion succeeds. **New** (RFC-0069). It then removes the page's build record (DRF-5). A failure to
+deletion succeeds. It then removes the page's build record (DRF-5). A failure to
 remove it is logged as a warning
 `[genoacms:pages] deleted <name> but not its build record: <message>`, and the deletion succeeds. The form action `deleteSelected` of `/components/pages` deletes by name, passing
 the whole selected batch as the sibling set, with the input, refusals and answers of CMP-9's
 `deleteSelected`.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`
 - Level: unit, e2e
 
 #### PGE-9 · Pages and the components they use
@@ -1509,24 +1509,24 @@ Each operation requires its permission before writing:
 | setting the webhook URLs, PGE-18 (a page's webhook URLs) | `pages:publish` |
 | adding a collection reference, PGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
 | reading the documents a node references, PGE-15 (reading referenced documents) | `pages:read` alone |
-| obtaining a draft of the saved page, DRF-1 (a draft of the saved page). **New** (RFC-0069) | `pages:read` alone |
+| obtaining a draft of the saved page, DRF-1 (a draft of the saved page) | `pages:read` alone |
 | deleting, PGE-8 (deleting a page) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, PUB-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACT-4 (denials), and offers no component to create a page from.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
 
 A page name has 1 to 200 characters, none of them `/`, `\` or a control character (U+0000 to
 U+001F, U+007F), and is neither `.` nor `..`. It is appended to `.genoacms/pages/entries/`,
-`.genoacms/pages/readables/` and, **New** (RFC-0069), `.genoacms/pages/builds/` as given, never through a path library. Creating a page with any other
+`.genoacms/pages/readables/` and `.genoacms/pages/builds/` as given, never through a path library. Creating a page with any other
 name fails with 400 `{ reason: 'pages/invalid-name' }`, and with a name an entry already has, with
 409 `{ reason: 'pages/exists' }`; nothing is written. A page is created only if no entry of its name
 exists (`ifAbsent`).
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`
+- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`
 - Level: unit
 
 #### PGE-12 · Editing a link
@@ -1663,11 +1663,11 @@ slot holds fewer children than `minItems`, building fails with `pages/slot-under
 entry into a tree (TRE-2) from its root node, signs it as an envelope of the type
 `genoacms.pageTree.v1` with the current subordinate key, as COL-7 describes the envelope, and writes
 it to `.genoacms/pages/readables/<name>`, replacing any tree there. The tree records neither who
-built it nor when. **New** (RFC-0069). Before writing the tree, building removes the page's build
+built it nor when. Before writing the tree, building removes the page's build
 record, and after it writes the record anew (DRF-5). Reading a tree back verifies it; one that does not verify fails with an error
 whose message starts with `pages/tree-unverifiable:`, and an absent one is none.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`
 - Level: unit, e2e
 
 #### TRE-2 · A node of the tree
@@ -1760,9 +1760,8 @@ published tree: stored at a tree's path, reading it fails with `pages/tree-unver
 | Building fails (TRE-1, TRE-3) | Refused with the failure's message, such as `pages/slot-under-minimum: …` |
 | The principal lacks `pages:read` | A permission denial (PGE-10) |
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0069)
 
 #### DRF-2 · The preview frame
 
@@ -1780,9 +1779,8 @@ origin of that URL, as a URL parser writes it. Without a frame, the editor obtai
 nothing. A changed preview URL is framed once the editor holds
 the entry that has it.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0069)
 
 #### DRF-3 · Sending drafts
 
@@ -1809,9 +1807,8 @@ the preview URL's origin as the target origin. It reads a message only when it c
 window, its origin equals the preview URL's origin, and its `protocol` is `genoacms.preview.v1`. It
 ignores every other message.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/lib/script/components/page/draft.server.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0069)
 
 #### DRF-4 · What the editor says about the preview
 
@@ -1827,9 +1824,8 @@ Below the frame, the editor shows at most one line about the preview:
 | The frame answers after obtaining a draft was refused or failed, and before one is obtained | No change |
 | The preview URL changes to another origin | Nothing, until a draft is refused, fails or is answered |
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0069)
 
 #### DRF-5 · The build record
 
@@ -1867,6 +1863,5 @@ Removing an absent record succeeds. The record is not signed, and nothing but DR
 record, or one DRF-3 cannot use, is no record. Any other failure to read it fails obtaining the
 draft (DRF-1).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0069)

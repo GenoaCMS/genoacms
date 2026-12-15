@@ -2,7 +2,9 @@
 type: rfc
 number: 69
 title: Page preview
-status: draft
+status: auditing
+commits: [7339681a, 2587e32c]
+audit: []
 depends: [68]
 architecture: [architecture/components.md, architecture/agent-access.md, architecture/sdk.md]
 changes: [CMP-1 compatible, PGE-6 breaking, PGE-8 compatible, PGE-10 compatible, PGE-11 compatible, TRE-1 compatible, TOL-14 breaking, DRF-1 added, DRF-2 added, DRF-3 added, DRF-4 added, DRF-5 added]
