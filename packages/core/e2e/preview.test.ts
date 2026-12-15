@@ -429,4 +429,34 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(await page.evaluate(() => (window as unknown as { ran?: unknown }).ran)).toBeUndefined()
     })
   })
+
+  describe('a live delegated preview', () => {
+    it('FJ2c, DRF-2, DRF-3, PRV-5: live typing updates preview before save, click selects node, presets resize', async () => {
+      const { page } = session
+      const name = pageName('live')
+      await createPage(page, name)
+      const rootUid = new URL(page.url()).pathname.split('/').pop() ?? ''
+      await openPage(page, name)
+      await submitPreviewURL(page, site.url(name, undefined, rootUid))
+      await reported(page, 'Edit successful')
+      await page.reload()
+      await hydrated(page)
+      await latestDraft(page)
+
+      const typed = `typed without saving ${run}`
+      await valueField(page).fill(typed)
+      await expect.poll(async () => (await received(page)).some(message => JSON.stringify(message.data.draft).includes(typed)), { timeout: SLOW_MS }).toBe(true)
+      const live = (await received(page)).at(-1)?.data as unknown as { grant: SignedEnvelope, draft: DraftEnvelope }
+      expect(live.grant.type).toBe('genoacms.previewGrant.v1')
+      expect(await page.getByText('Saved').count()).toBe(0)
+
+      const frame = await loadedSiteFrame(page)
+      await frame.locator('#target').click()
+      await expect.poll(() => page.url(), { timeout: SLOW_MS }).toContain(`/${rootUid}`)
+      await expect.poll(async () => await frame.evaluate(() => (window as unknown as { highlights: Array<{ nodeUid: string }> }).highlights.at(-1)?.nodeUid), { timeout: SLOW_MS }).toBe(rootUid)
+
+      await button(page, 'Tablet').click()
+      await expect.poll(async () => (await page.locator('iframe').boundingBox())?.width, { timeout: SLOW_MS }).toBe(768)
+    })
+  })
 })

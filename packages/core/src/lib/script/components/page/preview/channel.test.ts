@@ -8,6 +8,7 @@ type PreviewStatus =
 
 interface SavedPageDraft {
   envelope: Parsed
+  grant: Parsed
   signedAt: number
   built: boolean
 }
@@ -15,6 +16,7 @@ interface SavedPageDraft {
 interface EditorChannel {
   opened: (draft: SavedPageDraft) => void
   saved: (draft: SavedPageDraft) => void
+  highlight: (nodeUid: string | null) => void
   unavailable: (reason: string) => void
   close: () => void
 }
@@ -26,7 +28,10 @@ const OTHER_ORIGIN = 'https://moved.example'
 const PROTOCOL = 'genoacms.preview.v1'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+const GRANT = { alg: 'ML-DSA-65', keyId: 'issuer', type: 'genoacms.previewGrant.v1', payload: { page: 'home' }, signature: 'Z3JhbnQ=' }
+
 const draftSignedAt = (signedAt: number, built = false): SavedPageDraft => ({
+  grant: GRANT,
   envelope: {
     alg: 'ML-DSA-65',
     keyId: 'key',
@@ -41,16 +46,18 @@ const draftSignedAt = (signedAt: number, built = false): SavedPageDraft => ({
 let host: EventTarget
 let frame: { postMessage: ReturnType<typeof vi.fn> }
 let onstatus: ReturnType<typeof vi.fn<(status: PreviewStatus) => void>>
+let onselect: ReturnType<typeof vi.fn<(nodeUid: string) => void>>
 
 beforeEach(() => {
   host = new EventTarget()
   frame = { postMessage: vi.fn() }
   onstatus = vi.fn<(status: PreviewStatus) => void>()
+  onselect = vi.fn<(nodeUid: string) => void>()
 })
 
 const open = async (origin = ORIGIN, held?: SavedPageDraft): Promise<EditorChannel> => {
   const { openEditorChannel } = await importModule<{ openEditorChannel: OpenEditorChannel }>('#lib/script/components/page/preview/channel.js')
-  return openEditorChannel({ page: 'home', origin, host, frame: () => frame, onstatus }, held)
+  return openEditorChannel({ page: 'home', origin, host, frame: () => frame, onstatus, onselect }, held)
 }
 
 const receive = (data: unknown, { origin = ORIGIN, source = frame as unknown } = {}): void => {
@@ -75,7 +82,7 @@ describe('the editor\'s preview channel', () => {
 
     channel.opened(draft)
 
-    expect(posted()).toEqual([{ protocol: PROTOCOL, kind: 'draft', id: expect.stringMatching(UUID), draft: draft.envelope }])
+    expect(posted()).toEqual([{ protocol: PROTOCOL, kind: 'draft', id: expect.stringMatching(UUID), draft: draft.envelope, grant: draft.grant }])
   })
 
   it('DRF-3: an opening draft of the built contents is neither posted nor held', async () => {
@@ -268,5 +275,62 @@ describe('what the channel says about the preview', () => {
     expect(latestId()).not.toBe(earlier)
     receive(accepted(latestId()))
     expect(status()).toEqual(unavailable)
+  })
+})
+
+describe('the editor\'s delegated preview channel', () => {
+  const select = (nodeUid: unknown, page: unknown = 'home'): Parsed => ({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
+
+  it('DRF-3, PRV-2: every posted draft carries its grant', async () => {
+    const channel = await open()
+
+    channel.opened(draftSignedAt(1))
+    receive(ready())
+
+    expect(posted().map(message => message.grant)).toEqual([GRANT, GRANT])
+  })
+
+  it('DRF-3: a select of the current page from the frame is handed to onselect', async () => {
+    await open()
+
+    receive(select('n1'))
+
+    expect(onselect.mock.calls).toEqual([['n1']])
+  })
+
+  it('DRF-3: a select of another page, another origin, another source, or without a node uid is ignored', async () => {
+    await open()
+
+    receive(select('n1', 'about'))
+    receive(select('n1'), { origin: OTHER_ORIGIN })
+    receive(select('n1'), { source: { postMessage: vi.fn() } })
+    receive(select(''))
+    receive(select(7))
+    receive({ ...select('n1'), protocol: 'genoacms.preview.v2' })
+
+    expect(onselect).not.toHaveBeenCalled()
+  })
+
+  it('DRF-3: highlight posts the node uid to the frame origin, and null clears it', async () => {
+    const channel = await open()
+
+    channel.highlight('n1')
+    channel.highlight(null)
+
+    expect(posted()).toEqual([
+      { protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: 'n1' },
+      { protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: null }
+    ])
+  })
+
+  it('DRF-3, DRF-4: a closed channel posts no highlight and ignores select', async () => {
+    const channel = await open()
+    channel.close()
+
+    channel.highlight('n1')
+    receive(select('n1'))
+
+    expect(frame.postMessage).not.toHaveBeenCalled()
+    expect(onselect).not.toHaveBeenCalled()
   })
 })

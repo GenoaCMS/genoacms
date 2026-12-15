@@ -5,10 +5,12 @@ import { hoistGenoa } from '../index.js'
 import * as keys from '../../test/keyManifests.js'
 import {
   DRAFT_DOCUMENT, TREE_DOCUMENT, SIGNED_AT, root, current, currentId, heroTree, signed, draftPayload,
-  signedDraft, bucket
+  delegatedDraft, signedGrant, ephemeral, NOW, bucket
 } from '../../test/drafts.js'
 
-/** PRV-1: the format of a signed page draft, against real signatures. */
+/** PRV-1: the format of a page draft signed by a delegated key under a grant (PRV-4), against real signatures. */
+
+const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) => delegatedDraft(tree, over)
 
 const SIGNING_MS = 60_000
 const TREE = heroTree('Drafted')
@@ -17,8 +19,8 @@ const WRONG_TYPE = 'envelope-wrong-type: expected genoacms.pageTree.v1, found ge
 const verifierOf = (served: Record<string, unknown> = bucket()) =>
   new Verifier({ rootPublicKey: root.publicKey, source: keys.recordingSource(served).source })
 
-const readDraft = async (candidate: unknown, served?: Record<string, unknown>) =>
-  await (verifierOf(served) as any).pageDraft(candidate)
+const readDraft = async (candidate: unknown, served?: Record<string, unknown>, ...grant: unknown[]) =>
+  await (verifierOf(served) as any).pageDraft(candidate, grant.length === 0 ? signedGrant() : grant[0], NOW)
 
 const publishedAtHome = (envelope: unknown): Record<string, unknown> =>
   ({ ...bucket(), [pageTreePath('home')]: envelope })
@@ -58,6 +60,16 @@ const MALFORMED: ReadonlyArray<[unknown, string]> = [
   [draftPayload({ component: '' }), 'root: node-missing-component'],
   [draftPayload(heroTree({} as never)), "root: node-attribute-not-a-value (at 'Title')"]
 ]
+
+describe('reading a page draft', () => {
+  it('PRV-1, TRD-2: a draft carries nodeUid on its nodes, and the grant is required', async () => {
+    const tree = { ...heroTree('Drafted'), nodeUid: 'node-1' }
+
+    expect(await readDraft(signedDraft(tree))).toMatchObject({ valid: true, value: { root: { nodeUid: 'node-1' } } })
+    expect(await readDraft(signedDraft({ ...heroTree('Drafted'), nodeUid: '' }))).toMatchObject({ valid: false, reason: expect.stringContaining('node-uid-invalid') })
+    expect(await readDraft(signedDraft(TREE), undefined, undefined)).toMatchObject({ valid: false })
+  }, SIGNING_MS)
+})
 
 describe('reading a signed page draft', () => {
   it('PRV-1: a signed draft is accepted with its name, time and tree', async () => {
@@ -99,7 +111,7 @@ describe('reading a signed page draft', () => {
     expect(await readDraft(changed({ draft: false }))).toEqual(refused)
   }, SIGNING_MS)
 
-  it('PRV-1: a draft of a revoked key is refused', async () => {
+  it('PRV-1: a draft under a grant of a revoked issuer is refused', async () => {
     const next = keys.subordinateKeypair(3)
     const revoked = {
       ...bucket(),
@@ -118,7 +130,7 @@ describe('reading a signed page draft', () => {
     const verifier = verifierOf() as any
 
     for (const [payload, what] of MALFORMED) {
-      const verdict = await verifier.pageDraft(signed(DRAFT_DOCUMENT, payload))
+      const verdict = await verifier.pageDraft(signed(DRAFT_DOCUMENT, payload, ephemeral), signedGrant(), NOW)
 
       expect(verdict, JSON.stringify(payload)).toEqual(malformed(what))
     }

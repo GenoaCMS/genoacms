@@ -264,3 +264,19 @@ describe('the referenced documents', () => {
     expect(editor.sent().at(-1)).toEqual([reference('b', '2'), reference('a', '3')])
   })
 })
+
+describe('ordering the references', () => {
+  it('PGE-16, PGE-17, PGE-22: document references reorder with Move Up/Down and picker preserves interleaved order', async () => {
+    const editor = await open({ value: [reference('a', '1'), reference('b', '1'), reference('a', '2')], pickable: ['a', 'b'] })
+
+    await page.getByRole('button', { name: 'Move Up b/1' }).click()
+    expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2')])
+
+    await pick('a', ['1', '2', '3'])
+    expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2'), reference('a', '3')])
+
+    await page.getByRole('button', { name: 'Move Down b/1' }).click()
+    expect(editor.sent().at(-1)).toEqual([reference('a', '1'), reference('b', '1'), reference('a', '2'), reference('a', '3')])
+    expect(page.getByRole('button', { name: 'Move Up a/1' }).element()).toBeDisabled()
+  })
+})

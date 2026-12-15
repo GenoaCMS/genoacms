@@ -283,3 +283,208 @@ describe('page names', () => {
     for (const name of ['', '.', '..', 'a/b', 'a\\b', 'a\u0001', 'a\u007f', 'x'.repeat(201)]) expect(isPageName(name), JSON.stringify(name)).toBe(false)
   })
 })
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const NEW_CARD = '11111111-1111-4111-8111-111111111111'
+const OTHER_CARD = '22222222-2222-4222-8222-222222222222'
+const published = new Set([card.uid, banner.uid, section.uid])
+
+const withSlot = (page: Parsed, uid: string, children: string[]): Parsed => {
+  const copy = structuredClone(page)
+  copy.nodes[uid].data.children.value = children
+  return copy
+}
+
+const withNode = (page: Parsed, parent: string, added: Parsed): Parsed => {
+  const copy = structuredClone(page)
+  copy.nodes[added.uid] = added
+  copy.nodes[parent].data.children.value.push(added.uid)
+  return copy
+}
+
+describe('submitting whole page contents', () => {
+  it('PGE-4, PGE-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids', async () => {
+    const { precheckSubmittedContents } = await edits()
+    const stored = contents()
+    const check = (submitted: unknown): Parsed => precheckSubmittedContents('root', stored.nodes, submitted)
+
+    expect(check(contents())).toMatchObject({ ok: true, rootNodeUid: 'root', addedComponentUids: [] })
+
+    const cyclic = withSlot(contents(), 's2', ['s1'])
+    const orphaned = contents()
+    orphaned.nodes[NEW_CARD] = node(NEW_CARD, card)
+    const oversized = contents()
+    for (let index = 0; index < 201; index++) {
+      const uid = crypto.randomUUID()
+      oversized.nodes[uid] = node(uid, card)
+      oversized.nodes.root.data.children.value.push(uid)
+    }
+    const mismatched = contents()
+    mismatched.nodes.c1.uid = 'c9'
+    const swapped = contents()
+    swapped.nodes.c1.entryReference = 'banner'
+    const nonUuid = withNode(contents(), 'root', node('new-node', card))
+    const foreignRoot = { ...contents(), rootNodeUid: 's1' }
+
+    const invalid: Record<string, unknown> = { cyclic, orphaned, oversized, mismatched, swapped, nonUuid, foreignRoot, notAnObject: 'nodes', nullish: null }
+    for (const [name, submitted] of Object.entries(invalid)) {
+      expectRefusal(check(submitted), 'pages/invalid-contents', 'pages/invalid-contents')
+      expect(check(submitted), name).toMatchObject({ ok: false, code: 'pages/invalid-contents' })
+    }
+  })
+
+  it('PGE-4, PGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content', async () => {
+    const { applyPageContentsEdit, precheckSubmittedContents, hydrateNode } = await edits()
+    const legacy = contents()
+    for (const uid of ['c3', 'c4', 'c5']) {
+      legacy.nodes[uid] = node(uid, card, { heading: uid })
+      legacy.nodes.s2.data.children.value.push(uid)
+    }
+    const apply = (submitted: Parsed): Parsed => {
+      const checked = precheckSubmittedContents('root', legacy.nodes, submitted)
+      expect(checked.ok, JSON.stringify(checked)).toBe(true)
+      return applyPageContentsEdit(legacy, checked, headers, published)
+    }
+
+    const hydrated = hydrateNode(node(NEW_CARD, card), card)
+    expect(hydrated.name).toBe('Card')
+    expect(hydrated.data.heading.schema).toMatchObject({ type: 'string', minLength: 2 })
+
+    const added = apply(withNode(legacy, 'root', node(NEW_CARD, card)))
+    expect(added).toMatchObject({ ok: true, structure: true, content: false })
+    expect(slotOf(added, 'root')).toEqual(['s1', 'c1', NEW_CARD])
+    expect(added.changedNodeUids).toContain(NEW_CARD)
+    expect([...added.changedNodeUids]).toEqual([...added.changedNodeUids].sort())
+
+    const edited = withNode(legacy, 'root', node(NEW_CARD, card, { heading: 'Hello' }))
+    expect(apply(edited)).toMatchObject({ ok: true, structure: true, content: true })
+
+    const retyped = structuredClone(legacy)
+    retyped.nodes.c1.data.heading.value = 'changed'
+    expect(apply(retyped)).toMatchObject({ ok: true, structure: false, content: true, changedNodeUids: ['c1'] })
+
+    const tooShort = withNode(legacy, 'root', node(NEW_CARD, card, { heading: 'x' }))
+    expect(apply(tooShort)).toMatchObject({ ok: false, code: 'pages/invalid-value' })
+
+    const unchanged = apply(structuredClone(legacy))
+    expect(unchanged).toMatchObject({ ok: true, structure: false, content: false, changedNodeUids: [] })
+  })
+
+  it('PGE-4, PGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes', async () => {
+    const { applyPageContentsEdit, precheckSubmittedContents } = await edits()
+    const refs = header('refs', 'Refs', [attribute.documentReference('r1', 'authors')])
+    const allHeaders = new Map([...headers, [refs.uid, refs]])
+    const accepting = header('host', 'Host', [attribute.components('children', 'children', ['Card', 'Refs'], { maxItems: 3 })])
+    allHeaders.set(accepting.uid, accepting)
+    const everyone = new Set([...published, refs.uid, accepting.uid])
+    const base: Parsed = { nodes: { root: node('root', accepting, { children: [] }) }, rootNodeUid: 'root' }
+    const apply = (submitted: Parsed, allowed: ReadonlySet<string> = everyone): Parsed => {
+      const checked = precheckSubmittedContents('root', base.nodes, submitted)
+      return applyPageContentsEdit(base, checked, allHeaders, allowed)
+    }
+
+    const unpublished = withNode(base, 'root', node(NEW_CARD, card))
+    expect(apply(unpublished, new Set([accepting.uid]))).toMatchObject({ ok: false, code: 'pages/unpublished-component' })
+
+    let full = base
+    for (const uid of [NEW_CARD, OTHER_CARD, crypto.randomUUID(), crypto.randomUUID()]) full = withNode(full, 'root', node(uid, card))
+    expect(apply(full)).toMatchObject({ ok: false, code: 'pages/slot-full' })
+
+    const referenced = withNode(base, 'root', node(NEW_CARD, refs, { r1: [{ collection: 'a', id: '1' }] }))
+    expect(apply(referenced)).toMatchObject({
+      ok: true,
+      content: true,
+      addedReferences: [{ attributeUid: 'r1', collection: 'a', id: '1' }]
+    })
+  })
+})
+
+describe('duplicating a node', () => {
+  it('PGE-21: duplicateNode clones subtree with fresh UUIDs, rebuilds node metadata, and inserts right after source', async () => {
+    const { duplicateNode } = await edits()
+    const before = contents()
+
+    const duplicated = duplicateNode(before, 's1', headers, published)
+
+    expect(duplicated.ok).toBe(true)
+    expect(slotOf(duplicated, 'root')).toEqual(['s1', duplicated.node, 'c1'])
+    const clone = duplicated.contents.nodes[duplicated.node]
+    expect(clone.name).toBe('Section')
+    expect(clone.data.title.schema).toMatchObject({ type: 'string' })
+    const [middle] = clone.data.children.value
+    expect(middle).toMatch(UUID_PATTERN)
+    expect(middle).not.toBe('s2')
+    const [leaf] = duplicated.contents.nodes[middle].data.children.value
+    expect(leaf).not.toBe('c2')
+    expect(duplicated.contents.nodes[leaf].data.heading.value).toBe('second')
+    expect(duplicated.contents.nodes[leaf].name).toBe('Card')
+    expect(slotOf(duplicated, 's1')).toEqual(['s2'])
+    expect(before).toEqual(contents())
+
+    const elsewhere = duplicateNode(contents(), 'c1', headers, published, { parent: 's2', slot: 'children', position: 0 })
+    expect(slotOf(elsewhere, 's2')).toEqual([elsewhere.node, 'c2'])
+  })
+
+  it('PGE-21: duplicateNode refuses root, partial target, missing node, full slot, or unpublished descendant', async () => {
+    const { duplicateNode } = await edits()
+
+    expectRefusal(duplicateNode(contents(), 'root', headers, published), 'pages/invalid-move', 'pages/invalid-move: root')
+    expectRefusal(duplicateNode(contents(), 'c1', headers, published, { parent: 'root' } as never), 'pages/invalid-move', 'pages/invalid-move')
+    expectRefusal(duplicateNode(contents(), 'c1', headers, published, { slot: 'children' } as never), 'pages/invalid-move', 'pages/invalid-move')
+    expectRefusal(duplicateNode(contents(), 'missing', headers, published), 'pages/no-such-node', 'pages/no-such-node: missing')
+    expectRefusal(duplicateNode(contents(), 's1', headers, new Set([section.uid])), 'pages/unpublished-component', 'pages/unpublished-component: card')
+
+    const full = duplicateNode(contents(), 'c1', headers, published)
+    expectRefusal(duplicateNode(full.contents, 'c1', headers, published), 'pages/slot-full', 'pages/slot-full: children')
+  })
+})
+
+describe('pasting a subtree', () => {
+  const snapshot = (): Parsed => ({
+    version: 1,
+    rootUid: 'a',
+    nodes: {
+      a: { uid: 'a', entryReference: 'section', data: { title: { value: 'pasted' }, children: { value: ['b'] }, gone: { value: 'dropped' } } },
+      b: { uid: 'b', entryReference: 'card', data: {} }
+    }
+  })
+
+  it('PGE-21: pasteSubtree validates structure, version, orphans, cycles, 200-node cap, and remaps UUIDs', async () => {
+    const { pasteSubtree } = await edits()
+    const paste = (shot: unknown, position?: number): Parsed => pasteSubtree(contents(), 'root', 'children', shot, headers, published, position)
+
+    const pasted = paste(snapshot(), 0)
+    expect(pasted.ok).toBe(true)
+    expect(pasted.node).toMatch(UUID_PATTERN)
+    expect(pasted.node).not.toBe('a')
+    expect(slotOf(pasted, 'root')).toEqual([pasted.node, 's1', 'c1'])
+    const root = pasted.contents.nodes[pasted.node]
+    expect(root.data.title.value).toBe('pasted')
+    expect(root.data.gone).toBeUndefined()
+    const [child] = root.data.children.value
+    expect(child).toMatch(UUID_PATTERN)
+    expect(child).not.toBe('b')
+    expect(pasted.contents.nodes[child].data.heading.value).toBe('')
+    expect(pasted.contents.nodes.a).toBeUndefined()
+
+    const wrongVersion = { ...snapshot(), version: 2 }
+    const cyclic = snapshot()
+    cyclic.nodes.b = { uid: 'b', entryReference: 'section', data: { children: { value: ['a'] } } }
+    const orphaned = snapshot()
+    orphaned.nodes.z = { uid: 'z', entryReference: 'card', data: {} }
+    const doubled = snapshot()
+    doubled.nodes.a.data.children.value = ['b', 'b']
+    const oversized = snapshot()
+    oversized.nodes.a.data.children.value = []
+    for (let index = 0; index < 200; index++) {
+      oversized.nodes[`n${index}`] = { uid: `n${index}`, entryReference: 'card', data: {} }
+      oversized.nodes.a.data.children.value.push(`n${index}`)
+    }
+    for (const [name, bad] of Object.entries({ wrongVersion, cyclic, orphaned, doubled, oversized, nullish: null, text: 'x' })) {
+      expect(paste(bad), name).toMatchObject({ ok: false, code: 'pages/invalid-subtree' })
+    }
+
+    expect(pasteSubtree(contents(), 'root', 'children', snapshot(), headers, new Set([section.uid]))).toMatchObject({ ok: false, code: 'pages/unpublished-component' })
+    expect(paste(structuredClone(snapshot()), 99).ok).toBe(true)
+  })
+})

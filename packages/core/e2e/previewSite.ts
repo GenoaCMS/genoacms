@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 
 export interface PreviewSite {
   origin: string
-  url: (page: string, refuse?: string) => string
+  url: (page: string, refuse?: string, node?: string) => string
   close: () => Promise<void>
 }
 
@@ -12,14 +12,20 @@ const HOST = '127.0.0.1'
 const SITE = `<!doctype html>
 <meta charset="utf-8">
 <title>Preview fixture</title>
-<p>The published page</p>
+<p id="target">The published page</p>
 <script>
   const PROTOCOL = 'genoacms.preview.v1'
   const query = new URLSearchParams(location.search)
   const refuse = query.get('refuse')
   window.received = []
+  window.highlights = []
+  addEventListener('click', () => {
+    const node = query.get('node')
+    if (node !== null) parent.postMessage({ protocol: PROTOCOL, kind: 'select', page: query.get('page'), nodeUid: node }, '*')
+  })
   addEventListener('message', event => {
     const message = event.data
+    if (event.source === parent && message?.protocol === PROTOCOL && message.kind === 'highlight') window.highlights.push(message)
     if (event.source !== parent || message?.protocol !== PROTOCOL || message.kind !== 'draft') return
     window.received.push({ origin: event.origin, data: message })
     const answer = refuse === null ? { kind: 'accepted' } : { kind: 'refused', reason: refuse }
@@ -50,7 +56,7 @@ export async function startPreviewSite (): Promise<PreviewSite> {
   const origin = await listening(server)
   return {
     origin,
-    url: (page, refuse) => `${origin}/?${new URLSearchParams({ page, ...(refuse === undefined ? {} : { refuse }) }).toString()}`,
+    url: (page, refuse, node) => `${origin}/?${new URLSearchParams({ page, ...(refuse === undefined ? {} : { refuse }), ...(node === undefined ? {} : { node }) }).toString()}`,
     close: async () => { await closed(server) }
   }
 }

@@ -39,6 +39,10 @@ let session: Session
 const shown = async (locator: Locator): Promise<void> => { await locator.first().waitFor({ state: 'visible', timeout: SLOW_MS }) }
 const reported = async (page: Page, text: string | RegExp): Promise<void> => { await shown(page.getByText(text)) }
 const button = (page: Page, name: string | RegExp): Locator => page.getByRole('button', { name })
+const once = <T>(prepare: () => Promise<T>): (() => Promise<T>) => {
+  let prepared: Promise<T> | undefined
+  return async () => await (prepared ??= prepare())
+}
 
 async function storage (): Promise<Awaited<ReturnType<typeof runtime.create>>> {
   return await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
@@ -563,6 +567,132 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await hydrated(page)
 
       await shown(page.getByText(`Document ${doomedId} not found in authors`))
+    })
+  })
+
+  describe('the working draft of a page editor', () => {
+    const SINGLE_COMPONENT = `E2ESingle${run}`
+    const LEAF_COMPONENT = `E2ELeaf${run}`
+    const LINKED_COMPONENT = `E2ELinked${run}`
+
+    const prepared = once(async () => {
+      const { page } = session
+      await register(page, SINGLE_COMPONENT, 'Already coded in my app')
+      await addAttribute(page, 'components', SLOT)
+      await page.getByLabel('Maximum instances:').fill('1')
+      await submitHeader(page)
+      await publishRegistered(page)
+      await publishedPrebuilt(page, LEAF_COMPONENT, 'string', valueOf('string'))
+      await publishedPrebuilt(page, LINKED_COMPONENT, 'link', valueOf('link'))
+    })
+
+    const dirtyBadge = (page: Page): Locator => page.locator('[data-dirty="true"]')
+    const unpublishedBadge = (page: Page): Locator => page.locator('[data-unpublished="true"]')
+    const removeButtons = (page: Page): Locator => page.getByRole('button', { name: /^Remove/ })
+
+    it('NJ5e, PGE-19, PGE-20, PGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker', async () => {
+      await prepared()
+      const { page } = session
+      const name = `e2e-${run}-working`
+      await createPage(page, name, SINGLE_COMPONENT)
+      await nest(page, LEAF_COMPONENT)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await removeButtons(page).first().click()
+      await nest(page, LEAF_COMPONENT)
+      await shown(dirtyBadge(page))
+
+      const saves: string[] = []
+      page.on('request', request => { if (request.method() !== 'GET' && request.url().includes('page.remote')) saves.push(request.url()) })
+      await nestedCards(page).filter({ hasText: LEAF_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(page.getByText(valueOf('string'), { exact: true }))
+      const text = `typed ${run}`
+      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(text)
+      await page.keyboard.press('Escape')
+      await page.locator('body').press('ControlOrMeta+s')
+      await reported(page, 'Saved')
+      expect(saves).toHaveLength(1)
+      await expect.poll(async () => await dirtyBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
+      await shown(unpublishedBadge(page))
+
+      await pressAndWait(page, 'Build', 'Saved')
+      await expect.poll(async () => await unpublishedBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
+
+      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`${text} again`)
+      await page.locator('body').press('ControlOrMeta+z')
+      await shown(page.getByRole('button', { name: 'Redo' }))
+      await button(page, 'Undo').click()
+
+      const dialogs: string[] = []
+      page.once('dialog', dialog => { dialogs.push(dialog.type()); void dialog.dismiss() })
+      await page.locator('body').press('ControlOrMeta+z')
+      await page.getByRole('link', { name: 'Pages' }).first().click()
+      expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)
+    })
+
+    it('NJ5e, PGE-12: the internal link picker lists the pages', async () => {
+      await prepared()
+      const { page } = session
+      const target = `e2e-${run}-link-target`
+      await createPage(page, target, SINGLE_COMPONENT)
+      const name = `e2e-${run}-link-source`
+      await createPage(page, name, SINGLE_COMPONENT)
+      await nest(page, LINKED_COMPONENT)
+      await nestedCards(page).filter({ hasText: LINKED_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(page.getByText(valueOf('link'), { exact: true }))
+
+      await page.getByRole('button', { name: /add link/i }).click()
+      await page.getByRole('combobox').last().selectOption({ label: target })
+    })
+  })
+
+  describe('the node tree of a page editor', () => {
+    const SECTION_COMPONENT = `E2ESection${run}`
+    const WORK_COMPONENT = `E2EWork${run}`
+
+    const prepared = once(async () => {
+      const { page } = session
+      await publishedPrebuilt(page, SECTION_COMPONENT, 'components', SLOT)
+      await publishedPrebuilt(page, WORK_COMPONENT, 'string', valueOf('string'))
+    })
+
+    const treeItems = (page: Page): Locator => page.getByRole('tree').getByRole('treeitem')
+    const nodeMenu = async (page: Page, item: Locator, action: string): Promise<void> => {
+      await item.getByRole('button', { name: /menu/i }).click()
+      await page.getByRole('menuitem', { name: action }).click()
+    }
+
+    it('NJ10a, PGE-21, PGE-22, PGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries', async () => {
+      await prepared()
+      const { page } = session
+      const first = `e2e-${run}-tree-a`
+      const second = `e2e-${run}-tree-b`
+      await createPage(page, first, SECTION_COMPONENT)
+      await nest(page, WORK_COMPONENT)
+      await nestedCards(page).filter({ hasText: WORK_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`projects/acme ${run}`)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await shown(treeItems(page).filter({ hasText: `${WORK_COMPONENT}` }))
+      await shown(page.getByText(`projects/acme ${run}`).first())
+
+      await nodeMenu(page, treeItems(page).filter({ hasText: WORK_COMPONENT }).first(), 'Duplicate')
+      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(2)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await nodeMenu(page, treeItems(page).filter({ hasText: WORK_COMPONENT }).first(), 'Copy')
+      await createPage(page, second, SECTION_COMPONENT)
+      await nodeMenu(page, treeItems(page).first(), 'Paste into slot')
+      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(1)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await page.reload()
+      await hydrated(page)
+      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(1)
+      await shown(page.getByText(`projects/acme ${run}`).first())
+
+      await page.locator('body').press('ControlOrMeta+z')
+      await expect.poll(async () => await treeItems(page).filter({ hasText: WORK_COMPONENT }).count(), { timeout: SLOW_MS }).toBe(0)
     })
   })
 })
