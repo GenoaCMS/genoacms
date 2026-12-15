@@ -1,5 +1,13 @@
 # @genoacms/cli
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [[`adf7f70`](https://github.com/GenoaCMS/genoacms/commit/adf7f704bd01e82890e4218326dfc0c6f9780655), [`bd77215`](https://github.com/GenoaCMS/genoacms/commit/bd772155b483a57534148873b3ee1bb31e39e741), [`adf7f70`](https://github.com/GenoaCMS/genoacms/commit/adf7f704bd01e82890e4218326dfc0c6f9780655)]:
+  - @genoacms/internal@0.4.0
+  - @genoacms/config@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
