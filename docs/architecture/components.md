@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE, DRF]
-verified: 52b315c8
+verified: 49a3a8b9
 ---
 
 # Components and pages
@@ -467,7 +467,7 @@ sequenceDiagram
 | NU20 | 2026-12-14: The TypeScript adapter names a dynamic component's parameters by prop name, no longer by a name converted from `schema.title`. Existing signatures change, and no backward compatibility is kept. | ND30; SRC-3, PUB-1, PUB-4 |
 | NU21 | 2026-12-14, issue #30: The page editor previews the saved, unpublished page in the consuming site framed at its preview URL. It sends one draft when it opens a page whose saved entry differs from the entry its last build used, then one per save, none while typing. The server builds the draft as building builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. No draft is written to storage. Dynamic components run their published code only. Whoever may open the page may obtain its draft (`pages:read`). A preview URL is empty or an `http:` or `https:` URL without credentials: saving another is refused, and one already stored is not framed. | ND31 to ND36; DRF-1 to DRF-5, PGE-6, PGE-10, `agent-access.md` TOL-14, `sdk.md` FU9 |
 | NU22 | 2026-12-15, RFC-0070: The page editor uses a unified client-side working copy of `page.contents` where adding, removing, reordering, and editing values all happen locally at 0 ms and commit atomically through typed remote commands (`savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL`, `setWebhookURLs`) keeping `alertPending`. Node switching stays client-side via shallow routing without losing unsaved edits; leaving the page guards unsaved changes, shortcuts save/undo/redo, Build flags unbuilt changes, and the layout fixes NF37 (`pages` list for link pickers). | ND37, ND38, ND39; PGE-3, PGE-4, PGE-5, PGE-6, PGE-7, PGE-13, PGE-15, PGE-16, PGE-18, PGE-19, PGE-20, NF37 |
-| NU23 | 2026-12-15, RFC-0071 (issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a collapsible searchable tree outline with breadcrumbs and automatic node summaries, and uniform drag plus keyboard/button sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | ND40, ND41, ND42; PGE-5, PGE-10, PGE-12, PGE-16, PGE-17, PGE-19, PGE-21, PGE-22, PGE-23 |
+| NU23 | 2026-12-15, RFC-0071 (issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a tabbed searchable tree outline with breadcrumbs and automatic node summaries, and uniform leading-handle drag sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | ND40, ND41, ND42; PGE-5, PGE-10, PGE-12, PGE-16, PGE-17, PGE-19, PGE-21, PGE-22, PGE-23 |
 | NU24 | 2026-12-15, RFC-0072: Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | ND43, ND44, ND45; PGE-10, DRF-1, DRF-2, DRF-3, DRF-4, DRF-5, `sdk.md` FU10, `signing.md` YU9 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
@@ -731,7 +731,7 @@ what it shows.
 *Why:* Keeps every tree operation instant (0 ms) and consistent with ND37 while enforcing every security boundary on the server against untrusted client payloads (NF5, NF6).
 *Cost:* Introducing non-default values via duplicate or paste requires both `pages:structure_edit` and `pages:content_edit` (moving, removing, and adding empty default nodes stay `pages:structure_edit` alone).
 
-**ND41. Ordered list editors share one sortable control with isolated zones, keyboard buttons, and order-preserving pickers (PGE-16, PGE-22).** `Sortable` requires a unique drag zone `type` per list, adds Move Up and Move Down buttons beside drag handles, and is used by `components`, `documentReference`, `storageResource`, and `link` (with stable client row IDs for links). Picker confirmation keeps existing items in place, removes deselected items, and appends newly selected items in selection order.
+**ND41. Ordered list editors share one sortable control with isolated zones, leading drag handles, and order-preserving pickers (PGE-16, PGE-22).** `Sortable` requires a unique drag zone `type` per list, pairs with a leading drag handle at the start of each item, and is used by `components`, `documentReference`, `storageResource`, and `link` (with stable client row IDs for links). Picker confirmation keeps existing items in place, removes deselected items, and appends newly selected items in selection order.
 *Why:* All four attributes publish ordered lists, yet three lacked reordering, two lacked per-item removal, pickers destroyed interleaved multi-collection order, and untyped zones allowed cross-list drops.
 *Cost:* Supersedes the "moves to the end" note in ND26.
 
@@ -747,7 +747,7 @@ what it shows.
 *Why:* If built pages skipped the initial draft, click-to-select would not work until the author made an edit.
 *Cost:* Framing a built page always renders the initial draft once on load.
 
-**ND45. Responsive viewport presets resize the preview frame without altering the preview protocol (DRF-2).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets plus a frame reload control that re-signs with a valid grant on `ready`.
+**ND45. Responsive viewport presets and drag resizing adjust the preview frame without altering the preview protocol (DRF-2).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets, a drag handle on the preview box edge for free pixel resizing, and a frame reload control that re-signs with a valid grant on `ready`.
 *Why:* Lets authors verify responsive layouts directly beside the node editor with no SDK changes.
 *Cost:* Small toolbar addition above the preview frame.
 
@@ -1794,8 +1794,8 @@ On `savePage`, adding default-valued nodes, moving, reordering, or removing requ
 #### PGE-22 · Ordered list editing parity
 
 Every ordered list attribute in the node editor (`components`, `documentReference`, `storageResource`,
-`link`) uses `Sortable` with a unique drag zone `type` per list (preventing cross-list drops), a drag
-handle, and accessible Move Up / Move Down buttons (disabled at the first and last positions).
+`link`) uses `Sortable` with a unique drag zone `type` per list (preventing cross-list drops) and a
+leading drag handle placed at the start of each item.
 
 Every item of `components`, `documentReference`, `storageResource`, and `link` offers a per-item
 remove button. In `storageResource`, opening the storage picker uses an explicit button rather than
@@ -1818,14 +1818,19 @@ automatic summary subtitle (at most 48 characters including `…`), chosen by th
 | 3 | First `documentReference` attribute with at least one reference | `<collection>/<id>` of the first reference |
 | 4 | None of the above | `#<first 5 chars of node.uid>` |
 
-The page editor renders a collapsible **Page Tree** outline driven by the working `contents.nodes`
-with a search input filtering by component name or summary, click-to-select, and a per-node menu
-(**Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**, **Paste into slot**,
-**Move to…**, **Delete** — with per-slot submenus when a component has multiple slots). Above the
-node editor, breadcrumbs show the path from the root node to the active node for one-click
-navigation.
+The page editor renders a resizable split between preview and editor (with the initial one-third
+editor width as minimum) and Skeleton **Tabs** toggling between **Component** (breadcrumbs and
+active component editor) and **Structure** (a searchable component outline driven by working
+`contents.nodes`). The outline filters by component name or summary, switches to the **Component**
+tab on click, supports live-validated drag-and-drop reordering and reparenting via `moveNode`, and
+provides a per-component menu (**Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**,
+**Paste into slot**, **Delete** — with per-slot submenus when a component has multiple slots).
+Slot rows in the component editor show a leading drag handle, name and summary, and **Edit**,
+**Duplicate**, **Copy**, and **Delete** actions (without inline **Add above** / **Add below**).
+Above the component editor, breadcrumbs show the path from the root component to the active
+component for one-click navigation.
 
-- Test: `packages/core/src/lib/script/components/page/summary.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts`
+- Test: `packages/core/src/lib/script/components/page/summary.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/treeDrag.test.ts`
 - Level: unit, e2e
 
 ### Published page tree

@@ -3,7 +3,7 @@ type: rfc
 number: 71
 title: Page editor node operations, tree outline, list sorting, and node summaries
 status: auditing
-commits: [2f8b37a6, 52b315c8]
+commits: [2f8b37a6, 52b315c8, 49a3a8b9]
 audit: []
 depends: [70]
 architecture: [architecture/components.md]
@@ -17,11 +17,11 @@ commit-subject: "feat(core): page tree outline, node move/duplicate/paste, list 
 
 ## Summary
 
-Authors can now move, duplicate, copy, and paste component subtrees at 0 ms latency inside the
-unified working draft, insert children at an exact position, and navigate pages through a
-searchable tree outline and breadcrumbs. Sibling nodes are distinguished by an automatic summary
+Authors can move, duplicate, copy, and paste component subtrees at 0 ms latency inside the unified
+working draft, insert children at an exact position, and navigate pages through a tabbed searchable
+tree outline and breadcrumbs. Sibling nodes are distinguished by an automatic summary
 subtitle (issue #58). Every ordered list attribute (`components`, `documentReference`,
-`storageResource`, and `link`) now supports isolated drag-and-drop, Move Up / Move Down buttons,
+`storageResource`, and `link`) now supports isolated drag-and-drop with a leading drag handle
 and per-item removal without pickers destroying existing order (issue #57).
 
 Implements `components.md` NU23 (node operations, tree outline, list sorting, and node summaries),
@@ -50,8 +50,8 @@ NJ10 and scenario NJ10a. It amends PGE-5 (adding a child node), PGE-10 (page per
 #### PGE-5 · Adding a child node (`components.md`)
 
 Extends local child insertion (RFC-0070) with an optional 0-based `position?: number` clamped to
-`[0, slot.length]` (appending when omitted). Slot rows and tree outline items offer **Add above**
-and **Add below** beside **Add child**.
+`[0, slot.length]` (appending when omitted). Tree outline items offer **Add above** and **Add
+below** beside **Add child**.
 
 #### PGE-10 · Page permissions (`components.md`)
 
@@ -66,7 +66,7 @@ Clarifies permissions for tree operations persisted via `savePage` (PGE-4, PGE-1
 #### PGE-12 · Editing a link (`components.md`)
 
 As it stands, with this sentence added: each link row in a `link` attribute also offers isolated
-drag reordering, Move Up / Move Down buttons, and a per-item remove button (PGE-22, ordered list
+drag reordering with a leading drag handle and a per-item remove button (PGE-22, ordered list
 editing parity).
 
 #### PGE-14 · Saving document references (`components.md`)
@@ -90,8 +90,7 @@ collection to the end of the list.
 #### PGE-17 · The referenced documents in the node editor (`components.md`)
 
 As it stands, with this sentence added: the references of a `documentReference` attribute are
-reorderable in place with an isolated drag handle and Move Up / Move Down buttons (PGE-22, ordered
-list editing parity).
+reorderable in place with an isolated leading drag handle (PGE-22, ordered list editing parity).
 
 #### PGE-19 · Page editor remote commands and unified working draft (`components.md`)
 
@@ -134,13 +133,12 @@ Copying an unfinished node with empty default values succeeds locally; if any va
 
 Every ordered list attribute in the node editor (`components`, `documentReference`,
 `storageResource`, and `link`) renders through one sortable list control. Each attribute instance
-uses a unique drag zone `type` to prevent cross-list drops, with a drag handle and Move Up / Move
-Down buttons disabled at the bounds:
+uses a unique drag zone `type` to prevent cross-list drops and renders a drag handle at the start
+of each item:
 
 | Capability | `components` | `documentReference` | `storageResource` | `link` |
 | :-- | :-- | :-- | :-- | :-- |
-| Isolated drag handle reorder | Yes | Yes | Yes | Yes |
-| Move Up / Move Down buttons | Yes | Yes | Yes | Yes |
+| Isolated leading drag handle reorder | Yes | Yes | Yes | Yes |
 | Per-item remove button | Yes (with confirm) | Yes | Yes | Yes |
 | Picker preserves existing order | N/A | Yes (PGE-16) | Yes (kept files stay in place; new files append) | N/A |
 
@@ -161,17 +159,20 @@ automatic summary subtitle. The subtitle is at most 48 characters including `…
 | 3 | First `documentReference` attribute with at least one `{ collection, id }` entry | `<collection>/<id>` of the first entry |
 | 4 | None of the above | `#<first 5 chars of node.uid>` |
 
-The page editor includes a collapsible **Page Tree** outline driven by the working `contents.nodes`,
-and a **Breadcrumbs** bar above the node editor showing the path from `rootNodeUid` to the active
-node:
+The page editor separates preview and editor with a resizable divider (minimum editor width is one
+third). Skeleton **Tabs** toggle between **Component** (breadcrumbs and active editor) and
+**Structure** (searchable outline driven by working `contents.nodes`). Slot rows show a leading drag handle, component name and summary, and **Edit**,
+**Duplicate**, **Copy**, and **Delete** actions:
 
 | Surface | Behavior |
 | :-- | :-- |
-| Tree search input | Case-insensitive substring filter on component name or summary subtitle, keeping ancestors of matches visible |
-| Node click (tree or breadcrumb) | Switches active node via shallow routing (PGE-19), keeping unsaved edits |
-| Drag node in tree | Reparents or reorders via `moveNode` (gated on `pages:structure_edit`) using a dedicated tree drag type |
-| Per-node menu | Offers **Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**, **Paste into slot**, **Move to…**, and **Delete** (root omits non-root actions) |
-| Multi-slot targeting | When a node has several `components` slots, **Add child** and **Paste into slot** expand a submenu per slot by attribute label |
+| Split divider | Draggable vertical divider resizing the editor pane with the initial one-third width as minimum |
+| Editor tabs | Switches the side panel between **Component** (active editor) and **Structure** (component outline) |
+| Outline search input | Case-insensitive substring filter on component name or summary subtitle, keeping ancestors of matches visible |
+| Component click (outline or breadcrumb) | Switches active component via shallow routing (PGE-19), keeping unsaved edits; outline click switches to **Component** tab |
+| Drag component in outline | Reorders before/after siblings or drops into accepting slots via `moveNode` (gated on `pages:structure_edit`) with live drop indicators |
+| Per-component menu | Offers **Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**, **Paste into slot**, and **Delete** (root omits non-root actions) |
+| Multi-slot targeting | When a component has several `components` slots, **Add child**, **Paste into slot**, and outline drops target each slot by attribute label |
 | Clipboard | **Copy** stores `SubtreeSnapshot` in `localStorage` (working across tabs and pages) and clears on sign-out |
 
 ### Use case and scenario
@@ -212,7 +213,8 @@ sequenceDiagram
 
 **Cons & trade-offs**
 - Duplicating or pasting a node with non-default attribute values requires both `pages:structure_edit` and `pages:content_edit` on Save (prevents structure-only users from injecting arbitrary content).
-- Move Up and Move Down buttons add two small icon buttons per list row, slightly increasing row density on narrow viewports.
+- Drag-only reordering omits separate Move Up / Move Down buttons, keeping rows compact and putting a prominent drag handle at the start of every item.
+- Placing the Page Tree in a dedicated tab trades off simultaneous side-by-side tree visibility for a cleaner node editing panel.
 
 **Blindspots & missed edge cases**
 - Each link row initializes its internal kind-switch draft once at mount; passing stable client-side row IDs ensures reordering moves the existing row instance instead of mis-pairing values with index keys.
@@ -315,7 +317,7 @@ function mergeOrderedSelection<T> (
 interface Props<T> {
   data: Array<T>
   type: string
-  item: Snippet<[T, { index: number, count: number, moveUp: () => void, moveDown: () => void }]>
+  item: Snippet<[T]>
   isId?: boolean
   keyOf?: (item: T, index: number) => string
   onorder: (d: Array<T>) => void
@@ -335,26 +337,26 @@ Passes `type` to `use:dragHandleZone={{ items, flipDurationMs, type }}` so zones
 | `packages/core/src/lib/script/components/page/clipboard.ts` | New `localStorage` + in-memory fallback clipboard helpers for `SubtreeSnapshot`. |
 | `packages/core/src/lib/script/components/page/listOrder.ts` | New pure `mergeOrderedSelection` helper for order-preserving picker updates. |
 | `packages/core/src/lib/components/Logout.svelte` | Call `clearSubtreeClipboard()` on logout. |
-| `packages/core/src/lib/components/Sortable.svelte` | Require unique `type` prop, add `keyOf` prop, pass `{ index, count, moveUp, moveDown }` to item snippet. |
+| `packages/core/src/lib/components/Sortable.svelte` | Require unique `type` prop and add `keyOf` prop for isolated drag zones. |
+| `packages/core/src/lib/components/DragHandle.svelte` | Reusable leading drag handle button using `use:dragHandle` (replaces `OrderControls.svelte`). |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/ComponentHeaderEditor.svelte` | Pass `type="component-header-attributes"` to `Sortable` so typecheck passes. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.svelte.ts` | Expose local `addChild`, `moveNode`, `removeNode`, `duplicateNode`, `pasteSubtree` helpers pushing onto `localHistory`. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.svelte` | New collapsible searchable tree outline with dedicated tree drag type, auto summaries, multi-slot submenus, and per-node action menu. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.svelte` | Searchable component outline with live-validated HTML5 drag-and-drop (before/after sibling and into accepting slots), auto summaries, multi-slot submenus, per-component menu, and `onselect` callback. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/Breadcrumbs.svelte` | New breadcrumb trail from root node to active node using `pathToNode` and `summarizeNode`. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/MoveNodeModal.svelte` | New "Move to…" modal listing valid target `(parent, slot)` destinations accepting the selected node. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Integrate collapsible `PageTree` panel and `Breadcrumbs` above the node editor. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.svelte` | Pass unique `type`, Move Up/Down controls, `Add above`/`Add below` positioned insertion, and Duplicate/Copy/Paste slot actions. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Subcomponent.svelte` | Show `summarizeNode` subtitle (issue #58) and Move Up / Move Down buttons. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.svelte` | Wrap list in `Sortable` with unique `type`, `keyOf`, Move Up/Down, and `mergeOrderedSelection` (issue #57). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/ReferencedDocument.svelte` | Add drag handle and Move Up / Move Down buttons. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.svelte` | Replace whole-card link with `Choose files` button, `Sortable` with unique `type`, Move Up/Down, per-item remove, and `mergeOrderedSelection`. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.svelte` | Track parallel stable client-side `rowIds`, wrap in `Sortable` with unique `type`, `keyOf`, Move Up/Down, and per-item remove. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/PageEditorLayout.svelte` | Integrate resizable preview/editor split divider and padded Skeleton `Tabs` switching between **Component** (breadcrumbs + editor) and **Structure**. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.svelte` | Pass unique `type` and Duplicate/Copy/Paste slot actions (no inline Add above/Add below on slot rows). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Subcomponent.svelte` | Place leading `DragHandle` at start of card, show `summarizeNode` subtitle (issue #58), and keep Edit/Duplicate/Copy/Delete actions. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.svelte` | Wrap list in `Sortable` with unique `type`, `keyOf`, leading `DragHandle`, and `mergeOrderedSelection` (issue #57). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/ReferencedDocument.svelte` | Render leading `DragHandle` snippet at start of row. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.svelte` | Replace whole-card link with `Choose files` button, `Sortable` with unique `type`, leading `DragHandle`, per-item remove, and `mergeOrderedSelection`. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.svelte` | Track parallel stable client-side `rowIds`, wrap in `Sortable` with unique `type`, `keyOf`, leading `DragHandle`, and per-item remove. |
 | `packages/core/src/lib/script/components/page/edits.test.ts` | Unit tests for `duplicateNode` and `pasteSubtree` (fresh UIDs, remapped slots, cycles, orphans, 200-node cap, partial targets, publications, `maxItems`). |
 | `packages/core/src/lib/script/components/page/summary.test.ts` | Unit tests for `summarizeNode` priority order, 48-char truncation including `…`, `pathToNode`, and `extractSubtreeSnapshot`. |
 | `packages/core/src/lib/script/components/page/listOrder.test.ts` | Unit tests for `mergeOrderedSelection` across single, deduplicated storage, and interleaved multi-collection lists. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` | Unit tests verifying `savePage` enforces `pages:content_edit` + `pages:structure_edit` + `PGE-14` when persisting duplicated/pasted subtrees. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` | Browser tests for Move Up/Down reordering and order-preserving multi-collection picker confirm (issue #57). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts` | Browser tests for `StorageResource` Move Up/Down, per-item remove, and order-preserving picker confirm. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts` | Browser tests for `Links` Move Up/Down preserving alternate-kind state and per-item remove. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` | Browser tests for leading drag handle reordering and order-preserving multi-collection picker confirm (issue #57). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts` | Browser tests for `StorageResource` leading drag handle reordering, per-item remove, and order-preserving picker confirm. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts` | Browser tests for `Links` leading drag handle reordering preserving alternate-kind state and per-item remove. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts` | Browser tests for tree outline rendering, auto summaries (issue #58), multi-slot menus, search filter, and breadcrumbs. |
 | `packages/core/e2e/pages.test.ts` | E2E tests for `NJ10a`: duplicate, copy/paste across pages, move, reorder references, and node summaries. |
 | `.changeset/page-editor-tree-and-sorting.md` | Changeset for `@genoacms/core` tree outline, node operations, list sorting, and summaries. |
@@ -392,19 +394,19 @@ Passes `type` to `use:dragHandleZone={{ items, flipDurationMs, type }}` so zones
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-16, PGE-17, PGE-22: document references reorder with Move Up/Down and picker preserves interleaved order` | References `[A/1, B/1, A/2]` | Click Move Up on `B/1`, then confirm picker on `A` adding `A/3` | Emits `[B/1, A/1, A/2]` after Move Up, and `[B/1, A/1, A/2, A/3]` after picker confirm |
+| `PGE-16, PGE-17, PGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order` | References `[A/1, B/1, A/2]` | Renders list, reorders via drag zone finalize, then confirms picker on `A` adding `A/3` | Shows leading drag handles without Move Up/Down buttons, emits `[B/1, A/1, A/2]` on reorder, and `[B/1, A/1, A/2, A/3]` after picker confirm |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-22: storage resources reorder with Move Up/Down, remove individually, and preserve order on picker confirm` | Two files `[b/1.png, b/2.png]` | Click Move Down on first, remove one, then confirm picker keeping existing and adding `b/3.png` | Emits reordered, removed, and order-preserved lists |
+| `PGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm` | Two files `[b/1.png, b/2.png]` | Reorders via drag zone, removes one, then confirms picker keeping existing and adding `b/3.png` | Shows leading drag handles without Move Up/Down buttons and emits reordered, removed, and order-preserved lists |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-22, PGE-12: links reorder with Move Up/Down preserving per-row draft state and remove individually` | Two links, second switched from local to external | Click Move Up on second link, then click Remove on the other | Swaps rows without losing the moved row's alternate kind state, then removes row |
+| `PGE-22, PGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually` | Two links, second switched from local to external | Reorders via drag zone, then clicks Remove on the other | Shows leading drag handles without Move Up/Down buttons, swaps rows preserving alternate kind state, then removes row |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts` (unit)
 

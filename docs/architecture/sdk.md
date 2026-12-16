@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 prefix: F
 codes: [INI, TRD, PBL, RSL, RND, FWK, PRV]
-verified: 52b315c8
+verified: 1bf468cb
 ---
 
 # Consumer SDK
@@ -1308,19 +1308,20 @@ posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` when 
 is open and is a no-op otherwise.
 
 While `genoa.preview({ origin })` (PRV-2) is open, the channel attaches a capture-phase `click`
-listener, `pointermove`, `scroll`/`resize` listeners, and a `MutationObserver` + `ResizeObserver`,
-maintaining two non-interactive `position: fixed` overlays (hover and selection). Measuring an
+listener, `pointermove`/`pointerleave`, `scroll`/`resize` listeners, and a `MutationObserver` +
+`ResizeObserver`, maintaining two non-interactive `position: fixed` overlays (hover and selection). Measuring an
 element with `[data-genoa-node]` uses `getBoundingClientRect()`, descending through any
 `display: contents` host (such as a dynamic node) with a `Range` fallback if empty.
 
 | Event | Outcome |
 | :-- | :-- |
-| Pointer moves over an element inside `[data-genoa-node]` | Hover overlay frames the matched element's bounding rect |
+| Pointer moves over an element inside `[data-genoa-node]` | Hover overlay frames the matched element's bounding rect and records pointer coordinates |
+| Pointer leaves the document (`pointerleave`) | Clears pointer coordinates and hides the hover overlay |
 | Capture-phase click inside `[data-genoa-node]` on a page with a shown draft | Calls `preventDefault()` and `stopPropagation()`, and posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` to the parent |
 | Component calls `genoa.selectNode(page, nodeUid)` while channel is open | Posts `{ protocol: 'genoacms.preview.v1', kind: 'select', page, nodeUid }` to the parent |
 | Parent posts `highlight` for a shown page with `nodeUid` | Stores `nodeUid`, frames `[data-genoa-node="<nodeUid>"]` in the selection overlay, and scrolls it into view |
 | Parent posts `highlight` for an unshown page, `nodeUid: null`, or unknown `nodeUid` | Clears selection overlay (unshown page is ignored without error) |
-| DOM mutates after an async/framework render, or layout resizes/scrolls | `MutationObserver`/`ResizeObserver` and scroll/resize listeners recompute the stored selection overlay |
+| DOM mutates after an async/framework render, or layout resizes/scrolls | `MutationObserver`/`ResizeObserver` and scroll/resize listeners recompute the selection overlay and re-target/re-measure the hover overlay |
 | The preview channel closes | Disconnects observers and removes all listeners and both overlay elements |
 
 - Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/execute/render.test.ts`, `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`

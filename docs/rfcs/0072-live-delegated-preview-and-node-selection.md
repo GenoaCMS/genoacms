@@ -3,7 +3,7 @@ type: rfc
 number: 72
 title: Live delegated preview and interactive node selection
 status: auditing
-commits: [2f8b37a6, 52b315c8]
+commits: [2f8b37a6, 52b315c8, 49a3a8b9, 1bf468cb]
 audit: []
 depends: [68, 69, 70, 71]
 architecture: [architecture/signing.md, architecture/sdk.md, architecture/components.md]
@@ -183,7 +183,8 @@ Adds a compact toolbar above the preview iframe when framed:
 
 | Control | Behavior |
 | :-- | :-- |
-| Viewport preset (`Desktop`, `Tablet`, `Mobile`) | Constrains iframe container width to `100%` (default), `768px`, or `375px` centered |
+| Viewport preset (`Desktop`, `Tablet`, `Mobile`) | Sets preview container width to `100%` (default), `768px`, or `375px` centered |
+| Preview resize handle | Drags preview container edge freely in pixels (min `280px`), showing current width in the toolbar |
 | Reload preview | Reloads the iframe at `previewURL`; on `ready`, ensures a valid grant before re-signing and posting |
 
 #### DRF-3 · Sending drafts (`components.md`)
@@ -446,7 +447,7 @@ async function buildClientReadableTree (
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Wire `PreviewFrame` to live `workingContents`, `select` shallow navigation, and `highlight` updates. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.ts` | Replace `savedPageDraft` with `issuePreviewGrant`, `resolvePreviewComponentPin`, `resolvePreviewLinkURL`, `resolvePreviewStorageURL`. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.svelte.ts` | Expose non-proxied `workingContents` and `componentSchemas` for live preview assembly. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.svelte` | Acquire/refresh 10m grant on local receipt timer, post debounced live drafts, handle `select`/`highlight`, add Desktop/Tablet/Mobile presets and Reload. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.svelte` | Acquire/refresh 10m grant on local receipt timer, post debounced live drafts, handle `select`/`highlight`, add Desktop/Tablet/Mobile presets, free-resize drag handle, and Reload. |
 | `packages/sdk/src/verify/envelope.ts` | Enforce canonical base64 re-encoding check in `fromBase64`. |
 | `packages/sdk/src/verify/previewGrant.ts` | New `PREVIEW_GRANT_DOCUMENT` and `readPreviewGrant`. |
 | `packages/sdk/src/verify/pageTree.ts` | Support optional `nodeUid` in `readNode`; refuse `nodeUid` on `readPageTree` (`node-uid-unexpected`). |
