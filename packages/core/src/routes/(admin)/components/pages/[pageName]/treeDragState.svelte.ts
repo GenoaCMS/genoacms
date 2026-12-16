@@ -57,9 +57,44 @@ class TreeDrag {
 
   drop (event: DragEvent): void {
     event.preventDefault()
+    this.finishPointer()
+  }
+
+  startPointer (uid: string): void {
+    this.dragged = uid
+    this.hover = undefined
+  }
+
+  movePointer (clientX: number, clientY: number): void {
+    const scene = this.#dragging()
+    if (scene === undefined || typeof document.elementFromPoint !== 'function') return
+    const under = document.elementFromPoint(clientX, clientY)
+    this.hover = this.#hoverUnder(scene, under, clientY)
+  }
+
+  finishPointer (): void {
     const { dragged, hover } = this
     this.end()
     if (dragged !== undefined && hover !== undefined) this.#move(dragged, hover.target)
+  }
+
+  #hoverUnder (scene: DragScene, under: Element | null, clientY: number): Hover | undefined {
+    const slot = under?.closest<HTMLElement>('[data-tree-slot-key]')
+    if (slot !== null && slot !== undefined) return this.#slotHover(slot)
+    const row = under?.closest<HTMLElement>('[data-tree-row]')
+    if (row === null || row === undefined) return undefined
+    const uid = row.dataset.treeRow
+    if (uid === undefined) return undefined
+    const bounds = row.getBoundingClientRect()
+    const zone = zoneOf(clientY - bounds.top, bounds.height, row.dataset.treeRoot === 'true')
+    const target = rowTarget(scene, uid, zone)
+    return target === undefined ? undefined : { key: uid, zone, target }
+  }
+
+  #slotHover (slot: HTMLElement): Hover | undefined {
+    const { treeSlotKey: key, treeSlotParent: parentUid, treeSlotUid: slotUid, treeSlotPos: pos } = slot.dataset
+    if (key === undefined || parentUid === undefined || slotUid === undefined || pos === undefined) return undefined
+    return { key, zone: 'into', target: { parentUid, slotUid, position: Number(pos) } }
   }
 
   #dragging (): DragScene | undefined {

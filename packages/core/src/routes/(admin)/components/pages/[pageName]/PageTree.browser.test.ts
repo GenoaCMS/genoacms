@@ -112,6 +112,26 @@ describe('the page tree outline', () => {
     expect(moveNode).toHaveBeenCalledWith('w2', 'root', MAIN, 0)
   })
 
+  it('PGE-23: touch-dragging a component grip handle onto a sibling moves it before that sibling', async () => {
+    await render('PageTree')
+    const row = (text: string): HTMLElement => page.getByText(text).element().closest('[data-tree-row]') as HTMLElement
+    const handle = row('projects/northwind').querySelector('.touch-none') as HTMLElement
+    handle.setPointerCapture = vi.fn()
+    const sibling = row('projects/acme-redesign')
+    const box = sibling.getBoundingClientRect()
+
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch' }))
+    flushSync()
+    handle.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerId: 1, pointerType: 'touch', clientX: box.left + 8, clientY: box.top + 1
+    }))
+    flushSync()
+    expect(sibling.classList.contains('border-t-primary-500')).toBe(true)
+    handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch' }))
+
+    expect(moveNode).toHaveBeenCalledWith('w2', 'root', MAIN, 0)
+  })
+
   it('PGE-23: breadcrumbs show the path from the root to the active node and navigate by shallow routing', async () => {
     await render('Breadcrumbs', 'w2')
 

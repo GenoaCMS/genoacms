@@ -35,11 +35,34 @@
     goto(href, { shallow: true })
     onselect?.()
   }
+
+  function startTouch (event: PointerEvent) {
+    if (event.pointerType === 'mouse' || !isDraggable) return
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    drag.startPointer(node.uid)
+  }
+
+  function moveTouch (event: PointerEvent) {
+    if (event.pointerType === 'mouse' || drag.dragged !== node.uid) return
+    drag.movePointer(event.clientX, event.clientY)
+  }
+
+  function endTouch (event: PointerEvent) {
+    if (event.pointerType === 'mouse' || drag.dragged !== node.uid) return
+    drag.finishPointer()
+  }
+
+  function cancelTouch () {
+    if (drag.dragged === node.uid) drag.end()
+  }
 </script>
 
 <li role="treeitem" aria-selected={isActive} aria-expanded={hasChildren ? !isCollapsed : undefined}>
   <div class="flex items-center gap-1 rounded px-1 py-0.5 border-y-2 border-transparent" role="presentation"
-    class:preset-tonal={isActive} class:border-t-primary-500={zone === 'before'} class:border-b-primary-500={zone === 'after'}
+    data-tree-row={node.uid} data-tree-root={isRoot ? 'true' : undefined}
+    class:preset-tonal={isActive} class:opacity-40={drag.dragged === node.uid}
+    class:border-t-primary-500={zone === 'before'} class:border-b-primary-500={zone === 'after'}
     class:ring-2={zone === 'into'} class:ring-primary-500={zone === 'into'}
     draggable={isDraggable}
     ondragstart={(event) => { drag.start(event, node.uid) }}
@@ -48,7 +71,11 @@
     ondragleave={(event) => { drag.leave(event) }}
     ondrop={(event) => { drag.drop(event) }}>
     {#if isDraggable}
-      <i class="bi bi-grip-vertical opacity-50 cursor-grab shrink-0" aria-hidden="true"></i>
+      <span class="inline-flex items-center justify-center p-1 -ms-1 touch-none cursor-grab shrink-0 opacity-50"
+        aria-hidden="true"
+        onpointerdown={startTouch} onpointermove={moveTouch} onpointerup={endTouch} onpointercancel={cancelTouch}>
+        <i class="bi bi-grip-vertical"></i>
+      </span>
     {/if}
     {#if hasChildren}
       <button type="button" class="btn-icon btn-icon-sm" aria-label={isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`}
