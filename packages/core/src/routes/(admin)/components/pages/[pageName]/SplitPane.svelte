@@ -25,7 +25,7 @@
 </script>
 
 <div bind:this={container} class="flex-grow flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
-  <div class="order-1 lg:order-0 lg:flex-1 min-w-0 min-h-0 lg:h-full flex justify-center items-center bg-surface-100-900/30 border-x border-surface-200-800 p-4">
+  <div class="order-1 lg:order-0 shrink-0 lg:shrink lg:flex-1 min-w-0 h-[70dvh] min-h-[420px] lg:min-h-0 lg:h-full flex justify-center items-center bg-surface-100-900/30 border-x border-surface-200-800 p-4">
     {@render preview(isResizing)}
   </div>
   <DragSeparator label="Resize editor panel"
