@@ -22,7 +22,7 @@
       data-tree-slot-pos={slot.target.position}
       class="rounded border border-dashed border-surface-300-700 px-2 py-0.5 text-xs"
       class:ring-2={drag.zoneOver(keyOf(slot)) !== undefined} class:ring-primary-500={drag.zoneOver(keyOf(slot)) !== undefined}
-      ondragover={(event) => { drag.overSlot(event, keyOf(slot), slot.target) }}
+      ondragover={(event) => { drag.overSlot(event, nodeUid, keyOf(slot), slot.target) }}
       ondragleave={(event) => { drag.leave(event) }}
       ondrop={(event) => { drag.drop(event) }}>{slot.title}</div>
   {/each}

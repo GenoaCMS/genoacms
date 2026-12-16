@@ -10,6 +10,7 @@ type Move = (uid: string, target: DropTarget) => void
 class TreeDrag {
   dragged = $state<string | undefined>()
   hover = $state<Hover | undefined>()
+  openSlotsFor = $state<string | undefined>()
   readonly #scene: () => Scene
   readonly #move: Move
 
@@ -27,6 +28,7 @@ class TreeDrag {
   end (): void {
     this.dragged = undefined
     this.hover = undefined
+    this.openSlotsFor = undefined
   }
 
   zoneOver (key: string): Zone | undefined {
@@ -35,7 +37,8 @@ class TreeDrag {
 
   slotsUnder (uid: string): AcceptingSlot[] {
     const scene = this.#dragging()
-    return scene === undefined ? [] : acceptingSlots(scene, uid)
+    if (scene === undefined || this.openSlotsFor !== uid) return []
+    return acceptingSlots(scene, uid)
   }
 
   overRow (event: DragEvent, uid: string, isRoot: boolean): void {
@@ -43,10 +46,18 @@ class TreeDrag {
     if (scene === undefined) return
     const row = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const zone = zoneOf(event.clientY - row.top, row.height, isRoot)
+    const multiSlot = zone === 'into' && acceptingSlots(scene, uid).length > 1
+    this.openSlotsFor = multiSlot ? uid : undefined
+    if (multiSlot) {
+      event.preventDefault()
+      this.hover = undefined
+      return
+    }
     this.#offer(event, uid, zone, rowTarget(scene, uid, zone))
   }
 
-  overSlot (event: DragEvent, key: string, target: DropTarget): void {
+  overSlot (event: DragEvent, nodeUid: string, key: string, target: DropTarget): void {
+    this.openSlotsFor = nodeUid
     this.#offer(event, key, 'into', target)
   }
 
@@ -63,6 +74,7 @@ class TreeDrag {
   startPointer (uid: string): void {
     this.dragged = uid
     this.hover = undefined
+    this.openSlotsFor = undefined
   }
 
   movePointer (clientX: number, clientY: number): void {
@@ -80,13 +92,19 @@ class TreeDrag {
 
   #hoverUnder (scene: DragScene, under: Element | null, clientY: number): Hover | undefined {
     const slot = under?.closest<HTMLElement>('[data-tree-slot-key]')
-    if (slot !== null && slot !== undefined) return this.#slotHover(slot)
+    if (slot !== null && slot !== undefined) {
+      this.openSlotsFor = slot.dataset.treeSlotParent
+      return this.#slotHover(slot)
+    }
     const row = under?.closest<HTMLElement>('[data-tree-row]')
     if (row === null || row === undefined) return undefined
     const uid = row.dataset.treeRow
     if (uid === undefined) return undefined
     const bounds = row.getBoundingClientRect()
     const zone = zoneOf(clientY - bounds.top, bounds.height, row.dataset.treeRoot === 'true')
+    const multiSlot = zone === 'into' && acceptingSlots(scene, uid).length > 1
+    this.openSlotsFor = multiSlot ? uid : undefined
+    if (multiSlot) return undefined
     const target = rowTarget(scene, uid, zone)
     return target === undefined ? undefined : { key: uid, zone, target }
   }
