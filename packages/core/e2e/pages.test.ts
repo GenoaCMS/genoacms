@@ -639,7 +639,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(dirtyBadge(page))
       const dialogs: string[] = []
       page.once('dialog', dialog => { dialogs.push(dialog.type()); dialog.dismiss() })
-      await page.getByRole('link', { name: 'Pages' }).first().click()
+      await page.getByRole('link', { name: 'Components' }).first().click()
       expect(dialogs).toEqual(['confirm'])
       expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)
       await stringInput.blur()

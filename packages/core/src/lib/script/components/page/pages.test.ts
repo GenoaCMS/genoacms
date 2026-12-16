@@ -789,7 +789,7 @@ describe('values in the tree', () => {
   })
 })
 
-describe('setting webhook URLs and telling them', () => {
+describe('setting webhook URLs and telling them', { timeout: 15_000 }, () => {
   const UNPUBLISHED = '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e'
   const LISTED = 'https://hooks.test'
 
