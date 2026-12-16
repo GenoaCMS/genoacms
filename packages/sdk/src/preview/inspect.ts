@@ -5,6 +5,8 @@ const OVERLAY_Z_INDEX = '2147483647'
 
 interface Frame { left: number, top: number, right: number, bottom: number }
 
+interface Point { x: number, y: number }
+
 /** PRV-5: what the inspector tells its owner, and is told. */
 interface Inspector {
   /** Frames the node `nodeUid` of the shown `page`, or clears the selection. */
@@ -74,6 +76,11 @@ const frame = (overlay: HTMLElement, rect: Frame | undefined, color: string): vo
   overlay.style.outline = `2px solid ${color}`
 }
 
+const pointOf = (event: Event): Point | undefined => {
+  const { clientX, clientY } = event as Partial<MouseEvent>
+  return clientX === undefined || clientY === undefined ? undefined : { x: clientX, y: clientY }
+}
+
 const nodeOf = (target: EventTarget | null): Element | null =>
   target instanceof Object && 'closest' in target ? (target as Element).closest(`[${NODE_ATTRIBUTE}]`) : null
 
@@ -95,6 +102,8 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
   let selected: { page: string, nodeUid: string } | undefined
   let scheduled = false
   let lastShown: string | undefined
+  let lastPointer: Point | undefined
+  let hovered: Element | null = null
 
   const selectedHost = (): Element | null => selected === undefined ? null : hostFor(selected.nodeUid)
 
@@ -104,10 +113,28 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
     observeBoxes(host)
   }
 
+  const frameHover = (): void => {
+    frame(hover, hovered?.isConnected === true ? unionRect(hovered) : undefined, '#f59e0b')
+  }
+
+  const retargetHover = (): void => {
+    if (lastPointer === undefined || typeof document.elementFromPoint !== 'function') return
+    hovered = nodeOf(document.elementFromPoint(lastPointer.x, lastPointer.y))
+  }
+
+  const measureHover = (): void => {
+    retargetHover()
+    frameHover()
+  }
+
+  let observed: Element[] = []
   const resizes = new ResizeObserver(() => { schedule() })
   const observeBoxes = (host: Element | null): void => {
+    const next = host === null ? [] : collectLayoutBoxes(host)
+    if (next.length === observed.length && next.every((box, i) => box === observed[i])) return
     resizes.disconnect()
-    if (host !== null) for (const box of collectLayoutBoxes(host)) resizes.observe(box)
+    observed = next
+    for (const box of observed) resizes.observe(box)
   }
 
   const schedule = (): void => {
@@ -116,6 +143,7 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
     requestAnimationFrame(() => {
       scheduled = false
       measureSelection()
+      measureHover()
     })
   }
 
@@ -133,12 +161,20 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
   }
 
   const onpointermove = (event: Event): void => {
-    const host = nodeOf(event.target)
-    frame(hover, host === null ? undefined : unionRect(host), '#f59e0b')
+    lastPointer = pointOf(event)
+    hovered = nodeOf(event.target)
+    frameHover()
+  }
+
+  const onpointerleave = (): void => {
+    lastPointer = undefined
+    hovered = null
+    frameHover()
   }
 
   document.addEventListener('click', onclick, true)
   document.addEventListener('pointermove', onpointermove, true)
+  document.documentElement.addEventListener('pointerleave', onpointerleave)
   window.addEventListener('scroll', schedule, true)
   window.addEventListener('resize', schedule)
   const unshow = board.onshow(name => { lastShown = name; schedule() })
@@ -155,6 +191,7 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
       unshow()
       document.removeEventListener('click', onclick, true)
       document.removeEventListener('pointermove', onpointermove, true)
+      document.documentElement.removeEventListener('pointerleave', onpointerleave)
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', schedule)
       mutations.disconnect()

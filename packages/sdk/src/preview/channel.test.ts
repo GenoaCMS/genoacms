@@ -726,6 +726,41 @@ describe('selecting a node in the preview', () => {
     expect(selected()).toEqual([select('home', 'hero-1')])
   }, SIGNING_MS)
 
+  it('PRV-5: the hover overlay follows the node under a resting pointer and hides when the pointer leaves', async () => {
+    const { dom, genoa, framed, overlays, framing } = await inspecting(
+      '<div data-genoa-node="hero-1" id="first"></div><div data-genoa-node="hero-2" id="second"></div>'
+    )
+    const first = dom.document.getElementById('first')!
+    const second = dom.document.getElementById('second')!
+    const scrolled = { ...RECT, top: 5, y: 5, bottom: 55 }
+    const next = { ...RECT, top: 25, y: 25, bottom: 75 }
+    withRect(first, RECT)
+    withRect(second, next)
+    const elementFromPoint = vi.fn(() => first)
+    Object.assign(dom.document, { elementFromPoint })
+    genoa.preview({ origin: ORIGIN })
+    const scroll = (): void => { framed.dispatchEvent(new Event('scroll')) }
+
+    first.dispatchEvent(new dom.MouseEvent('pointermove', { bubbles: true, clientX: 15, clientY: 30 }))
+    expect(framing(RECT)).toBe(true)
+
+    withRect(first, scrolled)
+    scroll()
+    await vi.waitFor(() => expect(framing(scrolled)).toBe(true))
+
+    elementFromPoint.mockReturnValue(second)
+    scroll()
+    await vi.waitFor(() => expect(framing(next)).toBe(true))
+    expect(elementFromPoint).toHaveBeenLastCalledWith(15, 30)
+
+    dom.document.documentElement.dispatchEvent(new dom.MouseEvent('pointerleave'))
+    expect(overlays().every(overlay => overlay.style.display === 'none')).toBe(true)
+
+    scroll()
+    await settle()
+    expect(overlays().every(overlay => overlay.style.display === 'none')).toBe(true)
+  }, SIGNING_MS)
+
   it('PRV-5: highlight descends through nested display:contents boxes, survives draft remount, and cleans up on close', async () => {
     const { dom, genoa, framed, send, overlays, framing, observers, selected } = await inspecting(
       '<div data-genoa-node="hero-1" style="display: contents"><div style="display: contents"><span id="inner"></span></div></div>'
