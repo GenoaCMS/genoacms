@@ -331,7 +331,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
     it('PGE-4: dragging a nested node onto its sibling swaps them', async () => {
       const { page } = session
       const before = await pageWithThree(page, 'drag')
-      const handle = nestedCards(page).nth(0).getByRole('button', { name: 'Dragger' })
+      const handle = nestedCards(page).nth(0).getByRole('button', { name: /^Drag / })
       const start = await handle.boundingBox()
       const target = await nestedCards(page).nth(1).boundingBox()
       if (start === null || target === null) throw new Error('e2e/drag: a card has no box')
