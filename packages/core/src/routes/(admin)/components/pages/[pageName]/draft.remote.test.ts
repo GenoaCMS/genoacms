@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, node, pageEntry, storePublishedComponent, storePage, entryPath } from '#lib/script/testing/components.js'
+import { ml_dsa65 as scheme } from '@noble/post-quantum/ml-dsa.js'
+import { memory } from '#lib/script/testing/memoryStorage.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storePublishedComponent, storePage, publicationIdOf } from '#lib/script/testing/componentStorage.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 
@@ -13,64 +15,56 @@ vi.mock('$app/server', () => ({
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
-const savedPageDraft = async (page: unknown): Promise<Parsed> => {
+const remote = async (name: string, argument: unknown): Promise<Parsed> => {
   const path = './draft.remote'
-  const remote = await import(/* @vite-ignore */ path)
-  return await remote.savedPageDraft(page)
+  const commands = await import(/* @vite-ignore */ path)
+  return await commands[name](argument)
 }
 
-const linky = header('1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', 'Linky', [attribute.link('l', 'link')])
-const strict = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Strict', [attribute.components('slot-uid', 'slot', undefined, { minItems: 1 })])
+const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes))
+const publicKey = toBase64(scheme.keygen(new Uint8Array(scheme.lengths.seed as number).fill(4)).publicKey)
 
-const storageMessageFor = async (name: string): Promise<string> =>
-  await memoryProviders.getObject({ bucket: memory.bucket, name: entryPath(name) })
-    .then(() => '', (cause: Error) => cause.message)
+const card = header('1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', 'Card', [attribute.link('l', 'link')])
 
 beforeEach(() => {
   memory.clear()
-  storePublishedComponent(linky)
-  storePublishedComponent(strict)
-  storePage(pageEntry('home', 'n1', [node('n1', linky)]))
+  storePublishedComponent(card)
+  storePage(pageEntry('home', 'n1', [node('n1', card, { l: [{ isExternal: false, pageName: 'about' }] })]))
+  storePage({ ...pageEntry('about', 'n1', [node('n1', card)]), previewURL: 'https://site.example/about' })
   request.locals = { auth: principal(['pages:read']) }
 })
 
-describe('the savedPageDraft command', () => {
-  it('DRF-1: a draft of a stored page is answered', async () => {
-    const answer = await savedPageDraft('home')
+describe('the preview grant commands', () => {
+  it('DRF-1: a grant for a stored page is answered with its lookups', async () => {
+    const answer = await remote('issuePreviewGrant', { page: 'home', publicKey })
 
-    expect(answer).toMatchObject({
-      ok: true,
-      draft: { envelope: { type: 'genoacms.pageDraft.v1', payload: { name: 'home' } }, built: false }
-    })
+    expect(answer.grant.type).toBe('genoacms.previewGrant.v1')
+    expect(answer.pageURLs).toEqual({ about: 'https://site.example/about' })
+    expect(answer.publications[card.uid]).toMatchObject({ publicationId: publicationIdOf(card.uid) })
   })
 
-  it('DRF-1: an absent page is refused by name', async () => {
-    expect(await savedPageDraft('ghost')).toEqual({ ok: false, reason: 'No page named "ghost"' })
+  it('DRF-1: an absent page and a bad key are refused with their message', async () => {
+    await expect(remote('issuePreviewGrant', { page: 'ghost', publicKey })).rejects.toMatchObject({ status: 404 })
+    await expect(remote('issuePreviewGrant', { page: 'home', publicKey: 'AAAA' }))
+      .rejects.toMatchObject({ status: 400, body: { message: expect.stringContaining('pages/invalid-preview-key') } })
   })
 
-  it('DRF-1: a failure of building is answered with its message', async () => {
-    storePage(pageEntry('constrained', 'root', [node('root', strict)]))
-
-    expect(await savedPageDraft('constrained'))
-      .toEqual({ ok: false, reason: 'pages/slot-under-minimum: root: slot-uid needs at least 1 items' })
-  })
-
-  it('DRF-1: a link to a page without an entry is answered with its message', async () => {
-    storePage(pageEntry('home', 'n1', [node('n1', linky, { l: [{ isExternal: false, pageName: 'nowhere' }] })]))
-
-    expect(await savedPageDraft('home')).toEqual({ ok: false, reason: await storageMessageFor('nowhere') })
-  })
-
-  it('DRF-1: only a page name is accepted', async () => {
-    for (const argument of ['', 42, { page: 'home' }]) {
-      await expect(savedPageDraft(argument), JSON.stringify(argument))
-        .rejects.toMatchObject({ status: 400, body: { message: 'pages/invalid-page' } })
+  it('DRF-1: only a page name and a key are accepted', async () => {
+    for (const argument of [{ page: '', publicKey }, { page: 42, publicKey }, { page: 'home' }]) {
+      await expect(remote('issuePreviewGrant', argument), JSON.stringify(argument)).rejects.toMatchObject({ status: 400 })
     }
+  })
+
+  it('DRF-1, PGE-10: the lookups answer with pages:read alone', async () => {
+    expect(await remote('resolvePreviewComponentPin', card.uid)).toMatchObject({ type: 'prebuilt', uid: card.uid, publicationId: publicationIdOf(card.uid) })
+    expect(await remote('resolvePreviewLinkURL', 'about')).toBe('https://site.example/about')
+    expect(await remote('resolvePreviewStorageURL', { bucket: memory.bucket, name: 'a.png' })).toMatch(/^https:\/\/storage\.test\//)
   })
 
   it('DRF-1, PGE-10: a denial propagates', async () => {
     request.locals = { auth: principal(['components:read']) }
 
-    await expect(savedPageDraft('home')).rejects.toBeInstanceOf(PermissionDeniedError)
+    await expect(remote('issuePreviewGrant', { page: 'home', publicKey })).rejects.toBeInstanceOf(PermissionDeniedError)
+    await expect(remote('resolvePreviewLinkURL', 'about')).rejects.toBeInstanceOf(PermissionDeniedError)
   })
 })

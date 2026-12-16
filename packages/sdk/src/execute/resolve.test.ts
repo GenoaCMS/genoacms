@@ -818,3 +818,22 @@ describe('the slots of a resolved page', () => {
     expect(slotsOf(value)).toEqual([])
   })
 })
+
+describe('the node uid of a draft', () => {
+  it('RSL-1: nodeUid is copied verbatim from the readable node and omitted when absent', async () => {
+    published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
+    published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Leaf' }))
+    const leaf = node({ component: 'Leaf', uid: 'component-2', publicationId: 'publication-2', nodeUid: 'leaf-uid' } as never)
+    const tree = node({ nodeUid: 'root-uid', data: { Body: [leaf, node({ component: 'Leaf', uid: 'component-2', publicationId: 'publication-2' })] } as never })
+
+    const resolved = await resolveAlone(verifier, tree)
+
+    expect(resolved.ok && (resolved.value as { nodeUid?: string }).nodeUid).toBe('root-uid')
+    const [first, second] = (resolved.ok ? (valuesOf(resolved.value).body as Array<Record<string, unknown>>) : [])
+    expect(first.nodeUid).toBe('leaf-uid')
+    expect('nodeUid' in second).toBe(false)
+
+    const bare = await resolveAlone(verifier, node({ component: 'Leaf', uid: 'component-2', publicationId: 'publication-2' }))
+    expect(bare.ok && 'nodeUid' in bare.value).toBe(false)
+  })
+})

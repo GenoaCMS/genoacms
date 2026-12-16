@@ -1,0 +1,169 @@
+import type { DraftBoard } from './board.js'
+
+const NODE_ATTRIBUTE = 'data-genoa-node'
+const OVERLAY_Z_INDEX = '2147483647'
+
+interface Frame { left: number, top: number, right: number, bottom: number }
+
+/** PRV-5: what the inspector tells its owner, and is told. */
+interface Inspector {
+  /** Frames the node `nodeUid` of the shown `page`, or clears the selection. */
+  highlight: (page: string, nodeUid: string | null) => void
+  /** Measures the selection again, after a draft is shown or the layout changed. */
+  refresh: () => void
+  close: () => void
+}
+
+interface InspectorOptions {
+  board: DraftBoard
+  select: (page: string, nodeUid: string) => void
+}
+
+const isElement = (node: Node): node is Element => node.nodeType === 1
+
+const displaysContents = (element: Element): boolean => getComputedStyle(element).display === 'contents'
+
+/** PRV-5: the elements that have a box of their own in `wrapper`, descending through `display: contents` hosts. */
+const collectLayoutBoxes = (wrapper: Element): Element[] =>
+  displaysContents(wrapper)
+    ? [...wrapper.childNodes].filter(isElement).flatMap(collectLayoutBoxes)
+    : [wrapper]
+
+const isVisible = (rect: Frame): boolean => rect.right > rect.left || rect.bottom > rect.top
+
+const rectOf = (element: Element): Frame => element.getBoundingClientRect()
+
+const union = (rects: Frame[]): Frame => ({
+  left: Math.min(...rects.map(rect => rect.left)),
+  top: Math.min(...rects.map(rect => rect.top)),
+  right: Math.max(...rects.map(rect => rect.right)),
+  bottom: Math.max(...rects.map(rect => rect.bottom))
+})
+
+const rangeRect = (wrapper: Element): Frame | undefined => {
+  const range = document.createRange()
+  range.selectNodeContents(wrapper)
+  const rect = range.getBoundingClientRect()
+  return isVisible(rect) ? rect : undefined
+}
+
+/** PRV-5: the union of the boxes of `wrapper`, measured from a `Range` when it has no element box. */
+const unionRect = (wrapper: Element): Frame | undefined => {
+  const rects = collectLayoutBoxes(wrapper).map(rectOf)
+  return rects.length === 0 ? rangeRect(wrapper) : union(rects)
+}
+
+const overlayOf = (): HTMLElement => {
+  const overlay = document.createElement('div')
+  overlay.style.cssText = `position: fixed; pointer-events: none; z-index: ${OVERLAY_Z_INDEX}; display: none; box-sizing: border-box;`
+  document.documentElement.append(overlay)
+  return overlay
+}
+
+const frame = (overlay: HTMLElement, rect: Frame | undefined, color: string): void => {
+  if (rect === undefined) {
+    overlay.style.display = 'none'
+    for (const side of ['left', 'top', 'width', 'height']) overlay.style.removeProperty(side)
+    return
+  }
+  overlay.style.display = 'block'
+  overlay.style.left = `${rect.left}px`
+  overlay.style.top = `${rect.top}px`
+  overlay.style.width = `${rect.right - rect.left}px`
+  overlay.style.height = `${rect.bottom - rect.top}px`
+  overlay.style.outline = `2px solid ${color}`
+}
+
+const nodeOf = (target: EventTarget | null): Element | null =>
+  target instanceof Object && 'closest' in target ? (target as Element).closest(`[${NODE_ATTRIBUTE}]`) : null
+
+const hostFor = (uid: string): Element | null =>
+  [...document.querySelectorAll(`[${NODE_ATTRIBUTE}]`)].find(element => element.getAttribute(NODE_ATTRIBUTE) === uid) ?? null
+
+/**
+ * PRV-5: hover and selection overlays over the nodes of a shown draft, and the click that selects one.
+ *
+ * Measuring uses \`getBoundingClientRect\`, so the overlays are \`position: fixed\` and need no wrapper
+ * element in the page. Observers recompute the selection when the DOM or the layout moves under it.
+ */
+const absentInspector: Inspector = { highlight: () => {}, refresh: () => {}, close: () => {} }
+
+const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector => {
+  if (typeof document === 'undefined') return absentInspector
+  const hover = overlayOf()
+  const selection = overlayOf()
+  let selected: { page: string, nodeUid: string } | undefined
+  let scheduled = false
+  let lastShown: string | undefined
+
+  const selectedHost = (): Element | null => selected === undefined ? null : hostFor(selected.nodeUid)
+
+  const measureSelection = (): void => {
+    const host = selectedHost()
+    frame(selection, host === null ? undefined : unionRect(host), '#2563eb')
+    observeBoxes(host)
+  }
+
+  const resizes = new ResizeObserver(() => { schedule() })
+  const observeBoxes = (host: Element | null): void => {
+    resizes.disconnect()
+    if (host !== null) for (const box of collectLayoutBoxes(host)) resizes.observe(box)
+  }
+
+  const schedule = (): void => {
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      measureSelection()
+    })
+  }
+
+  const isOverlay = (target: Node): boolean => target === hover || target === selection
+  const mutations = new MutationObserver(records => { if (records.some(record => !isOverlay(record.target))) schedule() })
+  mutations.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
+
+  const onclick = (event: Event): void => {
+    const host = nodeOf(event.target)
+    const page = lastShown ?? board.shown().at(-1)
+    if (host === null || page === undefined || !board.shown().includes(page)) return
+    event.preventDefault()
+    event.stopPropagation()
+    select(page, host.getAttribute(NODE_ATTRIBUTE) as string)
+  }
+
+  const onpointermove = (event: Event): void => {
+    const host = nodeOf(event.target)
+    frame(hover, host === null ? undefined : unionRect(host), '#f59e0b')
+  }
+
+  document.addEventListener('click', onclick, true)
+  document.addEventListener('pointermove', onpointermove, true)
+  window.addEventListener('scroll', schedule, true)
+  window.addEventListener('resize', schedule)
+  const unshow = board.onshow(name => { lastShown = name; schedule() })
+
+  return {
+    highlight: (page, nodeUid) => {
+      selected = nodeUid !== null && board.shown().includes(page) ? { page, nodeUid } : undefined
+      measureSelection()
+      const host = selectedHost()
+      if (host !== null) (collectLayoutBoxes(host)[0] ?? host).scrollIntoView({ block: 'nearest' })
+    },
+    refresh: schedule,
+    close: () => {
+      unshow()
+      document.removeEventListener('click', onclick, true)
+      document.removeEventListener('pointermove', onpointermove, true)
+      window.removeEventListener('scroll', schedule, true)
+      window.removeEventListener('resize', schedule)
+      mutations.disconnect()
+      resizes.disconnect()
+      hover.remove()
+      selection.remove()
+    }
+  }
+}
+
+export { attachPreviewInspector, collectLayoutBoxes, unionRect }
+export type { Inspector }

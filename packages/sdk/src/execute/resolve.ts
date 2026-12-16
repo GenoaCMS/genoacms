@@ -37,6 +37,8 @@ interface ResolvedNodeBase {
   name: string
   uid: string
   publicationId: string
+  /** Which node of the editor's working tree this is, in a preview draft only (PRV-5). */
+  nodeUid?: string
 }
 
 /** A node of a component the consuming application supplies. */
@@ -285,7 +287,8 @@ const resolveTree = async (
     component: node.component,
     name: publication.name,
     uid: publication.uid,
-    publicationId: publication.publicationId
+    publicationId: publication.publicationId,
+    ...(node.nodeUid === undefined ? {} : { nodeUid: node.nodeUid })
   })
 
   const resolveNode = async (node: ReadablePageNode): Promise<Resolution> => {

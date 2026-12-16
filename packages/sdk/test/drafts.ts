@@ -68,6 +68,32 @@ const draftPayload = (tree: unknown, over: Record<string, unknown> = {}) =>
 const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) =>
   signed(DRAFT_DOCUMENT, draftPayload(tree, over))
 
+const GRANT_DOCUMENT = 'genoacms.previewGrant.v1'
+const GRANT_TTL_MS = 600_000
+const NOW = SIGNED_AT + 1_000
+
+/** The browser's ephemeral key (PRV-4), which signs drafts under a grant. */
+const ephemeral = keys.subordinateKeypair(7)
+const ephemeralId = keys.keyIdOf(ephemeral.publicKey)
+const otherEphemeral = keys.subordinateKeypair(8)
+
+const grantPayload = (over: Record<string, unknown> = {}) => ({
+  page: 'home',
+  alg: 'ML-DSA-65',
+  keyId: ephemeralId,
+  publicKey: keys.toBase64(ephemeral.publicKey),
+  issuedAt: SIGNED_AT,
+  expiresAt: SIGNED_AT + GRANT_TTL_MS,
+  ...over
+})
+
+/** A grant the CMS's subordinate key signed for the ephemeral key. */
+const signedGrant = (over: Record<string, unknown> = {}) => signed(GRANT_DOCUMENT, grantPayload(over))
+
+/** A draft the ephemeral key signed, as a grant delegates (PRV-1, PRV-4). */
+const delegatedDraft = (tree: unknown, over: Record<string, unknown> = {}, key = ephemeral) =>
+  signed(DRAFT_DOCUMENT, draftPayload(tree, over), key)
+
 /** The instance's keys and publications, with no published page. */
 const bucket = (): Record<string, unknown> => ({
   [keys.MANIFEST_PATH]: manifest(),
@@ -77,6 +103,15 @@ const bucket = (): Record<string, unknown> => ({
 })
 
 export {
+  GRANT_DOCUMENT,
+  GRANT_TTL_MS,
+  NOW,
+  ephemeral,
+  ephemeralId,
+  otherEphemeral,
+  grantPayload,
+  signedGrant,
+  delegatedDraft,
   DRAFT_DOCUMENT,
   TREE_DOCUMENT,
   SIGNED_AT,

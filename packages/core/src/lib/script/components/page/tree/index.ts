@@ -62,6 +62,7 @@ const linkToURL = async (link: LinkAttributeValue, reads: BuildReads): Promise<s
 const linksToURLs = async (links: LinksAttributeValue, reads: BuildReads): Promise<Array<string>> =>
   await Promise.all(links.map(async link => await linkToURL(link, reads)))
 
+/** DRF-1: the public URL of a stored object, empty when it has none. */
 const getStorageResourceURL = async (reference: ObjectReference) => {
   let url: string
   try {
@@ -202,5 +203,9 @@ const pageEntryToReadableTree = async (
 }
 
 export {
-  pageEntryToReadableTree
+  pageEntryToReadableTree,
+  readsOfOneBuild,
+  publishedReference,
+  getStorageResourceURL
 }
+export type { BuildReads }

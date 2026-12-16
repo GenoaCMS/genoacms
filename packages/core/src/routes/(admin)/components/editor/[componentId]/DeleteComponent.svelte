@@ -33,8 +33,9 @@
         toastSuccess(result.text)
         isModalOpen = false
         await goto(resolve('/(admin)/components/editor'))
-      } catch (error: any) {
-        toastError(error.message ?? error.code)
+      } catch (error) {
+        const { message, code } = error as { message?: string, code?: string }
+        toastError(message ?? code ?? 'Delete failed')
       }
     })
 </script>

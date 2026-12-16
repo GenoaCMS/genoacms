@@ -1,21 +1,15 @@
 <script lang="ts">
   import NodeEditor from './NodeEditor.svelte'
+  import { useEditorState } from '../editorContext.js'
 
-  const { data } = $props()
+  const editor = useEditorState()
 </script>
 
 <!--
-  Keyed on the loaded node so that undo and redo are visible.
-
-  Both are form actions that revalidate, so `load` re-runs and returns a different node object. The
-  editor holds a working copy in `$state`, which is initialized once and would otherwise keep
-  displaying the tree from before the undo — the storage would be correct and the screen would not.
-  That is exactly what it did: an undo persisted, and only a reload showed it.
-
-  The component editor's route is keyed the same way, for the same reason, and its note said so
-  before this one was written. The two surfaces had the same defect and only one of them had been
-  fixed.
+  Keyed on the active node and the editor's revision (PGE-19): undo, redo and a fresh snapshot
+  replace the values the editors were mounted with, and typing never touches the revision, so
+  focus survives it.
 -->
-{#key data.node}
-  <NodeEditor node={data.node} />
+{#key `${editor.activeNodeUid}:${editor.revision}`}
+  <NodeEditor nodeUid={editor.activeNodeUid} />
 {/key}

@@ -1,0 +1,54 @@
+<script lang="ts">
+  import { goto } from '$app/navigation'
+  import { page } from '$app/state'
+  import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+  import type { PageContents } from '#lib/script/components/page/entry/types.js'
+  import PageTreeItem from './PageTreeItem.svelte'
+  import TreeNodeMenu from './TreeNodeMenu.svelte'
+  import type { OutlineNode } from './treeOutline.js'
+
+  interface Props {
+    node: OutlineNode
+    contents: PageContents
+    componentSchemas: Record<string, ComponentHeader>
+    activeNodeUid: string
+    isRoot?: boolean
+  }
+  const { node, contents, componentSchemas, activeNodeUid, isRoot = false }: Props = $props()
+
+  let isCollapsed = $state(false)
+  const isActive = $derived(node.uid === activeNodeUid)
+  const hasChildren = $derived(node.slots.some(slot => slot.children.length > 0))
+  const href = $derived(`/components/pages/${page.params?.pageName}/${node.uid}`)
+
+  function open () {
+    goto(href, { shallow: true })
+  }
+</script>
+
+<li role="treeitem" aria-selected={isActive} aria-expanded={hasChildren ? !isCollapsed : undefined}>
+  <div class="flex items-center gap-1 rounded px-1 py-0.5" class:preset-tonal={isActive}>
+    {#if hasChildren}
+      <button type="button" class="btn-icon btn-icon-sm" aria-label={isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`}
+        onclick={() => { isCollapsed = !isCollapsed }}>
+        <i class="bi" class:bi-chevron-right={isCollapsed} class:bi-chevron-down={!isCollapsed} aria-hidden="true"></i>
+      </button>
+    {:else}
+      <span class="inline-block w-7"></span>
+    {/if}
+    <button type="button" class="flex-1 min-w-0 text-start truncate cursor-pointer" onclick={open}>
+      <span class="font-medium">{node.name}</span>
+      <span class="text-xs opacity-70 ms-1">{node.summary}</span>
+    </button>
+    <TreeNodeMenu {node} {contents} {componentSchemas} {isRoot} />
+  </div>
+  {#if hasChildren && !isCollapsed}
+    <ul role="group" class="ms-5 border-s border-surface-200-800 ps-1">
+      {#each node.slots as slot (slot.uid)}
+        {#each slot.children as child (child.uid)}
+          <PageTreeItem node={child} {contents} {componentSchemas} {activeNodeUid} />
+        {/each}
+      {/each}
+    </ul>
+  {/if}
+</li>

@@ -358,11 +358,19 @@ const renderPrebuilt = async (node: ResolvedPrebuiltNode, rendering: Rendering):
     : await renderCalled(node, rendering)
 }
 
+const isElement = (value: Node): value is Element => value.nodeType === 1
+
+// RND-1, PRV-5
+const marked = (node: ResolvedNode, rendered: NodeRendered): NodeRendered => {
+  if (node.nodeUid !== undefined && rendered.ok && isElement(rendered.value)) rendered.value.setAttribute('data-genoa-node', node.nodeUid)
+  return rendered
+}
+
 // RND-1
 const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<NodeRendered> => {
-  const rendered = node.type === 'prebuilt'
+  const rendered = marked(node, node.type === 'prebuilt'
     ? await renderPrebuilt(node, rendering)
-    : await renderDynamic(node, rendering)
+    : await renderDynamic(node, rendering))
   if (!rendered.ok) {
     reportFailure(rendering.session, { component: node.component, reason: rendered.reason }, rendering.scope)
   }

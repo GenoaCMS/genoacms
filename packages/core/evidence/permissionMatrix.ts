@@ -89,9 +89,14 @@ const matrixOperations = [
   'getUserPageEntry',
   'getUserPageEntryVersioned',
   'openUserPageEntry',
-  'signUserPageDraft',
+  'issueUserPreviewGrant',
+  'resolveUserPreviewComponentPin',
+  'resolveUserPreviewLinkURL',
+  'resolveUserPreviewStorageURL',
   'createUserPage',
   'editUserNode',
+  'saveUserPageContents',
+  'buildUserPageContents',
   'addUserChildNode',
   'moveUserNode',
   'removeUserNode',
@@ -217,8 +222,9 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   Copywriter: {
     grants: [instanceGrant('pages:read'), instanceGrant('pages:content_edit')],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
-      'saveUserPageContent', 'editUserNode', 'setUserValues', 'setUserPreviewURL'
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
+      'saveUserPageContent', 'editUserNode', 'saveUserPageContents', 'setUserValues', 'setUserPreviewURL'
     ]
   },
   Designer: {
@@ -228,9 +234,10 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       instanceGrant('pages:structure_edit')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
       'saveUserPageContent', 'saveUserPageStructure', 'revertUserPageEntry',
-      'createUserPage', 'editUserNode', 'addUserChildNode', 'moveUserNode', 'removeUserNode',
+      'createUserPage', 'editUserNode', 'saveUserPageContents', 'addUserChildNode', 'moveUserNode', 'removeUserNode',
       'setUserValues', 'setUserPreviewURL', 'stepUserPage'
     ]
   },
@@ -246,9 +253,10 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       instanceGrant('pages:publish')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry', 'signUserPageDraft',
+      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
       'saveUserPageContent', 'generateUserReadablePageTree', 'setUserWebhookURLs',
-      'editUserNode', 'setUserValues', 'setUserPreviewURL'
+      'editUserNode', 'saveUserPageContents', 'buildUserPageContents', 'setUserValues', 'setUserPreviewURL'
     ]
   },
   /**

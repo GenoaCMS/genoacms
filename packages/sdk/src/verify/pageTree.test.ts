@@ -187,3 +187,18 @@ describe('references in a tree', () => {
     }
   })
 })
+
+describe('the node uid', () => {
+  it('TRD-2: readPageTree refuses nodeUid while draft readNode accepts non-empty nodeUid', async () => {
+    const { readNode } = await import('./pageTree.js')
+    const readDraftNode = (candidate: unknown) => (readNode as any)(candidate, { allowNodeUid: true })
+
+    expect(read(node())).toMatchObject({ ok: true })
+    expect(read(node({ nodeUid: 'n-1' } as never))).toMatchObject({ ok: false, reason: expect.stringContaining('node-uid-unexpected') })
+
+    expect(readDraftNode(node())).toMatchObject({ ok: true })
+    expect(readDraftNode(node({ nodeUid: 'n-1' } as never))).toMatchObject({ ok: true, value: { nodeUid: 'n-1' } })
+    expect(readDraftNode(node({ nodeUid: '' } as never))).toMatchObject({ ok: false, reason: expect.stringContaining('node-uid-invalid') })
+    expect(readDraftNode(node({ nodeUid: 123 } as never))).toMatchObject({ ok: false, reason: expect.stringContaining('node-uid-invalid') })
+  })
+})

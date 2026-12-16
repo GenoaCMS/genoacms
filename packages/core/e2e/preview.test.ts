@@ -27,6 +27,7 @@ const PROJECT = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
 const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 
 const DRAFT_TYPE = 'genoacms.pageDraft.v1' as DocumentType
+const GRANT_TYPE = 'genoacms.previewGrant.v1' as DocumentType
 const NOT_A_WEB_URL = 'The preview URL must be an http: or https: URL without credentials'
 const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
 
@@ -36,9 +37,10 @@ const COMPONENT = `E2EPreviewed${run}`
 const STRICT_COMPONENT = `E2EStrict${run}`
 const pageName = (suffix: string): string => `e2e-${run}-${suffix}`
 
-interface PageDraft { draft: true, name: string, signedAt: number, root: { data: Record<string, unknown> } }
+interface PageDraft { draft: true, name: string, signedAt: number, root: { nodeUid?: string, data: Record<string, unknown> } }
 type DraftEnvelope = SignedEnvelope & { payload: PageDraft }
-interface Received { origin: string, data: { protocol: string, kind: string, id: string, draft: DraftEnvelope } }
+type GrantEnvelope = SignedEnvelope & { payload: { page: string, alg: AlgorithmName, keyId: string, publicKey: string, issuedAt: number, expiresAt: number } }
+interface Received { origin: string, data: { protocol: string, kind: string, id: string, draft: DraftEnvelope, grant?: GrantEnvelope } }
 
 let server: RunningServer
 let session: Session
@@ -130,14 +132,14 @@ async function framedPage (page: Page, name: string, url = site.url(name), compo
 }
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
-  await expect.poll(async () => await page.getByText(outcome).count(), { timeout: SLOW_MS }).toBe(0)
-  await button(page, name).click()
-  await reported(page, outcome)
+  await expect.poll(async () => await page.getByText(outcome, { exact: true }).count(), { timeout: SLOW_MS }).toBe(0)
+  await page.getByRole('button', { name, exact: true }).click()
+  await shown(page.getByText(outcome, { exact: true }))
 }
 
 async function build (page: Page, name: string): Promise<void> {
   await openPage(page, name)
-  await pressAndWait(page, 'Build', 'Saved')
+  await pressAndWait(page, 'Build', 'Built')
 }
 
 const valueField = (page: Page): Locator => page.locator('.card').filter({ hasText: VALUE }).getByRole('textbox')
@@ -193,12 +195,18 @@ async function sendReady (page: Page, name: string): Promise<void> {
   await frame.evaluate(ready => { window.parent.postMessage({ protocol: 'genoacms.preview.v1', kind: 'ready', page: ready }, '*') }, name)
 }
 
-async function verifiedUnderCurrentKey (envelope: DraftEnvelope): Promise<boolean> {
+async function verifiedDelegatedDraft (message: Received['data'], pageName: string): Promise<boolean> {
+  const { grant, draft } = message
+  if (grant === undefined) return false
   const { current } = await readManifestPayload()
   const key = await readKeyFile(current)
-  const publicKey = fromBase64(key?.publicKey ?? '')
-  if (key === undefined || publicKey === undefined || envelope.keyId !== current) return false
-  return verify(envelope, DRAFT_TYPE, { alg: key.alg as AlgorithmName, publicKey }).valid
+  const cmsPublicKey = fromBase64(key?.publicKey ?? '')
+  if (key === undefined || cmsPublicKey === undefined || grant.keyId !== current) return false
+  if (!verify(grant, GRANT_TYPE, { alg: key.alg as AlgorithmName, publicKey: cmsPublicKey }).valid) return false
+  if (grant.payload.page !== pageName || draft.keyId !== grant.payload.keyId) return false
+  const delegatedPublicKey = fromBase64(grant.payload.publicKey)
+  if (delegatedPublicKey === undefined) return false
+  return verify(draft, DRAFT_TYPE, { alg: grant.payload.alg, publicKey: delegatedPublicKey }).valid
 }
 
 async function navigateByLink (page: Page, name: string): Promise<void> {
@@ -248,8 +256,9 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       await settle(page)
 
       expect(await drafts(page)).toHaveLength(1)
-      expect((await received(page)).every(message => message.origin === server.origin)).toBe(true)
-      expect(await verifiedUnderCurrentKey(draft)).toBe(true)
+      const messages = await received(page)
+      expect(messages.every(message => message.origin === server.origin)).toBe(true)
+      expect(await verifiedDelegatedDraft(messages[0].data, name)).toBe(true)
       expect(draft.payload.name).toBe(name)
     })
 
@@ -278,15 +287,17 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(await readStoredJSON(buildRecordPath(name))).toEqual({ contentsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) })
     })
 
-    it('NJ9a, DRF-3, DRF-5: a page built since its last save is not sent on opening', async () => {
+    it('NJ9a, DRF-3, DRF-5: a built page still sends an initial delegated draft with nodeUid on opening', async () => {
       const { page } = session
       const name = await built()
 
       await openPage(page, name)
-      await sendReady(page, name)
-      await settle(page)
+      const draft = await latestDraft(page)
+      const messages = await received(page)
 
-      expect(await received(page)).toEqual([])
+      expect(draft.payload.name).toBe(name)
+      expect(typeof draft.payload.root.nodeUid).toBe('string')
+      expect(await verifiedDelegatedDraft(messages.at(-1)!.data, name)).toBe(true)
     })
   })
 
@@ -325,16 +336,16 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect((await received(page)).at(-1)?.data.draft.payload.signedAt).toBe(second.payload.signedAt)
     })
 
-    it('NJ9a, DRF-3: typing sends nothing', async () => {
+    it('NJ9a, DRF-3: typing sends a live draft without saving', async () => {
       const { page } = session
       await openFramedPage(page, 'typed')
       await settle(page)
-      const before = (await received(page)).length
+      const typed = `typed ${run}`
 
-      await valueField(page).pressSequentially(`typed ${run}`)
-      await settle(page)
+      await valueField(page).pressSequentially(typed)
+      await draftHolding(page, typed)
 
-      expect(await received(page)).toHaveLength(before)
+      expect(await page.getByText('Saved', { exact: true }).count()).toBe(0)
     })
 
     it('NJ9a, DRF-4: an accepted draft shows nothing', async () => {
@@ -402,11 +413,14 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect((await latestDraft(page)).payload.name).toBe(a)
 
       await navigateByLink(page, b)
+      await latestDraft(page)
       await sendReady(page, a)
       await sendReady(page, b)
       await settle(page)
 
-      expect(await received(page)).toEqual([])
+      const messages = await received(page)
+      expect(messages.length).toBeGreaterThan(0)
+      expect(messages.every(message => message.data.draft.payload.name === b)).toBe(true)
     })
   })
 
@@ -427,6 +441,36 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       await expectNotFramed(page, name)
 
       expect(await page.evaluate(() => (window as unknown as { ran?: unknown }).ran)).toBeUndefined()
+    })
+  })
+
+  describe('a live delegated preview', () => {
+    it('FJ2c, DRF-2, DRF-3, PRV-5: live typing updates preview before save, click selects node, presets resize', async () => {
+      const { page } = session
+      const name = pageName('live')
+      await createPage(page, name)
+      const rootUid = new URL(page.url()).pathname.split('/').pop() ?? ''
+      await openPage(page, name)
+      await submitPreviewURL(page, site.url(name, undefined, rootUid))
+      await reported(page, 'Edit successful')
+      await page.reload()
+      await hydrated(page)
+      await latestDraft(page)
+
+      const typed = `typed without saving ${run}`
+      await valueField(page).fill(typed)
+      await expect.poll(async () => (await received(page)).some(message => JSON.stringify(message.data.draft).includes(typed)), { timeout: SLOW_MS }).toBe(true)
+      const live = (await received(page)).at(-1)?.data as unknown as { grant: SignedEnvelope, draft: DraftEnvelope }
+      expect(live.grant.type).toBe('genoacms.previewGrant.v1')
+      expect(await page.getByText('Saved').count()).toBe(0)
+
+      const frame = await loadedSiteFrame(page)
+      await frame.locator('#target').click()
+      await expect.poll(() => page.url(), { timeout: SLOW_MS }).toContain(`/${rootUid}`)
+      await expect.poll(async () => await frame.evaluate(() => (window as unknown as { highlights: Array<{ nodeUid: string }> }).highlights.at(-1)?.nodeUid), { timeout: SLOW_MS }).toBe(rootUid)
+
+      await button(page, 'Tablet').click()
+      await expect.poll(async () => (await page.locator('iframe').boundingBox())?.width, { timeout: SLOW_MS }).toBe(768)
     })
   })
 })

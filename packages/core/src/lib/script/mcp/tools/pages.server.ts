@@ -112,7 +112,7 @@ async function setWebhookUrls (ctx: AuthContext, { page, version, urls }: Args) 
 /** TOL-15 */
 async function buildPage (ctx: AuthContext, { page }: Args) {
   const outcome = await generateUserReadablePageTree(ctx, await getUserPageEntry(ctx, page as string))
-  return { built: page, ...outcome }
+  return { built: page, webhooks: outcome.webhooks }
 }
 
 /** TOL-15 */

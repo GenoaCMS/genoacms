@@ -219,6 +219,7 @@ flowchart LR
     NJ7(["Delete pages"])
     NJ8(["Set a page's webhooks"])
     NJ9(["Preview a saved page"])
+    NJ10(["Organize a page's node tree"])
   end
   subgraph doc5 ["Authentication contract"]
     CJ1(["Sign in"])
@@ -230,7 +231,7 @@ flowchart LR
     BJ2(["Manage files and directories"])
     BJ3(["Pick files for a field"])
   end
-  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
+  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & NJ10 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
   click AJ1 "architecture/activity.md"
   click AJ2 "architecture/activity.md"
   click ZJ2 "architecture/authorization.md"
@@ -248,6 +249,7 @@ flowchart LR
   click NJ7 "architecture/components.md"
   click NJ8 "architecture/components.md"
   click NJ9 "architecture/components.md"
+  click NJ10 "architecture/components.md"
   click CJ1 "architecture/contracts/authentication.md"
   click CJ2 "architecture/contracts/authentication.md"
   click CJ3 "architecture/contracts/authentication.md"
@@ -522,7 +524,7 @@ flowchart LR
 | GRT-6 · Permitted fields | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-7 · Roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | HIS-1 · Undo and redo | unit, e2e | NJ1b, NJ2a, NJ5b, NJ5c | [architecture/components.md](architecture/components.md) |
-| HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ1d, NJ2a, NJ2c, NJ5b | [architecture/components.md](architecture/components.md) |
+| HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ1d, NJ2a, NJ2c, NJ5b, NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
 | HKS-1 · The delivery settings | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
 | HKS-2 · Where a setting comes from | unit | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
 | HKS-3 · The stored settings | unit | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
@@ -651,8 +653,8 @@ flowchart LR
 | PCK-4 · Picked values | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
 | PGE-1 · A page entry | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-2 · Creating a page | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
-| PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b, NJ9a | [architecture/components.md](architecture/components.md) |
-| PGE-4 · Editing a node | unit, e2e | NJ5b, NJ5d | [architecture/components.md](architecture/components.md) |
+| PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b, NJ5e, NJ9a | [architecture/components.md](architecture/components.md) |
+| PGE-4 · Editing a node | unit, e2e | NJ5b, NJ5d, NJ5e | [architecture/components.md](architecture/components.md) |
 | PGE-5 · Adding a child node | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
 | PGE-6 · The preview URL and files | unit, e2e | NJ5b, NJ9c | [architecture/components.md](architecture/components.md) |
 | PGE-7 · Undoing and redoing a page | unit, e2e | NJ5c | [architecture/components.md](architecture/components.md) |
@@ -662,18 +664,25 @@ flowchart LR
 | PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-14 · Saving document references | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
+| PGE-14 · Saving document references | unit, e2e | NJ5d, NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-15 · Reading the referenced documents | unit | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-16 · Picking documents | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-17 · The referenced documents in the node editor | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-18 · A page's webhook URLs | unit, e2e | NJ8a, NJ8b | [architecture/components.md](architecture/components.md) |
+| PGE-19 · Page editor remote commands and unified working draft | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
+| PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
-| PRV-1 · A signed page draft | unit | FJ2a, FJ2b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-2 · The preview channel | unit | FJ2a, FJ2b, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-3 · Showing a draft | unit | FJ2a, FJ2b, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |

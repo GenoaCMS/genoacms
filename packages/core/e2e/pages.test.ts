@@ -39,6 +39,10 @@ let session: Session
 const shown = async (locator: Locator): Promise<void> => { await locator.first().waitFor({ state: 'visible', timeout: SLOW_MS }) }
 const reported = async (page: Page, text: string | RegExp): Promise<void> => { await shown(page.getByText(text)) }
 const button = (page: Page, name: string | RegExp): Locator => page.getByRole('button', { name })
+const once = <T>(prepare: () => Promise<T>): (() => Promise<T>) => {
+  let prepared: Promise<T> | undefined
+  return async () => await (prepared ??= prepare())
+}
 
 async function storage (): Promise<Awaited<ReturnType<typeof runtime.create>>> {
   return await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
@@ -155,7 +159,7 @@ async function nest (page: Page, component: string): Promise<void> {
   const before = await nestedCards(page).filter({ hasText: component }).count()
   await button(page, 'Add component').click()
   const dialog = page.getByRole('dialog', { name: 'Add a new component' })
-  await dialog.locator('form').filter({ hasText: component }).getByRole('button').click()
+  await dialog.getByRole('button', { name: component, exact: true }).click()
   await expect.poll(async () => await nestedCards(page).filter({ hasText: component }).count(), { timeout: SLOW_MS }).toBe(before + 1)
 }
 
@@ -166,9 +170,9 @@ async function pageWithThree (page: Page, suffix: string): Promise<string[]> {
 }
 
 async function pressAndWait (page: Page, name: string, outcome: string): Promise<void> {
-  await expect.poll(async () => await page.getByText(outcome).count(), { timeout: SLOW_MS }).toBe(0)
-  await button(page, name).click()
-  await reported(page, outcome)
+  await expect.poll(async () => await page.getByText(outcome, { exact: true }).count(), { timeout: SLOW_MS }).toBe(0)
+  await page.getByRole('button', { name, exact: true }).click()
+  await shown(page.getByText(outcome, { exact: true }))
 }
 
 async function namesAfterReload (page: Page): Promise<string[]> {
@@ -180,7 +184,7 @@ async function namesAfterReload (page: Page): Promise<string[]> {
 
 async function build (page: Page, name: string): Promise<void> {
   await openPage(page, name)
-  await pressAndWait(page, 'Build', 'Saved')
+  await pressAndWait(page, 'Build', 'Built')
 }
 
 async function openDeleteDialog (page: Page, uid: string): Promise<Locator> {
@@ -281,6 +285,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       const { page } = session
       await createPage(page, composed, PAGE_COMPONENT)
       for (const type of ATTRIBUTE_TYPES) await nest(page, componentFor(type))
+      await pressAndWait(page, 'Save', 'Saved')
 
       expect(await nestedNames(page)).toStrictEqual(ATTRIBUTE_TYPES.map(componentFor))
       expect(await namesAfterReload(page)).toStrictEqual(ATTRIBUTE_TYPES.map(componentFor))
@@ -296,7 +301,12 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
 
     it('NJ5c, PGE-7, HIS-1: undo removes the node added last, and redo restores it, on the screen and in storage', async () => {
       const { page } = session
-      const before = await pageWithThree(page, 'undo')
+      await createPage(page, `e2e-${run}-undo`, PAGE_COMPONENT)
+      for (const type of ['boolean', 'number']) await nest(page, componentFor(type))
+      await pressAndWait(page, 'Save', 'Saved')
+      await nest(page, componentFor('string'))
+      await pressAndWait(page, 'Save', 'Saved')
+      const before = await nestedNames(page)
 
       await pressAndWait(page, 'Undo', 'Undid')
       expect(await nestedNames(page)).toStrictEqual(before.slice(0, 2))
@@ -354,7 +364,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       const used = componentFor('boolean')
       await createPage(page, pinned, PAGE_COMPONENT)
       await nest(page, used)
-      await build(page, pinned)
+      await pressAndWait(page, 'Build', 'Built')
 
       const dialog = await openDeleteDialog(page, uids.boolean)
       await shown(dialog.getByText(pinned))
@@ -477,11 +487,6 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       return new URL(page.url()).pathname.split('/').pop() ?? ''
     }
 
-    async function storedAttributeUid (): Promise<string> {
-      const header = JSON.parse(await objectText(`.genoacms/components/headers/${fixture.componentUid}.json`)) as { attributeOrder: string[] }
-      return header.attributeOrder[0]
-    }
-
     async function setUp (): Promise<void> {
       const { page } = session
       fixture.authorId = await store('authors', { name: authorName, role: 'editor' })
@@ -528,24 +533,29 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await prepared()
       const { page } = session
       const refusedName = `e2e-${run}-refused`
-      const nodeUid = await referencesPage(page, refusedName)
-      const version = await page.locator('#update-form input[name="version"]').inputValue()
-      const attributeUid = await storedAttributeUid()
+      await referencesPage(page, refusedName)
       const entry = `.genoacms/pages/entries/${refusedName}`
       const before = await objectText(entry)
+      await pickIn(page, 'articles', fixture.articleId)
+      let captured: { url: string, body: string, contentType: string } | undefined
+      await page.route('**/savePage', async route => {
+        const req = route.request()
+        captured = { url: req.url(), body: req.postData() ?? '', contentType: req.headers()['content-type'] ?? 'application/json' }
+        await route.abort()
+      })
+      await button(page, 'Save').click()
+      await expect.poll(() => captured, { timeout: SLOW_MS }).toBeDefined()
+      await page.unroute('**/savePage')
+
       const signedIn = await signIn(server, erin.email, erin.password)
       if (signedIn.outcome !== 'signed-in') throw new Error(`e2e-erin could not sign in: ${signedIn.reason}`)
-      const body = new FormData()
-      body.set('version', version)
-      body.set('componentNode', JSON.stringify({ uid: nodeUid, data: { [attributeUid]: { value: [{ collection: 'articles', id: fixture.articleId }] } } }))
-
-      const response = await fetch(`${server.origin}/components/pages/${encodeURIComponent(refusedName)}/${nodeUid}?/update`, {
+      const response = await fetch(captured!.url, {
         method: 'POST',
-        body,
-        headers: { origin: server.origin, accept: 'application/json', 'x-sveltekit-action': 'true', cookie: `${COOKIE_NAME}=${signedIn.cookie}` }
+        body: captured!.body,
+        headers: { origin: server.origin, 'content-type': captured!.contentType, cookie: `${COOKIE_NAME}=${signedIn.cookie}` }
       })
 
-      expect(await response.json()).toMatchObject({ type: 'failure', status: 403 })
+      expect(await response.json()).toMatchObject({ type: 'error', error: { status: 403, message: 'Forbidden' } })
       expect(await objectText(entry)).toBe(before)
     })
 
@@ -563,6 +573,146 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await hydrated(page)
 
       await shown(page.getByText(`Document ${doomedId} not found in authors`))
+    })
+  })
+
+  describe('the working draft of a page editor', () => {
+    const SINGLE_COMPONENT = `E2ESingle${run}`
+    const LEAF_COMPONENT = `E2ELeaf${run}`
+    const LINKED_COMPONENT = `E2ELinked${run}`
+
+    const prepared = once(async () => {
+      const { page } = session
+      await register(page, SINGLE_COMPONENT, 'Already coded in my app')
+      await addAttribute(page, 'components', SLOT)
+      await page.getByLabel('Maximum instances:').fill('1')
+      await submitHeader(page)
+      await publishRegistered(page)
+      await publishedPrebuilt(page, LEAF_COMPONENT, 'string', valueOf('string'))
+      await publishedPrebuilt(page, LINKED_COMPONENT, 'link', valueOf('link'))
+    })
+
+    const dirtyBadge = (page: Page): Locator => page.locator('[data-dirty="true"]')
+    const unpublishedBadge = (page: Page): Locator => page.locator('[data-unpublished="true"]')
+
+    it('NJ5e, PGE-19, PGE-20, PGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker', async () => {
+      await prepared()
+      const { page } = session
+      const name = `e2e-${run}-working`
+      await createPage(page, name, SINGLE_COMPONENT)
+      await nest(page, LEAF_COMPONENT)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await nestedCards(page).first().getByRole('button', { name: 'Delete' }).click()
+      await button(page, 'Yes').click()
+      await nest(page, LEAF_COMPONENT)
+      await shown(dirtyBadge(page))
+
+      const saves: string[] = []
+      page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/savePage')) saves.push(request.url()) })
+      await nestedCards(page).filter({ hasText: LEAF_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(page.getByText(valueOf('string'), { exact: true }))
+      const text = `typed ${run}`
+      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(text)
+      await page.keyboard.press('Escape')
+      await page.locator('body').press('ControlOrMeta+s')
+      await shown(page.getByText('Saved', { exact: true }))
+      expect(saves).toHaveLength(1)
+      await expect.poll(async () => await dirtyBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
+      await shown(unpublishedBadge(page))
+
+      await pressAndWait(page, 'Build', 'Built')
+      await expect.poll(async () => await unpublishedBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
+
+      const stringInput = page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox')
+      await stringInput.fill(`${text} again`)
+      await stringInput.blur()
+      await page.keyboard.press('ControlOrMeta+z')
+      await shown(page.getByRole('button', { name: 'Redo', exact: true }))
+      await page.getByRole('button', { name: 'Undo', exact: true }).click()
+      await shown(page.getByText('Undid', { exact: true }))
+      await shown(nestedCards(page).filter({ hasText: LEAF_COMPONENT }))
+
+      await nestedCards(page).filter({ hasText: LEAF_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(stringInput)
+      await stringInput.fill(`${text} unsaved`)
+      await shown(dirtyBadge(page))
+      const [dialog] = await Promise.all([
+        page.waitForEvent('dialog', { timeout: SLOW_MS }),
+        page.getByRole('link', { name: 'Components' }).first().click()
+      ])
+      expect(dialog.type()).toBe('confirm')
+      await dialog.dismiss()
+      expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)
+      await stringInput.blur()
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(async () => await dirtyBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
+    })
+
+    it('NJ5e, PGE-12: the internal link picker lists the pages', async () => {
+      await prepared()
+      const { page } = session
+      const target = `e2e-${run}-link-target`
+      await createPage(page, target, SINGLE_COMPONENT)
+      const name = `e2e-${run}-link-source`
+      await createPage(page, name, SINGLE_COMPONENT)
+      await nest(page, LINKED_COMPONENT)
+      await nestedCards(page).filter({ hasText: LINKED_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await shown(page.getByText(valueOf('link'), { exact: true }))
+
+      await page.getByRole('button', { name: /add link/i }).click()
+      await page.getByRole('combobox').last().selectOption({ label: target })
+    })
+  })
+
+  describe('the node tree of a page editor', () => {
+    const SECTION_COMPONENT = `E2ESection${run}`
+    const WORK_COMPONENT = `E2EWork${run}`
+
+    const prepared = once(async () => {
+      const { page } = session
+      await publishedPrebuilt(page, SECTION_COMPONENT, 'components', SLOT)
+      await publishedPrebuilt(page, WORK_COMPONENT, 'string', valueOf('string'))
+    })
+
+    const nodeMenus = (page: Page, component: string): Locator =>
+      page.getByRole('tree').getByRole('button', { name: `Node actions ${component} menu`, exact: true })
+    const openNodeMenu = async (page: Page, component: string, action: string): Promise<void> => {
+      await nodeMenus(page, component).first().click()
+      await page.getByRole('menuitem', { name: action }).click()
+    }
+
+    it('NJ10a, PGE-21, PGE-22, PGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries', async () => {
+      await prepared()
+      const { page } = session
+      const first = `e2e-${run}-tree-a`
+      const second = `e2e-${run}-tree-b`
+      await createPage(page, first, SECTION_COMPONENT)
+      await nest(page, WORK_COMPONENT)
+      await nestedCards(page).filter({ hasText: WORK_COMPONENT }).getByRole('link', { name: 'Edit' }).click()
+      await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`projects/acme ${run}`)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await shown(nodeMenus(page, WORK_COMPONENT))
+      await shown(page.getByText(`projects/acme ${run}`).first())
+
+      await openNodeMenu(page, WORK_COMPONENT, 'Duplicate')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(2)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await openNodeMenu(page, WORK_COMPONENT, 'Copy')
+      await createPage(page, second, SECTION_COMPONENT)
+      await openNodeMenu(page, SECTION_COMPONENT, 'Paste into slot')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
+      await pressAndWait(page, 'Save', 'Saved')
+
+      await page.reload()
+      await hydrated(page)
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
+      await shown(page.getByText(`projects/acme ${run}`).first())
+
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(0)
     })
   })
 })

@@ -12,8 +12,8 @@ import { join } from 'path'
 import { isPreconditionFailed, type UploadOptions } from '@genoacms/contracts/storage'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
-import { writeConditionally } from '#lib/script/components/conflict.js'
-import { PageEditError, throwRefusal, type EditResult } from './edits'
+import { writeConditionally, requireCurrent } from '#lib/script/components/conflict.js'
+import { PageEditError, throwRefusal, precheckSubmittedContents, applyPageContentsEdit, type EditResult, type ContentsPrecheck, type ContentsEditResult } from './edits'
 import { tellPageBuilt } from '#lib/script/webhooks/pageBuilt.server.js'
 import type { DeliveryOutcome } from '#lib/script/webhooks/delivery.server.js'
 import { isPageName } from './names'
@@ -24,8 +24,9 @@ import {
   createPageEntry, deserializePageEntry, recordPageEdit, serializePageEntry,
   type ComponentHeaderReader
 } from './entry'
-import { readingOnceEach } from '#lib/script/utils.js'
-import { removeBuildRecord, writeBuildRecord } from './buildRecord.server'
+import { readingOnceEach, settle, settledValue } from '#lib/script/utils.js'
+import { contentsDigest, readBuildRecord, removeBuildRecord, writeBuildRecord } from './buildRecord.server'
+import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 
 const pageEntriesPath = join('.genoacms', 'pages', 'entries/')
 const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
@@ -121,7 +122,32 @@ interface AppliedEdit<R> {
   version: string | undefined
   result: R
   page: PageEntry<boolean>
+  headers: Map<string, ComponentHeader>
   readHeader: ComponentHeaderReader
+}
+
+type Authorize<R> = (result: Extract<R, { ok: true }>) => void | Promise<void>
+
+/** PGE-4, PGE-19: the page as stored, its nodes rebuilt from the headers current now. */
+const rebuiltPage = async (saved: PageEntry<boolean>, readHeader: ComponentHeaderReader) => {
+  const page = await deserializePageEntry(serializePageEntry(saved), readHeader)
+  return { page, headers: await headersOfContents(page.contents, [], readHeader) }
+}
+
+const completeEdit = async <R extends EditResult>(
+  page: PageEntry<boolean>,
+  version: string | undefined,
+  extraHeaders: string[],
+  edit: (contents: PageEntry['contents'], headers: Map<string, ComponentHeader>) => R,
+  authorize: Authorize<R>,
+  readHeader: ComponentHeaderReader
+): Promise<AppliedEdit<R>> => {
+  const result = edit(page.contents, await headersOfContents(page.contents, extraHeaders, readHeader))
+  if (!result.ok) throwRefusal(result)
+  await authorize(result as Extract<R, { ok: true }>)
+  const saved = recordPageEdit(page, result.contents)
+  const newVersion = await savePageEntry(saved, version)
+  return { version: newVersion, result, ...await rebuiltPage(saved, readHeader), readHeader }
 }
 
 /**
@@ -133,16 +159,55 @@ const applyPageEdit = async <R extends EditResult>(
   version: string | undefined,
   extraHeaders: string[],
   edit: (contents: PageEntry['contents'], headers: Map<string, ComponentHeader>) => R,
-  authorize: (result: Extract<R, { ok: true }>) => void | Promise<void> = () => {},
+  authorize: Authorize<R> = () => {},
   preloadedHeaders: ComponentHeader[] = []
 ): Promise<AppliedEdit<R>> => {
   const readHeader = sharedHeaderReader(preloadedHeaders)
   const { page } = await readPageEntry(name, readHeader)
-  const result = edit(page.contents, await headersOfContents(page.contents, extraHeaders, readHeader))
-  if (!result.ok) throwRefusal(result)
-  await authorize(result as Extract<R, { ok: true }>)
-  const saved = recordPageEdit(page, result.contents)
-  return { version: await savePageEntry(saved, version), result, page: saved, readHeader }
+  return await completeEdit(page, version, extraHeaders, edit, authorize, readHeader)
+}
+
+// ND14: a component with no header is unpublished, whatever its pointer says.
+const isPublished = async (uid: string, readHeader: ComponentHeaderReader): Promise<boolean> => {
+  const [header, publication] = await Promise.all([readHeader(uid), settle(getPublishedComponent(uid))])
+  return header !== null && settledValue(publication) !== null
+}
+
+const publishedAmong = async (uids: string[], readHeader: ComponentHeaderReader): Promise<Set<string>> => {
+  const flags = await Promise.all(uids.map(async uid => [uid, await isPublished(uid, readHeader)] as const))
+  return new Set(flags.filter(([, published]) => published).map(([uid]) => uid))
+}
+
+/**
+ * PGE-4, PGE-19: applies whole submitted contents to a page read at `version`.
+ *
+ * A stale `version` is refused first, then the submission's shape, and only then are headers read.
+ */
+const applyPageContents = async (
+  name: string,
+  version: string,
+  submitted: unknown,
+  authorize: Authorize<ContentsEditResult>
+): Promise<AppliedEdit<ContentsEditResult>> => {
+  const { stored, version: current } = await readStoredPageEntry(name)
+  requireCurrent(`page ${name}`, version, current)
+  const checked = precheckSubmittedContents(stored.contents.rootNodeUid, stored.contents.nodes, submitted)
+  if (!checked.ok) throwRefusal(checked)
+  const readHeader = sharedHeaderReader()
+  const page = await deserializePageEntry(stored, readHeader)
+  const published = await publishedAmong((checked as ContentsPrecheck).addedComponentUids, readHeader)
+  const edit = (contents: PageEntry['contents'], headers: Map<string, ComponentHeader>) =>
+    applyPageContentsEdit(contents, checked as ContentsPrecheck, headers, published)
+  return await completeEdit(page, version, (checked as ContentsPrecheck).addedComponentUids, edit, authorize, readHeader)
+}
+
+/** DRF-5: whether the page's saved contents are the ones last built; an unreadable record reads as not built. */
+const isPageBuilt = async (page: PageEntry<boolean>): Promise<boolean> => {
+  try {
+    return (await readBuildRecord(page.name))?.contentsDigest === contentsDigest(page.contents)
+  } catch {
+    return false
+  }
 }
 
 /** PGE-2, PGE-11: creates the entry of a new page, only if no entry of that name exists. */
@@ -166,14 +231,17 @@ const setWebhookURLs = async (name: string, version: string | undefined, urls: s
 
 interface BuildOutcome {
   webhooks: DeliveryOutcome
+  built: boolean
 }
 
-/** DRF-5 */
-const recordBuild = async (page: PageEntry<boolean>): Promise<void> => {
+/** DRF-5: whether what was built is recorded. */
+const recordBuild = async (page: PageEntry<boolean>): Promise<boolean> => {
   try {
     await writeBuildRecord(page.name, page.contents)
+    return true
   } catch (error) {
     console.warn(`[genoacms:pages] built ${page.name} but did not record what it built: ${(error as Error).message}`)
+    return false
   }
 }
 
@@ -191,9 +259,9 @@ const generateReadablePageTree = async (
   const readableTree = await pageEntryToReadableTree(page, readHeader)
   await removeBuildRecord(page.name)
   await uploadReadablePageTree(page.name, readableTree)
-  await recordBuild(page)
+  const built = await recordBuild(page)
   // TRE-6
-  return { webhooks: await tellPageBuilt(page.name, page.webhookURLs ?? [], readableTree) }
+  return { webhooks: await tellPageBuilt(page.name, page.webhookURLs ?? [], readableTree), built }
 }
 
 /**
@@ -246,6 +314,10 @@ export {
   openPageEntry,
   savePageEntry,
   applyPageEdit,
+  applyPageContents,
+  isPageBuilt,
+  rebuiltPage,
+  currentVersion,
   setWebhookURLs,
   createPageIfAbsent,
   generateReadablePageTree,

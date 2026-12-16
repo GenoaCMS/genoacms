@@ -1,13 +1,20 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { JSDOM } from 'jsdom'
 import { UnreachableError, pageTreePath, type Source } from '../verify/client.js'
 import { hoistGenoa } from '../index.js'
 import * as keys from '../../test/keyManifests.js'
 import {
   SIGNED_AT, TREE_DOCUMENT, root, HERO, OLDER_HERO, pathOf, heroTree, bylineTree, heroRoot, signed,
-  signedDraft, bucket
+  delegatedDraft, signedGrant, GRANT_TTL_MS, bucket
 } from '../../test/drafts.js'
 
-/** PRV-2, PRV-3: the window channel a page editor posts drafts to, with real signed drafts. */
+/** PRV-2, PRV-3, PRV-4, PRV-5: the window channel a page editor posts delegated drafts to, with real signatures. */
+
+const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) => delegatedDraft(tree, over)
+
+let grantInUse: ReturnType<typeof signedGrant> | undefined
+/** One live grant for the file, so verifying it once serves every draft (PRV-4). */
+const liveGrant = () => grantInUse ??= signedGrant({ issuedAt: Date.now() - 1_000, expiresAt: Date.now() + GRANT_TTL_MS })
 
 const SIGNING_MS = 60_000
 const SETTLE_MS = 100
@@ -30,7 +37,7 @@ const framedWindow = () => Object.assign(new EventTarget(), {
 const messageEvent = (data: unknown, origin: unknown, source: unknown): Event =>
   Object.assign(new Event('message'), { data, origin, source })
 
-const draftMessage = (id: unknown, draft: unknown) => ({ protocol: PROTOCOL, kind: 'draft', id, draft })
+const draftMessage = (id: unknown, draft: unknown, grant: unknown = liveGrant()) => ({ protocol: PROTOCOL, kind: 'draft', id, draft, grant })
 const ready = (page: string) => ({ protocol: PROTOCOL, kind: 'ready', page })
 const accepted = (id: string) => ({ protocol: PROTOCOL, kind: 'accepted', id })
 const refused = (id: string, reason: unknown) => ({ protocol: PROTOCOL, kind: 'refused', id, reason })
@@ -66,8 +73,8 @@ const editing = async (hoisting: Hoisting = {}) => {
     expect(answer).toBeDefined()
     return answer
   })
-  const submit = async (id: string, draft: unknown, origin: string = ORIGIN) => {
-    send(draftMessage(id, draft), origin)
+  const submit = async (id: string, draft: unknown, origin: string = ORIGIN, grant?: unknown) => {
+    send(draftMessage(id, draft, grant ?? liveGrant()), origin)
     return await answerTo(id)
   }
   const follow = (name: string) => {
@@ -599,5 +606,164 @@ describe('showing a draft', () => {
     expect(logged.mock.calls.flat()).toContain(bug)
     close()
     expect(second).toHaveBeenLastCalledWith(undefined)
+  }, SIGNING_MS)
+})
+
+describe('caching across live drafts', () => {
+  it('PRV-2, PRV-3, PRV-4: second live draft makes zero storage or document resolver reads', async () => {
+    const requested: string[] = []
+    const authors = async (id: string) => { requested.push(id); return { name: id } }
+    const { source, reads } = keys.recordingSource(bucket())
+    const { submit, follow, open } = await editing({ storage: source, documents: { authors } })
+    follow('home')
+    open()
+
+    expect(await submit('first', home('First'))).toEqual(accepted('first'))
+    expect(await submit('first-byline', signedDraft(bylineTree('a1'), { signedAt: LATER }))).toEqual(accepted('first-byline'))
+    const readsAfterFirst = reads.length
+    const documentsAfterFirst = requested.length
+
+    expect(await submit('second', home('Second', { signedAt: LATEST }))).toEqual(accepted('second'))
+    expect(await submit('second-byline', signedDraft(bylineTree('a1'), { signedAt: LATEST + 1_000 }))).toEqual(accepted('second-byline'))
+
+    expect(reads.length).toBe(readsAfterFirst)
+    expect(requested).toHaveLength(documentsAfterFirst)
+    expect(requested).toEqual(['a1'])
+  }, SIGNING_MS)
+
+  it('PRV-3: a draft refused for its grant leaves the shown page unchanged', async () => {
+    const { submit, follow, open } = await editing()
+    const show = follow('home')
+    open()
+    await submit('first', home('First'))
+    const expired = signedGrant({ issuedAt: SIGNED_AT, expiresAt: SIGNED_AT + GRANT_TTL_MS })
+
+    const answer = await submit('late', home('Late'), ORIGIN, expired)
+
+    expect(answer).toEqual(refused('late', 'preview-grant-expired'))
+    expect(show.mock.calls).toEqual([[shown('First')]])
+  }, SIGNING_MS)
+})
+
+describe('selecting a node in the preview', () => {
+  const RECT = { x: 10, y: 20, left: 10, top: 20, width: 100, height: 50, right: 110, bottom: 70 }
+
+  const withRect = (element: Element, rect: Record<string, number>): void => {
+    Object.assign(element, { getBoundingClientRect: () => ({ ...rect, toJSON: () => rect }) })
+  }
+
+  /** A DOM the inspector measures and listens on, in a framed window (PRV-5). */
+  const inspecting = async (html: string, hoisting: Hoisting = {}) => {
+    const dom = new JSDOM(`<!doctype html><body>${html}</body>`)
+    const { window: view } = dom
+    const observers: Array<{ observe: ReturnType<typeof vi.fn>, disconnect: ReturnType<typeof vi.fn>, callback: () => void }> = []
+    class ObservingResizes {
+      observe = vi.fn()
+      disconnect = vi.fn()
+      unobserve = vi.fn()
+      constructor (readonly callback: () => void) { observers.push(this) }
+    }
+    Object.assign(view.Element.prototype, { scrollIntoView: vi.fn() })
+    const framed = Object.assign(framedWindow(), {
+      document: view.document,
+      getComputedStyle: view.getComputedStyle.bind(view),
+      requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0)
+    })
+    vi.stubGlobal('window', framed)
+    vi.stubGlobal('document', view.document)
+    vi.stubGlobal('getComputedStyle', view.getComputedStyle.bind(view))
+    vi.stubGlobal('MutationObserver', view.MutationObserver)
+    vi.stubGlobal('ResizeObserver', ObservingResizes)
+    vi.stubGlobal('requestAnimationFrame', framed.requestAnimationFrame)
+    const genoa = await hoisted(hoisting)
+    const send = (data: unknown): void => { framed.dispatchEvent(messageEvent(data, ORIGIN, framed.parent)) }
+    const overlays = (): HTMLElement[] =>
+      [...view.document.querySelectorAll<HTMLElement>('[style*="fixed"]')].filter(element => element.style.position === 'fixed')
+    const framing = (rect: Record<string, number>): boolean =>
+      overlays().some(overlay => overlay.style.left === `${rect.left}px` && overlay.style.top === `${rect.top}px` &&
+        overlay.style.width === `${rect.width}px` && overlay.style.height === `${rect.height}px`)
+    const selected = (): unknown[] => framed.parent.postMessage.mock.calls.map(([message]) => message).filter(message => message.kind === 'select')
+    return { dom: view, genoa, framed, send, overlays, framing, observers, selected }
+  }
+
+  const select = (page: string, nodeUid: string) => ({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
+  const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
+
+  it('PRV-5: capture-phase click posts select before component handler', async () => {
+    const { dom, genoa, framed, send, selected } = await inspecting('<div data-genoa-node="hero-1"><button id="inside">Buy</button></div><button id="outside">Other</button>')
+    const handler = vi.fn()
+    dom.document.getElementById('inside')!.addEventListener('click', handler)
+    dom.document.getElementById('outside')!.addEventListener('click', handler)
+    genoa.ondraft('home', vi.fn())
+    genoa.preview({ origin: ORIGIN })
+    send(draftMessage('one', home('Drafted')))
+    await vi.waitFor(() => expect(framed.parent.postMessage).toHaveBeenCalledWith(accepted('one'), ORIGIN))
+
+    dom.document.getElementById('inside')!.click()
+
+    expect(handler).not.toHaveBeenCalled()
+    expect(selected()).toEqual([select('home', 'hero-1')])
+    expect(framed.parent.postMessage).toHaveBeenCalledWith(select('home', 'hero-1'), ORIGIN)
+
+    dom.document.getElementById('outside')!.click()
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(selected()).toHaveLength(1)
+  }, SIGNING_MS)
+
+  it('PRV-5, INI-1: genoa.selectNode posts select while the channel is open and does nothing otherwise', async () => {
+    const { genoa, framed, selected } = await inspecting('')
+
+    genoa.selectNode('home', 'hero-1')
+    expect(selected()).toEqual([])
+
+    const close = genoa.preview({ origin: ORIGIN })
+    genoa.selectNode('home', 'hero-1')
+    expect(framed.parent.postMessage).toHaveBeenLastCalledWith(select('home', 'hero-1'), ORIGIN)
+
+    close()
+    genoa.selectNode('home', 'hero-2')
+    expect(selected()).toEqual([select('home', 'hero-1')])
+  }, SIGNING_MS)
+
+  it('PRV-5: highlight descends through nested display:contents boxes, survives draft remount, and cleans up on close', async () => {
+    const { dom, genoa, framed, send, overlays, framing, observers, selected } = await inspecting(
+      '<div data-genoa-node="hero-1" style="display: contents"><div style="display: contents"><span id="inner"></span></div></div>'
+    )
+    withRect(dom.document.getElementById('inner')!, RECT)
+    genoa.ondraft('home', vi.fn())
+    const close = genoa.preview({ origin: ORIGIN })
+    send(draftMessage('one', home('Drafted')))
+    await vi.waitFor(() => expect(framed.parent.postMessage).toHaveBeenCalledWith(accepted('one'), ORIGIN))
+
+    send(highlight('home', 'hero-1'))
+    await vi.waitFor(() => expect(framing(RECT)).toBe(true))
+    expect(dom.Element.prototype.scrollIntoView).toHaveBeenCalled()
+    expect(observers.length).toBeGreaterThan(0)
+
+    const moved = { ...RECT, left: 12, top: 30, x: 12, y: 30, right: 112, bottom: 80 }
+    const wrapper = dom.document.querySelector('[data-genoa-node="hero-1"]')!
+    wrapper.innerHTML = '<div style="display: contents"><span id="remounted"></span></div>'
+    withRect(dom.document.getElementById('remounted')!, moved)
+    send(draftMessage('two', home('Remounted', { signedAt: LATER })))
+    await vi.waitFor(() => expect(framing(moved)).toBe(true))
+
+    send(highlight('about', 'hero-1'))
+    send(highlight('home', 'unknown'))
+    await vi.waitFor(() => expect(framing(moved)).toBe(false))
+
+    send(highlight('home', 'hero-1'))
+    await vi.waitFor(() => expect(framing(moved)).toBe(true))
+    send(highlight('home', null))
+    await vi.waitFor(() => expect(framing(moved)).toBe(false))
+
+    send(highlight('home', 'hero-1'))
+    await vi.waitFor(() => expect(framing(moved)).toBe(true))
+    close()
+
+    expect(overlays()).toEqual([])
+    for (const observer of observers) expect(observer.disconnect).toHaveBeenCalled()
+    wrapper.querySelector('span')!.dispatchEvent(new dom.MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(selected()).toEqual([])
   }, SIGNING_MS)
 })

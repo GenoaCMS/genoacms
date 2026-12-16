@@ -569,8 +569,9 @@ const genoa = await hoistGenoa({ rootPublicKey: myRootKey, storage, components: 
 genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaPage> now shows drafts of its page
 ```
 
-The page editor sends the saved page each time its author saves it, and again when your site says it
-is ready. The page's preview URL, set in the editor, must be an `http:` or `https:` URL, without a
+The page editor sends its working copy each time its author edits it, saved or not, and again when your
+site says it is ready. The browser signs each draft with a short-lived key that the CMS vouches for with a
+10-minute grant for that one page; your site verifies both. The page's preview URL, set in the editor, must be an `http:` or `https:` URL, without a
 user name or password, of a page of your site that calls `genoa.preview`. The editor posts to that
 URL's origin only, so a site that redirects to another origin receives nothing.
 
@@ -578,7 +579,23 @@ URL's origin only, so a site that redirects to another origin receives nothing.
 are accepted from the parent window at that origin only, and each is verified against your root key
 like any published document. `preview` answers a function that closes the channel.
 
-A draft has no expiry. The SDK keeps it in memory only and never answers it from `genoa.page`.
+A draft is kept in memory only and never answered from `genoa.page`. A grant expires after ten minutes;
+the editor renews it before then.
+
+### Selecting a node from the preview
+
+Mark the element a component draws with `useGenoaNode`, and a click on it in the preview selects the node in
+the editor. Nothing is added to a published page, and no wrapper element is drawn:
+
+```svelte
+<script>
+  import { useGenoaNode } from '@genoacms/svelte'
+  const editable = useGenoaNode()
+</script>
+<section use:editable>…</section>
+```
+
+In React, spread `useGenoaNode()` onto the element; in Vue, pass `useGenoaNode().value` to `h`.
 
 **Pages rendered on a server** need a hoist that reads in the browser too, with `documents` resolvers
 that work there. Reading the key manifest costs every visitor a request, so you may hoist only when

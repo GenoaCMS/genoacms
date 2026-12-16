@@ -25,6 +25,6 @@
       {data.name}
     </h3>
   </div>
-    <Textarea type="text" bind:value={data.value} maxlength={data.schema.maxLength || undefined}
+    <Textarea type="text" value={data.value} maxlength={data.schema.maxLength || undefined}
               required={!isNullable(data.schema)} {oninput}/>
 </Card>

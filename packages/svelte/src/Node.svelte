@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
-  import { providedView } from './context.js'
+  import { provideNodeUid, providedView } from './context.js'
   import DynamicNode from './DynamicNode.svelte'
 
   let { node }: { node: ResolvedNode } = $props()
   const view = providedView()
+  provideNodeUid(() => node.nodeUid)
 </script>
 
 {#if node.type === 'dynamic'}

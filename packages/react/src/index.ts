@@ -1,5 +1,5 @@
 export { react } from './renderer.js'
-export { GenoaProvider } from './context.js'
+export { GenoaProvider, useGenoaNode, useGenoaNodeUid } from './context.js'
 export { GenoaPage } from './GenoaPage.js'
 export { Children } from './Children.js'
 export type { GenoaPageProps, ChildrenProps } from './context.js'

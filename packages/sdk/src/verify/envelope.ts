@@ -43,7 +43,7 @@ const fromBase64 = (value: string): Uint8Array | undefined => {
     const binary = atob(value)
     const bytes = new Uint8Array(binary.length)
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-    return bytes
+    return btoa(binary) === value ? bytes : undefined
   } catch {
     return undefined
   }

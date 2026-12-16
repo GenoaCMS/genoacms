@@ -1,5 +1,6 @@
 <script lang="ts">
   import { beforeNavigate } from '$app/navigation'
+  import type { GuardedNavigation } from './unsavedChanges.js'
 
   /**
    * Warns before work in progress is thrown away.
@@ -29,14 +30,17 @@
     /** Whether there is anything to lose. Nothing is guarded while this is false. */
     dirty: boolean
     message?: string
+    /** Whether a given navigation puts the work at risk. Defaults to every one. */
+    shouldGuard?: (navigation: GuardedNavigation) => boolean
   }
   const {
     dirty,
-    message = 'You have unsaved changes. Leave this page and discard them?'
+    message = 'You have unsaved changes. Leave this page and discard them?',
+    shouldGuard = () => true
   }: Props = $props()
 
   beforeNavigate((navigation) => {
-    if (!dirty) return
+    if (!dirty || !shouldGuard(navigation)) return
     // A browser-level exit reaches here too, but cannot be cancelled — the listener below is what
     // covers it, and prompting twice for one departure would be worse than not prompting here.
     if (navigation.willUnload) return

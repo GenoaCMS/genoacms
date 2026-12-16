@@ -975,3 +975,40 @@ describe('rendering a resolved node outside a hoist', () => {
     expect(network).not.toHaveBeenCalled()
   })
 })
+
+describe('marking a rendered node for selection', () => {
+  const page = () => new JSDOM('<!doctype html><body></body>').window.document
+
+  it('RND-1, PRV-5: data-genoa-node is set directly on the rendered Element without a wrapper', async () => {
+    const host = page()
+    const hero = host.createElement('section')
+    published(publicationOf())
+
+    const marked = await renderTree(verifier, node({ nodeUid: 'hero-1' } as never), { document: host, components: { Hero: () => hero } })
+
+    expect(marked.ok && marked.value).toBe(hero)
+    expect(hero.getAttribute('data-genoa-node')).toBe('hero-1')
+    expect(hero.parentElement).toBeNull()
+    expect(host.querySelectorAll('div')).toHaveLength(0)
+  })
+
+  it('RND-1: no attribute is added when nodeUid is absent', async () => {
+    const host = page()
+    const hero = host.createElement('section')
+    published(publicationOf())
+
+    const unmarked = await renderTree(verifier, node(), { document: host, components: { Hero: () => hero } })
+
+    expect(unmarked.ok && unmarked.value).toBe(hero)
+    expect(hero.hasAttribute('data-genoa-node')).toBe(false)
+  })
+
+  it('RND-1: a result that is not an Element is returned as it stands', async () => {
+    const text = page().createTextNode('plain')
+    published(publicationOf())
+
+    const rendered = await renderTree(verifier, node({ nodeUid: 'hero-1' } as never), { components: { Hero: () => text } })
+
+    expect(rendered.ok && rendered.value).toBe(text)
+  })
+})

@@ -1,4 +1,4 @@
-import { requirePermission } from '#lib/script/authorization/enforce.js'
+import { requirePermission, hasPermission, PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange, recordSelection } from '#lib/script/activity/record.server.js'
 import { untilFirstFailure, type SelectionOutcome } from '#lib/script/activity/selections.js'
@@ -12,23 +12,28 @@ import {
   openPageEntry,
   savePageEntry,
   applyPageEdit,
+  applyPageContents,
+  isPageBuilt,
+  rebuiltPage,
+  sharedHeaderReader,
   createPageIfAbsent,
   generateReadablePageTree,
   deletePageEntry,
   setWebhookURLs,
   type PageSummary
 } from './page.server'
+import { isNotFound } from '@genoacms/contracts/storage'
+import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
+import { signPreviewGrant, type PreviewGrantContext } from './preview/grant.server'
+import { getStorageResourceURL, publishedReference, readsOfOneBuild } from './tree/index'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
-import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, PageEditError } from './edits'
+import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, PageEditError, type ContentsEditResult } from './edits'
 import { requireReadableNewReferences } from './references.server'
 import type { ComponentHeaderReader } from './entry'
 import { undoPageEntryState, redoPageEntryState } from './entry'
 import { webhookURLsRefusal } from './webhookURLs'
 import { INVALID_PREVIEW_URL, isAcceptedPreviewURL } from './preview/origin'
-import { signPageDraft, type SavedPageDraft } from './draft.server'
-import { isNotFound } from '@genoacms/contracts/storage'
-import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { settle, settledValue } from '#lib/script/utils.js'
 
@@ -72,25 +77,45 @@ const getUserPageEntryVersioned = async (ctx: AuthContext, name: string) => {
 /** PGE-3, HIS-2: the entry as the page editor opens it, with the version a later save must carry. */
 const openUserPageEntry = async (ctx: AuthContext, name: string, readHeader?: ComponentHeaderReader) => {
   requirePermission(ctx, 'pages:read')
-  return await openPageEntry(name, readHeader)
+  const opened = await openPageEntry(name, readHeader)
+  return { ...opened, built: await isPageBuilt(opened.page) } // PGE-13, DRF-5
 }
 
 const isAbsentPage = (error: unknown): boolean => isNotFound(error) || error instanceof NoSuchComponentError
 
-const openPageOfDraft = async (name: string) => {
+const openPageOfPreview = async (name: string, readHeader: ComponentHeaderReader) => {
   try {
-    return await openPageEntry(name)
+    return await openPageEntry(name, readHeader)
   } catch (error) {
     if (isAbsentPage(error)) throw new PageEditError('pages/no-such-page', `No page named "${name}"`)
     throw error
   }
 }
 
-/** DRF-1, PGE-10: a draft of the saved page, which records no activity. */
-const signUserPageDraft = async (ctx: AuthContext, name: string): Promise<SavedPageDraft> => {
+/** DRF-1, PGE-10: a grant for the editor's ephemeral preview key, which records no activity. */
+const issueUserPreviewGrant = async (ctx: AuthContext, name: string, publicKey: string): Promise<PreviewGrantContext> => {
   requirePermission(ctx, 'pages:read')
-  const { page } = await openPageOfDraft(name)
-  return await signPageDraft(page)
+  const readHeader = sharedHeaderReader()
+  const { page } = await openPageOfPreview(name, readHeader)
+  return await signPreviewGrant(page, publicKey, readHeader)
+}
+
+/** DRF-1, PGE-10: the pin a draft names for a component added since the grant. */
+const resolveUserPreviewComponentPin = async (ctx: AuthContext, componentUID: string) => {
+  requirePermission(ctx, 'pages:read')
+  return await publishedReference(componentUID, readsOfOneBuild())
+}
+
+/** DRF-1, PGE-10: the preview URL of a page a link now names. */
+const resolveUserPreviewLinkURL = async (ctx: AuthContext, pageName: string): Promise<string> => {
+  requirePermission(ctx, 'pages:read')
+  return (await getPageEntry(pageName)).previewURL
+}
+
+/** DRF-1, PGE-10: the public URL of a file a storage resource now names. */
+const resolveUserPreviewStorageURL = async (ctx: AuthContext, resource: { bucket: string, name: string }): Promise<string> => {
+  requirePermission(ctx, 'pages:read')
+  return await getStorageResourceURL(resource)
 }
 
 /** Editing values on a page: attributes, storage resources, the preview URL. Conditional on `version` (HIS-2). */
@@ -126,6 +151,42 @@ const editUserNode = async (ctx: AuthContext, name: string, version: string, sen
       await requireReadableNewReferences(ctx, result.addedReferences) // PGE-14
     })
   })
+}
+
+const authorizeContents = (ctx: AuthContext) => async (result: ContentsEditResult & { ok: true }) => {
+  if (result.content) requirePermission(ctx, 'pages:content_edit')
+  if (result.structure) requirePermission(ctx, 'pages:structure_edit')
+  if (!result.content && !result.structure && !hasPermission(ctx, 'pages:content_edit')) requirePermission(ctx, 'pages:structure_edit')
+  await requireReadableNewReferences(ctx, result.addedReferences) // PGE-14
+}
+
+const changedNodesTarget = (name: string, result: ContentsEditResult): Record<string, string | string[]> => {
+  const nodes = result.changedNodeUids
+  return nodes.length === 0 ? { page: name } : { page: name, nodes }
+}
+
+/** PGE-4, PGE-19, ACT-1: whole submitted contents, validated as a diff against the stored page. */
+const saveUserPageContents = async (ctx: AuthContext, name: string, version: string, submitted: unknown) =>
+  await recordChange(ctx, 'page.edit', applied => changedNodesTarget(name, applied.result), { page: name }, async () => {
+    requirePermission(ctx, 'pages:read')
+    const applied = await applyPageContents(name, version, submitted, authorizeContents(ctx))
+    return { ...applied, built: await isPageBuilt(applied.page) }
+  })
+
+/**
+ * PGE-4, DRF-5: saves whole contents, then builds. Demands `pages:publish` before anything is
+ * written; a build that fails after the write still answers with what was saved.
+ */
+const buildUserPageContents = async (ctx: AuthContext, name: string, version: string, submitted: unknown) => {
+  requirePermission(ctx, 'pages:content_edit')
+  requirePermission(ctx, 'pages:publish')
+  const saved = await saveUserPageContents(ctx, name, version, submitted)
+  try {
+    return { saved, build: await generateUserReadablePageTree(ctx, saved.page, saved.readHeader) }
+  } catch (buildError) {
+    if (buildError instanceof PermissionDeniedError) throw buildError
+    return { saved, buildError }
+  }
 }
 
 interface ChildNodeOrder {
@@ -221,13 +282,16 @@ const revertUserPageEntry = async (ctx: AuthContext, page: PageEntry<boolean>, v
   return await savePageEntry(page, version)
 }
 
-/** PGE-7: steps the page's history, and writes the entry also when there was nothing to step. */
+/** PGE-7, PGE-19: steps the page's history, and writes the entry also when there was nothing to step. */
 const stepUserPage = async (ctx: AuthContext, name: string, version: string, direction: 'undo' | 'redo') =>
   await recordChange(ctx, `page.${direction}`, { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
-    const { page } = await getPageEntryVersioned(name)
+    const readHeader = sharedHeaderReader()
+    const { page } = await getPageEntryVersioned(name, readHeader)
     const stepped = direction === 'undo' ? undoPageEntryState(page) : redoPageEntryState(page)
-    return await revertUserPageEntry(ctx, stepped, version)
+    const saved = await revertUserPageEntry(ctx, stepped, version)
+    const rebuilt = await rebuiltPage(stepped, readHeader)
+    return { version: saved, ...rebuilt, built: await isPageBuilt(rebuilt.page) }
   })
 
 /**
@@ -282,9 +346,14 @@ export {
   getUserPageEntry,
   getUserPageEntryVersioned,
   openUserPageEntry,
-  signUserPageDraft,
+  issueUserPreviewGrant,
+  resolveUserPreviewComponentPin,
+  resolveUserPreviewLinkURL,
+  resolveUserPreviewStorageURL,
   createUserPage,
   editUserNode,
+  saveUserPageContents,
+  buildUserPageContents,
   addUserChildNode,
   moveUserNode,
   removeUserNode,

@@ -327,3 +327,32 @@ describe('GenoaPage in React', () => {
     expect(ondraft).not.toHaveBeenCalled()
   })
 })
+
+describe('selecting a node in React', () => {
+  const draftNode = (nodeUid?: string) => ({ ...prebuiltNode('Editable', { label: 'Hero' }), ...(nodeUid === undefined ? {} : { nodeUid }) })
+
+  const editableComponents = async () => {
+    const { useGenoaNode, useGenoaNodeUid } = await entry()
+    return {
+      Editable: ({ label }: { label: string }) => {
+        const attributes = useGenoaNode()
+        return <section {...attributes} data-uid={useGenoaNodeUid() ?? ''}>{label}</section>
+      }
+    }
+  }
+
+  it('FWK-1, FWK-2, PRV-5: React useGenoaNode sets data-genoa-node only in preview with zero wrapper divs', async () => {
+    const genoa = await hoisted(await editableComponents())
+
+    const published = await show(await shown(genoa, pageOf(draftNode())))
+    expect(published.target.querySelectorAll('[data-genoa-node]')).toHaveLength(0)
+    expect(published.target.querySelectorAll('section')).toHaveLength(1)
+
+    const drafted = await show(await shown(genoa, pageOf(draftNode('hero-1'))))
+    expect(drafted.target.children).toHaveLength(1)
+    expect(drafted.target.firstElementChild?.tagName).toBe('SECTION')
+    expect(drafted.target.firstElementChild?.getAttribute('data-genoa-node')).toBe('hero-1')
+    expect(drafted.target.firstElementChild?.getAttribute('data-uid')).toBe('hero-1')
+    expect(drafted.target.querySelectorAll('div')).toHaveLength(0)
+  })
+})

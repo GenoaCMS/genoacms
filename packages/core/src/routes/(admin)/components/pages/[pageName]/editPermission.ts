@@ -1,0 +1,12 @@
+import { isPermitted } from '#lib/script/authorization/gate.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
+
+const contextOf = (grants: Grant[]) => ({ subject: '', grants, fromDeclarationsOnly: false })
+
+/** PGE-19: PermissionGate demands every permission of a list, and a page edit needs only one of these two. */
+function holdsEitherEdit (grants: Grant[] | undefined): boolean {
+  const context = contextOf(grants ?? [])
+  return isPermitted(context, 'pages:content_edit') || isPermitted(context, 'pages:structure_edit')
+}
+
+export { holdsEitherEdit }

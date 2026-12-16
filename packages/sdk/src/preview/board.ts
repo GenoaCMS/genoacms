@@ -15,6 +15,10 @@ interface DraftBoard {
   show: (page: DraftPage, signedAt: number) => void
   discard: () => void
   onfollow: (hook: (name: string) => void) => () => void
+  /** The names of the pages that have a draft on show (PRV-5). */
+  shown: () => string[]
+  /** Calls `hook` with the name of a page each time a draft of it is shown (PRV-5). */
+  onshow: (hook: (name: string) => void) => () => void
 }
 
 interface Listener { show: ShowDraft }
@@ -52,6 +56,7 @@ const takeBack = (followed: FollowedPage): void => {
 const createDraftBoard = (): DraftBoard => {
   const pages = new Map<string, FollowedPage>()
   const hooks = new Set<(name: string) => void>()
+  const shownHooks = new Set<(name: string) => void>()
 
   const pageNamed = (name: string): FollowedPage => {
     const followed = pages.get(name) ?? { listeners: new Set<Listener>() }
@@ -82,6 +87,12 @@ const createDraftBoard = (): DraftBoard => {
       if (followed === undefined) return
       followed.held = { page, signedAt }
       handOut(followed, page)
+      for (const hook of [...shownHooks]) hook(page.name)
+    },
+    shown: () => [...pages.entries()].filter(([, followed]) => followed.held !== undefined).map(([name]) => name),
+    onshow: hook => {
+      shownHooks.add(hook)
+      return () => { shownHooks.delete(hook) }
     },
     discard: () => {
       for (const followed of [...pages.values()]) takeBack(followed)

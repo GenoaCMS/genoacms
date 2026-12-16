@@ -2,18 +2,19 @@
   import type { ComponentNode } from '#lib/script/components/page/entry/types.js'
   import type { AttributeValue } from '#lib/script/components/componentHeader/attribute/types.js'
   import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
-  import { page } from '$app/state'
   import Attribute from './Attribute.svelte'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
   import { Button, } from '#lib/components/ui/index.js'
+  import { useEditorState } from '../../editorContext.js'
 
   interface Props {
     node: ComponentNode,
     onupdate: (uid: string, val: AttributeValue) => void
   }
-  let { node = $bindable(), onupdate }: Props = $props()
-  const componentHeader: ComponentHeader = $derived(page.data.componentSchemas.find((i: ComponentHeader) => i.uid === node.entryReference))
-  const componentHeaderURL = $derived(componentHeader.type === 'dynamic' ? `/components/editor/${componentHeader.uid}` : `/components/registrar/${componentHeader.uid}`)
+  const { node, onupdate }: Props = $props()
+  const editor = useEditorState()
+  const componentHeader: ComponentHeader | undefined = $derived(editor.componentSchemas[node.entryReference])
+  const componentHeaderURL = $derived(componentHeader?.type === 'dynamic' ? `/components/editor/${componentHeader.uid}` : `/components/registrar/${node.entryReference}`)
 </script>
 
 <div>
@@ -33,10 +34,16 @@
     </Button>
   </div>
   </div>
+  {#if componentHeader === undefined}
+    <p class="p-3 text-warning-800-200" role="alert">The component {node.name} is not available to this editor.</p>
+  {:else}
     <div>
-        {#each componentHeader.attributeOrder as attributeUid (attributeUid)}
-          {@const attribute = node.data[attributeUid]}
+      {#each componentHeader.attributeOrder as attributeUid (attributeUid)}
+        {@const attribute = node.data[attributeUid]}
+        {#if attribute !== undefined}
           <Attribute {attribute} {onupdate}/>
-        {/each}
+        {/if}
+      {/each}
     </div>
+  {/if}
 </div>

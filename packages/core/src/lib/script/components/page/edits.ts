@@ -362,5 +362,370 @@ function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): Ed
   return { ok: true, contents: copy, ...outcome }
 }
 
-export { defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, checkValue, referenceEdit, newNode, subtreeOf, PageEditError, throwRefusal }
-export type { EditResult, ValueEditResult, Refusal, AddedReference }
+/** PGE-5: the node with a name and a schema from its header, and a value for each of its attributes. */
+function hydrateNode (node: Node, header: ComponentHeader): Node {
+  const data: Node['data'] = {}
+  for (const attribute of Object.values(header.attributes)) {
+    data[attribute.uid] = {
+      uid: attribute.uid,
+      name: attribute.schema.title,
+      type: attribute.type,
+      schema: attribute.schema,
+      value: node.data[attribute.uid]?.value ?? defaultValueOf(attribute)
+    } as Node['data'][string]
+  }
+  return { uid: node.uid, entryReference: node.entryReference, name: header.name, data } as Node
+}
+
+const MAX_ADDED_NODES_PER_SAVE = 200
+const MAX_SUBTREE_NODES = 200
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const REFERENCE_PATTERN = /^[\w-]{1,128}$/
+
+interface SubmittedNode {
+  uid: string
+  entryReference: string
+  values: Record<string, unknown>
+  slots: Record<string, string[]>
+}
+
+interface ContentsPrecheck {
+  ok: true
+  rootNodeUid: string
+  addedComponentUids: string[]
+  nodes: Record<string, SubmittedNode>
+}
+
+const isRefusal = (value: unknown): value is Refusal => typeof (value as Refusal | undefined)?.ok === 'boolean' && !(value as Refusal).ok
+
+const invalidContents = (detail: string): Refusal => refusal('pages/invalid-contents', detail)
+
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
+
+function submittedNodeOf (key: string, sent: unknown, stored: Node | undefined): SubmittedNode | Refusal {
+  if (!isObject(sent) || sent.uid !== key) return invalidContents(`${key}: uid does not match its key`)
+  if (typeof sent.entryReference !== 'string') return invalidContents(`${key}: has no component`)
+  if (stored !== undefined && stored.entryReference !== sent.entryReference) return invalidContents(`${key}: component cannot change`)
+  if (stored === undefined && !(UUID_PATTERN.test(key) && REFERENCE_PATTERN.test(sent.entryReference))) return invalidContents(`${key}: a new node needs a uuid`)
+  const data = isObject(sent.data) ? sent.data : {}
+  const values: Record<string, unknown> = {}
+  const slots: Record<string, string[]> = {}
+  for (const [uid, item] of Object.entries(data)) {
+    if (!isObject(item) || !('value' in item)) return invalidContents(`${key}: ${uid} is not an attribute`)
+    const isSlot = (stored?.data[uid]?.type ?? item.type) === 'components'
+    if (!isSlot) values[uid] = item.value
+    else if (isStringList(item.value)) slots[uid] = item.value
+    else return invalidContents(`${key}: ${uid} is not a list of nodes`)
+  }
+  return { uid: key, entryReference: sent.entryReference, values, slots }
+}
+
+function submittedNodesOf (storedNodes: Record<string, Node>, sent: Record<string, unknown>): Record<string, SubmittedNode> | Refusal {
+  const nodes: Record<string, SubmittedNode> = {}
+  for (const [key, item] of Object.entries(sent)) {
+    const read = submittedNodeOf(key, item, Object.hasOwn(storedNodes, key) ? storedNodes[key] : undefined)
+    if (isRefusal(read)) return read
+    nodes[key] = read
+  }
+  return nodes
+}
+
+function treeProblem (rootNodeUid: string, nodes: Record<string, SubmittedNode>): string | undefined {
+  const visited = new Set<string>()
+  const pending = [rootNodeUid]
+  while (pending.length > 0) {
+    const uid = pending.pop() as string
+    if (!Object.hasOwn(nodes, uid)) return `${uid}: is not a node`
+    if (visited.has(uid)) return `${uid}: is held more than once`
+    visited.add(uid)
+    pending.push(...Object.values(nodes[uid].slots).flat())
+  }
+  return visited.size === Object.keys(nodes).length ? undefined : 'some nodes are not in the tree'
+}
+
+/** PGE-4: the shape of submitted contents, checked before any header is read. */
+function precheckSubmittedContents (storedRootUid: string, storedNodes: Record<string, Node>, submitted: unknown): ContentsPrecheck | Refusal {
+  if (!isObject(submitted) || !isObject(submitted.nodes)) return invalidContents('contents must hold nodes')
+  if (submitted.rootNodeUid !== storedRootUid) return invalidContents('the root cannot change')
+  const added = Object.keys(submitted.nodes).filter(uid => !Object.hasOwn(storedNodes, uid))
+  if (added.length > MAX_ADDED_NODES_PER_SAVE) return invalidContents(`at most ${MAX_ADDED_NODES_PER_SAVE} nodes can be added at once`)
+  const nodes = submittedNodesOf(storedNodes, submitted.nodes)
+  if (isRefusal(nodes)) return nodes
+  const problem = treeProblem(storedRootUid, nodes)
+  if (problem !== undefined) return invalidContents(problem)
+  const addedComponentUids = [...new Set(added.map(uid => nodes[uid].entryReference))]
+  return { ok: true, rootNodeUid: storedRootUid, addedComponentUids, nodes }
+}
+
+interface ContentsEditOutcome extends NodeEditOutcome {
+  changedNodeUids: string[]
+}
+
+type ContentsEditResult = EditResult & ContentsEditOutcome
+
+const slotsOfNode = (node: Node): Record<string, string[]> =>
+  Object.fromEntries(Object.values(node.data).filter(data => data.type === 'components').map(data => [data.uid, data.value as string[]]))
+
+function newNodeOf (sent: SubmittedNode, header: ComponentHeader, outcome: NodeEditOutcome): Node | Refusal {
+  const node = newNode(header) as unknown as Node
+  node.uid = sent.uid
+  const flagged = Object.keys(sent.slots).find(uid => header.attributes[uid]?.type !== 'components')
+  if (flagged !== undefined) return refusal('pages/invalid-contents', `${sent.uid}: ${flagged} is not a slot`)
+  for (const attribute of Object.values(header.attributes)) {
+    if (attribute.type === 'components') {
+      node.data[attribute.uid].value = sent.slots[attribute.uid] ?? []
+      continue
+    }
+    const value = sent.values[attribute.uid]
+    if (value === undefined || sameValue(value, defaultValueOf(attribute))) continue
+    const checked = checkedValue(header, node, attribute.uid, value)
+    if (!checked.ok) return checked
+    outcome.addedReferences.push(...checked.added)
+    outcome.content = true
+    node.data[attribute.uid].value = value as AttributeValue
+  }
+  return node
+}
+
+function existingNodeOf (stored: Node, sent: SubmittedNode, headers: Headers, outcome: NodeEditOutcome): Node | Refusal {
+  const node = structuredClone(stored)
+  const flagged = Object.keys(sent.slots).find(uid => node.data[uid]?.type !== 'components')
+  if (flagged !== undefined) return refusal('pages/invalid-contents', `${sent.uid}: ${flagged} is not a slot`)
+  for (const uid of Object.keys(node.data)) {
+    if (node.data[uid].type === 'components') {
+      if (sent.slots[uid] !== undefined) node.data[uid].value = sent.slots[uid]
+      continue
+    }
+    if (!(uid in sent.values) || sameValue(stored.data[uid].value, sent.values[uid])) continue
+    const header = headers.get(node.entryReference)
+    if (header === undefined) return refusal('components/no-such-component', node.entryReference)
+    const refused = applyValueEdit(header, node, uid, sent.values[uid], outcome)
+    if (refused !== undefined) return refused
+  }
+  return node
+}
+
+function nodesOfSubmission (stored: Contents, checked: ContentsPrecheck, headers: Headers, published: ReadonlySet<string>, outcome: NodeEditOutcome): Record<string, Node> | Refusal {
+  const nodes: Record<string, Node> = {}
+  for (const sent of Object.values(checked.nodes)) {
+    const holds = Object.hasOwn(stored.nodes, sent.uid)
+    if (!holds && !published.has(sent.entryReference)) return refusal('pages/unpublished-component', sent.entryReference)
+    const header = headers.get(sent.entryReference)
+    if (!holds && header === undefined) return refusal('components/no-such-component', sent.entryReference)
+    const built = holds ? existingNodeOf(stored.nodes[sent.uid], sent, headers, outcome) : newNodeOf(sent, header as ComponentHeader, outcome)
+    if (isRefusal(built)) return built
+    nodes[sent.uid] = built
+  }
+  return nodes
+}
+
+function gainedChildren (stored: Contents, node: Node, slot: string): string[] {
+  const before = Object.hasOwn(stored.nodes, node.uid) ? slotsOfNode(stored.nodes[node.uid])[slot] ?? [] : []
+  return (node.data[slot].value as string[]).filter(child => !before.includes(child))
+}
+
+function slotRefusal (nodes: Record<string, Node>, node: Node, slot: string, headers: Headers): Refusal | undefined {
+  const schema = slotSchemaOf(node, slot, headers)
+  const children = node.data[slot].value as string[]
+  const accepted = schema?.items?.enum ?? []
+  for (const child of children) {
+    const name = headers.get(nodes[child].entryReference)?.name
+    if (accepted.length > 0 && name !== undefined && !accepted.includes(name)) return refusal('pages/not-accepted', name)
+  }
+  if (schema?.maxItems !== undefined && children.length > schema.maxItems) return refusal('pages/slot-full', slot)
+  return undefined
+}
+
+function gainedSlotRefusal (stored: Contents, nodes: Record<string, Node>, headers: Headers): Refusal | undefined {
+  for (const node of Object.values(nodes)) {
+    for (const slot of Object.keys(slotsOfNode(node))) {
+      if (gainedChildren(stored, node, slot).length === 0) continue
+      const refused = slotRefusal(nodes, node, slot, headers)
+      if (refused !== undefined) return refused
+    }
+  }
+  return undefined
+}
+
+const parentsOf = (nodes: Record<string, Node>): Map<string, string> => new Map(
+  Object.values(nodes).flatMap(node => Object.values(slotsOfNode(node)).flat().map((child): [string, string] => [child, node.uid]))
+)
+
+function sameStructure (stored: Contents, nodes: Record<string, Node>): boolean {
+  const keys = Object.keys(nodes)
+  if (keys.length !== Object.keys(stored.nodes).length) return false
+  return keys.every(uid => Object.hasOwn(stored.nodes, uid) && sameValue(slotsOfNode(stored.nodes[uid]), slotsOfNode(nodes[uid])))
+}
+
+function changedUids (stored: Contents, nodes: Record<string, Node>): string[] {
+  const before = parentsOf(stored.nodes)
+  const after = parentsOf(nodes)
+  const added = Object.keys(nodes).filter(uid => !Object.hasOwn(stored.nodes, uid))
+  const removed = Object.keys(stored.nodes).filter(uid => !Object.hasOwn(nodes, uid))
+  const kept = Object.keys(nodes).filter(uid => Object.hasOwn(stored.nodes, uid))
+  const changed = kept.filter(uid => !sameValue(stored.nodes[uid].data, nodes[uid].data) || before.get(uid) !== after.get(uid))
+  return [...new Set([...added, ...removed, ...changed])].sort()
+}
+
+function failure (refused: Refusal, outcome: NodeEditOutcome): ContentsEditResult {
+  return { ...refused, ...outcome, changedNodeUids: [] }
+}
+
+/** PGE-4, PGE-10, PGE-14: the whole-page diff of prechecked contents against the stored contents. */
+function applyPageContentsEdit (stored: Contents, checked: ContentsPrecheck, headers: Headers, published: ReadonlySet<string>): ContentsEditResult {
+  const outcome: NodeEditOutcome = { content: false, structure: false, addedReferences: [] }
+  const nodes = nodesOfSubmission(stored, checked, headers, published, outcome)
+  if (isRefusal(nodes)) return failure(nodes, outcome)
+  const refused = gainedSlotRefusal(stored, nodes, headers)
+  if (refused !== undefined) return failure(refused, outcome)
+  outcome.structure = !sameStructure(stored, nodes)
+  const contents: Contents = { nodes, rootNodeUid: stored.rootNodeUid }
+  return { ok: true, contents, ...outcome, changedNodeUids: changedUids(stored, nodes) }
+}
+
+interface SubtreeNodeSnapshot {
+  uid: string
+  entryReference: string
+  data: Record<string, { value: AttributeValue }>
+}
+
+interface SubtreeSnapshot {
+  version: 1
+  rootUid: string
+  nodes: Record<string, SubtreeNodeSnapshot>
+}
+
+const invalidSubtree = (detail: string): Refusal => refusal('pages/invalid-subtree', detail)
+
+function publishedHeader (reference: string, headers: Headers, published: ReadonlySet<string>): ComponentHeader | Refusal {
+  const header = headers.get(reference)
+  if (header === undefined) return refusal('components/no-such-component', reference)
+  return published.has(reference) ? header : refusal('pages/unpublished-component', reference)
+}
+
+const isHeader = (value: ComponentHeader | Refusal): value is ComponentHeader => !isRefusal(value)
+
+function sentSlotOf (sent: SubtreeNodeSnapshot, header: ComponentHeader, slot: string): string[] | undefined {
+  const value = sent.data?.[slot]?.value
+  return header.attributes[slot].type === 'components' && isStringList(value) ? value : undefined
+}
+
+function snapshotShapeProblem (snapshot: unknown): string | undefined {
+  if (!isObject(snapshot) || snapshot.version !== 1 || typeof snapshot.rootUid !== 'string' || !isObject(snapshot.nodes)) return 'is not a version 1 snapshot'
+  if (Object.keys(snapshot.nodes).length > MAX_SUBTREE_NODES) return `holds more than ${MAX_SUBTREE_NODES} nodes`
+  const broken = Object.entries(snapshot.nodes).find(([key, node]) => !isObject(node) || node.uid !== key || typeof node.entryReference !== 'string')
+  return broken === undefined ? undefined : `${broken[0]}: is not a node`
+}
+
+interface ClonedSubtree { root: string, nodes: Record<string, Node> }
+
+function cloneSnapshot (snapshot: SubtreeSnapshot, headers: Headers, published: ReadonlySet<string>): ClonedSubtree | Refusal {
+  const fresh = new Map<string, string>()
+  const visit = (uid: string): string | Refusal => {
+    const sent = Object.hasOwn(snapshot.nodes, uid) ? snapshot.nodes[uid] : undefined
+    if (sent === undefined) return invalidSubtree(`${uid}: is not in the snapshot`)
+    if (fresh.has(uid)) return invalidSubtree(`${uid}: is held more than once`)
+    fresh.set(uid, crypto.randomUUID())
+    return fresh.get(uid) as string
+  }
+  const nodes: Record<string, Node> = {}
+  const pending = [snapshot.rootUid]
+  const root = visit(snapshot.rootUid)
+  if (typeof root !== 'string') return root
+  while (pending.length > 0) {
+    const uid = pending.pop() as string
+    const sent = snapshot.nodes[uid]
+    const header = publishedHeader(sent.entryReference, headers, published)
+    if (!isHeader(header)) return header
+    const built = hydrateNode({ uid: fresh.get(uid) as string, entryReference: header.uid, data: Object.fromEntries(Object.entries(sent.data ?? {}).map(([key, item]) => [key, { value: item?.value }])) } as unknown as Node, header)
+    for (const attribute of Object.values(header.attributes).filter(item => item.type === 'components')) {
+      const children = sentSlotOf(sent, header, attribute.uid) ?? []
+      const mapped: string[] = []
+      for (const child of children) {
+        const next = visit(child)
+        if (typeof next !== 'string') return next
+        mapped.push(next)
+        pending.push(child)
+      }
+      built.data[attribute.uid].value = mapped
+    }
+    nodes[built.uid] = built
+  }
+  return Object.keys(nodes).length === Object.keys(snapshot.nodes).length ? { root, nodes } : invalidSubtree('some nodes are not in the tree')
+}
+
+function clonedSlotRefusal (cloned: ClonedSubtree, headers: Headers): Refusal | undefined {
+  for (const node of Object.values(cloned.nodes)) {
+    for (const slot of Object.keys(slotsOfNode(node))) {
+      const refused = slotRefusal(cloned.nodes, node, slot, headers)
+      if (refused !== undefined) return refused
+    }
+  }
+  return undefined
+}
+
+function insertCloned (contents: Contents, cloned: ClonedSubtree, parent: string, slot: string, headers: Headers, position?: number): EditResult & { node?: string } {
+  const copy = structuredClone(contents)
+  const target = targetOf(copy, parent, slot)
+  if (!target.ok) return target
+  const rootHeader = headers.get(cloned.nodes[cloned.root].entryReference) as ComponentHeader
+  const refused = acceptanceRefusal(target.parent, slot, rootHeader, headers, target.slot.value.length)
+  if (refused !== undefined) return refused
+  Object.assign(copy.nodes, cloned.nodes)
+  insertAt(target.slot.value, cloned.root, position)
+  return { ok: true, contents: copy, node: cloned.root }
+}
+
+/** PGE-21: a subtree pasted into a slot, with fresh UIDs, from a snapshot that is checked end to end. */
+function pasteSubtree (
+  contents: Contents, parent: string, slot: string, snapshot: unknown, headers: Headers, published: ReadonlySet<string>, position?: number
+): EditResult & { node?: string } {
+  const problem = snapshotShapeProblem(snapshot)
+  if (problem !== undefined) return invalidSubtree(problem)
+  const cloned = cloneSnapshot(snapshot as SubtreeSnapshot, headers, published)
+  if (isRefusal(cloned)) return cloned
+  const refused = clonedSlotRefusal(cloned, headers)
+  if (refused !== undefined) return refused
+  return insertCloned(contents, cloned, parent, slot, headers, position)
+}
+
+interface DuplicateTarget { parent: string, slot: string, position?: number }
+
+function duplicateTargetOf (contents: Contents, node: string, target: Partial<DuplicateTarget> | undefined): DuplicateTarget | Refusal {
+  if (target === undefined) {
+    const holder = holderOf(contents, node)
+    if (holder === undefined) return refusal('pages/invalid-move', node)
+    return { parent: holder.node.uid, slot: holder.slot, position: (slotOf(holder.node, holder.slot) as { value: string[] }).value.indexOf(node) + 1 }
+  }
+  if (target.parent === undefined || target.slot === undefined) return refusal('pages/invalid-move', 'parent and slot go together')
+  return { parent: target.parent, slot: target.slot, position: target.position }
+}
+
+function snapshotOfSubtree (contents: Contents, root: string): SubtreeSnapshot {
+  const nodes: Record<string, SubtreeNodeSnapshot> = {}
+  for (const uid of subtreeOf(contents, root)) {
+    const { entryReference, data } = contents.nodes[uid]
+    nodes[uid] = { uid, entryReference, data: Object.fromEntries(Object.entries(data).map(([key, item]) => [key, { value: structuredClone(item.value) }])) }
+  }
+  return { version: 1, rootUid: root, nodes }
+}
+
+/** PGE-21: a deep clone of a node, inserted by default right after it. */
+function duplicateNode (
+  contents: Contents, node: string, headers: Headers, published: ReadonlySet<string>, target?: Partial<DuplicateTarget>
+): EditResult & { node?: string } {
+  if (contents.nodes[node] === undefined) return refusal('pages/no-such-node', node)
+  if (node === contents.rootNodeUid) return refusal('pages/invalid-move', node)
+  const destination = duplicateTargetOf(contents, node, target)
+  if (isRefusal(destination)) return destination
+  const cloned = cloneSnapshot(snapshotOfSubtree(contents, node), headers, published)
+  if (isRefusal(cloned)) return cloned
+  return insertCloned(contents, cloned, destination.parent, destination.slot, headers, destination.position)
+}
+
+export {
+  defaultValueOf, addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, checkValue, referenceEdit, newNode,
+  subtreeOf, PageEditError, throwRefusal, hydrateNode, precheckSubmittedContents, applyPageContentsEdit, duplicateNode,
+  pasteSubtree, snapshotOfSubtree
+}
+export type { EditResult, ValueEditResult, Refusal, AddedReference, ContentsPrecheck, ContentsEditResult, SubtreeSnapshot, SubtreeNodeSnapshot }

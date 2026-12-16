@@ -1,38 +1,24 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
-  import { invalidate } from '$app/navigation'
-  import { pageEditorData } from '#lib/script/components/page/editorData.js'
-  import { page } from '$app/state'
   import { Button, Input, Label, Modal, } from '#lib/components/ui/index.js'
-  import { alertPending, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
-  import type { SubmitFunction } from '$app/forms'
+  import { useEditorState } from './editorContext.js'
+  import { savePreviewURL } from './editorCommands.js'
 
   interface Props {
     value: string
   }
   const { value }: Props = $props()
+  const editor = useEditorState()
   let isModalOpen = $state(false)
+  let draft = $state('')
 
   const toggleModal = () => {
+    draft = value
     isModalOpen = !isModalOpen
   }
-  const failureMessage = (reason: string): string => {
-    if (reason.startsWith('conflict/modified-since')) return 'Changed elsewhere. Reload to see the latest version.'
-    return reason === '' ? 'Edit failed' : reason
-  }
-  const enhanceEdit: SubmitFunction = () => {
-    const alert = alertPending('Editing')
-    return async ({ result }) => {
-      alert.close()
-      if (result.type !== 'success') {
-        const reason = result.type === 'failure' ? String((result.data as Record<string, unknown> | undefined)?.reason ?? '') : ''
-        toastError(failureMessage(reason))
-        return
-      }
-      await invalidate(pageEditorData)
-      toastSuccess('Edit successful')
-      isModalOpen = false
-    }
+
+  async function submit (event: SubmitEvent) {
+    event.preventDefault()
+    if (await savePreviewURL(editor, editor.savedPage.name, draft)) isModalOpen = false
   }
 </script>
 
@@ -41,11 +27,10 @@
 </button>
 
 <Modal title="Edit preview URL:" bind:open={isModalOpen}>
-    <form action="?/changePreviewURL" method="post" use:enhance={enhanceEdit} class="w-full space-y-3">
-        <input type="hidden" name="version" value={page.data.version} />
+    <form onsubmit={submit} class="w-full space-y-3">
         <Label>
             Preview URL:
-            <Input type="url" name="value" {value} class="w-full mt-1"/>
+            <Input type="url" name="value" bind:value={draft} class="w-full mt-1"/>
         </Label>
         <Button preset="filled" class="mt-4 w-full" type="submit">
             Save

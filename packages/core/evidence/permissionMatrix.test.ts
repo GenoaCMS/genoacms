@@ -152,6 +152,14 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   getPageEntryVersioned: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1' }),
   readStoredPageEntry: async () => ({ stored: { name: 'home', history: [], future: [] }, version: 'v1' }),
   openPageEntry: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1', headers: [] }),
+  isPageBuilt: async () => false,
+  sharedHeaderReader: () => async () => null,
+  rebuiltPage: async (page: unknown) => ({ page, headers: new Map() }),
+  // Stands for a whole-page save: the outcome is handed to the authorization the service passes.
+  applyPageContents: async (_name: string, _version: string, _submitted: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
+    await authorize?.({ ok: true, content: true, structure: false, addedReferences: [], changedNodeUids: [] })
+    return { version: 'v2', result: { ok: true }, page: { name: 'home', history: [], future: [] }, headers: new Map() }
+  },
   savePageEntry: async () => 'v2',
   createPageIfAbsent: async () => 'v1',
   setWebhookURLs: async () => 'v2',
@@ -165,8 +173,15 @@ vi.mock('#lib/script/components/page/page.server.js', () => ({
   deletePageEntry: async () => {}
 }))
 
-vi.mock('#lib/script/components/page/draft.server.js', () => ({
-  signPageDraft: async () => ({ envelope: {}, signedAt: 0, built: false })
+vi.mock('#lib/script/components/page/preview/grant.server.js', () => ({
+  signPreviewGrant: async () => ({ grant: {}, issuedAt: 0, expiresAt: 1, publications: {}, pageURLs: {}, storageURLs: {} })
+}))
+
+vi.mock('#lib/script/components/page/tree/index.js', () => ({
+  readsOfOneBuild: () => ({}),
+  publishedReference: async () => ({ type: 'prebuilt' }),
+  getStorageResourceURL: async () => '',
+  pageEntryToReadableTree: async () => ({})
 }))
 
 vi.mock('#lib/script/authorization/declared.server.js', () => ({
@@ -276,11 +291,6 @@ const awaitingRFC0065: ReadonlySet<string> = new Set([
 ])
 const DELIVERY_ID = '0b5c6a3e-2f4d-4c8a-9e1b-7d3f5a6c8e90'
 
-const pagesAfterRFC0069 = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
-  await importModule('#lib/script/components/page/user.server.js')
-
-const awaitingRFC0069: ReadonlySet<string> = new Set(['signUserPageDraft'])
-
 // ---------------------------------------------------------------------------------------------
 // The operation table: every gated service function, invoked for real.
 // ---------------------------------------------------------------------------------------------
@@ -375,9 +385,14 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserPageEntry: ctx => pagesService.getUserPageEntry(ctx, 'home'),
   getUserPageEntryVersioned: ctx => pagesService.getUserPageEntryVersioned(ctx, 'home'),
   openUserPageEntry: ctx => pagesService.openUserPageEntry(ctx, 'home'),
-  signUserPageDraft: async ctx => await (await pagesAfterRFC0069()).signUserPageDraft(ctx, 'home'),
+  issueUserPreviewGrant: ctx => pagesService.issueUserPreviewGrant(ctx, 'home', 'key'),
+  resolveUserPreviewComponentPin: ctx => pagesService.resolveUserPreviewComponentPin(ctx, 'uid-1'),
+  resolveUserPreviewLinkURL: ctx => pagesService.resolveUserPreviewLinkURL(ctx, 'home'),
+  resolveUserPreviewStorageURL: ctx => pagesService.resolveUserPreviewStorageURL(ctx, { bucket: BUCKET, name: 'photo.jpg' }),
   createUserPage: ctx => pagesService.createUserPage(ctx, 'about', 'uid-1'),
   editUserNode: ctx => pagesService.editUserNode(ctx, 'home', 'v1', {}),
+  saveUserPageContents: ctx => pagesService.saveUserPageContents(ctx, 'home', 'v1', {}),
+  buildUserPageContents: ctx => pagesService.buildUserPageContents(ctx, 'home', 'v1', {}),
   addUserChildNode: ctx => pagesService.addUserChildNode(ctx, 'home', 'v1', { parent: 'root', slot: 'slot', componentUID: 'uid-1' }),
   moveUserNode: ctx => pagesService.moveUserNode(ctx, 'home', 'v1', { node: 'n', parent: 'root', slot: 'slot' }),
   removeUserNode: ctx => pagesService.removeUserNode(ctx, 'home', 'v1', 'n'),
@@ -517,12 +532,6 @@ describe('default deny', () => {
     }
   })
 
-  it('ENF-1: refuses a principal with no grants at RFC-0069\'s service functions', async () => {
-    for (const operation of awaitingRFC0069) {
-      expect(await isAllowed('Nobody', operation)).toBe(false)
-    }
-  })
-
   it('ENF-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
     for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
@@ -647,15 +656,6 @@ describe('a Tier-1 declared administrator', () => {
         permitted = false
       }
       expect(permitted).toBe(true)
-    }
-  })
-})
-
-describe('a Tier-1 declared administrator, at RFC-0069\'s service functions', () => {
-  it('ENF-3, PGE-10: is permitted there too', async () => {
-    const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
-    for (const operation of awaitingRFC0069) {
-      await operations[operation](declaredAdmin)
     }
   })
 })

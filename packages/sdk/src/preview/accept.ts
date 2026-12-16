@@ -20,9 +20,9 @@ type Answer = { kind: 'accepted' } | { kind: 'refused', reason: string } | undef
 
 const refused = (reason: string): Answer => ({ kind: 'refused', reason })
 
-// PRV-1
-const verifiedDraft = async (verifier: Verifier, candidate: unknown): Promise<Read<PageDraft>> => {
-  const verdict = await verifier.pageDraft(candidate)
+// PRV-1, PRV-4
+const verifiedDraft = async (verifier: Verifier, candidate: unknown, grant: unknown): Promise<Read<PageDraft>> => {
+  const verdict = await verifier.pageDraft(candidate, grant)
   return verdict.valid ? { ok: true, value: verdict.value } : { ok: false, reason: verdict.reason }
 }
 
@@ -54,8 +54,8 @@ const showUnlessRefused = (accepting: Accepting, draft: PageDraft, page: DraftPa
 }
 
 // PRV-3
-const judge = async (accepting: Accepting, candidate: unknown): Promise<Answer> => {
-  const draft = await verifiedDraft(accepting.verifier, candidate)
+const judge = async (accepting: Accepting, candidate: unknown, grant: unknown): Promise<Answer> => {
+  const draft = await verifiedDraft(accepting.verifier, candidate, grant)
   if (!draft.ok) return refused(draft.reason)
   const early = boardRefusal(accepting.board, draft.value)
   if (early !== undefined) return refused(early)
@@ -71,10 +71,27 @@ const failureReason = (error: unknown): string => {
   return `preview-failed: ${String(error)}`
 }
 
-const acceptDraft = async (accepting: Accepting, candidate: unknown): Promise<Answer> => {
-  const answer = await judge(accepting, candidate).catch(error => refused(failureReason(error)))
+const acceptDraft = async (accepting: Accepting, candidate: unknown, grant: unknown): Promise<Answer> => {
+  const answer = await judge(accepting, candidate, grant).catch(error => refused(failureReason(error)))
   return accepting.isOpen() ? answer : undefined
 }
 
-export { acceptDraft }
+/**
+ * PRV-3: the resolvers, each remembering what it read until the channel that wraps them closes.
+ * A read that failed is not remembered, so the next draft asks again.
+ */
+const rememberingDocuments = (documents: DocumentResolvers): DocumentResolvers =>
+  Object.fromEntries(Object.entries(documents).map(([collection, resolve]) => {
+    const reads = new Map<string, Promise<unknown>>()
+    return [collection, async (id: string): Promise<unknown> => {
+      const known = reads.get(id)
+      if (known !== undefined) return await known
+      const read = resolve(id)
+      reads.set(id, read)
+      read.catch(() => { reads.delete(id) })
+      return await read
+    }]
+  }))
+
+export { acceptDraft, rememberingDocuments }
 export type { Accepting, Answer }

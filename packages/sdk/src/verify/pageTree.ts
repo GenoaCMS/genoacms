@@ -21,6 +21,11 @@ type ReadableAttributeValue =
   | DocumentReference[]
 
 interface ReadablePageNode {
+  /**
+   * Which node of the page editor's working tree this is. Present in preview drafts only; a
+   * published tree carries none, so production renders no preview attribute (PRV-5).
+   */
+  nodeUid?: string
   /** The component's name. For a prebuilt node, what the consumer resolves against its own map. */
   component: string
   /**
@@ -81,7 +86,10 @@ const isReferenceList = (value: unknown): value is DocumentReference[] =>
 const isNodeList = (value: ReadableAttributeValue): value is ReadablePageNode[] =>
   Array.isArray(value) && !value.every(member => typeof member === 'string') && !isReferenceList(value)
 
-const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
+/** TRD-2: whether a node may carry `nodeUid`, which only a preview draft does. */
+interface ReadOptions { allowNodeUid?: boolean }
+
+const readAttributeValue = (value: JsonValue, options: ReadOptions): Read<ReadableAttributeValue> => {
   if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
     return { ok: true, value }
   }
@@ -95,7 +103,7 @@ const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
 
   const nodes: ReadablePageNode[] = []
   for (const member of value) {
-    const node = readNode(member)
+    const node = readNode(member, options)
     if (!node.ok) return node
     nodes.push(node.value)
   }
@@ -103,10 +111,10 @@ const readAttributeValue = (value: JsonValue): Read<ReadableAttributeValue> => {
 }
 
 // TRD-2
-const readNode = (candidate: JsonValue): Read<ReadablePageNode> => {
+const readNode = (candidate: JsonValue, options: ReadOptions = {}): Read<ReadablePageNode> => {
   if (!isRecord(candidate)) return failed('node-not-an-object')
 
-  const { component, type, uid, publicationId, data } = candidate
+  const { component, type, uid, publicationId, data, nodeUid } = candidate
   if (typeof component !== 'string' || component.length === 0) return failed('node-missing-component')
   // TRD-2
   if (type !== 'prebuilt' && type !== 'dynamic') return failed('node-unknown-type')
@@ -114,11 +122,14 @@ const readNode = (candidate: JsonValue): Read<ReadablePageNode> => {
   if (uid !== undefined && typeof uid !== 'string') return failed('node-uid-not-a-string')
   // TRD-2
   if ((uid === undefined) !== (publicationId === undefined)) return failed('node-half-pinned')
+  // TRD-2
+  if (nodeUid !== undefined && !options.allowNodeUid) return failed('node-uid-unexpected')
+  if (nodeUid !== undefined && (typeof nodeUid !== 'string' || nodeUid.length === 0)) return failed('node-uid-invalid')
   if (!isRecord(data)) return failed('node-missing-data')
 
   const read: Record<string, ReadableAttributeValue> = {}
   for (const [name, value] of Object.entries(data)) {
-    const attribute = readAttributeValue(value)
+    const attribute = readAttributeValue(value, options)
     if (!attribute.ok) return failed(`${attribute.reason} (at '${name}')`)
     read[name] = attribute.value
   }
@@ -128,6 +139,7 @@ const readNode = (candidate: JsonValue): Read<ReadablePageNode> => {
     value: {
       component,
       type,
+      ...(nodeUid === undefined ? {} : { nodeUid: nodeUid as string }),
       ...(uid === undefined ? {} : { uid }),
       ...(publicationId === undefined ? {} : { publicationId }),
       data: read
@@ -177,4 +189,4 @@ const pinnedPublications = (root: ReadablePageNode): PublicationPin[] =>
     .map(node => ({ uid: node.uid, publicationId: node.publicationId, type: node.type }))
 
 export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications, isNodeList, isReferenceList }
-export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read }
+export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read, ReadOptions }

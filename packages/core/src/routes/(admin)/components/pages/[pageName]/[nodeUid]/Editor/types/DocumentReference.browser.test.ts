@@ -4,6 +4,7 @@ import DocumentReference from './DocumentReference.svelte'
 import { page } from 'vitest/browser'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { reactive } from '#lib/script/testing/reactive.svelte.js'
+import { STORED_REFERENCES } from '../../../storedReferences.js'
 import { cellOf } from '../../../../../../collections/[collectionName]/listing.js'
 import '../../../../../../../../app.css'
 
@@ -18,8 +19,7 @@ type ReferencedDocument = Reference & (
 
 const mockedPage = vi.hoisted(() => ({
   data: {
-    pickable: {} as Record<string, string[]>,
-    referencedDocuments: Promise.resolve([]) as Promise<unknown[]>,
+    readableCollections: [] as string[],
     grants: [] as unknown[]
   }
 }))
@@ -28,6 +28,7 @@ const pickedDocument = vi.hoisted(() => vi.fn(async (reference: { collection: st
 
 vi.mock('$app/state', () => ({ page: mockedPage }))
 vi.mock('../../documents.remote', () => ({ pickedDocument }))
+vi.mock('../../../page.remote.js', () => ({ nodeReferencedDocuments: vi.fn() }))
 
 let mounted: ReturnType<typeof mount> | undefined
 const channels: BroadcastChannel[] = []
@@ -86,13 +87,13 @@ function attributeData ({ value, accepted, maxItems }: Opening) {
 async function open (opening: Opening): Promise<{ sent: () => Reference[][] }> {
   const sent: Reference[][] = []
   mockedPage.data = {
-    pickable: { 'refs-1': opening.pickable ?? [] },
-    referencedDocuments: opening.documents ?? Promise.resolve([]),
+    readableCollections: opening.pickable ?? [],
     grants: opening.grants ?? []
   }
   const data = reactive(attributeData(opening))
   mounted = mount(DocumentReference as unknown as Component<Record<string, unknown>>, {
     target: document.body,
+    context: new Map([[STORED_REFERENCES, async () => await (opening.documents ?? Promise.resolve([]))]]),
     props: {
       data,
       onvalue: (next: Reference[]) => {
@@ -262,5 +263,21 @@ describe('the referenced documents', () => {
     await page.getByRole('button', { name: 'Remove a/1' }).click()
 
     expect(editor.sent().at(-1)).toEqual([reference('b', '2'), reference('a', '3')])
+  })
+})
+
+describe('ordering the references', () => {
+  it('PGE-16, PGE-17, PGE-22: document references reorder with Move Up/Down and picker preserves interleaved order', async () => {
+    const editor = await open({ value: [reference('a', '1'), reference('b', '1'), reference('a', '2')], pickable: ['a', 'b'] })
+
+    await page.getByRole('button', { name: 'Move Up b/1' }).click()
+    expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2')])
+
+    await pick('a', ['1', '2', '3'])
+    expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2'), reference('a', '3')])
+
+    await page.getByRole('button', { name: 'Move Down b/1' }).click()
+    expect(editor.sent().at(-1)).toEqual([reference('a', '1'), reference('b', '1'), reference('a', '2'), reference('a', '3')])
+    expect(page.getByRole('button', { name: 'Move Up a/1' }).element()).toBeDisabled()
   })
 })

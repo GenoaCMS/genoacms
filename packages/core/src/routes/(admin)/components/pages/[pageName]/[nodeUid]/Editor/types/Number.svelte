@@ -7,14 +7,15 @@
 
   interface Props {
     data: AttributeData<NumberAttributeType>
-    onvalue: (v: string) => void
+    onvalue: (v: number) => void
   }
   const { data, onvalue }: Props = $props()
 
   const step = $derived(data.schema.multipleOf && data.schema.multipleOf > 0 ? data.schema.multipleOf : 'any')
 
   function oninput (e: Event) {
-    onvalue((e.target as HTMLInputElement).value)
+    const { valueAsNumber } = e.target as HTMLInputElement
+    onvalue(Number.isNaN(valueAsNumber) ? 0 : valueAsNumber)
   }
 </script>
 
@@ -27,7 +28,7 @@
       {data.name}
     </h3>
   </div>
-    <Input type="number" bind:value={data.value} min={data.schema.minimum ?? undefined}
+    <Input type="number" value={data.value} min={data.schema.minimum ?? undefined}
            max={data.schema.maximum ?? undefined} {step}
            required={!isNullable(data.schema)} {oninput}/>
 </Card>

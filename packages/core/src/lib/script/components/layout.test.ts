@@ -1,25 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { validator } from '@exodus/schemasafe'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, storedPage, readFlatted,
-  headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, treePath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storePage, storedPage, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, treePath } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { pageRequest as request, runPageAction } from '#lib/script/testing/pageCommands.js'
 import { attributeTypeInits } from './componentHeader/component/attributeInits'
 import { componentHeaderSchema } from './componentHeader/component/schemas'
 import { requireDistinctAttributeNames, requireUnreservedAttributeNames } from './componentHeader/component/attributeNames'
 
 vi.setConfig({ testTimeout: 30_000 })
 
-const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 const writes = vi.hoisted(() => ({ names: [] as string[] }))
 
-vi.mock('$app/server', () => ({
-  command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
-  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
-  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
-  getRequestEvent: () => request
+vi.mock('$app/server', async () => ({
+  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
@@ -43,7 +39,6 @@ const { saveComponentRemote: saveComponentForm } = await import('../../../routes
 const { publishComponentRemote: publishForm } = await import('../../../routes/(admin)/components/registrar/[componentId]/publish.remote')
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const editorOne = await import('../../../routes/(admin)/components/editor/[componentId]/+page.server')
-const nodeRoute = await import('../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
 const pagesList = await import('../../../routes/(admin)/components/pages/+page.server')
 const { listComponentHeaderReferences, getComponentHeaderHistory } = await import('./componentHeader/io.server')
 const { getComponentDefinitionHistory } = await import('./editor/io')
@@ -113,16 +108,16 @@ describe('what is stored, and where', () => {
     const rootUid = storedPage('home').contents.rootNodeUid
 
     const sent = JSON.stringify(node(rootUid, card, { heading: 'edited' }))
-    await runAction(nodeRoute.actions, 'update', { componentNode: sent, version: created }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runPageAction('update', { componentNode: sent, version: created }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
     const edited = version(entryPath('home'))
     expect(edited).not.toBe(created)
     expect(memory.has(treePath('home'))).toBe(false)
 
-    await runAction(nodeRoute.actions, 'updateAndGenerateTree', { componentNode: sent, version: edited }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runPageAction('updateAndGenerateTree', { componentNode: sent, version: edited }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
     expect(memory.text(treePath('home'))!.startsWith('{')).toBe(true)
     expect(memory.json(treePath('home'))).toHaveProperty('signature')
     const firstBuild = version(treePath('home'))
-    await runAction(nodeRoute.actions, 'updateAndGenerateTree', { componentNode: sent, version: version(entryPath('home')) }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runPageAction('updateAndGenerateTree', { componentNode: sent, version: version(entryPath('home')) }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
     expect(version(treePath('home'))).not.toBe(firstBuild)
   })
 
@@ -178,7 +173,7 @@ describe('stepping a history', () => {
     expect(memory.snapshot()).toEqual(before)
 
     const page = version(entryPath('home'))
-    await runAction(nodeRoute.actions, 'undo', { version: page }, { auth: everything, params: { pageName: 'home', nodeUid: 'n1' } })
+    await runPageAction('undo', { version: page }, { auth: everything, params: { pageName: 'home', nodeUid: 'n1' } })
     expect(version(entryPath('home'))).not.toBe(page)
   })
 })

@@ -22,7 +22,7 @@ const DynamicNode = ({ node }: { node: ResolvedDynamicNode }): ReactNode => {
   const view = useProvidedView()
   const element = useRef<HTMLDivElement>(null)
   useEffect(() => placeInto(element.current as HTMLDivElement, node, view), [node, view])
-  return <div ref={element} style={{ display: 'contents' }} />
+  return <div ref={element} style={{ display: 'contents' }} {...(node.nodeUid === undefined ? {} : { 'data-genoa-node': node.nodeUid })} />
 }
 
 export { DynamicNode }

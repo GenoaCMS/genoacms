@@ -36,7 +36,7 @@ const DynamicNode = defineComponent({
     watch(() => props.node, place, { flush: 'post' })
     onBeforeUnmount(() => { remove?.() })
 
-    return () => h('div', { ref: element, style: 'display: contents' })
+    return () => h('div', { ref: element, style: 'display: contents', ...(props.node.nodeUid === undefined ? {} : { 'data-genoa-node': props.node.nodeUid }) })
   }
 })
 

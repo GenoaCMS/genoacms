@@ -2,22 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import {
-  attribute, header, node, pageEntry, storeComponent, storePublishedComponent, storePage, headerPath, entryPath
-} from '#lib/script/testing/components.js'
+import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storePage, headerPath, entryPath } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
+import { pageRequest as request, runPageAction } from '#lib/script/testing/pageCommands.js'
 import { setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
 import type { LogRecord } from '@genoacms/contracts/logging'
 
-const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
-
 vi.setConfig({ testTimeout: 30_000 })
 
-vi.mock('$app/server', () => ({
-  command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
-  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
-  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
-  getRequestEvent: () => request
+vi.mock('$app/server', async () => ({
+  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
@@ -37,7 +33,6 @@ const { createComponent } = await import('../../../routes/(admin)/components/reg
 const { updateComponent } = await import('../../../routes/(admin)/components/registrar/[componentId]/update.remote')
 const pagesList = await import('../../../routes/(admin)/components/pages/+page.server')
 const pageLayout = await import('../../../routes/(admin)/components/pages/[pageName]/+layout.server')
-const nodeRoute = await import('../../../routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server')
 const editor = await import('./editor/user.server')
 const headers = await import('./componentHeader/user.server')
 const publication = await import('./publication/user.server')
@@ -161,19 +156,19 @@ describe('page permissions', () => {
     ['creating a page', ['pages:structure_edit'], async auth =>
       await runAction(pagesList.actions, 'createPage', { name: `created-${Math.random()}`, componentUID: card.uid }, { auth })],
     ['adding a child node', ['pages:read', 'pages:structure_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'addChildNode', { componentUID: card.uid, attributeUID: 'children', version: page() }, stored(auth, 'root'))],
+      await runPageAction('addChildNode', { componentUID: card.uid, attributeUID: 'children', version: page() }, stored(auth, 'root'))],
     ['editing the values of a node', ['pages:read', 'pages:content_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'update', { componentNode: edited('x'), version: page() }, stored(auth))],
+      await runPageAction('update', { componentNode: edited('x'), version: page() }, stored(auth))],
     ['editing the preview URL', ['pages:read', 'pages:content_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'changePreviewURL', { value: 'https://a.test/', version: page() }, stored(auth))],
+      await runPageAction('changePreviewURL', { value: 'https://a.test/', version: page() }, stored(auth))],
     ['changing a slot of a node', ['pages:read', 'pages:structure_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'update', { componentNode: reorder(), version: page() }, stored(auth, 'root'))],
+      await runPageAction('update', { componentNode: reorder(), version: page() }, stored(auth, 'root'))],
     ['undoing', ['pages:read', 'pages:content_edit', 'pages:structure_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'undo', { version: page() }, stored(auth))],
+      await runPageAction('undo', { version: page() }, stored(auth))],
     ['redoing', ['pages:read', 'pages:content_edit', 'pages:structure_edit'], async auth =>
-      await runAction(nodeRoute.actions, 'redo', { version: page() }, stored(auth))],
+      await runPageAction('redo', { version: page() }, stored(auth))],
     ['building', ['pages:read', 'pages:content_edit', 'pages:publish'], async auth =>
-      await runAction(nodeRoute.actions, 'updateAndGenerateTree', { componentNode: edited('built'), version: page() }, stored(auth))],
+      await runPageAction('updateAndGenerateTree', { componentNode: edited('built'), version: page() }, stored(auth))],
     ['deleting', ['pages:delete'], async auth => {
       const fields = { ids: JSON.stringify(['home']), names: JSON.stringify(['home']), confirmation: 'home' }
       return await runAction(pagesList.actions, 'deleteSelected', fields, { auth })

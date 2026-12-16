@@ -4,7 +4,7 @@ import {
   KEY_REGISTRY_DOCUMENT, readRegistry, readKeyFile, type KeyRegistry, type RegistryKey, type ResolvedKey
 } from './registry.js'
 import { ManifestCache } from './manifestCache.js'
-import { PAGE_TREE_DOCUMENT, readPageTree, type ReadablePageNode } from './pageTree.js'
+import { PAGE_TREE_DOCUMENT, readPageTree, type ReadablePageNode, type Read } from './pageTree.js'
 import {
   PUBLICATION_DOCUMENT,
   WEB_ESMODULE,
@@ -18,6 +18,10 @@ import {
 import type { JsonValue } from './canonical.js'
 import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.js'
 import { PAGE_DRAFT_DOCUMENT, readPageDraft, type PageDraft } from './pageDraft.js'
+import {
+  PREVIEW_GRANT_DOCUMENT, MAX_PREVIEW_GRANT_TTL_MS, readPreviewGrant, type VerifiedPreviewGrant
+} from './previewGrant.js'
+import { digest, type JsonValue as Json } from './canonical.js'
 
 /** Either answer a verifier has. Never thrown. */
 type Verdict<T> =
@@ -134,6 +138,42 @@ interface PublishedComponent {
 
 const ignoreUntilAwaited = (): void => {}
 
+/** PRV-4: how many verified grants a verifier remembers, oldest forgotten first. */
+const GRANT_CACHE_SIZE = 32
+
+/** PRV-3: how many verified publications a verifier remembers, oldest forgotten first. */
+const PUBLICATION_CACHE_SIZE = 256
+
+const hex = (bytes: Uint8Array): string => [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
+
+/** PRV-4: what a grant is remembered by: the digest of the whole envelope, signature included. */
+const grantCacheKey = (candidate: unknown): string | undefined => {
+  if (peekUnverifiedHeader(candidate) === undefined) return undefined
+  const { alg, keyId, type, payload, signature } = candidate as Record<string, Json>
+  try {
+    return hex(digest({ alg, keyId, type, payload, signature }))
+  } catch {
+    return undefined
+  }
+}
+
+const rememberOldestFirst = <T>(cache: Map<string, T>, key: string, value: T, size: number): void => {
+  cache.set(key, value)
+  if (cache.size > size) cache.delete(cache.keys().next().value as string)
+}
+
+// PRV-4
+const lifetimeRefusal = ({ issuedAt, expiresAt }: VerifiedPreviewGrant, now: number): string | undefined => {
+  if (expiresAt - issuedAt > MAX_PREVIEW_GRANT_TTL_MS) return 'preview-grant-ttl-exceeded'
+  if (now >= expiresAt) return 'preview-grant-expired'
+  return undefined
+}
+
+interface RememberedPublication {
+  publication: ComponentPublication
+  issuerKeyId: string
+}
+
 const isMark = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
@@ -156,6 +196,10 @@ class Verifier {
   readonly #manifest = new ManifestCache(async () => await this.#readRegistry())
   // VFY-1
   readonly #resolutions = new Map<string, Promise<ResolvedKey | string>>()
+  // PRV-4
+  readonly #grants = new Map<string, VerifiedPreviewGrant>()
+  // PRV-3
+  readonly #publications = new Map<string, RememberedPublication>()
 
   constructor (options: VerifierOptions) {
     if (getAlgorithm(ROOT_ALGORITHM) === undefined) {
@@ -242,6 +286,8 @@ class Verifier {
   async verifyDocument (candidate: unknown, expectedType: string): Promise<Verdict<JsonValue>> {
     const header = peekUnverifiedHeader(candidate)
     if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
+    // ENV-1: a document of another type is refused without resolving the key that signed it.
+    if (header.type !== expectedType) return { valid: false, reason: `envelope-wrong-type: expected ${expectedType}, found ${header.type}` }
 
     const registry = await this.#manifest.listing(header.keyId) // TRD-4
     if (!registry.valid) return registry
@@ -274,16 +320,67 @@ class Verifier {
     return { valid: true, value: read.value }
   }
 
-  /**
-   * A draft the CMS signed for a preview: its signature verified, then its payload read. A draft has
-   * no expiry, and it is never a published page.
-   */
-  async pageDraft (candidate: unknown): Promise<Verdict<PageDraft>> {
-    const verified = await this.verifyDocument(candidate, PAGE_DRAFT_DOCUMENT)
-    if (!verified.valid) return verified
+  /** Why a key that signed something remembered is no longer trusted, or `undefined` while it is (TRD-4). */
+  async #issuerRefusal (keyId: string): Promise<{ valid: false, reason: string } | undefined> {
+    const registry = await this.#manifest.listing(keyId)
+    if (!registry.valid) return registry
+    const entry = registry.value.keys.find(key => key.keyId === keyId)
+    if (entry !== undefined && entry.revokedAt === undefined) return undefined
+    return { valid: false, reason: `key-unresolvable: ${keyId} is unknown or revoked` }
+  }
 
-    const read = readPageDraft(verified.value)
+  async #remembered (key: string, now: number): Promise<Verdict<VerifiedPreviewGrant> | undefined> {
+    const grant = this.#grants.get(key)
+    if (grant === undefined) return undefined
+    const refusal = await this.#issuerRefusal(grant.issuerKeyId)
+    if (refusal !== undefined) this.#grants.delete(key)
+    if (refusal !== undefined) return refusal
+    const expired = lifetimeRefusal(grant, now)
+    return expired === undefined ? { valid: true, value: grant } : { valid: false, reason: expired }
+  }
+
+  /**
+   * A grant the CMS signed, delegating the signing of one page's drafts to a browser's ephemeral key
+   * (PRV-4): its signature verified, its payload read, and its lifetime judged against `now`.
+   */
+  async previewGrant (candidate: unknown, now: number = Date.now()): Promise<Verdict<VerifiedPreviewGrant>> {
+    const key = grantCacheKey(candidate)
+    const known = key === undefined ? undefined : await this.#remembered(key, now)
+    if (known !== undefined) return known
+
+    const verified = await this.verifyDocument(candidate, PREVIEW_GRANT_DOCUMENT)
+    if (!verified.valid) return verified
+    const read = readPreviewGrant(verified.value)
     if (!read.ok) return { valid: false, reason: read.reason }
+
+    const grant = { ...read.value, issuerKeyId: (peekUnverifiedHeader(candidate) as { keyId: string }).keyId }
+    const refusal = lifetimeRefusal(grant, now)
+    if (refusal !== undefined) return { valid: false, reason: refusal }
+    if (key !== undefined) rememberOldestFirst(this.#grants, key, grant, GRANT_CACHE_SIZE)
+    return { valid: true, value: grant }
+  }
+
+  /**
+   * A draft the editor's ephemeral key signed under a grant (PRV-1, PRV-4): the grant verified first,
+   * then the draft against the key the grant delegates, then the page the grant is scoped to.
+   */
+  async pageDraft (candidate: unknown, grant: unknown, now: number = Date.now()): Promise<Verdict<PageDraft>> {
+    const delegation = await this.previewGrant(grant, now)
+    if (!delegation.valid) return delegation
+    const { alg, keyId, page, publicKeyBytes } = delegation.value
+
+    const header = peekUnverifiedHeader(candidate)
+    if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
+    const premature = rejectBeforeKey(candidate, PAGE_DRAFT_DOCUMENT, alg)
+    if (premature !== undefined) return { valid: false, reason: premature }
+    if (header.keyId !== keyId) return { valid: false, reason: 'preview-grant-key-mismatch' }
+
+    const verified = verifyEnvelope(candidate, PAGE_DRAFT_DOCUMENT, { alg, publicKey: publicKeyBytes })
+    if (!verified.valid) return { valid: false, reason: verified.reason }
+
+    const read = readPageDraft(verified.payload)
+    if (!read.ok) return { valid: false, reason: read.reason }
+    if (read.value.name !== page) return { valid: false, reason: `preview-grant-wrong-page: '${read.value.name}'` }
     return { valid: true, value: read.value }
   }
 
@@ -315,13 +412,8 @@ class Verifier {
   async component (
     pin: { uid: string, publicationId: string, type?: ComponentType }
   ): Promise<Verdict<PublishedComponent> | undefined> {
-    const verified = await this.fetchVerified(
-      publicationPath(pin.uid, pin.publicationId), PUBLICATION_DOCUMENT
-    )
-    if (verified === undefined) return undefined
-    if (!verified.valid) return verified
-
-    const read = readPublication(verified.value)
+    const read = await this.#publicationOf(pin)
+    if (read === undefined) return undefined
     if (!read.ok) return { valid: false, reason: read.reason }
 
     const pinned = matchesPin(read.value, pin)
@@ -340,6 +432,34 @@ class Verifier {
     }
   }
 
+
+  /**
+   * The verified, read publication a pin names, from memory while the key that signed it is still
+   * trusted (PRV-3): a publication is immutable, so only that key can change the answer.
+   */
+  async #publicationOf (
+    pin: { uid: string, publicationId: string }
+  ): Promise<Read<ComponentPublication> | undefined> {
+    const key = `${pin.uid}/${pin.publicationId}`
+    const remembered = this.#publications.get(key)
+    if (remembered !== undefined) {
+      const refusal = await this.#issuerRefusal(remembered.issuerKeyId)
+      if (refusal === undefined) return { ok: true, value: remembered.publication }
+      this.#publications.delete(key)
+    }
+    const path = publicationPath(pin.uid, pin.publicationId)
+    this.#startLoadingRegistry()
+    const candidate = await this.#readJSON(path)
+    if (candidate === undefined) return undefined
+    const verified = await this.verifyDocument(candidate, PUBLICATION_DOCUMENT)
+    if (!verified.valid) return { ok: false, reason: verified.reason }
+    const read = readPublication(verified.value)
+    if (read.ok) {
+      const issuerKeyId = (peekUnverifiedHeader(candidate) as { keyId: string }).keyId
+      rememberOldestFirst(this.#publications, key, { publication: read.value, issuerKeyId }, PUBLICATION_CACHE_SIZE)
+    }
+    return read
+  }
 
   /**
    * Fetches a path and verifies it as the document type the caller expects. The registry starts loading

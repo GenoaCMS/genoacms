@@ -4,9 +4,9 @@
 
     interface Props {
       schema: ComponentHeader
+      onpick: (schema: ComponentHeader) => void
     }
-    const { schema }: Props = $props()
+    const { schema, onpick }: Props = $props()
 </script>
 
-<input type="hidden" name="componentUID" value={schema.uid}>
-<CardLink type="submit" icon="box" text={schema.name} class="w-full"/>
+<CardLink type="button" icon="box" text={schema.name} class="w-full" onclick={() => { onpick(schema) }}/>

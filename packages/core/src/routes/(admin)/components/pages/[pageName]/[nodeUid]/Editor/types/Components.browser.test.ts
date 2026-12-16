@@ -14,9 +14,11 @@ const mockedPage = vi.hoisted(() => ({
 
 vi.mock('$app/state', () => ({ page: mockedPage }))
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }))
-vi.mock('$app/navigation', () => ({ invalidate: vi.fn() }))
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }))
 
 const { default: Components } = await import('./Components.svelte')
+const { PageEditorState } = await import('../../../editorState.svelte.js')
+const { EDITOR_STATE } = await import('../../../editorContext.js')
 
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -57,10 +59,27 @@ function openSlot (
     version: 'v1',
     composableComponents
   }
+  const slot = slotData(allowed)
+  const editor = new PageEditorState({
+    version: 'v1',
+    page: {
+      name: 'home',
+      previewURL: '',
+      contents: { rootNodeUid: 'root', nodes: { root: { uid: 'root', entryReference: 'c0', name: 'Root', data: { [slot.uid]: slot } } } },
+      history: [],
+      future: [],
+      lastModified: new Date(0).toISOString()
+    },
+    componentSchemas: [],
+    canUndo: false,
+    canRedo: false,
+    built: false
+  } as never)
   mounted = mount(Components, {
     target: document.body,
+    context: new Map([[EDITOR_STATE, editor]]),
     props: {
-      data: slotData(allowed),
+      data: slot,
       onvalue: () => {}
     }
   })
