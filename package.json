@@ -26,7 +26,7 @@
     "docs:dev": "pnpm --filter @genoacms/docs dev",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only",
-    "release": "changeset publish",
+    "release": "pnpm --filter=!@genoacms/core --filter=!@genoacms/docs --filter=!./packages/demo-* run build && npm_config_ignore_scripts=true changeset publish",
     "docs:check": "node docs/tools/check-docs.mjs docs"
   },
   "devDependencies": {
