@@ -1,5 +1,14 @@
 # @genoacms/demo-vue
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [[`52b315c`](https://github.com/GenoaCMS/genoacms/commit/52b315c81e2b6b05d5d9a1bf80df4b96e7883d26)]:
+  - @genoacms/sdk@0.4.0
+  - @genoacms/vue@0.2.0
+  - @genoacms/demo-support@0.0.4
+
 ## 0.0.4
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@genoacms/demo-vanilla",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "description": "A plain JavaScript consumer rendering a GenoaCMS page through @genoacms/sdk",
   "type": "module",
