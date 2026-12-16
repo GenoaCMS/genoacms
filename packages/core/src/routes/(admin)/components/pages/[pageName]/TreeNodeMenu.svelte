@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state'
   import type { ComponentHeader, ComponentsAttributeMetaSchema } from '#lib/script/components/componentHeader/component/types.js'
   import type { PageContents } from '#lib/script/components/page/entry/types.js'
   import { extractSubtreeSnapshot } from '#lib/script/components/page/summary.js'
@@ -84,12 +85,20 @@
     toastSuccess('Copied')
   }
 
-  function pasteInto (slot: string) {
+  async function pasteInto (slot: string) {
     close()
     const snapshot = readSubtreeClipboard()
     if (snapshot === undefined) {
       toastError('Nothing copied yet')
       return
+    }
+    const pending = page.data?.composableComponents as Promise<ComponentHeader[]> | undefined
+    if (editor !== undefined && pending !== undefined) {
+      try {
+        editor.mergeSchemas(await pending)
+      } catch {
+        // fall through with already-loaded schemas
+      }
     }
     editor?.pasteSubtree(node.uid, slot, snapshot)
   }

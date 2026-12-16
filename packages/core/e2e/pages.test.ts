@@ -637,10 +637,12 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(stringInput)
       await stringInput.fill(`${text} unsaved`)
       await shown(dirtyBadge(page))
-      const dialogs: string[] = []
-      page.once('dialog', dialog => { dialogs.push(dialog.type()); dialog.dismiss() })
-      await page.getByRole('link', { name: 'Components' }).first().click()
-      expect(dialogs).toEqual(['confirm'])
+      const [dialog] = await Promise.all([
+        page.waitForEvent('dialog', { timeout: SLOW_MS }),
+        page.getByRole('link', { name: 'Components' }).first().click()
+      ])
+      expect(dialog.type()).toBe('confirm')
+      await dialog.dismiss()
       expect(page.url()).toContain(`/components/pages/${encodeURIComponent(name)}`)
       await stringInput.blur()
       await page.keyboard.press('ControlOrMeta+z')
