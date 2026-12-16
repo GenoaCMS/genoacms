@@ -1,6 +1,7 @@
 <script lang="ts">
   import TopPanel from '#lib/components/TopPanel.svelte'
   import CardLink from '#lib/components/CardLink.svelte'
+  import HubGrid from '#lib/components/HubGrid.svelte'
   import PermissionGate from '#lib/components/PermissionGate.svelte'
   import type { PermissionDemand } from '#lib/script/authorization/gate.js'
 
@@ -12,11 +13,11 @@
    * dishonesty these gates exist to remove.
    */
   const sections = [
-    { href: '/configuration/iam', icon: 'person-badge', text: 'Roles and access', permission: { anyOf: ['config:roles:manage', 'config:users:manage'] }, align: 'md:m-0 md:ms-auto' },
-    { href: '/configuration/keys', icon: 'key', text: 'Signing keys', permission: 'config:keys:manage', align: '' },
-    { href: '/configuration/security', icon: 'shield-lock', text: 'Security policy', permission: 'config:security:manage', align: 'md:m-0 md:me-auto' },
-    { href: '/configuration/webhooks', icon: 'broadcast', text: 'Webhooks', permission: 'config:webhooks:manage', align: '' }
-  ] satisfies Array<{ href: string, icon: string, text: string, permission: PermissionDemand, align: string }>
+    { href: '/configuration/iam', icon: 'person-badge', text: 'Roles and access', permission: { anyOf: ['config:roles:manage', 'config:users:manage'] } },
+    { href: '/configuration/keys', icon: 'key', text: 'Signing keys', permission: 'config:keys:manage' },
+    { href: '/configuration/security', icon: 'shield-lock', text: 'Security policy', permission: 'config:security:manage' },
+    { href: '/configuration/webhooks', icon: 'broadcast', text: 'Webhooks', permission: 'config:webhooks:manage' }
+  ] satisfies Array<{ href: string, icon: string, text: string, permission: PermissionDemand }>
 </script>
 
 <div class="h-full flex flex-col">
@@ -26,14 +27,12 @@
         </h1>
     </TopPanel>
 
-    <div class="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-10 p-4 md:p-5 md:h-full content-start md:content-center">
+    <HubGrid>
         {#each sections as section (section.href)}
             <PermissionGate permission={section.permission}>
-                <div class="aspect-square m-auto {section.align} w-full 2xl:w-1/2">
-                    <CardLink href={section.href} icon={section.icon} text={section.text} />
-                </div>
+                <CardLink href={section.href} icon={section.icon} text={section.text} />
             </PermissionGate>
         {/each}
-    </div>
+    </HubGrid>
 
 </div>
