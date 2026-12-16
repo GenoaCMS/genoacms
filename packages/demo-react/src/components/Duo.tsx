@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Children } from '@genoacms/react'
+import { Children, useGenoaNode } from '@genoacms/react'
 import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { idOf } from './site'
@@ -21,7 +21,7 @@ interface DuoProps {
 }
 
 const Duo = (props: DuoProps): ReactNode =>
-  <section className={ui.section} id={idOf(props.anchor)}>
+  <section {...useGenoaNode()} className={ui.section} id={idOf(props.anchor)}>
     <div className={ui.duoGrid}>
       <Column eyebrow={props.startEyebrow} heading={props.startHeading} intro={props.startIntro} content={props.start} />
       <Column eyebrow={props.endEyebrow} heading={props.endHeading} intro={props.endIntro} content={props.end} />

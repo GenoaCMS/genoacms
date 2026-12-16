@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
-  import { Children } from '@genoacms/svelte'
+  import { Children, useGenoaNode } from '@genoacms/svelte'
   import { cssImageOf } from '@genoacms/demo-support/site'
   import { ui } from '@genoacms/demo-support/ui'
 
@@ -11,9 +11,10 @@
   } = $props()
 
   const image = $derived(cssImageOf(background))
+  const editable = useGenoaNode()
 </script>
 
-<section class={ui.hero} style:--hero-image={image === '' ? undefined : image}>
+<section use:editable class={ui.hero} style:--hero-image={image === '' ? undefined : image}>
   <div class={ui.heroGrid}>
     <div class={ui.heroText}>
       <span class={ui.heroEyebrow}>{eyebrow}</span>

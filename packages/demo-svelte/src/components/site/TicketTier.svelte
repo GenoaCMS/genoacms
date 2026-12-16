@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGenoaNode } from '@genoacms/svelte'
   import { linesOf } from '@genoacms/demo-support/site'
   import { ui } from '@genoacms/demo-support/ui'
 
@@ -7,9 +8,10 @@
   } = $props()
 
   const perkList = $derived(linesOf(perks))
+  const editable = useGenoaNode()
 </script>
 
-<article class={highlighted ? ui.ticketHighlighted : ui.ticket}>
+<article use:editable class={highlighted ? ui.ticketHighlighted : ui.ticket}>
   {#if highlighted}<span class={ui.ticketBadge}>Most popular</span>{/if}
   <p class={ui.ticketName}>{name}</p>
   <p class={ui.ticketPrice}>{price}</p>

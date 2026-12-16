@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Children } from '@genoacms/react'
+import { Children, useGenoaNode } from '@genoacms/react'
 import type { ResolvedNode } from '@genoacms/sdk'
 import { columnsOf, cssImageOf, initialsOf, linesOf } from '@genoacms/demo-support/site'
 import { ui } from '@genoacms/demo-support/ui'
@@ -13,7 +13,7 @@ interface SitePageProps { brand: string, tagline: string, ctaLabel: string, ctaL
 const SitePage = ({ brand, tagline, ctaLabel, ctaLink, body, footer }: SitePageProps): ReactNode =>
   <>
     <a className={ui.skipLink} href="#content">Skip to content</a>
-    <header className={ui.header} id="top">
+    <header {...useGenoaNode()} className={ui.header} id="top">
       <div className={ui.headerInner}>
         <a className={ui.brand} href="#top">
           <span className={ui.brandName}>{brand}</span>
@@ -36,7 +36,7 @@ interface HeroProps {
 const Hero = ({ eyebrow, heading, lead, primaryLabel, primaryLink, secondaryLabel, secondaryLink, aside, background }: HeroProps): ReactNode => {
   const image = cssImageOf(background)
   return (
-    <section className={ui.hero} style={image === '' ? undefined : { '--hero-image': image } as CSSProperties}>
+    <section {...useGenoaNode()} className={ui.hero} style={image === '' ? undefined : { '--hero-image': image } as CSSProperties}>
       <div className={ui.heroGrid}>
         <div className={ui.heroText}>
           <span className={ui.heroEyebrow}>{eyebrow}</span>
@@ -54,16 +54,16 @@ const Hero = ({ eyebrow, heading, lead, primaryLabel, primaryLink, secondaryLabe
 }
 
 const StatsBand = ({ stats }: { stats: readonly ResolvedNode[] }): ReactNode =>
-  <section className={ui.stats}><div className={ui.statsInner}><Children nodes={stats} /></div></section>
+  <section {...useGenoaNode()} className={ui.stats}><div className={ui.statsInner}><Children nodes={stats} /></div></section>
 
 const Stat = ({ value, label }: { value: string, label: string }): ReactNode =>
-  <div className={ui.stat}>
+  <div {...useGenoaNode()} className={ui.stat}>
     <span className={ui.statValue}>{value}</span>
     <span className={ui.statLabel}>{label}</span>
   </div>
 
 const Marquee = ({ text }: { text: string }): ReactNode =>
-  <div className={ui.marquee} role="img" aria-label={text}>
+  <div {...useGenoaNode()} className={ui.marquee} role="img" aria-label={text}>
     <div className={ui.marqueeTrack} aria-hidden="true">
       {Array.from({ length: 8 }, (_, index) => <span className={ui.marqueeItem} key={index}>{text}</span>)}
     </div>
@@ -72,7 +72,7 @@ const Marquee = ({ text }: { text: string }): ReactNode =>
 interface SectionProps { anchor: string, eyebrow: string, heading: string, intro: string, content: readonly ResolvedNode[] }
 
 const Section = ({ anchor, eyebrow, heading, intro, content }: SectionProps): ReactNode =>
-  <section className={ui.section} id={idOf(anchor)}>
+  <section {...useGenoaNode()} className={ui.section} id={idOf(anchor)}>
     <div className={ui.sectionInner}>
       {eyebrow !== '' && <p className={ui.eyebrow}>{eyebrow}</p>}
       <h2 className={ui.heading}>{heading}</h2>
@@ -82,17 +82,17 @@ const Section = ({ anchor, eyebrow, heading, intro, content }: SectionProps): Re
   </section>
 
 const Grid = ({ columns, items }: { columns: number, items: readonly ResolvedNode[] }): ReactNode =>
-  <div className={ui.grid} style={{ '--grid-columns': columnsOf(columns) } as CSSProperties}><Children nodes={items} /></div>
+  <div {...useGenoaNode()} className={ui.grid} style={{ '--grid-columns': columnsOf(columns) } as CSSProperties}><Children nodes={items} /></div>
 
 const FeatureCard = ({ tag, title, body }: { tag: string, title: string, body: string }): ReactNode =>
-  <article className={ui.feature}>
+  <article {...useGenoaNode()} className={ui.feature}>
     {tag !== '' && <span className={ui.featureTag}>{tag}</span>}
     <h3 className={ui.featureTitle}>{title}</h3>
     <p className={ui.featureBody}>{body}</p>
   </article>
 
 const SpeakerCard = ({ name, role, photo, talk }: { name: string, role: string, photo: string, talk: string }): ReactNode =>
-  <article className={ui.speaker}>
+  <article {...useGenoaNode()} className={ui.speaker}>
     {photo === ''
       ? <div className={ui.speakerPhoto} aria-hidden="true">{initialsOf(name)}</div>
       : <img className={ui.speakerPhoto} src={photo} alt={name} loading="lazy" />}
@@ -104,7 +104,7 @@ const SpeakerCard = ({ name, role, photo, talk }: { name: string, role: string, 
   </article>
 
 const AgendaItem = ({ time, title, speaker, track }: { time: string, title: string, speaker: string, track: string }): ReactNode =>
-  <div className={ui.agenda}>
+  <div {...useGenoaNode()} className={ui.agenda}>
     <span className={ui.agendaTime}>{time}</span>
     <div>
       <p className={ui.agendaTitle}>{title}</p>
@@ -116,7 +116,7 @@ const AgendaItem = ({ time, title, speaker, track }: { time: string, title: stri
 interface TicketTierProps { name: string, price: string, perks: string, highlighted: boolean, ctaLabel: string, ctaLink: string }
 
 const TicketTier = ({ name, price, perks, highlighted, ctaLabel, ctaLink }: TicketTierProps): ReactNode =>
-  <article className={highlighted ? ui.ticketHighlighted : ui.ticket}>
+  <article {...useGenoaNode()} className={highlighted ? ui.ticketHighlighted : ui.ticket}>
     {highlighted && <span className={ui.ticketBadge}>Most popular</span>}
     <p className={ui.ticketName}>{name}</p>
     <p className={ui.ticketPrice}>{price}</p>
@@ -125,13 +125,13 @@ const TicketTier = ({ name, price, perks, highlighted, ctaLabel, ctaLink }: Tick
   </article>
 
 const FaqItem = ({ question, answer }: { question: string, answer: string }): ReactNode =>
-  <details className={ui.faq}>
+  <details {...useGenoaNode()} className={ui.faq}>
     <summary className={ui.faqQuestion}>{question}</summary>
     <p className={ui.faqAnswer}>{answer}</p>
   </details>
 
 const ContactCard = ({ heading, lines, email, phone }: { heading: string, lines: string, email: string, phone: string }): ReactNode =>
-  <article className={ui.contact}>
+  <article {...useGenoaNode()} className={ui.contact}>
     <h3 className={ui.contactHeading}>{heading}</h3>
     {lines !== '' && <p className={ui.contactLines}>{lines}</p>}
     {email !== '' && <a className={ui.contactLink} href={`mailto:${email}`}>{email}</a>}

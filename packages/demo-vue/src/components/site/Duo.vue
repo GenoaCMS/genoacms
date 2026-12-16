@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Children } from '@genoacms/vue'
+import { Children, useGenoaNode } from '@genoacms/vue'
 import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 
@@ -8,10 +8,11 @@ defineProps<{
   startEyebrow: string, startHeading: string, startIntro: string, start: readonly ResolvedNode[]
   endEyebrow: string, endHeading: string, endIntro: string, end: readonly ResolvedNode[]
 }>()
+const editable = useGenoaNode()
 </script>
 
 <template>
-  <section :id="anchor === '' ? undefined : anchor" :class="ui.section">
+  <section v-bind="editable" :id="anchor === '' ? undefined : anchor" :class="ui.section">
     <div :class="ui.duoGrid">
       <div
         v-for="(column, index) in [

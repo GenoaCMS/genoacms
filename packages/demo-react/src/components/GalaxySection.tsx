@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Children } from '@genoacms/react'
+import { Children, useGenoaNode } from '@genoacms/react'
 import type { ResolvedNode } from '@genoacms/sdk'
 import { ui } from '@genoacms/demo-support/ui'
 import { galaxy } from '../galaxy'
@@ -12,7 +12,7 @@ const GalaxySection = ({ anchor, eyebrow, heading, intro, content }: GalaxySecti
   useEffect(() => canvas.current === null ? undefined : galaxy.mount(canvas.current), [])
 
   return (
-    <section className={ui.galaxy} id={idOf(anchor)}>
+    <section {...useGenoaNode()} className={ui.galaxy} id={idOf(anchor)}>
       <div className={ui.galaxyHead}>
         {eyebrow !== '' && <p className={ui.eyebrow}>{eyebrow}</p>}
         <h2 className={ui.heading}>{heading}</h2>

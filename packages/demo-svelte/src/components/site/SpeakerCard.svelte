@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { useGenoaNode } from '@genoacms/svelte'
   import { initialsOf } from '@genoacms/demo-support/site'
   import { ui } from '@genoacms/demo-support/ui'
 
   const { name, role, photo, talk }: { name: string, role: string, photo: string, talk: string } = $props()
+  const editable = useGenoaNode()
 </script>
 
-<article class={ui.speaker}>
+<article use:editable class={ui.speaker}>
   {#if photo === ''}
     <div class={ui.speakerPhoto} aria-hidden="true">{initialsOf(name)}</div>
   {:else}

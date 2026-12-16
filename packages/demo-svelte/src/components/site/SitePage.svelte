@@ -1,15 +1,16 @@
 <script lang="ts">
   import type { ResolvedNode } from '@genoacms/sdk'
-  import { Children } from '@genoacms/svelte'
+  import { Children, useGenoaNode } from '@genoacms/svelte'
   import { ui } from '@genoacms/demo-support/ui'
 
   const { brand, tagline, ctaLabel, ctaLink, body, footer }: {
     brand: string, tagline: string, ctaLabel: string, ctaLink: string, body: readonly ResolvedNode[], footer: string
   } = $props()
+  const editable = useGenoaNode()
 </script>
 
 <a class={ui.skipLink} href="#content">Skip to content</a>
-<header class={ui.header} id="top">
+<header use:editable class={ui.header} id="top">
   <div class={ui.headerInner}>
     <a class={ui.brand} href="#top">
       <span class={ui.brandName}>{brand}</span>
