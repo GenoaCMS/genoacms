@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { flushSync, mount, unmount, type Component } from 'svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { LinkAttributeValue } from '#lib/script/components/componentHeader/component/types.js'
 import '../../../../../../../../app.css'
 
@@ -38,17 +38,31 @@ async function open (value: LinkAttributeValue[]): Promise<{ sent: () => LinkAtt
   return { sent: () => sent }
 }
 
+async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', index = 0): Promise<void> {
+  const button = page.getByRole('button', { name: handle, exact: true }).nth(index).element() as HTMLElement
+  button.focus()
+  await userEvent.keyboard('{Enter}')
+  flushSync()
+  await userEvent.keyboard(`{${key}}`)
+  flushSync()
+  await userEvent.keyboard('{Escape}')
+  flushSync()
+}
+
 describe('ordering the links', () => {
-  it('PGE-22, PGE-12: links reorder with Move Up/Down preserving per-row draft state and remove individually', async () => {
+  it('PGE-22, PGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually', async () => {
     const editor = await open([{ isExternal: false, pageName: 'home' }, { isExternal: false, pageName: 'about' }])
     await page.getByRole('checkbox', { name: 'External' }).nth(1).click()
     await page.getByPlaceholder('https://example.com').fill('https://example.com/x')
     expect(editor.sent().at(-1)).toEqual([{ isExternal: false, pageName: 'home' }, { isExternal: true, url: 'https://example.com/x' }])
 
-    await page.getByRole('button', { name: 'Move Up' }).nth(1).click()
+    const handles = page.getByRole('button', { name: 'Drag link' }).elements()
+    expect(handles).toHaveLength(2)
+    for (const handle of handles) expect(handle.parentElement?.firstElementChild).toBe(handle)
+    expect(page.getByRole('button', { name: /Move (Up|Down)/ }).elements()).toHaveLength(0)
+
+    await dragByKeyboard('Drag link', 'ArrowUp', 1)
     expect(editor.sent().at(-1)).toEqual([{ isExternal: true, url: 'https://example.com/x' }, { isExternal: false, pageName: 'home' }])
-    expect(page.getByRole('button', { name: 'Move Up' }).nth(0).element()).toBeDisabled()
-    expect(page.getByRole('button', { name: 'Move Down' }).nth(1).element()).toBeDisabled()
 
     await page.getByRole('checkbox', { name: 'External' }).nth(0).click()
     expect(editor.sent().at(-1)).toEqual([{ isExternal: false, pageName: 'about' }, { isExternal: false, pageName: 'home' }])

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { flushSync, mount, unmount, type Component } from 'svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { reactive } from '#lib/script/testing/reactive.svelte.js'
 import '../../../../../../../../app.css'
 
@@ -71,11 +71,28 @@ async function pick (chosen: Resource[]): Promise<Message[]> {
   return received
 }
 
+async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', index = 0): Promise<void> {
+  const button = page.getByRole('button', { name: handle, exact: true }).nth(index).element() as HTMLElement
+  button.focus()
+  await userEvent.keyboard('{Enter}')
+  flushSync()
+  await userEvent.keyboard(`{${key}}`)
+  flushSync()
+  await userEvent.keyboard('{Escape}')
+  flushSync()
+}
+
 describe('ordering the files', () => {
-  it('PGE-22: storage resources reorder with Move Up/Down, remove individually, and preserve order on picker confirm', async () => {
+  it('PGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm', async () => {
     const editor = await open([file('1.png'), file('2.png')])
 
-    await page.getByRole('button', { name: 'Move Down 1.png' }).click()
+    for (const handle of ['Drag 1.png', 'Drag 2.png']) {
+      const button = page.getByRole('button', { name: handle }).element()
+      expect(button.parentElement?.firstElementChild).toBe(button)
+    }
+    expect(page.getByRole('button', { name: /Move (Up|Down)/ }).elements()).toHaveLength(0)
+
+    await dragByKeyboard('Drag 1.png', 'ArrowDown')
     expect(editor.sent().at(-1)).toEqual([file('2.png'), file('1.png')])
 
     await pick([file('1.png'), file('2.png'), file('3.png')])

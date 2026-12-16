@@ -6,7 +6,7 @@
   import Link from './Link.svelte'
   import { Card } from '#lib/components/ui/index.js'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
-  import OrderControls from '#lib/components/OrderControls.svelte'
+  import DragHandle from '#lib/components/DragHandle.svelte'
   import Sortable from '#lib/components/Sortable.svelte'
   import { page } from '$app/state'
 
@@ -52,12 +52,14 @@
     </h3>
   </div>
   <Sortable data={rows} keyOf={row => row.id} type="page-links-{data.uid}" onorder={emit}>
-    {#snippet item(row, controls)}
+    {#snippet item(row)}
       <div class="py-2">
-        <Link value={row.link} pages={page.data.pages} onvalue={(value) => updateLink(row.id, value)} />
-        <div class="flex justify-end gap-1 px-3">
-          <OrderControls {...controls} />
-          <button type="button" class="btn-icon btn-icon-sm hover:preset-tonal-error" aria-label="Remove" onclick={() => removeLink(row.id)}>
+        <div class="flex items-start gap-1">
+          <DragHandle label="link" />
+          <div class="flex-1 min-w-0">
+            <Link value={row.link} pages={page.data.pages} onvalue={(value) => updateLink(row.id, value)} />
+          </div>
+          <button type="button" class="btn-icon btn-icon-sm hover:preset-tonal-error shrink-0" aria-label="Remove" onclick={() => removeLink(row.id)}>
             <i class="bi bi-trash" aria-hidden="true"></i>
           </button>
         </div>

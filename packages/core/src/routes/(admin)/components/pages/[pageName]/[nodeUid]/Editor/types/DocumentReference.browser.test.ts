@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { flushSync, mount, unmount, type Component } from 'svelte'
 import DocumentReference from './DocumentReference.svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { reactive } from '#lib/script/testing/reactive.svelte.js'
 import { STORED_REFERENCES } from '../../../storedReferences.js'
@@ -266,18 +266,30 @@ describe('the referenced documents', () => {
   })
 })
 
-describe('ordering the references', () => {
-  it('PGE-16, PGE-17, PGE-22: document references reorder with Move Up/Down and picker preserves interleaved order', async () => {
-    const editor = await open({ value: [reference('a', '1'), reference('b', '1'), reference('a', '2')], pickable: ['a', 'b'] })
+async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', index = 0): Promise<void> {
+  const button = page.getByRole('button', { name: handle, exact: true }).nth(index).element() as HTMLElement
+  button.focus()
+  await userEvent.keyboard('{Enter}')
+  flushSync()
+  await userEvent.keyboard(`{${key}}`)
+  flushSync()
+  await userEvent.keyboard('{Escape}')
+  flushSync()
+}
 
-    await page.getByRole('button', { name: 'Move Up b/1' }).click()
+describe('ordering the references', () => {
+  it('PGE-16, PGE-17, PGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order', async () => {
+    const editor = await open({ value: [reference('a', '1'), reference('b', '1'), reference('a', '2')], pickable: ['a', 'b'] })
+    for (const handle of ['Drag a/1', 'Drag b/1', 'Drag a/2']) {
+      const button = page.getByRole('button', { name: handle }).element()
+      expect(button.parentElement?.firstElementChild).toBe(button)
+    }
+    expect(page.getByRole('button', { name: /Move (Up|Down)/ }).elements()).toHaveLength(0)
+
+    await dragByKeyboard('Drag b/1', 'ArrowUp')
     expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2')])
 
     await pick('a', ['1', '2', '3'])
     expect(editor.sent().at(-1)).toEqual([reference('b', '1'), reference('a', '1'), reference('a', '2'), reference('a', '3')])
-
-    await page.getByRole('button', { name: 'Move Down b/1' }).click()
-    expect(editor.sent().at(-1)).toEqual([reference('a', '1'), reference('b', '1'), reference('a', '2'), reference('a', '3')])
-    expect(page.getByRole('button', { name: 'Move Up a/1' }).element()).toBeDisabled()
   })
 })

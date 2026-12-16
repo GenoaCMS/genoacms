@@ -6,17 +6,15 @@
   import { readSubtreeClipboard, writeSubtreeClipboard } from '#lib/script/components/page/clipboard.js'
   import { confirmationModal, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import ComponentPicker from './ComponentPicker.svelte'
-  import MoveNodeModal from './MoveNodeModal.svelte'
   import { findEditorState } from './editorContext.js'
   import { holderOf, slotsOf, type OutlineNode } from './treeOutline.js'
 
   interface Props {
     node: OutlineNode
     contents: PageContents
-    componentSchemas: Record<string, ComponentHeader>
     isRoot: boolean
   }
-  const { node, contents, componentSchemas, isRoot }: Props = $props()
+  const { node, contents, isRoot }: Props = $props()
 
   const editor = findEditorState()
 
@@ -26,7 +24,6 @@
   let isOpen = $state(false)
   let chooser = $state<Chooser | undefined>()
   let isPickerOpen = $state(false)
-  let isMoveOpen = $state(false)
   let target = $state<Target | undefined>()
 
   const slots = $derived(node.slots)
@@ -109,11 +106,6 @@
     if (confirmation.isConfirmed) editor?.removeNode(node.uid)
   }
 
-  function move () {
-    close()
-    isMoveOpen = true
-  }
-
   function onkeydown (event: KeyboardEvent) {
     if (event.key === 'Escape') close()
   }
@@ -147,7 +139,6 @@
           <button type="button" role="menuitem" class="text-start p-2 hover:preset-tonal" onclick={() => { chooseSlot('paste') }}>Paste into slot</button>
         {/if}
         {#if !isRoot}
-          <button type="button" role="menuitem" class="text-start p-2 hover:preset-tonal" onclick={move}>Move to…</button>
           <button type="button" role="menuitem" class="text-start p-2 hover:preset-tonal text-error-600-400" onclick={remove}>Delete</button>
         {/if}
       {/if}
@@ -156,6 +147,3 @@
 </div>
 
 <ComponentPicker bind:open={isPickerOpen} slot={slotSchema} onpick={addPicked} />
-{#if isMoveOpen && editor !== undefined}
-  <MoveNodeModal bind:open={isMoveOpen} nodeUid={node.uid} {contents} {componentSchemas} {editor} />
-{/if}

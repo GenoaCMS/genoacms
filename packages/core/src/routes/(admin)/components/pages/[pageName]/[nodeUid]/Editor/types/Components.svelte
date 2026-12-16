@@ -22,21 +22,16 @@
   const editor = useEditorState()
 
   let isModalOpen = $state(false)
-  let position = $state<number | undefined>()
   const allNodes = $derived(editor.workingContents.nodes)
   const parentUid = $derived(editor.activeNodeUid)
 
-  const openPicker = (at?: number) => {
-    position = at
+  const openPicker = () => {
     isModalOpen = true
   }
   // PGE-2, PGE-21
   function addComponent (schema: ComponentHeader) {
-    editor.addChild(parentUid, data.uid, schema, position)
+    editor.addChild(parentUid, data.uid, schema)
   }
-  const indexOf = (uid: string): number => data.value.indexOf(uid)
-  const addAbove = (uid: string) => { openPicker(indexOf(uid)) }
-  const addBelow = (uid: string) => { openPicker(indexOf(uid) + 1) }
   const deleteNode = (uid: string) => { editor.removeNode(uid) }
   const duplicate = (uid: string) => { editor.duplicateNode(uid) }
 
@@ -69,16 +64,13 @@
   </div>
   <div class="flex flex-col">
     <Sortable data={data.value} onorder={onvalue} isId type="page-slot-{data.uid}">
-      {#snippet item(id, controls)}
+      {#snippet item(id)}
         {@const node = allNodes[id]}
         {#if node !== undefined}
           <Subcomponent
             {node}
             attributeOrder={headerOf(id)?.attributeOrder}
-            {controls}
             ondelete={deleteNode}
-            onaddabove={addAbove}
-            onaddbelow={addBelow}
             onduplicate={duplicate}
             oncopy={copy}
           />
@@ -89,7 +81,7 @@
   <div class="w-full flex items-center justify-center gap-6 py-3">
     <button
       type="button"
-      onclick={() => { openPicker() }}
+      onclick={openPicker}
       class="cursor-pointer"
       aria-label="Add component"
     >

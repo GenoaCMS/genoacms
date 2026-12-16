@@ -9,6 +9,7 @@
     buildClientReadableTree, createEphemeralPreviewSigner, unresolvedReferences, type DraftContext
   } from '#lib/script/components/page/preview/clientDraft.js'
   import { headersOf } from './schemaMaps.js'
+  import DragSeparator from './DragSeparator.svelte'
   import { resourceKey } from '#lib/script/components/page/preview/clientReferences.js'
   import { issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL } from './draft.remote'
 
@@ -18,8 +19,9 @@
     workingContents: PageContents
     componentSchemas: Record<string, ComponentHeader>
     activeNodeUid: string
+    disablePointerEvents?: boolean
   }
-  const { page, previewURL, workingContents, componentSchemas, activeNodeUid }: Props = $props()
+  const { page, previewURL, workingContents, componentSchemas, activeNodeUid, disablePointerEvents = false }: Props = $props()
 
   const DEBOUNCE_MS = 80
   const REFRESH_MARGIN_MS = 60_000
@@ -32,6 +34,9 @@
     { name: 'Tablet', width: '768px' },
     { name: 'Mobile', width: '375px' }
   ] as const
+
+  const MINIMUM_WIDTH_PX = 280
+  const HANDLE_GUTTER_PX = 16
 
   interface Grant extends DraftContext {
     grant: PreviewDraft['grant']
@@ -46,6 +51,10 @@
   let status = $state<PreviewStatus>({ kind: 'quiet' })
   let width = $state<string>(PRESETS[0].width)
   let reloads = $state(0)
+  let box = $state<HTMLDivElement | null>(null)
+  let availableWidth = $state(0)
+  let resizeStart = $state<{ x: number, width: number } | undefined>()
+  const isResizing = $derived(resizeStart !== undefined)
   let channel: EditorChannel | undefined
   const signer = createEphemeralPreviewSigner()
   let grant: Promise<Grant> | undefined
@@ -135,6 +144,18 @@
     goto(`/components/pages/${page}/${nodeUid}`, { shallow: true })
   }
 
+  function beginResize (event: PointerEvent): void {
+    if (box !== null) resizeStart = { x: event.clientX, width: box.offsetWidth }
+  }
+
+  // DRF-2: the box is centred, so its right edge moves by half of what its width changes.
+  function resize (event: PointerEvent): void {
+    if (resizeStart === undefined) return
+    const next = resizeStart.width + 2 * (event.clientX - resizeStart.x)
+    const widest = availableWidth - HANDLE_GUTTER_PX
+    width = `${Math.round(Math.max(MINIMUM_WIDTH_PX, Math.min(next, widest)))}px`
+  }
+
   $effect(() => {
     const currentOrigin = origin
     if (currentOrigin === undefined || frame === null) return
@@ -190,15 +211,22 @@
         <button type="button" class="btn btn-sm hover:preset-tonal" class:preset-tonal={width === preset.width} aria-pressed={width === preset.width}
           onclick={() => { width = preset.width }}>{preset.name}</button>
       {/each}
+      {#if width !== '100%'}
+        <span class="text-xs opacity-70 tabular-nums">{width}</span>
+      {/if}
       <button type="button" class="btn-icon btn-icon-sm hover:preset-tonal ms-auto" aria-label="Reload" onclick={() => { reloads += 1 }}>
         <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
       </button>
     </div>
-    <div class="flex-grow min-h-0 overflow-auto flex justify-center">
-      <div class="h-full shrink-0" style:width>
+    <div class="flex-grow min-h-0 overflow-auto flex justify-center px-2" bind:clientWidth={availableWidth}>
+      <div bind:this={box} class="relative h-full shrink-0" style:width>
         {#key reloads}
-          <iframe bind:this={frame} src={previewURL} title="Preview" class="w-full h-full border border-surface-200-800 rounded"></iframe>
+          <iframe bind:this={frame} src={previewURL} title="Preview" class="w-full h-full border border-surface-200-800 rounded"
+            class:pointer-events-none={isResizing || disablePointerEvents}></iframe>
         {/key}
+        <DragSeparator label="Resize preview width"
+          class="absolute inset-y-0 left-full w-2 cursor-ew-resize rounded bg-surface-200-800 hover:bg-primary-500/40"
+          onbegin={beginResize} onmove={resize} onfinish={() => { resizeStart = undefined }} />
       </div>
     </div>
     {#if status.kind === 'unavailable'}

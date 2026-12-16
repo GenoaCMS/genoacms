@@ -4,6 +4,7 @@
   import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
   import type { GuardedNavigation } from '#lib/components/unsavedChanges.js'
   import { page } from '$app/state'
+  import { Tabs } from '@skeletonlabs/skeleton-svelte'
   import TopPanel from '#lib/components/TopPanel.svelte'
   import PermissionGate from '#lib/components/PermissionGate.svelte'
   import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte'
@@ -16,6 +17,7 @@
   import PreviewFrame from './PreviewFrame.svelte'
   import PageTree from './PageTree.svelte'
   import Breadcrumbs from './Breadcrumbs.svelte'
+  import SplitPane from './SplitPane.svelte'
   import { PageEditorState } from './editorState.svelte.js'
   import { provideEditorState } from './editorContext.js'
   import { holdsEitherEdit } from './editPermission.js'
@@ -38,6 +40,10 @@
 
   const pageName = $derived(editor.savedPage.name)
   const canEdit = $derived(holdsEitherEdit(page.data.grants))
+
+  // PGE-23
+  let activeTab = $state('component')
+  const showComponentTab = () => { activeTab = 'component' }
 
   // PGE-19: merge composable catalog headers into editor.componentSchemas for cross-page paste.
   $effect(() => {
@@ -82,7 +88,7 @@
 
 <UnsavedChangesGuard dirty={editor.dirty} shouldGuard={leavesThisPage} />
 
-<div class="h-full flex flex-col @container">
+<div class="h-full flex flex-col @container lg:overflow-hidden">
   <TopPanel hrefBack="" onclick={backClickAction}>
     <h1 class="text-2xl">
       {pageName}
@@ -106,23 +112,33 @@
     {/snippet}
   </TopPanel>
 
-  <div class="flex-grow grid lg:grid-cols-6">
-    <div class="order-1 lg:order-0 lg:col-span-4 min-w-0 flex justify-center items-center bg-surface-100-900/30 border-x border-surface-200-800 p-4">
+  <SplitPane side={editorPanel}>
+    {#snippet preview(isResizingSplit: boolean)}
       <PreviewFrame
         page={pageName}
         previewURL={editor.savedPage.previewURL}
         workingContents={editor.workingContents}
         componentSchemas={editor.componentSchemas}
         activeNodeUid={editor.activeNodeUid}
+        disablePointerEvents={isResizingSplit}
       />
-    </div>
-    <div class="order-0 lg:order-1 lg:col-span-2 min-w-0">
-      <details open class="border-b border-surface-200-800">
-        <summary class="cursor-pointer px-4 py-2 font-medium">Page tree</summary>
-        <PageTree contents={editor.workingContents} componentSchemas={editor.componentSchemas} activeNodeUid={editor.activeNodeUid} />
-      </details>
+    {/snippet}
+  </SplitPane>
+</div>
+
+{#snippet editorPanel()}
+  <Tabs value={activeTab} onValueChange={(e) => { activeTab = e.value }}>
+    <Tabs.List class="px-4 pt-2">
+      <Tabs.Trigger value="component">Component</Tabs.Trigger>
+      <Tabs.Trigger value="structure">Structure</Tabs.Trigger>
+      <Tabs.Indicator />
+    </Tabs.List>
+    <Tabs.Content value="component">
       <Breadcrumbs contents={editor.workingContents} componentSchemas={editor.componentSchemas} activeNodeUid={editor.activeNodeUid} />
       {@render children()}
-    </div>
-  </div>
-</div>
+    </Tabs.Content>
+    <Tabs.Content value="structure">
+      <PageTree contents={editor.workingContents} componentSchemas={editor.componentSchemas} activeNodeUid={editor.activeNodeUid} onselect={showComponentTab} />
+    </Tabs.Content>
+  </Tabs>
+{/snippet}

@@ -2,16 +2,9 @@
   import type { Snippet } from 'svelte'
   import { dragHandleZone } from 'svelte-dnd-action'
 
-  interface ItemControls {
-    index: number
-    count: number
-    moveUp: () => void
-    moveDown: () => void
-  }
-
   interface Props {
     data: Array<T>,
-    item: Snippet<[T, ItemControls]>,
+    item: Snippet<[T]>,
     isId?: boolean,
     keyOf?: (item: T, index: number) => string,
     type?: string,
@@ -42,19 +35,6 @@
   function extractData (items: Array<SortableItem>) {
     return items.map(i => i.data)
   }
-  function swapped (from: number, to: number): Array<T> {
-    const next = [...data]
-    ;[next[from], next[to]] = [next[to], next[from]]
-    return next
-  }
-  function controlsOf (index: number): ItemControls {
-    return {
-      index,
-      count: data.length,
-      moveUp: () => { if (index > 0) onorder(swapped(index, index - 1)) },
-      moveDown: () => { if (index < data.length - 1) onorder(swapped(index, index + 1)) }
-    }
-  }
   $effect(() => {
     if (!isSorting) items = getItems(data)
   })
@@ -64,7 +44,7 @@
   use:dragHandleZone={{ items, flipDurationMs, type }}
   onconsider={handleDndConsider}
   onfinalize={handleDndFinalize}>
-  {#each items as { id, data: value }, index (id)}
-    {@render item(value, controlsOf(index))}
+  {#each items as { id, data: value } (id)}
+    {@render item(value)}
   {/each}
 </div>

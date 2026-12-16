@@ -167,6 +167,37 @@ const fromSite = (site: unknown, data: unknown): void => {
 const sentOf = (site: { postMessage: ReturnType<typeof vi.fn> }, kind: string): Array<Record<string, any>> =>
   site.postMessage.mock.calls.map(([message]) => message).filter(message => message.kind === kind)
 
+describe('the resizable preview box', () => {
+  it('DRF-2: dragging the edge sets a free width and the presets still apply', async () => {
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => undefined)
+    await show(SITE_URL)
+    const box = frames()[0].parentElement as HTMLElement
+    const handle = page.getByRole('separator', { name: 'Resize preview width' }).element()
+    const pointer = (type: string, clientX: number): void => {
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX }))
+      flushSync()
+    }
+
+    await page.getByRole('button', { name: 'Mobile' }).click()
+    pointer('pointerdown', 500)
+    expect(frames()[0].classList.contains('pointer-events-none')).toBe(true)
+    pointer('pointermove', 480)
+    expect(box.style.width).toBe('335px')
+    await expect.element(page.getByText('335px')).toBeVisible()
+    pointer('pointermove', 0)
+    expect(box.style.width).toBe('280px')
+    pointer('pointerup', 0)
+    expect(frames()[0].classList.contains('pointer-events-none')).toBe(false)
+    pointer('pointermove', 600)
+    expect(box.style.width).toBe('280px')
+
+    for (const [name, width] of [['Desktop', '100%'], ['Tablet', '768px'], ['Mobile', '375px']]) {
+      await page.getByRole('button', { name }).click()
+      expect(box.style.width).toBe(width)
+    }
+  })
+})
+
 describe('the live delegated preview', () => {
   beforeEach(() => {
     for (const mock of [issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, goto]) mock.mockReset()

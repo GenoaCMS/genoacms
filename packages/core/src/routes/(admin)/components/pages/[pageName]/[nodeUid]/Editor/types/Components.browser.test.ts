@@ -52,20 +52,22 @@ const slotData = (allowed?: string[]): AttributeData<ComponentsAttributeType> =>
 
 function openSlot (
   composableComponents: Promise<Array<ComponentHeader>>,
-  allowed?: string[]
+  allowed?: string[],
+  children: string[] = []
 ): void {
   mockedPage.data = {
     page: { contents: { nodes: {}, rootNodeUid: 'root' } },
     version: 'v1',
     composableComponents
   }
-  const slot = slotData(allowed)
+  const slot = { ...slotData(allowed), value: children }
+  const nodes = Object.fromEntries(children.map(uid => [uid, { uid, entryReference: 'c1', name: uid, data: {} }]))
   const editor = new PageEditorState({
     version: 'v1',
     page: {
       name: 'home',
       previewURL: '',
-      contents: { rootNodeUid: 'root', nodes: { root: { uid: 'root', entryReference: 'c0', name: 'Root', data: { [slot.uid]: slot } } } },
+      contents: { rootNodeUid: 'root', nodes: { root: { uid: 'root', entryReference: 'c0', name: 'Root', data: { [slot.uid]: slot } }, ...nodes } },
       history: [],
       future: [],
       lastModified: new Date(0).toISOString()
@@ -155,5 +157,18 @@ describe('the slot component picker', () => {
     await expect.element(page.getByRole('button', { name: 'HeroBanner', exact: true })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Card', exact: true })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Footer', exact: true })).toBeVisible()
+  })
+})
+
+describe('the slot component rows', () => {
+  it('PGE-22, PGE-23: slot rows lead with a drag handle and offer no arrow or positioned-add buttons', async () => {
+    openSlot(Promise.resolve([]), undefined, ['Hero', 'Card'])
+
+    for (const name of ['Drag Hero', 'Drag Card']) {
+      const handle = page.getByRole('button', { name }).element()
+      expect(handle.parentElement?.firstElementChild).toBe(handle)
+    }
+    expect(page.getByRole('button', { name: /Move (Up|Down)|Add (above|below)/ }).elements()).toHaveLength(0)
+    expect(page.getByRole('button', { name: 'Duplicate' }).elements()).toHaveLength(2)
   })
 })

@@ -4,11 +4,14 @@ import { page } from 'vitest/browser'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
 import '../../../../../app.css'
+import { EDITOR_STATE } from './editorContext.js'
 
 const goto = vi.hoisted(() => vi.fn())
+const onselect = vi.hoisted(() => vi.fn())
+const moveNode = vi.fn()
 
 vi.mock('$app/navigation', () => ({ goto }))
-vi.mock('$app/state', () => ({ page: { params: { pageName: 'home' }, data: { pages: ['home'] } } }))
+vi.mock('$app/state', () => ({ page: { params: { pageName: 'home' }, data: { pages: ['home'], grants: [{ permission: 'pages:structure_edit', resource: '*' }] } } }))
 
 const MAIN = 'main-uid'
 const ASIDE = 'aside-uid'
@@ -31,6 +34,7 @@ interface TreeProps {
   contents: Parsed
   componentSchemas: Record<string, unknown>
   activeNodeUid: string
+  onselect?: () => void
 }
 
 let mounted: ReturnType<typeof mount> | undefined
@@ -45,28 +49,34 @@ afterEach(() => {
   mounted = undefined
   document.body.innerHTML = ''
   goto.mockReset()
+  onselect.mockReset()
+  moveNode.mockReset()
 })
 
 const props = (activeNodeUid = 'root'): TreeProps => ({
   contents: contents(),
   componentSchemas: { [section.uid]: section, [work.uid]: work },
-  activeNodeUid
+  activeNodeUid,
+  onselect
 })
 
 async function render (name: string, active = 'root'): Promise<void> {
-  mounted = mount(await component(name), { target: document.body, props: props(active) })
+  mounted = mount(await component(name), {
+    target: document.body, props: props(active), context: new Map([[EDITOR_STATE, { moveNode }]])
+  })
   flushSync()
 }
 
 describe('the page tree outline', () => {
   it('PGE-23: tree outline renders summaries, filters by search, shows multi-slot submenus, and navigates via breadcrumbs', async () => {
     await render('PageTree')
+    await expect.element(page.getByRole('tree', { name: 'Page structure' })).toBeVisible()
 
     await expect.element(page.getByText('projects/acme-redesign')).toBeVisible()
     await expect.element(page.getByText('projects/northwind')).toBeVisible()
     expect(page.getByText('Work').elements()).toHaveLength(2)
 
-    await page.getByRole('searchbox').fill('northwind')
+    await page.getByRole('searchbox', { name: 'Search components' }).fill('northwind')
     await expect.element(page.getByText('projects/northwind')).toBeVisible()
     expect(page.getByText('projects/acme-redesign').elements()).toHaveLength(0)
     await expect.element(page.getByText('Section')).toBeVisible()
@@ -79,6 +89,27 @@ describe('the page tree outline', () => {
 
     await page.getByText('projects/northwind').click()
     expect(goto).toHaveBeenCalledWith('/components/pages/home/w2', expect.objectContaining({ shallow: true }))
+    expect(onselect).toHaveBeenCalledOnce()
+  })
+
+  it('PGE-23: dragging a component onto the top of a sibling moves it before that sibling', async () => {
+    await render('PageTree')
+    const row = (text: string): HTMLElement => page.getByText(text).element().closest('[draggable="true"]') as HTMLElement
+    const dataTransfer = new DataTransfer()
+    const drag = (element: HTMLElement, type: string, clientY = 0): boolean =>
+      element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }))
+
+    drag(row('projects/northwind'), 'dragstart')
+    await new Promise(resolve => setTimeout(resolve))
+    flushSync()
+    const sibling = row('projects/acme-redesign')
+    const isRefused = drag(sibling, 'dragover', sibling.getBoundingClientRect().top + 1)
+    flushSync()
+    expect(isRefused).toBe(false)
+    expect(sibling.classList.contains('border-t-primary-500')).toBe(true)
+    drag(sibling, 'drop')
+
+    expect(moveNode).toHaveBeenCalledWith('w2', 'root', MAIN, 0)
   })
 
   it('PGE-23: breadcrumbs show the path from the root to the active node and navigate by shallow routing', async () => {

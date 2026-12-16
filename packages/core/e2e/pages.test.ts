@@ -677,6 +677,9 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
 
     const nodeMenus = (page: Page, component: string): Locator =>
       page.getByRole('tree').getByRole('button', { name: `Node actions ${component} menu`, exact: true })
+    const openPageTree = async (page: Page): Promise<void> => {
+      await page.getByRole('tab', { name: 'Structure' }).click()
+    }
     const openNodeMenu = async (page: Page, component: string, action: string): Promise<void> => {
       await nodeMenus(page, component).first().click()
       await page.getByRole('menuitem', { name: action }).click()
@@ -693,8 +696,9 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').fill(`projects/acme ${run}`)
       await pressAndWait(page, 'Save', 'Saved')
 
+      await openPageTree(page)
       await shown(nodeMenus(page, WORK_COMPONENT))
-      await shown(page.getByText(`projects/acme ${run}`).first())
+      await shown(page.getByRole('tree').getByText(`projects/acme ${run}`).first())
 
       await openNodeMenu(page, WORK_COMPONENT, 'Duplicate')
       await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(2)
@@ -702,14 +706,16 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
 
       await openNodeMenu(page, WORK_COMPONENT, 'Copy')
       await createPage(page, second, SECTION_COMPONENT)
+      await openPageTree(page)
       await openNodeMenu(page, SECTION_COMPONENT, 'Paste into slot')
       await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
       await pressAndWait(page, 'Save', 'Saved')
 
       await page.reload()
       await hydrated(page)
+      await openPageTree(page)
       await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(1)
-      await shown(page.getByText(`projects/acme ${run}`).first())
+      await shown(page.getByRole('tree').getByText(`projects/acme ${run}`).first())
 
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(0)

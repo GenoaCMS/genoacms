@@ -9,4 +9,9 @@ function holdsEitherEdit (grants: Grant[] | undefined): boolean {
   return isPermitted(context, 'pages:content_edit') || isPermitted(context, 'pages:structure_edit')
 }
 
-export { holdsEitherEdit }
+/** PGE-10 */
+function holdsStructureEdit (grants: Grant[] | undefined): boolean {
+  return isPermitted(contextOf(grants ?? []), 'pages:structure_edit')
+}
+
+export { holdsEitherEdit, holdsStructureEdit }

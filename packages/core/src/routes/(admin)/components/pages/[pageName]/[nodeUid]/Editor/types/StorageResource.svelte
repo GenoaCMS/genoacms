@@ -12,7 +12,7 @@
   import { ITC } from '#lib/script/utils.js'
   import { onDestroy } from 'svelte'
   import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
-  import OrderControls from '#lib/components/OrderControls.svelte'
+  import DragHandle from '#lib/components/DragHandle.svelte'
   import Sortable from '#lib/components/Sortable.svelte'
 
   /**
@@ -68,13 +68,13 @@
   </div>
   {#if resources.length > 0}
     <Sortable data={resources} {keyOf} type="storage-resources-{data.uid}" onorder={onvalue}>
-      {#snippet item(resource, controls)}
+      {#snippet item(resource)}
         <div class="flex items-center gap-2 py-1">
+          <DragHandle label={resource.name} />
           <div class="flex-1 min-w-0 truncate">
             Bucket: {resource.bucket}<br>
             Filename: {resource.name}
           </div>
-          <OrderControls label={resource.name} {...controls} />
           <button type="button" class="btn-icon btn-icon-sm hover:preset-tonal-error" aria-label="Remove {resource.name}"
             onclick={() => remove(resource)}>
             <i class="bi bi-x-lg" aria-hidden="true"></i>
