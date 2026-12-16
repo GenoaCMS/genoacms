@@ -46,13 +46,15 @@ class TreeDrag {
     if (scene === undefined) return
     const row = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const zone = zoneOf(event.clientY - row.top, row.height, isRoot)
-    const multiSlot = zone === 'into' && acceptingSlots(scene, uid).length > 1
-    this.openSlotsFor = multiSlot ? uid : undefined
-    if (multiSlot) {
+    const keepingOpen = this.openSlotsFor === uid && zone !== 'before'
+    const openingMulti = zone === 'into' && this.#hasMultiSlots(scene, uid)
+    if (keepingOpen || openingMulti) {
+      this.openSlotsFor = uid
       event.preventDefault()
       this.hover = undefined
       return
     }
+    this.openSlotsFor = undefined
     this.#offer(event, uid, zone, rowTarget(scene, uid, zone))
   }
 
@@ -102,11 +104,19 @@ class TreeDrag {
     if (uid === undefined) return undefined
     const bounds = row.getBoundingClientRect()
     const zone = zoneOf(clientY - bounds.top, bounds.height, row.dataset.treeRoot === 'true')
-    const multiSlot = zone === 'into' && acceptingSlots(scene, uid).length > 1
-    this.openSlotsFor = multiSlot ? uid : undefined
-    if (multiSlot) return undefined
+    const keepingOpen = this.openSlotsFor === uid && zone !== 'before'
+    const openingMulti = zone === 'into' && this.#hasMultiSlots(scene, uid)
+    if (keepingOpen || openingMulti) {
+      this.openSlotsFor = uid
+      return undefined
+    }
+    this.openSlotsFor = undefined
     const target = rowTarget(scene, uid, zone)
     return target === undefined ? undefined : { key: uid, zone, target }
+  }
+
+  #hasMultiSlots (scene: DragScene, uid: string): boolean {
+    return acceptingSlots(scene, uid).length > 1
   }
 
   #slotHover (slot: HTMLElement): Hover | undefined {

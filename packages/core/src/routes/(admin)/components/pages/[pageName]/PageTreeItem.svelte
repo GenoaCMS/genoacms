@@ -91,7 +91,7 @@
     </button>
     <TreeNodeMenu {node} {contents} {isRoot} />
   </div>
-  {#if slotTargets.length > 1}
+  {#if slotTargets.length > 0}
     <PageTreeSlotTargets nodeUid={node.uid} slots={slotTargets} {drag} />
   {/if}
   {#if hasChildren && !isCollapsed}
