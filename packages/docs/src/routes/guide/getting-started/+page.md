@@ -40,6 +40,19 @@ project/
 
 `init` refuses to run where a config already exists, before writing anything.
 
+### With pnpm 11 or later
+
+These versions fail an install when a dependency has a build script the project has neither allowed
+nor refused. GenoaCMS needs none of them, so before it installs, `init` refuses the two its packages
+bring, in `pnpm-workspace.yaml`. It keeps an entry you already have. If you install the packages by
+hand, add the entries yourself:
+
+```yaml
+allowBuilds:
+  esbuild: false
+  protobufjs: false
+```
+
 ## Fill in the options
 
 `development.ts` and `production.ts` name the adapters you chose. Where an adapter's options are left

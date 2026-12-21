@@ -34,7 +34,7 @@
     "@google-cloud/functions": "^3.4.0",
     "@google-cloud/logging": "^11.4.0",
     "@google-cloud/secret-manager": "^7.0.0",
-    "@google-cloud/storage": "^7.7.0",
+    "@google-cloud/storage": "^8.4.0",
     "archiver": "^7.0.0",
     "google-auth-library": "^9.15.1"
   },

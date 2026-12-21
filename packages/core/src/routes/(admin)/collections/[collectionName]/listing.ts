@@ -164,11 +164,25 @@ function matchesFilter (id: string, cells: Cell[], query: string): boolean {
 /** The filter a collection opens with: always empty, so it is recomputed whenever the collection changes. LST-7 */
 const openingFilter = (_collection: string): string => ''
 
+const PAGE_LIMIT = 50
+
 const documents = (count: number): string => `${count} document${count === 1 ? '' : 's'}`
 
-function documentCount (shown: number, total: number, isFiltering: boolean): string {
-  return isFiltering ? `${shown} of ${documents(total)}` : documents(total)
+// LST-1, LST-7, LST-9
+function documentCount (shown: number, total: number, isFiltering: boolean, hasMore = false): string {
+  const totalText = `${documents(total)}${hasMore ? ' loaded' : ''}`
+  return isFiltering ? `${shown} of ${totalText}` : totalText
 }
 
-export { columnsOf, cellOf, cellsOf, plainMarkdown, gridTemplate, minimumWidth, isEndAligned, matchesFilter, openingFilter, documentCount }
+// LST-9
+function appendDocuments<T extends { reference: { id: string | number } }> (
+  existing: readonly T[],
+  incoming: readonly T[]
+): T[] {
+  const seen = new Set(existing.map(doc => String(doc.reference.id)))
+  const added = incoming.filter(doc => !seen.has(String(doc.reference.id)))
+  return added.length === 0 ? [...existing] : [...existing, ...added]
+}
+
+export { columnsOf, cellOf, cellsOf, plainMarkdown, gridTemplate, minimumWidth, isEndAligned, matchesFilter, openingFilter, documentCount, appendDocuments, PAGE_LIMIT }
 export type { Column, Cell, CellLook }

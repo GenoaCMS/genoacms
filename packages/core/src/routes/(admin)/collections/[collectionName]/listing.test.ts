@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { CollectionReference, CollectionUiSchema, JsonSchema } from '@genoacms/contracts/database'
-import { columnsOf, cellOf, cellsOf, gridTemplate, minimumWidth, matchesFilter, documentCount } from './listing'
+import { columnsOf, cellOf, cellsOf, gridTemplate, minimumWidth, matchesFilter, documentCount, appendDocuments } from './listing'
 
 const collectionOf = (properties: Record<string, JsonSchema>, uiSchema?: CollectionUiSchema): CollectionReference =>
   ({ name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object', properties }, uiSchema })
@@ -111,5 +111,30 @@ describe('the filter', () => {
     expect(documentCount(1, 1, false)).toBe('1 document')
     expect(documentCount(5, 5, false)).toBe('5 documents')
     expect(documentCount(2, 5, true)).toBe('2 of 5 documents')
+  })
+
+  it('LST-1, LST-7: documentCount appends loaded while hasMore is true, keeping singular', () => {
+    expect(documentCount(1, 1, false, true)).toBe('1 document loaded')
+    expect(documentCount(50, 50, false, true)).toBe('50 documents loaded')
+    expect(documentCount(2, 50, true, true)).toBe('2 of 50 documents loaded')
+    expect(documentCount(1, 1, true, true)).toBe('1 of 1 document loaded')
+    expect(documentCount(1, 1, false, false)).toBe('1 document')
+    expect(documentCount(50, 50, false, false)).toBe('50 documents')
+    expect(documentCount(2, 50, true, false)).toBe('2 of 50 documents')
+  })
+})
+
+describe('showing more', () => {
+  const document = (id: string | number, data = {}) => ({ reference: { id }, data })
+
+  it('LST-9: appendDocuments appends new documents and skips already-shown ids', () => {
+    const [a, b, c] = [document('a'), document('b'), document('c')]
+
+    expect(appendDocuments([a, b], [b, c])).toEqual([a, b, c])
+    expect(appendDocuments([a, b], [b, c]).map(doc => doc.reference.id)).toEqual(['a', 'b', 'c'])
+    expect(appendDocuments([a, b], [])).toEqual([a, b])
+    expect(appendDocuments([a, b], [a, b])).toEqual([a, b])
+    expect(appendDocuments([], [a])).toEqual([a])
+    expect(appendDocuments([document(7)], [document('7', { later: true })])).toEqual([document(7)])
   })
 })

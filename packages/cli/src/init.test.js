@@ -1,8 +1,9 @@
 import { test, describe, afterAll, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { parse } from 'yaml'
 import { exec } from 'node:child_process'
 import { select } from '@clack/prompts'
 import { init, initTemplateValues, renderTemplate, prepareConfig } from './init.js'
@@ -144,6 +145,141 @@ describe('init', () => {
       assert.equal(exec.mock.calls.length, 0, name)
       assert.deepEqual(readdirSync(root), ['genoa.config'], name)
       assert.deepEqual(readdirSync(join(root, 'genoa.config')), [name], name)
+    }
+  })
+})
+
+const PNPM_ADD = /^pnpm add /
+const INSTALL = /^(npm install|pnpm add|yarn add) /
+const CORE_PACKAGES = ['@genoacms/core', '@genoacms/config', '@genoacms/contracts', '@genoacms/adapter-secrets-env', '@genoacms/adapter-node', '@genoacms/language-adapter-ts']
+const WORKSPACE_FILE = 'pnpm-workspace.yaml'
+
+function assertNoAncestorWorkspace (directory) {
+  for (let current = dirname(directory); ; current = dirname(current)) {
+    assert.equal(existsSync(join(current, WORKSPACE_FILE)), false, current)
+    if (dirname(current) === current) return
+  }
+}
+
+function execResult (stdout) {
+  return Object.assign(new String(stdout), { stdout, stderr: '' })
+}
+
+function mockedExec (exec, { pnpmVersion, onInstall }) {
+  const commands = []
+  let firstInstallSeen = false
+  exec.mockImplementation((command, ...rest) => {
+    const callback = rest.at(-1)
+    commands.push(command)
+    if (INSTALL.test(command) && !firstInstallSeen) {
+      firstInstallSeen = true
+      onInstall?.()
+    }
+    if (command === 'pnpm --version') {
+      if (pnpmVersion instanceof Error) return callback(pnpmVersion)
+      return callback(null, execResult(pnpmVersion ?? ''), '')
+    }
+    callback(null, execResult(''), '')
+  })
+  return commands
+}
+
+async function runInitIn (directory, { manager, pnpmVersion, onInstall }) {
+  vi.resetModules()
+  const { exec: freshExec } = await import('node:child_process')
+  const { select: freshSelect } = await import('@clack/prompts')
+  const { init: freshInit } = await import('./init.js')
+  freshSelect.mockImplementation(async ({ message }) => message.includes('package manager') ? manager : null)
+  const commands = mockedExec(freshExec, { pnpmVersion, onInstall })
+  const working = process.cwd()
+  process.chdir(directory)
+  try {
+    await freshInit()
+  } finally {
+    process.chdir(working)
+  }
+  return commands
+}
+
+const installedPackages = (commands, pattern) => commands.filter(command => pattern.test(command)).map(command => command.replace(pattern, ''))
+const readWorkspace = (directory) => parse(readFileSync(join(directory, WORKSPACE_FILE), 'utf-8'))
+
+describe('init with each package manager', () => {
+  test('CLI-12: runs manager-specific init and install commands for npm, pnpm, and yarn', async () => {
+    const expectations = [
+      ['npm', 'npm init -y', 'npm install '],
+      ['pnpm', 'pnpm init', 'pnpm add '],
+      ['yarn', 'yarn init -y', 'yarn add ']
+    ]
+    for (const [manager, initCommand, installPrefix] of expectations) {
+      const root = emptyDirectory()
+      assertNoAncestorWorkspace(root)
+      const commands = await runInitIn(root, { manager }).then(all => all.filter(command => !command.endsWith('--version')))
+      assert.deepEqual(commands, [initCommand, ...CORE_PACKAGES.map(name => `${installPrefix}${name}`)], manager)
+    }
+  })
+})
+
+describe('init and pnpm-workspace.yaml', () => {
+  test('CLI-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+', async () => {
+    const root = emptyDirectory()
+    assertNoAncestorWorkspace(root)
+    let atFirstInstall
+    await runInitIn(root, { manager: 'pnpm', pnpmVersion: '11.29.0', onInstall: () => { atFirstInstall = readWorkspace(root) } })
+    assert.deepEqual(atFirstInstall, { allowBuilds: { esbuild: false, protobufjs: false } })
+    assert.deepEqual(readWorkspace(root), { allowBuilds: { esbuild: false, protobufjs: false } })
+  })
+
+  test('CLI-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values', async () => {
+    const parent = emptyDirectory()
+    assertNoAncestorWorkspace(parent)
+    const child = join(parent, 'child')
+    mkdirSync(child)
+    writeFileSync(join(parent, WORKSPACE_FILE), '# workspace comment\npackages:\n  - packages/*\n# build policy\nallowBuilds:\n  esbuild: true # mine\n')
+    let atFirstInstall
+    await runInitIn(child, { manager: 'pnpm', pnpmVersion: '12.30.0', onInstall: () => { atFirstInstall = readFileSync(join(parent, WORKSPACE_FILE), 'utf-8') } })
+    for (const source of [atFirstInstall, readFileSync(join(parent, WORKSPACE_FILE), 'utf-8')]) {
+      assert.match(source, /# workspace comment/)
+      assert.match(source, /# build policy/)
+      assert.match(source, /# mine/)
+      assert.deepEqual(parse(source), { packages: ['packages/*'], allowBuilds: { esbuild: true, protobufjs: false } })
+    }
+    assert.equal(existsSync(join(child, WORKSPACE_FILE)), false)
+  })
+
+  test('CLI-22: does not rewrite pnpm-workspace.yaml when both entries already exist', async () => {
+    const root = emptyDirectory()
+    assertNoAncestorWorkspace(root)
+    const path = join(root, WORKSPACE_FILE)
+    const source = '# mine\nallowBuilds:\n  esbuild: true\n  protobufjs: false\n'
+    writeFileSync(path, source)
+    const past = new Date('2001-01-01T00:00:00Z')
+    utimesSync(path, past, past)
+    const before = statSync(path).mtimeMs
+    await runInitIn(root, { manager: 'pnpm', pnpmVersion: '12.30.0' })
+    assert.equal(readFileSync(path, 'utf-8'), source)
+    assert.equal(statSync(path).mtimeMs, before)
+  })
+
+  test('CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read', async () => {
+    for (const pnpmVersion of ['9.15.0', '10.34.0', 'unknown', new Error('pnpm: command failed')]) {
+      const root = emptyDirectory()
+      assertNoAncestorWorkspace(root)
+      const commands = await runInitIn(root, { manager: 'pnpm', pnpmVersion })
+      assert.equal(existsSync(join(root, WORKSPACE_FILE)), false, String(pnpmVersion))
+      assert.deepEqual(installedPackages(commands, PNPM_ADD), CORE_PACKAGES, String(pnpmVersion))
+    }
+  })
+
+  test('CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is', async () => {
+    const sources = ['packages: [a\nallowBuilds: {\n', '- esbuild\n- protobufjs\n', 'allowBuilds: [esbuild]\n']
+    for (const source of sources) {
+      const root = emptyDirectory()
+      assertNoAncestorWorkspace(root)
+      writeFileSync(join(root, WORKSPACE_FILE), source)
+      const commands = await runInitIn(root, { manager: 'pnpm', pnpmVersion: '12.30.0' })
+      assert.equal(readFileSync(join(root, WORKSPACE_FILE), 'utf-8'), source)
+      assert.deepEqual(installedPackages(commands, PNPM_ADD), CORE_PACKAGES, source)
     }
   })
 })

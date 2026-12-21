@@ -112,6 +112,12 @@ function workspaceCopies (dependencies) {
     .map(name => [name, `file:${realpathSync(join(PACKAGE, 'node_modules', name))}`]))
 }
 
+function commandsOf (cwd, packageName) {
+  const bin = join(cwd, 'node_modules/.bin')
+  const root = realpathSync(join(cwd, 'node_modules', packageName))
+  return readdirSync(bin).filter(name => realpathSync(join(bin, name)).startsWith(`${root}/`))
+}
+
 function projectInstalling (tarball) {
   const overrides = workspaceCopies(packedManifest(tarball).dependencies)
   const cwd = directory({ 'package.json': JSON.stringify({ name: 'project', private: true, overrides }) })
@@ -360,7 +366,7 @@ describe('genoa', () => {
 
   test('CLI-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies', () => {
     const cwd = projectInstalling(packCli())
-    assert.deepEqual(readdirSync(join(cwd, 'node_modules/.bin')), ['genoa'])
+    assert.deepEqual(commandsOf(cwd, '@genoacms/cli'), ['genoa'])
     assert.deepEqual(installedGenoa(cwd, '--version'), { status: 0, stdout: `${version}\n`, stderr: '' })
     assert.deepEqual(installedGenoa(cwd, 'build'), { status: 1, stdout: '', stderr: `cli/core-not-installed: install @genoacms/core in ${cwd}\n` })
   }, 120000)

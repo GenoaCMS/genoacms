@@ -3,7 +3,7 @@ type: architecture
 title: Storage in core
 prefix: B
 codes: [STS, BRW]
-verified: 0092680d
+verified: c147779b
 ---
 
 # Storage in core
@@ -259,6 +259,7 @@ the empty one included.
 | BF11 | *History.* **A denial by the storage service is an unexplained server error (BRW-3, BRW-16).** BU3 and RFC-0038 map only core's own `PermissionDeniedError` to 403. What a provider refuses, the adapter lets escape as its raw error: core has no `handleError` and no `+error.svelte`, so opening a directory the service account may not list shows SvelteKit's `Internal Error` page, and only the server log names the cause. The contract has no error for it. Found 2026-10-28 in use, on a directory of about 2000 objects, first suspected to be load; the log showed a permission error. Which adapter and the provider's exact error are not recorded. | fixed, RFC-0060 (`7b70d835`) |
 | BF12 | *History.* **Text the CMS reads from an object is corrupted when a multibyte character spans two chunks (STS-6).** The storage service, the session store and the authorization manifests read an object as text by turning each chunk of its stream into a string on its own and joining the strings. The two halves of a UTF-8 character split across chunks each become U+FFFD. Whether it happens depends on how the provider chunks the stream, not on the content alone: the memory storage of the unit tests yields one chunk and never shows it. A page edit reads its entry, changes it and writes it back, so the damage is written into the entry and grows with each save. Found 2026-10-28 in use, on core 0.3.0 on Cloud Storage: a Slovak page built with about 280 MCP edits stored 2,731 U+FFFD characters, `Návod na používanie aplikácie` having become `Návod na pou��ívanie aplik��������cie`. The MCP client sent correct UTF-8. | fixed, RFC-0040 |
 | BF13 | **The object named `.genoacms` is not protected (STS-5).** The rule matches `.genoacms/` and names under it, so an upload or a move to the bare name `.genoacms` passes; on a store with real directories it collides with the CMS's directory. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
+| BF14 | *History.* **A failed `Show more` says nothing and keeps failing (BRW-15).** The rejection reaches nobody, so the user sees no message. SvelteKit answers a query asked again with the same argument from its cache, also when that answer was a failure, so a second click can repeat the failure without asking the server. Found 2026-12-21 while building the collection listing (`collections.md` LST-9), which asks again and reports. | fixed, RFC-0076 (`c147779b`) |
 
 ### History
 
@@ -561,7 +562,10 @@ user layer refuses as a whole (BRW-16) acts on no item.
 
 A directory shows the first page of its listing (`contracts/storage.md` STOR-11). While the listing
 has a next page, a button `Show more` below the entries loads it and appends its directories and
-files to those shown. Select all (BRW-5) selects what is shown.
+files to those shown. Select all (BRW-5) selects what is shown. When loading fails, the entries shown
+stay, `Show more` can be clicked again and asks the server again, and the error `Failed to load more
+entries` is reported. A response that arrives after the directory was left or its listing reloaded is
+dropped.
 
 - Test: `packages/core/e2e/storage.test.ts`
 - Level: e2e

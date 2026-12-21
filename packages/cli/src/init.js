@@ -5,10 +5,10 @@ import { exec as execCb } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { intro, log, outro, select, spinner } from '@clack/prompts'
+import { ensurePnpmAllowBuilds } from './pnpmWorkspace.js'
 
 const exec = promisify(execCb)
 
-let packageManager = ''
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
@@ -43,6 +43,14 @@ const NO_SUITE = {
     target: 'cloud'
 }
 
+const PACKAGE_MANAGERS = {
+    npm: { init: 'npm init -y', install: (name) => `npm install ${name}` },
+    pnpm: { init: 'pnpm init', install: (name) => `pnpm add ${name}` },
+    yarn: { init: 'yarn init -y', install: (name) => `yarn add ${name}` }
+}
+
+const PNPM_REFUSING_BUILDS_FROM = 11
+
 const AUTHENTICATION_ADAPTERS = {
     array: '@genoacms/authentication-adapter-array'
 }
@@ -63,31 +71,43 @@ async function selectPackageManager () {
     })
 }
 async function getPackageManager () {
-    if (existsSync('package-lock.json')) {
-        packageManager = 'npm'
-    } else if (existsSync('pnpm-lock.yaml')) {
-        packageManager = 'pnpm'
-    } else if (existsSync('yarn.lock')) {
-        packageManager = 'yarn'
-    } else {
-        packageManager = await selectPackageManager()
+    if (existsSync('package-lock.json')) return 'npm'
+    if (existsSync('pnpm-lock.yaml')) return 'pnpm'
+    if (existsSync('yarn.lock')) return 'yarn'
+    return await selectPackageManager()
+}
+
+async function initProject (manager) {
+    const initializing = spinner()
+    initializing.start(`Initializing ${manager} project`)
+    await exec(PACKAGE_MANAGERS[manager].init)
+    initializing.stop(`${manager} project initialized`)
+}
+
+async function installPackage (manager, name) {
+    const installing = spinner()
+    installing.start(`Installing ${name}`)
+    await exec(PACKAGE_MANAGERS[manager].install(name))
+    installing.stop(`${name} installed`)
+}
+
+function parseMajorVersion (output) {
+    const match = /^\s*v?(\d+)/.exec(String(output))
+    return match ? Number(match[1]) : null
+}
+
+async function pnpmMajorVersion () {
+    try {
+        const { stdout } = await exec('pnpm --version')
+        return parseMajorVersion(stdout)
+    } catch {
+        return null
     }
 }
 
-async function initNpmProject () {
-    if (!packageManager) await getPackageManager()
-    const initializing = spinner()
-    initializing.start('Initializing npm project')
-    await exec(`${packageManager} init -y`)
-    initializing.stop('npm project initialized')
-}
-
-async function installPackage (name) {
-    if (!packageManager) await getPackageManager()
-    const installing = spinner()
-    installing.start(`Installing ${name}`)
-    await exec(`${packageManager} install ${name}`)
-    installing.stop(`${name} installed`)
+// CLI-22
+async function refuseBuildScriptsOnPnpm (cwd) {
+    if (await pnpmMajorVersion() >= PNPM_REFUSING_BUILDS_FROM) await ensurePnpmAllowBuilds(cwd)
 }
 
 async function selectAdapterSuite () {
@@ -177,7 +197,7 @@ async function prepareConfig (cwd, values) {
     await ignoreGenoaDirectory(cwd)
 }
 
-async function installPackages (suite, authentication) {
+async function installPackages (cwd, manager, suite, authentication) {
     // The config files import @genoacms/config and @genoacms/contracts, so both are direct
     // dependencies (strict pnpm). secrets-env and adapter-node back the development config, and
     // language-adapter-ts the required languages stanza.
@@ -186,7 +206,8 @@ async function installPackages (suite, authentication) {
     if (suitePackage) packages.push(suitePackage)
     const authenticationPackage = AUTHENTICATION_ADAPTERS[authentication]
     if (authenticationPackage) packages.push(authenticationPackage)
-    for (const name of packages) await installPackage(name)
+    if (manager === 'pnpm') await refuseBuildScriptsOnPnpm(cwd)
+    for (const name of packages) await installPackage(manager, name)
 }
 
 async function scaffold (suite, authentication) {
@@ -210,10 +231,11 @@ async function init () {
     intro('Init GenoaCMS')
     refuseExistingConfig(process.cwd())
     const isNpmPackage = existsSync('package.json')
-    if (!isNpmPackage) await initNpmProject()
+    const manager = await getPackageManager()
+    if (!isNpmPackage) await initProject(manager)
     const suite = await selectAdapterSuite()
     const authentication = await selectAuthenticationAdapter()
-    await installPackages(suite, authentication)
+    await installPackages(process.cwd(), manager, suite, authentication)
     await scaffold(suite, authentication)
     printNextSteps()
     outro('GenoaCMS initialized')

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Readable } from 'node:stream'
+import { text } from 'node:stream/consumers'
 import * as contracts from '@genoacms/contracts/storage'
 import { PreconditionFailedError } from '@genoacms/contracts/storage'
 import runtime from './runtime.js'
@@ -19,7 +20,7 @@ function mockFileResolvingEveryCall (name: string, metadata: Record<string, unkn
     name,
     metadata,
     getMetadata: vi.fn(async () => [{ generation: 7 }]),
-    createReadStream: vi.fn(() => 'stream'),
+    createReadStream: vi.fn(() => Readable.from([Buffer.from('stream')])),
     save: vi.fn(async () => {}),
     move: vi.fn(async () => {}),
     delete: vi.fn(async () => {})
@@ -107,26 +108,35 @@ describe('the GCP storage runtime', () => {
   it('COM-4, STO-2: passes the project, and the credentials only when given', async () => {
     await runtime.create({ projectId: 'p' }, { name: 'a', resources: [] })
     await runtime.create({ projectId: 'p', credentials: { client_email: 'e' } as any }, { name: 'b', resources: [] })
-    expect(instances.map(i => i.options)).toEqual([{ projectId: 'p' }, { projectId: 'p', credentials: { client_email: 'e' } }])
+    const options = instances.map(i => i.options as { retryOptions?: unknown })
+    expect(options.filter(o => o.retryOptions === undefined)).toStrictEqual([{ projectId: 'p' }, { projectId: 'p', credentials: { client_email: 'e' } }])
+    expect(options.filter(o => o.retryOptions !== undefined)).toStrictEqual([
+      { projectId: 'p', retryOptions: { autoRetry: false } },
+      { projectId: 'p', credentials: { client_email: 'e' }, retryOptions: { autoRetry: false } }
+    ])
   })
 
-  it('COM-4: builds one client per provider: two providers on this adapter share nothing', async () => {
+  it('COM-4: builds isolated clients per provider: two providers on this adapter share nothing', async () => {
     const a = await runtime.create({ projectId: 'one' }, { name: 'a', resources: ['x'] })
     const b = await runtime.create({ projectId: 'two' }, { name: 'b', resources: ['y'] })
-    expect(instances).toHaveLength(2)
+    expect(instances).toHaveLength(4)
     expect(a).not.toBe(b)
   })
 
   it('STO-3, STO-4, STOR-4, STOR-5: refuses a bucket outside its resources, and reads a registered one with its generation', async () => {
     const storage = await runtime.create({ projectId: 'p' }, { name: 'a', resources: ['registered'] })
     await expect(storage.getObject({ bucket: 'other', name: 'n' })).rejects.toThrow('bucket-unregistered')
-    expect(await storage.getObject({ bucket: 'registered', name: 'n' })).toEqual({ data: 'stream', version: '7' })
+    const { data, version } = await storage.getObject({ bucket: 'registered', name: 'n' })
+    expect(await text(data as Readable)).toBe('stream')
+    expect(version).toBe('7')
   })
 
   it('STO-4, STOR-5: another metadata failure reads without a version', async () => {
     const storage = await create()
     fileNamed('n').getMetadata.mockRejectedValueOnce(new Error('forbidden'))
-    expect(await storage.getObject({ bucket: 'b', name: 'n' })).toEqual({ data: 'stream', version: undefined })
+    const { data, version } = await storage.getObject({ bucket: 'b', name: 'n' })
+    expect(await text(data as Readable)).toBe('stream')
+    expect(version).toBeUndefined()
   })
 
   it('STO-6, STOR-7: creates atomically with ifAbsent', async () => {
@@ -499,7 +509,9 @@ describe('the storage contract on Cloud Storage', () => {
   it('STO-6, STOR-7: save receives only the precondition', async () => {
     const storage = await create()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', { ifAbsent: true })
-    expect(fileNamed('n').save).toHaveBeenLastCalledWith('x', { preconditionOpts: { ifGenerationMatch: 0 } })
+    const [conditional, options] = fileNamed('n').save.mock.lastCall ?? []
+    expect(await text(conditional as Readable)).toBe('x')
+    expect(options).toEqual({ preconditionOpts: { ifGenerationMatch: 0 } })
     await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x')
     expect(fileNamed('n').save).toHaveBeenLastCalledWith('x', {})
   })

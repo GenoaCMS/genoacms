@@ -6,15 +6,17 @@ import { fail } from '@sveltejs/kit'
 // From the route's own generated types rather than from `@sveltejs/kit`: the generic `Actions`
 // widens the params to every route's, which then disagrees with this route's `RequestEvent`.
 import type { Actions, RequestEvent } from './$types'
+import { PAGE_LIMIT } from './listing.js'
 
 export async function load ({ params, locals }) {
   const ctx = requireAuthContext(locals)
   const collectionName = params.collectionName
   const collectionReference = await getUserCollectionReference(ctx, collectionName)
-  const { documents } = await getUserCollection(ctx, collectionReference)
+  const { documents, next } = await getUserCollection(ctx, collectionReference, { limit: PAGE_LIMIT })
   return {
     collectionReference,
-    documents
+    documents,
+    next
   }
 }
 

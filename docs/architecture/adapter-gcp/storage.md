@@ -2,7 +2,7 @@
 type: architecture
 title: GCP storage: Cloud Storage
 codes: [STO]
-verified: 813d2b5
+verified: 7708ce8c
 ---
 
 # GCP storage: Cloud Storage
@@ -46,6 +46,26 @@ just moved. The AWS adapter behaves the same (`adapter-aws/storage.md` OBJ-10, O
 *Cost:* a large directory takes longer, a move most of all. A failure still leaves the directory
 partly deleted or partly moved, now up to the failing object, and the operation is not resumed.
 
+**GD16. A storage provider owns a separate read client with `autoRetry: false` and retries object
+reads itself before the first byte (GU16; STO-2, STO-14; GF43, GF44).** (RFC-0073.) The
+provider upgrades to `@google-cloud/storage` `^8.4.0` and builds two `Storage` clients with the same
+credentials: one with default retries for metadata, listing, uploads, moves, deletes and signed URLs,
+and one with `retryOptions: { autoRetry: false }` for object reads. The adapter retries transient
+read failures up to 3 times (500 ms, 1 s, 2 s) only before the first byte reaches the reader.
+*Why:* measured on 2026-12-21 against a local fake server, `@google-cloud/storage` 7.21, 7.22 and
+8.4.0 with default retries crash the process with uncaught `ERR_STREAM_UNABLE_TO_PIPE` on a single
+503 media response (GF43), and 7.x hangs forever when a connection cuts mid-body (GF44). Version
+9.1.0 avoids the crash, but with default options repeats an unanswerable read about 500 times a
+second (25,679 requests in 50 s) without settling. Metadata reads, listings and conditional writes loop
+the same way on 9.0.0 and 9.1.0, so 9.x was rejected. Version 8.4.0 with
+`autoRetry: false` rejects 503, gzip 503, 404, refused connections and mid-body cuts cleanly, while
+metadata, listing, delete and upload operations already reject normally under 503 on 8.4.0.
+A conditional write hands the client its data as a stream, because the client repeats a string or a
+buffer at two levels, 16 requests in all (GF46).
+*Cost:* each storage provider constructs two `Storage` clients instead of one, and the adapter
+maintains its own retry loop for media reads. A mid-body failure after the first byte is not
+retried and propagates to the reader.
+
 ### Findings
 
 | # | Finding | State |
@@ -60,6 +80,10 @@ partly deleted or partly moved, now up to the failing object, and the operation 
 | GF24 | **The storage tests miss parts of their statements** (GS6). Tests pass when: a non-string `projectId` is accepted (COM-3); `ifVersion` wins over `ifAbsent`, or a non-412 error on a conditional write becomes `PreconditionFailedError` (STO-6); `deleteObject` swallows its errors (STO-7); the URL is signed for `write` (STO-8, unit level); any name containing `.folderPlaceholder` is hidden (STO-9); one failed delete or move is ignored (STO-11, STO-12). STO-11 and STO-12 also said "in parallel", which no test and no user can observe; GD7 replaced it. | fixed, RFC-0027 |
 | GF38 | **Deleting a directory of more than one page never ends** (STO-11). With `autoPaginate: false`, `getFiles` of `@google-cloud/storage` 7.21 answers with a next query holding only `prefix` and `pageToken`. Passed back as it is, it lists with `autoPaginate` on, to the last page, and answers with its own query as the next one, so the runtime listed the same token forever. The unit tests passed because their mocked next query kept `autoPaginate: false`. Found 2026-10-18 by the storage e2e run's teardown, which deletes the 1001 objects of BRW-15. The runtime builds each page's query itself. | fixed |
 | GF37 | *History.* **STO-3 is tested through `getObject` only** (GS14). A runtime in which any of the other nine methods skips the bucket check, or checks after its first request, passes every test. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
+| GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | fixed, RFC-0073 (`787a768b`) |
+| GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | fixed, RFC-0073 (`787a768b`) |
+| GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | fixed, RFC-0073 (`787a768b`) |
+| GF46 | **A conditional write during an outage takes about 52 s to fail** (STO-6). Measured 2026-12-21 against a local fake server answering 503: `@google-cloud/storage` 8.4.0 sends 16 requests in 52 to 54 s, 7.21.0 sends 4 in 13 s. The upload session asks 4 times, and `save` repeats the whole session 4 times when its data can be sent again, because the 8.x error carries the status `save` looks for. A stream cannot be sent again, so with one the client asks 4 times in 12 s, and a single 503 is still retried. | fixed, RFC-0073 (`7708ce8c`) |
 
 ### History
 
@@ -88,12 +112,17 @@ Specifier `@genoacms/adapter-gcp/storage`, kind `storage`. Runtime specifier `@g
 
 ### Runtime
 
-One `Storage({ projectId, credentials? })` client per provider (COM-4). The runtime receives its
-bucket names in `ctx.resources`.
+Two `Storage` clients per provider, both built with `{ projectId, credentials? }` (COM-4, STO-2,
+GD16): one with default retry options for metadata, listing, uploads, moves, deletes and signed
+URLs, and one with `retryOptions: { autoRetry: false }` for object reads (STO-14). The runtime
+receives its bucket names in `ctx.resources`.
 
 #### STO-2 · ADC without credentials
 
-Without `credentials`, the client is constructed with `{ projectId }` only.
+One provider owns two `Storage` clients using the same credentials: a general client constructed
+with `{ projectId, credentials? }` and a read client constructed with
+`{ projectId, credentials?, retryOptions: { autoRetry: false } }` for reading object bytes (GD16,
+STO-14). Without `credentials`, neither client receives a `credentials` key and both use ADC.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`
 - Level: unit
@@ -108,10 +137,10 @@ Every method first checks the reference's bucket against `ctx.resources`. An unl
 #### STO-4 · Reads return the generation
 
 `getObject({ bucket, name })` reads the object's metadata, then returns `{ data, version }`: `data`
-is the object's read stream, and `version` its generation as a decimal string. When the metadata
-call fails with 404, it rejects with `ObjectNotFoundError`; when it fails with HTTP 403 (STO-13),
-it rejects with `StorageAccessDeniedError` before creating a read stream; when it fails otherwise,
-`version` is `undefined` and the read still proceeds.
+is the object's read stream (STO-14), and `version` its generation as a decimal string. When the
+metadata call fails with 404, it rejects with `ObjectNotFoundError`. When it fails with HTTP 403
+(STO-13), it rejects with `StorageAccessDeniedError` before creating a read stream; when it fails
+otherwise, `version` is `undefined` and the read still proceeds.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
@@ -127,12 +156,15 @@ it rejects with `StorageAccessDeniedError` before creating a read stream; when i
 
 `uploadObject(ref, stream, options)`: `ifAbsent: true` writes with `ifGenerationMatch: 0`; otherwise
 `ifVersion` writes with `ifGenerationMatch: Number(ifVersion)`; otherwise the write is
-unconditional. `save` receives only the precondition. HTTP 412 throws the contract's
+unconditional. `save` receives only the precondition. When the service keeps failing to start
+a conditional write, with a retriable status or a lost connection, the adapter asks 4 times in all and
+then rejects with the service's error (GF46). When a later attempt succeeds, the data is stored once
+and whole, whether it was given as a string, a buffer or a stream. HTTP 412 throws the contract's
 `PreconditionFailedError`, whose message is `storage/precondition-failed: <bucket>/<name>: <reason>`,
 with the reason `object already exists` when `ifAbsent` was set, else `object changed since it was
 read`. HTTP 403 rejects with `StorageAccessDeniedError` (STO-13). Other errors propagate.
 
-- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
+- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/src/storage/writes.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
 
 #### STO-7 · Moving and deleting an object
@@ -195,4 +227,19 @@ When Cloud Storage answers any service call (including `file.getMetadata()` in `
 (`contracts/storage.md` STOR-17). In `getObject`, this rejects before returning a read stream.
 
 - Test: `packages/adapter-gcp/src/storage/runtime.test.ts`
+- Level: unit
+
+#### STO-14 · Reading an object's bytes
+
+`getObject`'s `data` stream reads from the provider's read client (`retryOptions: { autoRetry: false }`,
+STO-2) and requests the object's bytes only when the consumer starts reading. Before the first byte
+has reached the reader, the adapter retries up to 3 times, waiting 500 ms, 1 s and 2 s before the
+first, second and third retry, on HTTP status `408`, `429`, `500`, `502`, `503` or `504`, or on
+connection error code `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EPIPE` or `EAI_AGAIN`. Any other
+failure, the failure of the last retry, or any failure after the first byte has reached the reader
+ends `data` with the service's error unchanged (`contracts/storage.md` STOR-15). Bytes are never
+repeated and never silently cut short. Destroying `data` ends its request and any waiting retry.
+Nothing is raised outside `data`, and a read emits no Node process warning (GF43 to GF45).
+
+- Test: `packages/adapter-gcp/src/storage/reads.test.ts`
 - Level: unit

@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 prefix: O
 codes: [COL, DOC, LST, EDT, PCK]
-verified: 0bf6d1d4
+verified: c147779b
 ---
 
 # Collections
@@ -86,8 +86,33 @@ sequenceDiagram
 ```
 
 **OJ1b. A user filters the listing.** LST-7, LST-3. The rows narrow as the text is typed, the count
-reads `<shown> of <n> documents`, Select all selects only the rows shown, and another collection
-opens unfiltered.
+reads `<shown> of <n> documents` (or `<shown> of <n> documents loaded` while more pages exist),
+Select all selects only the loaded rows shown, and another collection opens unfiltered.
+
+**OJ1e. A user pages through a long collection.** LST-1, LST-9.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant L as Listing
+  participant Q as Remote query
+  participant D as Document service
+  participant A as Database adapter
+  U->>L: /collections/<name>
+  L->>D: read first page, limit 50 (LST-1, DOC-1)
+  D->>A: getCollection(collection, { limit: 50 })
+  A-->>D: 50 documents, next token
+  D-->>L: projected documents, next (DOC-2)
+  L-->>U: 50 documents loaded, Show more (LST-1, LST-9)
+  U->>L: Show more
+  L->>Q: nextPage({ collectionName, pageToken: next }) (LST-9)
+  Q->>D: getUserCollection with limit 50 and pageToken (DOC-1, DOC-2)
+  D->>A: getCollection(collection, { limit: 50, pageToken })
+  A-->>D: remaining documents, no next
+  D-->>Q: projected documents
+  Q-->>L: appended without duplicates (LST-9)
+  L-->>U: <n> documents, Show more hidden (LST-1, LST-9)
+```
 
 **OJ1c. A signed dynamic collection opens.** COL-1, COL-2, COL-6, COL-7.
 
@@ -220,6 +245,7 @@ selection` and `Clear all`.
 | OU9 | 2026-11-01: `uiSchema` is part of the contract's `CollectionReference`, so a config author's types offer it (OF6). | COL-4; `contracts/database.md` DATA-1 |
 | OU10 | 2026-12-11, RFC-0058. Missing fields stay absent when the document editor mounts instead of auto-filling defaults (OF2, OF3), clearing a number or choice removes the key (OF11, OF14), `createDoc` and `updateDoc` surface validation issues (OF10), `SelectionRune` is scoped per collection (OF1), `Ctrl+S` obeys write permission (OF13), decorative Bootstrap Icons carry `aria-hidden="true"` (OF18), `integer` and nullable type unions render controls (OF4), and the dead `storageResource` string format is removed (OF21). | OD16; DOC-5, LST-3, EDT-2, EDT-4, EDT-5, EDT-7, EDT-8 |
 | OU11 | 2026-12-11, RFC-0058. A reference field stores its target collection in `x-reference` rather than JSON Schema `description`, as a breaking schema change in `@genoacms/contracts/schemas` (OF7). | OD17; COL-5, EDT-4, EDT-6 |
+| OU12 | 2026-12-21, RFC-0076. The collection listing reads 50 documents per page and appends further pages through a `Show more` button matching the storage browser (OF8; issue #42). | OD18; LST-1, LST-3, LST-5, LST-7, LST-9 |
 
 **OD1. Permissions are checked by the document service, per collection (DOC-1).** Every operation
 takes the principal's `AuthContext` and checks `db:collection:read`, `write` or `delete` on the
@@ -356,6 +382,18 @@ may not read, though not its value.
 *Why:* OF7. Overloading JSON Schema `description` broke every reference field an author documented; `@exodus/schemasafe` rejects custom keywords in its default strict mode (`Keyword not supported: "x-reference"`), and turning on `allowUnusedKeywords` globally would hide schema typos.
 *Cost:* breaking change to `@genoacms/contracts/schemas` and existing collection schemas written by hand with `description` as the target collection; any caller compiling a collection schema with `schemasafe` directly must strip `x-reference` or go through `validateDocument`.
 
+**OD18. The collection listing appends pages with `Show more` rather than numbered pages (OU12;
+LST-1, LST-9; OF8).** (RFC-0076.) Initial load reads 50 documents (`limit: 50`) and returns
+the adapter's opaque `next` token; while `next` is present, `Show more` fetches the next 50 via a
+remote query and appends them to the loaded rows, matching the storage browser (`storage.md` BU5,
+BRW-15).
+*Why:* the database contract (`contracts/database.md` DATA-8, DATA-10) provides an opaque forward
+`pageToken` and no total count, because counting costs a read per document or an aggregation on
+some stores. Skeleton's `Pagination` component requires a total count and jumps to page N, and
+numbered pages would hide earlier rows from the client-side filter and selection.
+*Cost:* the listing shows `<n> documents loaded` instead of a total until the last page is reached,
+and filtering and `Select all` apply only to the loaded rows.
+
 ### Findings
 
 Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless the row says otherwise.
@@ -369,7 +407,7 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 | OF5 | **`primaryKey` is declared but not used by core.** Documents are addressed by the id the adapter assigns (DOC-6). A property named like `primaryKey.key` is an ordinary editable field, although the end-to-end helper `tests/support/collections.ts`, removed by RFC-0045, said the primary key was not editable. | open |
 | OF6 | *History.* **`uiSchema` is read but not declared.** The listing hides columns marked `uiSchema[<field>].showPreview === false` (LST-1), but `CollectionReference` has no `uiSchema`, so the option is invisible to a config author's types and is a type error in core. | fixed, RFC-0044 (`260cf681`) |
 | OF7 | *History.* **A reference field keeps its target collection in the JSON Schema `description`** (COL-5). An author who documents the field with a description changes what it references. | fixed, RFC-0058 (`16273916`) |
-| OF8 | **The listing reads the whole collection.** No query parameters reach the adapter (LST-1). The select-all control's comment says the listing is paginated; it is not. | open |
+| OF8 | *History.* **The listing reads the whole collection.** No query parameters reach the adapter (LST-1). The select-all control's comment says the listing is paginated; it is not. | fixed, RFC-0076 (`045df46b`) |
 | OF9 | **Dynamic collections are listed once, at process start (COL-1).** A definition added to `.genoacms/collections/` while the CMS runs can be opened by its URL, because a definition is resolved on demand (COL-2), but is missing from the catalog until a restart. A dynamic definition with the name of a configured collection replaces it on resolution, while the catalog lists the name twice. | open; the replacement and the repeated name fixed, RFC-0035 |
 | OF10 | *History.* **A failed validation tells nobody which field failed.** Although `validation.ts` now compiles schemasafe with `includeErrors: true` (RFC-0041), `create.remote.ts` and `update.remote.ts` still discard `error.issues` and return `errors: undefined` (DOC-5), so the page shows only "Invalid document data" and logs nothing useful. | fixed, RFC-0058 (`16273916`) |
 | OF11 | *History.* **Clearing a number field stores `0` (EDT-7).** An empty input is read as `Number('')`. | fixed, RFC-0058 (`16273916`) |
@@ -706,18 +744,20 @@ one `hidden fields` (OU7). The permission check of DOC-1 comes first.
 #### LST-1 · The listing
 
 `/collections/<name>` shows the heading `Collection: <name>`, the count `<n> documents` (`1
-document`), a header row of field names and one row per document of the collection, read without
-query parameters. A field whose `uiSchema[<field>].showPreview` is `false` has no column. The lead
-field, the first field with a column of kind `string`, `text` or `markdown` (EDT-4), has the first
-column, and the other fields follow in the schema's order. A collection with no column shows a
-column `id` of each document's id instead. Every row is one line high: a cell shows what LST-8
-says, cut short with an ellipsis when it does not fit. The header and the rows share one grid, so
-each field name stands over its column; a column of kind `boolean`, `number`, `list`,
-`references` or `files` is narrow, at most `8rem`, and the listing scrolls sideways when the columns do not fit.
-While the listing scrolls, its header row stays at the top, and each row's checkbox and first column
-stay at the start. Each row links to `/collections/<name>/<id>`.
+document`) once everything is loaded or `<n> documents loaded` (`1 document loaded`) while there is
+a next page (LST-9), a header row of field names and one row per loaded document of the collection.
+The initial load reads the first page with `limit: 50` (`contracts/database.md` DATA-8, DATA-10). A
+field whose `uiSchema[<field>].showPreview` is `false` has no column. The lead field, the first
+field with a column of kind `string`, `text` or `markdown` (EDT-4), has the first column, and the
+other fields follow in the schema's order. A collection with no column shows a column `id` of each
+document's id instead. Every row is one line high: a cell shows what LST-8 says, cut short with an
+ellipsis when it does not fit. The header and the rows share one grid, so each field name stands
+over its column; a column of kind `boolean`, `number`, `list`, `references` or `files` is narrow, at
+most `8rem`, and the listing scrolls sideways when the columns do not fit. While the listing
+scrolls, its header row stays at the top, and each row's checkbox and first column stay at the
+start. Each row links to `/collections/<name>/<id>`.
 
-- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 #### LST-2 · The toolbar
@@ -733,10 +773,10 @@ collection; New document only to one with `write`. Each is an icon button named 
 
 Each row has a checkbox named `Select <id>`, which toggles the document's id in the selection. A
 selection with a cap (LST-5) hides the checkboxes of unselected rows when full; a selected row can
-always be deselected. Select all adds the id of every row shown (LST-7), and is shown while the
-selection is empty; Unselect all clears it otherwise. The selection belongs to the open collection:
-navigating to another collection creates a fresh empty selection and never carries ids across
-collections.
+always be deselected. Select all adds the id of every loaded row shown (LST-7, LST-9), and is shown
+while the selection is empty; Unselect all clears it otherwise. Loading more pages keeps the current
+selection (LST-9). The selection belongs to the open collection: navigating to another collection
+creates a fresh empty selection and never carries ids across collections.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
@@ -753,8 +793,10 @@ submits the selection to DOC-7 while showing `Deleting`. On success it clears th
 #### LST-5 · The listing as a picker
 
 Opened with `?selectionId=<id>`, the listing joins the picker protocol of PCK-2: it receives
-`maxItems` as the selection's cap (`0` for none) and preselects the opener's current value. While the
-selection is not empty, Confirm selection sends it and closes the tab.
+`maxItems` as the selection's cap (`0` for none) and preselects the opener's current value. A
+preselected document that has not been loaded yet (LST-9) stays selected and is included when
+confirmed; Unselect all clears it. While the selection is not empty, Confirm selection sends it and
+closes the tab.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
@@ -772,12 +814,14 @@ or `An error occurred`.
 
 #### LST-7 · Filtering the listing
 
-A field labelled `Filter documents` above the listing shows only the rows in which the document's
-id, or the title of one of its cells that is not empty (LST-8), contains the field's text, trimmed,
-ignoring case and diacritics: both are compared decomposed, without combining marks, and upper-cased.
-While the field holds more than spaces, the count reads `<shown> of <n> documents` (`of 1 document`).
-Filtering reads nothing from the server and leaves the selection as it is. Opening another
-collection empties the field.
+A field labelled `Filter documents` above the listing filters the loaded rows only (LST-9), showing
+only those in which the document's id, or the title of one of its cells that is not empty (LST-8),
+contains the field's text, trimmed, ignoring case and diacritics: both are compared decomposed,
+without combining marks, and upper-cased. While the field holds more than spaces, the count reads
+`<shown> of <n> documents` (`of 1 document`) once everything is loaded, or `<shown> of <n> documents
+loaded` (`of 1 document loaded`) while there is a next page. `Show more` stays visible while
+filtering (LST-9). Filtering reads nothing from the server and leaves the selection as it is.
+Opening another collection empties the field.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
@@ -803,6 +847,21 @@ expects, or an object with nothing to show, shows a muted `—`. A cell's title 
 `<n> item` or `<n> items`, a boolean's `true` or `false`, and an empty cell's `empty`.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
+- Level: unit, e2e
+
+#### LST-9 · Showing more
+
+While the listing has a next page (`next` from `getUserCollection`), a `Show more` button below the
+rows loads the next page with `limit: 50` and `pageToken: next`, and appends its documents to those
+shown (OD18). A document whose id is already shown is not repeated. While loading, `Show more` is
+disabled. When loading fails, the loaded rows stay, `Show more` is enabled again, and the error
+`Failed to load more documents` is reported. A response that arrives after the collection was left
+or the listing reloaded is dropped. Reloading the listing (such as after a deletion, LST-4) shows
+the first page again. Reading a further page runs the same `db:collection:read` permission check
+(DOC-1) and field masking (DOC-2); a permission denial answers HTTP 403 `permission-denied` and is
+recorded as a denial (`activity.md` ACT-4).
+
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 ### Document page and editor
