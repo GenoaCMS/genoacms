@@ -6,8 +6,8 @@ status: auditing
 commits: [57934083, 045df46b]
 audit: []
 depends: []
-architecture: [architecture/collections.md]
-changes: [LST-1 compatible, LST-3 compatible, LST-5 compatible, LST-7 compatible, LST-9 added]
+architecture: [architecture/collections.md, architecture/storage.md]
+changes: [LST-1 compatible, LST-3 compatible, LST-5 compatible, LST-7 compatible, LST-9 added, BRW-15 compatible]
 commit-subject: "feat(core): paginate collection listing with Show more (RFC-0076)"
 ---
 
@@ -68,6 +68,15 @@ Filters the loaded rows only (LST-9). Count text by state (keeping the singular 
 | Filtering | `<shown> of <n> documents loaded` | `<shown> of <n> documents` |
 
 `Show more` stays visible while filtering (LST-9).
+
+#### BRW-15 · Showing more (`architecture/storage.md`)
+
+Added after the implementation (BF14), to match LST-9:
+
+| Case | Condition | Outcome |
+| :-- | :-- | :-- |
+| Load fails | Remote query rejects | Keeps the entries shown and reports `Failed to load more entries`; another click asks the server again |
+| Stale response | Response arrives after the directory was left or its listing reloaded | Drops the response |
 
 ### New statement
 
@@ -226,6 +235,20 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 - Render `<ShowMore onclick={showMore} />` below the rows inside the listing container whenever
   `loaded.next !== undefined`, independent of `query`.
 
+### Asking again (`packages/core/src/lib/script/askAgain.ts`)
+
+Both listings ask through one helper (LST-9, BRW-15):
+
+```ts
+async function askAgain<T> (request: RemoteQuery<T>): Promise<T> {
+  await request.refresh()
+  return await request
+}
+```
+
+The storage browser's `showMore()` drops a stale response and reports a failure with
+`toastError('Failed to load more entries')`, as the collection listing does.
+
 ## Files
 
 **Modify or create only:**
@@ -236,7 +259,9 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts` | Pass `{ limit: PAGE_LIMIT }` to `getUserCollection` and return `next`. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.ts` | New remote query `nextPage` checking `db:collection:read`, projecting fields, and recording denials. |
 | `packages/core/src/lib/components/ShowMore.svelte` | The storage browser's `Show more` button, moved here and shared. |
-| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.svelte` | Import the shared `ShowMore`; no change in behavior. |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.svelte` | Import the shared `ShowMore`; ask again after a failure, report it, and drop a stale response (BRW-15). |
+| `packages/core/src/lib/script/askAgain.ts` | The helper both listings ask through. |
+| `packages/core/e2e/storage.test.ts` | Extend the `Show more` test with a failed load, and add the stale response (BRW-15). |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte` | Wire paged state, `appendDocuments`, `ShowMore`, stale-response guard, error toast, and `hasMore` count. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts` | Add unit tests for `documentCount` with `hasMore` and `appendDocuments` deduplication. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` | Add unit tests for `load` passing `{ limit: 50 }` and returning `next`. |
@@ -271,6 +296,13 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 | :-- | :-- | :-- | :-- |
 | `OJ1e, LST-1, LST-3, LST-7, LST-9: pages a collection of more than 50 documents with Show more` | Collection with 55 documents | Opens listing, filters, selects a row, clicks `Show more`, and triggers a failed load | Shows 50 loaded and `Show more`, reports `Failed to load more documents` on error, then appends 5, keeps selection, shows `55 documents` |
 | `LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet` | Collection with 55 documents and picker preselected with an id on page 2 | Opens picker, confirms without loading page 2, then repeats and clicks `Unselect all` | Confirm sends the unloaded preselected id; `Unselect all` clears it |
+
+### `packages/core/e2e/storage.test.ts` (e2e)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `BJ1b, BRW-15: Show more loads the next page into the view` | A directory of 1001 files, and the first remote call fails | Clicks `Show more` twice | After the first click: `Failed to load more entries`, 1000 entries, `Show more` enabled. After the second: 1001 entries and no `Show more` |
+| `BRW-15: a page that arrives after the directory was left is dropped` | The same directory, and the remote call is held | Clicks `Show more`, then opens another directory before the answer | The other directory shows only its own entries |
 
 ## Steps
 

@@ -7,7 +7,7 @@ commits: [80590bae, 787a768b]
 audit: []
 depends: []
 architecture: [architecture/adapter-gcp/storage.md, architecture/adapter-gcp/README.md]
-changes: [COM-4 editorial, STO-2 compatible, STO-4 editorial, STO-14 added]
+changes: [COM-4 editorial, STO-2 compatible, STO-4 editorial, STO-6 compatible, STO-14 added]
 commit-subject: "fix(adapter-gcp): retry GCS object reads safely on transient failures (RFC-0073)"
 ---
 
@@ -60,6 +60,16 @@ metadata failure rejects with `ObjectNotFoundError`. An HTTP 403 metadata failur
 with `StorageAccessDeniedError` before creating a read stream; any other failure leaves `version`
 `undefined` and proceeds.
 
+#### STO-6 · Conditional writes
+
+Added for conditional writes, whether the data is a string, a buffer or a stream (GF46). The rest stays
+as it stands.
+
+| Case | Condition | Outcome |
+| :-- | :-- | :-- |
+| Service unavailable | Every request that starts the upload meets a retriable status or a lost connection | Asks 4 times in all, then rejects with the service's error |
+| Service recovers | A later attempt succeeds | The data is stored once and whole |
+
 ### New statement
 
 #### STO-14 · Reading an object's bytes
@@ -81,7 +91,7 @@ STO-2) and requests the object's bytes only when the consumer starts reading.
 
 - Upgrading to `@google-cloud/storage` 9.x (9.1.0 loops roughly 500 requests per second on an
   unanswerable read without settling).
-- Changing retry behavior for metadata, listing, uploads, moves, deletes, or signed URLs.
+- Changing retry behavior for metadata, listing, moves, deletes, signed URLs or unconditional uploads.
 - Adding range-resume retries after the first byte has been delivered.
 - Specifying demo-support behavior as an architecture statement.
 
@@ -167,6 +177,17 @@ In `getObject`:
   `response` event it calls `setMaxListeners(20)` on the response: the client library puts 12 listeners
   on it, a constant number (GF45).
 
+### Conditional writes (`packages/adapter-gcp/src/storage/runtime.ts`)
+
+Added after the implementation (GF46). In `uploadObject`, a write with a precondition passes
+`unrepeatable(stream)` to `file.save`; an unconditional write passes `stream` as it is, which the client
+never repeats:
+
+```ts
+const unrepeatable = (payload: ObjectPayload): NodeJS.ReadableStream =>
+  typeof payload === 'string' || Buffer.isBuffer(payload) ? Readable.from([payload]) : payload
+```
+
 ### Demo support (`packages/demo-support/src/bucket.ts`)
 
 Pass `retryOptions: { autoRetry: false }` to both `new Storage(...)` branches in `bucketFor`:
@@ -194,6 +215,7 @@ point the real client at a local HTTP server via `STORAGE_EMULATOR_HOST`.
 | `packages/adapter-gcp/src/storage/runtime.ts` | Construct general and `autoRetry: false` read `Storage` clients; use `createRetryingReadStream` in `getObject`. |
 | `packages/adapter-gcp/src/storage/runtime.test.ts` | Update `STO-2` and `COM-4` assertions for two `Storage` clients per provider. The two tests that compared `data` with the mocked client's stream compare the bytes read from it. |
 | `packages/adapter-gcp/src/storage/reads.test.ts` | New unit tests using real `@google-cloud/storage` against a local HTTP server (`STORAGE_EMULATOR_HOST`) with injected `sleep`. |
+| `packages/adapter-gcp/src/storage/writes.test.ts` | New unit tests of conditional writes with the real client against a local HTTP server. |
 | `packages/demo-support/src/bucket.ts` | Construct `Storage` with `retryOptions: { autoRetry: false }`. |
 | `packages/demo-support/src/bucket.test.ts` | Add test verifying 503 from local HTTP server returns `502` `demo/unreachable` without crashing. |
 
@@ -205,6 +227,18 @@ point the real client at a local HTTP server via `STORAGE_EMULATOR_HOST`.
 | :-- | :-- | :-- | :-- |
 | `COM-4, STO-2: passes the project, and the credentials only when given` | Provider created without and with `credentials` | `runtime.create` runs for each | General client has `{ projectId, credentials? }` and read client adds `retryOptions: { autoRetry: false }` |
 | `COM-4: builds isolated clients per provider: two providers on this adapter share nothing` | Two providers created for different projects | `runtime.create` runs twice | Four `Storage` instances exist (two per provider) and providers are distinct |
+
+`STO-6, STOR-7: save receives only the precondition` compares the bytes a conditional `save` receives with
+the data, because `save` now receives a stream. Its assertion on the options is unchanged.
+
+### `packages/adapter-gcp/src/storage/writes.test.ts` (unit)
+
+The real client against a local `node:http` server, with a fake `setTimeout` that skips the backoff.
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `STO-6: a conditional write asks an unavailable service 4 times, then rejects with its error` | The server answers every request with 503, or drops every connection; the data is a string, a buffer or a stream | `uploadObject` runs with `ifAbsent: true` | It rejects with code `503` or `ECONNRESET` after exactly 4 requests |
+| `STO-6: a conditional write that succeeds on a later attempt stores the data once, whole` | The server answers the first request with 503, then accepts; the data is a string with multibyte characters, a buffer, a stream, or empty | `uploadObject` runs with `ifAbsent: true` | It resolves, and the server stored exactly the data, once |
 
 ### `packages/adapter-gcp/src/storage/reads.test.ts` (unit)
 
