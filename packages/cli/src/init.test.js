@@ -205,7 +205,7 @@ const installedPackages = (commands, pattern) => commands.filter(command => patt
 const readWorkspace = (directory) => parse(readFileSync(join(directory, WORKSPACE_FILE), 'utf-8'))
 
 describe('init with each package manager', () => {
-  test.fails('CLI-12: runs manager-specific init and install commands for npm, pnpm, and yarn', async () => {
+  test('CLI-12: runs manager-specific init and install commands for npm, pnpm, and yarn', async () => {
     const expectations = [
       ['npm', 'npm init -y', 'npm install '],
       ['pnpm', 'pnpm init', 'pnpm add '],
@@ -221,7 +221,7 @@ describe('init with each package manager', () => {
 })
 
 describe('init and pnpm-workspace.yaml', () => {
-  test.fails('CLI-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+', async () => {
+  test('CLI-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+', async () => {
     const root = emptyDirectory()
     assertNoAncestorWorkspace(root)
     let atFirstInstall
@@ -230,7 +230,7 @@ describe('init and pnpm-workspace.yaml', () => {
     assert.deepEqual(readWorkspace(root), { allowBuilds: { esbuild: false, protobufjs: false } })
   })
 
-  test.fails('CLI-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values', async () => {
+  test('CLI-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values', async () => {
     const parent = emptyDirectory()
     assertNoAncestorWorkspace(parent)
     const child = join(parent, 'child')
@@ -261,7 +261,7 @@ describe('init and pnpm-workspace.yaml', () => {
     assert.equal(statSync(path).mtimeMs, before)
   })
 
-  test.fails('CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read', async () => {
+  test('CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read', async () => {
     for (const pnpmVersion of ['9.15.0', '10.34.0', 'unknown', new Error('pnpm: command failed')]) {
       const root = emptyDirectory()
       assertNoAncestorWorkspace(root)
@@ -271,7 +271,7 @@ describe('init and pnpm-workspace.yaml', () => {
     }
   })
 
-  test.fails('CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is', async () => {
+  test('CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is', async () => {
     const sources = ['packages: [a\nallowBuilds: {\n', '- esbuild\n- protobufjs\n', 'allowBuilds: [esbuild]\n']
     for (const source of sources) {
       const root = emptyDirectory()

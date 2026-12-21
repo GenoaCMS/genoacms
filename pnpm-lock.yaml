@@ -112,7 +112,7 @@ importers:
         version: 7.0.0
       '@google-cloud/storage':
         specifier: ^7.7.0
-        version: 7.21.0
+        version: 7.22.0
       archiver:
         specifier: ^7.0.0
         version: 7.0.1
@@ -248,6 +248,9 @@ importers:
       '@genoacms/internal':
         specifier: workspace:^
         version: link:../internal
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       vitest:
         specifier: ^4.1.12
@@ -586,7 +589,7 @@ importers:
         version: link:../sdk
       '@google-cloud/storage':
         specifier: ^7.7.0
-        version: 7.21.0
+        version: 7.22.0
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -617,7 +620,7 @@ importers:
     dependencies:
       '@google-cloud/storage':
         specifier: ^7.7.0
-        version: 7.21.0
+        version: 7.22.0
     devDependencies:
       '@genoacms/demo-support':
         specifier: workspace:*
@@ -2075,9 +2078,9 @@ packages:
     resolution: {integrity: sha512-rviFJl79r/fxeXwDFCIziNGu2ZnQ7zOJJpoOl3AXys21Br8C/x5+18Y7gtOkrwGVrPDvqeDPjtB8yEHiaiS7SA==}
     engines: {node: '>=22'}
 
-  '@google-cloud/storage@7.21.0':
-    resolution: {integrity: sha512-l+IFTkd+6Y5LoAuXyYCKNAKtw/Ci+rAMqgdTB1jv4iZiLhw0rtq+0qjIRbBizXkNzEFmXiXUW0H7sZQQvk1ffA==}
-    engines: {node: '>=14'}
+  '@google-cloud/storage@7.22.0':
+    resolution: {integrity: sha512-W98gTQOAntEeEQ7/pZxSQXxfUO5CiQcXJRsxBpUa6UU25n8YN/VtogPBi0H+MAmUrn/6bY/sBhFansoWEsr2/g==}
+    engines: {node: '>=18'}
 
   '@grpc/grpc-js@1.14.4':
     resolution: {integrity: sha512-k9Dj3DV/itK9D06Y8f190Qgop7/Ui+D0njFV3LHMPwPT75DpXLQohE9Wmz0QElrJnzsjB7KPWiKJbOl7IPDArQ==}
@@ -5385,6 +5388,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -9919,7 +9923,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@google-cloud/storage@7.21.0':
+  '@google-cloud/storage@7.22.0':
     dependencies:
       '@google-cloud/paginator': 5.0.2
       '@google-cloud/projectify': 4.0.0
