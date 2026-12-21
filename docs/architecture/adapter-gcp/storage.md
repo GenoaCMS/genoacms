@@ -2,7 +2,7 @@
 type: architecture
 title: GCP storage: Cloud Storage
 codes: [STO]
-verified: 813d2b5
+verified: 787a768b
 ---
 
 # GCP storage: Cloud Storage
@@ -47,7 +47,7 @@ just moved. The AWS adapter behaves the same (`adapter-aws/storage.md` OBJ-10, O
 partly deleted or partly moved, now up to the failing object, and the operation is not resumed.
 
 **GD16. A storage provider owns a separate read client with `autoRetry: false` and retries object
-reads itself before the first byte (GU16; STO-2, STO-14; GF43, GF44).** **New** (RFC-0073). The
+reads itself before the first byte (GU16; STO-2, STO-14; GF43, GF44).** (RFC-0073.) The
 provider upgrades to `@google-cloud/storage` `^8.4.0` and builds two `Storage` clients with the same
 credentials: one with default retries for metadata, listing, uploads, moves, deletes and signed URLs,
 and one with `retryOptions: { autoRetry: false }` for object reads. The adapter retries transient
@@ -78,10 +78,10 @@ retried and propagates to the reader.
 | GF24 | **The storage tests miss parts of their statements** (GS6). Tests pass when: a non-string `projectId` is accepted (COM-3); `ifVersion` wins over `ifAbsent`, or a non-412 error on a conditional write becomes `PreconditionFailedError` (STO-6); `deleteObject` swallows its errors (STO-7); the URL is signed for `write` (STO-8, unit level); any name containing `.folderPlaceholder` is hidden (STO-9); one failed delete or move is ignored (STO-11, STO-12). STO-11 and STO-12 also said "in parallel", which no test and no user can observe; GD7 replaced it. | fixed, RFC-0027 |
 | GF38 | **Deleting a directory of more than one page never ends** (STO-11). With `autoPaginate: false`, `getFiles` of `@google-cloud/storage` 7.21 answers with a next query holding only `prefix` and `pageToken`. Passed back as it is, it lists with `autoPaginate` on, to the last page, and answers with its own query as the next one, so the runtime listed the same token forever. The unit tests passed because their mocked next query kept `autoPaginate: false`. Found 2026-10-18 by the storage e2e run's teardown, which deletes the 1001 objects of BRW-15. The runtime builds each page's query itself. | fixed |
 | GF37 | *History.* **STO-3 is tested through `getObject` only** (GS14). A runtime in which any of the other nine methods skips the bucket check, or checks after its first request, passes every test. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
-| GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | open, RFC-0073 |
-| GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | open, RFC-0073 |
+| GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | fixed, RFC-0073 (`787a768b`) |
+| GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | fixed, RFC-0073 (`787a768b`) |
 
-| GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | open, RFC-0073 |
+| GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | fixed, RFC-0073 (`787a768b`) |
 
 ### History
 
@@ -236,6 +236,5 @@ ends `data` with the service's error unchanged (`contracts/storage.md` STOR-15).
 repeated and never silently cut short. Destroying `data` ends its request and any waiting retry.
 Nothing is raised outside `data`, and a read emits no Node process warning (GF43 to GF45).
 
-- State: new (RFC-0073)
-- Test: none yet
+- Test: `packages/adapter-gcp/src/storage/reads.test.ts`
 - Level: unit

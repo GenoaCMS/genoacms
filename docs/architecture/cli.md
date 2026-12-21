@@ -3,7 +3,7 @@ type: architecture
 title: Command-line interface
 prefix: L
 codes: [CLI]
-verified: dd74c619
+verified: 98af6d9a
 ---
 
 # Command-line interface
@@ -116,7 +116,7 @@ first error a default-found development config meets in production; other errors
 carry no hint.
 
 **LD5. `init` refuses dependency build scripts for pnpm 11+ instead of allowing them (LU6; CLI-22;
-LF20).** **New** (RFC-0074). Before its first install with pnpm major 11 or later, `init` adds
+LF20).** (RFC-0074.) Before its first install with pnpm major 11 or later, `init` adds
 `esbuild: false` and `protobufjs: false` under `allowBuilds` in the nearest `pnpm-workspace.yaml`
 (or creates one in the working directory), preserving existing entries and comments through the
 `yaml` package.
@@ -153,9 +153,9 @@ pnpm 11+ refuses, its name must be added to the list.
 | LF17 | *History.* **`database` does not close the host when the storage cannot be opened** (CLI-10). The host is created and `storageForBucket` awaited before the `try` whose `finally` closes it, so a rejection leaves the host open. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
 | LF18 | *History.* **Cancelling a `database` menu is not handled** (CLI-10). Cancelling the mode menu shows it again, like continue; cancelling the collection menu passes clack's cancel symbol to `deleteObject` as a name. After a deletion the command ends instead of showing the menu again, which CLI-10 does not say. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
 | LF19 | *History.* **`genoa build` fails in every project that installs core 0.5.0** (CLI-21). Two causes, both from RFC-0043, each enough on its own. Core's `vite.config.ts`, which every `vite build`, `vite dev` and `rotate-root` loads, imports `@vitest/browser-playwright`, a devDependency of core that no install outside the repository has: `failed to load config from …/@genoacms/core/vite.config.ts`, `ERR_MODULE_NOT_FOUND`, `cli/vite-failed: vite build exited with 1`. Without that import, SvelteKit refuses the client build with `server_only_import` for every `*.remote.ts` route module, because it treats a remote module under `node_modules` as one only when its package lists `@sveltejs/kit` in `peerDependencies` (`build.md` PF31), and core lists it only in `dependencies`. CI did not see either: the repository builds core where it is checked out, with its devDependencies installed and outside any `node_modules`. Found by the author deploying the central instance of `business-framework` (core 0.5.0, cli 0.3.2, pnpm), 2026-10-30, and reproduced with `pnpm pack` tarballs in a fresh project. | fixed, RFC-0043 amendment |
-| LF20 | **`genoa init` exits 1 during package installation on pnpm 11 and 12** (CLI-22). Measured 2026-12-21 on pnpm 11.29 and 12.30: installing exits 1 with `ERR_PNPM_IGNORED_BUILDS` when a dependency's build script is neither allowed nor refused (`esbuild` and `protobufjs` for the GCP suite; `esbuild` for AWS), even though the packages are installed. pnpm 10 only warns, and pnpm 9 runs scripts (issue #56). | open, RFC-0074 |
-| LF21 | **`genoa init` fails at its first step in an empty directory on pnpm 9 and 10** (CLI-12). Measured 2026-12-21 on pnpm 9, 10.6 and 10.34: `pnpm init -y` fails with `Unknown option: 'y'`. Plain `pnpm init` works on pnpm 9 to 12 and asks nothing. | open, RFC-0074 |
-| LF22 | **`genoa init` fails to install packages with Yarn** (CLI-12). Measured 2026-12-21 on Yarn 1.22 and 4.19: `yarn install <name>` fails, while `yarn add <name>` works on both. | open, RFC-0074 |
+| LF20 | **`genoa init` exits 1 during package installation on pnpm 11 and 12** (CLI-22). Measured 2026-12-21 on pnpm 11.29 and 12.30: installing exits 1 with `ERR_PNPM_IGNORED_BUILDS` when a dependency's build script is neither allowed nor refused (`esbuild` and `protobufjs` for the GCP suite; `esbuild` for AWS), even though the packages are installed. pnpm 10 only warns, and pnpm 9 runs scripts (issue #56). | fixed, RFC-0074 (`98af6d9a`) |
+| LF21 | **`genoa init` fails at its first step in an empty directory on pnpm 9 and 10** (CLI-12). Measured 2026-12-21 on pnpm 9, 10.6 and 10.34: `pnpm init -y` fails with `Unknown option: 'y'`. Plain `pnpm init` works on pnpm 9 to 12 and asks nothing. | fixed, RFC-0074 (`98af6d9a`) |
+| LF22 | **`genoa init` fails to install packages with Yarn** (CLI-12). Measured 2026-12-21 on Yarn 1.22 and 4.19: `yarn install <name>` fails, while `yarn add <name>` works on both. | fixed, RFC-0074 (`98af6d9a`) |
 
 ### History
 
@@ -386,6 +386,5 @@ written, nor is one that is not valid YAML, is not a mapping, or whose `allowBui
 nor a mapping. When `pnpm` is below major version 11, or its version cannot be read, no
 `pnpm-workspace.yaml` is created or modified.
 
-- State: new (RFC-0074)
-- Test: none yet
+- Test: `packages/cli/src/init.test.js`
 - Level: unit

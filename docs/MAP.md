@@ -383,7 +383,7 @@ flowchart LR
 | CLI-19 · Naming the production config | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
-| CLI-22 · `init` refuses build scripts for pnpm (new) | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
+| CLI-22 · `init` refuses build scripts for pnpm | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
 | CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
 | CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
@@ -685,7 +685,7 @@ flowchart LR
 | PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-6 · Observing the editor's selection (new) | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-6 · Observing the editor's selection | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
@@ -762,7 +762,7 @@ flowchart LR
 | STO-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-13 · Access denied | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-14 · Reading an object's bytes (new) | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| STO-14 · Reading an object's bytes | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STOR-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |

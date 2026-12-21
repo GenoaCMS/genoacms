@@ -3,7 +3,7 @@ type: architecture-index
 title: GCP adapter architecture
 prefix: G
 codes: [COM]
-verified: a830c48
+verified: 787a768b
 ---
 
 # GCP adapter architecture
@@ -250,7 +250,7 @@ Every `G` ID, where it lives, and its state.
 | GD13 | The Cloud Logging adapter takes no `retentionDays` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD14 | Each write is one awaited `entries.write` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD15 | Deploy grants `roles/run.invoker` to `allUsers` on the Cloud Run service unless `allowUnauthenticated: false` | current, RFC-0063 | [`deployment.md`](deployment.md) |
-| GD16 | Storage provider owns a separate read client with `autoRetry: false` and retries reads before the first byte | new, RFC-0073 | [`storage.md`](storage.md) |
+| GD16 | Storage provider owns a separate read client with `autoRetry: false` and retries reads before the first byte | current, RFC-0073 | [`storage.md`](storage.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
@@ -293,9 +293,9 @@ Every `G` ID, where it lives, and its state.
 | GF40 | The runtime default `nodejs22` is one CI no longer tests on | fixed, RFC-0063 (`9882f21d`) | [`deployment.md`](deployment.md) |
 | GF41 | A Cloud Logging adapter writing every record as `NOTICE` passes every test | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
-| GF43 | One transient 503 on a media read crashes the process with `ERR_STREAM_UNABLE_TO_PIPE` | open, RFC-0073 | [`storage.md`](storage.md) |
-| GF44 | A connection cut mid-body on `@google-cloud/storage` 7.x hangs the read stream forever | open, RFC-0073 | [`storage.md`](storage.md) |
-| GF45 | Reads of objects over 64 KB print listener warnings on `@google-cloud/storage` 8.x | open, RFC-0073 | [`storage.md`](storage.md) |
+| GF43 | One transient 503 on a media read crashes the process with `ERR_STREAM_UNABLE_TO_PIPE` | fixed, RFC-0073 | [`storage.md`](storage.md) |
+| GF44 | A connection cut mid-body on `@google-cloud/storage` 7.x hangs the read stream forever | fixed, RFC-0073 | [`storage.md`](storage.md) |
+| GF45 | Reads of objects over 64 KB print listener warnings on `@google-cloud/storage` 8.x | fixed, RFC-0073 | [`storage.md`](storage.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GS2 | A failing build fails the deploy (live) | automated, RFC-0025 | [`deployment.md`](deployment.md) |
 | GS3 | Signed URLs work under the runtime identity | not run | [`storage.md`](storage.md) |
