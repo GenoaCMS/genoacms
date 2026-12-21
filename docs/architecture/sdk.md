@@ -259,6 +259,27 @@ sequenceDiagram
   E->>S: postMessage({ kind: 'highlight', page, nodeUid }) (PRV-5)
 ```
 
+**FJ2d. A non-DOM renderer follows the editor's selection.** INI-1, PRV-2, PRV-6.
+
+```mermaid
+sequenceDiagram
+  actor A as Author
+  participant P as Page editor
+  participant C as Consuming site
+  participant E as SDK
+  C->>E: genoa.ondraft(page, show) and genoa.onselection(page, focus) (INI-1, PRV-6)
+  C->>E: genoa.preview({ origin }) (PRV-2)
+  A->>P: select a node in the editor
+  P->>E: postMessage({ kind: 'highlight', page, nodeUid }) (PRV-2)
+  E->>C: focus(nodeUid) (PRV-6)
+  P->>E: postMessage({ kind: 'draft', id, draft, grant }) (PRV-2)
+  E->>C: show(draft)
+  C->>E: genoa.selectedNode(page) (PRV-6)
+  E-->>C: nodeUid (PRV-6)
+  C->>E: close preview channel (PRV-2)
+  E->>C: focus(undefined) (PRV-6)
+```
+
 ### Decisions
 
 | # | Decision | Where |
@@ -273,6 +294,7 @@ sequenceDiagram
 | FU8 | 2026-12-14: `Verifier` stays in `@genoacms/sdk/verify` for sites and webhook receivers that verify without rendering. Only `resolvePage` and `renderPage` leave the package root. A page `genoa.page` answers is plain data, so a server can read it and a browser can render it. A server's hoist then needs no components, and the hoist that renders registers them. `passthrough` may also be given to a single render. An attribute's `name` is its prop name; its `uid` keeps its own role. The publication format stays as it is: the change is breaking, and a publication whose names do not qualify is refused. | FU3, FU4, FU5; FD1, FD7, FD8, FD9 |
 | FU9 | 2026-12-14, issue #30: The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | FU7; FD10, FD13, FD14, FD15; PRV-1 to PRV-3 |
 | FU10 | 2026-12-15, RFC-0072: Replaces server-signed drafts with browser-signed drafts backed by a 10-minute `genoacms.previewGrant.v1` envelope signed by a subordinate key (breaking change to preview). Preview drafts carry `nodeUid` on each node, exposed through framework context hooks (`useGenoaNode` / `useGenoaNodeUid`) and `genoa.selectNode` with zero wrapper DOM elements, while verified publications are cached in memory. | FD25, FD26, FD27, FD28; INI-1, TRD-2, RSL-1, RND-1, FWK-1, FWK-2, PRV-1, PRV-2, PRV-3, PRV-4, PRV-5 |
+| FU11 | 2026-12-21, issue #61: **New** (RFC-0075). The hoisted SDK exposes `genoa.selectedNode(page)` and `genoa.onselection(page, listener)` fed by the existing `highlight` message, so non-DOM renderers can react to editor selection with no protocol change and no framework helpers. | FD29; INI-1, PRV-6 |
 
 **FD1. Verifying and rendering are separate halves (TRD-1).** `@genoacms/sdk/verify` holds
 everything that fetches and verifies; the root adds resolution and rendering.
@@ -563,6 +585,17 @@ all that the CMS publishes.
 *Why:* Authoring interactions stay inert outside preview, capture-phase interception fires before component handlers, overlays survive draft remounts, and live typing stays fast.
 *Cost:* Clicking a marked node during preview selects it in the editor instead of activating underlying links or buttons.
 
+**FD29. Editor selection state lives on the hoisted SDK beside the draft board (FU11, INI-1, PRV-6).** **New** (RFC-0075). `Genoa` exposes `selectedNode(page)` and `onselection(page, listener)`, fed by the existing `highlight` message:
+
+```ts
+const focus = (nodeUid?: string) => { const mesh = artworks.get(nodeUid ?? ''); if (mesh) moveCameraTo(mesh.position) }
+genoa.ondraft('sala-3d', draft => { rebuildScene(draft ?? published); focus(genoa.selectedNode('sala-3d')) })
+genoa.onselection('sala-3d', focus)
+```
+
+*Why:* "selection" is symmetric with `selectNode` and `ondraft`, while "highlight" stays the wire message and DOM overlay. Holding the single `{ page, nodeUid }` beside the draft board lets sites subscribe before `preview` and keep listeners across a reopened channel. Exposing `selectedNode` alongside `onselection` handles the editor sending `highlight` before the debounced draft arrives. Alternatives rejected: an `onhighlight` callback alone (forces every site to store the value to survive late drafts), a subscription on `PageView` (recreated per draft), and framework helpers (unnecessary).
+*Cost:* Adding two required members to `Genoa` is breaking for consumers who implement the interface by hand. The SDK does not verify that `nodeUid` exists in the page tree.
+
 ### Findings
 
 | # | Finding | State |
@@ -625,6 +658,11 @@ interface Genoa {
   render: (page: Page, options?: RenderCallOptions) => Promise<Rendered>   // RND-1
   view: <C>(page: Page, options?: RenderCallOptions) => Viewed<C>          // RND-3
   ondraft: (name: string, show: (draft?: DraftPage) => void) => () => void  // PRV-2
+  selectNode: (page: string, nodeUid: string) => void                      // PRV-5
+  /** The node of `page` selected in the page editor, or `undefined` when none is, or outside a preview. */
+  selectedNode: (page: string) => string | undefined                       // PRV-6, New (RFC-0075)
+  /** Calls `listener` when the node of `page` selected in the page editor changes, with `undefined` when none is selected any more, and at once when one already is. Answers a function that stops it. */
+  onselection: (page: string, listener: (nodeUid?: string) => void) => () => void  // PRV-6, New (RFC-0075)
 }
 
 interface ReadingGenoa extends Genoa {
@@ -1324,5 +1362,30 @@ element with `[data-genoa-node]` uses `getBoundingClientRect()`, descending thro
 | DOM mutates after an async/framework render, or layout resizes/scrolls | `MutationObserver`/`ResizeObserver` and scroll/resize listeners recompute the selection overlay and re-target/re-measure the hover overlay |
 | The preview channel closes | Disconnects observers and removes all listeners and both overlay elements |
 
+The same `highlight` message also updates the selection state in PRV-6.
+
 - Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/execute/render.test.ts`, `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
 - Level: unit
+
+#### PRV-6 · Observing the editor's selection
+
+`Genoa` exposes `selectedNode(page)` and `onselection(page, listener)` (INI-1), fed by the existing `highlight` message (PRV-2). The hoisted SDK holds at most one selection, `{ page, nodeUid }`, beside the draft board, so listeners may be added before `preview` and survive a reopened channel. The SDK does not check that `nodeUid` exists in any tree.
+
+| Case | Condition | Outcome |
+| :-- | :-- | :-- |
+| Selection set or changed | `highlight` carries a string `nodeUid` differing from the held `{ page, nodeUid }` | Held selection is replaced; listeners of a replaced other page receive `undefined`, then listeners of `page` receive `nodeUid` |
+| Duplicate highlight | `highlight` repeats the currently held `page` and `nodeUid` | Ignored; no listener is called |
+| Selection cleared for held page | `highlight` carries `nodeUid: null` for the held `page` | Held selection is cleared; listeners of `page` receive `undefined` |
+| Clear for another page | `highlight` carries `nodeUid: null` for another page, or when none is held | Ignored; held selection and listeners are unchanged |
+| Before draft or listener | `highlight` arrives with no draft shown or no listener for `page` | Held anyway so `selectedNode(page)` answers `nodeUid` when a draft or listener arrives |
+| Channel closed | `preview` close function runs or channel is replaced | Held selection is cleared and listeners of the held page receive `undefined`; listeners remain registered |
+| Subscribe while selected | `onselection(page, listener)` is called while `page` holds `nodeUid` | `listener(nodeUid)` runs synchronously during `onselection` |
+| Subscribe while unselected | `onselection(page, listener)` is called while `page` has no selection | `listener` is not called |
+| Local `selectNode` | Site calls `genoa.selectNode(page, nodeUid)` (PRV-5) | Does not change `selectedNode`; the editor's `highlight` remains the source of truth |
+| Outside preview | Rendering-only hoist, production, or server | `selectedNode(page)` returns `undefined` and `onselection` never calls `listener` |
+
+Multiple listeners for a page are independent, and each stop function is idempotent. A listener stopped during delivery is not called. A listener that throws is reported with `console.error` and the remaining listeners still run. If a newer selection replaces or clears the held one during delivery, remaining listeners are not given the stale value.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0075)

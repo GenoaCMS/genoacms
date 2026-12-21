@@ -383,6 +383,7 @@ flowchart LR
 | CLI-19 · Naming the production config | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
+| CLI-22 · `init` refuses build scripts for pnpm (new) | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
 | CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
 | CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
@@ -464,8 +465,8 @@ flowchart LR
 | DLV-2 · The delivery record | unit | NJ6b, NJ6c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DLV-3 · Resending | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DLV-4 · Deleting a failed delivery | unit, e2e | WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DOC-1 · Permission per operation | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
-| DOC-2 · Reads return only readable fields | unit | OJ1a | [architecture/collections.md](architecture/collections.md) |
+| DOC-1 · Permission per operation | unit | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
+| DOC-2 · Reads return only readable fields | unit | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
 | DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |
 | DOC-4 · Creation drops what the writer may not write | unit | OJ2a | [architecture/collections.md](architecture/collections.md) |
 | DOC-5 · Creating and updating from the editor | unit, e2e | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
@@ -546,7 +547,7 @@ flowchart LR
 | IDS-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDS-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| INI-1 · Hoisting the SDK | unit | FJ1a, FJ1b, FJ1c, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
+| INI-1 · Hoisting the SDK | unit | FJ1a, FJ1b, FJ1c, FJ2a, FJ2d | [architecture/sdk.md](architecture/sdk.md) |
 | INI-2 · Grants to components written in the CMS | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
 | KEY-1 · The screen | e2e | YJ1a, YJ1b | [architecture/signing.md](architecture/signing.md) |
 | KEY-2 · What it shows | unit, e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
@@ -598,7 +599,7 @@ flowchart LR
 | LOGS-2 · Writing a record | unit, contract, conformance | AJ1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LOGS-3 · A failed write | unit | AJ1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LOGS-4 · Retention | unit, contract | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LST-1 · The listing | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
+| LST-1 · The listing | unit, e2e | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
 | LST-2 · The toolbar | e2e | OJ2a, OJ4a | [architecture/collections.md](architecture/collections.md) |
 | LST-3 · Selecting documents | e2e | OJ1b, OJ4a | [architecture/collections.md](architecture/collections.md) |
 | LST-4 · Deleting the selection | e2e | OJ4a, OJ4c | [architecture/collections.md](architecture/collections.md) |
@@ -606,6 +607,7 @@ flowchart LR
 | LST-6 · Creating a document | e2e | OJ2a, OJ2b | [architecture/collections.md](architecture/collections.md) |
 | LST-7 · Filtering the listing | unit, e2e | OJ1b | [architecture/collections.md](architecture/collections.md) |
 | LST-8 · What a cell shows | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
+| LST-9 · Showing more (new) | unit, e2e | OJ1e | [architecture/collections.md](architecture/collections.md) |
 | MAN-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -679,10 +681,11 @@ flowchart LR
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
 | PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, FJ2d, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-6 · Observing the editor's selection (new) | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
 | PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
 | PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
@@ -759,6 +762,7 @@ flowchart LR
 | STO-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STO-13 · Access denied | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| STO-14 · Reading an object's bytes (new) | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
 | STOR-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | STOR-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |

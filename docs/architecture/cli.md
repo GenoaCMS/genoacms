@@ -48,7 +48,7 @@ flowchart LR
 
 | # | Use case | Actors | Statements |
 | :-- | :-- | :-- | :-- |
-| LJ1 | Start a project | Operator | CLI-12, CLI-13 |
+| LJ1 | Start a project | Operator | CLI-12, CLI-13, CLI-22 |
 | LJ2 | Run it locally | Operator | CLI-6 |
 | LJ3 | Build and deploy | Operator | |
 | LJ4 | Rotate the root key | Operator | CLI-9 |
@@ -82,6 +82,7 @@ sequenceDiagram
 | LU3 | 2026-10-02: when a production run refuses a development-only adapter of the config the default lookup found, the CLI names that file and says how to name the production config. The default lookup itself is unchanged (`configuration.md` KU12). | LD4 |
 | LU4 | 2026-10-02: `-c` is short for `--config` and `-m` for `--mode`, and `--mode` also takes `dev` for `development` and `prod` for `production`. | CLI-1 |
 | LU5 | 2026-12-12: `genoa database` opens the storage provider inside `try/finally` so the host always closes on failure (`LF17`), handles `@clack/prompts` cancellation cleanly on both menus, and returns to the mode menu after deleting a collection (`LF18`, RFC-0061). | CLI-10 |
+| LU6 | 2026-12-21: `genoa init` uses each package manager's own init and add commands (LF21, LF22) and writes `allowBuilds` refusing `esbuild` and `protobufjs` for pnpm 11 and later before installing (LF20; issue #56). | LD5; CLI-12, CLI-22, RFC-0074 |
 
 **LD1. One command table drives the menu, the help and the dispatch (LU2; CLI-2, CLI-14,
 CLI-15).** Each command's name, summary, usage, flags, default mode and examples are declared once.
@@ -114,6 +115,21 @@ stops a development config from reaching production.
 first error a default-found development config meets in production; other errors of that config
 carry no hint.
 
+**LD5. `init` refuses dependency build scripts for pnpm 11+ instead of allowing them (LU6; CLI-22;
+LF20).** **New** (RFC-0074). Before its first install with pnpm major 11 or later, `init` adds
+`esbuild: false` and `protobufjs: false` under `allowBuilds` in the nearest `pnpm-workspace.yaml`
+(or creates one in the working directory), preserving existing entries and comments through the
+`yaml` package.
+*Why:* measured on 2026-12-21, pnpm 11.29 and 12.30 exit 1 with `ERR_PNPM_IGNORED_BUILDS` when a
+dependency's build script is neither allowed nor refused (`esbuild` and `protobufjs` for the GCP
+suite; `esbuild` for AWS). GenoaCMS builds with both scripts blocked (tested with core 0.7.0,
+issue #56), and running third-party install scripts is the project's own decision. pnpm 9 is
+skipped because a `pnpm-workspace.yaml` without `packages` fails every pnpm 9 command, and pnpm 10
+because it only warns and a project may already list its choices in `onlyBuiltDependencies`.
+*Cost:* `@genoacms/cli` adds `yaml` `^2` as a dependency, and `init` creates or updates
+`pnpm-workspace.yaml` on pnpm 11 and later. If a future dependency adds another build script that
+pnpm 11+ refuses, its name must be added to the list.
+
 ### Findings
 
 | # | Finding | State |
@@ -137,6 +153,9 @@ carry no hint.
 | LF17 | *History.* **`database` does not close the host when the storage cannot be opened** (CLI-10). The host is created and `storageForBucket` awaited before the `try` whose `finally` closes it, so a rejection leaves the host open. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
 | LF18 | *History.* **Cancelling a `database` menu is not handled** (CLI-10). Cancelling the mode menu shows it again, like continue; cancelling the collection menu passes clack's cancel symbol to `deleteObject` as a name. After a deletion the command ends instead of showing the menu again, which CLI-10 does not say. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | fixed, RFC-0061 (`5b69234a`) |
 | LF19 | *History.* **`genoa build` fails in every project that installs core 0.5.0** (CLI-21). Two causes, both from RFC-0043, each enough on its own. Core's `vite.config.ts`, which every `vite build`, `vite dev` and `rotate-root` loads, imports `@vitest/browser-playwright`, a devDependency of core that no install outside the repository has: `failed to load config from …/@genoacms/core/vite.config.ts`, `ERR_MODULE_NOT_FOUND`, `cli/vite-failed: vite build exited with 1`. Without that import, SvelteKit refuses the client build with `server_only_import` for every `*.remote.ts` route module, because it treats a remote module under `node_modules` as one only when its package lists `@sveltejs/kit` in `peerDependencies` (`build.md` PF31), and core lists it only in `dependencies`. CI did not see either: the repository builds core where it is checked out, with its devDependencies installed and outside any `node_modules`. Found by the author deploying the central instance of `business-framework` (core 0.5.0, cli 0.3.2, pnpm), 2026-10-30, and reproduced with `pnpm pack` tarballs in a fresh project. | fixed, RFC-0043 amendment |
+| LF20 | **`genoa init` exits 1 during package installation on pnpm 11 and 12** (CLI-22). Measured 2026-12-21 on pnpm 11.29 and 12.30: installing exits 1 with `ERR_PNPM_IGNORED_BUILDS` when a dependency's build script is neither allowed nor refused (`esbuild` and `protobufjs` for the GCP suite; `esbuild` for AWS), even though the packages are installed. pnpm 10 only warns, and pnpm 9 runs scripts (issue #56). | open, RFC-0074 |
+| LF21 | **`genoa init` fails at its first step in an empty directory on pnpm 9 and 10** (CLI-12). Measured 2026-12-21 on pnpm 9, 10.6 and 10.34: `pnpm init -y` fails with `Unknown option: 'y'`. Plain `pnpm init` works on pnpm 9 to 12 and asks nothing. | open, RFC-0074 |
+| LF22 | **`genoa init` fails to install packages with Yarn** (CLI-12). Measured 2026-12-21 on Yarn 1.22 and 4.19: `yarn install <name>` fails, while `yarn add <name>` works on both. | open, RFC-0074 |
 
 ### History
 
@@ -261,7 +280,21 @@ Composes a role or an assignment and prints it as JavaScript to paste into `auth
 
 #### CLI-12 · init
 
-Scaffolds a project in the working directory and needs none: runs `<package manager> init -y` when there is no `package.json`; takes the package manager from the lock file, or asks; asks for an adapter suite (GCP, AWS or none) and an authentication adapter (array or none); installs `@genoacms/core`, `config`, `contracts`, `adapter-secrets-env`, `adapter-node`, `language-adapter-ts` and the chosen suite and authentication packages; writes `genoa.config/` (CLI-13); appends `.genoacms/` to `.gitignore` unless a line already holds it; and prints the next steps, which name `genoa deploy --config genoa.config/production.ts`. It refuses with `cli/config-exists: <path>` before any prompt, install or write when `genoa.config.ts` or any file it would write exists.
+Scaffolds a project in the working directory and needs none:
+
+1. Refuses with `cli/config-exists: <path>` before any prompt, install or write when `genoa.config.ts` or any file it would write exists.
+2. Detects the package manager from the lock file (`package-lock.json` → `npm`, `pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`), or asks when none is present.
+3. When there is no `package.json`, initializes one with the manager's init command.
+4. Asks for an adapter suite (`gcp`, `aws`, or none) and an authentication adapter (`array` or none).
+5. When the manager is `pnpm` of major version 11 or later, updates `allowBuilds` in `pnpm-workspace.yaml` (CLI-22).
+6. Installs `@genoacms/core`, `@genoacms/config`, `@genoacms/contracts`, `@genoacms/adapter-secrets-env`, `@genoacms/adapter-node`, `@genoacms/language-adapter-ts`, and the chosen suite and authentication packages using the manager's install command.
+7. Writes `genoa.config/` (CLI-13), appends `.genoacms/` to `.gitignore` unless a line already holds it, and prints the next steps, naming `genoa deploy --config genoa.config/production.ts`.
+
+| Package manager | Init command | Install command |
+| :-- | :-- | :-- |
+| `npm` | `npm init -y` | `npm install <name>` |
+| `pnpm` | `pnpm init` | `pnpm add <name>` |
+| `yarn` | `yarn init -y` | `yarn add <name>` |
 
 - Test: `packages/cli/src/init.test.js`
 - Level: unit
@@ -340,3 +373,19 @@ In a project outside the repository that installs, with pnpm and without devDepe
 
 - Test: `packages/cli/e2e/publishedPackages.test.js`
 - Level: e2e
+
+#### CLI-22 · `init` refuses build scripts for pnpm
+
+Before the first package install in `init` (CLI-12), when the chosen package manager is `pnpm` and
+`pnpm --version` reports major version 11 or later, `init` ensures `esbuild: false` and
+`protobufjs: false` appear under `allowBuilds` in the nearest `pnpm-workspace.yaml` in the working
+directory or any ancestor directory, or creates `pnpm-workspace.yaml` in the working directory when
+none exists (LD5). Any entry already present under `allowBuilds` keeps its value, and all other
+keys and comments in the file remain intact. A file that already contains both entries is not
+written, nor is one that is not valid YAML, is not a mapping, or whose `allowBuilds` is neither empty
+nor a mapping. When `pnpm` is below major version 11, or its version cannot be read, no
+`pnpm-workspace.yaml` is created or modified.
+
+- State: new (RFC-0074)
+- Test: none yet
+- Level: unit
