@@ -8,19 +8,56 @@
     import SelectAll from './SelectAll.svelte'
     import Delete from './Delete.svelte'
     import PermissionGate from '#lib/components/PermissionGate.svelte'
-    import { columnsOf, cellsOf, matchesFilter, openingFilter, documentCount, minimumWidth } from './listing'
+    import ShowMore from '#lib/components/ShowMore.svelte'
+    import { untrack } from 'svelte'
+    import { toastError } from '#lib/script/alert.svelte.js'
+    import { columnsOf, cellsOf, matchesFilter, openingFilter, documentCount, appendDocuments, minimumWidth } from './listing'
+    import { nextPage } from './listing.remote'
+    import type { PageData } from './$types'
 
     const { data } = $props()
 
+    type Listing = PageData['documents']
+    interface Loaded {
+      of: Listing
+      documents: Listing
+      next?: string
+    }
+    const fresh = (listing: Listing, next?: string): Loaded => ({ of: listing, documents: [], next })
+
+    // LST-9
+    let more: Loaded = $state.raw(untrack(() => fresh(data.documents, data.next)))
+    const loaded = $derived(more.of === data.documents ? more : fresh(data.documents, data.next))
+    const allDocuments = $derived(appendDocuments(data.documents, loaded.documents))
+
     let query = $derived(openingFilter(data.collectionReference.name))
     const columns = $derived(columnsOf(data.collectionReference))
-    const rows = $derived(data.documents.map(document => ({
+    const rows = $derived(allDocuments.map(document => ({
       document,
       cells: cellsOf(columns, String(document.reference.id), document.data ?? {})
     })))
     const shownRows = $derived(rows.filter(row => matchesFilter(String(row.document.reference.id), row.cells, query)))
     const shownIds = $derived(shownRows.map(row => row.document.reference.id))
-    const count = $derived(documentCount(shownRows.length, rows.length, query.trim() !== ''))
+    const count = $derived(documentCount(shownRows.length, rows.length, query.trim() !== '', loaded.next !== undefined))
+
+    async function fetchPage (pageToken: string) {
+      const request = nextPage({ collectionName: data.collectionReference.name, pageToken })
+      await request.refresh()
+      return await request
+    }
+
+    async function showMore () {
+      const current = loaded
+      if (current.next === undefined) return
+      const isStale = () => loaded.of !== current.of
+      try {
+        const page = await fetchPage(current.next)
+        if (isStale()) return
+        more = { of: current.of, documents: [...current.documents, ...page.documents], next: page.next }
+      } catch {
+        if (!isStale()) toastError('Failed to load more documents')
+      }
+    }
 </script>
 <div class="h-full flex flex-col">
   <TopPanel>
@@ -48,7 +85,7 @@
       </PermissionGate>
     {/snippet}
   </TopPanel>
-  <!-- LST-1, LST-7 -->
+  <!-- LST-1, LST-7, LST-9 -->
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
     <p class="text-sm text-surface-600-400">{count}</p>
     <Filter bind:query />
@@ -60,5 +97,8 @@
         <Document reference={row.document.reference} {columns} cells={row.cells} />
       {/each}
     </div>
+    {#if loaded.next !== undefined}
+      <ShowMore onclick={showMore} />
+    {/if}
   </div>
 </div>

@@ -907,7 +907,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
     const rows = (page: Page): Locator => page.locator(`a[href^="${PAGED}/"]`)
     const countText = (page: Page, text: string): Locator => page.getByText(text, { exact: true })
     const loadedIds = async (page: Page): Promise<string[]> =>
-      (await page.locator('button[aria-label^="Select "]').evaluateAll(boxes => boxes.map(box => box.getAttribute('aria-label') ?? '')))
+      (await page.locator('button[aria-label^="Select "]:not([aria-label="Select all"])').evaluateAll(boxes => boxes.map(box => box.getAttribute('aria-label') ?? '')))
         .map(label => label.replace('Select ', ''))
 
     async function openPagedListing (page: Page): Promise<void> {
@@ -941,7 +941,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
         await pagedDocument({ name: `${run} paged ${String(index).padStart(2, '0')}` })))
     }, SETUP_TIMEOUT_MS)
 
-    it.fails('OJ1e, LST-1, LST-3, LST-7, LST-9: pages a collection of more than 50 documents with Show more', async () => {
+    it('OJ1e, LST-1, LST-3, LST-7, LST-9: pages a collection of more than 50 documents with Show more', async () => {
       const { page } = adaSession
       await openPagedListing(page)
       await shown(button(page, 'Show more'))
@@ -972,7 +972,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await checkbox(page, first).getAttribute('aria-pressed')).toBe('true')
     })
 
-    it.fails('LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
+    it('LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
       const { page, context } = adaSession
       await openPagedListing(page)
       const loaded = new Set(await loadedIds(page))
@@ -1006,7 +1006,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await clearingOpener.close()
     })
 
-    it.fails('LST-9: a deletion shows the first page again, and Show more is disabled while it loads', async () => {
+    it('LST-9: a deletion shows the first page again, and Show more is disabled while it loads', async () => {
       const doomed = await pagedDocument({ name: `${run} paged doomed` })
       const { page } = adaSession
       await openPagedListing(page)

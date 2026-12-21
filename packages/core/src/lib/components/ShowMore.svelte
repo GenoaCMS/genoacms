@@ -17,7 +17,7 @@
   }
 </script>
 
-<!-- BRW-15 -->
+<!-- BRW-15, LST-9 -->
 <div class="flex justify-center p-4">
   <Button preset="tonal" onclick={showMore} disabled={isLoading}>Show more</Button>
 </div>

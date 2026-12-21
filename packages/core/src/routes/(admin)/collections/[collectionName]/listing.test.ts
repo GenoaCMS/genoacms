@@ -113,7 +113,7 @@ describe('the filter', () => {
     expect(documentCount(2, 5, true)).toBe('2 of 5 documents')
   })
 
-  it.fails('LST-1, LST-7: documentCount appends loaded while hasMore is true, keeping singular', () => {
+  it('LST-1, LST-7: documentCount appends loaded while hasMore is true, keeping singular', () => {
     expect(documentCount(1, 1, false, true)).toBe('1 document loaded')
     expect(documentCount(50, 50, false, true)).toBe('50 documents loaded')
     expect(documentCount(2, 50, true, true)).toBe('2 of 50 documents loaded')
@@ -127,7 +127,7 @@ describe('the filter', () => {
 describe('showing more', () => {
   const document = (id: string | number, data = {}) => ({ reference: { id }, data })
 
-  it.fails('LST-9: appendDocuments appends new documents and skips already-shown ids', () => {
+  it('LST-9: appendDocuments appends new documents and skips already-shown ids', () => {
     const [a, b, c] = [document('a'), document('b'), document('c')]
 
     expect(appendDocuments([a, b], [b, c])).toEqual([a, b, c])

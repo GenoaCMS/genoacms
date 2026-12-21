@@ -11,7 +11,7 @@ const activity = vi.hoisted(() => ({ recordDenial: vi.fn() }))
 const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 
 vi.mock('$app/server', () => ({
-  query: (_validation: unknown, run: object) => run,
+  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
   getRequestEvent: () => request
 }))
 vi.mock('#lib/script/database/user.server.js', () => service)
@@ -35,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('the nextPage query', () => {
-  it.fails('LST-9, DOC-1, DOC-2: nextPage reads with limit 50 and pageToken through getUserCollection', async () => {
+  it('LST-9, DOC-1, DOC-2: nextPage reads with limit 50 and pageToken through getUserCollection', async () => {
     const documents = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 't3' })
 
@@ -47,7 +47,7 @@ describe('the nextPage query', () => {
     expect(page).toEqual({ documents, next: 't3' })
   })
 
-  it.fails('LST-9, DOC-1, DOC-2: nextPage answers the documents the service projected, and no next on the last page', async () => {
+  it('LST-9, DOC-1, DOC-2: nextPage answers the documents the service projected, and no next on the last page', async () => {
     const masked = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
     service.getUserCollection.mockResolvedValue({ documents: masked })
 
@@ -57,7 +57,7 @@ describe('the nextPage query', () => {
     expect(page.next).toBeUndefined()
   })
 
-  it.fails('LST-9, DOC-1, ACT-4: nextPage records permission denial and answers 403 permission-denied', async () => {
+  it('LST-9, DOC-1, ACT-4: nextPage records permission denial and answers 403 permission-denied', async () => {
     const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
     service.getUserCollectionReference.mockRejectedValue(denial)
 
@@ -69,7 +69,7 @@ describe('the nextPage query', () => {
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it.fails('LST-9, DOC-1, ACT-4: a denial raised by reading the page is recorded and answered 403 too', async () => {
+  it('LST-9, DOC-1, ACT-4: a denial raised by reading the page is recorded and answered 403 too', async () => {
     const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
     service.getUserCollection.mockRejectedValue(denial)
 

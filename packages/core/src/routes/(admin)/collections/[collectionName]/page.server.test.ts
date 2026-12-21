@@ -33,7 +33,7 @@ beforeEach(() => {
 })
 
 describe('loading the listing', () => {
-  it.fails('LST-1: load requests the first page with limit 50 and returns next', async () => {
+  it('LST-1: load requests the first page with limit 50 and returns next', async () => {
     const documents = [{ reference: { collection: articles, id: 'first' }, data: { title: 'First' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
 
@@ -44,7 +44,7 @@ describe('loading the listing', () => {
     expect(data).toEqual({ collectionReference: articles, documents, next: 'tok-2' })
   })
 
-  it.fails('LST-1: load returns no next when the first page is the last', async () => {
+  it('LST-1: load returns no next when the first page is the last', async () => {
     service.getUserCollection.mockResolvedValue({ documents: [] })
 
     const data = await load({ params: { collectionName: 'articles' }, locals: { auth } } as unknown as Parameters<typeof load>[0])

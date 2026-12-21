@@ -11,7 +11,7 @@
   import ObjectUpload from './ObjectUpload.svelte'
   import Selection from './Selection.svelte'
   import ConfirmMove from './ConfirmMove.svelte'
-  import ShowMore from './ShowMore.svelte'
+  import ShowMore from '#lib/components/ShowMore.svelte'
   import Grid from '#lib/components/Grid.svelte'
   import Delete from './Delete.svelte'
   import DirectoryTitle from './DirectoryTitle.svelte'
