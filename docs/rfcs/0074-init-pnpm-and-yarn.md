@@ -2,8 +2,8 @@
 type: rfc
 number: 74
 title: genoa init with pnpm and Yarn
-status: draft
-commits: []
+status: auditing
+commits: [d109035d, 98af6d9a, a9fd1349]
 audit: []
 depends: []
 architecture: [architecture/cli.md]

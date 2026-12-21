@@ -2,8 +2,8 @@
 type: rfc
 number: 75
 title: Observing the selected preview node
-status: draft
-commits: []
+status: auditing
+commits: [a04594ce, 40fa3c9f]
 audit: []
 depends: [72]
 architecture: [architecture/sdk.md]
