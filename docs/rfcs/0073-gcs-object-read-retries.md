@@ -3,7 +3,7 @@ type: rfc
 number: 73
 title: GCS object reads survive transient failures
 status: auditing
-commits: [80590bae, 787a768b]
+commits: [80590bae, 787a768b, c27ffdf3, 7708ce8c]
 audit: []
 depends: []
 architecture: [architecture/adapter-gcp/storage.md, architecture/adapter-gcp/README.md]

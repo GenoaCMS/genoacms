@@ -3,7 +3,7 @@ type: rfc
 number: 76
 title: Collection listing pagination
 status: auditing
-commits: [57934083, 045df46b]
+commits: [57934083, 045df46b, 957e3d6b, c147779b]
 audit: []
 depends: []
 architecture: [architecture/collections.md, architecture/storage.md]
