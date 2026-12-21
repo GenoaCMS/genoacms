@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { createSelectionBoard } from './selection.js'
 
 /** PRV-6: the one selection the page editor holds, and who is told when it changes. */
 
@@ -12,7 +13,6 @@ interface SelectionBoard {
 }
 
 const selectionBoard = async (): Promise<SelectionBoard> => {
-  const { createSelectionBoard } = await import('./selection.js')
   return createSelectionBoard()
 }
 
@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 describe('the selection board', () => {
-  it.fails('PRV-6: highlight sets, replaces across pages, and deduplicates the same selection', async () => {
+  it('PRV-6: highlight sets, replaces across pages, and deduplicates the same selection', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     const about = vi.fn()
@@ -48,7 +48,7 @@ describe('the selection board', () => {
     expect(calls(about)).toEqual(['b', 'c'])
   })
 
-  it.fails('PRV-6: null highlight clears only the held page and ignores other pages', async () => {
+  it('PRV-6: null highlight clears only the held page and ignores other pages', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     const about = vi.fn()
@@ -70,7 +70,7 @@ describe('the selection board', () => {
     expect(about).not.toHaveBeenCalled()
   })
 
-  it.fails('PRV-6: selection is held without listeners and delivered synchronously on subscribe', async () => {
+  it('PRV-6: selection is held without listeners and delivered synchronously on subscribe', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     const about = vi.fn()
@@ -85,7 +85,7 @@ describe('the selection board', () => {
     expect(about).not.toHaveBeenCalled()
   })
 
-  it.fails('PRV-6: clear notifies the held page and keeps listeners registered', async () => {
+  it('PRV-6: clear notifies the held page and keeps listeners registered', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     board.follow('home', home)
@@ -101,7 +101,7 @@ describe('the selection board', () => {
     expect(calls(home)).toEqual([undefined, 'b'])
   })
 
-  it.fails('PRV-6: duplicate listeners are independent and stop is idempotent', async () => {
+  it('PRV-6: duplicate listeners are independent and stop is idempotent', async () => {
     const board = await selectionBoard()
     const listener = vi.fn()
     const stopFirst = board.follow('home', listener)
@@ -114,7 +114,7 @@ describe('the selection board', () => {
     expect(calls(listener)).toEqual(['a'])
   })
 
-  it.fails('PRV-6: stopped, throwing, and superseded listeners follow delivery guarantees', async () => {
+  it('PRV-6: stopped, throwing, and superseded listeners follow delivery guarantees', async () => {
     const stopped = await selectionBoard()
     const stoppedLater = vi.fn()
     const stoppedLast = vi.fn()

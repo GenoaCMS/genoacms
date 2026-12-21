@@ -180,6 +180,16 @@ A draft node carries the editor's `nodeUid`. A framework package's `useGenoaNode
 on a stamped element selects that node in the editor, and `genoa.selectNode(page, nodeUid)` does the same
 from code. The editor frames the selected node while it is shown.
 
+A renderer without a DOM, such as a 3D canvas, follows the editor's selection with `genoa.selectedNode(page)`
+and `genoa.onselection(page, listener)`. A listener is called at once when a node is already selected, and
+with `undefined` when none is any more:
+
+```ts
+const focus = (nodeUid?: string) => { const mesh = artworks.get(nodeUid ?? ''); if (mesh) moveCameraTo(mesh.position) }
+genoa.ondraft('sala-3d', draft => { rebuildScene(draft ?? published); focus(genoa.selectedNode('sala-3d')) })
+genoa.onselection('sala-3d', focus)
+```
+
 ### The messages
 
 The site talks to its parent window only, and hears only that window at exactly `origin`. Every

@@ -201,7 +201,7 @@ describe('observing the selection after hoisting', () => {
   const ORIGIN = 'https://cms.example.com'
   const PROTOCOL = 'genoacms.preview.v1'
 
-  it.fails('INI-1, PRV-6: rendering hoist returns undefined from selectedNode and never calls onselection', async () => {
+  it('INI-1, PRV-6: rendering hoist returns undefined from selectedNode and never calls onselection', async () => {
     const genoa = await hoistGenoa({} as never) as any
     const listener = vi.fn()
 
@@ -212,7 +212,7 @@ describe('observing the selection after hoisting', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
-  it.fails('INI-1, PRV-6: onselection registered before preview receives highlights once opened', async () => {
+  it('INI-1, PRV-6: onselection registered before preview receives highlights once opened', async () => {
     const { source } = keys.recordingSource(bucket())
     const framed = Object.assign(new EventTarget(), { parent: { postMessage: vi.fn() }, postMessage: vi.fn() })
     vi.stubGlobal('window', framed)

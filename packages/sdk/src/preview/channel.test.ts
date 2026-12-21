@@ -807,7 +807,7 @@ describe('observing the selection of the page editor', () => {
   const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
   const observed = (listener: ReturnType<typeof vi.fn>): unknown[] => listener.mock.calls.map(([nodeUid]) => nodeUid)
 
-  it.fails('PRV-6, PRV-2, FJ2d: highlight messages update selectedNode and onselection before and after drafts', async () => {
+  it('PRV-6, PRV-2, FJ2d: highlight messages update selectedNode and onselection before and after drafts', async () => {
     const { genoa, send, submit, open } = await editing()
     const focus = vi.fn()
     const selectedAtDraft: unknown[] = []
@@ -831,7 +831,7 @@ describe('observing the selection of the page editor', () => {
     expect(observed(focus)).toEqual(['n1', undefined])
   }, SIGNING_MS)
 
-  it.fails('PRV-6, PRV-5: selectNode does not change selectedNode without a highlight reply', async () => {
+  it('PRV-6, PRV-5: selectNode does not change selectedNode without a highlight reply', async () => {
     const { genoa, open } = await editing()
     const focus = vi.fn()
     genoa.onselection('home', focus)
@@ -843,7 +843,7 @@ describe('observing the selection of the page editor', () => {
     expect(focus).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it.fails('PRV-6, PRV-2: closing or replacing the preview channel clears selection and keeps listeners', async () => {
+  it('PRV-6, PRV-2: closing or replacing the preview channel clears selection and keeps listeners', async () => {
     const { genoa, send, open } = await editing()
     const focus = vi.fn()
     genoa.onselection('home', focus)

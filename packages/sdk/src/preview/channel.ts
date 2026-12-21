@@ -1,6 +1,7 @@
 import { acceptDraft, rememberingDocuments, type Accepting } from './accept.js'
 import type { DraftBoard } from './board.js'
 import { attachPreviewInspector, type Inspector } from './inspect.js'
+import type { SelectionBoard } from './selection.js'
 
 const PROTOCOL = 'genoacms.preview.v1'
 const ORIGIN_ERROR = 'preview origin must be an origin such as https://cms.example.com'
@@ -112,22 +113,31 @@ const closingWith = (steps: Array<() => void>, finish: () => void): (() => void)
   }
 }
 
-const openIn = (framed: Window, accepting: Omit<Accepting, 'isOpen'>, origin: string): OpenChannel => {
+// PRV-6
+type ChannelAccepting = Omit<Accepting, 'isOpen'> & { selection: SelectionBoard }
+
+const openIn = (framed: Window, accepting: ChannelAccepting, origin: string): OpenChannel => {
   let open = true
   const send = sendingTo(framed, origin)
   const select = selectingWith(send, () => open)
   const remembering = { ...accepting, documents: rememberingDocuments(accepting.documents) }
   const inspector: Inspector = attachPreviewInspector({ board: accepting.board, select })
   const answer = answeringWith({ ...remembering, isOpen: () => open }, send)
-  const highlight = ({ page, nodeUid }: HighlightMessage): void => { inspector.highlight(page, nodeUid) }
+  const highlight = ({ page, nodeUid }: HighlightMessage): void => {
+    inspector.highlight(page, nodeUid)
+    accepting.selection.highlight(page, nodeUid)
+  }
   const unlisten = listenTo(framed, messagesFrom(framed, origin, { draft: answer, highlight }))
   const unhook = announceShown(accepting.board, announcingWith(send))
-  const close = closingWith([() => { open = false }, unlisten, unhook, inspector.close], () => { accepting.board.discard() })
+  const close = closingWith([() => { open = false }, unlisten, unhook, inspector.close], () => {
+    accepting.board.discard()
+    accepting.selection.clear()
+  })
   return { close, select }
 }
 
 // PRV-2
-const openChannel = (accepting: Omit<Accepting, 'isOpen'>, options: PreviewOptions): OpenChannel => {
+const openChannel = (accepting: ChannelAccepting, options: PreviewOptions): OpenChannel => {
   requireOrigin(options)
   const framed = framedWindow()
   return framed === undefined ? noChannel : openIn(framed, accepting, options.origin)
