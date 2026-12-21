@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import type { Dialog, Locator, Page, Request } from 'playwright'
 import { startServer, type RunningServer, type User } from './server'
 import { enabled, removeInstance, writeCollectionDefinition, writeObject, deleteObjects } from './bucket'
-import { launchBrowser, closeBrowser, signedInSession, visit, type Session } from './browser'
+import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
 import { createDocument, readDocument, deleteDocuments } from './database'
 import { signCollectionDefinition } from './signing'
 
@@ -17,6 +17,9 @@ const SETUP_TIMEOUT_MS = 120_000
 const TEST_TIMEOUT_MS = 60_000
 const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 const FILES = [`e2e-${run}-a.png`, `e2e-${run}-b.png`]
+const PAGED = `paged-${run}`
+const PAGE_LIMIT = 50
+const PAGED_COUNT = 55
 
 /** A dynamic definition; written also under the name of a configured collection, which it cannot replace (COL-2). */
 const dynamicDefinition = (name: string) => ({
@@ -38,7 +41,7 @@ const dynamicDefinition = (name: string) => ({
 let server: RunningServer
 let adaSession: Session
 let carolSession: Session
-const created: Record<string, string[]> = { authors: [], articles: [], test: [], dynamic: [] }
+const created: Record<string, string[]> = { authors: [], articles: [], test: [], dynamic: [], [PAGED]: [] }
 
 const fixture = async (collection: 'authors' | 'articles' | 'test' | 'dynamic', data: Record<string, unknown>): Promise<string> => {
   const id = await createDocument(collection, data)
@@ -99,6 +102,21 @@ async function answerCommand (page: Page, name: string, answer: CommandAnswer): 
   })
 }
 
+/** Answers the next call of the remote function `name` with a server error. */
+async function failOnce (page: Page, name: string): Promise<void> {
+  await page.route(url => url.pathname.startsWith('/_app/remote/') && url.pathname.endsWith(`/${name}`), async route => {
+    await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ type: 'error', status: 500, error: {} }) })
+  }, { times: 1 })
+}
+
+/** Holds the next call of the remote function `name` for `ms`, then lets the server answer it. */
+async function delayOnce (page: Page, name: string, ms: number): Promise<void> {
+  await page.route(url => url.pathname.startsWith('/_app/remote/') && url.pathname.endsWith(`/${name}`), async route => {
+    await pause(ms)
+    await route.continue()
+  }, { times: 1 })
+}
+
 /** Fails the form action `?/delete` posted from `pathname`, after a delay. */
 async function failDeletion (page: Page, pathname: string): Promise<void> {
   await page.route(url => url.pathname === pathname && url.search === '?/delete', async route => {
@@ -150,6 +168,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
     await Promise.all(FILES.map(async name => { await writeObject(name, name) }))
     await (await startServer({ primary: [ada, carol] })).stop()
     await writeCollectionDefinition('firestore', 'dynamic', await signCollectionDefinition('firestore', dynamicDefinition('dynamic')))
+    await writeCollectionDefinition('firestore', PAGED, await signCollectionDefinition('firestore', dynamicDefinition(PAGED)))
     await writeCollectionDefinition('firestore', 'unsigned', dynamicDefinition('unsigned'))
     server = await startServer({ primary: [ada, carol] })
     await launchBrowser()
@@ -176,7 +195,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
 
   describe('the catalog', () => {
     it('OJ1a, COL-1: lists the configured collections, then each dynamic one, and no directory of another database', async () => {
-      expect(await catalog(adaSession.page)).toEqual(['test', 'authors', 'articles', 'dynamic', 'unsigned'])
+      expect(await catalog(adaSession.page)).toEqual(['test', 'authors', 'articles', 'dynamic', PAGED, 'unsigned'])
     })
 
     it('COL-2: a dynamic definition cannot replace a configured collection', async () => {
@@ -873,6 +892,140 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
 
       expect(picker.isClosed()).toBe(false)
       await picker.close()
+    })
+  })
+
+  describe('paging a long collection', () => {
+    let ids: string[]
+
+    const pagedDocument = async (data: Record<string, unknown>): Promise<string> => {
+      const id = await createDocument(PAGED, data)
+      created[PAGED].push(id)
+      return id
+    }
+
+    const rows = (page: Page): Locator => page.locator(`a[href^="${PAGED}/"]`)
+    const countText = (page: Page, text: string): Locator => page.getByText(text, { exact: true })
+    const loadedIds = async (page: Page): Promise<string[]> =>
+      (await page.locator('button[aria-label^="Select "]').evaluateAll(boxes => boxes.map(box => box.getAttribute('aria-label') ?? '')))
+        .map(label => label.replace('Select ', ''))
+
+    async function openPagedListing (page: Page): Promise<void> {
+      await visit(page, `/collections/${PAGED}`)
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+    }
+
+    async function openerPreselecting (id: string, selectionId: string): Promise<Page> {
+      const opener = await adaSession.context.newPage()
+      await opener.goto('/dashboard')
+      await opener.evaluate(({ channelId, current }) => {
+        const received: unknown[] = []
+        const channel = new BroadcastChannel(channelId)
+        channel.onmessage = (event: MessageEvent<{ eventName: string, data: unknown }>) => {
+          if (event.data.eventName === 'selectionInit') channel.postMessage({ eventName: 'selectionInitData', data: { parameters: { maxItems: 0 }, defaultValue: [current] } })
+          if (event.data.eventName === 'selectionDone') {
+            received.push(event.data.data)
+            channel.postMessage({ eventName: 'selectionKill' })
+          }
+        }
+        ;(window as unknown as { received: unknown[] }).received = received
+      }, { channelId: selectionId, current: id })
+      return opener
+    }
+
+    const receivedBy = async (opener: Page): Promise<unknown[]> =>
+      await opener.evaluate(() => (window as unknown as { received: unknown[] }).received)
+
+    beforeAll(async () => {
+      ids = await Promise.all(Array.from({ length: PAGED_COUNT }, async (_, index) =>
+        await pagedDocument({ name: `${run} paged ${String(index).padStart(2, '0')}` })))
+    }, SETUP_TIMEOUT_MS)
+
+    it.fails('OJ1e, LST-1, LST-3, LST-7, LST-9: pages a collection of more than 50 documents with Show more', async () => {
+      const { page } = adaSession
+      await openPagedListing(page)
+      await shown(button(page, 'Show more'))
+      expect(await rows(page).count()).toBe(PAGE_LIMIT)
+      const [first] = await loadedIds(page)
+
+      await page.getByLabel('Filter documents').fill(first)
+      await shown(countText(page, `1 of ${PAGE_LIMIT} documents loaded`))
+      expect(await button(page, 'Show more').count()).toBe(1)
+      await page.getByLabel('Filter documents').fill(`  ${run.toUpperCase()} PAGED `)
+      await shown(countText(page, `${PAGE_LIMIT} of ${PAGE_LIMIT} documents loaded`))
+      await page.getByLabel('Filter documents').fill('')
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+
+      await checkbox(page, first).click()
+      expect(await checkbox(page, first).getAttribute('aria-pressed')).toBe('true')
+      await failOnce(page, 'nextPage')
+      await button(page, 'Show more').click()
+      await shown(page.getByText('Failed to load more documents', { exact: true }))
+      expect(await rows(page).count()).toBe(PAGE_LIMIT)
+      expect(await button(page, 'Show more').isDisabled()).toBe(false)
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+
+      await button(page, 'Show more').click()
+      await shown(countText(page, `${PAGED_COUNT} documents`))
+      expect(await rows(page).count()).toBe(PAGED_COUNT)
+      expect(await button(page, 'Show more').count()).toBe(0)
+      expect(await checkbox(page, first).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it.fails('LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
+      const { page, context } = adaSession
+      await openPagedListing(page)
+      const loaded = new Set(await loadedIds(page))
+      const unloaded = ids.find(id => !loaded.has(id)) ?? ''
+      expect(unloaded).not.toBe('')
+
+      const confirmingId = randomUUID()
+      const opener = await openerPreselecting(unloaded, confirmingId)
+      const opened = context.waitForEvent('page')
+      await opener.evaluate(url => { window.open(url, '_blank') }, `/collections/${PAGED}?selectionId=${confirmingId}`)
+      const picker = await opened
+      await hydrated(picker)
+      await shown(button(picker, 'Confirm selection'))
+      expect(await checkbox(picker, unloaded).count()).toBe(0)
+      expect(await rows(picker).count()).toBe(PAGE_LIMIT)
+      const closed = picker.waitForEvent('close')
+      await button(picker, 'Confirm selection').click()
+      await closed
+      expect(await receivedBy(opener)).toEqual([[unloaded]])
+      await opener.close()
+
+      const clearingId = randomUUID()
+      const clearingOpener = await openerPreselecting(unloaded, clearingId)
+      const clearing = await context.newPage()
+      await visit(clearing, `/collections/${PAGED}?selectionId=${clearingId}`)
+      await shown(button(clearing, 'Confirm selection'))
+      await button(clearing, 'Unselect all').click()
+      await button(clearing, 'Confirm selection').waitFor({ state: 'detached' })
+      expect(await receivedBy(clearingOpener)).toEqual([])
+      await clearing.close()
+      await clearingOpener.close()
+    })
+
+    it.fails('LST-9: a deletion shows the first page again, and Show more is disabled while it loads', async () => {
+      const doomed = await pagedDocument({ name: `${run} paged doomed` })
+      const { page } = adaSession
+      await openPagedListing(page)
+      await delayOnce(page, 'nextPage', 1500)
+      await button(page, 'Show more').click()
+      await expect.poll(async () => await button(page, 'Show more').isDisabled()).toBe(true)
+      await shown(countText(page, `${PAGED_COUNT + 1} documents`))
+      expect(await button(page, 'Show more').count()).toBe(0)
+
+      await checkbox(page, doomed).click()
+      await button(page, 'Delete').click()
+      await confirmWith(page, 'Do you want to delete one document?')
+      await shown(page.getByText('Deleted', { exact: true }))
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+
+      await expect.poll(async () => await rows(page).count(), { timeout: 30_000 }).toBe(PAGE_LIMIT)
+      await shown(button(page, 'Show more'))
+      expect(await button(page, 'Show more').isDisabled()).toBe(false)
+      expect(await readDocument(PAGED, doomed)).toBeUndefined()
     })
   })
 })

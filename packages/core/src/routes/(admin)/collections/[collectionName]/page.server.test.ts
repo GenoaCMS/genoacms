@@ -10,7 +10,7 @@ const service = vi.hoisted(() => ({
 vi.mock('#lib/script/database/user.server.js', () => service)
 
 const { createAuthContext } = await import('#lib/script/authorization/context.js')
-const { actions } = await import('./+page.server')
+const { actions, load } = await import('./+page.server')
 
 const articles = { name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object' } }
 const auth = createAuthContext('subject-1', [{ permission: '*', resource: '*' } as Grant])
@@ -30,6 +30,28 @@ beforeEach(() => {
   vi.clearAllMocks()
   service.getUserCollectionReference.mockResolvedValue(articles)
   service.deleteUserDocuments.mockImplementation(async (_ctx, _collection, ids: string[]) => ({ done: ids, failed: [] }))
+})
+
+describe('loading the listing', () => {
+  it.fails('LST-1: load requests the first page with limit 50 and returns next', async () => {
+    const documents = [{ reference: { collection: articles, id: 'first' }, data: { title: 'First' } }]
+    service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
+
+    const data = await load({ params: { collectionName: 'articles' }, locals: { auth } } as unknown as Parameters<typeof load>[0])
+
+    expect(service.getUserCollection).toHaveBeenCalledTimes(1)
+    expect(service.getUserCollection).toHaveBeenCalledWith(auth, articles, { limit: 50 })
+    expect(data).toEqual({ collectionReference: articles, documents, next: 'tok-2' })
+  })
+
+  it.fails('LST-1: load returns no next when the first page is the last', async () => {
+    service.getUserCollection.mockResolvedValue({ documents: [] })
+
+    const data = await load({ params: { collectionName: 'articles' }, locals: { auth } } as unknown as Parameters<typeof load>[0])
+
+    expect(service.getUserCollection).toHaveBeenCalledWith(auth, articles, { limit: 50 })
+    expect(data.next).toBeUndefined()
+  })
 })
 
 describe('deleting several documents', () => {

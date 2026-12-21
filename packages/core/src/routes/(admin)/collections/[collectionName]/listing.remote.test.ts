@@ -1,0 +1,81 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { Grant } from '#lib/script/authorization/grants.js'
+
+type Page = { documents: unknown[], next?: string }
+
+const service = vi.hoisted(() => ({
+  getUserCollectionReference: vi.fn(),
+  getUserCollection: vi.fn()
+}))
+const activity = vi.hoisted(() => ({ recordDenial: vi.fn() }))
+const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
+
+vi.mock('$app/server', () => ({
+  query: (_validation: unknown, run: object) => run,
+  getRequestEvent: () => request
+}))
+vi.mock('#lib/script/database/user.server.js', () => service)
+vi.mock('#lib/script/activity/record.server.js', () => activity)
+
+const { createAuthContext } = await import('#lib/script/authorization/context.js')
+const { PermissionDeniedError } = await import('#lib/script/authorization/enforce.js')
+
+const articles = { name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object' } }
+
+const nextPage = async (argument: { collectionName: string, pageToken: string }): Promise<Page> => {
+  const path = './listing.remote'
+  const remote = await import(/* @vite-ignore */ path)
+  return await remote.nextPage(argument)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  request.locals = { auth: createAuthContext('subject-1', [{ permission: '*', resource: '*' } as Grant]) }
+  service.getUserCollectionReference.mockResolvedValue(articles)
+})
+
+describe('the nextPage query', () => {
+  it.fails('LST-9, DOC-1, DOC-2: nextPage reads with limit 50 and pageToken through getUserCollection', async () => {
+    const documents = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
+    service.getUserCollection.mockResolvedValue({ documents, next: 't3' })
+
+    const page = await nextPage({ collectionName: 'articles', pageToken: 't2' })
+
+    expect(service.getUserCollectionReference).toHaveBeenCalledWith(request.locals.auth, 'articles')
+    expect(service.getUserCollection).toHaveBeenCalledTimes(1)
+    expect(service.getUserCollection).toHaveBeenCalledWith(request.locals.auth, articles, { limit: 50, pageToken: 't2' })
+    expect(page).toEqual({ documents, next: 't3' })
+  })
+
+  it.fails('LST-9, DOC-1, DOC-2: nextPage answers the documents the service projected, and no next on the last page', async () => {
+    const masked = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
+    service.getUserCollection.mockResolvedValue({ documents: masked })
+
+    const page = await nextPage({ collectionName: 'articles', pageToken: 't3' })
+
+    expect(page.documents).toEqual(masked)
+    expect(page.next).toBeUndefined()
+  })
+
+  it.fails('LST-9, DOC-1, ACT-4: nextPage records permission denial and answers 403 permission-denied', async () => {
+    const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
+    service.getUserCollectionReference.mockRejectedValue(denial)
+
+    await expect(nextPage({ collectionName: 'articles', pageToken: 't2' }))
+      .rejects.toMatchObject({ status: 403, body: { message: 'permission-denied' } })
+
+    expect(activity.recordDenial).toHaveBeenCalledTimes(1)
+    expect(activity.recordDenial).toHaveBeenCalledWith(request.locals.auth, denial)
+    expect(service.getUserCollection).not.toHaveBeenCalled()
+  })
+
+  it.fails('LST-9, DOC-1, ACT-4: a denial raised by reading the page is recorded and answered 403 too', async () => {
+    const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
+    service.getUserCollection.mockRejectedValue(denial)
+
+    await expect(nextPage({ collectionName: 'articles', pageToken: 't2' }))
+      .rejects.toMatchObject({ status: 403, body: { message: 'permission-denied' } })
+
+    expect(activity.recordDenial).toHaveBeenCalledWith(request.locals.auth, denial)
+  })
+})
