@@ -509,7 +509,9 @@ describe('the storage contract on Cloud Storage', () => {
   it('STO-6, STOR-7: save receives only the precondition', async () => {
     const storage = await create()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', { ifAbsent: true })
-    expect(fileNamed('n').save).toHaveBeenLastCalledWith('x', { preconditionOpts: { ifGenerationMatch: 0 } })
+    const [conditional, options] = fileNamed('n').save.mock.lastCall ?? []
+    expect(await text(conditional as Readable)).toBe('x')
+    expect(options).toEqual({ preconditionOpts: { ifGenerationMatch: 0 } })
     await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x')
     expect(fileNamed('n').save).toHaveBeenLastCalledWith('x', {})
   })

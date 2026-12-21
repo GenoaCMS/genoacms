@@ -99,7 +99,7 @@ const PAYLOADS: Array<[string, () => Payload, Buffer]> = [
 ]
 
 describe('writing an object conditionally while Cloud Storage fails', () => {
-  it.fails.each([
+  it.each([
     ['answers 503', unavailable, 503],
     ['drops the connection', dropping, 'ECONNRESET']
   ])('STO-6: a conditional write asks an unavailable service 4 times, then rejects with its error (it %s)', async (_case, failure, code) => {

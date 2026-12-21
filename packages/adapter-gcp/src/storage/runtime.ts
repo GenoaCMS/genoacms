@@ -1,6 +1,8 @@
+import { Readable } from 'node:stream'
 import type {
   Adapter,
   DirectoryListingParams,
+  ObjectPayload,
   ObjectReference,
   StorageObject
 } from '@genoacms/contracts/storage'
@@ -77,6 +79,10 @@ async function readVersion (reference: ObjectReference, file: File): Promise<str
     return undefined
   }
 }
+
+// STO-6, GF46
+const unrepeatable = (payload: ObjectPayload): NodeJS.ReadableStream =>
+  typeof payload === 'string' || Buffer.isBuffer(payload) ? Readable.from([payload]) : payload
 
 // STO-9
 function listingQuery (name: string, { limit, startAfter, pageToken }: DirectoryListingParams): GetFilesOptions {
@@ -197,9 +203,10 @@ function createStorageRuntime (
     const generation = ifAbsent === true ? 0 : ifVersion === undefined ? undefined : Number(ifVersion)
 
     try {
-      await rejectingAccessDenied({ bucket, name }, async () => await file.save(stream, generation === undefined
-        ? {}
-        : { preconditionOpts: { ifGenerationMatch: generation } }))
+      await rejectingAccessDenied({ bucket, name }, async () => {
+        if (generation === undefined) await file.save(stream, {})
+        else await file.save(unrepeatable(stream), { preconditionOpts: { ifGenerationMatch: generation } })
+      })
     } catch (error) {
       if (hasStatus(error, HTTP_PRECONDITION_FAILED)) {
         throw new PreconditionFailedError({ bucket, name }, ifAbsent === true
