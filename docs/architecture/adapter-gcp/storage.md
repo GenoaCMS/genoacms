@@ -60,6 +60,8 @@ second (25,679 requests in 50 s) without settling. Metadata reads, listings and 
 the same way on 9.0.0 and 9.1.0, so 9.x was rejected. Version 8.4.0 with
 `autoRetry: false` rejects 503, gzip 503, 404, refused connections and mid-body cuts cleanly, while
 metadata, listing, delete and upload operations already reject normally under 503 on 8.4.0.
+A conditional write hands the client its data as a stream, because the client repeats a string or a
+buffer at two levels, 16 requests in all (GF46).
 *Cost:* each storage provider constructs two `Storage` clients instead of one, and the adapter
 maintains its own retry loop for media reads. A mid-body failure after the first byte is not
 retried and propagates to the reader.
@@ -80,8 +82,8 @@ retried and propagates to the reader.
 | GF37 | *History.* **STO-3 is tested through `getObject` only** (GS14). A runtime in which any of the other nine methods skips the bucket check, or checks after its first request, passes every test. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
 | GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | fixed, RFC-0073 (`787a768b`) |
 | GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | fixed, RFC-0073 (`787a768b`) |
-
 | GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | fixed, RFC-0073 (`787a768b`) |
+| GF46 | **A conditional write during an outage takes about 52 s to fail** (STO-6). Measured 2026-12-21 against a local fake server answering 503: `@google-cloud/storage` 8.4.0 sends 16 requests in 52 to 54 s, 7.21.0 sends 4 in 13 s. The upload session asks 4 times, and `save` repeats the whole session 4 times when its data can be sent again, because the 8.x error carries the status `save` looks for. A stream cannot be sent again, so with one the client asks 4 times in 12 s, and a single 503 is still retried. | open, RFC-0073 |
 
 ### History
 
@@ -154,12 +156,15 @@ otherwise, `version` is `undefined` and the read still proceeds.
 
 `uploadObject(ref, stream, options)`: `ifAbsent: true` writes with `ifGenerationMatch: 0`; otherwise
 `ifVersion` writes with `ifGenerationMatch: Number(ifVersion)`; otherwise the write is
-unconditional. `save` receives only the precondition. HTTP 412 throws the contract's
+unconditional. `save` receives only the precondition. When the service keeps failing to start
+a conditional write, with a retriable status or a lost connection, the adapter asks 4 times in all and
+then rejects with the service's error (GF46). When a later attempt succeeds, the data is stored once
+and whole, whether it was given as a string, a buffer or a stream. HTTP 412 throws the contract's
 `PreconditionFailedError`, whose message is `storage/precondition-failed: <bucket>/<name>: <reason>`,
 with the reason `object already exists` when `ifAbsent` was set, else `object changed since it was
 read`. HTTP 403 rejects with `StorageAccessDeniedError` (STO-13). Other errors propagate.
 
-- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
+- Test: `packages/adapter-gcp/src/storage/runtime.test.ts`, `packages/adapter-gcp/src/storage/writes.test.ts`, `packages/adapter-gcp/test/contract/storage.test.ts`
 - Level: unit, contract
 
 #### STO-7 · Moving and deleting an object
