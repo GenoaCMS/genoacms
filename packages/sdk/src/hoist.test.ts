@@ -197,6 +197,38 @@ describe('hoisting the SDK', () => {
   }, SIGNING_MS)
 })
 
+describe('observing the selection after hoisting', () => {
+  const ORIGIN = 'https://cms.example.com'
+  const PROTOCOL = 'genoacms.preview.v1'
+
+  it.fails('INI-1, PRV-6: rendering hoist returns undefined from selectedNode and never calls onselection', async () => {
+    const genoa = await hoistGenoa({} as never) as any
+    const listener = vi.fn()
+
+    expect(genoa.selectedNode('home')).toBeUndefined()
+    const stop: () => void = genoa.onselection('home', listener)
+
+    expect(() => { stop(); stop() }).not.toThrow()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it.fails('INI-1, PRV-6: onselection registered before preview receives highlights once opened', async () => {
+    const { source } = keys.recordingSource(bucket())
+    const framed = Object.assign(new EventTarget(), { parent: { postMessage: vi.fn() }, postMessage: vi.fn() })
+    vi.stubGlobal('window', framed)
+    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source } as never) as any
+    const listener = vi.fn()
+    genoa.onselection('home', listener)
+    genoa.preview({ origin: ORIGIN })
+
+    const data = { protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: 'n1' }
+    framed.dispatchEvent(Object.assign(new Event('message'), { data, origin: ORIGIN, source: framed.parent }))
+
+    expect(listener.mock.calls.map(([nodeUid]) => nodeUid)).toEqual(['n1'])
+    expect(genoa.selectedNode('home')).toBe('n1')
+  }, SIGNING_MS)
+})
+
 describe('grants to components written in the CMS', () => {
   const newDocument = (): Document => new JSDOM('<!doctype html><body></body>').window.document
   const answering = () => vi.fn(async (_url: string, _init?: unknown) => ({}))

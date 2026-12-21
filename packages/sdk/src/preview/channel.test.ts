@@ -802,3 +802,70 @@ describe('selecting a node in the preview', () => {
     expect(selected()).toEqual([])
   }, SIGNING_MS)
 })
+
+describe('observing the selection of the page editor', () => {
+  const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
+  const observed = (listener: ReturnType<typeof vi.fn>): unknown[] => listener.mock.calls.map(([nodeUid]) => nodeUid)
+
+  it.fails('PRV-6, PRV-2, FJ2d: highlight messages update selectedNode and onselection before and after drafts', async () => {
+    const { genoa, send, submit, open } = await editing()
+    const focus = vi.fn()
+    const selectedAtDraft: unknown[] = []
+    genoa.onselection('home', focus)
+    genoa.ondraft('home', () => { selectedAtDraft.push(genoa.selectedNode('home')) })
+    open()
+    expect(genoa.selectedNode('home')).toBeUndefined()
+
+    send(highlight('home', 'n1'))
+    expect(genoa.selectedNode('home')).toBe('n1')
+
+    expect(await submit('one', home('Drafted'))).toEqual(accepted('one'))
+    expect(selectedAtDraft).toEqual(['n1'])
+
+    send(highlight('home', 'n1'))
+    expect(genoa.selectedNode('home')).toBe('n1')
+
+    send(highlight('home', null))
+    expect(genoa.selectedNode('home')).toBeUndefined()
+
+    expect(observed(focus)).toEqual(['n1', undefined])
+  }, SIGNING_MS)
+
+  it.fails('PRV-6, PRV-5: selectNode does not change selectedNode without a highlight reply', async () => {
+    const { genoa, open } = await editing()
+    const focus = vi.fn()
+    genoa.onselection('home', focus)
+    open()
+
+    genoa.selectNode('home', 'n1')
+
+    expect(genoa.selectedNode('home')).toBeUndefined()
+    expect(focus).not.toHaveBeenCalled()
+  }, SIGNING_MS)
+
+  it.fails('PRV-6, PRV-2: closing or replacing the preview channel clears selection and keeps listeners', async () => {
+    const { genoa, send, open } = await editing()
+    const focus = vi.fn()
+    genoa.onselection('home', focus)
+    const close = open()
+    send(highlight('home', 'n1'))
+    focus.mockClear()
+
+    close()
+    expect(genoa.selectedNode('home')).toBeUndefined()
+    expect(observed(focus)).toEqual([undefined])
+
+    open()
+    send(highlight('home', 'n2'))
+    expect(genoa.selectedNode('home')).toBe('n2')
+    expect(observed(focus)).toEqual([undefined, 'n2'])
+
+    focus.mockClear()
+    open()
+    expect(genoa.selectedNode('home')).toBeUndefined()
+    expect(observed(focus)).toEqual([undefined])
+
+    send(highlight('home', 'n3'))
+    expect(observed(focus)).toEqual([undefined, 'n3'])
+  }, SIGNING_MS)
+})
