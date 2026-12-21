@@ -597,6 +597,32 @@ the editor. Nothing is added to a published page, and no wrapper element is draw
 
 In React, spread `useGenoaNode()` onto the element; in Vue, pass `useGenoaNode().value` to `h`.
 
+### Following the editor's selection
+
+The preview frames the node selected in the editor by itself. A renderer without DOM elements, such as a
+3D scene, has nothing to frame, so it can ask for the selection and move to it:
+
+```js
+const focus = nodeUid => {                      // undefined: nothing is selected any more
+  const mesh = artworks.get(nodeUid)
+  if (mesh) moveCameraTo(mesh.position)
+}
+
+genoa.ondraft('sala-3d', draft => {
+  rebuildScene(draft ?? published)
+  focus(genoa.selectedNode('sala-3d'))
+})
+genoa.onselection('sala-3d', focus)
+```
+
+`onselection` calls the listener when the selection on that page changes, and at once when a node is
+already selected. It answers a function that stops it. `selectedNode` reads the current selection. Use
+both, as above: the editor can send the selection before the draft that contains the node. Outside a
+preview, `selectedNode` answers `undefined` and the listener is never called.
+
+To select a node in the editor from your own code, such as on a click in the scene, call
+`genoa.selectNode('sala-3d', nodeUid)`.
+
 **Pages rendered on a server** need a hoist that reads in the browser too, with `documents` resolvers
 that work there. Reading the key manifest costs every visitor a request, so you may hoist only when
 the site is framed (`window.parent !== window`).
