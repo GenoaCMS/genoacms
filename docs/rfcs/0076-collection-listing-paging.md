@@ -2,8 +2,8 @@
 type: rfc
 number: 76
 title: Collection listing pagination
-status: draft
-commits: []
+status: auditing
+commits: [57934083, 045df46b]
 audit: []
 depends: []
 architecture: [architecture/collections.md]
@@ -208,8 +208,8 @@ export const nextPage = query('unchecked', async ({ collectionName, pageToken }:
 
 ### `ShowMore.svelte` and `+page.svelte`
 
-Create `packages/core/src/routes/(admin)/collections/[collectionName]/ShowMore.svelte` matching the
-storage browser's `ShowMore.svelte` (renders `<Button preset="tonal" onclick={showMore}
+Move the storage browser's `ShowMore.svelte` to `packages/core/src/lib/components/` and use it in both
+listings (it renders `<Button preset="tonal" onclick={showMore}
 disabled={isLoading}>Show more</Button>`).
 
 In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
@@ -221,6 +221,8 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
   data.collectionReference.name, pageToken: current.next })`, check `if (loaded.of !== current.of)
   return` before updating `more` (dropping stale responses), and catch errors with
   `toastError('Failed to load more documents')`.
+- Call `refresh()` on the query before awaiting it: SvelteKit answers a query asked again with the same
+  argument from its cache, also when that answer was a failure.
 - Render `<ShowMore onclick={showMore} />` below the rows inside the listing container whenever
   `loaded.next !== undefined`, independent of `query`.
 
@@ -233,7 +235,8 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.ts` | Add `PAGE_LIMIT = 50`, `appendDocuments`, and `hasMore` parameter on `documentCount`. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts` | Pass `{ limit: PAGE_LIMIT }` to `getUserCollection` and return `next`. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.ts` | New remote query `nextPage` checking `db:collection:read`, projecting fields, and recording denials. |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/ShowMore.svelte` | New `Show more` button component disabled while loading. |
+| `packages/core/src/lib/components/ShowMore.svelte` | The storage browser's `Show more` button, moved here and shared. |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.svelte` | Import the shared `ShowMore`; no change in behavior. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte` | Wire paged state, `appendDocuments`, `ShowMore`, stale-response guard, error toast, and `hasMore` count. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts` | Add unit tests for `documentCount` with `hasMore` and `appendDocuments` deduplication. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` | Add unit tests for `load` passing `{ limit: 50 }` and returning `next`. |
@@ -273,7 +276,8 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 
 1. Baseline: run `pnpm --filter @genoacms/core run test:unit`, `check`, and `lint`.
 2. Tests: add the unit tests in `listing.test.ts`, `page.server.test.ts`, `listing.remote.test.ts`,
-   and e2e tests in `e2e/collections.test.ts` as expected failures.
+   and e2e tests in `e2e/collections.test.ts` as expected failures. The catalog test lists the new paged
+   collection of the run.
 3. Implementation: update `listing.ts`, `+page.server.ts`, `+page.svelte`, and add
    `listing.remote.ts` and `ShowMore.svelte`; remove expected-failure markers without changing
    assertions.
