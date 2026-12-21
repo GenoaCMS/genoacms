@@ -457,7 +457,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await checkbox(page, `${directory}a.png`).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it.fails('BJ1b, BRW-15: Show more loads the next page into the view', async () => {
+  it('BJ1b, BRW-15: Show more loads the next page into the view', async () => {
     const { page } = adaSession
     const directory = `${ROOT}many/`
     await write(Array.from({ length: PAGE_OF_1000 + 1 }, (_, index) => `${directory}${String(index).padStart(4, '0')}.txt`))

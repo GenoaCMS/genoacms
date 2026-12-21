@@ -11,6 +11,7 @@
     import ShowMore from '#lib/components/ShowMore.svelte'
     import { untrack } from 'svelte'
     import { toastError } from '#lib/script/alert.svelte.js'
+    import { askAgain } from '#lib/script/askAgain.js'
     import { columnsOf, cellsOf, matchesFilter, openingFilter, documentCount, appendDocuments, minimumWidth } from './listing'
     import { nextPage } from './listing.remote'
     import type { PageData } from './$types'
@@ -40,18 +41,12 @@
     const shownIds = $derived(shownRows.map(row => row.document.reference.id))
     const count = $derived(documentCount(shownRows.length, rows.length, query.trim() !== '', loaded.next !== undefined))
 
-    async function fetchPage (pageToken: string) {
-      const request = nextPage({ collectionName: data.collectionReference.name, pageToken })
-      await request.refresh()
-      return await request
-    }
-
     async function showMore () {
       const current = loaded
       if (current.next === undefined) return
       const isStale = () => loaded.of !== current.of
       try {
-        const page = await fetchPage(current.next)
+        const page = await askAgain(nextPage({ collectionName: data.collectionReference.name, pageToken: current.next }))
         if (isStale()) return
         more = { of: current.of, documents: [...current.documents, ...page.documents], next: page.next }
       } catch {

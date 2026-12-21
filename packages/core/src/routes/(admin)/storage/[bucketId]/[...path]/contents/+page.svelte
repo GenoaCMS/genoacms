@@ -16,6 +16,8 @@
   import Delete from './Delete.svelte'
   import DirectoryTitle from './DirectoryTitle.svelte'
   import PermissionGate from '#lib/components/PermissionGate.svelte'
+  import { toastError } from '#lib/script/alert.svelte.js'
+  import { askAgain } from '#lib/script/askAgain.js'
   import { nextPage } from './listing.remote'
   import type { PageData } from './$types'
 
@@ -44,12 +46,18 @@
   async function showMore () {
     const current = loaded
     if (current.next === undefined) return
-    const listing = await nextPage({ bucket: data.bucketId, directory: data.path, pageToken: current.next })
-    more = {
-      of: current.of,
-      directories: [...current.directories, ...listing.directories],
-      files: [...current.files, ...listing.files],
-      next: nextOf(listing)
+    const isStale = () => loaded.of !== current.of
+    try {
+      const listing = await askAgain(nextPage({ bucket: data.bucketId, directory: data.path, pageToken: current.next }))
+      if (isStale()) return
+      more = {
+        of: current.of,
+        directories: [...current.directories, ...listing.directories],
+        files: [...current.files, ...listing.files],
+        next: nextOf(listing)
+      }
+    } catch {
+      if (!isStale()) toastError('Failed to load more entries')
     }
   }
 
