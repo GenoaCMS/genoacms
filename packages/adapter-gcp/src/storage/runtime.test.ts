@@ -105,7 +105,7 @@ function bucketHolding (names: string[]) {
 }
 
 describe('the GCP storage runtime', () => {
-  it.fails('COM-4, STO-2: passes the project, and the credentials only when given', async () => {
+  it('COM-4, STO-2: passes the project, and the credentials only when given', async () => {
     await runtime.create({ projectId: 'p' }, { name: 'a', resources: [] })
     await runtime.create({ projectId: 'p', credentials: { client_email: 'e' } as any }, { name: 'b', resources: [] })
     const options = instances.map(i => i.options as { retryOptions?: unknown })
@@ -116,7 +116,7 @@ describe('the GCP storage runtime', () => {
     ])
   })
 
-  it.fails('COM-4: builds isolated clients per provider: two providers on this adapter share nothing', async () => {
+  it('COM-4: builds isolated clients per provider: two providers on this adapter share nothing', async () => {
     const a = await runtime.create({ projectId: 'one' }, { name: 'a', resources: ['x'] })
     const b = await runtime.create({ projectId: 'two' }, { name: 'b', resources: ['y'] })
     expect(instances).toHaveLength(4)

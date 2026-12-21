@@ -40,8 +40,8 @@ let client: Storage | undefined
  */
 const bucketFor = (credentials: string, bucket: string) => {
   client ??= credentials === ''
-    ? new Storage()
-    : new Storage({ credentials: JSON.parse(credentials) as Record<string, unknown> })
+    ? new Storage({ retryOptions: { autoRetry: false } })
+    : new Storage({ credentials: JSON.parse(credentials) as Record<string, unknown>, retryOptions: { autoRetry: false } })
   return client.bucket(bucket)
 }
 

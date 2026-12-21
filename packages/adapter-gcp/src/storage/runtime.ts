@@ -4,7 +4,7 @@ import type {
   ObjectReference,
   StorageObject
 } from '@genoacms/contracts/storage'
-import { defineRuntime } from '@genoacms/contracts'
+import { defineRuntime, type AdapterContext, type Resolved } from '@genoacms/contracts'
 import {
   PreconditionFailedError,
   ObjectNotFoundError,
@@ -14,6 +14,7 @@ import {
 } from '@genoacms/contracts/storage'
 import { type Bucket, type File, type GetFilesOptions, Storage } from '@google-cloud/storage'
 import type { GcpStorageOptions } from './descriptor.js'
+import { createRetryingReadStream, type ReadRetryOptions } from './readStream.js'
 
 const HTTP_PRECONDITION_FAILED = 412
 const HTTP_NOT_FOUND = 404
@@ -129,156 +130,166 @@ async function moveEveryDepth (bucket: Bucket, prefix: string, newPrefix: string
 }
 
 /**
- * One GCS provider. Each construction owns its client and its credential, so two providers on this
+ * One GCS provider. Each construction owns its clients and its credential, so two providers on this
  * adapter — two GCP projects — never share either.
  */
-export default defineRuntime<GcpStorageOptions, Adapter>({
-  create ({ projectId, credentials }, ctx): Adapter {
-    const storage = new Storage(credentials === undefined ? { projectId } : { projectId, credentials })
-    const registered = new Set(ctx.resources)
+function createStorageRuntime (
+  { projectId, credentials }: Resolved<GcpStorageOptions>,
+  ctx: AdapterContext,
+  readRetryOptions?: ReadRetryOptions
+): Adapter {
+  // COM-4, STO-2
+  const clientOptions = credentials === undefined ? { projectId } : { projectId, credentials }
+  const storage = new Storage(clientOptions)
+  const readStorage = new Storage({ ...clientOptions, retryOptions: { autoRetry: false } })
+  const registered = new Set(ctx.resources)
 
-    const getBucket = (name: string): Bucket => {
-      if (!registered.has(name)) throw new Error('bucket-unregistered')
-      return storage.bucket(name)
-    }
+  const getBucket = (name: string): Bucket => {
+    if (!registered.has(name)) throw new Error('bucket-unregistered')
+    return storage.bucket(name)
+  }
 
-    // STO-3, STOR-3
-    const requireDirectoryName = (reference: ObjectReference, { allowRoot }: { allowRoot: boolean }): void => {
-      if (!isDirectoryName(reference.name) || (!allowRoot && reference.name === '')) throw new NotADirectoryError(reference)
-    }
+  // STO-3, STOR-3
+  const requireDirectoryName = (reference: ObjectReference, { allowRoot }: { allowRoot: boolean }): void => {
+    if (!isDirectoryName(reference.name) || (!allowRoot && reference.name === '')) throw new NotADirectoryError(reference)
+  }
 
-    const getDirectoryBucket = (reference: ObjectReference, options: { allowRoot: boolean }): Bucket => {
-      const bucketInstance = getBucket(reference.bucket)
-      requireDirectoryName(reference, options)
-      return bucketInstance
-    }
+  const getDirectoryBucket = (reference: ObjectReference, options: { allowRoot: boolean }): Bucket => {
+    const bucketInstance = getBucket(reference.bucket)
+    requireDirectoryName(reference, options)
+    return bucketInstance
+  }
 
-    // STO-4
-    const getObject: Adapter['getObject'] = async ({ bucket, name }) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-      const version = await readVersion({ bucket, name }, file)
-
-      return {
-        data: file.createReadStream(),
-        version
-      }
-    }
-
-    const getPublicURL: Adapter['getPublicURL'] = async ({ bucket, name }) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-      return file.publicUrl()
-    }
-
-    const getSignedURL: Adapter['getSignedURL'] = async ({ bucket, name }, expires) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-      const [url] = await rejectingAccessDenied({ bucket, name }, async () => await file.getSignedUrl({
-        action: 'read',
-        expires
-      }))
-      return url
-    }
-
-    const uploadObject: Adapter['uploadObject'] = async ({ bucket, name }, stream, options) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-
-      const { ifVersion, ifAbsent } = options ?? {}
-      // STO-6
-      const generation = ifAbsent === true ? 0 : ifVersion === undefined ? undefined : Number(ifVersion)
-
-      try {
-        await rejectingAccessDenied({ bucket, name }, async () => await file.save(stream, generation === undefined
-          ? {}
-          : { preconditionOpts: { ifGenerationMatch: generation } }))
-      } catch (error) {
-        if (hasStatus(error, HTTP_PRECONDITION_FAILED)) {
-          throw new PreconditionFailedError({ bucket, name }, ifAbsent === true
-            ? 'object already exists'
-            : 'object changed since it was read')
-        }
-        throw error
-      }
-    }
-
-    const moveObject: Adapter['moveObject'] = async ({ bucket, name }, newName) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-      await rejectingAccessDenied({ bucket, name }, async () => await file.move(newName))
-    }
-
-    const deleteObject: Adapter['deleteObject'] = async ({ bucket, name }) => {
-      const bucketInstance = getBucket(bucket)
-      const file = bucketInstance.file(name)
-      await rejectingAccessDenied({ bucket, name }, async () =>
-        await rejectingMissing({ bucket, name }, async () => await file.delete()))
-    }
-
-    // STO-9, GF21
-    const listDirectory: Adapter['listDirectory'] = async (reference, listingParams = {}) => {
-      const bucketInstance = getDirectoryBucket(reference, { allowRoot: true })
-      const { bucket, name } = reference
-      if (listingParams.limit === 0) return { files: [], directories: [] }
-      const [listed, nextQuery, apiResponse] =
-        (await rejectingAccessDenied(reference, async () => await bucketInstance.getFiles(listingQuery(name, listingParams)))) as [File[], GetFilesOptions | null, { prefixes?: string[] } | undefined]
-      const skipped = (itemName: string): boolean => itemName === name || itemName === listingParams.startAfter
-      const files = listed.filter(file => !file.name.endsWith('.folderPlaceholder') && !skipped(file.name))
-      const prefixes = (apiResponse?.prefixes ?? []).filter(item => !skipped(item))
-      const next = nextQuery?.pageToken
-
-      return {
-        ...(next === undefined ? {} : { next }),
-        files: files.map((file) => {
-          return {
-            name: file.name,
-            // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
-            size: file.metadata.size ? parseInt(file.metadata.size as string) : 0,
-            lastModified: new Date(file.metadata.updated as string)
-          } satisfies StorageObject
-        }),
-        directories: prefixes.map(i => {
-          const object: ObjectReference = {
-            bucket,
-            name: i
-          }
-          return object
-        })
-      }
-    }
-
-    // STO-10, CD10
-    const createDirectory: Adapter['createDirectory'] = async (reference) => {
-      const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
-      const file = bucketInstance.file(`${reference.name}.folderPlaceholder`)
-      await rejectingAccessDenied(reference, async () => await file.save(''))
-    }
-
-    // STO-11
-    const deleteDirectory: Adapter['deleteDirectory'] = async (reference) => {
-      const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
-      await rejectingAccessDenied(reference, async () => { await deleteEveryDepth(bucketInstance, reference.name) })
-    }
-
-    // STO-12
-    const moveDirectory: Adapter['moveDirectory'] = async (reference, newName) => {
-      const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
-      requireDirectoryName({ bucket: reference.bucket, name: newName }, { allowRoot: false })
-      await rejectingAccessDenied(reference, async () => { await moveEveryDepth(bucketInstance, reference.name, newName) })
-    }
+  // STO-4, STO-14
+  const getObject: Adapter['getObject'] = async ({ bucket, name }) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+    const version = await readVersion({ bucket, name }, file)
 
     return {
-      getObject,
-      getPublicURL,
-      getSignedURL,
-      uploadObject,
-      moveObject,
-      deleteObject,
-      listDirectory,
-      createDirectory,
-      deleteDirectory,
-      moveDirectory
+      data: createRetryingReadStream(() => readStorage.bucket(bucket).file(name).createReadStream(), readRetryOptions),
+      version
     }
   }
+
+  const getPublicURL: Adapter['getPublicURL'] = async ({ bucket, name }) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+    return file.publicUrl()
+  }
+
+  const getSignedURL: Adapter['getSignedURL'] = async ({ bucket, name }, expires) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+    const [url] = await rejectingAccessDenied({ bucket, name }, async () => await file.getSignedUrl({
+      action: 'read',
+      expires
+    }))
+    return url
+  }
+
+  const uploadObject: Adapter['uploadObject'] = async ({ bucket, name }, stream, options) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+
+    const { ifVersion, ifAbsent } = options ?? {}
+    // STO-6
+    const generation = ifAbsent === true ? 0 : ifVersion === undefined ? undefined : Number(ifVersion)
+
+    try {
+      await rejectingAccessDenied({ bucket, name }, async () => await file.save(stream, generation === undefined
+        ? {}
+        : { preconditionOpts: { ifGenerationMatch: generation } }))
+    } catch (error) {
+      if (hasStatus(error, HTTP_PRECONDITION_FAILED)) {
+        throw new PreconditionFailedError({ bucket, name }, ifAbsent === true
+          ? 'object already exists'
+          : 'object changed since it was read')
+      }
+      throw error
+    }
+  }
+
+  const moveObject: Adapter['moveObject'] = async ({ bucket, name }, newName) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+    await rejectingAccessDenied({ bucket, name }, async () => await file.move(newName))
+  }
+
+  const deleteObject: Adapter['deleteObject'] = async ({ bucket, name }) => {
+    const bucketInstance = getBucket(bucket)
+    const file = bucketInstance.file(name)
+    await rejectingAccessDenied({ bucket, name }, async () =>
+      await rejectingMissing({ bucket, name }, async () => await file.delete()))
+  }
+
+  // STO-9, GF21
+  const listDirectory: Adapter['listDirectory'] = async (reference, listingParams = {}) => {
+    const bucketInstance = getDirectoryBucket(reference, { allowRoot: true })
+    const { bucket, name } = reference
+    if (listingParams.limit === 0) return { files: [], directories: [] }
+    const [listed, nextQuery, apiResponse] =
+      (await rejectingAccessDenied(reference, async () => await bucketInstance.getFiles(listingQuery(name, listingParams)))) as [File[], GetFilesOptions | null, { prefixes?: string[] } | undefined]
+    const skipped = (itemName: string): boolean => itemName === name || itemName === listingParams.startAfter
+    const files = listed.filter(file => !file.name.endsWith('.folderPlaceholder') && !skipped(file.name))
+    const prefixes = (apiResponse?.prefixes ?? []).filter(item => !skipped(item))
+    const next = nextQuery?.pageToken
+
+    return {
+      ...(next === undefined ? {} : { next }),
+      files: files.map((file) => {
+        return {
+          name: file.name,
+          // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
+          size: file.metadata.size ? parseInt(file.metadata.size as string) : 0,
+          lastModified: new Date(file.metadata.updated as string)
+        } satisfies StorageObject
+      }),
+      directories: prefixes.map(i => {
+        const object: ObjectReference = {
+          bucket,
+          name: i
+        }
+        return object
+      })
+    }
+  }
+
+  // STO-10, CD10
+  const createDirectory: Adapter['createDirectory'] = async (reference) => {
+    const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
+    const file = bucketInstance.file(`${reference.name}.folderPlaceholder`)
+    await rejectingAccessDenied(reference, async () => await file.save(''))
+  }
+
+  // STO-11
+  const deleteDirectory: Adapter['deleteDirectory'] = async (reference) => {
+    const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
+    await rejectingAccessDenied(reference, async () => { await deleteEveryDepth(bucketInstance, reference.name) })
+  }
+
+  // STO-12
+  const moveDirectory: Adapter['moveDirectory'] = async (reference, newName) => {
+    const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
+    requireDirectoryName({ bucket: reference.bucket, name: newName }, { allowRoot: false })
+    await rejectingAccessDenied(reference, async () => { await moveEveryDepth(bucketInstance, reference.name, newName) })
+  }
+
+  return {
+    getObject,
+    getPublicURL,
+    getSignedURL,
+    uploadObject,
+    moveObject,
+    deleteObject,
+    listDirectory,
+    createDirectory,
+    deleteDirectory,
+    moveDirectory
+  }
+}
+
+export { createStorageRuntime }
+export default defineRuntime<GcpStorageOptions, Adapter>({
+  create: (options, ctx) => createStorageRuntime(options, ctx)
 })

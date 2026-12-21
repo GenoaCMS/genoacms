@@ -65,7 +65,7 @@ describe('a storage outage', () => {
     else process.env.STORAGE_EMULATOR_HOST = savedEmulatorHost
   })
 
-  it.fails('answers a 503 from storage with 502 demo/unreachable, without crashing', async () => {
+  it('answers a 503 from storage with 502 demo/unreachable, without crashing', async () => {
     await answeringEveryRequestWith503()
     const { serveArtifact } = await import('./bucket.js')
 

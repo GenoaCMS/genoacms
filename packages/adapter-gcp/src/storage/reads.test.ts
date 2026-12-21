@@ -20,9 +20,8 @@ const BACKOFF = [500, 1000, 2000]
 const BODY = Buffer.from(Array.from({ length: 300_000 }, (_, index) => index % 251))
 
 async function adapterWith (readRetryOptions: ReadRetryOptions): Promise<Adapter> {
-  const loaded = await import('./runtime.js') as { createStorageRuntime?: CreateStorageRuntime, default: typeof runtimeModule }
+  const loaded = await import('./runtime.js') as { createStorageRuntime: CreateStorageRuntime, default: typeof runtimeModule }
   const context = { name: 'a', resources: ['b'] }
-  if (loaded.createStorageRuntime === undefined) return await loaded.default.create({ projectId: 'p' }, context)
   return await loaded.createStorageRuntime({ projectId: 'p' }, context, readRetryOptions)
 }
 
@@ -163,7 +162,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it.fails('STO-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1', async () => {
+  it('STO-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1', async () => {
     const statuses: Array<[label: string, failure: (status: number) => Reply, status: number]> = [
       ['503 plain', status => failingWith(status, 'unavailable'), 503],
       ['503 gzip', status => failingWithGzip(status, 'unavailable'), 503],
@@ -192,7 +191,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it.fails('STO-14: retries connection errors before byte 1', async () => {
+  it('STO-14: retries connection errors before byte 1', async () => {
     const reset = await servedBy([resettingBeforeHeaders, resettingBeforeHeaders, answering])
     const resetSleep = recordingSleep()
     const resetStorage = await adapterWith({ sleep: resetSleep.resolving })
@@ -223,7 +222,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it.fails('STO-14, STOR-15: fails with service error unchanged after 3 retries or on non-retriable status', async () => {
+  it('STO-14, STOR-15: fails with service error unchanged after 3 retries or on non-retriable status', async () => {
     const exhausted = await servedBy([failingWith(503, 'still unavailable')])
     const exhaustedSleep = recordingSleep()
     const afterRetries = await readToTheEnd((await (await adapterWith({ sleep: exhaustedSleep.resolving })).getObject(REFERENCE)).data)
@@ -262,7 +261,24 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it.fails('STO-14: destroying data during retry backoff cancels further attempts', async () => {
+  it('STO-14: reading an object over 64 KB emits no process warning', async () => {
+    const warnings: Error[] = []
+    const recordWarning = (warning: Error): void => { warnings.push(warning) }
+    process.on('warning', recordWarning)
+    try {
+      await servedBy([answering])
+      const storage = await adapterWith({ sleep: recordingSleep().resolving })
+      const { body } = await readToTheEnd((await storage.getObject(REFERENCE)).data)
+      await pause(50)
+      expect(body.equals(BODY)).toBe(true)
+      expect(warnings).toEqual([])
+    } finally {
+      process.removeListener('warning', recordWarning)
+    }
+    await nothingRaisedOutsideData()
+  })
+
+  it('STO-14: destroying data during retry backoff cancels further attempts', async () => {
     const server = await servedBy([failingWith(503, 'unavailable')])
     const sleep = recordingSleep()
     const storage = await adapterWith({ sleep: sleep.waiting })
