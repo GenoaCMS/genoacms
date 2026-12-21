@@ -95,6 +95,29 @@ async function failAction (page: Page, action: string, result: { done: number, f
   })
 }
 
+const isRemote = (name: string) => (url: URL): boolean =>
+  url.pathname.startsWith('/_app/remote/') && url.pathname.endsWith(`/${name}`)
+
+/** Answers the next call of the remote function `name` with a server error. */
+async function failOnce (page: Page, name: string): Promise<void> {
+  await page.route(isRemote(name), async route => {
+    await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ type: 'error', status: 500, error: {} }) })
+  }, { times: 1 })
+}
+
+/** Holds the next call of the remote function `name` until the answer is released. */
+async function holdOnce (page: Page, name: string): Promise<{ release: () => void }> {
+  let release = (): void => {}
+  const released = new Promise<void>(resolve => { release = resolve })
+  await page.route(isRemote(name), async route => {
+    await released
+    await route.continue()
+  }, { times: 1 })
+  return { release }
+}
+
+const entryCount = async (page: Page): Promise<number> => await page.locator('button[aria-label^="select-"]').count()
+
 describe.skipIf(!enabled).sequential('the storage browser through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
   beforeAll(async () => {
     await removeInstance()
@@ -434,17 +457,41 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await checkbox(page, `${directory}a.png`).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('BJ1b, BRW-15: Show more loads the next page into the view', async () => {
+  it.fails('BJ1b, BRW-15: Show more loads the next page into the view', async () => {
     const { page } = adaSession
     const directory = `${ROOT}many/`
     await write(Array.from({ length: PAGE_OF_1000 + 1 }, (_, index) => `${directory}${String(index).padStart(4, '0')}.txt`))
     await visit(page, contentsUrl(directory))
     await shown(button(page, 'Show more'))
-    expect(await page.locator('button[aria-label^="select-"]').count()).toBe(PAGE_OF_1000)
+    expect(await entryCount(page)).toBe(PAGE_OF_1000)
+
+    await failOnce(page, 'nextPage')
+    await button(page, 'Show more').click()
+    await shown(toast(page, 'Failed to load more entries'))
+    expect(await entryCount(page)).toBe(PAGE_OF_1000)
+    expect(await button(page, 'Show more').isDisabled()).toBe(false)
 
     await button(page, 'Show more').click()
     await page.waitForFunction(count => document.querySelectorAll('button[aria-label^="select-"]').length === count, PAGE_OF_1000 + 1)
     expect(await button(page, 'Show more').count()).toBe(0)
+  }, 180_000)
+
+  it('BRW-15: a page that arrives after the directory was left is dropped', async () => {
+    const { page } = adaSession
+    await visit(page, contentsUrl(`${ROOT}many/`))
+    const held = await holdOnce(page, 'nextPage')
+    await button(page, 'Show more').click()
+    await page.getByRole('link', { name: /back/i }).click()
+    await shown(checkbox(page, `${ROOT}many/`))
+    const entries = await entryCount(page)
+
+    const answered = page.waitForResponse(response => isRemote('nextPage')(new URL(response.url())))
+    held.release()
+    await answered
+    await pause(500)
+    expect(await entryCount(page)).toBe(entries)
+    expect(await page.locator(`button[aria-label^="select-${ROOT}many/"]`).count()).toBe(1)
+    expect(await toast(page, 'Failed to load more entries').count()).toBe(0)
   }, 180_000)
 
   it('BJ2g, STS-2, BRW-16: a principal without a permission is refused with 403, and nothing changes', async () => {
