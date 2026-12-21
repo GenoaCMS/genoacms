@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 prefix: O
 codes: [COL, DOC, LST, EDT, PCK]
-verified: 0bf6d1d4
+verified: 045df46b
 ---
 
 # Collections
@@ -383,7 +383,7 @@ may not read, though not its value.
 *Cost:* breaking change to `@genoacms/contracts/schemas` and existing collection schemas written by hand with `description` as the target collection; any caller compiling a collection schema with `schemasafe` directly must strip `x-reference` or go through `validateDocument`.
 
 **OD18. The collection listing appends pages with `Show more` rather than numbered pages (OU12;
-LST-1, LST-9; OF8).** **New** (RFC-0076). Initial load reads 50 documents (`limit: 50`) and returns
+LST-1, LST-9; OF8).** (RFC-0076.) Initial load reads 50 documents (`limit: 50`) and returns
 the adapter's opaque `next` token; while `next` is present, `Show more` fetches the next 50 via a
 remote query and appends them to the loaded rows, matching the storage browser (`storage.md` BU5,
 BRW-15).
@@ -407,7 +407,7 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 | OF5 | **`primaryKey` is declared but not used by core.** Documents are addressed by the id the adapter assigns (DOC-6). A property named like `primaryKey.key` is an ordinary editable field, although the end-to-end helper `tests/support/collections.ts`, removed by RFC-0045, said the primary key was not editable. | open |
 | OF6 | *History.* **`uiSchema` is read but not declared.** The listing hides columns marked `uiSchema[<field>].showPreview === false` (LST-1), but `CollectionReference` has no `uiSchema`, so the option is invisible to a config author's types and is a type error in core. | fixed, RFC-0044 (`260cf681`) |
 | OF7 | *History.* **A reference field keeps its target collection in the JSON Schema `description`** (COL-5). An author who documents the field with a description changes what it references. | fixed, RFC-0058 (`16273916`) |
-| OF8 | *History.* **The listing reads the whole collection.** No query parameters reach the adapter (LST-1). The select-all control's comment says the listing is paginated; it is not. | fixed, RFC-0076 |
+| OF8 | *History.* **The listing reads the whole collection.** No query parameters reach the adapter (LST-1). The select-all control's comment says the listing is paginated; it is not. | fixed, RFC-0076 (`045df46b`) |
 | OF9 | **Dynamic collections are listed once, at process start (COL-1).** A definition added to `.genoacms/collections/` while the CMS runs can be opened by its URL, because a definition is resolved on demand (COL-2), but is missing from the catalog until a restart. A dynamic definition with the name of a configured collection replaces it on resolution, while the catalog lists the name twice. | open; the replacement and the repeated name fixed, RFC-0035 |
 | OF10 | *History.* **A failed validation tells nobody which field failed.** Although `validation.ts` now compiles schemasafe with `includeErrors: true` (RFC-0041), `create.remote.ts` and `update.remote.ts` still discard `error.issues` and return `errors: undefined` (DOC-5), so the page shows only "Invalid document data" and logs nothing useful. | fixed, RFC-0058 (`16273916`) |
 | OF11 | *History.* **Clearing a number field stores `0` (EDT-7).** An empty input is read as `Number('')`. | fixed, RFC-0058 (`16273916`) |
@@ -757,7 +757,7 @@ most `8rem`, and the listing scrolls sideways when the columns do not fit. While
 scrolls, its header row stays at the top, and each row's checkbox and first column stay at the
 start. Each row links to `/collections/<name>/<id>`.
 
-- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 #### LST-2 · The toolbar
@@ -861,8 +861,7 @@ the first page again. Reading a further page runs the same `db:collection:read` 
 (DOC-1) and field masking (DOC-2); a permission denial answers HTTP 403 `permission-denied` and is
 recorded as a denial (`activity.md` ACT-4).
 
-- State: new (RFC-0076)
-- Test: none yet
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 ### Document page and editor

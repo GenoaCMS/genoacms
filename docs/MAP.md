@@ -607,7 +607,7 @@ flowchart LR
 | LST-6 · Creating a document | e2e | OJ2a, OJ2b | [architecture/collections.md](architecture/collections.md) |
 | LST-7 · Filtering the listing | unit, e2e | OJ1b | [architecture/collections.md](architecture/collections.md) |
 | LST-8 · What a cell shows | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
-| LST-9 · Showing more (new) | unit, e2e | OJ1e | [architecture/collections.md](architecture/collections.md) |
+| LST-9 · Showing more | unit, e2e | OJ1e | [architecture/collections.md](architecture/collections.md) |
 | MAN-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
