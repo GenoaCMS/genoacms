@@ -2,7 +2,7 @@
 type: architecture
 title: GCP storage: Cloud Storage
 codes: [STO]
-verified: 787a768b
+verified: 7708ce8c
 ---
 
 # GCP storage: Cloud Storage
@@ -83,7 +83,7 @@ retried and propagates to the reader.
 | GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | fixed, RFC-0073 (`787a768b`) |
 | GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | fixed, RFC-0073 (`787a768b`) |
 | GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | fixed, RFC-0073 (`787a768b`) |
-| GF46 | **A conditional write during an outage takes about 52 s to fail** (STO-6). Measured 2026-12-21 against a local fake server answering 503: `@google-cloud/storage` 8.4.0 sends 16 requests in 52 to 54 s, 7.21.0 sends 4 in 13 s. The upload session asks 4 times, and `save` repeats the whole session 4 times when its data can be sent again, because the 8.x error carries the status `save` looks for. A stream cannot be sent again, so with one the client asks 4 times in 12 s, and a single 503 is still retried. | open, RFC-0073 |
+| GF46 | **A conditional write during an outage takes about 52 s to fail** (STO-6). Measured 2026-12-21 against a local fake server answering 503: `@google-cloud/storage` 8.4.0 sends 16 requests in 52 to 54 s, 7.21.0 sends 4 in 13 s. The upload session asks 4 times, and `save` repeats the whole session 4 times when its data can be sent again, because the 8.x error carries the status `save` looks for. A stream cannot be sent again, so with one the client asks 4 times in 12 s, and a single 503 is still retried. | fixed, RFC-0073 (`7708ce8c`) |
 
 ### History
 
