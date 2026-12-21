@@ -159,7 +159,7 @@ async function ensurePnpmAllowBuilds (cwd)
    - Any other value but a map: return without writing.
 5. For each `pkg` in `PNPM_REFUSED_BUILDS`: if `!allowBuilds.has(pkg)`, call
    `allowBuilds.set(pkg, false)` and mark `changed = true`.
-6. If `changed`, write `String(doc)` to `target`; if `!changed`, do not write the file.
+6. If `changed`, write the document to `target` without wrapping long lines; if `!changed`, do not write the file.
 
 In `installPackages(cwd, manager, suite, authentication)`:
 - When `manager === 'pnpm'`, run `exec('pnpm --version')`; if `parseMajorVersion(stdout) >= 11` (a rejected `exec` counts as unreadable),
@@ -180,6 +180,8 @@ fail on ignored build scripts.
 | `packages/cli/package.json` | Add `"yaml": "^2.0.0"` to `dependencies`. |
 | `pnpm-lock.yaml` | Update lockfile for `yaml` in `@genoacms/cli`. |
 | `packages/cli/src/init.js` | Use per-manager init/install commands, keep `packageManager` local, and add `ensurePnpmAllowBuilds` for pnpm `>= 11`. |
+| `packages/cli/src/pnpmWorkspace.js` | Hold `ensurePnpmAllowBuilds` and its helpers. |
+| `packages/cli/src/main.test.js` | CLI-20's test lists the commands linked from `@genoacms/cli` only: npm also links the `yaml` package's own command. |
 | `packages/cli/src/init.test.js` | Add unit tests for `CLI-12` manager commands and `CLI-22` `pnpm-workspace.yaml` handling. |
 | `packages/docs/src/routes/guide/getting-started/+page.md` | Document `allowBuilds` entries for manual pnpm installs. |
 
@@ -195,6 +197,12 @@ fail on ignored build scripts.
 | `CLI-22: does not rewrite pnpm-workspace.yaml when both entries already exist` | `pnpm-workspace.yaml` already defines `esbuild` and `protobufjs` under `allowBuilds` | `ensurePnpmAllowBuilds` runs | File mtime and exact bytes remain untouched |
 | `CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read` | Empty temp directories, `pnpm` chosen, `pnpm --version` returns `9.15.0`, `10.34.0`, no number, or fails | `init()` runs | No `pnpm-workspace.yaml` exists, and the packages are still installed |
 | `CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is` | Files holding invalid YAML, a list, and `allowBuilds: [esbuild]` | `init()` runs with `pnpm` `12.30.0` | Each file keeps its exact bytes, and the packages are still installed |
+
+### `packages/cli/src/main.test.js` (integration)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `CLI-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies` | A project that installed the packed CLI with npm | Its linked commands are listed | The only one that resolves into `@genoacms/cli` is `genoa` |
 
 ## Steps
 
