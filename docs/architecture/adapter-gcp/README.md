@@ -295,6 +295,7 @@ Every `G` ID, where it lives, and its state.
 | GF42 | No test signs and verifies the envelope CLG-3 says reads back | fixed, RFC-0051 | [`logging.md`](logging.md) |
 | GF43 | One transient 503 on a media read crashes the process with `ERR_STREAM_UNABLE_TO_PIPE` | open, RFC-0073 | [`storage.md`](storage.md) |
 | GF44 | A connection cut mid-body on `@google-cloud/storage` 7.x hangs the read stream forever | open, RFC-0073 | [`storage.md`](storage.md) |
+| GF45 | Reads of objects over 64 KB print listener warnings on `@google-cloud/storage` 8.x | open, RFC-0073 | [`storage.md`](storage.md) |
 | GS1 | Identity Platform behavior | partly run, by the contract tests | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GS2 | A failing build fails the deploy (live) | automated, RFC-0025 | [`deployment.md`](deployment.md) |
 | GS3 | Signed URLs work under the runtime identity | not run | [`storage.md`](storage.md) |

@@ -56,7 +56,8 @@ read failures up to 3 times (500 ms, 1 s, 2 s) only before the first byte reache
 8.4.0 with default retries crash the process with uncaught `ERR_STREAM_UNABLE_TO_PIPE` on a single
 503 media response (GF43), and 7.x hangs forever when a connection cuts mid-body (GF44). Version
 9.1.0 avoids the crash, but with default options repeats an unanswerable read about 500 times a
-second (25,679 requests in 50 s) without settling, so 9.x was rejected. Version 8.4.0 with
+second (25,679 requests in 50 s) without settling. Metadata reads, listings and conditional writes loop
+the same way on 9.0.0 and 9.1.0, so 9.x was rejected. Version 8.4.0 with
 `autoRetry: false` rejects 503, gzip 503, 404, refused connections and mid-body cuts cleanly, while
 metadata, listing, delete and upload operations already reject normally under 503 on 8.4.0.
 *Cost:* each storage provider constructs two `Storage` clients instead of one, and the adapter
@@ -79,6 +80,8 @@ retried and propagates to the reader.
 | GF37 | *History.* **STO-3 is tested through `getObject` only** (GS14). A runtime in which any of the other nine methods skips the bucket check, or checks after its first request, passes every test. Found 2026-10-08 by GS14. || fixed, RFC-0033 |
 | GF43 | **A single transient 503 on a media read crashes the Node process** (STO-4, STO-14). Measured 2026-12-21 against a local fake server (metadata OK, media failing) with real `@google-cloud/storage` 7.21, 7.22 and 8.4.0 under default retries: one 503 on `createReadStream()` or `download()`, even when a retry would succeed, throws uncaught `ERR_STREAM_UNABLE_TO_PIPE` because `teeny-request` pipes into a stream `retry-request` already destroyed. Metadata, listing, delete and uploads reject normally. Both `adapter-gcp` and `demo-support` are affected (issue #50). | open, RFC-0073 |
 | GF44 | **A connection cut mid-body hangs an object read forever** (STO-14). Measured 2026-12-21 against a local fake server with `@google-cloud/storage` 7.x: cutting the TCP connection after partial body bytes neither ends nor errors the stream. On `@google-cloud/storage` 8.4.0 with `autoRetry: false`, the stream reports `ECONNRESET`. | open, RFC-0073 |
+
+| GF45 | **Every read of an object over 64 KB prints two `MaxListenersExceededWarning`s** (STO-14). Measured 2026-12-21 with `@google-cloud/storage` 8.1.0 to 8.4.0, whose `teeny-request` 11 pipes the response through several streams: 12 listeners on one response, above Node's limit of 10. The number is constant, so it is no leak, but it fills the logs. 7.x and 9.x do not warn. The adapter raises the limit on the response it is given. | open, RFC-0073 |
 
 ### History
 
@@ -231,7 +234,7 @@ connection error code `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EPIPE` or `EAI
 failure, the failure of the last retry, or any failure after the first byte has reached the reader
 ends `data` with the service's error unchanged (`contracts/storage.md` STOR-15). Bytes are never
 repeated and never silently cut short. Destroying `data` ends its request and any waiting retry.
-Nothing is raised outside `data` (GF43, GF44).
+Nothing is raised outside `data`, and a read emits no Node process warning (GF43 to GF45).
 
 - State: new (RFC-0073)
 - Test: none yet
