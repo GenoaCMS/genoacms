@@ -217,10 +217,26 @@ function checkCondition (condition) {
   if (!comparable) throw invalidQuery(`the value of ${condition.field} is not a string, a number, a boolean or null`)
 }
 
-const PARAMETERS = ['where', 'limit', 'pageToken']
+const PARAMETERS = ['where', 'search', 'limit', 'pageToken']
 const LIMIT_MAXIMUM = 1000
 
-function checkQuery (params) {
+function checkTerm (term, key) {
+  if (!isPlainObject(term) || typeof term.field !== 'string' || typeof term.text !== 'string') throw invalidQuery('a search term is not a field and a text')
+  if (term.text === '' || !isHoldableString(term.text)) throw invalidQuery(`the text of ${term.field} is not a searchable text`)
+  if (term.field === key) throw invalidQuery('a search term is on the key')
+}
+
+function checkSearch (search, key) {
+  if (!Array.isArray(search) || Object.keys(search).length !== search.length) throw invalidQuery('search is not a dense array')
+  search.forEach(term => { checkTerm(term, key) })
+}
+
+const containsText = (value, text) => typeof value === 'string' && value.includes(text)
+
+const matchesSearch = (data, search, matchesText) =>
+  search.every(({ field, text }) => matchesText(Object.hasOwn(data, field) ? data[field] : undefined, text))
+
+function checkQuery (params, key) {
   if (!isPlainObject(params)) throw invalidQuery('the parameters are not an object')
   const unknown = Object.keys(params).find(name => !PARAMETERS.includes(name))
   if (unknown !== undefined) throw invalidQuery(`unknown parameter ${unknown}`)
@@ -228,6 +244,7 @@ function checkQuery (params) {
     if (!Array.isArray(params.where) || Object.keys(params.where).length !== params.where.length) throw invalidQuery('where is not a dense array')
     params.where.forEach(checkCondition)
   }
+  if (params.search !== undefined) checkSearch(params.search, key)
   if (params.limit !== undefined && !(Number.isInteger(params.limit) && params.limit >= 1 && params.limit <= LIMIT_MAXIMUM)) throw invalidQuery('limit is not an integer from 1 to 1000')
   if (params.pageToken !== undefined && typeof params.pageToken !== 'string') throw invalidQuery('pageToken is not a string')
 }
@@ -244,10 +261,13 @@ function decodePageToken (token) {
 const byIdentifier = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
 
 /**
- * @param {{ assignId?: (data: object, key: string) => string }} options only the mutants of the suite pass it
+ * @param {{
+ *   assignId?: (data: object, key: string) => string,
+ *   matchesText?: (value: unknown, text: string) => boolean
+ * }} options only the mutants of the suite pass them
  * @returns {import('@genoacms/contracts/database').Adapter}
  */
-function memoryDatabase ({ assignId = () => randomUUID() } = {}) {
+function memoryDatabase ({ assignId = () => randomUUID(), matchesText = containsText } = {}) {
   /** @type {Map<string, Map<string, object>>} */
   const collections = new Map()
   const collectionOf = (name) => {
@@ -267,11 +287,12 @@ function memoryDatabase ({ assignId = () => randomUUID() } = {}) {
       return snapshotOf(reference, id, data)
     },
     async getCollection (reference, params = {}) {
-      checkQuery(params)
+      checkQuery(params, reference.primaryKey.key)
       const after = params.pageToken === undefined ? undefined : decodePageToken(params.pageToken)
       const candidates = [...collectionOf(reference.name).entries()]
         .filter(([id]) => after === undefined || byIdentifier(id, after) > 0)
         .filter(([, data]) => matches(data, params.where ?? []))
+        .filter(([, data]) => matchesSearch(data, params.search ?? [], matchesText))
         .sort(([a], [b]) => byIdentifier(a, b))
       const page = params.limit === undefined ? candidates : candidates.slice(0, params.limit)
       const documents = page.map(([id, data]) => snapshotOf(reference, id, data))
@@ -293,6 +314,9 @@ function memoryDatabase ({ assignId = () => randomUUID() } = {}) {
     },
     async deleteDocument (reference) {
       collectionOf(reference.collection.name).delete(reference.id)
+    },
+    textSearch () {
+      return { match: 'contains', ignoresCase: false }
     }
   }
 }

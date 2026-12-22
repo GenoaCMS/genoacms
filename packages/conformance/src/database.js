@@ -54,10 +54,78 @@ const UNHOLDABLE_VALUES = () => {
 const STRICT_PARAMETERS = {
   null: () => null,
   'a string': () => 'x',
-  'a key outside where, limit and pageToken': () => ({ conditions: [] }),
+  'a key outside where, search, limit and pageToken': () => ({ conditions: [] }),
   'a sparse where': (run) => ({ where: [, { field: 'run', operator: '==', value: run }] }), // eslint-disable-line no-sparse-arrays
   'a limit of 1001': () => ({ limit: 1001 })
 }
+
+const OTHER_DOCUMENTS = 3
+const SEARCHED_TEXTS = ['Hello', 'hel', 'ello', 'Hello world', 'Žluť']
+
+const searchableCases = () => [
+  { label: 'greeting', v: 'Hello world' },
+  { label: 'lower', v: 'hello' },
+  { label: 'said', v: 'say Hello' },
+  { label: 'help', v: 'Help' },
+  { label: 'accented', v: 'Žluť 😀' }
+]
+
+const STRINGS_THAT_LOOK_LIKE_OTHER_TYPES = [
+  { label: 's1', v: '1' },
+  { label: 'strue', v: 'true' },
+  { label: 'snull', v: 'null' }
+]
+
+const PATTERN_CASES = [
+  { label: 'percent', v: '100%' },
+  { label: 'hundred', v: '100x' },
+  { label: 'underscore', v: 'a_b' },
+  { label: 'axb', v: 'axb' },
+  { label: 'backslash', v: 'c\\d' }
+]
+
+const PATTERN_SEARCHES = [['100%', 'percent'], ['a_b', 'underscore'], ['c\\d', 'backslash']]
+
+const REPEATED_TERM_CASES = [
+  { label: 'greeting', v: 'Hello world' },
+  { label: 'plain', v: 'Hello' },
+  { label: 'help', v: 'Help' }
+]
+
+const TERMS_ON_ONE_FIELD = [['Hel', 'Hello'], ['Hello', 'Hel']]
+
+const malformedSearches = (key) => {
+  const term = { field: 'v', text: 'a' }
+  return {
+    'a search that is no array': 'a',
+    'a sparse search': [, term], // eslint-disable-line no-sparse-arrays
+    'a term that is null': [null],
+    'a term that is a string': ['a'],
+    'a term without a field': [{ text: 'a' }],
+    'a term without a text': [{ field: 'v' }],
+    'a field that is no string': [{ field: 1, text: 'a' }],
+    'a text that is no string': [{ field: 'v', text: 1 }],
+    'an empty text': [{ field: 'v', text: '' }],
+    'a lone surrogate': [{ field: 'v', text: '\uD800' }],
+    'U+0000': [{ field: 'v', text: 'a\u0000' }],
+    'a term on the key': [{ field: key, text: 'a' }]
+  }
+}
+
+const foldAscii = (text) => text.replace(/[A-Z]/g, letter => letter.toLowerCase())
+const wordsOf = (text) => text.split(/[^\p{L}\p{N}\p{M}]+/u).filter(word => word !== '')
+
+function promises (value, text, { match, ignoresCase }) {
+  if (typeof value !== 'string') return false
+  const [held, sought] = ignoresCase ? [foldAscii(value), foldAscii(text)] : [value, text]
+  if (match === 'prefix') return held.startsWith(sought)
+  if (match === 'contains') return held.includes(sought)
+  const words = wordsOf(sought)
+  return words.length > 0 && words.every(word => wordsOf(held).includes(word))
+}
+
+const promisedLabels = (cases, text, declared) => cases.filter(data => promises(data.v, text, declared)).map(data => data.label).sort()
+const promisedByEveryTerm = (cases, texts, declared) => cases.filter(data => texts.every(text => promises(data.v, text, declared))).map(data => data.label).sort()
 
 const encodedToken = (payload) => Buffer.from(JSON.stringify(payload)).toString('base64url')
 const TOKENS_OF_NO_QUERY = [true, null, [], { unrelated: true }]
@@ -132,6 +200,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
   ]
   const query = async (batch, conditions = [], params = {}) => await adapter.getCollection(collection, { ...params, where: inRun(batch, ...conditions) })
   const labelsMatching = async (batch, ...conditions) => labelsOf((await query(batch, conditions)).documents)
+  const labelsFound = async (batch, ...texts) => labelsOf((await query(batch, [], { search: texts.map(text => ({ field: 'v', text })) })).documents)
   const reference = (id) => ({ collection, id })
   const missingReference = () => reference(randomUUID())
 
@@ -367,6 +436,77 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       const whole = await query('inequality', inequality, { limit: 50 })
       expect(whole.documents.map(document => document.reference.id).sort()).toEqual(matching)
       expect(whole.next).toBeUndefined()
+    })
+
+    it('DATA-9: an equal key combines with a comparison of another field', async () => {
+      await create('equal-key', { label: 'one', count: 1 })
+      const { reference: second } = await create('equal-key', { label: 'two', count: 2 })
+      const theSecond = { field: key, operator: '==', value: second.id }
+      expect(await labelsMatching('equal-key', theSecond, { field: 'count', operator: '>=', value: 2 })).toEqual(['two'])
+      expect(await labelsMatching('equal-key', theSecond, { field: 'count', operator: '<', value: 2 })).toEqual([])
+    })
+
+    it('DATA-8: malformed search terms are refused', async () => {
+      for (const [name, search] of Object.entries(malformedSearches(key))) {
+        const error = await rejection(adapter.getCollection(collection, { where: inRun('refused-search'), search }))
+        expect(error.message, name).toMatch(/^database\/invalid-query: /)
+      }
+    })
+
+    it('DATA-13: a search term matches as the adapter declares', async () => {
+      const cases = searchableCases()
+      await Promise.all(cases.map(async data => await create('search', data)))
+      const declared = adapter.textSearch(collection, 'v')
+      expect(['prefix', 'contains', 'words']).toContain(declared.match)
+      expect(declared.ignoresCase).toBeTypeOf('boolean')
+      for (const text of SEARCHED_TEXTS) {
+        expect(await labelsFound('search', text), text).toEqual(promisedLabels(cases, text, declared))
+      }
+      expect(await labelsFound('search', 'Hello')).toContain('greeting')
+      expect(adapter.textSearch(collection, 'v')).toEqual(declared)
+    })
+
+    it('DATA-13: a value that is no string matches no term', async () => {
+      const cases = [...valueCases(), ...STRINGS_THAT_LOOK_LIKE_OTHER_TYPES]
+      await Promise.all(cases.map(async data => await create('strings', data)))
+      const declared = adapter.textSearch(collection, 'v')
+      for (const text of ['1', 'true', 'null']) {
+        expect(await labelsFound('strings', text), text).toEqual(promisedLabels(cases, text, declared))
+      }
+    })
+
+    it('DATA-13: pattern characters are matched as themselves', async () => {
+      await Promise.all(PATTERN_CASES.map(async data => await create('patterns', data)))
+      for (const [text, label] of PATTERN_SEARCHES) expect(await labelsFound('patterns', text), text).toEqual([label])
+    })
+
+    it('DATA-10, DATA-13: a search combines with conditions and pages', async () => {
+      await Promise.all(Array.from({ length: MATCHING_DOCUMENTS + OTHER_DOCUMENTS }, async () => await create('searched-pages', { label: 'searched', v: 'needle' })))
+      await create('searched-elsewhere', { label: 'elsewhere', v: 'needle' })
+      const order = (await query('searched-pages')).documents.map(document => document.reference.id)
+      // CF71
+      await Promise.all(order.slice(MATCHING_DOCUMENTS).map(async id => await adapter.updateDocument(reference(id), keptFields({ v: 'other' }))))
+      const search = [{ field: 'v', text: 'needle' }]
+      const sizes = []
+      const seen = []
+      let pageToken
+      do {
+        const page = await query('searched-pages', [], pageToken === undefined ? { search, limit: PAGE_SIZE } : { search, limit: PAGE_SIZE, pageToken })
+        sizes.push(page.documents.length)
+        seen.push(...page.documents.map(document => document.reference.id))
+        pageToken = page.next
+        expect(sizes.length).toBeLessThanOrEqual(MATCHING_DOCUMENTS)
+      } while (pageToken !== undefined)
+      expect([[3, 3, 1], [3, 3, 1, 0]]).toContainEqual(sizes)
+      expect([...seen].sort()).toEqual(order.slice(0, MATCHING_DOCUMENTS).sort())
+    })
+
+    it('DATA-13: every search term has to match', async () => {
+      await Promise.all(REPEATED_TERM_CASES.map(async data => await create('terms', data)))
+      const declared = adapter.textSearch(collection, 'v')
+      for (const texts of TERMS_ON_ONE_FIELD) {
+        expect(await labelsFound('terms', ...texts), texts.join(' and ')).toEqual(promisedByEveryTerm(REPEATED_TERM_CASES, texts, declared))
+      }
     })
   })
 }
