@@ -1,14 +1,35 @@
 import { writeFileSync } from 'node:fs'
 import { inject } from 'vitest'
+import { Storage } from '@google-cloud/storage'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 
 export const enabled = process.env.GENOACMS_TEST_GCP === '1'
 const projectId = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
 const bucket = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 
+const testBucket = () => new Storage({ projectId }).bucket(bucket)
+
+async function releaseHolds (prefix: string): Promise<void> {
+  const [files] = await testBucket().getFiles({ prefix })
+  const held = files.filter(file => file.metadata.temporaryHold === true)
+  await Promise.all(held.map(async file => { await file.setMetadata({ temporaryHold: false }) }))
+}
+
+/** Runs `action` while Google Cloud refuses every write to the object `name` and its deletion. */
+export async function whileHeld<T> (name: string, action: () => Promise<T>): Promise<T> {
+  const file = testBucket().file(name)
+  await file.setMetadata({ temporaryHold: true })
+  try {
+    return await action()
+  } finally {
+    await file.setMetadata({ temporaryHold: false })
+  }
+}
+
 /** Removes everything core keeps in the test bucket and in its secrets file, so each run bootstraps an instance of its own. */
 export async function removeInstance (): Promise<void> {
   const storage = await runtime.create({ projectId }, { name: 'e2e', resources: [bucket] })
+  await releaseHolds('.genoacms/')
   await storage.deleteDirectory({ bucket, name: '.genoacms/' })
   writeFileSync(inject('secretsFile'), '', { mode: 0o600 })
 }

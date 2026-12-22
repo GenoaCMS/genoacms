@@ -6,7 +6,7 @@ import { parseKeyManifest, findKey } from '../src/lib/script/signing/registry'
 import { keyFilePath, parseKeyFile } from '../src/lib/script/signing/keyFile'
 import { startServer, type RunningServer, type User } from './server'
 import { signIn } from './client'
-import { enabled, removeInstance } from './bucket'
+import { enabled, removeInstance, whileHeld } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, type Session } from './browser'
 
 type Parsed = ReturnType<typeof JSON.parse>
@@ -165,6 +165,27 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     const tree = await verifiedTree(page)
     expect(tree).toMatchObject({ component: `E2E section ${run}`, uid: section })
     expect(tree.data.children).toEqual([expect.objectContaining({ component: `E2E card ${run}`, uid: card, data: { heading: 'Hello from an agent' } })])
+  })
+
+  it('TJ3b, TOL-11, MCP-4: a save the storage service refuses answers its likely cause and a reference', async () => {
+    const card = await publishedPrebuilt(`E2E held card ${run}`, [stringAttribute('heading')])
+    const heading = (await useTool('get_component', { uid: card })).attributes[0].uid
+    const page = `e2e-held-${run}`
+    const { version } = await useTool('create_page', { name: page, component: card })
+    const before = await useTool('get_page', { name: page })
+    const save = { page, version, node: before.root, values: { [heading]: 'Saved after the outage' } }
+
+    const refused = await whileHeld(`.genoacms/pages/entries/${page}`, async () => await callTool('set_values', save))
+
+    expect(refused.isError).toBe(true)
+    const [, errorId] = refused.text.match(/^storage\/access-denied: The storage service refused access\. Ask an administrator to check the storage permissions\. Reference: ([0-9a-f-]{36})$/) ?? []
+    expect(errorId, refused.text).toBeDefined()
+    await expect.poll(() => server.output()).toContain(`[genoacms:mcp] [${errorId}] set_values failed`)
+    await expect.poll(() => server.output().split(`[${errorId}] set_values failed`)[1]).toMatch(/temporary hold/i)
+    expect(await useTool('get_page', { name: page })).toEqual(before)
+
+    await useTool('set_values', save)
+    expect((await useTool('get_page', { name: page })).nodes[0].values[0].value).toBe('Saved after the outage')
   })
 
   it('TJ2b, TOL-1: a save from a version a person has since changed in the browser is refused', async () => {
