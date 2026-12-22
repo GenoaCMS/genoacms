@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
 import { publicationIdOf, storeComponent, storePublishedComponent, storePage, storeTreePinning, storedHeader, storedDefinition, storedPage, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { captureConsole } from '#lib/script/testing/host.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 
@@ -9,10 +10,16 @@ vi.setConfig({ testTimeout: 30_000 })
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
-  ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
-  ...(await import('#lib/script/testing/signingKeys.js')).testPolicyReaders
-}))
+const policyState = vi.hoisted(() => ({ damaged: false }))
+
+vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => {
+  const { testPolicyReaders } = await import('#lib/script/testing/signingKeys.js')
+  return {
+    ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
+    ...testPolicyReaders,
+    governingPolicy: async () => policyState.damaged ? { ok: false as const, reason: 'policy-sequence/unreadable: NAME is \'VALUE\'' } : await testPolicyReaders.governingPolicy()
+  }
+})
 
 const EVERY_PERMISSION = [
   'components:read', 'components:register', 'components:modify', 'components:code',
@@ -36,6 +43,7 @@ const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) 
 const historyLength = (path: string): number => readFlatted(path)?.history?.length ?? 0
 
 beforeEach(() => {
+  policyState.damaged = false
   memory.clear()
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
@@ -245,6 +253,34 @@ describe('component tools', () => {
     await expectEachPermissionDemanded([
       ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
     ])
+  })
+})
+
+describe('component tools and refusals', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it.fails('TOL-6, TF12: publishing under a damaged policy keeps the reason in the log', async () => {
+    const lines = captureConsole()
+    policyState.damaged = true
+
+    const outcome = await callTool(agent, 'publish_component', { uid: source.uid, note: '' })
+
+    expect(outcome.isError).toBe(true)
+    const [message, errorId] = outcome.text.split(' Reference: ')
+    expect(message).toBe('security-policy/damaged: The security policy is damaged. An administrator has to rewrite it on /configuration/security.')
+    expect(errorId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
+  })
+
+  it('TOL-4, MCP-4: a header that does not match its schema is a refusal', async () => {
+    const { version, name } = await useTool(agent, 'get_component', { uid: card.uid })
+
+    const outcome = await callTool(agent, 'update_component', {
+      uid: card.uid, version, name, attributes: [{ name: 'broken', type: 'number', schema: { type: 'no-such-type' } }]
+    })
+
+    expect(outcome.isError).toBe(true)
+    expect(outcome.text.startsWith('components/invalid-header:'), outcome.text).toBe(true)
   })
 })
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { HostError } from '@genoacms/config/host'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
@@ -14,6 +15,31 @@ const NOW = Date.UTC(2026, 9, 28, 12, 0, 0)
 const ONE_HOUR_MS = 3_600_000
 
 const uploadedPayloads = (spy: { mock: { calls: Parsed[][] } }): Buffer[] => spy.mock.calls.map(call => call[1] as Buffer)
+
+const CALLS_ON_A_BUCKET: Array<[string, Record<string, unknown>]> = [
+  ['list_directory', {}],
+  ['get_object', { name: 'x.txt' }],
+  ['upload_object', { name: 'x.txt', content: 'x' }],
+  ['move_object', { name: 'x.txt', destination: 'y.txt' }],
+  ['move_object', { name: 'x.txt', destination: 'y.txt', overwrite: true }],
+  ['delete_object', { name: 'x.txt' }],
+  ['create_directory', { path: 'd/' }],
+  ['move_directory', { path: 'd/', destination: 'e/' }],
+  ['move_directory', { path: 'd/', destination: 'e/', overwrite: true }],
+  ['delete_directory', { path: 'd/' }]
+]
+
+const fromAnotherCopy = (name: string): Error => Object.assign(new Error(`${name} of another copy`), { name })
+
+function lackBucket (lacked: string): void {
+  for (const method of Object.keys(memoryProviders)) {
+    const real = (memoryProviders as Parsed)[method]
+    vi.spyOn(memoryProviders as Parsed, method).mockImplementation(async (...args: Parsed[]) => {
+      if (args[0].bucket === lacked) throw new HostError('bucket/not-found', lacked)
+      return await real(...args)
+    })
+  }
+}
 
 beforeEach(() => {
   memory.clear()
@@ -196,5 +222,41 @@ describe('storage tools', () => {
       expect(memory.snapshot(), tool).toEqual(before)
     }
     expect(await useTool(principal([], 'agent:nobody'), 'list_buckets', {})).toEqual([])
+  })
+
+  it('TOL-24: a bucket the config lacks is a refusal in every storage tool', async () => {
+    lackBucket('nowhere')
+
+    for (const [tool, args] of CALLS_ON_A_BUCKET) {
+      expect(await callTool(agent, tool, { bucket: 'nowhere', ...args }), `${tool} ${JSON.stringify(args)}`)
+        .toMatchObject({ isError: true, text: 'bucket/not-found: nowhere' })
+    }
+  })
+
+  it('TOL-27: a missing object is a refusal when moved or deleted', async () => {
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ['move_object', { bucket, name: 'x.txt', destination: 'y.txt' }],
+      ['move_object', { bucket, name: 'x.txt', destination: 'y.txt', overwrite: true }],
+      ['delete_object', { bucket, name: 'x.txt' }]
+    ]
+
+    for (const [tool, args] of calls) {
+      expect(await callTool(agent, tool, args), tool)
+        .toMatchObject({ isError: true, text: `storage/not-found: ${bucket}/x.txt` })
+    }
+  })
+
+  it.fails('TOL-26, TOL-27: errors of an adapter\'s own copy of the contracts are refusals', async () => {
+    const missing = Object.assign(fromAnotherCopy('ObjectNotFoundError'), { message: `storage/not-found: ${bucket}/x.txt` })
+    vi.spyOn(memoryProviders, 'uploadObject').mockRejectedValue(fromAnotherCopy('PreconditionFailedError'))
+    vi.spyOn(memoryProviders, 'moveObject').mockRejectedValue(missing)
+    vi.spyOn(memoryProviders, 'deleteObject').mockRejectedValue(missing)
+
+    expect(await callTool(agent, 'upload_object', { bucket, name: 'x.txt', content: 'x' }))
+      .toMatchObject({ isError: true, text: `storage/exists: ${bucket}/x.txt` })
+    expect(await callTool(agent, 'move_object', { bucket, name: 'x.txt', destination: 'y.txt' }))
+      .toMatchObject({ isError: true, text: `storage/not-found: ${bucket}/x.txt` })
+    expect(await callTool(agent, 'delete_object', { bucket, name: 'x.txt' }))
+      .toMatchObject({ isError: true, text: `storage/not-found: ${bucket}/x.txt` })
   })
 })

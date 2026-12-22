@@ -1,0 +1,34 @@
+import { describe, it, expect, vi } from 'vitest'
+import { ObjectNotFoundError, PreconditionFailedError } from '@genoacms/contracts/storage'
+import { memory } from '#lib/script/testing/memoryStorage.js'
+import { entryPath, headerPath } from '#lib/script/testing/componentStorage.js'
+import { importModule } from '#lib/script/testing/requests.js'
+
+vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+
+const { bucket } = memory
+
+const absentPageOfCore = async (): Promise<(error: unknown) => string | undefined> =>
+  (await importModule('#lib/script/components/page/page.server.js')).absentPageOf
+
+const fromAnotherCopy = (reference: { bucket: string, name: string }): Error =>
+  Object.assign(new Error('missing'), { name: 'ObjectNotFoundError', reference })
+
+describe('a missing page', () => {
+  it.fails('TOL-8: a missing page entry names its page', async () => {
+    const absentPageOf = await absentPageOfCore()
+
+    expect(absentPageOf(new ObjectNotFoundError({ bucket, name: entryPath('home') }))).toBe('home')
+    expect(absentPageOf(fromAnotherCopy({ bucket, name: entryPath('a.b') }))).toBe('a.b')
+  })
+
+  it.fails('TOL-8: any other missing object is no missing page', async () => {
+    const absentPageOf = await absentPageOfCore()
+
+    for (const error of [
+      new ObjectNotFoundError({ bucket, name: headerPath('c1') }),
+      new ObjectNotFoundError({ bucket: 'genoacms-public', name: entryPath('home') }),
+      new PreconditionFailedError({ bucket, name: entryPath('home') }, 'object already exists')
+    ]) expect(absentPageOf(error), error.message).toBeUndefined()
+  })
+})

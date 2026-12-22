@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { UnsupportedQueryError } from '@genoacms/contracts/database'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
+import { captureConsole } from '#lib/script/testing/host.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
 import { collections } from '../../../../../genoa.config/collections'
@@ -28,6 +29,24 @@ const restrictedReader = createAuthContext('agent:editor', [onTest('db:collectio
 const idOf = (index: number): string => `d${String(index).padStart(3, '0')}`
 const idsOf = (page: Parsed): string[] => page.documents.map((document: { id: string }) => document.id)
 const snapshot = (): Array<[string, unknown]> => memoryDatabase.ids('test').map(id => [id, memoryDatabase.get('test', id)])
+
+const UNVERIFIABLE = 'collection/unverifiable: The signature of the collection\'s definition could not be verified. An administrator has to sign it again.'
+const DATABASE_FAILED = 'tools/failed: The database did not complete the request. It may be unavailable, or it may refuse the data or the query. ' +
+  'A change may have been made all the same, so read the object again before you repeat it.'
+
+function referenceAfter (message: string, text: string): string {
+  const prefix = `${message} Reference: `
+  expect(text.slice(0, prefix.length)).toBe(prefix)
+  const errorId = text.slice(prefix.length)
+  expect(errorId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  return errorId
+}
+
+function catalogUnsigned (name: string): void {
+  memory.set(`.genoacms/databases/firestore/collections/${name}`, JSON.stringify({ ...definition, name }))
+  vi.resetModules()
+  onTestFinished(() => { vi.resetModules() })
+}
 
 beforeEach(() => {
   memory.clear()
@@ -177,5 +196,37 @@ describe('collection tools', () => {
       }
     }
     expect(await useTool(principal([], 'agent:nobody'), 'list_collections', {})).toEqual([])
+  })
+
+  it.fails('MCP-4: a failing database is named as the likely cause', async () => {
+    const lines = captureConsole()
+    vi.spyOn(memoryDatabase, 'getDocument').mockRejectedValue(new Error('duplicate key in people_email'))
+
+    const outcome = await callTool(reader, 'get_document', { collection: 'test', id: 'd' })
+
+    expect(outcome.isError).toBe(true)
+    const errorId = referenceAfter(DATABASE_FAILED, outcome.text)
+    expect(outcome.text).not.toContain('people_email')
+    expect(lines.join('\n')).toContain(`[genoacms:mcp] [${errorId}] get_document failed`)
+    expect(lines.join('\n')).toContain('people_email')
+  })
+
+  it('MCP-4: what the database contract refuses keeps its text', async () => {
+    const pageToken = Buffer.from(JSON.stringify({ unknown: true })).toString('base64url')
+
+    expect(await callTool(reader, 'list_documents', { collection: 'test', pageToken }))
+      .toMatchObject({ isError: true, text: 'database/invalid-query: unknown page token' })
+  })
+
+  it.fails('TOL-18, TF9: a definition that does not verify says so, without the reason', async () => {
+    const lines = captureConsole()
+    catalogUnsigned('posts')
+
+    const outcome = await callTool(reader, 'get_collection', { collection: 'posts' })
+
+    expect(outcome.isError).toBe(true)
+    const errorId = referenceAfter(UNVERIFIABLE, outcome.text)
+    expect(lines.join('\n')).toContain(`[genoacms:mcp] [${errorId}] get_collection failed`)
+    expect(lines.join('\n')).toContain('collection/unverifiable: the definition of \'posts\' did not verify (')
   })
 })
