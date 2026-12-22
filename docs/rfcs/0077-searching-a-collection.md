@@ -2,8 +2,8 @@
 type: rfc
 number: 77
 title: Searching a collection by its searchable fields
-status: draft
-commits: []
+status: auditing
+commits: [c1a72dcf, 708a6793, 7077d4c0, 4010a2e2]
 audit: []
 depends: [42, 60, 76]
 architecture: [architecture/contracts/database.md, architecture/contracts/conformance.md, architecture/collections.md, architecture/adapter-gcp/database.md, architecture/adapter-aws/database.md, architecture/agent-access.md]

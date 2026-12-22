@@ -2,7 +2,7 @@
 type: architecture
 title: GCP database: Firestore
 codes: [DB]
-verified: 159aaffc
+verified: 4010a2e2
 ---
 
 # GCP database: Firestore
@@ -39,7 +39,7 @@ its first write, with Firestore's error rather than a GenoaCMS one.
 | GF31 | **DB-5 and DB-7 are effectively unverified at `contract`.** Their only contract-level test is `packages/adapter-gcp/test/conformance.test.ts`, the database conformance suite, which passes a listing that misses the document and an update that changes nothing ([`contracts/conformance.md`](../contracts/conformance.md) CF7). The unit tests still check both against the mocked SDK. Found 2026-10-02. | fixed, RFC-0042 (`c648abcb`): the suite now checks both; its contract run is pending |
 | GF28 | **The reason for DB-3's decision assumes that CMS users define collections.** They cannot: core only reads definitions from `.genoacms/collections`, which the operator writes (author, 2026-09-30). A reserved collection name is therefore at risk only from an operator's mistake. | fixed: the reason corrected |
 
-| GF47 | **A condition that the key equals an ID fails beside an inequality on another field.** Breaks DATA-9: `getCollection` throws Firestore's `INVALID_ARGUMENT`, "Equality on key is not allowed if there are other inequality fields", and no index helps. An MCP agent's `list_documents` meets it today. Cause: the adapter sends both to Firestore, and the conformance suite never combines them. Found 2026-12-22 by a read-only query against the project `genoacms` for RFC-0077. | open, in RFC-0077 |
+| GF47 | *History.* **A condition that the key equals an ID fails beside an inequality on another field.** Breaks DATA-9: `getCollection` throws Firestore's `INVALID_ARGUMENT`, "Equality on key is not allowed if there are other inequality fields", and no index helps. An MCP agent's `list_documents` meets it today. Cause: the adapter sends both to Firestore, and the conformance suite never combines them. Found 2026-12-22 by a read-only query against the project `genoacms` for RFC-0077. | fixed, RFC-0077 (`708a6793`) |
 
 ### History
 

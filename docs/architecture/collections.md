@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 prefix: O
 codes: [COL, DOC, LST, EDT, PCK]
-verified: c147779b
+verified: 4010a2e2
 ---
 
 # Collections
@@ -265,9 +265,9 @@ selection` and `Clear all`.
 | OU10 | 2026-12-11, RFC-0058. Missing fields stay absent when the document editor mounts instead of auto-filling defaults (OF2, OF3), clearing a number or choice removes the key (OF11, OF14), `createDoc` and `updateDoc` surface validation issues (OF10), `SelectionRune` is scoped per collection (OF1), `Ctrl+S` obeys write permission (OF13), decorative Bootstrap Icons carry `aria-hidden="true"` (OF18), `integer` and nullable type unions render controls (OF4), and the dead `storageResource` string format is removed (OF21). | OD16; DOC-5, LST-3, EDT-2, EDT-4, EDT-5, EDT-7, EDT-8 |
 | OU11 | 2026-12-11, RFC-0058. A reference field stores its target collection in `x-reference` rather than JSON Schema `description`, as a breaking schema change in `@genoacms/contracts/schemas` (OF7). | OD17; COL-5, EDT-4, EDT-6 |
 | OU12 | 2026-12-21, RFC-0076. The collection listing reads 50 documents per page and appends further pages through a `Show more` button matching the storage browser (OF8; issue #42). | OD18; LST-1, LST-3, LST-5, LST-7, LST-9 |
-| OU13 | 2026-12-21, **New** (RFC-0077): the listing's filter is replaced by a search the database runs. The developer marks the searchable fields in the collection's definition, the listing shows one input for each, and the search is kept in the address. | OD19; COL-4, DOC-9, LST-7; `contracts/database.md` CU23 |
-| OU15 | 2026-12-22, **New** (RFC-0077): the search form leads with one search box for the first text field, a choice is a button that searches as soon as an option is picked, and the other inputs stand under `More`. A search without a match and a missing index explain themselves. The first form, all inputs side by side, was not user friendly: on a phone it took half the screen. | OD19; LST-7 |
-| OU14 | 2026-12-22, **New** (RFC-0077): when the database lacks an index a search needs, the listing shows a message of its own and a reference, and the store's error stays in the server log, as `storage.md` BD9 and `shell.md` VD2 decide for other failures. Agents get the same (`agent-access.md` TU20). | OD19; LST-7 |
+| OU13 | 2026-12-21, RFC-0077: the listing's filter is replaced by a search the database runs. The developer marks the searchable fields in the collection's definition, the listing shows one input for each, and the search is kept in the address. | OD19; COL-4, DOC-9, LST-7; `contracts/database.md` CU23 |
+| OU15 | 2026-12-22, RFC-0077: the search form leads with one search box for the first text field, a choice is a button that searches as soon as an option is picked, and the other inputs stand under `More`. A search without a match and a missing index explain themselves. The first form, all inputs side by side, was not user friendly: on a phone it took half the screen. | OD19; LST-7 |
+| OU14 | 2026-12-22, RFC-0077: when the database lacks an index a search needs, the listing shows a message of its own and a reference, and the store's error stays in the server log, as `storage.md` BD9 and `shell.md` VD2 decide for other failures. Agents get the same (`agent-access.md` TU20). | OD19; LST-7 |
 
 **OD1. Permissions are checked by the document service, per collection (DOC-1).** Every operation
 takes the principal's `AuthContext` and checks `db:collection:read`, `write` or `delete` on the
@@ -416,7 +416,7 @@ numbered pages would hide earlier rows from the selection.
 and `Select all` applies only to the loaded rows.
 
 **OD19. The database searches the fields the developer marks, and the listing says how each one
-matches (OU13, OU14, OU15; COL-4, DOC-9, LST-7).** **New** (RFC-0077).
+matches (OU13, OU14, OU15; COL-4, DOC-9, LST-7).** (RFC-0077.)
 
 ```ts
 uiSchema: {
@@ -483,8 +483,8 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 | OF33 | **A restricted creation can store a document its schema refuses (DOC-4, DOC-8).** The submission is validated before DOC-4 drops the fields the writer may not write, so `{ name, isA }` by a writer of `name` alone, with `isA` required, stores `{ name }`; that writer's later updates then fail as invalid. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | OF34 | **A document deleted between an update's read and its write fails with the contract's message (DOC-3).** The adapter's `database/not-found: …` reaches the caller, not `documents/not-found: …`. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | OF35 | **A restricted update writes back every stored field (DOC-3).** It stores the whole merged record, so a hidden field changed by someone else between the read and the write is set back to the value read. The contract merges top-level fields (`contracts/database.md` DATA-6), so sending only the writable fields would not. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
-| OF36 | **The filter misses documents that are not loaded.** Since the listing pages, `Filter documents` looks only at the loaded rows (LST-7), so a document on a later page is not found, and nothing but the word `loaded` in the count says so. Found 2026-12-21 while reviewing RFC-0076. | open, in RFC-0077 |
-| OF37 | **A query on the document id is refused to a principal limited to some fields (DOC-9).** The document service refuses a condition on any field the principal may not read, the key field included, although every document read carries its id. Only `agent-access.md` TOL-19 stated the refusal, so nothing covered it for the listing. Found 2026-12-22 by reading `database/user.server.ts` for RFC-0077. | open, in RFC-0077 |
+| OF36 | *History.* **The filter misses documents that are not loaded.** Since the listing pages, `Filter documents` looks only at the loaded rows (LST-7), so a document on a later page is not found, and nothing but the word `loaded` in the count says so. Found 2026-12-21 while reviewing RFC-0076. | fixed, RFC-0077 (`4010a2e2`) |
+| OF37 | *History.* **A query on the document id is refused to a principal limited to some fields (DOC-9).** The document service refuses a condition on any field the principal may not read, the key field included, although every document read carries its id. Only `agent-access.md` TOL-19 stated the refusal, so nothing covered it for the listing. Found 2026-12-22 by reading `database/user.server.ts` for RFC-0077. | fixed, RFC-0077 (`4010a2e2`) |
 
 ### History
 
@@ -627,7 +627,7 @@ The document id is always searchable, by the equal value, and marking the key fi
 <collection>.<field>`, naming the first such field in the order of `uiSchema`: a configured one fails `genoa build`, and
 resolving any (COL-2) fails with it.
 
-- Test: `packages/core/src/lib/script/database/fields.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/utils.test.ts`
+- Test: `packages/core/src/lib/script/database/fields.test.ts`, `packages/core/src/lib/script/database/searchable.test.ts`, `packages/core/src/lib/script/database/database.server.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/utils.test.ts`
 - Level: unit
 
 #### COL-5 · Schema helpers for references and files
@@ -810,8 +810,7 @@ such field, conditions before search terms, and the adapter is not called. The k
 allowed, because every document read carries its id. A malformed query is refused first, as
 `contracts/database.md` DATA-8 says, whatever the principal may read.
 
-- State: new (RFC-0077)
-- Test: none yet
+- Test: `packages/core/src/lib/script/database/user.server.test.ts`
 - Level: unit
 
 ### Listing
@@ -967,7 +966,7 @@ Ask a developer to create it, and give them this reference:
 The reference is a new UUID, and the full error is logged under it as `shell.md` SHL-2 logs an
 unexpected error. Nothing sent to the browser holds the store's reason.
 
-- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/search.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/SearchForm.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/page.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/src/lib/script/database/searchable.test.ts`, `packages/core/src/lib/script/database/user.server.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 #### LST-8 · What a cell shows
@@ -1006,7 +1005,7 @@ the first page again. Reading a further page runs the same `db:collection:read` 
 fields with text values answers HTTP 400 `invalid-search`. A permission denial answers HTTP 403 `permission-denied` and is
 recorded as a denial (`activity.md` ACT-4).
 
-- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/search.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/page.browser.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 ### Document page and editor

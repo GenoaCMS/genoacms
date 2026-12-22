@@ -2,7 +2,7 @@
 type: architecture
 title: Database contract
 codes: [DATA]
-verified: 260cf681
+verified: 4010a2e2
 ---
 
 # Database contract
@@ -16,7 +16,7 @@ Part of the [service contracts](README.md). Markers, IDs and test references as 
 The database contract is what every database adapter implements and core consumes: five methods
 over the documents of a collection, `createDocument`, `getDocument`, `getCollection`,
 `updateDocument` and `deleteDocument`, and `textSearch`, which says how the adapter matches a
-searched text (**New**, RFC-0077). A collection is a Firestore collection, a DynamoDB table or a
+searched text (RFC-0077). A collection is a Firestore collection, a DynamoDB table or a
 Postgres table; core routes each collection to its adapter ([`host.md`](../host.md)) and adds
 permissions, field restrictions and validation on top ([`collections.md`](../collections.md) DOC).
 
@@ -41,7 +41,7 @@ on nested fields; composite keys.
 | CU15 | 2026-10-28: updating a document that does not exist fails with a typed error, `DocumentNotFoundError`, and writes nothing. | DATA-6, DATA-12 |
 | CU16 | 2026-10-28: a document holds JSON values only; any other value is refused before any request. | DATA-2 |
 | CU17 | 2026-10-28: a document holds only values every store can hold, so it can move between stores unchanged: no array directly inside an array, no number outside DynamoDB's range, no string that is not well-formed Unicode or holds U+0000, nothing circular or sparse (CF65). | DATA-2 |
-| CU23 | 2026-12-21, **New** (RFC-0077): one search contract for every store. A query searches fields for text, and the adapter declares per field how strongly it matches, whole words included, so a weaker store offers a weaker search through the same contract. | CD20; DATA-8, DATA-13 |
+| CU23 | 2026-12-21, RFC-0077: one search contract for every store. A query searches fields for text, and the adapter declares per field how strongly it matches, whole words included, so a weaker store offers a weaker search through the same contract. | CD20; DATA-8, DATA-13 |
 
 **CD12. Pages in the store's own order, continued with an opaque cursor (DATA-8, DATA-10).** The
 caller chooses neither the order nor an offset; `next` encodes where the store stopped.
@@ -78,7 +78,7 @@ to make a unique one, and a caller-chosen ID would need a conditional create in 
 *Cost:* no natural keys: a slug is a field, not the ID.
 
 **CD20. A search term is matched as strongly as the store can, and the adapter says how (DATA-13).**
-**New** (RFC-0077). `search` stands beside `where`, and `textSearch(reference, field)` declares the
+(RFC-0077.) `search` stands beside `where`, and `textSearch(reference, field)` declares the
 match, `prefix`, `contains` or `words`, and whether it ignores case. The adapters of this repository
 declare:
 
@@ -272,7 +272,7 @@ only where the page starts. The reasons for `search`:
 | `text` is `''`, is not well-formed Unicode or holds U+0000 | `search[<i>].text is not a searchable text` |
 | `field` is the key field | `search[<i>].field is the key` |
 
-- Test: `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js`
+- Test: `packages/adapter-aws/src/database/runtime.test.ts`, `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/src/database/runtime.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js`, `packages/core/src/lib/script/database/user.server.test.ts`
 - Level: unit, conformance
 
 #### DATA-9 · Which documents match
@@ -331,8 +331,7 @@ no request, and answers the same for the adapter's lifetime.
 | the field is missing, or holds no string | the document matches no term on it |
 | `text` holds a character the store treats as a pattern, such as `%`, `_` or `\` | it is matched as itself |
 
-- State: new (RFC-0077)
-- Test: none yet
+- Test: `packages/adapter-aws/src/database/runtime.test.ts`, `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/src/database/runtime.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js` (unverified: the contract level against DynamoDB has not run)
 - Level: unit, conformance, contract
 
 ### Failures

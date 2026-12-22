@@ -2,7 +2,7 @@
 type: architecture
 title: AWS database: DynamoDB
 codes: [DDB]
-verified: 159aaffc
+verified: 4010a2e2
 ---
 
 # AWS database: DynamoDB

@@ -135,7 +135,7 @@ Every `C` ID, where it lives, and its state.
 | CD18 | A log record carries `at`, `severity`, `category` and optional `labels` beside an opaque JSON `payload` | current, RFC-0051 | [`logging.md`](logging.md) |
 | CD19 | Records are written one at a time, bounded to 64 KiB | current, RFC-0051 | [`logging.md`](logging.md) |
 | CU23 | One search contract, its strength declared per field by the adapter | decided, RFC-0077 | [`database.md`](database.md) |
-| CD20 | A search term is matched as strongly as the store can, and the adapter says how | new, RFC-0077 | [`database.md`](database.md) |
+| CD20 | A search term is matched as strongly as the store can, and the adapter says how | decided, RFC-0077 | [`database.md`](database.md) |
 | CF51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF52 | `QueryParams` cannot be implemented as typed | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF53 | Who chooses an ID differs | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |

@@ -432,7 +432,7 @@ flowchart LR
 | DATA-10 · Pages | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-13 · Searching text (new) | unit, conformance, contract | OJ1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| DATA-13 · Searching text | unit, conformance, contract | OJ1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DB-1 · Descriptor | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | DB-2 · One client per provider | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | DB-3 · Collections by name | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
@@ -474,7 +474,7 @@ flowchart LR
 | DOC-6 · Deleting one document | e2e | OJ4b | [architecture/collections.md](architecture/collections.md) |
 | DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
-| DOC-9 · Queries name readable fields only (new) | unit | OJ1b | [architecture/collections.md](architecture/collections.md) |
+| DOC-9 · Queries name readable fields only | unit | OJ1b | [architecture/collections.md](architecture/collections.md) |
 | DRF-1 · A draft of the saved page | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
 | DRF-2 · The preview frame | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
 | DRF-3 · Sending drafts | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
