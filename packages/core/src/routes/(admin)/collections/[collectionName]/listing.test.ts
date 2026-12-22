@@ -124,6 +124,16 @@ describe('the filter', () => {
   })
 })
 
+describe('the count', () => {
+  const countOf = documentCount as unknown as (total: number, hasMore?: boolean) => string
+
+  it.fails('LST-1: documentCount appends loaded while hasMore is true, keeping singular', () => {
+    expect([0, 1, 50].map(total => countOf(total))).toEqual(['0 documents', '1 document', '50 documents'])
+    expect([0, 1, 50].map(total => countOf(total, false))).toEqual(['0 documents', '1 document', '50 documents'])
+    expect([0, 1, 50].map(total => countOf(total, true))).toEqual(['0 documents loaded', '1 document loaded', '50 documents loaded'])
+  })
+})
+
 describe('showing more', () => {
   const document = (id: string | number, data = {}) => ({ reference: { id }, data })
 

@@ -3,8 +3,8 @@ import runtime from './runtime.js'
 
 const instances = []
 const executed = []
-const COLUMNS = ['id', 'title', 'a.b', '*']
-const rowsFor = (sql) => sql.includes('information_schema') ? COLUMNS.map(column => ({ column_name: column })) : []
+const COLUMNS = { id: 'character varying', title: 'text', 'a.b': 'text', '*': 'text', meta: 'jsonb' }
+const rowsFor = (sql) => sql.includes('information_schema') ? Object.entries(COLUMNS).map(([name, type]) => ({ column_name: name, data_type: type })) : []
 vi.mock('knex', async (importOriginal) => {
   const { default: knex } = await importOriginal()
   return {
@@ -84,6 +84,37 @@ describe('the Postgres runtime', () => {
   it('DATA-7, CF60: deleting an ID the store cannot hold sends no request', async () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     expect(await database.deleteDocument({ collection: articles, id: '' })).toBeUndefined()
+    expect(executed).toEqual([])
+  })
+
+  const selects = () => executed.filter(statement => !statement.sql.includes('information_schema'))
+  const searched = async (field, text) => {
+    const database = runtime.create(options, { name: 'pg', resources: [] })
+    return await database.getCollection(articles, { search: [{ field, text }] })
+  }
+
+  it.fails('DATA-13: a text column is searched as it is, and any other as its JSON string', async () => {
+    await searched('title', 'Hel')
+    await searched('meta', 'Hel')
+    const [text, other] = selects().map(statement => statement.sql)
+    expect(text).toContain('"title" ILIKE ')
+    expect(text).not.toContain('to_jsonb')
+    expect(other).toContain('(CASE WHEN jsonb_typeof(to_jsonb("meta")) = \'string\' THEN (to_jsonb("meta") #>> \'{}\') END) ILIKE ')
+  })
+
+  it.fails('DATA-13: pattern characters are escaped', async () => {
+    await searched('title', '50%_\\')
+    expect(selects().flatMap(statement => statement.bindings)).toEqual(['%50\\%\\_\\\\%'])
+  })
+
+  it.fails('DATA-13: a field without a column matches nothing', async () => {
+    expect(await searched('missing', 'x')).toEqual({ documents: [] })
+    expect(selects()).toEqual([])
+  })
+
+  it.fails('DATA-13: textSearch declares a contains that ignores case', () => {
+    const database = runtime.create(options, { name: 'pg', resources: [] })
+    for (const field of ['title', 'body']) expect(database.textSearch(articles, field)).toEqual({ match: 'contains', ignoresCase: true })
     expect(executed).toEqual([])
   })
 })

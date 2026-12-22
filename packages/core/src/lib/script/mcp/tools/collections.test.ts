@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { UnsupportedQueryError } from '@genoacms/contracts/database'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'
@@ -85,6 +86,30 @@ describe('collection tools', () => {
 
     expect(outcome).toMatchObject({ isError: true, text: 'documents/unreadable-field: isA' })
     expect(queried).not.toHaveBeenCalled()
+  })
+
+  it.fails('TOL-19: a condition on the key field is allowed to a restricted agent', async () => {
+    memoryDatabase.set('test', 'd', { name: 'a', isA: true })
+    memoryDatabase.set('test', 'e', { name: 'b' })
+
+    const page = await useTool(restrictedReader, 'list_documents', { collection: 'test', where: [{ field: 'id', operator: '==', value: 'd' }] })
+
+    expect(page.documents).toEqual([{ id: 'd', data: { name: 'a' } }])
+  })
+
+  it.fails('TOL-19, TF7: a query that needs an index answers a reference and logs the error', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(memoryDatabase, 'getCollection').mockRejectedValue(new UnsupportedQueryError('SECRET-REASON'))
+
+    const outcome = await callTool(reader, 'list_documents', { collection: 'test' })
+
+    expect(outcome.isError).toBe(true)
+    expect(outcome.text).not.toContain('SECRET-REASON')
+    expect(outcome.text).toMatch(/^database\/unsupported-query: The database needs an index for this query\. Reference: [0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    const errorId = outcome.text.slice(outcome.text.lastIndexOf(' ') + 1)
+    const log = logged.mock.calls.flat().map(String).join('\n')
+    expect(log).toContain(`[genoacms:error] [${errorId}]`)
+    expect(log).toContain('SECRET-REASON')
   })
 
   it('TOL-19, TOL-20: only readable fields are returned', async () => {

@@ -36,6 +36,10 @@ vi.mock('./database.server', () => ({
     calls.push(`getCollection:${reference.name}`)
     return { documents: storedCollection.map((data, index) => ({ reference: { collection: reference, id: String(index) }, data })) }
   },
+  getTextSearch: async (reference: { name: string }, field: string) => {
+    calls.push(`getTextSearch:${reference.name}.${field}`)
+    return { match: 'contains', ignoresCase: true }
+  },
   getDocument: async (reference: { collection: { name: string }, id: string }) => {
     calls.push(`getDocument:${reference.collection.name}/${reference.id}`)
     return storedDocument === undefined ? undefined : { reference, data: storedDocument }
@@ -222,6 +226,67 @@ describe('reading restricted fields', () => {
     storedDocument = stored
     const context = contextWith([fieldGrant('db:collection:read', ['title']), collectionGrant('db:collection:write', 'articles')])
     expect((await database.getUserDocument(context, articleDocument))?.data).toEqual({ title: 'Hello' })
+  })
+})
+
+describe('searching restricted fields', () => {
+  const primaryKey = { key: 'id', schema: { type: 'string' } }
+  const keyed = { name: 'articles', primaryKey, schema: {} } as never
+  const nameReader = () => contextWith([fieldGrant('db:collection:read', ['name'])])
+
+  const marked = {
+    name: 'articles',
+    primaryKey,
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        name: { type: 'string' },
+        markdown: { type: 'string', format: 'markdown' },
+        isA: { type: 'boolean' }
+      }
+    },
+    uiSchema: { isA: { searchable: true }, markdown: { searchable: true }, name: { searchable: true } }
+  }
+
+  const searchableFields = async (ctx: AuthContext): Promise<Array<{ textSearch?: unknown }>> =>
+    await (database as unknown as { getUserSearchableFields: (ctx: AuthContext, reference: unknown) => Promise<Array<{ textSearch?: unknown }>> })
+      .getUserSearchableFields(ctx, marked)
+
+  it.fails('DOC-9: a condition or a search term on an unreadable field is refused', async () => {
+    const where = [{ field: 'isA', operator: '==', value: true }]
+    const search = [{ field: 'name', text: 'a' }, { field: 'markdown', text: 'a' }]
+    const reading = async (params: object) => await database.getUserCollection(nameReader(), keyed, params as never)
+
+    await expect(reading({ where })).rejects.toThrow(new Error('documents/unreadable-field: isA'))
+    await expect(reading({ search })).rejects.toThrow(new Error('documents/unreadable-field: markdown'))
+    await expect(reading({ search, where })).rejects.toThrow(new Error('documents/unreadable-field: isA'))
+    expect(calls).toEqual([])
+  })
+
+  it.fails('LST-7, DOC-1, DOC-2: the searchable fields are the readable ones, with how their text is matched', async () => {
+    const fields = await searchableFields(contextWith([fieldGrant('db:collection:read', ['name', 'isA'])]))
+
+    expect(fields).toEqual([
+      { name: 'name', kind: 'text', options: [], textSearch: { match: 'contains', ignoresCase: true } },
+      { name: 'isA', kind: 'choice', options: [true, false] }
+    ])
+    expect(fields[1].textSearch).toBeUndefined()
+
+    calls.length = 0
+    await expectDenied(async () => await searchableFields(nobody()))
+  })
+
+  it.fails('DOC-9, OF37: the key field is always allowed', async () => {
+    storedCollection = [{ name: 'a', isA: true }]
+    const slugged = { name: 'articles', primaryKey: { ...primaryKey, key: 'slug' }, schema: {} } as never
+
+    for (const [collection, field] of [[keyed, 'id'], [slugged, 'slug']] as const) {
+      const where = [{ field, operator: '==', value: '0' }]
+      const { documents } = await database.getUserCollection(nameReader(), collection, { where } as never)
+      expect(documents.map(snapshot => snapshot.data)).toEqual([{ name: 'a' }])
+    }
+    expect(calls).toEqual(['getCollection:articles', 'getCollection:articles'])
   })
 })
 

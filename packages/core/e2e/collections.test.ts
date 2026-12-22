@@ -20,6 +20,11 @@ const FILES = [`e2e-${run}-a.png`, `e2e-${run}-b.png`]
 const PAGED = `paged-${run}`
 const PAGE_LIMIT = 50
 const PAGED_COUNT = 55
+const NAME_SEARCH = 'name starts with, case-sensitive'
+const ROLE_SEARCH = 'role starts with, case-sensitive'
+const NO_MATCH = 'No documents match this search'
+const MISSING_INDEX = 'The database needs an index for this search. Ask a developer to create it.'
+const INDEX_LINK = 'console.firebase.google.com'
 
 /** A dynamic definition; written also under the name of a configured collection, which it cannot replace (COL-2). */
 const dynamicDefinition = (name: string) => ({
@@ -72,6 +77,14 @@ const checkbox = (page: Page, id: string): Locator => page.getByRole('button', {
 const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true })
 const shown = async (locator: Locator): Promise<void> => { await locator.first().waitFor({ state: 'visible' }) }
 const left = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.x ?? Number.NaN
+
+const textbox = (page: Page, name: string): Locator => page.getByRole('textbox', { name, exact: true })
+const documentRows = (page: Page, collection: string): Locator => page.locator(`a[href^="${collection}/"]`)
+
+async function submitSearch (page: Page, inputs: Record<string, string>): Promise<void> {
+  for (const [name, value] of Object.entries(inputs)) await textbox(page, name).fill(value)
+  await button(page, 'Search').click()
+}
 
 async function confirmWith (page: Page, question: string): Promise<void> {
   await shown(page.getByText(question, { exact: true }))
@@ -338,6 +351,57 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await page.waitForURL('**/collections/articles')
       await shown(page.getByText(/^\d+ documents$/))
       expect(await page.getByLabel('Filter documents').inputValue()).toBe('')
+    })
+
+    it.fails('LST-7: a search by document id, and one without a match', async () => {
+      const id = await author('found by id')
+      const { page } = adaSession
+      await visit(page, '/collections/authors')
+      await submitSearch(page, { 'Document id': id })
+
+      await page.waitForURL(url => url.searchParams.get('search.id') === id)
+      await shown(page.getByText('1 document', { exact: true }))
+      expect(await documentRows(page, 'authors').count()).toBe(1)
+      expect(await documentRows(page, 'authors').getAttribute('href')).toBe(`authors/${id}`)
+
+      await submitSearch(page, { 'Document id': randomUUID() })
+      await shown(page.getByText(NO_MATCH, { exact: true }))
+      expect(await documentRows(page, 'authors').count()).toBe(0)
+    })
+
+    it.fails('LST-7, GF47: a document id is searched together with a text', async () => {
+      const id = await author('found by id and name')
+      const { page } = adaSession
+      await visit(page, '/collections/authors')
+      await submitSearch(page, { 'Document id': id, [NAME_SEARCH]: `${run} found` })
+
+      await shown(page.getByText('1 document', { exact: true }))
+      expect(await documentRows(page, 'authors').getAttribute('href')).toBe(`authors/${id}`)
+
+      await submitSearch(page, { [NAME_SEARCH]: `${run} nothing` })
+      await shown(page.getByText(NO_MATCH, { exact: true }))
+      expect(await documentRows(page, 'authors').count()).toBe(0)
+    })
+
+    it.fails('OJ1f, LST-7: a missing index shows a message and a reference', async () => {
+      const { page } = adaSession
+      await visit(page, '/collections/authors')
+      await submitSearch(page, { [NAME_SEARCH]: run, [ROLE_SEARCH]: 'writer' })
+
+      await shown(page.getByText(MISSING_INDEX))
+      const reference = await page.getByText(/Reference: [0-9a-f-]{36}/).innerText()
+      const errorId = /Reference: ([0-9a-f-]{36})/.exec(reference)?.[1] ?? ''
+      expect(errorId).not.toBe('')
+      expect(await textbox(page, NAME_SEARCH).inputValue()).toBe(run)
+      expect(await textbox(page, ROLE_SEARCH).inputValue()).toBe('writer')
+      expect(await documentRows(page, 'authors').count()).toBe(0)
+      const tag = `[genoacms:error] [${errorId}]`
+      await expect.poll(() => server.output().split(tag)[1] ?? '').toContain(INDEX_LINK)
+      expect(await page.content()).not.toContain(INDEX_LINK)
+
+      await page.reload()
+      await shown(page.getByText(MISSING_INDEX))
+      expect(await page.content()).not.toContain(INDEX_LINK)
     })
 
     it('OJ1a, LST-1: shows a header of field names and a row per document linking to it', async () => {
@@ -970,6 +1034,69 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await rows(page).count()).toBe(PAGED_COUNT)
       expect(await button(page, 'Show more').count()).toBe(0)
       expect(await checkbox(page, first).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it.fails('OJ1b, LST-1, LST-3, LST-7, LST-9: a search finds documents that are not loaded', async () => {
+      const { page } = adaSession
+      await openPagedListing(page)
+      const [selected] = await loadedIds(page)
+      const selectedName = `${run} paged ${String(ids.indexOf(selected)).padStart(2, '0')}`
+      const commonStart = `${run} paged`
+      const pressed = async (): Promise<string | null> => await checkbox(page, selected).getAttribute('aria-pressed')
+      const searched = (): string | null => new URL(page.url()).searchParams.get('search.name')
+      await checkbox(page, selected).click()
+
+      await submitSearch(page, { [NAME_SEARCH]: `${commonStart} ` })
+      await page.waitForURL(url => url.searchParams.get('search.name') === commonStart)
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+      expect(await rows(page).count()).toBe(PAGE_LIMIT)
+      await button(page, 'Show more').click()
+      await shown(countText(page, `${PAGED_COUNT} documents`))
+      expect(await rows(page).count()).toBe(PAGED_COUNT)
+      expect(await pressed()).toBe('true')
+
+      await submitSearch(page, { [NAME_SEARCH]: selectedName })
+      await shown(countText(page, '1 document'))
+      expect(await rows(page).count()).toBe(1)
+      expect(searched()).toBe(selectedName)
+      expect(await pressed()).toBe('true')
+
+      await button(page, 'Clear').click()
+      await shown(countText(page, `${PAGE_LIMIT} documents loaded`))
+      expect(searched()).toBeNull()
+      expect(await textbox(page, NAME_SEARCH).inputValue()).toBe('')
+      expect(await pressed()).toBe('true')
+
+      await page.goBack()
+      await shown(countText(page, '1 document'))
+      expect(searched()).toBe(selectedName)
+      expect(await textbox(page, NAME_SEARCH).inputValue()).toBe(selectedName)
+      expect(await pressed()).toBe('true')
+    })
+
+    it.fails('LST-5, LST-7: a search in the picker keeps the picker', async () => {
+      const { context } = adaSession
+      const [preselected, other] = ids
+      const selectionId = randomUUID()
+      const opener = await openerPreselecting(preselected, selectionId)
+      const opened = context.waitForEvent('page')
+      await opener.evaluate(url => { window.open(url, '_blank') }, `/collections/${PAGED}?selectionId=${selectionId}`)
+      const picker = await opened
+      await hydrated(picker)
+      await shown(button(picker, 'Confirm selection'))
+
+      await submitSearch(picker, { [NAME_SEARCH]: `${run} paged 01` })
+      await shown(countText(picker, '1 document'))
+      expect(new URL(picker.url()).searchParams.get('selectionId')).toBe(selectionId)
+      await checkbox(picker, other).click()
+      const closed = picker.waitForEvent('close')
+      await button(picker, 'Confirm selection').click()
+      await closed
+
+      const received = await receivedBy(opener) as string[][]
+      expect(received).toHaveLength(1)
+      expect([...received[0]].sort()).toEqual([preselected, other].sort())
+      await opener.close()
     })
 
     it('LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
