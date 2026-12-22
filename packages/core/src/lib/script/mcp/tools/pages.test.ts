@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { memory, refuseStorage } from '#lib/script/testing/memoryStorage.js'
+import { captureConsole } from '#lib/script/testing/host.js'
 import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
 import { publicationIdOf, storeComponent, storePublishedComponent, storePage, storedPage, entryPath, treePath } from '#lib/script/testing/componentStorage.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
@@ -13,12 +14,16 @@ vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/database/providers.server.js')>(),
   ...(await import('#lib/script/testing/memoryDatabase.js')).memoryDatabaseProviders
 }))
+const policyState = vi.hoisted(() => ({ damaged: false }))
+
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => {
   const { testPolicyReaders, testSecurityPolicy } = await import('#lib/script/testing/signingKeys.js')
   return {
     ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
     ...testPolicyReaders,
-    governingPolicy: async () => ({ ok: true as const, policy: { ...testSecurityPolicy, webhookOrigins: ['https://hooks.test'] } })
+    governingPolicy: async () => policyState.damaged
+      ? { ok: false as const, reason: 'policy-sequence/unreadable: NAME is \'VALUE\'' }
+      : { ok: true as const, policy: { ...testSecurityPolicy, webhookOrigins: ['https://hooks.test'] } }
   }
 })
 
@@ -37,7 +42,34 @@ const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) 
 const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
 const setPreviewURL = async (url: string) => await callTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url })
 
+const MISSING_PAGE_CALLS: Array<[string, Record<string, unknown>]> = [
+  ['get_page', { name: 'absent' }],
+  ['add_node', { page: 'absent', version: 'v1', parent: 'root', slot: CHILDREN, component: card.uid }],
+  ['set_values', { page: 'absent', version: 'v1', node: 'c1', values: { [HEADING]: 'changed' } }],
+  ['move_node', { page: 'absent', version: 'v1', node: 'c1', parent: 'root', slot: CHILDREN }],
+  ['remove_node', { page: 'absent', version: 'v1', node: 'c1' }],
+  ['set_preview_url', { page: 'absent', version: 'v1', url: 'https://site.example/' }],
+  ['set_webhook_urls', { page: 'absent', version: 'v1', urls: ['https://hooks.test/h'] }],
+  ['build_page', { page: 'absent' }],
+  ['delete_page', { page: 'absent' }]
+]
+
+const DAMAGED_POLICY = 'security-policy/damaged: The security policy is damaged. An administrator has to rewrite it on /configuration/security.'
+const STORAGE_FAILED = 'tools/failed: The storage service did not complete the request. It may be unavailable or overloaded. ' +
+  'A change may have been made all the same, so read the object again before you repeat it.'
+
+function referenceAfter (message: string, text: string): string {
+  const prefix = `${message} Reference: `
+  expect(text.slice(0, prefix.length)).toBe(prefix)
+  const errorId = text.slice(prefix.length)
+  expect(errorId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  return errorId
+}
+
+afterEach(() => { vi.restoreAllMocks() })
+
 beforeEach(() => {
+  policyState.damaged = false
   memory.clear()
   storePublishedComponent(card)
   storePublishedComponent(section)
@@ -212,5 +244,49 @@ describe('webhook URLs through the tools', () => {
   it('TRE-6: build_page answers built and webhooks', async () => {
     expect(await useTool(agent, 'build_page', { page: 'home' }))
       .toEqual({ built: 'home', webhooks: { delivered: [], failed: [] } })
+  })
+})
+
+describe('page tools and failures', () => {
+  it('TOL-8, TF10: every tool that takes a page names a missing one', async () => {
+    for (const [tool, args] of MISSING_PAGE_CALLS) {
+      expect(await callTool(agent, tool, args), tool).toMatchObject({ isError: true, text: 'pages/no-such-page: absent' })
+    }
+  })
+
+  it('TOL-8, TF10: a build names the missing page a link points to', async () => {
+    const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
+    storePublishedComponent(linky)
+    storePage(pageEntry('home', 'root', [node('root', linky, { [linky.attributeOrder[0]]: [{ isExternal: false, pageName: 'gone' }] })]))
+
+    const built = await callTool(agent, 'build_page', { page: 'home' })
+
+    expect(built).toMatchObject({ isError: true, text: 'pages/no-such-page: gone' })
+    expect(memory.has(treePath('home'))).toBe(false)
+  })
+
+  it('TOL-30, TF12: setting webhook URLs under a damaged policy keeps the reason in the log', async () => {
+    const lines = captureConsole()
+    policyState.damaged = true
+
+    const outcome = await callTool(agent, 'set_webhook_urls', { page: 'home', version: pageVersion('home'), urls: [] })
+
+    expect(outcome.isError).toBe(true)
+    referenceAfter(DAMAGED_POLICY, outcome.text)
+    expect(outcome.text).not.toMatch(/NAME|VALUE/)
+    expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
+  })
+
+  it('TJ3b, MCP-4: a storage failure while saving values answers a reference', async () => {
+    const lines = captureConsole()
+    refuseStorage('uploadObject', '.genoacms/pages/entries/', 'denied for robot@project')
+
+    const outcome = await callTool(agent, 'set_values', { page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })
+
+    expect(outcome.isError).toBe(true)
+    const errorId = referenceAfter(STORAGE_FAILED, outcome.text)
+    expect(outcome.text).not.toContain('robot@project')
+    expect(lines.join('\n')).toContain(`[genoacms:mcp] [${errorId}] set_values failed`)
+    expect(lines.join('\n')).toContain('robot@project')
   })
 })

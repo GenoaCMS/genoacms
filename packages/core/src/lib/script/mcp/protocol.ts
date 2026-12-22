@@ -1,11 +1,9 @@
 import { validator } from '@exodus/schemasafe'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
-import { ConflictError, UnversionedError } from '#lib/script/components/conflict.js'
-import { ComponentCodeError, ComponentDiffError, NoSuchComponentError } from '#lib/script/components/editor/errors.js'
-import { DocumentNotFoundError, DocumentValidationError } from '#lib/script/database/errors.js'
-import { PageEditError } from '#lib/script/components/page/edits.js'
 import corePackage from '../../../../package.json'
+import { reportFault } from './faults.server'
+import { refusalText } from './refusals'
 import type { Tool } from './tools/registry.server'
 
 type RequestId = string | number | null
@@ -26,15 +24,6 @@ const PROTOCOL_VERSION = '2025-06-18'
 const INVALID_REQUEST = -32600
 const METHOD_NOT_FOUND = -32601
 const INVALID_PARAMS = -32602
-
-const REFUSAL_CLASSES = [
-  PermissionDeniedError, ConflictError, UnversionedError, PageEditError,
-  NoSuchComponentError, ComponentDiffError, ComponentCodeError, DocumentValidationError, DocumentNotFoundError
-]
-const CODED_MESSAGE = /^[a-z]+(-[a-z]+)*\/[a-z0-9-]+: /
-
-const isRefusal = (error: unknown): error is Error =>
-  error instanceof Error && (REFUSAL_CLASSES.some(refusal => error instanceof refusal) || CODED_MESSAGE.test(error.message))
 
 const failure = (id: RequestId, code: number, message: string): JsonRpcResponse => ({ jsonrpc: '2.0', id, error: { code, message } })
 const success = (id: RequestId, result: unknown): JsonRpcResponse => ({ jsonrpc: '2.0', id, result })
@@ -65,10 +54,7 @@ async function run (tool: Tool, context: AuthContext, args: Record<string, unkno
     return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output }
   } catch (error) {
     if (error instanceof PermissionDeniedError) await options.onDenied(context, error) // ACT-4
-    if (isRefusal(error)) return toolError(error.message)
-    const message = error instanceof Error ? error.message : String(error)
-    console.error(`[genoacms:mcp] ${tool.name} failed: ${message}`)
-    return toolError(`tools/failed: ${message}`)
+    return toolError(refusalText(error) ?? reportFault(tool.name, error)) // MCP-4
   }
 }
 

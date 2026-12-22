@@ -8,7 +8,8 @@ The tools of the agent endpoint `POST /mcp`. How to declare an agent and connect
 Arguments marked *optional* may be left out; every other argument is required, and no tool accepts
 an argument not listed. `version` is the value a read tool returned for the object being changed
 (see [versions and conflicts](/guide/agents#versions-and-conflicts)). Each tool needs the permissions
-of the operation it performs, checked by the same services as the screens.
+of the operation it performs, checked by the same services as the screens. What a failed call answers is
+under [results and errors](/guide/agents#results-and-errors).
 
 ## Components
 
@@ -126,7 +127,8 @@ The component's `type` cannot change.
 `bucket` is a bucket name. An object `name` is levels separated by `/`, none of them empty, `.` or `..`,
 and does not end with `/`. A directory `path` is `''` for the root, or such a name followed by `/`;
 anything else fails with `storage/invalid-name:`. A change under `.genoacms/` of the default bucket
-fails with `storage/internal-read-only:`.
+fails with `storage/internal-read-only:`. A bucket the config does not have fails with
+`bucket/not-found: <bucket>`, once the permission check has passed.
 
 | Tool | Purpose | Arguments | Returns | Permissions |
 | :--- | :--- | :--- | :--- | :--- |
@@ -159,7 +161,7 @@ fails with `storage/internal-read-only:`.
 
 | Error | When |
 | :--- | :--- |
-| `pages/no-such-page:` | the page does not exist |
+| `pages/no-such-page: <name>` | the page does not exist, in any tool that takes the name of an existing page; `build_page` also answers it for a missing page that the page links to |
 | `pages/no-such-node:` | the parent is not a node of the page |
 | `pages/not-a-slot:` | the attribute is not of type `components` |
 | `pages/not-accepted:` | the slot lists accepted components and this one is not among them |

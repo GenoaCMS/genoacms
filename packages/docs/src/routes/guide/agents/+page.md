@@ -149,10 +149,42 @@ not allow answers `permission-denied:`.
 
 ### Results and errors
 
-A successful call returns the tool's output as `structuredContent` and as JSON text. A refusal
-(permission, validation, conflict) comes back as a result with `isError: true` whose text starts with
-the error code, such as `permission-denied:` or `conflict/modified-since:`. Arguments that do not
-match a tool's input schema give `tools/invalid-arguments:`.
+A successful call returns the tool's output as `structuredContent` and as JSON text. Every failure
+comes back as a result with `isError: true` and one text.
+
+A **refusal** is something the agent can act on: a denied permission, invalid input, a conflict, a
+missing object. Its text says what was refused and starts with the error code, such as
+`permission-denied:` or `conflict/modified-since:`. Arguments that do not match a tool's input schema
+give `tools/invalid-arguments:`.
+
+Any other failure gets a message of GenoaCMS's own, ending in a reference:
+
+```text
+tools/failed: The database could not be reached. It may be a short outage. A change may have been made
+all the same, so read the object again before you repeat it. Reference: <id>
+```
+
+What the database, storage or secret store said is not sent to the agent. It is in the server log,
+with the stack, under the reference: search the log for the id. The message names the likely cause,
+which is not certain:
+
+| The message starts with | Likely cause | Who acts |
+| :--- | :--- | :--- |
+| `database/unsupported-query:` | the database needs an index for the query | a developer or administrator adds the index |
+| `storage/access-denied:` | the storage service refused access | an administrator checks the storage permissions |
+| `collection/unverifiable:` | the signature of a collection's definition could not be verified | an administrator signs it again |
+| `collection/unsearchable-field:` | a collection's definition marks a field that cannot be searched | a developer corrects it |
+| `security-policy/damaged:` | the security policy is damaged | an administrator rewrites it on `/configuration/security` |
+| `tools/failed: A service of the CMS is misconfigured` | wrong configuration, or a secret that cannot be read | an administrator checks the configuration |
+| `tools/failed: The signing keys` | the signing keys cannot be used | an administrator checks them |
+| `tools/failed: The … could not be reached` | a short outage of storage, the database or the secret store | retry later |
+| `tools/failed: The storage service did not complete` | storage is unavailable or overloaded | retry later; an administrator if it persists |
+| `tools/failed: The database did not complete` | the database is unavailable, or refuses the data or the query | check the data and retry; an administrator if it persists |
+| `tools/failed: The secret store did not complete` | the secret store is unavailable or refuses access | an administrator checks it |
+| `tools/failed: An unexpected error occurred` | anything else | whoever runs the CMS reads the log |
+
+A failed call may still have changed something, so the agent should read the object again before it
+repeats a change. Repeating `create_document` blindly could create a second document.
 
 ## Versions and conflicts
 

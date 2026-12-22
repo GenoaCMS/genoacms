@@ -1,54 +1,53 @@
 import { host } from '#lib/script/host.server.js'
+import { callingService } from '#lib/script/failingService.server.js'
 import type { DirectoryListingParams, ObjectReference, ObjectPayload, UploadOptions } from '@genoacms/contracts/storage'
 
+type BucketAdapter = Awaited<ReturnType<typeof host.storageForBucket>>
+
+// MCP-4, TD10
+async function onBucket<T> (reference: ObjectReference, call: (provider: BucketAdapter) => Promise<T>): Promise<T> {
+  const provider = await callingService('configuration', async () => await host.storageForBucket(reference.bucket))
+  return await callingService('storage service', async () => await call(provider))
+}
+
 async function getObject (reference: ObjectReference) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.getObject(reference)
+  return await onBucket(reference, async provider => await provider.getObject(reference))
 }
 
 async function uploadObject (reference: ObjectReference, data: ObjectPayload, options?: UploadOptions) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.uploadObject(reference, data, options ?? {})
+  return await onBucket(reference, async provider => await provider.uploadObject(reference, data, options ?? {}))
 }
 
 async function moveObject (reference: ObjectReference, newPath: string) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.moveObject(reference, newPath)
+  return await onBucket(reference, async provider => await provider.moveObject(reference, newPath))
 }
 
 async function deleteObject (reference: ObjectReference) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.deleteObject(reference)
+  return await onBucket(reference, async provider => await provider.deleteObject(reference))
 }
 
 async function getSignedURL (reference: ObjectReference, expires: Date) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.getSignedURL(reference, expires)
+  return await onBucket(reference, async provider => await provider.getSignedURL(reference, expires))
 }
 
 async function getPublicURL (reference: ObjectReference) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.getPublicURL(reference)
+  return await onBucket(reference, async provider => await provider.getPublicURL(reference))
 }
 
 async function listDirectory (reference: ObjectReference, params?: DirectoryListingParams) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.listDirectory(reference, params)
+  return await onBucket(reference, async provider => await provider.listDirectory(reference, params))
 }
 
 async function createDirectory (reference: ObjectReference) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.createDirectory(reference)
+  return await onBucket(reference, async provider => await provider.createDirectory(reference))
 }
 
 async function moveDirectory (reference: ObjectReference, newPath: string) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.moveDirectory(reference, newPath)
+  return await onBucket(reference, async provider => await provider.moveDirectory(reference, newPath))
 }
 
 async function deleteDirectory (reference: ObjectReference) {
-  const provider = await host.storageForBucket(reference.bucket)
-  return await provider.deleteDirectory(reference)
+  return await onBucket(reference, async provider => await provider.deleteDirectory(reference))
 }
 
 export {

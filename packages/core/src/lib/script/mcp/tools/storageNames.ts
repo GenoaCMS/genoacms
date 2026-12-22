@@ -1,11 +1,10 @@
-class StorageToolError extends Error {
-  constructor (code: string, message: string) {
-    super(message)
-    this.name = 'StorageToolError'
-    this.code = code
-  }
+import { ToolRefusal } from '../refusals'
 
-  readonly code: string
+class StorageToolError extends ToolRefusal {
+  constructor (code: string, message: string) {
+    super(code, message)
+    this.name = 'StorageToolError'
+  }
 }
 
 const FORBIDDEN_LEVELS = new Set(['', '.', '..'])

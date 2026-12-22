@@ -1,4 +1,5 @@
-import { PreconditionFailedError } from '@genoacms/contracts/storage'
+import { HostError } from '@genoacms/config/host'
+import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import {
   createUserDirectory,
@@ -12,6 +13,7 @@ import {
   uploadUserObject
 } from '#lib/script/storage/user.server.js'
 import { StorageToolError, requireDirectoryPath, requireObjectName, requireSubdirectoryPath } from './storageNames'
+import { translating, translatingEach, type Translation } from './translating'
 
 type Args = Record<string, unknown>
 
@@ -55,13 +57,21 @@ async function directoryHoldsAnything (ctx: AuthContext, bucket: string, path: s
   return files.length + directories.length > 0
 }
 
+// TOL-24, MCP-4
+const absentBucketRefusal: Translation = error =>
+  error instanceof HostError && error.code === 'bucket/not-found' ? new StorageToolError(error.code, error.message) : error
+
+// TOL-27, MCP-4
+const absentObjectRefusal: Translation = error =>
+  isNotFound(error) ? new StorageToolError('storage/not-found', (error as Error).message) : error
+
 /** TOL-24 */
-async function listBuckets (ctx: AuthContext) {
+async function listBucketsTool (ctx: AuthContext) {
   return getUserBucketReferences(ctx).map(({ name }) => ({ name }))
 }
 
 /** TOL-24 */
-async function listDirectory (ctx: AuthContext, { bucket, path, pageToken, limit }: Args) {
+async function listDirectoryTool (ctx: AuthContext, { bucket, path, pageToken, limit }: Args) {
   const directory = (path as string | undefined) ?? ''
   requireDirectoryPath(directory)
   const { files, directories, next } = await listUserDirectory(ctx, { bucket: bucket as string, name: directory }, withoutUndefined({
@@ -76,14 +86,14 @@ async function listDirectory (ctx: AuthContext, { bucket, path, pageToken, limit
 }
 
 /** TOL-25 */
-async function getObject (ctx: AuthContext, { bucket, name }: Args) {
+async function getObjectTool (ctx: AuthContext, { bucket, name }: Args) {
   requireObjectName(name as string)
   const { url, expiresAt } = await getUserSignedURL(ctx, { bucket: bucket as string, name: name as string })
   return { url, expiresAt: expiresAt.toISOString() }
 }
 
 /** TOL-26 */
-async function uploadObject (ctx: AuthContext, { bucket, name, content, encoding, overwrite }: Args) {
+async function uploadObjectTool (ctx: AuthContext, { bucket, name, content, encoding, overwrite }: Args) {
   const reference = { bucket: bucket as string, name: name as string }
   requireObjectName(reference.name)
   const bytes = decodeContent(reference.name, content as string, encoding)
@@ -91,14 +101,14 @@ async function uploadObject (ctx: AuthContext, { bucket, name, content, encoding
   try {
     await uploadUserObject(ctx, reference, bytes, overwrite === true ? {} : { ifAbsent: true })
   } catch (error) {
-    if (error instanceof PreconditionFailedError) throw new StorageToolError('storage/exists', `storage/exists: ${reference.bucket}/${reference.name}`)
+    if (isPreconditionFailed(error)) throw exists(reference.bucket, reference.name) // CD11
     throw error
   }
   return { name: reference.name }
 }
 
 /** TOL-27 */
-async function moveObject (ctx: AuthContext, { bucket, name, destination, overwrite }: Args) {
+async function moveObjectTool (ctx: AuthContext, { bucket, name, destination, overwrite }: Args) {
   requireObjectName(name as string)
   requireObjectName(destination as string)
   if (overwrite !== true && await objectExists(ctx, bucket as string, destination as string)) throw exists(bucket as string, destination as string)
@@ -107,21 +117,21 @@ async function moveObject (ctx: AuthContext, { bucket, name, destination, overwr
 }
 
 /** TOL-27 */
-async function deleteObject (ctx: AuthContext, { bucket, name }: Args) {
+async function deleteObjectTool (ctx: AuthContext, { bucket, name }: Args) {
   requireObjectName(name as string)
   await deleteUserObject(ctx, { bucket: bucket as string, name: name as string })
   return {}
 }
 
 /** TOL-28 */
-async function createDirectory (ctx: AuthContext, { bucket, path }: Args) {
+async function createDirectoryTool (ctx: AuthContext, { bucket, path }: Args) {
   requireSubdirectoryPath(path as string)
   await createUserDirectory(ctx, { bucket: bucket as string, name: path as string })
   return {}
 }
 
 /** TOL-28 */
-async function moveDirectory (ctx: AuthContext, { bucket, path, destination, overwrite }: Args) {
+async function moveDirectoryTool (ctx: AuthContext, { bucket, path, destination, overwrite }: Args) {
   requireSubdirectoryPath(path as string)
   requireDirectoryPath(destination as string)
   if ((destination as string).startsWith(path as string)) throw new StorageToolError('storage/invalid-name', `storage/invalid-name: ${destination as string}`)
@@ -131,10 +141,30 @@ async function moveDirectory (ctx: AuthContext, { bucket, path, destination, ove
 }
 
 /** TOL-28 */
-async function deleteDirectory (ctx: AuthContext, { bucket, path }: Args) {
+async function deleteDirectoryTool (ctx: AuthContext, { bucket, path }: Args) {
   requireSubdirectoryPath(path as string)
   await deleteUserDirectory(ctx, { bucket: bucket as string, name: path as string })
   return {}
 }
 
-export { listBuckets, listDirectory, getObject, uploadObject, moveObject, deleteObject, createDirectory, moveDirectory, deleteDirectory }
+export const {
+  listBuckets,
+  listDirectory,
+  getObject,
+  uploadObject,
+  moveObject,
+  deleteObject,
+  createDirectory,
+  moveDirectory,
+  deleteDirectory
+} = translatingEach(absentBucketRefusal, {
+  listBuckets: listBucketsTool,
+  listDirectory: listDirectoryTool,
+  getObject: getObjectTool,
+  uploadObject: uploadObjectTool,
+  moveObject: translating(absentObjectRefusal, moveObjectTool),
+  deleteObject: translating(absentObjectRefusal, deleteObjectTool),
+  createDirectory: createDirectoryTool,
+  moveDirectory: moveDirectoryTool,
+  deleteDirectory: deleteDirectoryTool
+})

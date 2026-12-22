@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream'
 import { vi } from 'vitest'
 import { ObjectNotFoundError, PreconditionFailedError } from '@genoacms/contracts/storage'
+import { callingService } from '#lib/script/failingService.server.js'
 import type { DirectoryContents, ObjectPayload, ObjectReference, UploadOptions } from '@genoacms/contracts/storage'
 import type { Parsed } from './requests'
 
@@ -136,8 +137,8 @@ const spyableProviders = Object.fromEntries(Object.keys(memoryProviders).map(nam
 function refuseStorage (method: keyof typeof memoryProviders, prefix: string, message: string): void {
   const real = (memoryProviders as Parsed)[method]
   vi.spyOn(memoryProviders as Parsed, method).mockImplementation(async (...args: unknown[]) => {
-    if ((args[0] as ObjectReference).name.startsWith(prefix)) throw new Error(message)
-    return await real(...args)
+    if (!(args[0] as ObjectReference).name.startsWith(prefix)) return await real(...args)
+    return await callingService('storage service', async () => { throw new Error(message) })
   })
 }
 
