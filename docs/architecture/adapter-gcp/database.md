@@ -2,7 +2,7 @@
 type: architecture
 title: GCP database: Firestore
 codes: [DB]
-verified: 159aaffc
+verified: 4010a2e2
 ---
 
 # GCP database: Firestore
@@ -38,6 +38,8 @@ its first write, with Firestore's error rather than a GenoaCMS one.
 | GF13 | *History.* **The runtime's methods were untested by unit tests.** Only construction (DB-2) was. DB-3 to DB-7 relied on the opt-in conformance suite alone. | fixed, RFC-0024 |
 | GF31 | **DB-5 and DB-7 are effectively unverified at `contract`.** Their only contract-level test is `packages/adapter-gcp/test/conformance.test.ts`, the database conformance suite, which passes a listing that misses the document and an update that changes nothing ([`contracts/conformance.md`](../contracts/conformance.md) CF7). The unit tests still check both against the mocked SDK. Found 2026-10-02. | fixed, RFC-0042 (`c648abcb`): the suite now checks both; its contract run is pending |
 | GF28 | **The reason for DB-3's decision assumes that CMS users define collections.** They cannot: core only reads definitions from `.genoacms/collections`, which the operator writes (author, 2026-09-30). A reserved collection name is therefore at risk only from an operator's mistake. | fixed: the reason corrected |
+
+| GF47 | *History.* **A condition that the key equals an ID fails beside an inequality on another field.** Breaks DATA-9: `getCollection` throws Firestore's `INVALID_ARGUMENT`, "Equality on key is not allowed if there are other inequality fields", and no index helps. An MCP agent's `list_documents` meets it today. Cause: the adapter sends both to Firestore, and the conformance suite never combines them. Found 2026-12-22 by a read-only query against the project `genoacms` for RFC-0077. | fixed, RFC-0077 (`708a6793`) |
 
 ### History
 
@@ -87,7 +89,9 @@ A collection reference `{ name }` addresses the Firestore collection `name` in t
 
 #### DB-5 · Reading a collection
 
-`getCollection(ref, params)` is a Firestore query (DATA-8 to DATA-10): one `where` per condition, with the field as a `FieldPath` and the key field as `FieldPath.documentId()`; ordered by each field of an inequality condition, in name order, then by document ID; `limit` as given, and every fetched document filtered again with the contract's matching, so the adapter fetches on until it has `limit` matches or the query ends. A key condition on an ID Firestore cannot hold (empty, with `/`, `.`, `..`, matching `__.*__`, or over 1500 bytes) answers an empty page for `==`, ignores `!=`, and is applied in process for an order condition. The page token holds the last document's values of the inequality fields, in order, and its ID; one with another number of values is refused with `database/invalid-query:`. Every document read has the key field equal to its ID. A `FAILED_PRECONDITION` naming a missing index becomes `UnsupportedQueryError` (DATA-11).
+`getCollection(ref, params)` is a Firestore query (DATA-8 to DATA-10): one `where` per condition, with the field as a `FieldPath` and the key field as `FieldPath.documentId()`; ordered by each field of an inequality condition, in name order, then by document ID; `limit` as given, and every fetched document filtered again with the contract's matching, so the adapter fetches on until it has `limit` matches or the query ends. A key condition on an ID Firestore cannot hold (empty, with `/`, `.`, `..`, matching `__.*__`, or over 1500 bytes) answers an empty page for `==`, ignores `!=`, and is applied in process for an order condition. When a condition sets the key equal to an ID, that condition alone is sent, and the others are applied in process (GF47). The page token holds the last document's values of the inequality fields, in order, and its ID; one with another number of values is refused with `database/invalid-query:`. Every document read has the key field equal to its ID. A `FAILED_PRECONDITION` naming a missing index becomes `UnsupportedQueryError` (DATA-11).
+
+`textSearch` answers `{ match: 'prefix', ignoresCase: false }` for every field (DATA-13). A search term becomes two conditions on its field, `>=` the text and `<` the smallest string, by UTF-8 bytes, above every string that starts with it, and both are queried, ordered and paged as any other condition; a text made only of U+10FFFF has no second one.
 
 
 - Test: `packages/adapter-gcp/src/database/runtime.test.ts`, `packages/adapter-gcp/test/conformance.test.ts` (unverified: the contract level, against the real store, has not run)

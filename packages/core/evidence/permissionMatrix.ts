@@ -50,6 +50,7 @@ const matrixOperations = [
   'getUserCollectionReferences',
   'getUserCollectionReference',
   'getUserCollection',
+  'getUserSearchableFields',
   'getUserDocument',
   'createUserDocument',
   'updateUserDocument',
@@ -189,7 +190,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     grants: [collectionGrant('db:collection:read')],
     allowed: [
       'getUserCollectionReferences', 'getUserCollectionReference',
-      'getUserCollection', 'getUserDocument'
+      'getUserCollection', 'getUserSearchableFields', 'getUserDocument'
     ]
   },
   /** The collection counterpart of `StorageUploader`, guarding the same catalog property. */
@@ -203,7 +204,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     grants: [collectionGrant('db:collection:read'), collectionGrant('db:collection:write')],
     allowed: [
       'getUserCollectionReferences', 'getUserCollectionReference',
-      'getUserCollection', 'getUserDocument',
+      'getUserCollection', 'getUserSearchableFields', 'getUserDocument',
       'createUserDocument', 'updateUserDocument'
     ]
   },
@@ -215,7 +216,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     ],
     allowed: [
       'getUserCollectionReferences', 'getUserCollectionReference',
-      'getUserCollection', 'getUserDocument',
+      'getUserCollection', 'getUserSearchableFields', 'getUserDocument',
       'createUserDocument', 'updateUserDocument', 'deleteUserDocument', 'deleteUserDocuments'
     ]
   },

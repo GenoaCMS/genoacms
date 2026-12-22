@@ -2,7 +2,7 @@
   import type { SchemaObject } from '#lib/script/schema.js'
   import type { InputValue } from '#lib/components/editors/types.js'
   import Input from './Input.svelte'
-  import { fieldHint, fieldKindOf, isCompact, isHidden, isLabellable } from './fieldKind'
+  import { fieldHint, fieldKindOf, isCompact, isHidden, isLabellable } from '#lib/script/database/fieldKind.js'
 
   interface Props {
     name: string

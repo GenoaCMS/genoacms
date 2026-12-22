@@ -27,7 +27,8 @@ const testCollection = {
         format: 'markdown'
       }
     }
-  }
+  },
+  uiSchema: { name: { searchable: true }, isA: { searchable: true } }
 }
 
 /** @type {CollectionReference} */
@@ -49,7 +50,8 @@ const authors = {
       },
       avatar: nullableStorageResource
     }
-  }
+  },
+  uiSchema: { name: { searchable: true }, role: { searchable: true } }
 }
 
 const heroSection = {

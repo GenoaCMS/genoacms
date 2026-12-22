@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DocumentNotFoundError } from '@genoacms/contracts/database'
 import type { Adapter, CollectionReference } from '@genoacms/contracts/database'
-import { checkQuery, checkValues, decodeToken, encodeToken, matches } from '@genoacms/contracts/database/query'
+import { checkQuery, checkValues, decodeToken, encodeToken, matches, matchesSearch } from '@genoacms/contracts/database/query'
 import type { Parsed } from './requests'
 
 type Data = Record<string, unknown>
@@ -31,13 +31,16 @@ const afterToken = (token: string | undefined): string | undefined => {
   return value.after
 }
 
+const textSearch: Adapter['textSearch'] = () => ({ match: 'contains', ignoresCase: false })
+
 const getCollection: Adapter['getCollection'] = async (reference, params) => {
-  checkQuery(params)
+  checkQuery(params, reference.primaryKey.key)
   const after = afterToken(params?.pageToken)
   const matching = idsInOrder(reference.name)
     .filter(id => after === undefined || id > after)
     .map(id => ({ id, data: withKey(reference, id, documentsOf(reference.name).get(id) as Data) }))
     .filter(({ data }) => matches(data, params?.where ?? []))
+    .filter(({ data }) => matchesSearch(data, params?.search ?? [], field => textSearch(reference, field)))
   const limit = params?.limit
   const page = limit === undefined ? matching : matching.slice(0, limit)
   const documents = page.map(({ id, data }) => ({ reference: { collection: reference, id }, data })) as never
@@ -83,6 +86,7 @@ const memoryDatabase = {
   getDocument,
   updateDocument,
   deleteDocument,
+  textSearch,
   clear (): void {
     collections.clear()
   },

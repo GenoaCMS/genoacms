@@ -17,8 +17,8 @@ interface CollectionReference {
   schema: JsonSchema
   uiSchema?: CollectionUiSchema
 }
-/** How the CMS shows each field, keyed by field name. Adapters ignore it. */
-type CollectionUiSchema = Record<string, { showPreview?: boolean }>
+/** How the CMS shows each field and whether it can be searched, keyed by field name. Adapters ignore it. */
+type CollectionUiSchema = Record<string, { showPreview?: boolean, searchable?: boolean }>
 interface DocumentReference<C extends CollectionReference> {
   collection: C
   id: string
@@ -29,8 +29,19 @@ interface Condition {
   operator: '==' | '!=' | '<' | '<=' | '>' | '>='
   value: Comparable
 }
+/** A text that `field` is searched for, matched as the adapter's `textSearch` declares. */
+interface SearchTerm {
+  field: string
+  text: string
+}
+/** How an adapter matches a search term on a field. */
+interface TextSearch {
+  match: 'prefix' | 'contains' | 'words'
+  ignoresCase: boolean
+}
 interface QueryParams {
   where?: Condition[]
+  search?: SearchTerm[]
   limit?: number
   pageToken?: string
 }
@@ -54,6 +65,8 @@ export type {
   DocumentReference,
   Comparable,
   Condition,
+  SearchTerm,
+  TextSearch,
   QueryParams,
   Document,
   DocumentSnapshot,

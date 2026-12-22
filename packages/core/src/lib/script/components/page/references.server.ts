@@ -6,7 +6,7 @@ import { collectionFields } from '#lib/script/database/fields.js'
 import { asSchemaObject } from '#lib/script/schema.js'
 import type { DocumentReferenceValue } from '#lib/script/components/componentHeader/attribute/types.js'
 import type { CollectionReference } from '@genoacms/contracts/database'
-import { fieldKindOf, type FieldKind } from '../../../../routes/(admin)/collections/[collectionName]/Editor/fieldKind'
+import { fieldKindOf, type FieldKind } from '#lib/script/database/fieldKind.js'
 import { PageEditError, type AddedReference } from './edits'
 import type { ComponentNode } from './entry/types'
 

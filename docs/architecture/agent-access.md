@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 prefix: T
 codes: [AGT, MCP, TOL]
-verified: 2587e32c
+verified: 4010a2e2
 ---
 
 # Agent access
@@ -151,6 +151,7 @@ sequenceDiagram
 | TU17 | 2026-11-20, RFC-0047: creating an agent with roles, changing its roles, and issuing a new token to an agent holding roles also need `config:roles:manage`, as for accounts (`authorization.md` ZU13). TU6 still holds for an agent with no roles. | AGT-3 |
 | TU18 | 2026-11-21, RFC-0047. An agent's roles are refused when a name repeats, with `user/duplicate-roles` as an account's are, so a stored list of roles is a set (TF5). | AGT-3 |
 | TU19 | 2026-12-13, RFC-0065. An agent sets a page's webhook URLs with `set_webhook_urls`, as a person does on the node editor and with the same permission, `pages:publish` (`components.md` PGE-18); `get_page` shows them only to an agent holding it (ND28). `config:webhooks:manage` is beyond an agent's ceiling. | TOL-8, TOL-17, TOL-30, AGT-5 |
+| TU20 | 2026-12-22: what a store or a service says when it fails stays in the server log for agents too, as `shell.md` VD2 and `storage.md` BD9 decide for the screens. An agent gets a message of core's own and a reference. Refusals an agent can act on, such as wrong arguments, a denial or a conflict, keep their full text. Done for a query that needs an index (RFC-0077). **New** for every other failure, in an RFC of its own, not yet written. | TF7, TF8; TOL-19, MCP-4 |
 | TF5 | *History.* **An agent can be stored with a role named twice, and a comparison that miscounted it would let an account manager change the agent's roles with every test passing.** Breaks AGT-3: the roles are compared as sets. Cause: `createAgent` and `updateAgent` accept a repeated name, which accounts refuse (`authorization.md` ADM-3), and no test repeats one; comparing by length lets `['Editor', 'Editor']` become `['Editor', 'Publisher']` without `config:roles:manage`. Decided by TU18. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`471437ff`) |
 | TF6 | *History.* **A change to an agent that loses a race could restore its old roles or issue a token to an agent now holding roles, and no test would notice; nor would most of AGT-3's order reversed.** Breaks AGT-3: the write is conditional on the stored agents that were read, and the checks run in the stated order. Cause: no test changes `agents.json` between the read and the write, and the order is tested only for creating with an unknown role, by a principal holding `config:users:manage`. The code holds today: the write fails with `conflict/modified-since`. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`46209b50`) |
 
@@ -230,6 +231,8 @@ upload carries no content type.
 | # | Finding | State |
 | :-- | :-- | :-- |
 | TF1 | *History.* **An agent's edits are not recorded on the server.** As for people (`components.md` NF13), nothing records which principal saved a header, a body or a page entry. A publication names its publisher (`components.md` PUB-4), so what an agent publishes is attributable; what it only saved, or built, is not. | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
+| TF7 | *History.* **An agent gets the store's own error for a query that needs an index, and the server logs nothing.** Breaks nothing: TOL-19 stated it, against `shell.md` VD2, which came later. The text names the project and its fields, and reaches the AI provider's conversation. Cause: the error's message has the form of a refusal, so it is passed on whole and not logged. Found 2026-12-22 by reading `mcp/protocol.ts`. | fixed, RFC-0077 (`4010a2e2`) |
+| TF8 | **An agent gets the raw message of any unexpected failure.** `tools/failed: <message>` (MCP-4) passes on what a store or a service said, which can name projects, buckets or accounts, where a screen shows a reference only (`shell.md` SHL-2). The log holds the message without its stack or its causes. Found 2026-12-22 by reading `mcp/protocol.ts`. | open; for an RFC of its own |
 
 ### History
 
@@ -680,9 +683,12 @@ schema }` of the collection's definition (COL-2, COL-4). A collection that does 
 documents as the database contract queries it (`contracts/database.md` DATA-8 to DATA-10), each with
 only its readable fields (`collections.md` DOC-2): `{ documents: Array<{ id, data }>, next }`, `next`
 absent on the last page. `limit` is 1 to 200, 50 by default. A condition on a field the agent may
-not read fails with `documents/unreadable-field: <field>` before the database is queried. Malformed
-parameters fail with the contract's `database/invalid-query: <reason>`, and a query the store cannot
-serve with `database/unsupported-query: <reason>` (DATA-11).
+not read, the key field aside, fails with `documents/unreadable-field: <field>` before the database
+is queried (`collections.md` DOC-9). Malformed
+parameters fail with the contract's `database/invalid-query: <reason>`. A query the store cannot
+serve (DATA-11) fails with `database/unsupported-query: The database needs an index for this query.
+Reference: <errorId>`, `errorId` being a new UUID under which the full error is logged as
+`shell.md` SHL-2 logs an unexpected error. The answer never holds the store's reason (TU20).
 
 - Test: `packages/core/src/lib/script/mcp/tools/collections.test.ts`
 - Level: unit

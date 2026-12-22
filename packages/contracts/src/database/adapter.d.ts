@@ -1,4 +1,4 @@
-import type { CollectionReference, DocumentReference, DocumentSnapshot, CollectionPage, QueryParams, Document, UpdateSnapshot } from './types.d.ts'
+import type { CollectionReference, DocumentReference, DocumentSnapshot, CollectionPage, QueryParams, Document, UpdateSnapshot, TextSearch } from './types.d.ts'
 
 type createDocument = <C extends CollectionReference>(reference: C, document: Document<C>) => Promise<DocumentSnapshot<C>>
 
@@ -9,6 +9,8 @@ type updateDocument = <C extends CollectionReference, D extends DocumentReferenc
 
 type deleteDocument = <C extends CollectionReference, D extends DocumentReference<C>>(reference: D) => Promise<void>
 
+type textSearch = (reference: CollectionReference, field: string) => TextSearch
+
 interface Adapter {
   createDocument: createDocument
 
@@ -18,6 +20,8 @@ interface Adapter {
   updateDocument: updateDocument
 
   deleteDocument: deleteDocument
+
+  textSearch: textSearch
 }
 
 export default Adapter

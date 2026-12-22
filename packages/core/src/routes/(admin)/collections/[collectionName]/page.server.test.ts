@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Grant } from '#lib/script/authorization/grants.js'
+import { UnsupportedQueryError } from '@genoacms/contracts/database'
 
 const service = vi.hoisted(() => ({
   getUserCollectionReference: vi.fn(),
   getUserCollection: vi.fn(),
+  getUserSearchableFields: vi.fn(),
   deleteUserDocuments: vi.fn()
 }))
 
@@ -26,9 +28,16 @@ function submit (fields: Record<string, string>): Promise<unknown> {
   return (actions.delete as (event: unknown) => Promise<unknown>)(event)
 }
 
+const loadEvent = (search = ''): Parameters<typeof load>[0] => ({
+  params: { collectionName: 'articles' },
+  locals: { auth },
+  url: new URL(`http://localhost/collections/articles${search}`)
+}) as unknown as Parameters<typeof load>[0]
+
 beforeEach(() => {
   vi.clearAllMocks()
   service.getUserCollectionReference.mockResolvedValue(articles)
+  service.getUserSearchableFields.mockResolvedValue([])
   service.deleteUserDocuments.mockImplementation(async (_ctx, _collection, ids: string[]) => ({ done: ids, failed: [] }))
 })
 
@@ -37,20 +46,100 @@ describe('loading the listing', () => {
     const documents = [{ reference: { collection: articles, id: 'first' }, data: { title: 'First' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
 
-    const data = await load({ params: { collectionName: 'articles' }, locals: { auth } } as unknown as Parameters<typeof load>[0])
+    const data = await load(loadEvent())
 
     expect(service.getUserCollection).toHaveBeenCalledTimes(1)
     expect(service.getUserCollection).toHaveBeenCalledWith(auth, articles, { limit: 50 })
-    expect(data).toEqual({ collectionReference: articles, documents, next: 'tok-2' })
+    expect(data).toEqual({ collectionReference: articles, searchable: [], search: [], documents, next: 'tok-2' })
   })
 
   it('LST-1: load returns no next when the first page is the last', async () => {
     service.getUserCollection.mockResolvedValue({ documents: [] })
 
-    const data = await load({ params: { collectionName: 'articles' }, locals: { auth } } as unknown as Parameters<typeof load>[0])
+    const data = await load(loadEvent())
 
     expect(service.getUserCollection).toHaveBeenCalledWith(auth, articles, { limit: 50 })
     expect(data.next).toBeUndefined()
+  })
+})
+
+interface Searched {
+  documents: unknown[]
+  searchable: unknown[]
+  search: unknown[]
+  missingIndex: { errorId: string }
+}
+
+describe('searching the listing', () => {
+  const nameField = { name: 'name', kind: 'text', options: [], textSearch: { match: 'prefix', ignoresCase: false } }
+  const open = async (search: string): Promise<Searched> => await load(loadEvent(search)) as unknown as Searched
+
+  beforeEach(() => {
+    service.getUserSearchableFields.mockResolvedValue([nameField])
+    service.getUserCollection.mockResolvedValue({ documents: [] })
+  })
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('LST-1, LST-7: load searches with the address', async () => {
+    const documents = [{ reference: { collection: articles, id: 'first' }, data: { name: 'Ada' } }]
+    service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
+
+    const data = await open('?search.name=Ada')
+
+    expect(service.getUserSearchableFields).toHaveBeenCalledWith(auth, articles)
+    expect(service.getUserCollection).toHaveBeenCalledWith(auth, articles, { search: [{ field: 'name', text: 'Ada' }], limit: 50 })
+    expect(data).toMatchObject({ searchable: [nameField], search: [{ field: 'name', value: 'Ada' }], documents, next: 'tok-2' })
+  })
+
+  it('LST-7: an unreadable, an unmarked and an unknown field answer alike', async () => {
+    service.getUserCollectionReference.mockResolvedValue({ ...articles, uiSchema: { name: { searchable: true }, markdown: { searchable: true } } })
+
+    for (const field of ['markdown', 'body', 'nothing']) {
+      await expect(open(`?search.name=a&search.${field}=x`))
+        .rejects.toMatchObject({ status: 400, body: { message: `unsearchable-field: ${field}` } })
+    }
+    expect(service.getUserCollection).not.toHaveBeenCalled()
+  })
+
+  it('LST-7: a value its field cannot hold answers 400', async () => {
+    service.getUserSearchableFields.mockResolvedValue([{ name: 'count', kind: 'number', options: [] }])
+
+    await expect(open('?search.count=x')).rejects.toMatchObject({ status: 400, body: { message: 'invalid-search: count' } })
+    expect(service.getUserCollection).not.toHaveBeenCalled()
+  })
+
+  it('LST-7: a missing index is reported with a reference only', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    service.getUserCollection.mockRejectedValue(new UnsupportedQueryError('SECRET-REASON'))
+
+    const data = await open('?search.name=Ada')
+
+    expect(data).toMatchObject({ documents: [], searchable: [nameField], search: [{ field: 'name', value: 'Ada' }] })
+    expect(data.missingIndex.errorId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(JSON.stringify(data)).not.toContain('SECRET-REASON')
+    const log = logged.mock.calls.flat().map(String).join('\n')
+    expect(log).toContain(`[genoacms:error] [${data.missingIndex.errorId}]`)
+    expect(log).toContain('SECRET-REASON')
+  })
+
+  it('LST-7: the document id is searched under the name of the key field', async () => {
+    const slugged = { ...articles, primaryKey: { key: 'slug', schema: { type: 'string' } } }
+    service.getUserCollectionReference.mockResolvedValue(slugged)
+
+    await open('?search.slug=d1')
+
+    expect(service.getUserCollection).toHaveBeenCalledWith(auth, slugged, { where: [{ field: 'slug', operator: '==', value: 'd1' }], limit: 50 })
+  })
+
+  it('LST-7: any other failure propagates', async () => {
+    const failure = new Error('the store is down')
+    service.getUserCollection.mockRejectedValue(failure)
+    await expect(open('?search.name=Ada')).rejects.toBe(failure)
+
+    const unsupported = new UnsupportedQueryError('a listing without a search')
+    service.getUserCollection.mockRejectedValue(unsupported)
+    await expect(open('')).rejects.toBe(unsupported)
   })
 })
 

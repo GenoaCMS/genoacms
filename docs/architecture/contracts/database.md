@@ -2,7 +2,7 @@
 type: architecture
 title: Database contract
 codes: [DATA]
-verified: 260cf681
+verified: 4010a2e2
 ---
 
 # Database contract
@@ -15,13 +15,14 @@ Part of the [service contracts](README.md). Markers, IDs and test references as 
 
 The database contract is what every database adapter implements and core consumes: five methods
 over the documents of a collection, `createDocument`, `getDocument`, `getCollection`,
-`updateDocument` and `deleteDocument`. A collection is a Firestore collection, a DynamoDB table or a
+`updateDocument` and `deleteDocument`, and `textSearch`, which says how the adapter matches a
+searched text (RFC-0077). A collection is a Firestore collection, a DynamoDB table or a
 Postgres table; core routes each collection to its adapter ([`host.md`](../host.md)) and adds
 permissions, field restrictions and validation on top ([`collections.md`](../collections.md) DOC).
 
 ```
 core document service ──▶ Adapter ──▶ Firestore (adapter-gcp)
-  getCollection(ref, { where, limit, pageToken }) ─▶ { documents, next }   DynamoDB (adapter-aws)
+  getCollection(ref, { where, search, limit, pageToken }) ─▶ { documents, next }   DynamoDB (adapter-aws)
   createDocument · getDocument · updateDocument · deleteDocument            Postgres (adapter-postgres)
 ```
 
@@ -40,6 +41,7 @@ on nested fields; composite keys.
 | CU15 | 2026-10-28: updating a document that does not exist fails with a typed error, `DocumentNotFoundError`, and writes nothing. | DATA-6, DATA-12 |
 | CU16 | 2026-10-28: a document holds JSON values only; any other value is refused before any request. | DATA-2 |
 | CU17 | 2026-10-28: a document holds only values every store can hold, so it can move between stores unchanged: no array directly inside an array, no number outside DynamoDB's range, no string that is not well-formed Unicode or holds U+0000, nothing circular or sparse (CF65). | DATA-2 |
+| CU23 | 2026-12-21, RFC-0077: one search contract for every store. A query searches fields for text, and the adapter declares per field how strongly it matches, whole words included, so a weaker store offers a weaker search through the same contract. | CD20; DATA-8, DATA-13 |
 
 **CD12. Pages in the store's own order, continued with an opaque cursor (DATA-8, DATA-10).** The
 caller chooses neither the order nor an offset; `next` encodes where the store stopped.
@@ -58,8 +60,8 @@ document whose field is missing, or holds another type, matches no condition on 
 compares a value of another type as false, and Postgres compares typed columns, with the `C`
 collation giving byte order. Anything richer, such as case folding or locale order, would differ
 between them.
-*Cost:* `'10' < '9'`, and a number stored as a string is not found by a numeric condition. There is
-no case-insensitive search.
+*Cost:* `'10' < '9'`, and a number stored as a string is not found by a numeric condition. No
+condition ignores case; a search term may (CD20).
 
 **CD14. The key is in the data, and only the store writes it (DATA-3).** A read returns the key field
 equal to `reference.id`; a create ignores it, an update refuses a different value.
@@ -74,6 +76,29 @@ required cannot validate a submission to create, which does not have it yet.
 draws a UUID, and a Postgres table may have a default; in each the store or its adapter knows how
 to make a unique one, and a caller-chosen ID would need a conditional create in each.
 *Cost:* no natural keys: a slug is a field, not the ID.
+
+**CD20. A search term is matched as strongly as the store can, and the adapter says how (DATA-13).**
+(RFC-0077.) `search` stands beside `where`, and `textSearch(reference, field)` declares the
+match, `prefix`, `contains` or `words`, and whether it ignores case. The adapters of this repository
+declare:
+
+| Adapter | Match | Ignores case | How | What it reads |
+| :-- | :-- | :-- | :-- | :-- |
+| `adapter-gcp` | `prefix` | no | a range on the field (DB-5) | the matches only |
+| `adapter-aws` | `contains` | no | `contains()` in the scan's filter (DDB-5) | the table, until the page is full |
+| `adapter-postgres` | `contains` | yes | `ILIKE` | the table, unless the field has a `pg_trgm` index |
+
+*Why:* Firestore's core operations can only match the start of a text, case included. Holding every
+store to that would waste what the others do without any preparation, and leaving search out of the
+contract would give each store its own. A condition cannot carry it, because CD13 fixes one meaning
+of a condition for every store. The strength is declared for a field, not for the adapter, because a
+project can prepare one field for a stronger search: Firestore projects keep the words of a text in
+an array and query it with `array-contains`, and its Enterprise edition has a text index, in preview
+(Google's documentation, read 2026-12-21). Both match whole words, hence `words`, which no adapter
+here declares yet.
+*Cost:* the same search finds different documents on different stores, and a project that moves to a
+weaker one loses matches without an error. The caller has to show the user how a field matches.
+`textSearch` is required, so an adapter written elsewhere must add it.
 
 ### Findings
 
@@ -139,14 +164,15 @@ interface CollectionReference {
   schema: JsonSchema
   uiSchema?: CollectionUiSchema
 }
-type CollectionUiSchema = Record<string, { showPreview?: boolean }>
+type CollectionUiSchema = Record<string, { showPreview?: boolean, searchable?: boolean }>
 interface DocumentReference<C extends CollectionReference> { collection: C, id: string }
 interface DocumentSnapshot<C> { reference: DocumentReference<C>, data: Document<C> }
 interface CollectionPage<C> { documents: Array<DocumentSnapshot<C>>, next?: string }
 ```
 
 `primaryKey.key` names the one field holding a document's ID, and `id` is a string. `uiSchema` is
-keyed by field name and tells the CMS how to show a field; an adapter ignores it.
+keyed by field name and tells the CMS how to show a field and whether it can be searched
+(`collections.md` COL-4); an adapter ignores it.
 
 - Test: `packages/contracts/src/database/types.test-d.ts` (unverified: the types other than `CollectionReference`, checked by the compiler)
 - Level: unit
@@ -222,27 +248,36 @@ and deleting by an ID the store cannot hold sends no request.
 ```ts
 type Comparable = string | number | boolean | null
 interface Condition { field: string, operator: '==' | '!=' | '<' | '<=' | '>' | '>=', value: Comparable }
+interface SearchTerm { field: string, text: string }
 interface QueryParams {
   where?: Condition[]                 // all must hold
+  search?: SearchTerm[]               // all must hold, together with where (DATA-13)
   limit?: number                      // an integer from 1 to 1000
-  pageToken?: string                  // the `next` of the page before, with the same where and limit
+  pageToken?: string                  // the `next` of the page before, with the same where, search and limit
 }
 type getCollection = <C>(reference: C, params?: QueryParams) => Promise<CollectionPage<C>>
 ```
 
-`params` is `undefined` or a plain object with no keys but these; `where` is a dense array; `field`
+`params` is `undefined` or a plain object with no keys but these; `where` and `search` are dense arrays; `field`
 is a top-level field's name, taken literally, the key field included. A parameter outside these, or a
 `pageToken` that is malformed, whose decoded payload is not of the store's token shape, or does not
 fit the query and collection it is given with where the store's token holds enough to tell (a store
 whose token is only an ID cannot), throws `database/invalid-query: <reason>` before any request. A well-formed token of the same query moves
-only where the page starts.
+only where the page starts. The reasons for `search`:
 
-- Test: `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js`
+| Case | Reason |
+| :-- | :-- |
+| `search` is not a dense array | `search is not a dense array` |
+| a term is not an object with a string `field` and a string `text` | `search[<i>] is not a search term` |
+| `text` is `''`, is not well-formed Unicode or holds U+0000 | `search[<i>].text is not a searchable text` |
+| `field` is the key field | `search[<i>].field is the key` |
+
+- Test: `packages/adapter-aws/src/database/runtime.test.ts`, `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/src/database/runtime.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js`, `packages/core/src/lib/script/database/user.server.test.ts`
 - Level: unit, conformance
 
 #### DATA-9 · Which documents match
 
-A document matches when it matches every condition. It matches a condition when its field holds a
+A document matches when it matches every condition and every search term (DATA-13). It matches a condition when its field holds a
 value of the condition value's JSON type, and the comparison holds: numbers by value, strings by
 their UTF-8 bytes, `false` before `true`; `null` is only equal to `null`, so `<`, `<=`, `>` and `>=`
 with `null` match nothing. A document whose field is missing, or holds another type, an array or an
@@ -275,6 +310,29 @@ store says.
 
 - Test: `packages/adapter-gcp/src/database/runtime.test.ts`
 - Level: unit
+
+#### DATA-13 · Searching text
+
+```ts
+interface TextSearch { match: 'prefix' | 'contains' | 'words', ignoresCase: boolean }
+type textSearch = (reference: CollectionReference, field: string) => TextSearch
+```
+
+Every adapter has the member `textSearch`. It returns how a search term on `field` is matched, sends
+no request, and answers the same for the adapter's lifetime.
+
+| Case | Outcome |
+| :-- | :-- |
+| `match: 'prefix'` | a document matches a term when its field holds a string that starts with `text` |
+| `match: 'contains'` | a document matches a term when its field holds a string that contains `text` |
+| `match: 'words'` | a document matches a term when its field holds each word of `text` as a whole word, words being divided as the store or the project divides them; a `text` without a word matches nothing |
+| `ignoresCase: false` | characters are equal only when they are the same |
+| `ignoresCase: true` | `A` to `Z` equal `a` to `z`; other letters are folded as the store folds them |
+| the field is missing, or holds no string | the document matches no term on it |
+| `text` holds a character the store treats as a pattern, such as `%`, `_` or `\` | it is matched as itself |
+
+- Test: `packages/adapter-aws/src/database/runtime.test.ts`, `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-gcp/src/database/runtime.test.ts`, `packages/adapter-gcp/test/conformance.test.ts`, `packages/adapter-postgres/src/runtime.test.js`, `packages/adapter-postgres/test/conformance.test.js`, `packages/conformance/src/database.js`, `packages/contracts/src/database/query.test.js` (unverified: the contract level against DynamoDB has not run)
+- Level: unit, conformance, contract
 
 ### Failures
 

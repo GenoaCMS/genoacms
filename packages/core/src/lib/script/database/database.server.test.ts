@@ -17,6 +17,7 @@ const bucket = vi.hoisted(() => ({
 }))
 const registry = vi.hoisted(() => ({ keys: new Map<string, Uint8Array>(), isUnreachable: false }))
 const recorded = vi.hoisted(() => [] as Array<{ database: string, operation: string, reference: unknown }>)
+const configured = vi.hoisted(() => [] as unknown[])
 
 vi.mock('$app/env', () => environment)
 
@@ -69,7 +70,7 @@ vi.mock('#lib/script/signing/rootKey.server.js', () => ({ loadRootKey: async () 
 const articles = { name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object' } }
 const logs = { name: 'logs', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object', properties: { line: { type: 'string' } } } }
 
-function recordingAdapter (database: string): Record<string, (reference: unknown) => Promise<unknown>> {
+function recordingAdapter (database: string): Record<string, (reference: unknown) => unknown> {
   const operation = (name: string) => async (reference: unknown) => {
     recorded.push({ database, operation: name, reference })
     return undefined
@@ -79,7 +80,8 @@ function recordingAdapter (database: string): Record<string, (reference: unknown
     getCollection: operation('getCollection'),
     getDocument: operation('getDocument'),
     updateDocument: operation('updateDocument'),
-    deleteDocument: operation('deleteDocument')
+    deleteDocument: operation('deleteDocument'),
+    textSearch: () => ({ match: 'prefix', ignoresCase: false })
   }
 }
 
@@ -89,7 +91,7 @@ vi.mock('#lib/script/host.server.js', () => {
   return {
     host: {
       databases: ['main', 'archive'],
-      collections: [articles],
+      collections: configured,
       databaseForCollection: async (collection: string) => {
         if (collection === 'articles') return adapters.main
         throw notFound(collection)
@@ -137,6 +139,7 @@ beforeEach(() => {
   registry.keys = new Map([[trusted.signing.keyId, trusted.publicKey]])
   registry.isUnreachable = false
   recorded.length = 0
+  configured.splice(0, configured.length, articles)
 })
 
 describe('the catalog', () => {
@@ -234,6 +237,30 @@ describe('resolving a definition', () => {
     const { getCollectionReference } = await importModule()
 
     await expect(getCollectionReference('logs')).rejects.toThrow('registry/unreachable')
+  })
+})
+
+describe('searchable marks', () => {
+  const markingAList = (definition: typeof articles) => ({
+    ...definition,
+    schema: { type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } },
+    uiSchema: { tags: { searchable: true } }
+  })
+
+  it('COL-2, COL-4: resolving a definition with an unsearchable field fails', async () => {
+    configured.splice(0, configured.length, markingAList(articles))
+    bucket.objects[logsPath] = signed('archive', markingAList(logs), trusted.signing)
+    const { getCollectionReference } = await importModule()
+
+    await expect(getCollectionReference('articles')).rejects.toThrow('collection/unsearchable-field: articles.tags')
+    await expect(getCollectionReference('logs')).rejects.toThrow('collection/unsearchable-field: logs.tags')
+  })
+
+  it('COL-4: an unsearchable field of a configured definition fails the build', async () => {
+    environment.building = true
+    configured.splice(0, configured.length, markingAList(articles))
+
+    await expect(importModule()).rejects.toThrow('collection/unsearchable-field: articles.tags')
   })
 })
 

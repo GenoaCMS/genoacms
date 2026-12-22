@@ -148,3 +148,181 @@ describe('page tokens', () => {
     for (const token of forged) expect(() => decodeToken(token), String(token)).toThrow('database/invalid-query: unknown page token')
   })
 })
+
+const searchFor = (text, field = 'a') => ({ field, text })
+const refusal = (reason) => new Error(`database/invalid-query: ${reason}`)
+const declared = (match, ignoresCase) => () => ({ match, ignoresCase })
+
+const isMatch = async (data, text, textSearch, field = 's') =>
+  (await load()).matchesSearch(data, [searchFor(text, field)], textSearch)
+
+const seededRandom = (seed) => {
+  let state = seed
+  return () => {
+    state = (state + 0x6D2B79F5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const GENERATOR_SEED = 77
+const GENERATED_CASES = 20_000
+const CHARACTERS = ['a', 'b', 'A', 'z', 'é', '%', '_', '\\', '\u{D7FF}', '\u{E000}', '\u{E001}', '\u{FFFF}', '\u{10000}', '😀', '\u{10FFFE}', '\u{10FFFF}']
+
+const nextCharacter = (character) => {
+  const code = character.codePointAt(0)
+  if (code === 0x10FFFF) return ''
+  return String.fromCodePoint(code === 0xD7FF ? 0xE000 : code + 1)
+}
+
+function prefixCases () {
+  const random = seededRandom(GENERATOR_SEED)
+  const below = (limit) => Math.floor(random() * limit)
+  const characters = (minimum, maximum) =>
+    Array.from({ length: minimum + below(maximum - minimum + 1) }, () => CHARACTERS[below(CHARACTERS.length)]).join('')
+  const beginningOf = (text) => [...text].slice(0, -1).join('')
+  const lastOf = (text) => [...text].at(-1)
+  const strings = [
+    text => text + characters(0, 2),
+    () => characters(0, 4),
+    text => beginningOf(text) + characters(0, 2),
+    text => beginningOf(text) + nextCharacter(lastOf(text)) + characters(0, 1),
+    text => beginningOf(beginningOf(text)) + nextCharacter(lastOf(beginningOf(text)) ?? 'a')
+  ]
+  return Array.from({ length: GENERATED_CASES }, () => {
+    const text = characters(1, 3)
+    return { text, string: strings[below(strings.length)](text) }
+  })
+}
+
+describe('searching', () => {
+  it('DATA-8: checkQuery refuses what is not a search term', async () => {
+    const { checkQuery } = await load()
+    const term = searchFor('x')
+    for (const params of [{ search: [] }, { search: [term, searchFor(' ', 'b'), searchFor('%_\\ 😀')] }]) {
+      expect(() => checkQuery(params, 'id'), JSON.stringify(params)).not.toThrow()
+    }
+    expect(() => checkQuery({ search: [searchFor('x', 'id')] })).not.toThrow()
+
+    const notDense = [null, 'x', 5, {}, { 0: term, length: 1 }, [, term], [term, , term]] // eslint-disable-line no-sparse-arrays
+    for (const search of notDense) {
+      expect(() => checkQuery({ search }, 'id'), JSON.stringify(search)).toThrow(refusal('search is not a dense array'))
+    }
+
+    const notTerms = [null, undefined, 'x', 5, [], {}, { field: 'a' }, { text: 'x' }, { field: 1, text: 'x' }, { field: 'a', text: 1 }, { field: 'a', text: null }]
+    for (const candidate of notTerms) {
+      expect(() => checkQuery({ search: [term, candidate] }, 'id'), JSON.stringify(candidate)).toThrow(refusal('search[1] is not a search term'))
+    }
+
+    for (const text of ['', 'a\u0000', '\uD800', 'a\uDC00b']) {
+      expect(() => checkQuery({ search: [term, searchFor(text)] }, 'id'), JSON.stringify(text)).toThrow(refusal('search[1].text is not a searchable text'))
+    }
+
+    expect(() => checkQuery({ search: [term, searchFor('x', 'id')] }, 'id')).toThrow(refusal('search[1].field is the key'))
+    expect(() => checkQuery({ search: [searchFor('x', 'slug')] }, 'slug')).toThrow(refusal('search[0].field is the key'))
+  })
+
+  it('DATA-8: checkQuery refuses a function as a term, as it does as a condition', async () => {
+    const { checkQuery } = await load()
+    const callable = Object.assign(() => {}, { field: 'a', text: 'x', operator: '==', value: 1 })
+
+    expect(() => checkQuery({ search: [callable] }, 'id')).toThrow(refusal('search[0] is not a search term'))
+    expect(() => checkQuery({ where: [callable] }, 'id')).toThrow(refusal('where[0] is not a condition'))
+  })
+
+  it('DATA-13: matchesSearch matches as declared', async () => {
+    const { matchesSearch } = await load()
+    const data = { s: 'Hello World', n: 1, z: null, l: ['Hello'] }
+    const texts = ['Hello', 'hello', 'Hel', 'hel', 'llo Wo', 'LLO wO', 'World', 'world', 'World Hello', 'Hello World', 'Help']
+    const outcomes = [
+      ['prefix', false, ['Hello', 'Hel', 'Hello World']],
+      ['prefix', true, ['Hello', 'hello', 'Hel', 'hel', 'Hello World']],
+      ['contains', false, ['Hello', 'Hel', 'llo Wo', 'World', 'Hello World']],
+      ['contains', true, ['Hello', 'hello', 'Hel', 'hel', 'llo Wo', 'LLO wO', 'World', 'world', 'Hello World']],
+      ['words', false, ['Hello', 'World', 'World Hello', 'Hello World']],
+      ['words', true, ['Hello', 'hello', 'World', 'world', 'World Hello', 'Hello World']]
+    ]
+
+    for (const [match, ignoresCase, matching] of outcomes) {
+      const textSearch = declared(match, ignoresCase)
+      const label = `${match}, ignoresCase ${ignoresCase}`
+      for (const text of texts) expect(await isMatch(data, text, textSearch), `${label}: ${text}`).toBe(matching.includes(text))
+      for (const [field, text] of [['n', '1'], ['z', 'null'], ['l', 'Hello'], ['missing', 'Hello'], ['missing', 'undefined']]) {
+        expect(await isMatch(data, text, textSearch, field), `${label}: ${field}`).toBe(false)
+      }
+      for (const [stored, text] of [['100x', '100%'], ['axb', 'a_b'], ['cd', 'c\\d'], ['ab', 'a.'], ['ab', '.*']]) {
+        expect(await isMatch({ s: stored }, text, textSearch), `${label}: ${text} in ${stored}`).toBe(false)
+      }
+      for (const text of ['100%', 'a_b', 'c\\d']) expect(await isMatch({ s: text }, text, textSearch), `${label}: ${text}`).toBe(true)
+      expect(await isMatch({ s: 'Žluť' }, 'žluť', textSearch), `${label}: a letter outside A to Z`).toBe(false)
+      expect(await isMatch({ s: 'Žluť' }, 'ŽLUť', textSearch), `${label}: A to Z`).toBe(ignoresCase)
+    }
+
+    const words = declared('words', false)
+    for (const [stored, text] of [['snake_case, e-mail', 'mail case'], ['ab12 (cd)', 'cd ab12'], ['日本語 です', 'です']]) {
+      expect(await isMatch({ s: stored }, text, words), text).toBe(true)
+    }
+    expect(await isMatch({ s: 'ab12' }, 'ab', words)).toBe(false)
+
+    const perField = (field) => ({ match: field === 's' ? 'prefix' : 'contains', ignoresCase: false })
+    const both = { s: 'Hello World', t: 'Hello World' }
+    expect(matchesSearch(both, [], perField)).toBe(true)
+    expect(matchesSearch(both, [searchFor('Hel', 's'), searchFor('World', 't')], perField)).toBe(true)
+    expect(matchesSearch(both, [searchFor('World', 's'), searchFor('World', 't')], perField)).toBe(false)
+    expect(matchesSearch(both, [searchFor('Hel', 's'), searchFor('Help', 't')], perField)).toBe(false)
+  })
+
+  it('DATA-13: words without a word match nothing', async () => {
+    for (const ignoresCase of [false, true]) {
+      for (const text of ['!!!', ' ', '_-_', '—', '😀']) {
+        for (const stored of ['!!!', 'Hello', '', `a ${text} b`]) {
+          expect(await isMatch({ s: stored }, text, declared('words', ignoresCase)), `${text} in ${stored}`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('DATA-13: a combining mark belongs to its word', async () => {
+    const zlut = 'Žluť'.normalize('NFD')
+    const hindi = 'हिन्दी'.normalize('NFD')
+    expect([...zlut]).toHaveLength(6)
+    expect([...hindi]).toHaveLength(6)
+
+    for (const ignoresCase of [false, true]) {
+      for (const [stored, part] of [[zlut, 'lut'], [hindi, 'ह']]) {
+        const data = { s: `a ${stored} b` }
+        expect(await isMatch(data, part, declared('words', ignoresCase)), `${part} in ${stored}`).toBe(false)
+        expect(await isMatch(data, stored, declared('words', ignoresCase)), stored).toBe(true)
+      }
+    }
+  })
+
+  it('DATA-13: prefixConditions hold exactly for the strings that start with the text', async () => {
+    const { prefixConditions, matches } = await load()
+    const atLeast = (value) => ({ field: 't', operator: '>=', value })
+    const lessThan = (value) => ({ field: 't', operator: '<', value })
+    const bounds = [
+      ['Hel', 'Hem'],
+      ['a\u{D7FF}', 'a\u{E000}'],
+      ['a\u{FFFF}', 'a\u{10000}'],
+      ['a\u{10FFFF}', 'b'],
+      ['ab\u{10FFFF}\u{10FFFF}', 'ac'],
+      ['😀', '😁']
+    ]
+    for (const [text, bound] of bounds) {
+      expect(prefixConditions(searchFor(text, 't')), text).toEqual([atLeast(text), lessThan(bound)])
+    }
+    for (const text of ['\u{10FFFF}', '\u{10FFFF}\u{10FFFF}']) {
+      expect(prefixConditions(searchFor(text, 't')), text).toEqual([atLeast(text)])
+    }
+
+    const cases = prefixCases()
+    const starting = cases.filter(({ string, text }) => string.startsWith(text))
+    expect(starting.length).toBeGreaterThan(GENERATED_CASES / 10)
+    expect(cases.length - starting.length).toBeGreaterThan(GENERATED_CASES / 10)
+
+    const wrong = cases.filter(({ string, text }) => matches({ t: string }, prefixConditions(searchFor(text, 't'))) !== string.startsWith(text))
+    expect(wrong.slice(0, 5)).toEqual([])
+  })
+})

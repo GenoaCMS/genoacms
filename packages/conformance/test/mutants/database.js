@@ -32,6 +32,14 @@ const STRICT = 'DATA-8, CF64: parameters are checked strictly'
 const ORDERING = 'DATA-9, CF66: strings order by UTF-8 bytes and numbers by value, signs included'
 const INEQUALITY_PAGES = 'DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches'
 
+const EQUAL_KEY = 'DATA-9: an equal key combines with a comparison of another field'
+const MALFORMED_SEARCH = 'DATA-8: malformed search terms are refused'
+const SEARCH = 'DATA-13: a search term matches as the adapter declares'
+const SEARCH_STRINGS = 'DATA-13: a value that is no string matches no term'
+const SEARCH_PATTERNS = 'DATA-13: pattern characters are matched as themselves'
+const SEARCH_PAGES = 'DATA-10, DATA-13: a search combines with conditions and pages'
+const SEARCH_TERMS = 'DATA-13: every search term has to match'
+
 const isNotFound = (error) => error?.name === 'DocumentNotFoundError'
 const SCOPE_FIELDS = ['run', 'batch']
 const isScope = (condition) => SCOPE_FIELDS.includes(condition.field)
@@ -108,7 +116,7 @@ const withParameters = (base, transform) => ({
   getCollection: async (reference, params) => await base.getCollection(reference, transform(params))
 })
 
-const KNOWN_PARAMETERS = ['where', 'limit', 'pageToken']
+const KNOWN_PARAMETERS = ['where', 'search', 'limit', 'pageToken']
 const decodesAsJson = (token) => {
   try {
     JSON.parse(Buffer.from(token, 'base64url').toString())
@@ -134,10 +142,27 @@ const magnitudeHolds = (actual, { operator, value }) => {
   return { '==': difference === 0, '!=': difference !== 0, '<': difference < 0, '<=': difference <= 0, '>': difference > 0, '>=': difference >= 0 }[operator]
 }
 
+const textDatabase = (matchesText) => memoryDatabase({ matchesText })
+
+const escapedForRegExp = (character) => character.replace(/[.*+?^$()|[\]{}\\]/, '\\$&')
+
+function likeExpression (pattern) {
+  const parts = pattern.match(/\\.|./gsu).map(part => {
+    if (part === '%') return '.*'
+    if (part === '_') return '.'
+    return escapedForRegExp(part.length > 1 && part.startsWith('\\') ? part.slice(1) : part)
+  })
+  return new RegExp(parts.join(''), 's')
+}
+
+const asText = (value) => typeof value === 'string' ? value : JSON.stringify(value)
+
+const withoutSearch = ({ search: _search, ...params }) => params
+
 /** One adapter per suite test, each violating exactly the assertions of the tests it names (CONF-3, CD5). */
 const MUTANTS = {
   'non-ASCII text is stripped': {
-    tests: [JSON_VALUES, UNHOLDABLE, ORDERING],
+    tests: [JSON_VALUES, UNHOLDABLE, ORDERING, SEARCH],
     adapter: () => {
       const base = correct()
       const ascii = (data) => mapStrings(data, text => text.replace(/[^\x00-\x7F]/g, ''))
@@ -265,7 +290,7 @@ const MUTANTS = {
     }
   },
   'an update does nothing': {
-    tests: [UPDATE, KEY_IGNORED, INEQUALITY_PAGES],
+    tests: [UPDATE, KEY_IGNORED, INEQUALITY_PAGES, SEARCH_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -376,7 +401,7 @@ const MUTANTS = {
     adapter: () => ({ ...correct(), deleteDocument: async () => {} })
   },
   'parameters are not checked': {
-    tests: [MALFORMED, STRICT],
+    tests: [MALFORMED, STRICT, MALFORMED_SEARCH],
     adapter: () => {
       const base = correct()
       return {
@@ -480,7 +505,7 @@ const MUTANTS = {
     adapter: () => reinterpretValues(correct(), looseHolds)
   },
   'conditions are ORed': {
-    tests: [COMBINE],
+    tests: [COMBINE, EQUAL_KEY],
     adapter: () => {
       const base = correct()
       return {
@@ -499,7 +524,7 @@ const MUTANTS = {
     }
   },
   'a condition on the key is ignored': {
-    tests: [COMBINE, STRICT],
+    tests: [COMBINE, STRICT, EQUAL_KEY],
     adapter: () => {
       const base = correct()
       return {
@@ -511,7 +536,7 @@ const MUTANTS = {
     }
   },
   'a page without a limit stops at five documents': {
-    tests: [NO_LIMIT],
+    tests: [NO_LIMIT, SEARCH_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -524,7 +549,7 @@ const MUTANTS = {
     }
   },
   'the limit is ignored': {
-    tests: [PAGES, INEQUALITY_PAGES],
+    tests: [PAGES, INEQUALITY_PAGES, SEARCH_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -539,7 +564,7 @@ const MUTANTS = {
     }
   },
   'a page repeats a document of the page before': {
-    tests: [PAGES, INEQUALITY_PAGES],
+    tests: [PAGES, INEQUALITY_PAGES, SEARCH_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -555,7 +580,7 @@ const MUTANTS = {
     }
   },
   'a document is skipped between pages': {
-    tests: [PAGES, INEQUALITY_PAGES],
+    tests: [PAGES, INEQUALITY_PAGES, SEARCH_PAGES],
     adapter: () => {
       const base = correct()
       return {
@@ -566,6 +591,58 @@ const MUTANTS = {
         }
       }
     }
+  },
+  'an equal key wins alone': {
+    tests: [EQUAL_KEY],
+    adapter: () => withParameters(correct(), params => {
+      const alone = params?.where?.find(condition => condition?.field === key && condition.operator === '==')
+      return alone === undefined ? params : { ...params, where: [alone] }
+    })
+  },
+  'search terms are not checked': {
+    tests: [MALFORMED_SEARCH],
+    adapter: () => {
+      const base = correct()
+      return {
+        ...base,
+        getCollection: async (reference, params) => {
+          try {
+            return await base.getCollection(reference, params)
+          } catch (error) {
+            if (isPlainObject(params) && params.search !== undefined && error.message.startsWith('database/invalid-query')) return { documents: [] }
+            throw error
+          }
+        }
+      }
+    }
+  },
+  'a search matches less than declared, the start only': {
+    tests: [SEARCH],
+    adapter: () => textDatabase((value, text) => typeof value === 'string' && value.startsWith(text))
+  },
+  'a search matches more than declared, ignoring case': {
+    tests: [SEARCH],
+    adapter: () => textDatabase((value, text) => typeof value === 'string' && value.toLowerCase().includes(text.toLowerCase()))
+  },
+  'a value that is no string is matched as text': {
+    tests: [SEARCH_STRINGS],
+    adapter: () => textDatabase((value, text) => value !== undefined && asText(value).includes(text))
+  },
+  'pattern characters are not escaped': {
+    tests: [SEARCH_PATTERNS],
+    adapter: () => textDatabase((value, text) => typeof value === 'string' && likeExpression(text).test(value))
+  },
+  'only the first search term is used': {
+    tests: [SEARCH_TERMS],
+    adapter: () => withParameters(correct(), params => Array.isArray(params?.search) ? { ...params, search: params.search.slice(0, 1) } : params)
+  },
+  'search terms are lost from the second page on': {
+    tests: [SEARCH_PAGES],
+    adapter: () => withParameters(correct(), params => params?.pageToken === undefined ? params : withoutSearch(params))
+  },
+  'a paged search drops the conditions': {
+    tests: [SEARCH_PAGES],
+    adapter: () => withParameters(correct(), params => params?.search === undefined || params.limit === undefined ? params : { ...params, where: undefined })
   }
 }
 

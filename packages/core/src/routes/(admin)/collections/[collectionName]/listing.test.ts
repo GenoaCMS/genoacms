@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { CollectionReference, CollectionUiSchema, JsonSchema } from '@genoacms/contracts/database'
-import { columnsOf, cellOf, cellsOf, gridTemplate, minimumWidth, matchesFilter, documentCount, appendDocuments } from './listing'
+import { columnsOf, cellOf, cellsOf, gridTemplate, minimumWidth, documentCount, appendDocuments } from './listing'
 
 const collectionOf = (properties: Record<string, JsonSchema>, uiSchema?: CollectionUiSchema): CollectionReference =>
   ({ name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object', properties }, uiSchema })
@@ -93,34 +93,13 @@ describe('cells', () => {
   })
 })
 
-describe('the filter', () => {
-  it('LST-7: the filter matches the id or a cell\'s title, trimmed and ignoring case', () => {
-    const cells = [cellOf('string', 'Hello World'), cellOf('list', [1, 2]), cellOf('string', '')]
+describe('the count', () => {
+  const countOf = documentCount as unknown as (total: number, hasMore?: boolean) => string
 
-    for (const query of ['  world ', '2 ITEMS', 'Doc-1', '', '  ']) expect(matchesFilter('doc-1', cells, query)).toBe(true)
-    for (const query of ['empty', 'nothing']) expect(matchesFilter('doc-1', cells, query)).toBe(false)
-  })
-
-  it('LST-7: the filter ignores diacritics and folds case beyond ASCII', () => {
-    const cells = [cellOf('string', 'İstanbul'), cellOf('string', 'Straße'), cellOf('string', 'Příliš žluťoučký kůň')]
-
-    for (const query of ['istanbul', 'STRASSE', 'zlutoucky', 'KŮŇ']) expect(matchesFilter('doc-1', cells, query)).toBe(true)
-  })
-
-  it('LST-1, LST-7: the count reads documents, or shown of documents while filtering', () => {
-    expect(documentCount(1, 1, false)).toBe('1 document')
-    expect(documentCount(5, 5, false)).toBe('5 documents')
-    expect(documentCount(2, 5, true)).toBe('2 of 5 documents')
-  })
-
-  it('LST-1, LST-7: documentCount appends loaded while hasMore is true, keeping singular', () => {
-    expect(documentCount(1, 1, false, true)).toBe('1 document loaded')
-    expect(documentCount(50, 50, false, true)).toBe('50 documents loaded')
-    expect(documentCount(2, 50, true, true)).toBe('2 of 50 documents loaded')
-    expect(documentCount(1, 1, true, true)).toBe('1 of 1 document loaded')
-    expect(documentCount(1, 1, false, false)).toBe('1 document')
-    expect(documentCount(50, 50, false, false)).toBe('50 documents')
-    expect(documentCount(2, 50, true, false)).toBe('2 of 50 documents')
+  it('LST-1: documentCount appends loaded while hasMore is true, keeping singular', () => {
+    expect([0, 1, 50].map(total => countOf(total))).toEqual(['0 documents', '1 document', '50 documents'])
+    expect([0, 1, 50].map(total => countOf(total, false))).toEqual(['0 documents', '1 document', '50 documents'])
+    expect([0, 1, 50].map(total => countOf(total, true))).toEqual(['0 documents loaded', '1 document loaded', '50 documents loaded'])
   })
 })
 

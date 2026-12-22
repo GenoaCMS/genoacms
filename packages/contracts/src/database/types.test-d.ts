@@ -20,4 +20,12 @@ describe('CollectionReference', () => {
     const reference: CollectionReference = { name: 'posts', primaryKey, schema, uiSchema: { body: { showPreview: 'no' } } }
     expectTypeOf(reference).toExtend<CollectionReference>()
   })
+
+  it('DATA-1: searchable is a boolean', () => {
+    const searchable: CollectionReference = { name: 'posts', primaryKey, schema, uiSchema: { body: { searchable: true } } }
+    // @ts-expect-error searchable is a boolean
+    const reference: CollectionReference = { name: 'posts', primaryKey, schema, uiSchema: { body: { searchable: 'yes' } } }
+    expectTypeOf(searchable).toExtend<CollectionReference>()
+    expectTypeOf(reference).toExtend<CollectionReference>()
+  })
 })

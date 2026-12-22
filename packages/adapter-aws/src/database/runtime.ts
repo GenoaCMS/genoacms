@@ -5,7 +5,9 @@ import {
   type Condition,
   type DocumentReference,
   type DocumentSnapshot,
-  type QueryParams
+  type QueryParams,
+  type SearchTerm,
+  type TextSearch
 } from '@genoacms/contracts/database'
 import { checkQuery, checkValues, decodeToken, encodeToken } from '@genoacms/contracts/database/query'
 import {
@@ -110,17 +112,35 @@ function conditionExpression (index: number, { operator, value }: Condition): Ex
   }
 }
 
-// DATA-9
-function filterOf (conditions: Condition[]): Filter {
-  if (conditions.length === 0) return {}
-  const parts = conditions.map((condition, index) => conditionExpression(index, condition))
+// DATA-13, DDB-5
+function searchExpression (index: number, { text }: SearchTerm): Expression {
+  const name = `#f${index}`
+  const typeName = `:t${index}`
+  const valueName = `:v${index}`
+  return {
+    expression: `attribute_type(${name}, ${typeName}) AND contains(${name}, ${valueName})`,
+    values: { [typeName]: { S: ATTRIBUTE_TYPES.string }, [valueName]: { S: text } }
+  }
+}
+
+// DATA-9, DATA-13
+function filterOf (conditions: Condition[], search: SearchTerm[]): Filter {
+  const fields = [...conditions, ...search].map(({ field }) => field)
+  if (fields.length === 0) return {}
+  const parts = [
+    ...conditions.map((condition, index) => conditionExpression(index, condition)),
+    ...search.map((term, index) => searchExpression(conditions.length + index, term))
+  ]
   const values = Object.assign({}, ...parts.map(part => part.values)) as Record<string, AttributeValue>
   return {
     FilterExpression: parts.map(part => part.expression).join(' AND '),
-    ExpressionAttributeNames: Object.fromEntries(conditions.map(({ field }, index) => [`#f${index}`, field])),
+    ExpressionAttributeNames: Object.fromEntries(fields.map((field, index) => [`#f${index}`, field])),
     ...(Object.keys(values).length === 0 ? {} : { ExpressionAttributeValues: values })
   }
 }
+
+// DATA-13, DDB-5
+const textSearch = (): TextSearch => ({ match: 'contains', ignoresCase: false })
 
 const hasExactly = (value: unknown, names: string[]): boolean =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).join() === names.join()
@@ -161,9 +181,9 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
     // DDB-5
     const getCollection = async (collection: CollectionReference, params: QueryParams = {}): Promise<unknown> => {
       requireStringKey(collection)
-      checkQuery(params)
+      checkQuery(params, collection.primaryKey.key)
       const limit = params.limit ?? Infinity
-      const filter = filterOf(params.where ?? [])
+      const filter = filterOf(params.where ?? [], params.search ?? [])
       let startKey = startKeyOf(collection, params.pageToken)
       const documents: Array<DocumentSnapshot<CollectionReference>> = []
       do {
@@ -215,6 +235,6 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
       await client.send(new DeleteItemCommand({ TableName: collection.name, Key: keyOf(collection, id) }))
     }
 
-    return { createDocument, getCollection, getDocument, updateDocument, deleteDocument } as unknown as Adapter
+    return { createDocument, getCollection, getDocument, updateDocument, deleteDocument, textSearch } as unknown as Adapter
   }
 })

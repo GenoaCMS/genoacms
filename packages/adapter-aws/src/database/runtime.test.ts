@@ -289,4 +289,52 @@ describe('the DynamoDB runtime', () => {
     expect(await database.deleteDocument({ collection, id: '' })).toBeUndefined()
     expect(dynamo.calls()).toHaveLength(0)
   })
+
+  it('DATA-13, DDB-5: a search term filters by type and contains', async () => {
+    dynamo.on(ScanCommand).resolves({ Items: [] })
+    const database = await provider() as any
+    await database.getCollection(collection, {
+      where: [{ field: 't', operator: '==', value: 'a' }],
+      search: [{ field: 'title', text: 'Hel' }]
+    })
+    const [{ FilterExpression, ExpressionAttributeNames, ExpressionAttributeValues }] = inputs(ScanCommand)
+    const resolved = (FilterExpression as string)
+      .replace(/#\w+/g, placeholder => ExpressionAttributeNames[placeholder])
+      .replace(/:\w+/g, placeholder => JSON.stringify(ExpressionAttributeValues[placeholder]))
+    expect(resolved.split(' AND ').sort()).toEqual([
+      'attribute_type(t, {"S":"S"})',
+      'attribute_type(title, {"S":"S"})',
+      'contains(title, {"S":"Hel"})',
+      't = {"S":"a"}'
+    ])
+  })
+
+  it('DATA-13, DDB-5: a search without a condition is filtered too', async () => {
+    dynamo.on(ScanCommand).resolves({ Items: [] })
+    const database = await provider() as any
+    await database.getCollection(collection, { search: [{ field: 'title', text: 'Hel' }, { field: 'body', text: 'lo' }] })
+    const [{ FilterExpression, ExpressionAttributeNames, ExpressionAttributeValues }] = inputs(ScanCommand)
+    const resolved = (FilterExpression as string)
+      .replace(/#\w+/g, placeholder => ExpressionAttributeNames[placeholder])
+      .replace(/:\w+/g, placeholder => JSON.stringify(ExpressionAttributeValues[placeholder]))
+    expect(resolved.split(' AND ').sort()).toEqual([
+      'attribute_type(body, {"S":"S"})',
+      'attribute_type(title, {"S":"S"})',
+      'contains(body, {"S":"lo"})',
+      'contains(title, {"S":"Hel"})'
+    ])
+  })
+
+  it('DATA-8, DDB-5: a term on the key field is refused', async () => {
+    const database = await provider() as any
+    await expect(database.getCollection(collection, { search: [{ field: 'id', text: 'a' }] }))
+      .rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
+    expect(dynamo.calls()).toHaveLength(0)
+  })
+
+  it('DATA-13, DDB-5: textSearch declares a case-sensitive contains', async () => {
+    const database = await provider() as any
+    for (const field of ['title', 'body']) expect(database.textSearch(collection, field)).toEqual({ match: 'contains', ignoresCase: false })
+    expect(dynamo.calls()).toHaveLength(0)
+  })
 })

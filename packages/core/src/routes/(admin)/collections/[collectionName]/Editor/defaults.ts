@@ -1,7 +1,7 @@
 import type { CollectionReference } from '@genoacms/contracts/database'
 import type { InputValue, ObjectValue } from '#lib/components/editors/types.js'
 import { asSchemaObject, type SchemaObject } from '#lib/script/schema.js'
-import { fieldKindOf, type FieldKind } from './fieldKind'
+import { fieldKindOf, type FieldKind } from '#lib/script/database/fieldKind.js'
 
 const MINIMAL_SCALARS: Partial<Record<FieldKind, InputValue>> = {
   uuid: '',

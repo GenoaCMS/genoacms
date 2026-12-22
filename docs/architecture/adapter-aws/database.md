@@ -2,7 +2,7 @@
 type: architecture
 title: AWS database: DynamoDB
 codes: [DDB]
-verified: 159aaffc
+verified: 4010a2e2
 ---
 
 # AWS database: DynamoDB
@@ -109,6 +109,8 @@ A document's fields are written as DynamoDB attributes: a string as `S`, a finit
 #### DDB-5 · Reading a collection
 
 `getCollection(ref, params)` sends `Scan` with `ConsistentRead: true` and a `FilterExpression` of the conditions (DATA-8, DATA-9): each is `attribute_type` of the value's DynamoDB type and the comparison, `<>` for `!=`; a boolean order condition is written as the equalities it means; a condition that can never match sends no `ExpressionAttributeValues` and answers an empty page. It follows `LastEvaluatedKey` until it has `limit` matches or the scan ends, and returns the items as `{ reference: { collection: ref, id }, data }` with `data` keeping the key attribute (DATA-3). The page token holds the key of the last item returned, or `LastEvaluatedKey`; one that is not an object holding the key attribute alone, of type `S`, is refused with `database/invalid-query:`. The order is DynamoDB's scan order.
+
+`textSearch` answers `{ match: 'contains', ignoresCase: false }` for every field (DATA-13). A search term adds `attribute_type` of `S` and `contains(<field>, <text>)` to the `FilterExpression`, joined by `AND` as the conditions are.
 
 
 - Test: `packages/adapter-aws/src/database/runtime.test.ts`, `packages/adapter-aws/test/conformance.test.ts`, `packages/adapter-aws/test/contract/database.test.ts` (unverified: the contract level, against the real store, has not run)

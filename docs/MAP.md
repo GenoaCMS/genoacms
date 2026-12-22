@@ -432,6 +432,7 @@ flowchart LR
 | DATA-10 · Pages | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DATA-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| DATA-13 · Searching text | unit, conformance, contract | OJ1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | DB-1 · Descriptor | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | DB-2 · One client per provider | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | DB-3 · Collections by name | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
@@ -466,13 +467,14 @@ flowchart LR
 | DLV-3 · Resending | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DLV-4 · Deleting a failed delivery | unit, e2e | WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | DOC-1 · Permission per operation | unit | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
-| DOC-2 · Reads return only readable fields | unit | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
+| DOC-2 · Reads return only readable fields | unit | OJ1a, OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
 | DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |
 | DOC-4 · Creation drops what the writer may not write | unit | OJ2a | [architecture/collections.md](architecture/collections.md) |
 | DOC-5 · Creating and updating from the editor | unit, e2e | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
 | DOC-6 · Deleting one document | e2e | OJ4b | [architecture/collections.md](architecture/collections.md) |
 | DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
+| DOC-9 · Queries name readable fields only | unit | OJ1b | [architecture/collections.md](architecture/collections.md) |
 | DRF-1 · A draft of the saved page | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
 | DRF-2 · The preview frame | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
 | DRF-3 · Sending drafts | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
@@ -599,15 +601,15 @@ flowchart LR
 | LOGS-2 · Writing a record | unit, contract, conformance | AJ1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LOGS-3 · A failed write | unit | AJ1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | LOGS-4 · Retention | unit, contract | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LST-1 · The listing | unit, e2e | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
+| LST-1 · The listing | unit, e2e | OJ1a, OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
 | LST-2 · The toolbar | e2e | OJ2a, OJ4a | [architecture/collections.md](architecture/collections.md) |
-| LST-3 · Selecting documents | e2e | OJ1b, OJ4a | [architecture/collections.md](architecture/collections.md) |
+| LST-3 · Selecting documents | e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | LST-4 · Deleting the selection | e2e | OJ4a, OJ4c | [architecture/collections.md](architecture/collections.md) |
 | LST-5 · The listing as a picker | e2e | OJ5a | [architecture/collections.md](architecture/collections.md) |
 | LST-6 · Creating a document | e2e | OJ2a, OJ2b | [architecture/collections.md](architecture/collections.md) |
-| LST-7 · Filtering the listing | unit, e2e | OJ1b | [architecture/collections.md](architecture/collections.md) |
+| LST-7 · Searching the listing | unit, e2e | OJ1b, OJ1f | [architecture/collections.md](architecture/collections.md) |
 | LST-8 · What a cell shows | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
-| LST-9 · Showing more | unit, e2e | OJ1e | [architecture/collections.md](architecture/collections.md) |
+| LST-9 · Showing more | unit, e2e | OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
 | MAN-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
@@ -875,25 +877,28 @@ flowchart LR
   doc2["Agent access"]
   doc3["Collections"]
   doc4["Components and pages"]
-  doc5["Logging contract"]
-  doc6["Consumer SDK"]
-  doc7["Signing in core"]
-  doc8["Storage in core"]
-  doc9["Page webhooks"]
-  doc1 ---|AJ1a, AJ1c| doc5
+  doc5["Database contract"]
+  doc6["Logging contract"]
+  doc7["Consumer SDK"]
+  doc8["Signing in core"]
+  doc9["Storage in core"]
+  doc10["Page webhooks"]
+  doc1 ---|AJ1a, AJ1c| doc6
   doc2 ---|NJ9c, TJ2a, TJ3a| doc4
-  doc3 ---|BJ3a| doc8
-  doc4 ---|NJ9a, NJ9b| doc6
-  doc4 ---|NJ8b| doc7
-  doc4 ---|NJ6b, NJ6c| doc9
-  doc7 ---|WHJ3a, WHJ3b| doc9
+  doc3 ---|OJ1b| doc5
+  doc3 ---|BJ3a| doc9
+  doc4 ---|NJ9a, NJ9b| doc7
+  doc4 ---|NJ8b| doc8
+  doc4 ---|NJ6b, NJ6c| doc10
+  doc8 ---|WHJ3a, WHJ3b| doc10
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/collections.md"
   click doc4 "architecture/components.md"
-  click doc5 "architecture/contracts/logging.md"
-  click doc6 "architecture/sdk.md"
-  click doc7 "architecture/signing.md"
-  click doc8 "architecture/storage.md"
-  click doc9 "architecture/webhooks.md"
+  click doc5 "architecture/contracts/database.md"
+  click doc6 "architecture/contracts/logging.md"
+  click doc7 "architecture/sdk.md"
+  click doc8 "architecture/signing.md"
+  click doc9 "architecture/storage.md"
+  click doc10 "architecture/webhooks.md"
 ```

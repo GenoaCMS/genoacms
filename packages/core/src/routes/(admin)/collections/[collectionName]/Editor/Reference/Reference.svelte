@@ -3,7 +3,7 @@
   import { onDestroy } from 'svelte'
   import { resolve } from '$app/paths'
   import { ITC } from '#lib/script/utils.js'
-  import { referenceTarget } from '../fieldKind'
+  import { referenceTarget } from '#lib/script/database/fieldKind.js'
   import PickerButton from '#lib/components/editors/PickerButton.svelte'
   import DocumentReference from './DocumentReference.svelte'
 
