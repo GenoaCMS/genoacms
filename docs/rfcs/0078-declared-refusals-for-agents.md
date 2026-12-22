@@ -311,8 +311,8 @@ return toolError(refusalText(error) ?? reportFault(tool.name, error)) // MCP-4
 | `pages.server.ts` | `set_webhook_urls` rethrows a `PageEditError` with the code `security-policy/damaged` as a plain `Error` with the same message and the original as its `cause`. The screens keep the `PageEditError` |
 | `pages.server.ts` | Every handler turns an error for which `absentPageOf` answers a name into `PageEditError('pages/no-such-page', …)`. It replaces the `catch` of `readPage` |
 
-`HostError` comes from `@genoacms/config/host`. One wrapper in each file does the translation, and it is
-applied where the handlers are exported.
+`HostError` comes from `@genoacms/config/host`. One wrapper, in `translating.ts`, does the translation for
+both files, and it is applied where the handlers are exported.
 
 `packages/core/src/lib/script/components/page/page.server.ts` gets a new export:
 
@@ -340,7 +340,8 @@ It answers when `isNotFound(error)`, the error's `reference.bucket` is the defau
 | `packages/core/src/lib/script/mcp/tools/storageNames.ts`, `storage.server.ts`, `storage.test.ts` | TOL-24, TOL-27 |
 | `packages/core/src/lib/script/mcp/tools/collections.server.ts`, `collections.test.ts` | TOL-18, TOL-19 |
 | `packages/core/src/lib/script/mcp/tools/components.server.ts`, `components.test.ts` | The two refusals |
-| `packages/core/src/lib/script/mcp/tools/pages.server.ts`, `pages.test.ts` | TOL-8 |
+| `packages/core/src/lib/script/mcp/tools/pages.server.ts`, `pages.test.ts` | TOL-8, TOL-30 |
+| `packages/core/src/lib/script/mcp/tools/translating.ts` | New: the wrapper of the storage and page tools |
 | `packages/core/src/lib/script/components/page/page.server.ts`, `absentPage.test.ts` | `absentPageOf` and its new test |
 | `packages/docs/src/routes/guide/agents/+page.md` | `Results and errors`: refusals, `tools/failed` and the reference |
 | `packages/docs/src/routes/reference/mcp/+page.md` | `bucket/not-found`, and `pages/no-such-page` for every page tool |
