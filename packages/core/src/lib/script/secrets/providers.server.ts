@@ -1,4 +1,5 @@
 import { host } from '#lib/script/host.server.js'
+import { callingService } from '#lib/script/failingService.server.js'
 import { assertValidSecretKey } from '@genoacms/contracts/secrets'
 
 /**
@@ -11,24 +12,29 @@ import { assertValidSecretKey } from '@genoacms/contracts/secrets'
  * refuses any other number of providers (`config/secrets-provider-count`).
  */
 
+type SecretStore = Awaited<ReturnType<typeof host.secrets>>
+
+// MCP-4, TD10
+async function inSecretStore<T> (call: (adapter: SecretStore) => Promise<T>): Promise<T> {
+  const adapter = await callingService('configuration', async () => await host.secrets())
+  return await callingService('secret store', async () => await call(adapter))
+}
+
 /** Resolves to `undefined` when the key does not exist. */
 async function getSecret (key: string): Promise<string | undefined> {
   assertValidSecretKey(key)
-  const adapter = await host.secrets()
-  return await adapter.getSecret(key)
+  return await inSecretStore(async adapter => await adapter.getSecret(key))
 }
 
 async function setSecret (key: string, value: string): Promise<boolean> {
   assertValidSecretKey(key)
-  const adapter = await host.secrets()
-  return await adapter.setSecret(key, value)
+  return await inSecretStore(async adapter => await adapter.setSecret(key, value))
 }
 
 /** Resolves `false` when the key was already absent, so deletion is idempotent. */
 async function deleteSecret (key: string): Promise<boolean> {
   assertValidSecretKey(key)
-  const adapter = await host.secrets()
-  return await adapter.deleteSecret(key)
+  return await inSecretStore(async adapter => await adapter.deleteSecret(key))
 }
 
 /**
@@ -39,8 +45,7 @@ async function deleteSecret (key: string): Promise<boolean> {
  */
 async function setSecretIfAbsent (key: string, value: string): Promise<boolean> {
   assertValidSecretKey(key)
-  const adapter = await host.secrets()
-  return await adapter.setSecretIfAbsent(key, value)
+  return await inSecretStore(async adapter => await adapter.setSecretIfAbsent(key, value))
 }
 
 const CLAIM_POLL_ATTEMPTS = 25
@@ -64,13 +69,14 @@ async function getOrClaimSecret (
   generate: () => string
 ): Promise<{ value: string, claimed: boolean }> {
   assertValidSecretKey(key)
-  const adapter = await host.secrets()
+  const read = async () => await inSecretStore(async adapter => await adapter.getSecret(key))
 
-  const existing = await adapter.getSecret(key)
+  const existing = await read()
   if (existing !== undefined) return { value: existing, claimed: false }
 
-  if (await adapter.setSecretIfAbsent(key, generate())) {
-    const stored = await adapter.getSecret(key)
+  const generated = generate()
+  if (await inSecretStore(async adapter => await adapter.setSecretIfAbsent(key, generated))) {
+    const stored = await read()
     if (stored === undefined) {
       throw new Error(`secrets/claim-not-readable: wrote '${key}' but it reads back empty`)
     }
@@ -78,7 +84,7 @@ async function getOrClaimSecret (
   }
 
   for (let attempt = 0; attempt < CLAIM_POLL_ATTEMPTS; attempt++) {
-    const value = await adapter.getSecret(key)
+    const value = await read()
     if (value !== undefined) return { value, claimed: false }
     await new Promise(resolve => setTimeout(resolve, CLAIM_POLL_INTERVAL_MS))
   }

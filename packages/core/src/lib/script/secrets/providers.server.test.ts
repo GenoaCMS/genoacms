@@ -46,7 +46,7 @@ beforeEach(() => {
 })
 
 describe('the secret store', () => {
-  it.fails('MCP-4: a failure of any secret store call is noted for the secret store', async () => {
+  it('MCP-4: a failure of any secret store call is noted for the secret store', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
 
     for (const [name, method, call] of calls) {
@@ -57,7 +57,7 @@ describe('the secret store', () => {
     }
   })
 
-  it.fails('MCP-4: a secret store that cannot be resolved is noted as configuration', async () => {
+  it('MCP-4: a secret store that cannot be resolved is noted as configuration', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
     const failure = new Error('no credentials')
     secrets.mockRejectedValueOnce(failure)

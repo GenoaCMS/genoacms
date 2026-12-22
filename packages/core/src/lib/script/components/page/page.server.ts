@@ -9,7 +9,7 @@ import {
   uploadInternalObjectFlatted
 } from '#lib/script/storage/storage.server.js'
 import { join } from 'path'
-import { isPreconditionFailed, type UploadOptions } from '@genoacms/contracts/storage'
+import { isNotFound, isPreconditionFailed, type ObjectNotFoundError, type UploadOptions } from '@genoacms/contracts/storage'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { writeConditionally, requireCurrent } from '#lib/script/components/conflict.js'
@@ -33,6 +33,14 @@ const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
 
 // PGE-11: appended as given, never through a path library.
 const entryPathOf = (name: string): string => `${pageEntriesPath}${name}`
+
+/** The page whose entry was not found, or `undefined` for any other error (TOL-8). */
+function absentPageOf (error: unknown): string | undefined {
+  if (!isNotFound(error)) return undefined
+  const { reference } = error as Partial<ObjectNotFoundError>
+  if (reference?.bucket !== defaultBucketId || !reference.name.startsWith(pageEntriesPath)) return undefined
+  return reference.name.slice(pageEntriesPath.length)
+}
 
 const listPageEntries = async (): Promise<string[]> => {
   const entries = await listWholeDirectory({ bucket: defaultBucketId, name: pageEntriesPath })
@@ -306,6 +314,7 @@ export type { PageSummary, AppliedEdit, BuildOutcome }
 export {
   sharedHeaderReader,
   readStoredPageEntry,
+  absentPageOf,
   listPageEntries,
   listPageSummaries,
   uploadPageEntry,

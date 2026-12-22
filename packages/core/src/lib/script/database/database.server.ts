@@ -4,6 +4,7 @@ import type { DocumentType } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { isNotFound } from '@genoacms/contracts/storage'
+import { callingService } from '../failingService.server'
 import { defaultBucketId, fullyQualifiedNameToFilename, getObjectJSON, listWholeDirectory } from '../storage/storage.server'
 import { getCollections, getDatabaseNames, adapterForCollection, adapterForDatabase } from './providers.server'
 import { requireSearchableFields } from './searchable'
@@ -91,24 +92,30 @@ async function adapterOf (collection: string): Promise<Adapter> {
   return database === undefined ? await adapterForCollection(collection) : await adapterForDatabase(database)
 }
 
+// MCP-4, TD10
+async function inDatabase<T> (collection: string, call: (adapter: Adapter) => Promise<T>): Promise<T> {
+  const adapter = await callingService('configuration', async () => await adapterOf(collection))
+  return await callingService('database', async () => await call(adapter))
+}
+
 // DATA-13
 const getTextSearch = async (reference: CollectionReference, field: string): Promise<TextSearch> =>
-  (await adapterOf(reference.name)).textSearch(reference, field)
+  await inDatabase(reference.name, async adapter => adapter.textSearch(reference, field))
 
 const createDocument: Adapter['createDocument'] = async (reference, document) =>
-  await (await adapterOf(reference.name)).createDocument(reference, document)
+  await inDatabase(reference.name, async adapter => await adapter.createDocument(reference, document))
 
 const getCollection: Adapter['getCollection'] = async (reference, queryParams) =>
-  await (await adapterOf(reference.name)).getCollection(reference, queryParams)
+  await inDatabase(reference.name, async adapter => await adapter.getCollection(reference, queryParams))
 
 const getDocument: Adapter['getDocument'] = async (reference) =>
-  await (await adapterOf(reference.collection.name)).getDocument(reference)
+  await inDatabase(reference.collection.name, async adapter => await adapter.getDocument(reference))
 
 const updateDocument: Adapter['updateDocument'] = async (reference, document) =>
-  await (await adapterOf(reference.collection.name)).updateDocument(reference, document)
+  await inDatabase(reference.collection.name, async adapter => await adapter.updateDocument(reference, document))
 
 const deleteDocument: Adapter['deleteDocument'] = async (reference) =>
-  await (await adapterOf(reference.collection.name)).deleteDocument(reference)
+  await inDatabase(reference.collection.name, async adapter => await adapter.deleteDocument(reference))
 
 export {
   getCollectionReferences,

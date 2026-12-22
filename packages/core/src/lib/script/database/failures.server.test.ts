@@ -31,7 +31,7 @@ const calls: Record<string, () => Promise<unknown>> = {
 }
 
 describe('the database calls', () => {
-  it.fails('MCP-4: a failure of any database call is noted for the database', async () => {
+  it('MCP-4: a failure of any database call is noted for the database', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
 
     for (const [method, call] of Object.entries(calls)) {
@@ -41,7 +41,7 @@ describe('the database calls', () => {
     }
   })
 
-  it.fails('MCP-4: a database adapter that cannot be resolved is noted as configuration', async () => {
+  it('MCP-4: a database adapter that cannot be resolved is noted as configuration', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
     const failure = new Error('the secret store refused')
     adapterForCollection.mockRejectedValueOnce(failure)

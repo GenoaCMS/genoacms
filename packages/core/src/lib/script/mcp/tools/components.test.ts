@@ -259,7 +259,7 @@ describe('component tools', () => {
 describe('component tools and refusals', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it.fails('TOL-6, TF12: publishing under a damaged policy keeps the reason in the log', async () => {
+  it('TOL-6, TF12: publishing under a damaged policy keeps the reason in the log', async () => {
     const lines = captureConsole()
     policyState.damaged = true
 

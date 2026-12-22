@@ -248,13 +248,13 @@ describe('webhook URLs through the tools', () => {
 })
 
 describe('page tools and failures', () => {
-  it.fails('TOL-8, TF10: every tool that takes a page names a missing one', async () => {
+  it('TOL-8, TF10: every tool that takes a page names a missing one', async () => {
     for (const [tool, args] of MISSING_PAGE_CALLS) {
       expect(await callTool(agent, tool, args), tool).toMatchObject({ isError: true, text: 'pages/no-such-page: absent' })
     }
   })
 
-  it.fails('TOL-8, TF10: a build names the missing page a link points to', async () => {
+  it('TOL-8, TF10: a build names the missing page a link points to', async () => {
     const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
     storePublishedComponent(linky)
     storePage(pageEntry('home', 'root', [node('root', linky, { [linky.attributeOrder[0]]: [{ isExternal: false, pageName: 'gone' }] })]))
@@ -265,7 +265,7 @@ describe('page tools and failures', () => {
     expect(memory.has(treePath('home'))).toBe(false)
   })
 
-  it.fails('TOL-30, TF12: setting webhook URLs under a damaged policy keeps the reason in the log', async () => {
+  it('TOL-30, TF12: setting webhook URLs under a damaged policy keeps the reason in the log', async () => {
     const lines = captureConsole()
     policyState.damaged = true
 
@@ -277,7 +277,7 @@ describe('page tools and failures', () => {
     expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
   })
 
-  it.fails('TJ3b, MCP-4: a storage failure while saving values answers a reference', async () => {
+  it('TJ3b, MCP-4: a storage failure while saving values answers a reference', async () => {
     const lines = captureConsole()
     refuseStorage('uploadObject', '.genoacms/pages/entries/', 'denied for robot@project')
 

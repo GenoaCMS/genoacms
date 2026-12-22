@@ -18,6 +18,7 @@ import {
 } from '#lib/script/components/editor/user.server.js'
 import { getUserPublishedComponent, publishUserComponent } from '#lib/script/components/publication/user.server.js'
 import { deleteUserComponentByReference, registerUserComponent } from '#lib/script/components/registration.server.js'
+import { ToolRefusal } from '../refusals'
 
 type Args = Record<string, unknown>
 
@@ -80,7 +81,7 @@ async function createComponent (ctx: AuthContext, { name, type }: Args) {
 function attributeOf (input: AttributeInput, existing: ComponentHeader, taken: Set<string>): Attribute {
   const uid = input.uid ?? crypto.randomUUID()
   const unknown = input.uid !== undefined && (!Object.hasOwn(existing.attributes, uid) || taken.has(uid))
-  if (unknown) throw new Error(`components/unknown-attribute: ${uid}`)
+  if (unknown) throw new ToolRefusal('components/unknown-attribute', `components/unknown-attribute: ${uid}`)
   taken.add(uid)
   return { uid, name: input.name, type: input.type, schema: input.schema } as Attribute
 }
@@ -102,7 +103,9 @@ async function updateComponent (ctx: AuthContext, { uid, version, name, attribut
   const existing = (await getComponentHeaderVersioned(uid as string))?.header
   if (existing === undefined) throw absent(uid as string)
   const header = headerWith(existing, name as string, attributes as AttributeInput[])
-  if (!isValidHeader(header)) throw new Error(`components/invalid-header: ${JSON.stringify(matchesHeaderSchema.errors ?? [])}`)
+  if (!isValidHeader(header)) {
+    throw new ToolRefusal('components/invalid-header', `components/invalid-header: ${JSON.stringify(matchesHeaderSchema.errors ?? [])}`)
+  }
   const saved = await updateUserComponentHeader(ctx, header, version as string)
   return { version: saved.version }
 }

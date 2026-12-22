@@ -48,7 +48,7 @@ const instanceOfEachClass = (ToolRefusal: Refusals['ToolRefusal']): Error[] => [
 ]
 
 describe('refusals', () => {
-  it.fails('MCP-4: each declared class keeps its message', async () => {
+  it('MCP-4: each declared class keeps its message', async () => {
     const { ToolRefusal, refusalText } = await refusals()
 
     for (const error of instanceOfEachClass(ToolRefusal)) {
@@ -56,7 +56,7 @@ describe('refusals', () => {
     }
   })
 
-  it.fails('MCP-4: each declared code keeps its message', async () => {
+  it('MCP-4: each declared code keeps its message', async () => {
     const { refusalText } = await refusals()
 
     for (const code of REFUSAL_CODES) {
@@ -64,13 +64,13 @@ describe('refusals', () => {
     }
   })
 
-  it.fails('MCP-4: an error caused by a refusal is no refusal', async () => {
+  it('MCP-4: an error caused by a refusal is no refusal', async () => {
     const { refusalText } = await refusals()
 
     expect(refusalText(new Error('outer', { cause: new ConflictError('page home', '12') }))).toBeUndefined()
   })
 
-  it.fails('MCP-4: a longer code or a missing separator is no refusal', async () => {
+  it('MCP-4: a longer code or a missing separator is no refusal', async () => {
     const { refusalText } = await refusals()
 
     for (const message of ['database/invalid-query-x: y', 'database/invalid-query']) {

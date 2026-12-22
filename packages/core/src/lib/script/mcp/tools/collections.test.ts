@@ -198,7 +198,7 @@ describe('collection tools', () => {
     expect(await useTool(principal([], 'agent:nobody'), 'list_collections', {})).toEqual([])
   })
 
-  it.fails('MCP-4: a failing database is named as the likely cause', async () => {
+  it('MCP-4: a failing database is named as the likely cause', async () => {
     const lines = captureConsole()
     vi.spyOn(memoryDatabase, 'getDocument').mockRejectedValue(new Error('duplicate key in people_email'))
 
@@ -218,7 +218,7 @@ describe('collection tools', () => {
       .toMatchObject({ isError: true, text: 'database/invalid-query: unknown page token' })
   })
 
-  it.fails('TOL-18, TF9: a definition that does not verify says so, without the reason', async () => {
+  it('TOL-18, TF9: a definition that does not verify says so, without the reason', async () => {
     const lines = captureConsole()
     catalogUnsigned('posts')
 

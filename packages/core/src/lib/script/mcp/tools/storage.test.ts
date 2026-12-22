@@ -246,7 +246,7 @@ describe('storage tools', () => {
     }
   })
 
-  it.fails('TOL-26, TOL-27: errors of an adapter\'s own copy of the contracts are refusals', async () => {
+  it('TOL-26, TOL-27: errors of an adapter\'s own copy of the contracts are refusals', async () => {
     const missing = Object.assign(fromAnotherCopy('ObjectNotFoundError'), { message: `storage/not-found: ${bucket}/x.txt` })
     vi.spyOn(memoryProviders, 'uploadObject').mockRejectedValue(fromAnotherCopy('PreconditionFailedError'))
     vi.spyOn(memoryProviders, 'moveObject').mockRejectedValue(missing)
