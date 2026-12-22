@@ -2,8 +2,8 @@
 type: rfc
 number: 78
 title: Agents get declared refusals, and a reference for every other failure
-status: draft
-commits: []
+status: auditing
+commits: [f6a52ad3, a16ed32d]
 audit: []
 depends: [39, 41, 77]
 architecture: [architecture/agent-access.md]

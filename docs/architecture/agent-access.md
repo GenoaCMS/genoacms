@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 prefix: T
 codes: [AGT, MCP, TOL]
-verified: 4010a2e2
+verified: a16ed32d
 ---
 
 # Agent access
@@ -125,7 +125,7 @@ sequenceDiagram
   C-->>G: the tree, which verifies
 ```
 
-**TJ3b. The storage service fails while an agent changes a page.** MCP-4. **New** (RFC-0078).
+**TJ3b. The storage service fails while an agent changes a page.** MCP-4.
 
 ```mermaid
 sequenceDiagram
@@ -166,8 +166,8 @@ sequenceDiagram
 | TU17 | 2026-11-20, RFC-0047: creating an agent with roles, changing its roles, and issuing a new token to an agent holding roles also need `config:roles:manage`, as for accounts (`authorization.md` ZU13). TU6 still holds for an agent with no roles. | AGT-3 |
 | TU18 | 2026-11-21, RFC-0047. An agent's roles are refused when a name repeats, with `user/duplicate-roles` as an account's are, so a stored list of roles is a set (TF5). | AGT-3 |
 | TU19 | 2026-12-13, RFC-0065. An agent sets a page's webhook URLs with `set_webhook_urls`, as a person does on the node editor and with the same permission, `pages:publish` (`components.md` PGE-18); `get_page` shows them only to an agent holding it (ND28). `config:webhooks:manage` is beyond an agent's ceiling. | TOL-8, TOL-17, TOL-30, AGT-5 |
-| TU20 | 2026-12-22: what a store or a service says when it fails stays in the server log for agents too, as `shell.md` VD2 and `storage.md` BD9 decide for the screens. An agent gets a message of core's own and a reference. Refusals an agent can act on, such as wrong arguments, a denial or a conflict, keep their full text. Done for a query that needs an index (RFC-0077). **New** for every other failure (RFC-0078). | TD9; TF7 to TF10; TOL-19, MCP-4 |
-| TU21 | 2026-12-22: the message of an unexpected failure also points to what the cause could be, as far as core can tell without passing on what the store said. **New** (RFC-0078). | TD10; MCP-4 |
+| TU20 | 2026-12-22: what a store or a service says when it fails stays in the server log for agents too, as `shell.md` VD2 and `storage.md` BD9 decide for the screens. An agent gets a message of core's own and a reference. Refusals an agent can act on, such as wrong arguments, a denial or a conflict, keep their full text. Done for a query that needs an index (RFC-0077). Done for every other failure (RFC-0078). | TD9; TF7 to TF10; TOL-19, MCP-4 |
+| TU21 | 2026-12-22: the message of an unexpected failure also points to what the cause could be, as far as core can tell without passing on what the store said. Done (RFC-0078). | TD10; MCP-4 |
 | TF5 | *History.* **An agent can be stored with a role named twice, and a comparison that miscounted it would let an account manager change the agent's roles with every test passing.** Breaks AGT-3: the roles are compared as sets. Cause: `createAgent` and `updateAgent` accept a repeated name, which accounts refuse (`authorization.md` ADM-3), and no test repeats one; comparing by length lets `['Editor', 'Editor']` become `['Editor', 'Publisher']` without `config:roles:manage`. Decided by TU18. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`471437ff`) |
 | TF6 | *History.* **A change to an agent that loses a race could restore its old roles or issue a token to an agent now holding roles, and no test would notice; nor would most of AGT-3's order reversed.** Breaks AGT-3: the write is conditional on the stored agents that were read, and the checks run in the stated order. Cause: no test changes `agents.json` between the read and the write, and the order is tested only for creating with an unknown role, by a principal holding `config:users:manage`. The code holds today: the write fails with `conflict/modified-since`. Found 2026-11-21 by the falsification audit of RFC-0047 (`authorization.md` ZS1). | fixed, RFC-0047 (`46209b50`) |
 
@@ -242,17 +242,16 @@ upload across calls would need the provider to hold an upload session, and S3 pa
 *Cost:* an agent has to fetch the URL itself, and cannot upload a file larger than 4 MiB. The
 upload carries no content type.
 
-**TD9. A refusal is declared, and every other error is an unexpected failure (MCP-4).** **New**
-(RFC-0078). Core lists the errors whose text an agent gets. An error outside the list is answered
+**TD9. A refusal is declared, and every other error is an unexpected failure (MCP-4).** Core lists the errors whose text an agent gets. An error outside the list is answered
 with a message of core's own and a reference, whatever its text looks like.
-*Why:* until now an error counted as a refusal when its message had the form `a/b: …`. Errors of
+*Why:* before RFC-0078 an error counted as a refusal when its message had the form `a/b: …`. Errors of
 adapters and of the host have that form too, so they were passed on whole and never logged (TF9). A
 list can only be wrong in the safe direction: an error nobody listed says too little, not too much.
 *Cost:* a new refusal has to be added to the list, or the agent gets a reference instead of the
 reason. The errors of a store that an agent could act on, such as a value taken twice in a unique
 column, are among them.
 
-**TD10. An unexpected failure says what its cause could be (TU21, MCP-4).** **New** (RFC-0078). The
+**TD10. An unexpected failure says what its cause could be (TU21, MCP-4).** The
 hint comes from what core knows by itself: which service it called, whether the network failed, and
 the errors core and the host raise. It never comes from the text of a store.
 *Why:* an agent, and the person it works for, can then tell an outage from a wrong setup or a defect,
@@ -266,10 +265,10 @@ that is down can get the same hint, because the database contract has no error f
 | :-- | :-- | :-- |
 | TF1 | *History.* **An agent's edits are not recorded on the server.** As for people (`components.md` NF13), nothing records which principal saved a header, a body or a page entry. A publication names its publisher (`components.md` PUB-4), so what an agent publishes is attributable; what it only saved, or built, is not. | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` AU11) |
 | TF7 | *History.* **An agent gets the store's own error for a query that needs an index, and the server logs nothing.** Breaks nothing: TOL-19 stated it, against `shell.md` VD2, which came later. The text names the project and its fields, and reaches the AI provider's conversation. Cause: the error's message has the form of a refusal, so it is passed on whole and not logged. Found 2026-12-22 by reading `mcp/protocol.ts`. | fixed, RFC-0077 (`4010a2e2`) |
-| TF8 | **An agent gets the raw message of any unexpected failure.** `tools/failed: <message>` (MCP-4) passes on what a store or a service said, which can name projects, buckets or accounts, where a screen shows a reference only (`shell.md` SHL-2). The log holds the message without its stack or its causes. Found 2026-12-22 by reading `mcp/protocol.ts`. | open, in RFC-0078 |
-| TF9 | **An agent gets the whole text of many failures of a store or of the config, and the server logs nothing.** Breaks MCP-4: any failure that is no refusal is logged. Such texts name buckets, objects under `.genoacms/`, config paths and names of secrets, for example `storage/access-denied: <bucket>/<name>`. Cause: every error whose message has the form `a/b: …` counts as a refusal. Found 2026-12-22 by listing the errors a tool can meet. | open, in RFC-0078 |
-| TF10 | **For a page that does not exist, every page tool but `get_page` names the bucket and the internal path of the page's file.** The answer is `storage/not-found: <bucket>/.genoacms/pages/entries/<name>`, where the public reference promises `pages/no-such-page`. `build_page` answers the same for a link to a missing page. Breaks nothing: TOL-8 stated it for `get_page` only. Found 2026-12-22 by listing the errors a tool can meet. | open, in RFC-0078 |
-| TF12 | **With a damaged security policy, an agent can read the value of a secret.** When the mark of the policy's sequence is malformed, the reason of the damage is `policy-sequence/unreadable: <the secret's name> is '<its value>'`. `publish_component` and `set_webhook_urls` pass it on. The secret is a counter, not a credential. Breaks nothing stated before TU20. Found 2026-12-22 by the review of RFC-0078's draft. | open, in RFC-0078 |
+| TF8 | *History.* **An agent gets the raw message of any unexpected failure.** `tools/failed: <message>` (MCP-4) passes on what a store or a service said, which can name projects, buckets or accounts, where a screen shows a reference only (`shell.md` SHL-2). The log holds the message without its stack or its causes. Found 2026-12-22 by reading `mcp/protocol.ts`. | fixed, RFC-0078 (`a16ed32d`) |
+| TF9 | *History.* **An agent gets the whole text of many failures of a store or of the config, and the server logs nothing.** Breaks MCP-4: any failure that is no refusal is logged. Such texts name buckets, objects under `.genoacms/`, config paths and names of secrets, for example `storage/access-denied: <bucket>/<name>`. Cause: every error whose message has the form `a/b: …` counts as a refusal. Found 2026-12-22 by listing the errors a tool can meet. | fixed, RFC-0078 (`a16ed32d`) |
+| TF10 | *History.* **For a page that does not exist, every page tool but `get_page` names the bucket and the internal path of the page's file.** The answer is `storage/not-found: <bucket>/.genoacms/pages/entries/<name>`, where the public reference promises `pages/no-such-page`. `build_page` answers the same for a link to a missing page. Breaks nothing: TOL-8 stated it for `get_page` only. Found 2026-12-22 by listing the errors a tool can meet. | fixed, RFC-0078 (`a16ed32d`) |
+| TF12 | *History.* **With a damaged security policy, an agent can read the value of a secret.** When the mark of the policy's sequence is malformed, the reason of the damage is `policy-sequence/unreadable: <the secret's name> is '<its value>'`. `publish_component` and `set_webhook_urls` pass it on. The secret is a counter, not a credential. Breaks nothing stated before TU20. Found 2026-12-22 by the review of RFC-0078's draft. | fixed, RFC-0078 (`a16ed32d`) |
 | TF11 | **`build_page` can still give an agent the raw message of a store.** The `reason` of a failed webhook ends with that message when the delivery record cannot be written, the policy cannot be read or the event cannot be signed (`webhooks.md` DLV-1). The screens show the same text, against `shell.md` VD2. Found 2026-12-22 by listing the errors a tool can meet. | open; it concerns the screens too |
 
 ### History
@@ -521,7 +520,7 @@ network code of Node or of its `fetch`, such as `ECONNREFUSED` or `UND_ERR_CONNE
 `[genoacms:mcp] [<errorId>] <tool> failed`. The answer holds nothing else of the error. A refusal
 is not logged as a failure.
 
-- Test: `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
+- Test: `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/refusals.test.ts`, `packages/core/src/lib/script/mcp/tools/collections.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/failingService.server.test.ts`, `packages/core/src/lib/script/storage/providers.server.test.ts`, `packages/core/src/lib/script/database/failures.server.test.ts`, `packages/core/src/lib/script/secrets/providers.server.test.ts`
 - Level: unit
 
 ### Tools
@@ -635,7 +634,7 @@ Only nodes reachable from the root are listed. In this and every other tool that
 existing page, an unknown page fails with `pages/no-such-page: <name>`. `build_page` fails the same way
 when the page links to a page that does not exist, `<name>` being the missing one.
 
-- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/components/page/absentPage.test.ts`
 - Level: unit
 
 #### TOL-9 · Creating a page
