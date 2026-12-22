@@ -78,6 +78,19 @@ condition's JSON type, strings by their bytes (`COLLATE "C"`). Pages are ordered
 continue after the last key of the page before; `limit` is from 1 to 1000. A malformed query or page
 token throws `database/invalid-query: <reason>`.
 
+A search term matches a field that holds a string containing the text, ignoring case: `textSearch`
+answers `{ match: 'contains', ignoresCase: true }`, and the adapter uses `ILIKE`. `%`, `_` and `\` are
+matched as themselves. Letters outside `A` to `Z` are folded by the database's locale, so under the
+`C` locale `Ž` and `ž` differ. A field without a column matches nothing.
+
+A search reads the whole table unless an index serves it. A `pg_trgm` index serves a search on a
+`text` or `varchar` column:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX posts_title_search ON posts USING gin (title gin_trgm_ops);
+```
+
 The adapter implements the [database contract](https://genoacms.js.org/reference/contracts/database/), and
 passes the `@genoacms/conformance` database suite against PostgreSQL 16 in CI.
 

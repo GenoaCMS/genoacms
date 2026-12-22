@@ -99,7 +99,7 @@ export const collections: CollectionReference[] = [
 - `name` is the collection's or table's name in the database.
 - `primaryKey.key` is the field that identifies a document, and `primaryKey.schema` its type. The AWS adapter accepts only string keys.
 - `schema` is a [JSON Schema](https://json-schema.org/) object describing a document; the contract types it as `JsonSchema`.
-- `uiSchema`, optional, tells the CMS how to show each field, keyed by field name: `{ body: { showPreview: false } }` leaves `body` out of the collection listing.
+- `uiSchema`, optional, tells the CMS how to show each field and whether it can be searched, keyed by field name: `{ body: { showPreview: false } }` leaves `body` out of the collection listing, and `{ title: { searchable: true } }` lets users [search](#Search) by `title`.
 
 `@genoacms/contracts/schemas` adds fields that point outside the document: `storageResource` and
 `nullableStorageResource` for an object in a bucket, and `reference({ collection })` for a document
@@ -109,6 +109,68 @@ documenting the field; a schema written by hand sets `title: 'reference'` and `'
 
 :::note[Composed key]
 Composed keys are not supported.
+:::
+
+### Search
+
+The listing of a collection has one input for each field you mark as searchable, and one for the
+document id. The first text field in the schema gets the search box. An `enum` or a boolean is a button
+that searches as soon as an option is picked, and the other fields and the document id are under `More`.
+The database runs the search over the whole collection, and the listing shows the
+matches 50 at a time.
+
+```ts
+{
+  name: 'posts',
+  primaryKey: { key: 'id', schema: { type: 'string' } },
+  schema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      status: { type: 'string', enum: ['draft', 'published'] },
+      body: { type: 'string', format: 'markdown' }
+    }
+  },
+  uiSchema: {
+    title: { searchable: true },
+    status: { searchable: true }
+  }
+}
+```
+
+| Field | Searched by |
+| :-- | :-- |
+| A string, also of the `text` or `markdown` format | Text, matched as the database can (below) |
+| A string of the `uuid` format, an `enum`, a number or a boolean | The equal value |
+| The key field | The equal value. It is always searchable, and marking it changes nothing |
+| Anything else, such as a list, an object, a file or a reference | Not searchable |
+
+Marking a field that cannot be searched, or a name that is no field of the schema, makes the whole
+collection unavailable, not only its search. It fails with
+`collection/unsearchable-field: <collection>.<field>`, and a configured collection fails
+`genoa build` with it.
+
+A user sees an input only for a field they may read. The search is part of the address, so reloading
+the page, going back and sharing a link keep it. The searched text therefore appears in your web
+server's access log.
+
+How a text matches depends on the database, and the input says it:
+
+| Database | A text matches | Case | Cost and indexes |
+| :-- | :-- | :-- | :-- |
+| Firestore | The start of the value | Significant | Reads the matches only. A text searched together with another field, other than the document id, needs a composite index |
+| DynamoDB | Any part of the value | Significant | Reads the table until the page is full. No index |
+| PostgreSQL | Any part of the value | Ignored | Reads the table, unless the column has a `pg_trgm` index |
+
+On Firestore, `hel` does not find `Hello`, and results are ordered by the searched field.
+
+When a search needs an index the database lacks, the listing shows a message with a reference instead
+of the results. The server log holds the database's own error under that reference; on Firestore it
+contains the link that creates the index.
+
+:::caution[Long fields on Firestore]
+Firestore indexes at most 1500 bytes of a field, and a search on longer values may miss documents.
+Do not mark long `text` or `markdown` fields as searchable there.
 :::
 
 ## Storage

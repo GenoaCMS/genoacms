@@ -103,6 +103,8 @@ Needed on the runtime identity, on each configured bucket: read, create, overwri
 - `getDocument` returns `undefined` for a missing document, and for an ID Firestore cannot hold. `deleteDocument` of a missing document is not an error.
 - A query whose answer Firestore cannot give without a composite index fails with `UnsupportedQueryError`. Create the index Firestore names.
 - A page token with the wrong number of values is refused with `database/invalid-query:`.
+- **Search.** A search term matches a field whose string starts with the text, case included: `textSearch` answers `{ match: 'prefix', ignoresCase: false }`. On Firestore `hel` does not find `Hello`. The term is a range on the field, so Firestore reads the matches only, and returns them ordered by that field. A text searched together with another field, other than the document ID, needs a composite index. A search by document ID reads that one document, whatever else is searched, and needs no index.
+- Firestore indexes at most 1500 bytes of a field, so a search on longer values may miss documents.
 
 Needed on the runtime identity: read and write documents in the database. `roles/datastore.user` covers it.
 

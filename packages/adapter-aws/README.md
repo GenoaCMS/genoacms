@@ -112,6 +112,7 @@ Needed on the runtime identity, on every configured bucket and its objects: `s3:
 - **Reads are strongly consistent**: a document read right after its write returns that write. A strongly consistent read costs twice an eventually consistent one.
 - `createDocument` ignores a key field in the data, generates the ID, and does not overwrite an existing item. `updateDocument` merges the given fields and fails with `DocumentNotFoundError` when the document does not exist; a key field that differs from the ID throws `database/key-immutable: <key>`. `getDocument` returns `undefined` for a missing document. `deleteDocument` of a missing document is not an error.
 - `getCollection` is a filtered `Scan`. It follows DynamoDB's pages until it has `limit` matches or the scan ends, in DynamoDB's scan order. A page token that is not a key of the table's key attribute is refused with `database/invalid-query:`.
+- **Search.** A search term matches a field whose string contains the text, case included: `textSearch` answers `{ match: 'contains', ignoresCase: false }`. It is part of the `Scan`'s filter and needs no index. A rare match reads the whole table, which DynamoDB bills as read capacity.
 
 Needed on the runtime identity, on every collection's table: `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Scan`.
 
