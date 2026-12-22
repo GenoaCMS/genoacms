@@ -318,19 +318,25 @@ flowchart LR
 | AUTH-8 · Tokens are discarded | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-9 · No management capability | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-10 · getIdentity | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| AUTH-11 · The code from an app (new) | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTHN-1 · Identity | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-2 · authenticate | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-2 · Signing in, step by step | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d, CJ1e, CJ1f, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ1f, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-7 · A refresh revalidates the session | unit, e2e | CJ2a, CJ2b, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-9 · Recording failures | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-9 · Recording failures | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-14 · passwordSignIn (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-15 · The login page (new) | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-16 · A sign-in of several steps (new) | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-17 · How a form is shown (new) | unit, e2e | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step (new) | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -578,6 +584,7 @@ flowchart LR
 | LDR-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-24 · A provider's label (new) | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
@@ -847,6 +854,7 @@ flowchart LR
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| AUTH-4 · Second factor required | required |  |  | wanted |  | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |

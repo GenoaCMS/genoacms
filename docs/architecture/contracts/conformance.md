@@ -166,48 +166,68 @@ together with conditions and across pages. Its titles carry those IDs.
 
 #### CONF-4 · The authentication suite
 
+**New** (no RFC yet): the fixture describes sign-ins as steps (`authentication.md` CU24).
+
 ```ts
+interface FixtureStep {
+  option: string
+  values: Record<string, string> | (() => Promise<Record<string, string>>)   // a function for a code that changes
+}
+interface FixtureIdentity { subject: string, email: string, steps: [FixtureStep, ...FixtureStep[]] }
+
 declare function runAuthenticationConformance (
   adapter: AuthenticationAdapter,
   fixture: {
-    identity: { email: string, password: string, subject: string }
-    disabled?: { email: string, password: string, subject: string }
-    secondFactor?: { email: string, password: string, subject: string }
+    identity: FixtureIdentity          // in one step or more
+    disabled?: FixtureIdentity
+    severalSteps?: FixtureIdentity     // a second identity, in two steps or more
   },
   options?: { runs?: number }
 ): void
 ```
 
 The suite checks AUTHN-2 and AUTHN-4 by examples and by properties over generated inputs, each
-property with `runs` generated cases (default 50).
+property with `runs` generated cases (default 50). It signs in by giving `respond` the steps of an
+identity in order, each with the `state` of the challenge before it. A **password** below is the value of
+a field of type `password`, and an **email** that of a field of type `email` or `username`, both on the
+first step. The checks about passwords are skipped for a first step without one.
 
-- The fixture's credentials return an exact `{ subject, email }` `Identity` (no extra own
-  properties), and `getIdentity` returns that exact `Identity` for its subject.
+- `signIn` holds at least one option, follows AUTHN-2, and offers the first step of every identity of the
+  fixture.
+- For an identity with more than one step, every step but the last returns a `Challenge` that follows
+  AUTHN-2 and offers the next step. No `state` contains a value the suite enters into a `password` or
+  `code` field, on that step or a later one.
+  A wrong value of a `code` field, and an empty one, return `{ rejected: 'credentials' }`, with or without
+  `retry`. The
+  right last step is given once in the whole run, because a service may accept a code only once.
+- When the first step has no password, an unknown email is answered as the fixture's is: with the same
+  reason, or with a `Challenge` that offers the same options.
+- The last step of `identity`, and of `severalSteps`, returns an exact `{ subject, email }` `Identity` (no
+  extra own properties), and `getIdentity` returns that exact `Identity` for its subject.
 - Any password other than the right one returns `{ rejected: 'credentials' }`, for the fixture and,
-  when given, for `disabled` and `secondFactor`. The passwords are generated at random, and as near
+  when given, for `disabled` and `severalSteps`. The passwords are generated at random, and as near
   misses of the right one: a character inserted, removed or replaced, the case of one character
   changed, or whitespace (`' '`, `'\t'`, `'\n'`) before, after or around it. Transforms of the right
   one are tried as examples: reversed, doubled, cut by one character at either end, and followed by
   `\0` or by another fixture identity's password. Every near miss of these kinds at the first,
   middle and last position is also tried, as an example, and so is every other fixture identity's
   password.
-- Any email that is neither the fixture's nor `disabled`'s nor `secondFactor`'s, ignoring case,
+- When the first step has a password, any email that is neither the fixture's nor `disabled`'s nor `severalSteps`'s, ignoring case,
   returns `{ rejected: 'credentials' }` with any password, the right ones included. The emails are
   generated at random, as near misses of the fixture's, and as deterministic email variants: `+tag`
   inserted before `@`, `#suffix` appended, a dot inserted into (or dots removed from) the local
   part, and Unicode lookalikes of the local part (zero-width space prefix, combining acute accent,
   fullwidth ASCII letter).
-- `getIdentity` returns `null` for any non-empty string other than the fixture's or `secondFactor`'s
+- `getIdentity` returns `null` for any non-empty string other than the fixture's or `severalSteps`'s
   subject: generated at random, as near misses of the fixture's subject, and every fixture identity's
   email. As examples, it also returns `null` for the subject with a zero-width space before it, with
   a combining mark after its first character, and with its first ASCII letter, if any, in its
   fullwidth form.
-- With `disabled`, its correct password returns `{ rejected: 'disabled' }` or
-  `{ rejected: 'credentials' }`, and `getIdentity` returns `null` for its subject.
-- With `secondFactor`, its correct password returns `{ rejected: 'second-factor-required' }` or
-  `{ rejected: 'credentials' }`, and its wrong passwords return `{ rejected: 'credentials' }`.
-- In any generated sequence of these calls, wrong ones included, every call returns one of its
-  allowed answers above (a `disabled` or `secondFactor` identity may return its specific reason or
+- With `disabled`, its steps are given once. One of them returns `{ rejected: 'disabled' }` or
+  `{ rejected: 'credentials' }`, and none returns an `Identity`. `getIdentity` returns `null` for its
+  subject.
+- In any generated sequence of first steps, right and wrong, and of `getIdentity` calls, every call returns one of its
+  allowed answers above (a `disabled` identity may return its specific reason or
   `credentials` on each call independently), and every wrong password returns
   `{ rejected: 'credentials' }`.
 
@@ -233,7 +253,7 @@ declare function runIdentityStoreConformance (
 
 For self-owned stores ([`identities.md`](../identities.md)). The suite writes identity records through
 `write`, which puts them into the store in its own layout, and checks PWH-1 to PWH-6 and IDS-1 to
-IDS-6 through `authenticate` and `getIdentity`: the test vectors, normalization, rejections and their
+IDS-6 through `respond` and `getIdentity`: the test vectors, normalization, rejections and their
 reasons, the rehash, and the lookup. `clear` removes every record the suite wrote, after each test.
 Each test carries the IDs it checks (CD4).
 

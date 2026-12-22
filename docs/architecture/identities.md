@@ -29,8 +29,9 @@ A concrete store specifies its persisted layout, how it keeps emails unique, and
 failures. That layout and this document are what a migration tool reads and writes.
 
 **Relation to [`contracts/authentication.md`](contracts/authentication.md).** That document defines
-the authentication contract (AUTHN-2 to AUTHN-4) and how core signs users in across providers. This
-document does not change the contract: a self-owned store implements it as IDS-4 and IDS-6 say.
+the authentication contract (AUTHN-2 to AUTHN-4) and how core signs users in. This document does not
+change the contract: a self-owned store takes its first screen and `respond` from `passwordSignIn`
+(AUTHN-14), given the `authenticate` of IDS-4, and implements `getIdentity` as IDS-6 says.
 Limiting failed sign-ins is core's, before any provider is called (CF1, CQ1).
 Authorization stays core's: a subject that signs in is admitted only if the authorization data knows
 it.

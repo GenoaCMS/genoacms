@@ -13,10 +13,16 @@ Part of the [service contracts](README.md). Markers, IDs and test references as 
 
 ### Role
 
-The authentication service answers two questions for core: who holds these credentials, and does
-this subject still exist and may it sign in. Every authentication adapter implements both, typed in
-`@genoacms/contracts/authentication`. This document also specifies what core does with the answers:
-it signs users in across the configured providers, and revalidates each session when it refreshes.
+The authentication service answers two questions for core: who is signing in, and does this subject
+still exist and may it sign in. Every authentication adapter implements both, typed in
+`@genoacms/contracts/authentication`. An adapter wraps a service and says how that service signs
+people in: its first screen, and each step after it. Core shows the steps and does none of the
+service's work (CU26). This document also specifies what core does with the answers: it signs users in
+through the provider they choose, and revalidates each session when it refreshes.
+
+**New** (no RFC yet): sign-in as steps, decided 2026-12-22 and 2026-12-23 (CU24 to CU27). AUTHN-2, AUTHN-3, AUTHN-5,
+AUTHN-8 to AUTHN-11 and AUTHN-13 below state the target. Until its RFC lands, the code still has the
+one call `authenticate(email, password)` and tries the providers in key order (*History*).
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -29,8 +35,8 @@ Each adapter specifies its own mapping onto this contract:
 self-owned store through [`identities.md`](../identities.md). `@genoacms/authentication-adapter-array`
 has no document yet.
 
-Not part of the contract: managing users from the CMS (CQ2, `identities.md` IU4), multi-factor
-sign-in, and password reset by email (CU1: not every adapter can).
+Not part of the contract: managing users from the CMS (CQ2, `identities.md` IU4), enrolling a second
+factor (CU26), and password reset by email (CU1: not every adapter can).
 
 ### Use cases
 
@@ -56,32 +62,29 @@ flowchart LR
 
 ### Scenarios
 
-**CJ1a. The first provider that knows the credentials signs the user in.** AUTHN-5, AUTHN-6.
+**CJ1a. The chosen provider signs the user in.** AUTHN-5, AUTHN-6, AUTHN-15. The login page opens with
+the first provider's form.
 
 ```mermaid
 sequenceDiagram
   actor U as User
   participant C as Core
-  participant P as Authentication providers
-  U->>C: email and password on /login
-  loop each provider, in key order
-    C->>P: authenticate
-    alt a credentials rejection, or a failure
-      P-->>C: move on to the next provider (AUTHN-5)
-    else an Identity the authorization data knows
-      P-->>C: the Identity
-    end
-  end
-  C->>C: start a session family recording that provider (AUTHN-6)
+  participant P as Chosen provider
+  U->>C: open /login
+  C-->>U: the first entry's form, the other entries below it (AUTHN-15)
+  U->>C: email and password
+  C->>P: respond, on this provider only (AUTHN-5)
+  P-->>C: an Identity the authorization data knows
+  C->>C: start a session family recording the provider (AUTHN-6)
   C-->>U: signed in, the session cookie set (AUTHN-5)
 ```
 
-**CJ1b. No provider accepts the credentials.** AUTHN-5. Credentials every provider rejects, and an
-identity the authorization data does not know, fail alike as `invalid-credentials`; no line the
-server writes holds the email or the password.
+**CJ1b. The provider refuses the details.** AUTHN-5. Details the provider rejects, and an identity the
+authorization data does not know, fail alike as `invalid-credentials`. No line the server writes holds
+what the user entered.
 
-**CJ1c. A provider fails.** AUTHN-5. When no provider admits the user and one of them failed, the
-sign-in is unavailable, not invalid.
+**CJ1c. The provider fails.** AUTHN-5. The sign-in is unavailable, not invalid. A user of another
+provider still signs in.
 
 **CJ1d. Too many failed sign-ins.** AUTHN-5, AUTHN-8, AUTHN-9. Failures of one email from one address
 up to the limit refuse the next attempt, the right password included, without calling a provider. A
@@ -91,13 +94,13 @@ sign-in that succeeds before the limit is reached clears them.
 sequenceDiagram
   actor U as User
   participant C as Core
-  participant P as Authentication providers
+  participant P as Chosen provider
   U->>C: email and password on /login
   C->>C: read the failures of the pair and of the address (AUTHN-8)
   alt a limit is reached
     C-->>U: too-many-attempts, no provider asked (AUTHN-8)
   else below both limits
-    C->>P: authenticate (AUTHN-5)
+    C->>P: respond (AUTHN-5)
     alt invalid credentials
       C->>C: record the failure for the pair and the address (AUTHN-9)
       C-->>U: invalid-credentials
@@ -106,6 +109,69 @@ sequenceDiagram
       C-->>U: signed in
     end
   end
+```
+
+**CJ1e. The user picks another way to sign in.** AUTHN-5, AUTHN-15. With several providers, or one that
+offers several ways, the login page lists the others below the open form. The user picks one, its form
+opens, and only its provider sees what the user enters.
+
+**CJ1f. The provider asks for another step.** AUTHN-5, AUTHN-6, AUTHN-16. A code from an app is the usual
+case. Core runs the step without knowing what the service calls it.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant C as Core
+  participant P as Chosen provider
+  participant S as Its service
+  U->>C: email and password
+  C->>P: respond with the values (AUTHN-5)
+  P->>S: sign in
+  S-->>P: a second step is needed
+  P-->>C: a Challenge: a form with one code field, and a state (AUTHN-5)
+  C->>C: keep a pending sign-in, start no session (AUTHN-16)
+  C-->>U: the code field (AUTHN-16)
+  U->>C: the code
+  C->>P: respond with the code and the state, on the same provider (AUTHN-16)
+  P->>S: check the code
+  alt the code is right
+    S-->>P: accepted
+    P-->>C: an Identity
+    C->>C: start a session family recording the provider (AUTHN-6)
+    C-->>U: signed in (AUTHN-5)
+  else the code is wrong
+    S-->>P: refused
+    P-->>C: a credentials rejection that allows a retry (AUTHN-16)
+    C-->>U: invalid-credentials, on the same step (AUTHN-16)
+  end
+```
+
+**CJ1g. The code is guessed.** AUTHN-8, AUTHN-9. Wrong codes count against the account, wherever they come
+from. At the limit, the next code is refused without calling the provider.
+
+**CJ1h. The user waits too long, or starts again.** AUTHN-16. A step submitted after the sign-in expired
+fails as `sign-in-expired` and leads back to the first screen. So does choosing to start again, without
+a message.
+
+**CJ1i. A passkey signs the user in.** AUTHN-5, AUTHN-16, AUTHN-18. The first screen is a button. What
+checks the passkey behind the adapter is not specified yet (CU27).
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant B as Browser
+  participant C as Core
+  participant P as Chosen provider
+  U->>C: Sign in with a passkey: a form without fields
+  C->>P: respond (AUTHN-5)
+  P-->>C: a Challenge: a webauthn step (AUTHN-18)
+  C-->>B: the request, the pending sign-in kept (AUTHN-16)
+  B->>U: ask for a touch, a PIN or a fingerprint
+  U-->>B: confirmed
+  B->>C: the signed credential (AUTHN-18)
+  C->>P: respond with the credential (AUTHN-18)
+  P-->>C: an Identity
+  C-->>U: signed in (AUTHN-5)
 ```
 
 **CJ2a. A refresh revalidates with the provider that signed the user in.** AUTHN-6, AUTHN-7.
@@ -143,6 +209,10 @@ area answers 303 to `/` and renders nothing; `/` and `/login` answer 200.
 | CU2 | Credentials are **user** credentials, not administrator credentials: any user of an instance may have them. The array adapter's conventional secret is `GENOACMS_CREDENTIALS`, and the provider key in the templates is `users`. Moved from the 2026-09 redesign's U14 (`configuration.md` History). | the CLI templates, the config README, core's configs |
 | CU3 | 2026-10-02: every adapter implements `getIdentity`, and a rejected sign-in carries its reason. Both are within CU1: every adapter can implement them. | CD2, CD3 |
 | CU4 | 2026-10-02: core tries providers one at a time and tells an outage from a wrong password (CF3, CF4). It limits failed sign-ins itself (CQ1): counters in the default bucket, keyed on the pair of email and client address and on the address alone, 5 failures per pair and 50 per address within 15 minutes, as security-policy defaults. | AUTHN-5, CD7 |
+| CU24 | 2026-12-22: signing in is a series of steps that the adapter declares, the first screen included. The contract names what the user does, never a factor or a vendor: a service nobody has thought of yet needs an adapter, not a change to core. It replaces `authenticate(email, password)`. **New** (no RFC yet). | CD21; AUTHN-2, AUTHN-14, AUTHN-16 |
+| CU25 | 2026-12-23: the user chooses the provider. Trying the providers in key order (CU4) ends, also for providers that all take an email and a password. **New** (no RFC yet). | CD22; AUTHN-5, AUTHN-15 |
+| CU26 | 2026-12-22: a second factor is the service's concern. The service decides who has one and checks it, the adapter passes it on, and core only runs the step. Users enrol outside the CMS. The CMS never does the work of a service: for a code sent by email, the service sends the mail. **New** (no RFC yet). | CD21; AUTHN-16; `adapter-gcp/authentication-identity-platform.md` GD17 |
+| CU27 | 2026-12-23: passkeys follow, after the steps and the second factor. Decided so far: core takes care of the keys and keeps them in the default bucket, and a person sets up a passkey through a setup link, not by trust on first use and not with an initial password. The passkey adapter signs in the accounts core already stores, and a passkey is its only way in. A person may have several. Account managers issue setup links in the CMS, a CLI command issues the first one, and a link lasts 24 hours. For any other adapter, a passkey can be a second factor that its service checks (CU26). **New** (no RFC yet). | CD25; AUTHN-18 |
 | CU22 | 2026-12-12: close remaining contracts, conformance and authentication hygiene findings (`CF67`, `CF34`, `CF27`, `CF28`, `CF35`, `CF36`, `CF38`, `CF39`, `CF41`, `CF43`, `GF34`): move adapter-model type tests into Vitest `.test-d.ts`, specify and tighten `isRejection` to the three valid reasons, validate array-adapter entries strictly (string subject/email, no duplicate emails/subjects), strengthen the authentication conformance suite (deterministic email/newline variants, optional `secondFactor` fixture, non-constant throttling requirement, allow alternating `disabled`/`credentials`, rename mutant test to `CONF-6`, update README), and close the remaining core and GCP auth test gaps (RFC-0062). | AUTHN-2, AUTHN-3, AUTHN-4, AUTHN-5, AUTHN-7, CONF-1, CONF-4, CONF-6, MOD-1 to MOD-4, MOD-6, AUTH-8 |
 
 **CD2. Core revalidates a session with `getIdentity` at each refresh (CF5).** AUTHN-4, AUTHN-6,
@@ -156,15 +226,139 @@ resumes afterwards. A session family has to record the provider that signed it i
 before have no record and are revalidated against every provider, where two providers holding the
 same subject (`identities.md` ID4) cannot be told apart.
 
-**CD3. A rejection carries its reason; users see one message.** AUTHN-2, AUTHN-5.
-*Why:* operators learn from the log why sign-ins fail (a disabled account, a second factor the
-contract cannot complete), while users, and anyone guessing, learn nothing that tells an existing
+**CD3. A rejection carries its reason; users see one message for a wrong password and a disabled
+account.** AUTHN-2, AUTHN-5.
+*Why:* operators learn from the log why sign-ins fail (a disabled account, a step the adapter cannot
+offer), while users, and anyone guessing, learn nothing that tells an existing
 account from a missing one. An adapter that cannot tell the reasons apart reports `credentials`,
 so every adapter can implement it.
-*Cost:* the return type of `authenticate` changes, which breaks every adapter, third-party ones
-included. A reason other than `credentials` is reported only once the password is known to be right,
+*Cost:* a second step shows that the password was right, and so does `unsupported-step`. Every service
+with a second factor tells as much, and someone who holds the password learns nothing else. A reason other than `credentials` is reported only once the password is known to be right,
 so it never helps someone guessing passwords; for managed providers that depends on what the
 provider checks first (`adapter-gcp/authentication-identity-platform.md` GS1b).
+
+**CD21. A step says what the user does, not which factor it is (CU24, CU26).** **New** (no RFC yet).
+AUTHN-2, AUTHN-14, AUTHN-16 to AUTHN-18. An adapter declares its first screen and answers each
+submission with an identity, a rejection or the next step. An adapter that takes a password declares
+almost nothing:
+
+```ts
+create ({ credentials }) {
+  return {
+    ...passwordSignIn(async (email, password) => find(credentials, email, password) ?? { rejected: 'credentials' }),
+    getIdentity
+  }
+}
+```
+
+An adapter for a service that mails a code asks the service for a challenge, and the service sends the
+mail:
+
+```ts
+return {
+  signIn: [{
+    id: 'email',
+    label: 'Email me a code',
+    step: { kind: 'form', fields: [{ name: 'email', label: 'Email', type: 'email' }] }
+  }],
+  async respond ({ option, values, state }) {
+    if (option === 'email') {
+      const { challengeId } = await service.startChallenge(values.email)
+      return {
+        state: challengeId,
+        options: [
+          { id: 'code', label: 'Code from the email', step: { kind: 'form', fields: [{ name: 'code', label: 'Code', type: 'code' }] } },
+          { id: 'resend', label: 'Send again', step: { kind: 'form', fields: [] } }
+        ]
+      }
+    }
+    // … 'code' and 'resend'
+  },
+  getIdentity
+}
+```
+
+*Why:* what a person can do in a browser is a short list: fill in fields, press a button, use an
+authenticator. What services call it is not. A code from an app, from an email and from a printed list
+are one kind of step, so core needs no name for them. PAM and SSH's keyboard-interactive sign-in
+(RFC 4256) work the same way. The password form is the first step of most adapters and no longer
+a special case, so one path serves all of them.
+*Cost:* it breaks every adapter, third-party ones included, once more after CD3. A new kind of
+interaction, such as approving on a phone or going to another site, needs a kind of step in core.
+Adapters bring no markup of their own: third-party code would run on the page that takes passwords, and
+every adapter would depend on core's UI. `respond` is one function for every step, so an adapter with
+several steps branches on `option`.
+
+**CD22. The user picks the provider, and only that provider is asked (CU25, CF3).** **New** (no RFC yet).
+AUTHN-5, AUTHN-15. The login page lists what every provider offers, in the order of the config. The
+first is open.
+
+```ts
+authentication: {
+  cookieName: '__session',
+  providers: {
+    staff: authenticationProvider('@genoacms/adapter-gcp/authentication/identity-platform', { projectId: 'acme' }, { label: 'Company account' }),
+    guests: authenticationProvider('@genoacms/authentication-adapter-array', { credentials: secret('GENOACMS_CREDENTIALS') }, { label: 'Guest' })
+  }
+}
+```
+
+*Why:* a password goes to one provider and not to every provider before it, one provider's outage no
+longer touches the users of another, and each provider's lockout counts only its own users. Trying in
+order cannot work once first screens differ: a provider that takes an email alone must not say that it
+does not know the address, so nothing would tell core to go on.
+*Cost:* users have to know which provider they belong to, and one who picks the wrong one is told only
+that the details were not accepted, with a hint to try another way. The page shows every visitor which
+providers an instance has. To list them, core constructs every provider when the page is requested, once
+per process. An instance with one provider sees no difference.
+
+**CD23. A sign-in under way is kept in the default bucket, signed, and the browser holds a token for
+it.** **New** (no RFC yet). AUTHN-16.
+*Why:* between two steps something has to remember the provider and the service's proof of the first
+step. Firebase Hosting and Google Cloud CDN forward one cookie only, so it travels in the session
+cookie, whose 4096 bytes may not hold what a service returns (Google's proof has 183 characters, other
+services may return more). On the server, it can also be ended at once. The object is signed because an adapter
+trusts its `state`, which may name the account: whoever could write an unsigned one could sign in as
+anybody. This is the reason sessions are signed.
+*Cost:* each further step costs a few more calls to storage. An abandoned one leaves
+an object behind until the lifecycle rule of CD7 removes it. Whoever can read the bucket can read the
+`state`, which is why it never holds a code (AUTHN-2). Ten minutes is a compromise between slow mail
+and an unattended browser.
+
+**CD24. Wrong codes are limited per account, whatever their address (CF1).** **New** (no RFC yet). AUTHN-8,
+AUTHN-9.
+*Why:* a code has six digits, and a service may accept several at a time. Its own throttle may be short:
+Google's stops an account for seconds (`adapter-gcp/authentication-identity-platform.md` GS1g). Someone who holds the password
+and many addresses would meet only the limits of each address (CD7). The limit counts only steps that
+follow an accepted password, so a stranger cannot lock an owner out with it: it takes the password.
+*Cost:* the owner is locked out of the second step for as long as someone with their password keeps
+guessing. That is the better failure, and the password has to be changed anyway. A sign-in without a
+password has no such limit: after an email alone, wrong codes count for the pair and the address only.
+Core counts wrong answers, not the messages a service sends: limiting those is left to the service.
+
+**CD25. Passkeys: what holds whatever the details (CU27).** **New** (no RFC yet). The Specification has
+only the step (AUTHN-18). The keys, the setup link and the settings get theirs when they are decided.
+- The keys are in a signed document with a mark against older copies, as the key manifest is
+  (`signing.md` REG-4). An unsigned file would let anyone who can write the bucket add a key and sign in
+  as an administrator.
+- A missing or damaged document is a damaged state, never "no passkeys yet", so that deleting it opens
+  nothing.
+- The users of the passkey adapter are the stored accounts whose key starts with its provider key, such
+  as `passkey:<subject>`, with their email and roles (`authorization.md` MAN-1). There is no second list.
+- A setup link names one account, works once and expires after 24 hours. It adds a passkey and removes
+  none. Core keeps only the SHA-256 of its token, as it does for agents (`agent-access.md` TD2).
+- Whoever opens a setup link signs in as its account. Issuing one for an account that holds roles
+  therefore needs `config:roles:manage` beside `config:users:manage`, as a new token for an agent does
+  (`authorization.md` ZU13).
+- The domain passkeys belong to is a setting, never read from a request.
+
+*Why:* a setup link proves that the person received it, where trust on first use gives the account to
+whoever types the address first. An initial password needs rules for creating, delivering and changing
+it, and can be used until it is changed. The same link serves a lost passkey.
+*Cost:* somebody has to deliver the link safely. A passkey belongs to a domain, so moving the CMS to
+another one means setting every passkey up again. Whoever can run the CLI against an instance can issue a
+link for any account. A lost device keeps its passkey until somebody removes it. The `webauthn` step also serves a service that keeps
+passkeys itself: there, the service checks the credential and core keeps no key.
 
 **CD7. Core limits failed sign-ins per email and address, and per address, before any provider (CF1).**
 AUTHN-8 to AUTHN-11.
@@ -192,7 +386,7 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | :-- | :-- | :-- |
 | CF1 | *History.* **Nothing limited failed sign-ins.** Core called every authentication provider for every attempt, with no count per email or per client. Behind a managed provider, the provider's own abuse protection sees one client, the server, so it either throttles everyone together or nobody (`adapter-gcp/authentication-identity-platform.md` GS1c). Moved from the 2026-09 redesign's F20 (`configuration.md` History). | fixed, RFC-0031 (`a0d23228`) |
 | CF2 | **The array adapter compares plain-text passwords, not in constant time.** Its credentials are a JSON secret with passwords in clear (`authentication-adapter-array/src/runtime.js`). Recorded as a non-goal of the 2026-09 redesign. | open |
-| CF3 | **Every password is sent to every provider.** Core calls `authenticate` on all providers at once and takes the first `Identity` in key order (`core/src/lib/script/providers.server.ts`, `callProvidersFunction`). A user of one provider therefore sends their password to every other, and each provider's own lockout counts attempts meant for another. Found 2026-10-02. AUTHN-5 tries the providers one at a time and stops at the first that knows the user, so a user of a later provider still reaches every earlier one. | mitigated, RFC-0030 |
+| CF3 | **Every password is sent to every provider.** Core calls `authenticate` on all providers at once and takes the first `Identity` in key order (`core/src/lib/script/providers.server.ts`, `callProvidersFunction`). A user of one provider therefore sends their password to every other, and each provider's own lockout counts attempts meant for another. Found 2026-10-02. AUTHN-5 tries the providers one at a time and stops at the first that knows the user, so a user of a later provider still reaches every earlier one. CU25 ends the trial. | mitigated, RFC-0030; closed by CU25, no RFC yet |
 | CF4 | *History.* **A provider failure reads as a wrong password.** Core keeps only the results of providers that did not throw, and `authenticateAndAuthorize` turns any error into no identity (`core/src/lib/script/auth/auth.server.ts`). An outage of the only provider is reported as `invalid-credentials`, which defeats AUTH-7 and IDS-5. Found 2026-10-02. | fixed, RFC-0030 |
 | CF5 | *History.* **A disabled or deleted user keeps an open session until its family expires.** A refresh does not ask the provider (`core/src/lib/script/auth/session.server.ts`, `refreshSession`). The only immediate revocation is removing the user's role assignments. | fixed, RFC-0030 |
 | CF10 | *History.* **A refresh can skip revalidation and every test still passes.** Core's tests of `renewSession` replace both `refreshSession` and `revalidate`, and `refreshSession`'s tests pass their own callback, so nothing checks how the two are joined. A refresh that never calls `getIdentity`, which brings CF5 back; one that asks every provider in place of the recorded one; one that catches a provider failure, clears the cookie and treats the request as anonymous; and one whose renewed access token carries no email all pass every test. Shown 2026-10-02 by CS1. AUTHN-7. | fixed, RFC-0030 |
@@ -209,7 +403,7 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CF24 | *History.* **A refresh that loses its write race carries the old email.** After `revalidate` returned an `Identity`, a conditional write that fails makes `refreshSession` answer `concurrent` with the email of the family it read, not the one `getIdentity` returned; the renewed access token carries that email until the next refresh. AUTHN-7 says the renewed token carries the email `getIdentity` returned. No test makes the write fail after a successful revalidation. Found 2026-10-02 by CS3. | fixed, RFC-0030 |
 | CF26 | *History.* **A malformed rejection stopped the trial.** `{ rejected: 'bogus' }`, or a `rejected` that is not a string, passed as a `Rejection`: the trial stopped and the sign-in failed as `invalid-credentials`, where AUTHN-5 makes it a failure that moves on. The provider's value was also logged. Found 2026-10-02 by CS4. | fixed, RFC-0030 |
 | CF27 | *History.* **Parts of the third amendment that CS4 found untested.** Each passes every test: `isIdentity` loosened (an empty or non-string subject, a non-string email); an invalid `getIdentity` answer in the lookup in order skipped or ending the lookup; the email logged on other branches than the tested ones; the identity or the renewed email normalized (NFKC, whitespace collapsed, trimmed, lowercased) on paths whose test emails have nothing to normalize; revalidation skipped after the sixth rotation, or on every seventh; the family's subject trimmed before revalidation. Shown 2026-10-02 by CS4. AUTHN-5, AUTHN-7. | fixed, RFC-0062 (`4dcc3bbc`) |
-| CF30 | **A user with a second factor enrolled cannot sign in.** The contract has one step: `authenticate` answers an identity or a rejection, and core has no screen for a code. An adapter whose provider asks for a second factor can only reject with `second-factor-required` (CD3), which the user sees as wrong credentials. With Identity Platform, a user who enrols a factor in another client of the project is locked out of the CMS (`adapter-gcp/authentication-identity-platform.md` AUTH-4, GD2). Signing such users in needs a second step in the contract, a code prompt in core, and Identity Platform's `mfaSignIn:finalize` in the adapter, which needs the Identity Platform upgrade (GU10). | open |
+| CF30 | **A user with a second factor enrolled cannot sign in.** The contract has one step: `authenticate` answers an identity or a rejection, and core has no screen for a code. An adapter whose provider asks for a second factor can only reject with `second-factor-required` (CD3), which the user sees as wrong credentials. With Identity Platform, a user who enrols a factor in another client of the project is locked out of the CMS (`adapter-gcp/authentication-identity-platform.md` AUTH-4, GD2). Signing such users in needs a second step in the contract, a code prompt in core, and Identity Platform's `mfaSignIn:finalize` in the adapter, which needs the Identity Platform upgrade (GU10). | open; decided by CU24 and CU26, no RFC yet |
 | CF31 | *History.* **The array adapter's construction errors carry no `authentication/` prefix, and one names emails from its credentials.** `create` throws `missing-credentials` for a value that is not a list, and `missing-subject: <emails>` naming every entry without a subject. The host rethrows the error unchanged and tries the construction again at each sign-in, and core logs it with the provider's key, so a user who types the email of such an entry has that email written at every attempt. AUTHN-3 does not say whether construction is covered; AUTHN-5 forbids the email in a line core writes. Found by reading, not run. Found 2026-10-08 by CS5. AUTHN-3, AUTHN-5. || fixed, RFC-0033 |
 | CF32 | *History.* **The array adapter's `getIdentity` finds an entry that cannot sign in.** `create` checks only that each entry has a subject, so an entry without a string password is accepted: `authenticate` never admits it, but `getIdentity` returns its `Identity`. Removing a user's password does not end their sessions at the next refresh; removing the entry does. AUTHN-4 answers with an `Identity` only for a subject that could sign in now. Found 2026-10-08 by CS5. AUTHN-4. || fixed, RFC-0033 |
 | CF33 | *History.* **`@genoacms/contracts`' tests and type checks do not run in CI.** The `unit` level excludes `test/**`, where all of the package's tests are, no other level lists the package, and CI runs no `check` script. AUTHN-2 names `packages/contracts/test/authentication.test.js` at `unit`, and `adapter-model.md` says the types are checked with `tsc --strict`. AUTHN-2 passes the results check through the array adapter's test alone. Found 2026-10-08 by CS5. AUTHN-2. || fixed, RFC-0033 |
@@ -227,6 +421,11 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CQ2 | How are users created and changed from the CMS? Moved from `configuration.md` Q6. | When core has user management screens: an optional capability (CD1) with create, set password, change email, disable and delete, which the array adapter does not offer; plus a CLI command for the first user, who cannot sign in to create themselves. |
 
 ### History
+
+*History.* Until the RFC of CU24 lands, `authenticate(email, password)` answers an `Identity` or a
+`Rejection`, whose reasons are `credentials`, `disabled` and `second-factor-required`, and core calls it
+on the providers one at a time, in key order. It stops at the first `Identity`, or at the first
+`Rejection` other than `credentials`. Every rejection reaches the user as `invalid-credentials`.
 
 *History.* `authenticate(email, password) → Identity | null` was the whole contract from the
 monorepo's start through the 2026-09 redesign, which kept it unchanged (`configuration.md` History).
@@ -247,6 +446,12 @@ served with two array providers, the users of each server run given in its envir
 limits (AUTHN-8 to AUTHN-11) are tested at `unit`, the counters against memory storage that honors the
 write preconditions, and AUTHN-8 and AUTHN-9 also at `e2e`. AUTHN-12 is tested at `e2e` by requesting the admin area's pages without a cookie (RFC-0045). The `e2e` run
 cannot make a provider throttle (`too-many-attempts`), and does not remove a provider from the config.
+
+**New** (no RFC yet): the steps after the first need an adapter that has some. No first-party adapter has
+them at `e2e` or `conformance`, where no real service is reached. The in-memory adapter of the suite
+therefore gets a service that "sends" a code, which the test reads, and core's `e2e` runs get an adapter
+of the same kind, written for the tests and never published. The code from an app is tested against
+Identity Platform at `contract`, with a user the run creates, enrols and deletes.
 
 **CS1, falsification audit of RFC-0030's statements (WORKFLOW §6.3), AUTHN-2 to AUTHN-7 and CONF-4,
 at `5dcc69f`, 2026-10-02.** An agent that wrote neither the code nor the tests, in a separate
@@ -338,30 +543,81 @@ user and carried in the session, never used to authorize.
 
 ### The adapter
 
-#### AUTHN-2 · authenticate
+#### AUTHN-2 · Signing in, step by step
 
 ```ts
-type RejectionReason = 'credentials' | 'disabled' | 'second-factor-required'
+interface Field {
+  readonly name: string
+  readonly label: string
+  readonly type: 'email' | 'username' | 'password' | 'code' | 'text'
+}
 
-interface Rejection {
-  readonly rejected: RejectionReason
+interface FormStep { readonly kind: 'form', readonly fields: readonly Field[] }   // no fields: a button
+
+type Step = FormStep
+
+interface Option<S extends Step = Step> { readonly id: string, readonly label: string, readonly step: S }
+
+interface Challenge { readonly options: readonly Option[], readonly state: string }
+
+type RejectionReason = 'credentials' | 'disabled' | 'unsupported-step' | 'expired'
+
+interface Rejection { readonly rejected: RejectionReason, readonly retry?: true }
+
+interface Submission {
+  readonly option: string
+  readonly values: Readonly<Record<string, string>>
+  readonly state?: string
 }
 
 interface Adapter {
-  authenticate (email: string, password: string): Promise<Identity | Rejection>
+  readonly signIn: readonly Option<FormStep>[]
+  respond (submission: Submission): Promise<Identity | Challenge | Rejection>
   getIdentity (subject: string): Promise<Identity | null>
 }
 
 declare function isRejection (result: unknown): result is Rejection
+declare function isChallenge (result: unknown): result is Challenge
 ```
 
-`authenticate` returns the `Identity` the credentials belong to, or a `Rejection`. `credentials`
-covers an unknown email and a wrong password alike, and is the reason whenever the adapter cannot
-tell. `disabled` and `second-factor-required` are reported only when the password is known to be
-right. Whether two emails that differ only in case belong to one identity is the adapter's to
-decide. `@genoacms/contracts/authentication` exports `isRejection(result)`, which returns `true` if
-and only if `result` is a non-null object whose `rejected` property is `'credentials'`, `'disabled'`,
-or `'second-factor-required'`.
+`signIn` is the provider's first screen. It holds at least one option and stays the same for the life of
+the instance. `respond` takes what the user submitted for one option: `option` is its `id`, and `values`
+has one string for each field of its form and nothing else. `state` is absent for an option of `signIn`,
+and otherwise the `state` of the challenge that offered the option.
+
+`respond` answers with exactly one of these:
+
+| Answer | Meaning |
+| :-- | :-- |
+| `Identity` | the user is signed in as this identity |
+| `Challenge` | the user has to complete one of these options next |
+| `Rejection` | the user is refused, for the reason it names |
+
+| Reason | When |
+| :-- | :-- |
+| `credentials` | an unknown account, a wrong password or a wrong code alike, and whenever the adapter cannot tell |
+| `disabled` | the account may not sign in; only once its password or its code is known to be right |
+| `unsupported-step` | the service requires a step the adapter cannot offer; only once the password is known to be right |
+| `expired` | the service no longer accepts this sign-in, and the user has to start again |
+
+`retry: true` stands only beside `credentials`, in answer to a submission with a `state`. It means that the
+same challenge can be answered again.
+
+An option's `id` is unique in its list, and a field's `name` in its form. Both, and every label, are
+non-empty strings. A form holds at most one field of type `email` or `username`, which says who is
+signing in. A `code` is a one-time code made of digits. Any other secret that is not a password, such as
+a backup code with letters, is a `text`.
+
+An adapter answers an unknown account as it answers a known one until the user has proved something: with
+the same reason, or with a challenge that offers the same options. `state` holds no password and nothing
+the user is asked for, such as the code itself. Whether two emails that differ only in case belong to one
+identity is the adapter's to decide.
+
+`@genoacms/contracts/authentication` exports `isRejection(result)` and `isChallenge(result)`.
+`isRejection` returns `true` if and only if `result` is a non-null object whose `rejected` is one of the
+four reasons, and whose `retry` is absent, or is `true` beside `credentials`. `isChallenge` returns
+`true` if and only if `result` is a non-null object with a string `state` and at least one option, all of
+them as described here.
 
 - Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
@@ -372,8 +628,9 @@ An adapter that cannot decide, because its service failed, refused to answer or 
 throws an `Error` whose message starts with `authentication/`, such as
 `authentication/provider-failed: <message>`. This holds for its construction too: a runtime's `create`
 that refuses its options or its resolved credentials throws such an error. It never reports a failure
-as a `Rejection`, or as `null` from `getIdentity`. No message the adapter composes contains an email
-or a password, from its arguments or from its configuration.
+as a `Rejection`, or as `null` from `getIdentity`. No message the adapter composes contains an email,
+a password, any other value the user entered or a `state`, from its arguments or from its
+configuration.
 
 - Test: `packages/adapter-gcp/src/authentication/identity-platform/runtime.test.ts`, `packages/authentication-adapter-array/src/runtime.test.js`
 - Level: unit
@@ -386,36 +643,119 @@ current email, and `null` for a subject that is unknown, deleted or disabled.
 - Test: `packages/contracts/src/authentication/types.test-d.ts`, `packages/authentication-adapter-array/src/runtime.test.js`, `packages/conformance/src/authentication.js`
 - Level: unit, conformance
 
+#### AUTHN-14 · passwordSignIn
+
+```ts
+declare function passwordSignIn (
+  authenticate: (email: string, password: string) => Promise<Identity | Challenge | Rejection>
+): Pick<Adapter, 'signIn' | 'respond'>
+```
+
+`@genoacms/contracts/authentication` exports `passwordSignIn`, for an adapter whose first screen takes an
+email and a password. Its `signIn` is this one option:
+
+```ts
+{
+  id: 'password',
+  label: 'Email and password',
+  step: {
+    kind: 'form',
+    fields: [
+      { name: 'email', label: 'Email', type: 'email' },
+      { name: 'password', label: 'Password', type: 'password' }
+    ]
+  }
+}
+```
+
+Its `respond` calls `authenticate` with the two values as they came, once, and answers what it answers.
+For any other option it throws `authentication/unknown-option: <id>`.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### AUTHN-18 · The webauthn step
+
+```ts
+interface WebAuthnStep { readonly kind: 'webauthn', readonly request: PublicKeyCredentialRequestOptionsJSON }
+
+type Step = FormStep | WebAuthnStep
+
+interface Submission {
+  readonly option: string
+  readonly values: Readonly<Record<string, string>>
+  readonly state?: string
+  readonly credential?: AuthenticationResponseJSON
+}
+```
+
+A challenge may offer a `webauthn` step. A first screen may not, because its request needs a new random
+challenge each time. `PublicKeyCredentialRequestOptionsJSON` and `AuthenticationResponseJSON` are the
+types of W3C Web Authentication Level 3. Core hands `request` unchanged to the browser's
+`navigator.credentials.get()`, as soon as the step is shown and again whenever the user presses the
+option's button. It passes the browser's answer
+unchanged as `credential`, with `values` empty. Core does not judge the credential in this step. A
+submission whose `credential` is not a JSON object is refused as one that lacks a field (AUTHN-5).
+
+When the browser has no such function, or the user cancels, nothing is submitted. The page says so, and
+the step can be started again.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ### Core
 
 #### AUTHN-5 · Sign-in
 
-Before calling any provider, core checks the sign-in failure limits for the pair of normalized email
-and client address and for the address alone (AUTHN-8). If either limit is reached, sign-in fails
-with `too-many-attempts` without calling any provider or recording a failure; if either counter
-cannot be read from storage, sign-in fails with `sign-in-unavailable`.
+A sign-in goes to one provider, the one whose entry of the login page the user submitted (AUTHN-15).
+Core never calls another provider for it. A submission is one submitted form, on the first screen or on a
+later step (AUTHN-16). For each, core:
 
-Otherwise core calls `authenticate` on the providers one at a time, in key order. An answer that is
-neither an `Identity`, an object with a non-empty string `subject` and a string `email`, nor a
-`Rejection`, an object whose `rejected` is one of the three reasons, counts as a thrown failure. It
-stops at the first that returns an `Identity`, or a `Rejection` other than `credentials`; a
-`credentials` rejection or a thrown failure moves on to the next provider. An `Identity` is admitted
-only if the authorization data knows its provider-scoped principal key `<provider>:<subject>`
-(`authorization.md` RES-1). An `Identity` whose subject starts with `agent:` is never admitted
-(`agent-access.md` AGT-4), and fails as an unknown one does. Otherwise the sign-in fails with one of
-three messages, the only ones the user sees:
+1. refuses it with `sign-in-expired`, calling no provider, when it names a provider the config does not
+   hold or an option that was not offered, or lacks a field of the option's form;
+2. checks the limits (AUTHN-8);
+3. calls the provider's `respond` once, with the fields of the form and nothing else. A `code` loses its
+   whitespace. Every other value is passed as typed.
 
-| Message | When |
+A request to `/login` with a valid session is answered with a 303 redirect to `/dashboard`. A submission is
+then not processed, and the session stays as it is.
+
+The provider's answer decides what follows:
+
+| Answer | Outcome |
 | :-- | :-- |
-| `too-many-attempts` | the limits of AUTHN-8 refused the attempt; or no provider returned an `Identity` or stopped the trial with a `Rejection`, and at least one threw an error whose message starts with `authentication/throttled`, whatever the others threw |
-| `sign-in-unavailable` | the counters of AUTHN-8 could not be read; or as above, no provider was throttled, and at least one threw; or no provider is configured |
-| `invalid-credentials` | every other failure: rejections only, or an `Identity` the authorization data does not know |
+| an `Identity` whose principal key the authorization data knows | signed in |
+| any other `Identity` | `invalid-credentials` |
+| a `Challenge` | the next step (AUTHN-16) |
+| a `Rejection` for `credentials` or `disabled` | `invalid-credentials` |
+| a `Rejection` for `unsupported-step` | `unsupported-step` |
+| a `Rejection` for `expired` | `sign-in-expired` |
+| an error whose message starts with `authentication/throttled` | `too-many-attempts` |
+| any other error, or an answer that is none of the three | `sign-in-unavailable` |
 
-A `Rejection` that stops the trial fails as `invalid-credentials`, whatever earlier providers threw.
+The principal key is `<provider>:<subject>` (`authorization.md` RES-1). An `Identity` whose subject starts
+with `agent:` is never admitted (`agent-access.md` AGT-4), and fails as an unknown one does. An
+`Identity` is an object with a non-empty string `subject` and a string `email`. A `Challenge` that cannot be
+signed as JSON (`signing.md` ENV-2) is not a valid answer. An answer that is more
+than one of `Identity`, `Challenge` and `Rejection` is none of them. A provider that cannot be
+constructed fails as one that throws.
+
+These are the only outcomes of a failed sign-in, and the user learns nothing more:
+
+| Outcome | What it tells the user |
+| :-- | :-- |
+| `invalid-credentials` | the details were not accepted |
+| `too-many-attempts` | to try again later |
+| `sign-in-unavailable` | that signing in does not work right now |
+| `unsupported-step` | that the account needs a step GenoaCMS does not support |
+| `sign-in-expired` | to start again |
+
 Core logs each `Rejection`, whatever its reason, with the provider's key and the reason, and each
-failure with the provider's key and its message; a provider that cannot be constructed is a failure.
-With no provider configured, it logs an error saying so. No line core writes during a sign-in, to the
-console or to the process's standard output or error, contains the email or the password.
+failure with the provider's key and its message. No line core writes during a sign-in, to the console or
+to the process's standard output or error, contains a value the user entered, a `state` or the token of a
+pending sign-in.
 
 Core passes the admitted `Identity` on as the provider returned it: the session family carries its
 raw `subject`, its `email`, and `provider`, and the access token carries `sub` (raw subject),
@@ -456,13 +796,21 @@ it is not revalidated, and its access token carries the provider and email the f
 
 #### AUTHN-8 · Limits before any provider
 
-Before it calls any provider, core reads the failures recorded for the **pair**, the email normalized
-as `identities.md` IDS-1 together with the client address, and for the **address** alone. When the
-pair holds at least `signInFailuresPerPair` failures within the half-open window
-`(now − signInWindowMinutes, now]`, or the address at least `signInFailuresPerAddress`, the sign-in
-fails with `too-many-attempts`: no provider is called and nothing is recorded. When either counter
+The **identifier** of a sign-in is the value of its first field of type `email` or `username`, normalized
+as `identities.md` IDS-1. It stays the same through every step. Before it calls the provider, core reads
+the counters that apply to the submission:
+
+| Counter | Counts failures of | Applies to | Limit |
+| :-- | :-- | :-- | :-- |
+| address | the client address | every submission | `signInFailuresPerAddress` |
+| pair | the identifier and the client address | every submission of a sign-in with an identifier | `signInFailuresPerPair` |
+| account | the provider and the identifier | a step of a sign-in with an identifier, after one in which the provider accepted a `password` field | `signInFailuresPerPair` |
+
+A provider accepts a field by answering its form with a `Challenge`. When a counter holds at least its
+limit within the half-open window `(now − signInWindowMinutes, now]`, the submission fails with
+`too-many-attempts`: the provider is not called and nothing is recorded. When a counter
 cannot be read from storage (any error other than `ObjectNotFoundError`), the sign-in fails with
-`sign-in-unavailable`; a counter object that exists with malformed JSON or shape is treated as empty
+`sign-in-unavailable`. A counter object that exists with malformed JSON or shape is treated as empty
 (`{ failures: [] }`) because counter objects are not signed (CD7).
 
 - Test: `packages/core/src/lib/script/auth/limits.test.ts`, `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
@@ -470,11 +818,11 @@ cannot be read from storage (any error other than `ObjectNotFoundError`), the si
 
 #### AUTHN-9 · Recording failures
 
-A sign-in that fails with `invalid-credentials` records its time as a failure of the pair and of the
-address. A successful sign-in removes the pair's failures; the address's stay. A sign-in that fails
-with `too-many-attempts` or `sign-in-unavailable` records nothing. A failure to record or to clear
-the pair counter (other than `ObjectNotFoundError` on clear, which is a no-op) is logged without
-naming the email or password and does not change the sign-in's outcome.
+A submission that fails with `invalid-credentials` records its time in each counter that applied to it
+(AUTHN-8). A completed sign-in removes the failures of its pair and of its account, and leaves those of
+the address. A `Challenge` and every other outcome neither record nor remove anything. A failure to record
+or to clear a counter (other than `ObjectNotFoundError` on clear, which is a no-op) is logged without
+naming anything the user entered and does not change the sign-in's outcome.
 
 - Test: `packages/core/src/lib/script/auth/limits.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
@@ -485,7 +833,8 @@ Failures are kept in the default bucket, one object per key:
 
 | Key | Object name |
 | :-- | :-- |
-| pair | `.genoacms/security/sign-in/pair-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the UTF-8 bytes of `<normalized email>\n<address>` |
+| pair | `.genoacms/security/sign-in/pair-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the UTF-8 bytes of `<identifier>\n<address>` |
+| account | `.genoacms/security/sign-in/account-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the UTF-8 bytes of `<provider>\n<identifier>` |
 | address | `.genoacms/security/sign-in/address-<h>.json`, `<h>` the lowercase hexadecimal SHA-256 of the address's UTF-8 bytes |
 
 The address is what the hosting layer reports as the client address, or `unknown` when it reports
@@ -500,7 +849,8 @@ The objects are not signed.
 
 #### AUTHN-11 · The limits are security policy
 
-The security policy carries `signInFailuresPerPair` (default 5, an integer from 1 to 100),
+The security policy carries `signInFailuresPerPair` (default 5, an integer from 1 to 100), which also
+limits an account (AUTHN-8),
 `signInFailuresPerAddress` (default 50, from 1 to 10,000) and `signInWindowMinutes` (default 15, from
 1 to 1,440). The `security` stanza of the config seeds them like the policy's other values, and the
 security policy screen (`/configuration/security`) edits them alongside the other numeric fields. A
@@ -522,6 +872,118 @@ redirect to `/`, and renders nothing of the page. `/` and `/login` are served wi
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
 
+#### AUTHN-15 · The login page
+
+`/login` offers one **entry** for each option in the `signIn` of each provider: providers in key order,
+the options of each in their own order. One entry is open and shows its step. The others are listed by
+name below it, and choosing one opens it. With a single entry, the page shows its step and no list.
+
+| Case | An entry's name |
+| :-- | :-- |
+| one provider is configured | the option's `label` |
+| several, and this one has one option | the provider's label |
+| several, and this one has several options | `<provider's label>: <option's label>` |
+
+A provider's label is the `label` of its entry in the config, or its key (`configuration.md` CFG-3).
+
+Each entry has an address of its own: `/login?provider=<key>&option=<id>`, both URL-encoded. The entry
+that is open is the first of these that is offered:
+
+1. the one the address names, `option` being the provider's first when absent;
+2. the one last submitted in this browser, which the browser alone remembers, unless the user has begun
+   to type;
+3. the first.
+
+Choosing an entry and signing in through a form work without JavaScript, and then rule 2 does not apply.
+
+A provider that cannot be constructed, or whose `signIn` does not follow AUTHN-2, is left out and logged
+with its key. When no entry remains, the page says that signing in is unavailable and shows no form. With
+more than one entry, `invalid-credentials` on a first screen also suggests another way to sign in.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### AUTHN-16 · A sign-in of several steps
+
+When a provider answers with a `Challenge`, core keeps a **pending sign-in** and shows the challenge's
+options: the first one open, the others listed below it by their labels. A pending sign-in is not a
+session, and a request that carries one counts as signed out.
+
+It is a signed envelope (`signing.md` ENV-1) of type `genoacms.pendingSignIn.v1` in the default bucket,
+at `.genoacms/security/sign-in/pending-<h>.json`. `<h>` is the lowercase hexadecimal SHA-256 of its
+token, 32 random bytes in base64url without padding. The browser holds the token alone, in the session
+cookie (`cookieName`, with the attributes a session has) until it expires. The `state` never reaches it. The payload is:
+
+```ts
+interface PendingSignIn {
+  provider: string             // the provider's key
+  identifier: string | null    // AUTHN-8; null when no step so far named the user
+  passwordAccepted: boolean    // whether the account counter applies (AUTHN-8)
+  challenge: Challenge         // the members AUTHN-2 and AUTHN-18 name, and no others
+  expiresAt: number            // milliseconds since the epoch
+}
+```
+
+A pending sign-in expires 10 minutes after the first submission of its sign-in, however many steps
+follow. A submission for it goes to its provider only, with the `state` of its challenge, and has one of
+these results:
+
+| Result of the submission | The pending sign-in |
+| :-- | :-- |
+| signed in | deleted, and the cookie becomes the session's |
+| another `Challenge` | a new one is written, with a new token and the same expiry, and then the old one is deleted |
+| a `Rejection` with `retry` | kept, and the same step shown with `invalid-credentials` |
+| any other `Rejection`, or an `Identity` that is not admitted | deleted with the cookie, and the first screen shown with the outcome |
+| refused with `sign-in-expired` before the provider is called (AUTHN-5) | deleted with the cookie, and the first screen shown with the outcome |
+| `too-many-attempts` or `sign-in-unavailable` | kept, and the same step shown with the outcome |
+
+The new pending sign-in keeps the `identifier`, or takes it from this step when there was none.
+`passwordAccepted` stays `true` once it is, and becomes `true` when this step had a `password` field.
+
+A submission with a token fails with `sign-in-expired` when the token names no object, or one that expired,
+does not verify, does not follow the payload above or names a provider the config does not hold. The
+cookie is then removed and the first screen shown. Opening `/login` with such a token does the same,
+without a message. When storage or signing fails while the object is read, signed or written, the outcome
+is `sign-in-unavailable`. A failed deletion is logged and changes nothing else.
+
+While a sign-in is pending, `/login` shows its step, on a reload too, whatever `provider` its address names.
+`/login?option=<id>` opens another option of the challenge, without JavaScript too. The first is open when
+`option` is absent or not offered. After a `retry`, the submitted option stays open.
+
+With two tabs, or after going back, a form can be older than the pending sign-in. Each form of a later step
+therefore carries the `<h>` of the pending sign-in it was shown for. When the cookie names another one,
+the submission calls no provider and changes nothing, and the page shows the step that is pending now.
+When there is no cookie, it fails with `sign-in-expired`.
+A form of the first screen always starts a new sign-in. The pending one, if any, is deleted.
+
+Every later step offers to start again, which deletes the pending
+sign-in and the cookie and shows the first screen.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### AUTHN-17 · How a form is shown
+
+A form shows its fields in order, each with its label, and one button that submits it. Every field is
+required. A form without fields is the button alone, with the option's label.
+
+| Field type | Shown as | Browser autofill (`autocomplete`) |
+| :-- | :-- | :-- |
+| `email` | a text input with an email keyboard, its content not checked | `username` |
+| `username` | a text input | `username` |
+| `password` | a password input | `current-password` |
+| `code` | a text input with a numeric keyboard | `one-time-code` |
+| `text` | a text input | `off` |
+
+Labels are shown as plain text, never as HTML. A form shown again after a failure keeps no value of a
+`password`, `code` or `text` field.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 #### AUTHN-13 · The array adapter
 
 `@genoacms/authentication-adapter-array` validates its options and resolved `credentials` list as
@@ -537,7 +999,8 @@ follows:
 - Duplicate `email` values throw `authentication/duplicate-email: at index <indices>`, and duplicate
   `subject` values throw `authentication/duplicate-subject: at index <indices>`, naming indices only
   (AUTHN-3).
-- `authenticate(email, password)` matches `email` and `password` strictly (`===`, case-sensitive).
+- It signs in through `passwordSignIn` (AUTHN-14), matching `email` and `password` strictly (`===`,
+  case-sensitive), and never answers with a `Challenge`.
 
 - Test: `packages/authentication-adapter-array/src/runtime.test.js`, `packages/authentication-adapter-array/src/descriptor.test.js`
 - Level: unit

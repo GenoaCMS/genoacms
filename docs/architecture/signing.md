@@ -648,7 +648,7 @@ from `@genoacms/sdk/verify`.
 | `maxAllocation` | 1000 to 1,000,000,000 | guard ceilings compiled into a dynamic component |
 | `fetchOrigins` | at most 64 origins (scheme, host, optional port) | origins a dynamic component may fetch from |
 | `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a page webhook may target: PGE-18 (a page's webhook URLs), DLV-1 (delivering an event) |
-| `signInFailuresPerPair` | 1 to 100, default 5 | failed sign-ins per email and address before refusal, AUTHN-8 (limits before any provider) |
+| `signInFailuresPerPair` | 1 to 100, default 5 | failed sign-ins per email and address, and per account on later steps, before refusal, AUTHN-8 (limits before any provider) |
 | `signInFailuresPerAddress` | 1 to 10,000, default 50 | failed sign-ins from one address before refusal |
 | `signInWindowMinutes` | 1 to 1,440, default 15 | how long a failed sign-in counts |
 

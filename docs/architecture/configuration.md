@@ -211,11 +211,12 @@ the file itself first, then every file it imported.
 ```ts
 interface ProviderEntry<S extends string = string, O = unknown> { readonly adapter: S, readonly options: O }
 type Providers = Record<string, ProviderEntry>
+type AuthenticationProviders = Record<string, ProviderEntry & { readonly label?: string }>
 
-interface Config<AP extends Providers, DP extends Providers, SP extends Providers,
+interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> {
   authentication: {
-    providers: AP                     // tried in key order; the first Identity wins
+    providers: AP                     // offered on the login page in key order, each by its label (AUTHN-15)
     cookieName: string
     agents?: Record<string, { label: string, token: Secret<string> }>   // keyed by agent:<name>
   }
@@ -250,6 +251,8 @@ Under `tsc --strict`, a bucket or database naming a provider not in its `provide
 `deploymentTarget` each take an adapter specifier and its options and return `{ adapter, options }`. Each types the options by its
 service's registry (CD16): a registered specifier takes its registered option type, a bare object
 in a `Secret` field is a type error, and `secretsProvider` refuses `secret()` in any field (REF-7).
+`authenticationProvider` takes a third, optional argument `{ label?: string }` and returns
+`{ adapter, options, label }`, without `label` when none is given. **New** (no RFC yet).
 The helpers evaluate inside a config file.
 
 - Test: `packages/config/src/load/loader.test.ts` (unverified: the type errors, which `tsc` checks in `packages/config/test/types/config.test.ts` without a report)
@@ -258,7 +261,7 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (CFG-2), loads
-its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22, LDR-23 and the agent rules of
+its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 to LDR-24 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGT-1, AGT-5), then builds the manifest (LDR-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
 `secrets.providers`, `languages.providers` and `deployment.targets`; its path is
@@ -396,10 +399,21 @@ name a key of deployment.targets`.
 
 A provider key, bucket name or database name matching `^(0|[1-9][0-9]*)$` gives `config/integer-key`
 at its path: `integer-like keys are reordered by JavaScript, which would change the order providers
-are tried in; use a name`.
+are offered in; use a name`.
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
+
+#### LDR-24 · A provider's label
+
+The `label` of an entry of `authentication.providers` is absent, or a string of 1 to 64 characters with
+no line break and no whitespace at either end. Any other value gives the issue `config/invalid-label` at
+`authentication.providers.<key>.label`, reading `must be 1 to 64 characters on one line, without
+surrounding whitespace`. The manifest carries it with the entry (LDR-17).
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 #### LDR-13 · Development-only adapters
 
