@@ -617,7 +617,7 @@ flowchart LR
 | MCP-1 · The MCP endpoint | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
 | MCP-2 · Authenticating a request | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
 | MCP-3 · Failed tokens are limited per address (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| MCP-4 · Tool results | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| MCP-4 · Tool results | unit | TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
 | MIO-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MIO-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MIO-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
@@ -805,7 +805,7 @@ flowchart LR
 | TOL-8 · Reading pages | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-9 · Creating a page | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-10 · Adding a node | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-11 · Setting values | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| TOL-11 · Setting values | unit, e2e | TJ3a, TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-12 · Moving a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-13 · Removing a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | TOL-14 · The preview URL | unit | NJ9c | [architecture/agent-access.md](architecture/agent-access.md) |
