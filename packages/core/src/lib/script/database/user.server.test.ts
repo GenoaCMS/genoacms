@@ -253,7 +253,7 @@ describe('searching restricted fields', () => {
     await (database as unknown as { getUserSearchableFields: (ctx: AuthContext, reference: unknown) => Promise<Array<{ textSearch?: unknown }>> })
       .getUserSearchableFields(ctx, marked)
 
-  it.fails('DOC-9: a condition or a search term on an unreadable field is refused', async () => {
+  it('DOC-9: a condition or a search term on an unreadable field is refused', async () => {
     const where = [{ field: 'isA', operator: '==', value: true }]
     const search = [{ field: 'name', text: 'a' }, { field: 'markdown', text: 'a' }]
     const reading = async (params: object) => await database.getUserCollection(nameReader(), keyed, params as never)
@@ -264,7 +264,7 @@ describe('searching restricted fields', () => {
     expect(calls).toEqual([])
   })
 
-  it.fails('LST-7, DOC-1, DOC-2: the searchable fields are the readable ones, with how their text is matched', async () => {
+  it('LST-7, DOC-1, DOC-2: the searchable fields are the readable ones, with how their text is matched', async () => {
     const fields = await searchableFields(contextWith([fieldGrant('db:collection:read', ['name', 'isA'])]))
 
     expect(fields).toEqual([
@@ -277,7 +277,19 @@ describe('searching restricted fields', () => {
     await expectDenied(async () => await searchableFields(nobody()))
   })
 
-  it.fails('DOC-9, OF37: the key field is always allowed', async () => {
+  it('DOC-9, DATA-8: a malformed query is refused before its fields are read', async () => {
+    const malformed = [{ search: null }, { search: [null] }, { where: 'x' }, { where: [null] }]
+
+    for (const ctx of [reader(), nameReader()]) {
+      for (const params of malformed) {
+        await expect(database.getUserCollection(ctx, keyed, params as never), JSON.stringify(params))
+          .rejects.toThrow(/^database\/invalid-query: /)
+      }
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('DOC-9, OF37: the key field is always allowed', async () => {
     storedCollection = [{ name: 'a', isA: true }]
     const slugged = { name: 'articles', primaryKey: { ...primaryKey, key: 'slug' }, schema: {} } as never
 

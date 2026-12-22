@@ -43,7 +43,7 @@ const everyField: Properties = {
 }
 
 describe('searchable fields', () => {
-  it.fails('COL-4: each kind of a marked field says how it is searched', async () => {
+  it('COL-4: each kind of a marked field says how it is searched', async () => {
     const { searchableFieldsOf, requireSearchableFields } = await searchableModule()
 
     for (const [, listed] of SEARCHABLE) {
@@ -58,7 +58,7 @@ describe('searchable fields', () => {
     expect(() => requireSearchableFields(unmarked)).not.toThrow()
   })
 
-  it.fails('COL-4, LST-7: an enum offers each text once', async () => {
+  it('COL-4, LST-7: an enum offers each text once', async () => {
     const { searchableFieldsOf } = await searchableModule()
     const optionsOf = (options: unknown[]): unknown[] =>
       searchableFieldsOf(collectionOf({ status: { enum: options } }, marked('status')))[0].options
@@ -67,7 +67,7 @@ describe('searchable fields', () => {
     expect(optionsOf([2, '2', true, 'true', { a: 1 }, ['x']])).toEqual([2, true])
   })
 
-  it.fails('COL-4: a field that cannot be searched is refused', async () => {
+  it('COL-4: a field that cannot be searched is refused', async () => {
     const { requireSearchableFields } = await searchableModule()
     const title: JsonSchema = { type: 'string' }
     const refusal = (field: string): Error => new Error(`collection/unsearchable-field: articles.${field}`)
@@ -83,7 +83,7 @@ describe('searchable fields', () => {
     expect(() => requireSearchableFields(markedInReverse)).toThrow(refusal('meta'))
   })
 
-  it.fails('COL-4: marking the key field changes nothing', async () => {
+  it('COL-4: marking the key field changes nothing', async () => {
     const { searchableFieldsOf, requireSearchableFields } = await searchableModule()
     const title: JsonSchema = { type: 'string' }
     const references = [

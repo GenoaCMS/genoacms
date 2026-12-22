@@ -3,7 +3,7 @@
   import { asSchemaObject, type SchemaObject } from '#lib/script/schema.js'
   import Input from './Input.svelte'
   import ArrayItem from './ArrayItem.svelte'
-  import { fieldKindOf } from './fieldKind'
+  import { fieldKindOf } from '#lib/script/database/fieldKind.js'
   import { itemSummary, itemVariant } from './itemSummary'
   import { dragHandleZone } from 'svelte-dnd-action'
   import { flip } from 'svelte/animate'

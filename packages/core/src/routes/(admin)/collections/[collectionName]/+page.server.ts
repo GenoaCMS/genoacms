@@ -1,5 +1,13 @@
-import { getUserCollectionReference, getUserCollection, deleteUserDocuments } from '#lib/script/database/user.server.js'
+import { randomUUID } from 'node:crypto'
+import {
+  getUserCollectionReference,
+  getUserSearchableFields,
+  getUserCollection,
+  deleteUserDocuments
+} from '#lib/script/database/user.server.js'
+import { logErrorWithId } from '#lib/script/serverErrors.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
+import type { AuthContext } from '#lib/script/authorization/context.js'
 import { isString } from '#lib/script/utils.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { fail } from '@sveltejs/kit'
@@ -7,16 +15,49 @@ import { fail } from '@sveltejs/kit'
 // widens the params to every route's, which then disagrees with this route's `RequestEvent`.
 import type { Actions, RequestEvent } from './$types'
 import { PAGE_LIMIT } from './listing.js'
+import { searchValuesOf } from './search.js'
+import { readRequestedSearch, type ListingSearch } from './search.server.js'
 
-export async function load ({ params, locals }) {
+type CollectionRef = Parameters<typeof getUserCollection>[1]
+
+interface FirstPage {
+  documents: Awaited<ReturnType<typeof getUserCollection>>['documents']
+  next?: string
+  missingIndex?: { errorId: string }
+}
+
+const isUnsupportedQuery = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'UnsupportedQueryError'
+
+// LST-7, SHL-2
+function missingIndexPage (error: unknown): FirstPage {
+  const errorId = randomUUID()
+  logErrorWithId(error, errorId)
+  return { documents: [], missingIndex: { errorId } }
+}
+
+// LST-1, LST-7
+async function firstPage (ctx: AuthContext, reference: CollectionRef, { values, query }: ListingSearch): Promise<FirstPage> {
+  try {
+    const { documents, next } = await getUserCollection(ctx, reference, { ...query, limit: PAGE_LIMIT })
+    return { documents, next }
+  } catch (caught) {
+    if (values.length > 0 && isUnsupportedQuery(caught)) return missingIndexPage(caught)
+    throw caught
+  }
+}
+
+export async function load ({ params, locals, url }) {
   const ctx = requireAuthContext(locals)
   const collectionName = params.collectionName
   const collectionReference = await getUserCollectionReference(ctx, collectionName)
-  const { documents, next } = await getUserCollection(ctx, collectionReference, { limit: PAGE_LIMIT })
+  const searchable = await getUserSearchableFields(ctx, collectionReference)
+  const search = readRequestedSearch(searchValuesOf(url.searchParams), searchable, collectionReference.primaryKey.key)
   return {
     collectionReference,
-    documents,
-    next
+    searchable,
+    search: search.values,
+    ...await firstPage(ctx, collectionReference, search)
   }
 }
 

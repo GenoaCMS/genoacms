@@ -13,12 +13,15 @@ import {
   getCollectionReferences,
   getCollectionReference,
   getCollection,
+  getTextSearch,
   getDocument,
   createDocument,
   updateDocument,
   deleteDocument
 } from './database.server'
+import { searchableFieldsOf, type SearchableField } from './searchable'
 import { isDocumentNotFound } from '@genoacms/contracts/database'
+import { checkQuery } from '@genoacms/contracts/database/query'
 import { DocumentNotFoundError } from './errors'
 import { validateDocument } from './validation'
 
@@ -85,15 +88,33 @@ const readable = (ctx: AuthContext, collection: string) =>
 const writable = (ctx: AuthContext, collection: string) =>
   permittedFields(ctx, 'db:collection:write', collection)
 
-const requireReadableConditions = (
+const isReadableField = (ctx: AuthContext, collection: string, field: string): boolean => {
+  const fields = readable(ctx, collection)
+  return fields === WILDCARD || fields.includes(field)
+}
+
+const queriedFields = (queryParams: Parameters<typeof getCollection>[1]): string[] =>
+  [...queryParams?.where ?? [], ...queryParams?.search ?? []].map(({ field }) => field)
+
+// DOC-9
+const requireReadableQuery = (
   ctx: AuthContext,
-  collection: string,
+  reference: CollectionRef,
   queryParams: Parameters<typeof getCollection>[1]
 ): void => {
-  const fields = readable(ctx, collection)
-  if (fields === WILDCARD) return
-  const unreadable = queryParams?.where?.find(({ field }) => !fields.includes(field))
-  if (unreadable !== undefined) throw new Error('documents/unreadable-field: ' + unreadable.field)
+  const key = reference.primaryKey?.key
+  const unreadable = queriedFields(queryParams).find(field => field !== key && !isReadableField(ctx, reference.name, field))
+  if (unreadable !== undefined) throw new Error('documents/unreadable-field: ' + unreadable)
+}
+
+const withTextSearch = async (reference: CollectionRef, field: SearchableField): Promise<SearchableField> =>
+  field.kind === 'text' ? { ...field, textSearch: await getTextSearch(reference, field.name) } : field
+
+// LST-7, DOC-1, DOC-2
+const getUserSearchableFields = async (ctx: AuthContext, reference: CollectionRef): Promise<SearchableField[]> => {
+  requireRead(ctx, reference.name)
+  const fields = searchableFieldsOf(reference).filter(({ name }) => isReadableField(ctx, reference.name, name))
+  return await Promise.all(fields.map(async field => await withTextSearch(reference, field)))
 }
 
 const getUserCollection = async (
@@ -102,7 +123,8 @@ const getUserCollection = async (
   queryParams?: Parameters<typeof getCollection>[1]
 ) => {
   requireRead(ctx, reference.name)
-  requireReadableConditions(ctx, reference.name, queryParams)
+  checkQuery(queryParams, reference.primaryKey?.key)
+  requireReadableQuery(ctx, reference, queryParams)
 
   const page = await getCollection(reference, queryParams)
   const fields = readable(ctx, reference.name)
@@ -218,6 +240,7 @@ const deleteUserDocuments = async (ctx: AuthContext, collection: DocumentRef['co
 export {
   getUserCollectionReferences,
   getUserCollectionReference,
+  getUserSearchableFields,
   getUserCollection,
   getUserDocument,
   createUserDocument,

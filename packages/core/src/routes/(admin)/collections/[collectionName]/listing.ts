@@ -1,7 +1,7 @@
 import type { CollectionReference, CollectionUiSchema } from '@genoacms/contracts/database'
 import { lexer, type Token } from 'marked'
 import { asSchemaObject } from '#lib/script/schema.js'
-import { fieldKindOf, type FieldKind } from './Editor/fieldKind'
+import { fieldKindOf, type FieldKind } from '#lib/script/database/fieldKind.js'
 
 interface Column {
   name: string
@@ -151,28 +151,13 @@ const gridTemplate = (columns: Column[]): string => columns.map(column => widthO
 const minimumWidth = (columns: Column[]): string =>
   `${columns.reduce((sum, column) => sum + widthOf(column).minimum, 0)}rem`
 
-const folded = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
-
-// LST-7
-function matchesFilter (id: string, cells: Cell[], query: string): boolean {
-  const needle = folded(query.trim())
-  if (needle === '') return true
-  const haystacks = [id, ...cells.filter(cell => !cell.isEmpty).map(cell => cell.title)]
-  return haystacks.some(haystack => folded(haystack).includes(needle))
-}
-
-/** The filter a collection opens with: always empty, so it is recomputed whenever the collection changes. LST-7 */
-const openingFilter = (_collection: string): string => ''
-
 const PAGE_LIMIT = 50
 
 const documents = (count: number): string => `${count} document${count === 1 ? '' : 's'}`
 
-// LST-1, LST-7, LST-9
-function documentCount (shown: number, total: number, isFiltering: boolean, hasMore = false): string {
-  const totalText = `${documents(total)}${hasMore ? ' loaded' : ''}`
-  return isFiltering ? `${shown} of ${totalText}` : totalText
-}
+// LST-1, LST-9
+const documentCount = (total: number, hasMore = false): string =>
+  `${documents(total)}${hasMore ? ' loaded' : ''}`
 
 // LST-9
 function appendDocuments<T extends { reference: { id: string | number } }> (
@@ -184,5 +169,5 @@ function appendDocuments<T extends { reference: { id: string | number } }> (
   return added.length === 0 ? [...existing] : [...existing, ...added]
 }
 
-export { columnsOf, cellOf, cellsOf, plainMarkdown, gridTemplate, minimumWidth, isEndAligned, matchesFilter, openingFilter, documentCount, appendDocuments, PAGE_LIMIT }
+export { columnsOf, cellOf, cellsOf, plainMarkdown, gridTemplate, minimumWidth, isEndAligned, documentCount, appendDocuments, PAGE_LIMIT }
 export type { Column, Cell, CellLook }

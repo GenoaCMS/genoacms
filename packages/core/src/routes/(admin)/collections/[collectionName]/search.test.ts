@@ -44,7 +44,7 @@ function expectNoSearch (search: { values: unknown[], query: object }): void {
 }
 
 describe('the search of the address', () => {
-  it.fails('LST-7: the address is read as a query', async () => {
+  it('LST-7: the address is read as a query', async () => {
     const fields = [text('title'), choice('status', 'draft', 'live'), choice('level', 1, 2), choice('done', true, false), numeric('count'), equalValue('author')]
     const address = 'selectionId=s&search.title=Hel&search.status=draft&search.level=2&search.done=false&search.count=1.5&search.author=a1&search.id=d1'
 
@@ -71,7 +71,7 @@ describe('the search of the address', () => {
     ])
   })
 
-  it.fails('LST-7: spaces are dropped except from options, and nothing is left of an empty value', async () => {
+  it('LST-7: spaces are dropped except from options, and nothing is left of an empty value', async () => {
     const { filledIn, readSearch } = await load()
     const fields = [text('title'), numeric('count'), choice('color', ' a', 'b')]
     const padded = [typed('title', '  Hel  '), typed('count', ' 2 '), typed('id', ' d1 '), typed('color', ' a')]
@@ -89,7 +89,7 @@ describe('the search of the address', () => {
     await expectRefused(async () => await readValues([typed('color', '   ')], fields), 'invalid-search', 'color')
   })
 
-  it.fails('LST-7: of a repeated parameter only the first counts', async () => {
+  it('LST-7: of a repeated parameter only the first counts', async () => {
     const { searchValuesOf } = await load()
     const fields = [text('name')]
     const valuesOf = (address: string): unknown => searchValuesOf(new URLSearchParams(address))
@@ -103,7 +103,7 @@ describe('the search of the address', () => {
     expectNoSearch(await read('search.name=&search.name=b', fields))
   })
 
-  it.fails('LST-7: a field may have any name', async () => {
+  it('LST-7: a field may have any name', async () => {
     const fields = [text('toString'), text('a.b')]
 
     const { query } = await read('search.toString=x&search.a.b=y', fields)
@@ -115,7 +115,7 @@ describe('the search of the address', () => {
     await expectRefused(async () => await read('search.toString=x', [text('name')]), 'unsearchable-field', 'toString')
   })
 
-  it.fails('LST-7: a field that cannot be searched is refused', async () => {
+  it('LST-7: a field that cannot be searched is refused', async () => {
     const fields = [text('name')]
 
     await expectRefused(async () => await read('search.body=x', fields), 'unsearchable-field', 'body')
@@ -124,7 +124,14 @@ describe('the search of the address', () => {
     expectNoSearch(await read('search.nothing=&search.body=+', fields))
   })
 
-  it.fails('LST-7: a value the field cannot hold is refused', async () => {
+  it('LST-7: a field that cannot be searched is refused whatever its value', async () => {
+    const fields = [text('name')]
+
+    await expectRefused(async () => await readValues([typed('body', 'a\u0000')], fields), 'unsearchable-field', 'body')
+    await expectRefused(async () => await read('search.body=a%00', fields), 'unsearchable-field', 'body')
+  })
+
+  it('LST-7: a value the field cannot hold is refused', async () => {
     const fields = [numeric('count'), choice('status', 'draft'), choice('done', true, false), text('title'), equalValue('author')]
     const refused = [
       typed('count', 'x'),
@@ -144,7 +151,7 @@ describe('the search of the address', () => {
     }
   })
 
-  it.fails('LST-9: what is no list of values is refused', async () => {
+  it('LST-9: what is no list of values is refused', async () => {
     const fields = [text('name')]
     const malformed = [null, 'search.name=a', 5, {}, [null], ['name'], [{ field: 'name' }], [{ value: 'a' }], [{ field: 'name', value: 1 }], [{ field: 1, value: 'a' }]]
 
@@ -154,7 +161,7 @@ describe('the search of the address', () => {
     expectNoSearch(await readValues(undefined, fields))
   })
 
-  it.fails('LST-7: the address keeps its other parameters', async () => {
+  it('LST-7: the address keeps its other parameters', async () => {
     const { addressWith } = await load()
     const url = new URL('http://localhost/collections/articles?selectionId=s&search.old=1')
 
@@ -169,7 +176,7 @@ describe('the search of the address', () => {
     expect(addressWith(url, [])).toBe('/collections/articles?selectionId=s')
   })
 
-  it.fails('LST-7: the label says how a field matches', async () => {
+  it('LST-7: the label says how a field matches', async () => {
     const { labelOf } = await load()
     const labels: Array<[string, boolean, string]> = [
       ['prefix', false, 'title starts with, case-sensitive'],
@@ -182,5 +189,54 @@ describe('the search of the address', () => {
 
     for (const [match, ignoresCase, label] of labels) expect(labelOf(text('title', match, ignoresCase))).toBe(label)
     for (const field of [choice('status', 'a'), numeric('status'), equalValue('status')]) expect(labelOf(field)).toBe('status is')
+  })
+
+  it('LST-7: the box says how its field matches', async () => {
+    const { placeholderOf, hintOf, requirementOf } = await load()
+    const texts: Array<[string, string, string, string]> = [
+      ['prefix', 'title starts with…', 'Finds a title that starts with this text.', 'title has to start with “Hel”'],
+      ['contains', 'title contains…', 'Finds a title that contains this text.', 'title has to contain “Hel”'],
+      ['words', 'title has the words…', 'Finds a title that has all these words.', 'title has to have the words “Hel”']
+    ]
+
+    for (const [match, placeholder, finds, requirement] of texts) {
+      const exact = text('title', match, false)
+      const folded = text('title', match, true)
+
+      expect(placeholderOf(exact)).toBe(placeholder)
+      expect(placeholderOf(folded)).toBe(placeholder)
+      expect(hintOf(exact)).toBe(`${finds} Capital letters matter. Press Enter to search.`)
+      expect(hintOf(folded)).toBe(`${finds} Press Enter to search.`)
+      expect(requirementOf(exact, 'Hel')).toBe(`${requirement}, with the same capital letters.`)
+      expect(requirementOf(folded, 'Hel')).toBe(`${requirement}.`)
+    }
+  })
+
+  it('LST-7: the first text field leads, choices are buttons, the rest is under More', async () => {
+    const { layoutOf } = await load()
+    const title = text('title')
+    const body = text('body', 'contains', true)
+    const status = choice('status', 'draft')
+    const done = choice('done', true, false)
+
+    const { lead, choices, more } = layoutOf([numeric('count'), status, title, body, done, equalValue('author')], 'slug')
+
+    expect(lead).toEqual({ field: 'title', label: 'title starts with, case-sensitive', kind: 'text', textSearch: title.textSearch })
+    expect(choices).toEqual([status, done])
+    expect(more).toEqual([
+      { field: 'count', label: 'count is', kind: 'number' },
+      { field: 'body', label: 'body contains', kind: 'text', textSearch: body.textSearch },
+      { field: 'author', label: 'author is', kind: 'value' },
+      { field: 'slug', label: 'Document id', kind: 'value' }
+    ])
+  })
+
+  it('LST-7: without a text field the document id leads', async () => {
+    const { layoutOf } = await load()
+    const status = choice('status', 'draft')
+    const documentId = { field: 'slug', label: 'Document id', kind: 'value' }
+
+    expect(layoutOf([status], 'slug')).toEqual({ lead: documentId, choices: [status], more: [] })
+    expect(layoutOf([], 'slug')).toEqual({ lead: documentId, choices: [], more: [] })
   })
 })

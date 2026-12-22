@@ -14,7 +14,7 @@
   import BooleanInput from './BooleanInput.svelte'
   import TextInput from './TextInput.svelte'
   import EnumInput from './EnumInput.svelte'
-  import { fieldKindOf, isIntegerSchema } from './fieldKind'
+  import { fieldKindOf, isIntegerSchema } from '#lib/script/database/fieldKind.js'
 
   type ReferenceValue = string | number | boolean | null
 

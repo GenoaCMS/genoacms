@@ -1,11 +1,12 @@
 import { building } from '$app/env'
-import type { Adapter, CollectionReference } from '@genoacms/contracts/database'
+import type { Adapter, CollectionReference, TextSearch } from '@genoacms/contracts/database'
 import type { DocumentType } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { isNotFound } from '@genoacms/contracts/storage'
 import { defaultBucketId, fullyQualifiedNameToFilename, getObjectJSON, listWholeDirectory } from '../storage/storage.server'
 import { getCollections, getDatabaseNames, adapterForCollection, adapterForDatabase } from './providers.server'
+import { requireSearchableFields } from './searchable'
 
 const COLLECTION_DEFINITION_DOCUMENT: DocumentType = 'genoacms.collectionDefinition.v1'
 
@@ -13,6 +14,8 @@ const collectionsDirectoryOf = (database: string): string => `.genoacms/database
 const definitionPath = (database: string, name: string): string => `${collectionsDirectoryOf(database)}${name}`
 
 const configuredCollections = getCollections()
+// COL-4
+if (building) configuredCollections.forEach(requireSearchableFields)
 const isConfigured = (name: string): boolean => configuredCollections.some(collection => collection.name === name)
 
 // COL-1, OD12
@@ -37,8 +40,15 @@ function getCollectionReferences (): string[] {
   return [...configuredCollections.map(collection => collection.name), ...dynamicCollections.keys()]
 }
 
-// COL-2
+// COL-2, COL-4
 async function getCollectionReference (name: string): Promise<CollectionReference> {
+  const reference = await resolveDefinition(name)
+  requireSearchableFields(reference)
+  return reference
+}
+
+// COL-2
+async function resolveDefinition (name: string): Promise<CollectionReference> {
   const configured = configuredCollections.find(collection => collection.name === name)
   if (configured !== undefined) return configured
   const database = dynamicCollections.get(name)
@@ -81,6 +91,10 @@ async function adapterOf (collection: string): Promise<Adapter> {
   return database === undefined ? await adapterForCollection(collection) : await adapterForDatabase(database)
 }
 
+// DATA-13
+const getTextSearch = async (reference: CollectionReference, field: string): Promise<TextSearch> =>
+  (await adapterOf(reference.name)).textSearch(reference, field)
+
 const createDocument: Adapter['createDocument'] = async (reference, document) =>
   await (await adapterOf(reference.name)).createDocument(reference, document)
 
@@ -99,6 +113,7 @@ const deleteDocument: Adapter['deleteDocument'] = async (reference) =>
 export {
   getCollectionReferences,
   getCollectionReference,
+  getTextSearch,
   createDocument,
   getCollection,
   getDocument,

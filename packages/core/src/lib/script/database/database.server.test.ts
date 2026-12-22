@@ -70,7 +70,7 @@ vi.mock('#lib/script/signing/rootKey.server.js', () => ({ loadRootKey: async () 
 const articles = { name: 'articles', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object' } }
 const logs = { name: 'logs', primaryKey: { key: 'id', schema: { type: 'string' } }, schema: { type: 'object', properties: { line: { type: 'string' } } } }
 
-function recordingAdapter (database: string): Record<string, (reference: unknown) => Promise<unknown>> {
+function recordingAdapter (database: string): Record<string, (reference: unknown) => unknown> {
   const operation = (name: string) => async (reference: unknown) => {
     recorded.push({ database, operation: name, reference })
     return undefined
@@ -80,7 +80,8 @@ function recordingAdapter (database: string): Record<string, (reference: unknown
     getCollection: operation('getCollection'),
     getDocument: operation('getDocument'),
     updateDocument: operation('updateDocument'),
-    deleteDocument: operation('deleteDocument')
+    deleteDocument: operation('deleteDocument'),
+    textSearch: () => ({ match: 'prefix', ignoresCase: false })
   }
 }
 
@@ -246,7 +247,7 @@ describe('searchable marks', () => {
     uiSchema: { tags: { searchable: true } }
   })
 
-  it.fails('COL-2, COL-4: resolving a definition with an unsearchable field fails', async () => {
+  it('COL-2, COL-4: resolving a definition with an unsearchable field fails', async () => {
     configured.splice(0, configured.length, markingAList(articles))
     bucket.objects[logsPath] = signed('archive', markingAList(logs), trusted.signing)
     const { getCollectionReference } = await importModule()
@@ -255,7 +256,7 @@ describe('searchable marks', () => {
     await expect(getCollectionReference('logs')).rejects.toThrow('collection/unsearchable-field: logs.tags')
   })
 
-  it.fails('COL-4: an unsearchable field of a configured definition fails the build', async () => {
+  it('COL-4: an unsearchable field of a configured definition fails the build', async () => {
     environment.building = true
     configured.splice(0, configured.length, markingAList(articles))
 

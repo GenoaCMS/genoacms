@@ -88,7 +88,7 @@ describe('collection tools', () => {
     expect(queried).not.toHaveBeenCalled()
   })
 
-  it.fails('TOL-19: a condition on the key field is allowed to a restricted agent', async () => {
+  it('TOL-19: a condition on the key field is allowed to a restricted agent', async () => {
     memoryDatabase.set('test', 'd', { name: 'a', isA: true })
     memoryDatabase.set('test', 'e', { name: 'b' })
 
@@ -97,7 +97,7 @@ describe('collection tools', () => {
     expect(page.documents).toEqual([{ id: 'd', data: { name: 'a' } }])
   })
 
-  it.fails('TOL-19, TF7: a query that needs an index answers a reference and logs the error', async () => {
+  it('TOL-19, TF7: a query that needs an index answers a reference and logs the error', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(memoryDatabase, 'getCollection').mockRejectedValue(new UnsupportedQueryError('SECRET-REASON'))
 

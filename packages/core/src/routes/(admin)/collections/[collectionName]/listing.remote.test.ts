@@ -90,21 +90,30 @@ describe('the nextPage query during a search', () => {
     service.getUserCollection.mockResolvedValue({ documents: [] })
   })
 
-  it.fails('LST-7, LST-9: nextPage continues the same search', async () => {
+  it('LST-7, LST-9: nextPage continues the same search', async () => {
     await nextPage({ collectionName: 'articles', pageToken: 't2', search: [{ field: 'name', value: 'Ada' }] })
 
     expect(service.getUserSearchableFields).toHaveBeenCalledWith(request.locals.auth, articles)
     expect(service.getUserCollection).toHaveBeenCalledWith(request.locals.auth, articles, { search: [{ field: 'name', text: 'Ada' }], limit: 50, pageToken: 't2' })
   })
 
-  it.fails('LST-7, LST-9: nextPage refuses a search the address would refuse', async () => {
+  it('LST-7, LST-9: nextPage refuses a search the address would refuse', async () => {
     await expect(nextPage({ collectionName: 'articles', pageToken: 't2', search: [{ field: 'secret', value: 'x' }] }))
       .rejects.toMatchObject({ status: 400, body: { message: 'unsearchable-field: secret' } })
 
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it.fails('LST-9: nextPage refuses a malformed search', async () => {
+  it('LST-7, LST-9: nextPage reads the document id under the name of the key field', async () => {
+    const slugged = { ...articles, primaryKey: { key: 'slug', schema: { type: 'string' } } }
+    service.getUserCollectionReference.mockResolvedValue(slugged)
+
+    await nextPage({ collectionName: 'articles', pageToken: 't2', search: [{ field: 'slug', value: 'd1' }] })
+
+    expect(service.getUserCollection).toHaveBeenCalledWith(request.locals.auth, slugged, { where: [{ field: 'slug', operator: '==', value: 'd1' }], limit: 50, pageToken: 't2' })
+  })
+
+  it('LST-9: nextPage refuses a malformed search', async () => {
     await expect(nextPage({ collectionName: 'articles', pageToken: 't2', search: null }))
       .rejects.toMatchObject({ status: 400, body: { message: 'invalid-search' } })
 

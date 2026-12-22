@@ -343,6 +343,7 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserCollectionReferences: ctx => visible(database.getUserCollectionReferences(ctx)),
   getUserCollectionReference: ctx => database.getUserCollectionReference(ctx, COLLECTION),
   getUserCollection: ctx => database.getUserCollection(ctx, collectionRef),
+  getUserSearchableFields: ctx => database.getUserSearchableFields(ctx, collectionRef),
   getUserDocument: ctx => database.getUserDocument(ctx, documentRef),
   createUserDocument: ctx => database.createUserDocument(ctx, collectionRef, {}),
   updateUserDocument: ctx => database.updateUserDocument(ctx, documentRef, {}),
