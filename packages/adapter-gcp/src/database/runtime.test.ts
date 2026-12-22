@@ -158,7 +158,7 @@ describe('the Firestore runtime', () => {
     return database as any
   }
 
-  it.fails('DATA-13, DB-5: a search term is a range on its field', async () => {
+  it('DATA-13, DB-5: a search term is a range on its field', async () => {
     const database = await searching(emptyResult)
     await database.getCollection(pages, { search: [{ field: 'title', text: 'Hel' }] })
     expect(clauses()).toHaveLength(2)
@@ -167,7 +167,7 @@ describe('the Firestore runtime', () => {
     expect(orderedBy()).toEqual(['title', '__name__'])
   })
 
-  it.fails('DATA-13, DB-5: a search resumes after the last title and ID', async () => {
+  it('DATA-13, DB-5: a search resumes after the last title and ID', async () => {
     const search = [{ field: 'title', text: 'Hel' }]
     const database = await searching(holding([['a', { title: 'Hello' }], ['b', { title: 'Help' }]]))
     const first = await database.getCollection(pages, { search, limit: 2 })
@@ -180,7 +180,7 @@ describe('the Firestore runtime', () => {
     expect(collection.startAfter).toHaveBeenLastCalledWith('Help', 'b')
   })
 
-  it.fails('DATA-9, DB-5, GF47: a condition on an equal key is sent alone', async () => {
+  it('DATA-9, DB-5, GF47: a condition on an equal key is sent alone', async () => {
     const where = [{ field: 'id', operator: '==', value: 'a' }, { field: 'count', operator: '>=', value: 2 }]
     const database = await searching(holding([['a', { count: 1 }]]))
     expect(await database.getCollection(pages, { where })).toEqual({ documents: [] })
@@ -196,7 +196,29 @@ describe('the Firestore runtime', () => {
     expect(orderedBy()).not.toContain('count')
   })
 
-  it.fails('DATA-13, DB-5: textSearch declares a case-sensitive prefix', async () => {
+  it('DATA-13, DB-5, GF47: a search term beside an equal key is applied in process', async () => {
+    const search = [{ field: 'title', text: 'Hel' }]
+    const queried = async (id: string, title: string): Promise<string[]> => {
+      collection.where.mockClear()
+      const database = await searching(holding([[id, { title }]]))
+      const page = await database.getCollection(pages, { where: [{ field: 'id', operator: '==', value: id }], search })
+      expect(clauses()).toEqual([['__name__', '==', id]])
+      return page.documents.map((snapshot: { reference: { id: string } }) => snapshot.reference.id)
+    }
+
+    expect(await queried('a', 'Hello')).toEqual(['a'])
+    expect(await queried('b', 'Other')).toEqual([])
+  })
+
+  it('DATA-8, DB-5: a term on the key field is refused', async () => {
+    const database = await create() as any
+    await expect(database.getCollection(pages, { search: [{ field: 'id', text: 'a' }] }))
+      .rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
+    expect(collection.get).not.toHaveBeenCalled()
+    expect(doc.get).not.toHaveBeenCalled()
+  })
+
+  it('DATA-13, DB-5: textSearch declares a case-sensitive prefix', async () => {
     const database = await create() as any
     for (const field of ['title', 'body']) expect(database.textSearch(pages, field)).toEqual({ match: 'prefix', ignoresCase: false })
     expect(collection.get).not.toHaveBeenCalled()

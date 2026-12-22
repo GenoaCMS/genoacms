@@ -4,11 +4,12 @@ import { defineRuntime } from '@genoacms/contracts'
 import { DocumentNotFoundError } from '@genoacms/contracts/database'
 import { checkQuery, checkValues, decodeToken, encodeToken } from '@genoacms/contracts/database/query'
 /**
- * @import {Adapter, CollectionReference, Condition, DocumentReference} from '@genoacms/contracts/database'
+ * @import {Adapter, CollectionReference, Condition, DocumentReference, SearchTerm} from '@genoacms/contracts/database'
  */
 
 const JSON_TYPES = { string: 'string', number: 'number', boolean: 'boolean' }
 const CASTS = { string: '', number: '::numeric', boolean: '::boolean' }
+const TEXT_COLUMN_TYPES = ['text', 'character varying', 'character']
 
 /**
  * Drops keys whose value is `undefined`, so the pg driver's own defaults apply.
@@ -101,8 +102,17 @@ const snapshotOf = (collection, row) => {
  * @param {string} column
  * @returns {string}
  */
-const typedValue = (type, column) =>
-  `(CASE WHEN jsonb_typeof(to_jsonb(${column})) = '${JSON_TYPES[type]}' THEN (to_jsonb(${column}) #>> '{}')${CASTS[type]} END)${type === 'string' ? ' COLLATE "C"' : ''}`
+const jsonValue = (type, column) =>
+  `(CASE WHEN jsonb_typeof(to_jsonb(${column})) = '${JSON_TYPES[type]}' THEN (to_jsonb(${column}) #>> '{}')${CASTS[type]} END)`
+
+/**
+ * DATA-9
+ *
+ * @param {'string' | 'number' | 'boolean'} type
+ * @param {string} column
+ * @returns {string}
+ */
+const typedValue = (type, column) => `${jsonValue(type, column)}${type === 'string' ? ' COLLATE "C"' : ''}`
 
 /**
  * DATA-9
@@ -122,6 +132,35 @@ const whereCondition = (query, collection, { field, operator, value }) => {
 }
 
 /**
+ * DATA-13
+ *
+ * @param {string} column
+ * @param {string} dataType
+ * @returns {string}
+ */
+const searchedValue = (column, dataType) => TEXT_COLUMN_TYPES.includes(dataType) ? column : jsonValue('string', column)
+
+/**
+ * DATA-13
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+const containingPattern = (text) => `%${text.replaceAll(/[\\%_]/g, character => `\\${character}`)}%`
+
+/**
+ * DATA-13
+ *
+ * @param {import('knex').Knex.QueryBuilder} query
+ * @param {Map<string, string>} columns
+ * @param {SearchTerm} term
+ */
+const whereSearch = (query, columns, { field, text }) => {
+  const dataType = /** @type {string} */ (columns.get(field))
+  return query.whereRaw(`${searchedValue(identifier(field), dataType)} ILIKE ?`, [containingPattern(text)])
+}
+
+/**
  * DATA-10
  *
  * @param {import('knex').Knex.QueryBuilder} query
@@ -136,13 +175,13 @@ const startingAfter = (query, collection, pageToken) => {
 }
 
 /**
- * DATA-9
+ * DATA-9, DATA-13
  *
  * @param {Map<string, string>} columns
- * @param {Condition[]} conditions
+ * @param {Array<Condition | SearchTerm>} filters
  * @returns {boolean}
  */
-const allHaveColumns = (columns, conditions) => conditions.every(({ field }) => columns.has(field))
+const allHaveColumns = (columns, filters) => filters.every(({ field }) => columns.has(field))
 
 /** One Postgres provider, with its own connection pool. */
 export default defineRuntime({
@@ -190,13 +229,15 @@ export default defineRuntime({
       const primaryKeyProperty = reference?.primaryKey?.key
       if (!tableName) throw new Error('Missing table name when listing collection')
       if (!primaryKeyProperty) throw new Error(`Missing primaryKey of ${tableName}`)
-      checkQuery(queryParams)
+      checkQuery(queryParams, primaryKeyProperty)
 
-      const { where = [], limit, pageToken } = queryParams
+      const { where = [], search = [], limit, pageToken } = queryParams
       if (pageToken !== undefined) startingAfter(sql(tableName), reference, pageToken)
-      if (!allHaveColumns(await tableColumns(tableName), where)) return { documents: [] }
+      const columns = await tableColumns(tableName)
+      if (!allHaveColumns(columns, [...where, ...search])) return { documents: [] }
       let query = sql(tableName).select('*').orderByRaw(identifier(primaryKeyProperty))
       for (const condition of where) query = whereCondition(query, reference, condition)
+      for (const term of search) query = whereSearch(query, columns, term)
       query = startingAfter(query, reference, pageToken)
       if (limit !== undefined) query = query.limit(limit)
 
@@ -266,12 +307,22 @@ export default defineRuntime({
       await absentWhenUnstorable(async () => await sql(tableName).delete().where(primaryKeyProperty, primaryKeyValue), 0)
     }
 
+    /**
+      * DATA-13
+      *
+      * @type {Adapter['textSearch']}
+      */
+    const textSearch = function () {
+      return { match: 'contains', ignoresCase: true }
+    }
+
     return {
       createDocument,
       getCollection,
       getDocument,
       updateDocument,
-      deleteDocument
+      deleteDocument,
+      textSearch
     }
   }
 })

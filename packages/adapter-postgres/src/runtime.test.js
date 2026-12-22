@@ -93,7 +93,7 @@ describe('the Postgres runtime', () => {
     return await database.getCollection(articles, { search: [{ field, text }] })
   }
 
-  it.fails('DATA-13: a text column is searched as it is, and any other as its JSON string', async () => {
+  it('DATA-13: a text column is searched as it is, and any other as its JSON string', async () => {
     await searched('title', 'Hel')
     await searched('meta', 'Hel')
     const [text, other] = selects().map(statement => statement.sql)
@@ -102,17 +102,22 @@ describe('the Postgres runtime', () => {
     expect(other).toContain('(CASE WHEN jsonb_typeof(to_jsonb("meta")) = \'string\' THEN (to_jsonb("meta") #>> \'{}\') END) ILIKE ')
   })
 
-  it.fails('DATA-13: pattern characters are escaped', async () => {
+  it('DATA-13: pattern characters are escaped', async () => {
     await searched('title', '50%_\\')
     expect(selects().flatMap(statement => statement.bindings)).toEqual(['%50\\%\\_\\\\%'])
   })
 
-  it.fails('DATA-13: a field without a column matches nothing', async () => {
+  it('DATA-13: a field without a column matches nothing', async () => {
     expect(await searched('missing', 'x')).toEqual({ documents: [] })
     expect(selects()).toEqual([])
   })
 
-  it.fails('DATA-13: textSearch declares a contains that ignores case', () => {
+  it('DATA-8: a term on the key field is refused', async () => {
+    await expect(searched('id', 'a')).rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
+    expect(executed).toEqual([])
+  })
+
+  it('DATA-13: textSearch declares a contains that ignores case', () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     for (const field of ['title', 'body']) expect(database.textSearch(articles, field)).toEqual({ match: 'contains', ignoresCase: true })
     expect(executed).toEqual([])

@@ -197,7 +197,7 @@ function prefixCases () {
 }
 
 describe('searching', () => {
-  it.fails('DATA-8: checkQuery refuses what is not a search term', async () => {
+  it('DATA-8: checkQuery refuses what is not a search term', async () => {
     const { checkQuery } = await load()
     const term = searchFor('x')
     for (const params of [{ search: [] }, { search: [term, searchFor(' ', 'b'), searchFor('%_\\ 😀')] }]) {
@@ -223,7 +223,15 @@ describe('searching', () => {
     expect(() => checkQuery({ search: [searchFor('x', 'slug')] }, 'slug')).toThrow(refusal('search[0].field is the key'))
   })
 
-  it.fails('DATA-13: matchesSearch matches as declared', async () => {
+  it('DATA-8: checkQuery refuses a function as a term, as it does as a condition', async () => {
+    const { checkQuery } = await load()
+    const callable = Object.assign(() => {}, { field: 'a', text: 'x', operator: '==', value: 1 })
+
+    expect(() => checkQuery({ search: [callable] }, 'id')).toThrow(refusal('search[0] is not a search term'))
+    expect(() => checkQuery({ where: [callable] }, 'id')).toThrow(refusal('where[0] is not a condition'))
+  })
+
+  it('DATA-13: matchesSearch matches as declared', async () => {
     const { matchesSearch } = await load()
     const data = { s: 'Hello World', n: 1, z: null, l: ['Hello'] }
     const texts = ['Hello', 'hello', 'Hel', 'hel', 'llo Wo', 'LLO wO', 'World', 'world', 'World Hello', 'Hello World', 'Help']
@@ -265,7 +273,7 @@ describe('searching', () => {
     expect(matchesSearch(both, [searchFor('Hel', 's'), searchFor('Help', 't')], perField)).toBe(false)
   })
 
-  it.fails('DATA-13: words without a word match nothing', async () => {
+  it('DATA-13: words without a word match nothing', async () => {
     for (const ignoresCase of [false, true]) {
       for (const text of ['!!!', ' ', '_-_', '—', '😀']) {
         for (const stored of ['!!!', 'Hello', '', `a ${text} b`]) {
@@ -275,7 +283,22 @@ describe('searching', () => {
     }
   })
 
-  it.fails('DATA-13: prefixConditions hold exactly for the strings that start with the text', async () => {
+  it('DATA-13: a combining mark belongs to its word', async () => {
+    const zlut = 'Žluť'.normalize('NFD')
+    const hindi = 'हिन्दी'.normalize('NFD')
+    expect([...zlut]).toHaveLength(6)
+    expect([...hindi]).toHaveLength(6)
+
+    for (const ignoresCase of [false, true]) {
+      for (const [stored, part] of [[zlut, 'lut'], [hindi, 'ह']]) {
+        const data = { s: `a ${stored} b` }
+        expect(await isMatch(data, part, declared('words', ignoresCase)), `${part} in ${stored}`).toBe(false)
+        expect(await isMatch(data, stored, declared('words', ignoresCase)), stored).toBe(true)
+      }
+    }
+  })
+
+  it('DATA-13: prefixConditions hold exactly for the strings that start with the text', async () => {
     const { prefixConditions, matches } = await load()
     const atLeast = (value) => ({ field: 't', operator: '>=', value })
     const lessThan = (value) => ({ field: 't', operator: '<', value })

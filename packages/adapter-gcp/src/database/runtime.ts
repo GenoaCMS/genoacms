@@ -9,9 +9,10 @@ import {
   type QueryParams,
   type DocumentReference,
   type DocumentSnapshot,
+  type TextSearch,
   type UpdateSnapshot
 } from '@genoacms/contracts/database'
-import { checkQuery, checkValues, decodeToken, encodeToken, matches } from '@genoacms/contracts/database/query'
+import { checkQuery, checkValues, decodeToken, encodeToken, matches, prefixConditions } from '@genoacms/contracts/database/query'
 import { defineRuntime } from '@genoacms/contracts'
 import { FieldPath, Firestore, type DocumentReference as FirestoreDocument, type Query } from '@google-cloud/firestore'
 import type { GcpDatabaseOptions } from './descriptor.js'
@@ -46,6 +47,9 @@ const errorCode = (error: unknown): unknown => (error as { code?: unknown } | nu
 
 const isInequality = ({ operator }: Condition): boolean => operator !== '=='
 
+const isEqualKey = (collection: CollectionReference, { field, operator }: Condition): boolean =>
+  field === collection.primaryKey.key && operator === '=='
+
 // DATA-5
 const isStorableId = (id: string): boolean =>
   id !== '' && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id) && Buffer.byteLength(id) <= MAXIMUM_ID_BYTES
@@ -68,8 +72,21 @@ const withoutVacuousConditions = (collection: CollectionReference, conditions: C
   conditions.filter(condition => !(isUnstorableKeyCondition(collection, condition) && condition.operator === '!='))
 
 // DATA-9
-const sentToStore = (collection: CollectionReference, conditions: Condition[]): Condition[] =>
+const storableConditions = (collection: CollectionReference, conditions: Condition[]): Condition[] =>
   conditions.filter(condition => !isUnstorableKeyCondition(collection, condition))
+
+// DATA-9, GF47
+const sentToStore = (collection: CollectionReference, conditions: Condition[]): Condition[] => {
+  const equalKey = conditions.find(condition => isEqualKey(collection, condition))
+  return equalKey === undefined ? storableConditions(collection, conditions) : [equalKey]
+}
+
+// DATA-13, DB-5
+const conditionsOf = ({ where = [], search = [] }: QueryParams): Condition[] =>
+  [...where, ...search.flatMap(prefixConditions)]
+
+// DATA-13, DB-5
+const textSearch = (): TextSearch => ({ match: 'prefix', ignoresCase: false })
 
 const fieldPathOf = (collection: CollectionReference, field: string): FieldPath =>
   field === collection.primaryKey.key ? FieldPath.documentId() : new FieldPath(field)
@@ -199,8 +216,8 @@ export default defineRuntime<GcpDatabaseOptions, Adapter>({
     }
 
     const getCollection = async (reference: CollectionReference, params: QueryParams = {}): Promise<CollectionPage<CollectionReference>> => {
-      checkQuery(params)
-      const conditions = withoutVacuousConditions(reference, params.where ?? [])
+      checkQuery(params, reference.primaryKey.key)
+      const conditions = withoutVacuousConditions(reference, conditionsOf(params))
       const queried = sentToStore(reference, conditions)
       const fields = inequalityFields(reference, queried)
       const firstToken = params.pageToken
@@ -244,7 +261,8 @@ export default defineRuntime<GcpDatabaseOptions, Adapter>({
       getDocument,
       getCollection,
       updateDocument,
-      deleteDocument
+      deleteDocument,
+      textSearch
     } as unknown as Adapter
   }
 })

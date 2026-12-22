@@ -33,6 +33,8 @@ export type {
   DocumentReference,
   Comparable,
   Condition,
+  SearchTerm,
+  TextSearch,
   QueryParams,
   Document,
   DocumentSnapshot,
