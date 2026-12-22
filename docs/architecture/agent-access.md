@@ -137,7 +137,7 @@ sequenceDiagram
   C->>S: write the page
   S-->>C: an error naming the bucket and the account
   C->>L: the whole error under a new reference (MCP-4)
-  C-->>G: tools/failed, the storage service as the likely cause, and the reference (MCP-4)
+  C-->>G: a message naming the storage service as the likely cause, and the reference (MCP-4)
 ```
 
 ### Decisions
@@ -520,8 +520,8 @@ network code of Node or of its `fetch`, such as `ECONNREFUSED` or `UND_ERR_CONNE
 `[genoacms:mcp] [<errorId>] <tool> failed`. The answer holds nothing else of the error. A refusal
 is not logged as a failure.
 
-- Test: `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/refusals.test.ts`, `packages/core/src/lib/script/mcp/tools/collections.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/failingService.server.test.ts`, `packages/core/src/lib/script/storage/providers.server.test.ts`, `packages/core/src/lib/script/database/failures.server.test.ts`, `packages/core/src/lib/script/secrets/providers.server.test.ts`
-- Level: unit
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/refusals.test.ts`, `packages/core/src/lib/script/mcp/tools/collections.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/failingService.server.test.ts`, `packages/core/src/lib/script/storage/providers.server.test.ts`, `packages/core/src/lib/script/database/failures.server.test.ts`, `packages/core/src/lib/script/secrets/providers.server.test.ts`
+- Level: unit, e2e
 
 ### Tools
 

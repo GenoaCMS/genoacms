@@ -161,7 +161,7 @@ sequenceDiagram
   C->>S: write the page
   S-->>C: an error naming the bucket and the account
   C->>L: the whole error under a new reference (MCP-4)
-  C-->>G: tools/failed, the storage service as the likely cause, and the reference (MCP-4)
+  C-->>G: a message naming the storage service as the likely cause, and the reference (MCP-4)
   end
 ```
 
@@ -450,6 +450,12 @@ The test of TOL-19 stays as it is.
 | :-- | :-- | :-- | :-- |
 | `TOL-6, TF12: publishing under a damaged policy keeps the reason in the log` | A policy damaged with the reason `policy-sequence/unreadable: NAME is 'VALUE'` | `publish_component` is called | The row of the damaged policy and a reference, without `NAME` and `VALUE` |
 | `TOL-4, MCP-4: a header that does not match its schema is a refusal` | A component | `update_component` is called with an attribute whose meta-schema is invalid | The answer starts with `components/invalid-header:` |
+
+### `packages/core/e2e/mcp.test.ts` (e2e)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `TJ3b, TOL-11, MCP-4: a save the storage service refuses answers its likely cause and a reference` | A page whose entry is under a temporary hold on real Google Cloud, so that every write to it is refused | `set_values` is called, and called again once the hold is gone | The row of refused access and a reference, with the hold named only in the server log. The page is unchanged, and the second call saves |
 
 ## Steps
 

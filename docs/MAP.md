@@ -617,7 +617,7 @@ flowchart LR
 | MCP-1 · The MCP endpoint | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
 | MCP-2 · Authenticating a request | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
 | MCP-3 · Failed tokens are limited per address (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| MCP-4 · Tool results | unit | TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
+| MCP-4 · Tool results | unit, e2e | TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
 | MIO-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MIO-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MIO-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
