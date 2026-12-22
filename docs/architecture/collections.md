@@ -621,7 +621,7 @@ A field is searchable when `uiSchema[<field>].searchable` is `true`. Its kind (E
 
 The document id is always searchable, by the equal value, and marking the key field
 (`primaryKey.key`) changes nothing. A refused definition fails with `collection/unsearchable-field:
-<collection>.<field>`, naming the first such field: a configured one fails `genoa build`, and
+<collection>.<field>`, naming the first such field in the order of `uiSchema`: a configured one fails `genoa build`, and
 resolving any (COL-2) fails with it.
 
 - Test: `packages/core/src/lib/script/database/fields.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/utils.test.ts`
@@ -686,8 +686,8 @@ A definition verifies when the envelope's signature verifies against a key that 
 re-read at least every 60,000 ms and on unknown keys (`signing.md` VFY-1), lists and has not
 revoked; the payload has exactly the fields `database` and `definition`; `payload.database` is the
 database of the directory the file is in; and `payload.definition` is a JSON object whose `name` is
-the file name. Nothing else in the definition is checked when it is read: whoever signs it checks it
-against COL-4.
+the file name. Of the definition itself only its searchable fields are checked when it is read
+(COL-4). Whoever signs it checks the rest.
 
 - Test: `packages/core/src/lib/script/database/database.server.test.ts`, `packages/core/src/lib/script/signing/keyResolver.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
@@ -894,20 +894,23 @@ Above the listing stands one labelled input for each searchable field (COL-4) th
 | text, `match: 'prefix'` | a text input labelled `<field> starts with` |
 | text, `match: 'contains'` | a text input labelled `<field> contains` |
 | text, `match: 'words'` | a text input labelled `<field> has the words` |
-| the equal value of an `enum` | a select labelled `<field> is`: `Any`, then `String(option)` for each option that is a non-empty string, a number or a boolean |
+| the equal value of an `enum` | a select labelled `<field> is`: `Any`, then `String(option)` for each option that is a non-empty string, a number or a boolean. Of options with the same text only the first is offered |
 | the equal value of a `boolean` | a select labelled `<field> is`: `Any`, `true`, `false` |
-| the equal value of a `number` | a number input labelled `<field> is` |
+| the equal value of a `number` | a number input labelled `<field> is`, which takes fractions |
 | the equal value of a `uuid` | a text input labelled `<field> is` |
 
 The label of a text field that does not ignore case ends in `, case-sensitive`. The match and the case
-are what the adapter's `textSearch` answers for the field (`contracts/database.md` DATA-13). An input is
-filled in when it holds something; text, uuid and document id inputs drop leading and trailing spaces
-first.
+are what the adapter's `textSearch` answers for the field (`contracts/database.md` DATA-13).
 
 The search is part of the address: `search.<field>=<value>` for each input filled in, the document id
-under the name of the key field. An address without a value for a field, or with an empty one, leaves
-its input empty, and of a repeated parameter the first counts. The inputs show the search of the
-address.
+under the name of the key field. The value of an input or a parameter is read so:
+
+1. Of a repeated parameter only the first counts, also when it is empty.
+2. Leading and trailing spaces are dropped, except from the value of an `enum` or a `boolean`.
+3. A value that is then empty counts as absent: the input is not filled in, and the address holds no
+   search on that field, whether the field can be searched or not.
+
+The inputs show the search of the address.
 
 | Case | Outcome |
 | :-- | :-- |
@@ -916,7 +919,7 @@ address.
 | either of them | the address keeps its other parameters, such as `selectionId` (LST-5) |
 | no document matches | `No documents match this search` in place of the rows |
 | the address searches a field that is not searchable, that the principal may not read, or that does not exist | HTTP 400 `unsearchable-field: <field>`, the same for the three, and no document is read |
-| the address holds a value that is no finite number, no offered option, or holds U+0000 | HTTP 400 `invalid-search: <field>`, and no document is read |
+| a value is not what its field is searched by: no number, no offered option, or a text or number a document cannot hold (`contracts/database.md` DATA-2) | HTTP 400 `invalid-search: <field>`, and no document is read |
 | the store cannot serve the search (`contracts/database.md` DATA-11) | in place of the count and the rows, `The database needs an index for this search. Ask a developer to create it.` and `Reference: <errorId>`; the inputs stay |
 
 In the last case `errorId` is a new UUID, and the full error is logged under it as `shell.md` SHL-2
@@ -957,7 +960,8 @@ disabled. When loading fails, the loaded rows stay, `Show more` is enabled again
 `Failed to load more documents` is reported. A response that arrives after the collection was left,
 the listing reloaded or another search shown is dropped. Reloading the listing (such as after a deletion, LST-4) shows
 the first page again. Reading a further page runs the same `db:collection:read` permission check
-(DOC-1), field masking (DOC-2) and refusals of a search (LST-7); a permission denial answers HTTP 403 `permission-denied` and is
+(DOC-1), field masking (DOC-2) and refusals of a search (LST-7). A search that is not a list of
+fields with text values answers HTTP 400 `invalid-search`. A permission denial answers HTTP 403 `permission-denied` and is
 recorded as a denial (`activity.md` ACT-4).
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/e2e/collections.test.ts`

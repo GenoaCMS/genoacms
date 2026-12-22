@@ -7,7 +7,7 @@ commits: []
 audit: []
 depends: [42, 60, 76]
 architecture: [architecture/contracts/database.md, architecture/contracts/conformance.md, architecture/collections.md, architecture/adapter-gcp/database.md, architecture/adapter-aws/database.md, architecture/agent-access.md]
-changes: [DATA-1 compatible, DATA-8 breaking, DATA-9 compatible, DATA-13 added, CONF-3 breaking, DB-5 compatible, DDB-5 compatible, COL-4 compatible, DOC-9 added, LST-1 compatible, LST-3 compatible, LST-5 compatible, LST-7 breaking, LST-9 compatible, TOL-19 breaking]
+changes: [DATA-1 compatible, DATA-8 breaking, DATA-9 compatible, DATA-13 added, CONF-3 breaking, DB-5 compatible, DDB-5 compatible, COL-4 compatible, COL-7 compatible, DOC-9 added, LST-1 compatible, LST-3 compatible, LST-5 compatible, LST-7 breaking, LST-9 compatible, TOL-19 breaking]
 commit-subject: "feat(core): search a collection by its searchable fields (RFC-0077)"
 ---
 
@@ -189,12 +189,17 @@ Added: a field is searchable when `uiSchema[<field>].searchable` is `true`. Its 
 
 The document id is always searchable, by the equal value. Marking the key field changes nothing. A
 refused definition fails with `collection/unsearchable-field: <collection>.<field>`, naming the first
-such field:
+such field in the order of `uiSchema`:
 
 | Definition | When it fails |
 | :-- | :-- |
 | Configured | `genoa build`, and each time it is resolved (COL-2) |
 | Dynamic | Each time it is resolved (COL-2) |
+
+#### COL-7 · A signed dynamic definition
+
+Of the definition itself only its searchable fields are checked when it is read (COL-4). Whoever signs it
+checks the rest. Before, nothing in it was checked.
 
 #### DOC-9 · Queries name readable fields only
 
@@ -212,7 +217,7 @@ read carries its id.
 | LST-1 (the listing) | During a search the rows and the count are of the documents that match it. The form `<shown> of <n>` is gone |
 | LST-3 (selecting) | `Select all` adds every loaded row. Searching and clearing a search keep the selection |
 | LST-5 (the picker) | A preselected document that a search leaves out stays selected |
-| LST-9 (showing more) | `Show more` loads the next page of the same search. An answer that arrives after another search is shown is dropped |
+| LST-9 (showing more) | `Show more` continues the same search. An answer that arrives after another search is shown is dropped. A search that is no list of fields with text values answers HTTP 400 `invalid-search` |
 
 #### LST-7 · Searching the listing
 
@@ -224,17 +229,22 @@ schema's order. The input `Document id` and a `Search` button follow.
 | Text, `match: 'prefix'` | A text input labelled `<field> starts with` |
 | Text, `match: 'contains'` | A text input labelled `<field> contains` |
 | Text, `match: 'words'` | A text input labelled `<field> has the words` |
-| The equal value of an `enum` | A select labelled `<field> is`: `Any`, then `String(option)` for each option that is a non-empty string, a number or a boolean |
+| The equal value of an `enum` | A select labelled `<field> is`: `Any`, then `String(option)` for each non-empty string, number or boolean option. Of options with the same text only the first is offered |
 | The equal value of a `boolean` | A select labelled `<field> is`: `Any`, `true`, `false` |
-| The equal value of a `number` | A number input labelled `<field> is` |
+| The equal value of a `number` | A number input labelled `<field> is`, which takes fractions |
 | The equal value of a `uuid` | A text input labelled `<field> is` |
 
-The label of a text field that does not ignore case ends in `, case-sensitive`. An input is filled in
-when it holds something. Text, uuid and document id inputs drop leading and trailing spaces first.
+The label of a text field that does not ignore case ends in `, case-sensitive`.
 
 The search is part of the address, as `search.<field>=<value>` for each input filled in. The document
-id stands under the name of the key field. An empty value counts as absent, and of a repeated parameter
-the first counts. The inputs show the search of the address.
+id stands under the name of the key field. The value of an input or a parameter is read so:
+
+1. Of a repeated parameter only the first counts, also when it is empty.
+2. Leading and trailing spaces are dropped, except from the value of an `enum` or a `boolean`.
+3. A value that is then empty counts as absent: the input is not filled in, and the address holds no
+   search on that field, whether the field can be searched or not.
+
+The inputs show the search of the address.
 
 ```text
 /collections/posts?search.title=Hel&search.status=draft&selectionId=…
@@ -247,7 +257,7 @@ the first counts. The inputs show the search of the address.
 | Either of them | The address keeps its other parameters, such as `selectionId` (LST-5) |
 | No document matches | `No documents match this search` in place of the rows |
 | The address searches a field that is not searchable, not readable for the principal, or does not exist | HTTP 400 `unsearchable-field: <field>`, the same for the three, and no document is read |
-| The address holds a value that is no finite number, no offered option, or holds U+0000 | HTTP 400 `invalid-search: <field>`, and no document is read |
+| A value is not what its field is searched by: no number, no offered option, or a text or number a document cannot hold (DATA-2) | HTTP 400 `invalid-search: <field>`, and no document is read |
 | The store cannot serve the search (DATA-11) | The message below in place of the count and the rows. The inputs stay |
 
 ```text
@@ -404,7 +414,7 @@ type SearchKind = 'text' | 'choice' | 'number' | 'value'
 interface SearchableField {
   name: string
   kind: SearchKind
-  options: Array<string | number | boolean>   // of a choice, in the schema's order, otherwise []
+  options: Array<string | number | boolean>   // of a choice: an enum's in the schema's order, a boolean's true and false; otherwise []
   textSearch?: TextSearch                     // of a text
 }
 function requireSearchableFields (reference: CollectionReference): void          // throws the error of COL-4
@@ -416,6 +426,8 @@ function searchableFieldsOf (reference: CollectionReference): Array<Omit<Searcha
 - calls it for every configured collection when `building`, which fails the build;
 - exports `getTextSearch(reference, field): Promise<TextSearch>` through `adapterOf`.
 
+`options` holds one option per text, the first (LST-7).
+
 `user.server.ts`:
 
 ```ts
@@ -423,35 +435,76 @@ const getUserSearchableFields: (ctx: AuthContext, reference: CollectionRef) => P
 ```
 
 `requireReadableConditions` becomes `requireReadableQuery`. It covers `where`, then `search`, and passes
-the key field.
+the key field, read as `reference.primaryKey?.key`, because tests of the service use references without one.
 
 `routes/(admin)/collections/[collectionName]/search.ts`, pure, used by the server and the browser:
 
 ```ts
-type SearchValues = Record<string, string>                       // by field, only filled in values
-class SearchRefusal extends Error { constructor (readonly code: 'unsearchable-field' | 'invalid-search', readonly field: string) }
-function searchValuesOf (address: URLSearchParams): SearchValues  // the `search.` parameters
-function queryOf (values: SearchValues, fields: SearchableField[], key: string): Pick<QueryParams, 'where' | 'search'>  // throws SearchRefusal
+interface SearchValue { field: string, value: string }
+type SearchValues = SearchValue[]                                  // a list, so that a field may be called `toString`
+function searchValuesOf (address: URLSearchParams): SearchValues  // the first of each `search.` parameter, as written
+function filledIn (values: SearchValues, fields: SearchableField[]): SearchValues  // rules 2 and 3 of LST-7
 function addressWith (url: URL, values: SearchValues): string     // path and query, other parameters kept
 function labelOf (field: SearchableField): string
 ```
 
-`queryOf` returns only the members that hold something, so a listing without a search still calls
-`getUserCollection(ctx, reference, { limit: 50 })`.
+`filledIn` keeps the spaces of a field whose kind is `choice` only. Every other field, one that is not in
+`fields` such as the key included, drops them, and is left out when nothing remains. `options` of a boolean
+are `true` and `false`, and its kind is `choice`.
 
-`+page.server.ts` returns `{ collectionReference, searchable, search, documents, next }`. A `SearchRefusal`
-becomes `error(400, '<code>: <field>')`. An error named `UnsupportedQueryError` while `search` holds
+`search.server.ts` beside it, because the contract's `checkValues` needs Node:
+
+```ts
+class SearchRefusal extends Error { constructor (readonly code: 'unsearchable-field' | 'invalid-search', readonly field?: string) }
+interface ListingSearch { values: SearchValues, query: Pick<QueryParams, 'where' | 'search'> }
+function readSearch (values: unknown, fields: SearchableField[], key: string): ListingSearch  // throws SearchRefusal
+```
+
+`readSearch` works in this order:
+1. Refuse what is not an array of `{ field: string, value: string }` with `invalid-search` and no field. `undefined` reads as `[]`.
+2. Apply `filledIn`, so that an empty value is never refused.
+3. Refuse a field that is neither in `fields` nor the key with `unsearchable-field`.
+4. Turn each value into a term or an equal condition of the field's own type.
+5. Refuse with `invalid-search` a number that is not finite, an option that is not offered, and what `checkValues` refuses.
+
+`query` has only the members that hold something, so a listing without a search still calls
+`getUserCollection(ctx, reference, { limit: 50 })`. The message of a refusal is `<code>: <field>`, or
+`<code>` alone without a field.
+
+`+page.server.ts` reads `url.searchParams` and returns `{ collectionReference, searchable, search, documents,
+next }`, `search` being the `values` of `readSearch`. A `SearchRefusal` becomes `error(400, message)`. An error named `UnsupportedQueryError` while `search` holds
 something is logged with `logErrorWithId(caught, errorId)`, and the page returns `documents: []` and
 `missingIndex: { errorId }`. Without a search it propagates.
 
 `mcp/tools/collections.server.ts`: `listDocuments` catches an error named `UnsupportedQueryError`, logs it with
 `logErrorWithId` under a new UUID, and throws an `Error` with the message of TOL-19.
 
-`listing.remote.ts`: `nextPage` also takes `search: SearchValues` and passes it through `queryOf`, because
-its arguments come from the browser.
+`listing.remote.ts`: `nextPage` also takes an optional `search`. It calls `getUserSearchableFields` and
+`readSearch`, because its arguments come from the browser, and answers a `SearchRefusal` as the page does.
 
-`SearchForm.svelte` replaces `Filter.svelte`. On submit it calls `goto(addressWith(page.url, values))`.
-Its inputs are `$derived` from the search of the address, so another address resets them.
+`SearchForm.svelte` replaces `Filter.svelte`:
+
+```ts
+interface Props {
+  searchable: SearchableField[]
+  search: SearchValues      // the active search, as the page's data gives it
+  idField: string           // the name of the key field, for `Document id`
+}
+```
+
+On submit it calls `goto(addressWith(page.url, filledIn(values, searchable)))`, with `goto` of `$app/navigation`
+and `page` of `$app/state`. `Clear` is shown while `search` holds something, and calls `goto(addressWith(page.url, []))`.
+Its inputs are `$derived` from `search`, so another address resets them. Its number input has
+`step="any"`, or the browser would refuse `1.5`.
+
+### Fixtures that change
+
+- `page.server.test.ts` calls `load` without a `url`: its events get one. Its test of the first page compares the whole result, which gains `searchable: []` and `search: []`.
+- `user.server.test.ts` mocks `./database.server`: its mock gets `getTextSearch`.
+- `listing.remote.test.ts` and `page.server.test.ts` mock the service: their mocks get `getUserSearchableFields`.
+- `runtime.test.js` of Postgres answers columns without `data_type`: its rows get one.
+- `database.server.test.ts` and `memoryDatabase.ts` build adapters: they get `textSearch`.
+- `dynamicDefinition` of the `e2e` file marks `name` as searchable, because the paged collection uses it.
 
 `listing.ts` loses `matchesFilter`, `openingFilter`, `folded` and the filtering form of `documentCount`,
 which becomes `documentCount(total: number, hasMore = false)`.
@@ -478,7 +531,7 @@ which becomes `documentCount(total: number, hasMore = false)`.
 | `packages/core/src/lib/script/database/database.server.ts`, `database.server.test.ts` | The check of definitions, `getTextSearch` |
 | `packages/core/src/lib/script/database/user.server.ts`, `user.server.test.ts` | `getUserSearchableFields`, DOC-9 |
 | `packages/core/src/lib/script/mcp/tools/collections.server.ts`, `collections.test.ts` | TOL-19: a missing index, the key field |
-| `packages/core/src/routes/(admin)/collections/[collectionName]/search.ts`, `search.test.ts` | New |
+| `packages/core/src/routes/(admin)/collections/[collectionName]/search.ts`, `search.server.ts`, `search.test.ts` | New |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/SearchForm.svelte`, `SearchForm.browser.test.ts` | New |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/Filter.svelte` | Removed |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts`, `page.server.test.ts` | The search of the address, the refusals, the missing index |
@@ -509,16 +562,17 @@ which becomes `documentCount(total: number, hasMore = false)`.
 
 ### `packages/conformance/src/database.js` (conformance)
 
-The tests search the field `v`, for which the test project's Firestore index with `run` and `batch` exists.
+The tests search the field `v`. The test project has a Firestore index of `run`, `batch` and `v`, and no
+test adds a condition on another field to a search.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `DATA-9: an equal key combines with a comparison of another field` | Two documents with `count` 1 and 2 | The key of the second is queried with `count >= 2`, then with `count < 2` | The second document, then none |
 | `DATA-8: malformed search terms are refused` | — | Each malformed term of DATA-8 is sent | Each fails with `database/invalid-query: ` |
-| `DATA-13: a search term matches as the adapter declares` | Documents whose `v` is `Hello world`, `hello`, `say Hello`, `Help`, and `Žluť 😀` | `Hello`, `hel`, `ello`, `Hello world` and `Žluť` are searched | The labels are those that `textSearch` promises, `Hello` always among the matches of `Hello` |
+| `DATA-13: a search term matches as the adapter declares` | Documents whose `v` is `Hello world`, `hello`, `say Hello`, `Help`, and `Žluť 😀` | `Hello`, `hel`, `ello`, `Hello world` and `Žluť` are searched | The labels are those that `textSearch` promises, `Hello world` always among the matches of `Hello` |
 | `DATA-13: a value that is no string matches no term` | The documents of every JSON type | `1`, `true` and `null` are searched | Only strings match |
 | `DATA-13: pattern characters are matched as themselves` | `v` is `100%`, `100x`, `a_b`, `axb` and `c\d` | `100%`, `a_b` and `c\d` are searched | Each finds its own document only |
-| `DATA-10, DATA-13: a search combines with conditions and pages` | 7 matching documents and 3 others | The search runs with a condition and `limit: 3` | Every match appears exactly once |
+| `DATA-10, DATA-13: a search combines with conditions and pages` | 7 matching documents and 3 others | The search runs with the suite's own conditions on `run` and `batch`, and `limit: 3` | Every match appears exactly once |
 
 ### `packages/conformance/test/database.test.js` (conformance)
 
@@ -551,11 +605,18 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | `DATA-13: a field without a column matches nothing` | — | An unknown field is searched | An empty page |
 | `DATA-13: textSearch declares a contains that ignores case` | — | `textSearch(reference, 'title')` | `{ match: 'contains', ignoresCase: true }`, and no request |
 
+### `packages/adapter-postgres/test/conformance.test.js` (conformance)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `DATA-13: a text column is searched on a real Postgres` | A document titled `50%_\ Hello` in the `text` column `title`, and one titled `50 Hello` | `%_\ hel` is searched in `title` | Only the first is found |
+
 ### `packages/core/src/lib/script/database/searchable.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COL-4: each kind of a marked field says how it is searched` | A schema with a field of every kind of EDT-4 | Each is marked in turn | The searchable kinds are listed with their kind and options, in the schema's order |
+| `COL-4, LST-7: an enum offers each text once` | `enum: ['1', 1, '', null, 'a']` | `searchableFieldsOf` runs | The options are `'1'` and `'a'` |
 | `COL-4: a field that cannot be searched is refused` | A marked list, object, file, reference and unknown name | `requireSearchableFields` runs | It throws `collection/unsearchable-field: <collection>.<field>` for the first |
 | `COL-4: marking the key field changes nothing` | The key field is marked, in the schema and not in it | Both functions run | Nothing is thrown, and the key is not listed |
 
@@ -571,6 +632,7 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `DOC-9: a condition or a search term on an unreadable field is refused` | A reader limited to `name` | A condition on `isA`, then a term on `markdown` | `documents/unreadable-field: <field>`, and the adapter is not called |
+| `LST-7, DOC-1, DOC-2: the searchable fields are the readable ones, with how their text is matched` | A definition that marks `name`, `markdown` and `isA`, and a reader limited to `name` and `isA` | `getUserSearchableFields` runs, then again without the read permission | `name` with the adapter's `textSearch` and `isA` without one, in the schema's order. Then a denial, and no `getTextSearch` |
 | `DOC-9, OF37: the key field is always allowed` | A reader limited to `name` | A condition on `id` | The document is returned with `name` only |
 
 ### `packages/core/src/lib/script/mcp/tools/collections.test.ts` (unit)
@@ -585,9 +647,12 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `LST-7: the address is read as a query` | A field of every kind | An address fills in each | Text becomes a term, the others equal conditions of the field's own type, the id a condition on the key |
-| `LST-7: spaces, empty values and repeated parameters` | — | An address holds each | Text is trimmed, an option is not, an empty value is absent, the first repeated value counts |
-| `LST-7: a field that cannot be searched is refused` | — | The address names an unmarked and an unknown field | `unsearchable-field` with the field |
-| `LST-7: a value the field cannot hold is refused` | A number, an enum, a boolean, a text and the id | `x`, an unknown option, `maybe`, and texts with U+0000 | `invalid-search` with the field |
+| `LST-7: spaces are dropped except from options, and nothing is left of an empty value` | A text, a number, the id and an enum with the option `' a'` | Each holds spaces around a value, then only spaces | The value without spaces, and `' a'` as it is. Then the three are absent from `values` and `query`, and the enum is refused |
+| `LST-7: of a repeated parameter only the first counts` | — | `search.name=a&search.name=b`, then `search.name=&search.name=b` | `a`, then no search |
+| `LST-7: a field may have any name` | Fields `toString` and `a.b` | Both are searched | Both reach the query, and an unmarked `constructor` is refused |
+| `LST-7: a field that cannot be searched is refused` | — | The address names an unmarked and an unknown field, then an unknown one with an empty value | `unsearchable-field` with the field, then no search |
+| `LST-7: a value the field cannot hold is refused` | A number, an enum, a boolean, a text and the id | `x` and `1e200`, an unknown option, `maybe`, and texts with U+0000 and a lone surrogate | `invalid-search` with the field |
+| `LST-9: what is no list of values is refused` | — | `null`, a string, `[{ field: 'name', value: 1 }]`, then `undefined` | `invalid-search` without a field for each, and no search for `undefined` |
 | `LST-7: the address keeps its other parameters` | `?selectionId=s&search.old=1` | `addressWith` runs with new values, then with none | `selectionId` stays, and only the given values are searched |
 | `LST-7: the label says how a field matches` | Every match, with and without case | `labelOf` runs | The labels of LST-7 |
 
@@ -597,6 +662,7 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | :-- | :-- | :-- | :-- |
 | `LST-7: one input per searchable field, then Document id` | A text, an enum, a boolean, a number and a uuid | The form is mounted | Each has its control and label, in order, and shows the address's value |
 | `LST-7: Search and Enter submit the filled in inputs` | — | Two are filled in, one with spaces only, and Enter is pressed | The page moves to an address with only the other |
+| `LST-7: the number input takes fractions` | A number field | `1.5` is filled in and Enter is pressed | The page moves to an address with `1.5` |
 | `LST-7: Clear is shown during a search only` | An address with and without a search | The form is mounted | `Clear` is shown only for the first, and moves to the address without a search |
 
 ### `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` (unit)
@@ -605,6 +671,7 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | :-- | :-- | :-- | :-- |
 | `LST-1, LST-7: load searches with the address` | `?search.name=Ada` | `load` runs | `getUserCollection` gets the term and `limit: 50` |
 | `LST-7: an unreadable, an unmarked and an unknown field answer alike` | A reader limited to `name` | The address names each | HTTP 400 `unsearchable-field: <field>`, and `getUserCollection` is not called |
+| `LST-7: a value its field cannot hold answers 400` | A number field | `?search.count=x` | HTTP 400 `invalid-search: count`, and `getUserCollection` is not called |
 | `LST-7: a missing index is reported with a reference only` | `getUserCollection` fails with `UnsupportedQueryError('SECRET-REASON')` | `load` runs with a search | It returns `missingIndex.errorId`, the log holds both, and the data does not hold `SECRET-REASON` |
 | `LST-7: any other failure propagates` | `getUserCollection` fails otherwise | `load` runs with a search | The same error is thrown |
 
@@ -614,6 +681,7 @@ The tests search the field `v`, for which the test project's Firestore index wit
 | :-- | :-- | :-- | :-- |
 | `LST-7, LST-9: nextPage continues the same search` | A search and a token | `nextPage` runs | `getUserCollection` gets the term, the token and `limit: 50` |
 | `LST-7, LST-9: nextPage refuses a search the address would refuse` | An unsearchable field | `nextPage` runs | HTTP 400 `unsearchable-field: <field>` |
+| `LST-9: nextPage refuses a malformed search` | `search: null` | `nextPage` runs | HTTP 400 `invalid-search`, and no document is read |
 
 ### `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts` (unit)
 
@@ -639,12 +707,22 @@ The test of OJ1b and the filter steps of the test of OJ1e are replaced.
 ## Steps
 
 1. Commit the architecture change and this RFC.
-2. Write the tests above, marked `it.fails`, in a session that has not seen an implementation. Commit them.
-3. Implement the contract, the in-memory adapters and the conformance suite, then each adapter.
-4. Implement core, removing each `it.fails` as it passes. Change no assertion.
-5. Update the docs site and the READMEs, and add the changeset.
-6. Make the architecture documents current: drop the markers, name the test files, set `verified`, close OF36, OF37, GF47 and TF7.
-7. Set `status: auditing` with `commits`.
+2. In a session that has not seen an implementation, write every test above. A test of what does not
+   exist yet is marked `it.fails`. It reaches a missing module or export through an `import()` of a
+   path in a variable, so that every type check still passes.
+3. Commit the tests marked `it.fails`. Three parts cannot be expected to fail. They are written now, kept
+   out of the working tree as patches, and applied and committed later:
+   - the type test of DATA-1, in step 5;
+   - the conformance suite with its in-memory adapter, its mutants and the Postgres test, in step 5;
+   - the changes to tests that pass today: the lost filter and the fixtures above, in step 6.
+4. Implement the contract, the three adapters, `memoryDatabase.ts` and the adapters that core's tests
+   build, in one commit, because `textSearch` is required.
+5. Apply and commit the conformance suite and the type test.
+6. Implement core, with the last patch in the same commit. Remove each `it.fails` as its test passes, and change no assertion.
+7. Update the docs site and the READMEs, and add the changeset.
+8. Make the architecture documents current: drop the markers, name the test files, set `verified`, and
+   close OF36, OF37, GF47 and TF7.
+9. Set `status: auditing` with `commits`.
 
 ## Verification
 
