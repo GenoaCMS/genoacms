@@ -269,6 +269,7 @@ that is down can get the same hint, because the database contract has no error f
 | TF8 | **An agent gets the raw message of any unexpected failure.** `tools/failed: <message>` (MCP-4) passes on what a store or a service said, which can name projects, buckets or accounts, where a screen shows a reference only (`shell.md` SHL-2). The log holds the message without its stack or its causes. Found 2026-12-22 by reading `mcp/protocol.ts`. | open, in RFC-0078 |
 | TF9 | **An agent gets the whole text of many failures of a store or of the config, and the server logs nothing.** Breaks MCP-4: any failure that is no refusal is logged. Such texts name buckets, objects under `.genoacms/`, config paths and names of secrets, for example `storage/access-denied: <bucket>/<name>`. Cause: every error whose message has the form `a/b: …` counts as a refusal. Found 2026-12-22 by listing the errors a tool can meet. | open, in RFC-0078 |
 | TF10 | **For a page that does not exist, every page tool but `get_page` names the bucket and the internal path of the page's file.** The answer is `storage/not-found: <bucket>/.genoacms/pages/entries/<name>`, where the public reference promises `pages/no-such-page`. `build_page` answers the same for a link to a missing page. Breaks nothing: TOL-8 stated it for `get_page` only. Found 2026-12-22 by listing the errors a tool can meet. | open, in RFC-0078 |
+| TF12 | **With a damaged security policy, an agent can read the value of a secret.** When the mark of the policy's sequence is malformed, the reason of the damage is `policy-sequence/unreadable: <the secret's name> is '<its value>'`. `publish_component` and `set_webhook_urls` pass it on. The secret is a counter, not a credential. Breaks nothing stated before TU20. Found 2026-12-22 by the review of RFC-0078's draft. | open, in RFC-0078 |
 | TF11 | **`build_page` can still give an agent the raw message of a store.** The `reason` of a failed webhook ends with that message when the delivery record cannot be written, the policy cannot be read or the event cannot be signed (`webhooks.md` DLV-1). The screens show the same text, against `shell.md` VD2. Found 2026-12-22 by listing the errors a tool can meet. | open; it concerns the screens too |
 
 ### History
@@ -476,7 +477,8 @@ request with no `Authorization` header records nothing.
 | a refusal, listed below | a result with `isError: true` and one text content, the error's message |
 | any other error, an unexpected failure | a result with `isError: true` and the text `<message> Reference: <errorId>` |
 
-An error is a refusal only when it is one of these, whatever its message looks like (TD9):
+An error is a refusal only when it is one of these itself, whatever its message looks like (TD9). An error
+that a refusal caused is not one:
 
 | Refusal | Its message |
 | :-- | :-- |
@@ -484,7 +486,6 @@ An error is a refusal only when it is one of these, whatever its message looks l
 | a conflict, or an object read without a version | `conflict/modified-since: …`, `storage/unversioned: …` (`components.md` HIS-2) |
 | a component tool's refusal | as the statements TOL-2 to TOL-7 name it |
 | a page tool's refusal | as the statements TOL-8 to TOL-15 and TOL-30 name it |
-| the security policy is damaged | `security-policy/damaged: …` (`components.md` PGE-18, `signing.md` POL-3) |
 | a document that is invalid or missing, a field the agent may not read, a collection that does not exist | `documents/invalid: …`, `documents/not-found: …`, `documents/unreadable-field: …`, `collection/not-found: …` |
 | what the database contract refuses before any request | `database/invalid-query: …`, `database/key-immutable: …`, `database/unsupported-value: …` |
 | a storage tool's refusal | as the statements TOL-24 to TOL-28 name it, and `storage/internal-read-only: …` (`storage.md` STS-5) |
@@ -498,12 +499,13 @@ The first row that fits the error, or one of its causes, applies:
 | the storage service refused access (`contracts/storage.md` STOR-17) | `storage/access-denied: The storage service refused access. Ask an administrator to check the storage permissions.` |
 | a collection's definition does not verify (`collections.md` COL-7) | `collection/unverifiable: The signature of the collection's definition could not be verified. An administrator has to sign it again.` |
 | a collection's definition marks a field that cannot be searched (`collections.md` COL-4) | `collection/unsearchable-field: The collection's definition marks a field that cannot be searched. A developer has to correct it.` |
-| a provider cannot be constructed, or a secret it needs is missing (`host.md` HST-3) | `tools/failed: A service of the CMS is misconfigured, or a secret it needs cannot be read. An administrator has to check the configuration.` |
+| the security policy is damaged (`signing.md` POL-3) | `security-policy/damaged: The security policy is damaged. An administrator has to rewrite it on /configuration/security.` |
+| a provider cannot be constructed, for whatever reason, or a secret it needs cannot be read (`host.md` HST-3) | `tools/failed: A service of the CMS is misconfigured, or a secret it needs cannot be read. An administrator has to check the configuration.` |
 | the current signing key, its seed or the key registry cannot be used (`signing.md`) | `tools/failed: The signing keys of the CMS cannot be used. An administrator has to check them.` |
 | storage, the database or the secret store could not be reached | `tools/failed: The <service> could not be reached. It may be a short outage. <advice>` |
 | storage failed otherwise | `tools/failed: The storage service did not complete the request. It may be unavailable or overloaded. <advice>` |
 | the database failed otherwise | `tools/failed: The database did not complete the request. It may be unavailable, or it may refuse the data or the query. <advice>` |
-| the secret store failed otherwise | `tools/failed: The secret store did not complete the request. An administrator has to check it.` |
+| the secret store failed otherwise | `tools/failed: The secret store did not complete the request. It may be unavailable, or it may refuse access. An administrator has to check it.` |
 | any other | `tools/failed: An unexpected error occurred. The server log holds the cause.` |
 
 | Part | What it is |
@@ -512,7 +514,7 @@ The first row that fits the error, or one of its causes, applies:
 | `<advice>` | `A change may have been made all the same, so read the object again before you repeat it.` |
 
 A service could not be reached when the error, or one of its causes, is a `TimeoutError` or has a
-network code of Node, such as `ECONNREFUSED` or `ETIMEDOUT`.
+network code of Node or of its `fetch`, such as `ECONNREFUSED` or `UND_ERR_CONNECT_TIMEOUT`.
 
 `errorId` is a new UUID for each failure. The error and each of its causes are logged under it as
 `shell.md` SHL-2 logs an unexpected error, after the line
@@ -741,8 +743,9 @@ Each tool requires the permissions of the operation it performs, checked by the 
 #### TOL-30 · The webhook URLs
 
 `set_webhook_urls({ page, version, urls })` sets the page's webhook URLs as `components.md` PGE-18
-does, and returns `{ version }`. It fails with PGE-18's reasons as its error messages, and records no
-step, as `set_preview_url` does not (TOL-16).
+does, and returns `{ version }`. It fails with PGE-18's reasons as its error messages, except that a
+damaged security policy is an unexpected failure (MCP-4). It records no step, as `set_preview_url` does
+not (TOL-16).
 
 - Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
