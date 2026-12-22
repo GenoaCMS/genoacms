@@ -150,12 +150,14 @@ adapter, and against one mutant of it per test, and expect exactly that test to 
 
 `runDatabaseConformance(adapter, { collection, prefix })` takes a collection reference and a prefix. Every
 document it creates carries `run: prefix`, it works only on those, and it deletes what it created, also
-when a test fails. It has one test for each of DATA-2 to DATA-10 and DATA-12 and for each finding that
+when a test fails. It has one test for each of DATA-2 to DATA-10, DATA-12 and DATA-13 and for each finding that
 amended them (CF60 to CF66): values read back as written and values no store can hold refused; the key
 ignored on create and update and a different one refused; an ID the store cannot hold read as absent;
 an update merging, and failing as not found; strict parameters and tokens; each operator by type and
-value; the orders of strings by UTF-8 bytes and of numbers by value; paging with and without a limit,
-with an inequality, with a limit of 1 and above the matches. Its titles carry those IDs.
+value; an equal key beside a comparison of another field; the orders of strings by UTF-8 bytes and of numbers by value; paging with and without a limit,
+with an inequality, with a limit of 1 and above the matches; malformed search terms refused; and a search
+matching exactly as strongly as the adapter's own `textSearch` declares, no weaker and no stronger,
+together with conditions and across pages. Its titles carry those IDs.
 
 - Test: `packages/conformance/test/database.test.js`
 - Level: conformance

@@ -85,9 +85,28 @@ sequenceDiagram
   P-->>U: Collection: <name>, the count, one line per document (LST-1, LST-8)
 ```
 
-**OJ1b. A user filters the listing.** LST-7, LST-3. The rows narrow as the text is typed, the count
-reads `<shown> of <n> documents` (or `<shown> of <n> documents loaded` while more pages exist),
-Select all selects only the loaded rows shown, and another collection opens unfiltered.
+**OJ1b. A user searches a collection.** LST-7, LST-1, LST-9.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant L as Listing
+  participant D as Document service
+  participant A as Database adapter
+  L->>A: how each searchable text field is matched (DATA-13)
+  L-->>U: one input per searchable field, saying how it matches (LST-7)
+  U->>L: title "Hel", Search
+  L->>D: the first page with search.title=Hel in the address (LST-7)
+  D->>D: refuse a field the principal may not read (DOC-9)
+  D->>A: getCollection(collection, { search, where, limit: 50 }) (DATA-13)
+  A-->>D: matching documents, next
+  D-->>L: projected documents (DOC-2)
+  L-->>U: the matches, Show more while there are others (LST-1, LST-9)
+```
+
+**OJ1f. A search needs an index the database lacks.** LST-7. The store refuses the query, the
+listing says that an index is missing and gives a reference, the search inputs stay usable, and the
+server log holds the store's own error under that reference.
 
 **OJ1e. A user pages through a long collection.** LST-1, LST-9.
 
@@ -246,6 +265,8 @@ selection` and `Clear all`.
 | OU10 | 2026-12-11, RFC-0058. Missing fields stay absent when the document editor mounts instead of auto-filling defaults (OF2, OF3), clearing a number or choice removes the key (OF11, OF14), `createDoc` and `updateDoc` surface validation issues (OF10), `SelectionRune` is scoped per collection (OF1), `Ctrl+S` obeys write permission (OF13), decorative Bootstrap Icons carry `aria-hidden="true"` (OF18), `integer` and nullable type unions render controls (OF4), and the dead `storageResource` string format is removed (OF21). | OD16; DOC-5, LST-3, EDT-2, EDT-4, EDT-5, EDT-7, EDT-8 |
 | OU11 | 2026-12-11, RFC-0058. A reference field stores its target collection in `x-reference` rather than JSON Schema `description`, as a breaking schema change in `@genoacms/contracts/schemas` (OF7). | OD17; COL-5, EDT-4, EDT-6 |
 | OU12 | 2026-12-21, RFC-0076. The collection listing reads 50 documents per page and appends further pages through a `Show more` button matching the storage browser (OF8; issue #42). | OD18; LST-1, LST-3, LST-5, LST-7, LST-9 |
+| OU13 | 2026-12-21, **New** (RFC-0077): the listing's filter is replaced by a search the database runs. The developer marks the searchable fields in the collection's definition, the listing shows one input for each, and the search is kept in the address. | OD19; COL-4, DOC-9, LST-7; `contracts/database.md` CU23 |
+| OU14 | 2026-12-22, **New** (RFC-0077): when the database lacks an index a search needs, the listing shows a message of its own and a reference, and the store's error stays in the server log, as `storage.md` BD9 and `shell.md` VD2 decide for other failures. Agents get the same (`agent-access.md` TU20). | OD19; LST-7 |
 
 **OD1. Permissions are checked by the document service, per collection (DOC-1).** Every operation
 takes the principal's `AuthContext` and checks `db:collection:read`, `write` or `delete` on the
@@ -356,14 +377,13 @@ under the same database and name.
 **OD14. The listing is for recognising a document, not reading it (LST-1, LST-7, LST-8).** Every
 row is one line high. Each cell shows a short form of its value, chosen by the field's kind, the
 same classification the editor uses (OD7). The lead field, the first text-like one, comes first and
-names the row. A filter narrows the rows already loaded.
+names the row.
 *Why:* a row's job is to be found and told apart from its neighbours; reading a value in full is the
 document page's job, one click away. A row as tall as its longest value pushes every other document
 off the screen, and a raw value such as `[object Object]` tells nothing. Rows of one height let the
 eye run down a column.
 *Cost:* long values are cut short, and seeing one whole needs a hover or opening the document. The
-summary of an object is a guess at what identifies it. The filter searches only what is loaded and
-shown, so its meaning changes once the listing pages (OF8).
+summary of an object is a guess at what identifies it.
 
 **OD15. The document service validates what it stores against the schema (DOC-8).** (RFC-0041.) Validation moves from the editor's remote commands (DOC-5) into the service, and an
 update is validated as it will be stored: the stored document with the submission's fields applied.
@@ -390,9 +410,34 @@ BRW-15).
 *Why:* the database contract (`contracts/database.md` DATA-8, DATA-10) provides an opaque forward
 `pageToken` and no total count, because counting costs a read per document or an aggregation on
 some stores. Skeleton's `Pagination` component requires a total count and jumps to page N, and
-numbered pages would hide earlier rows from the client-side filter and selection.
+numbered pages would hide earlier rows from the selection.
 *Cost:* the listing shows `<n> documents loaded` instead of a total until the last page is reached,
-and filtering and `Select all` apply only to the loaded rows.
+and `Select all` applies only to the loaded rows.
+
+**OD19. The database searches the fields the developer marks, and the listing says how each one
+matches (OU13, OU14; COL-4, DOC-9, LST-7).** **New** (RFC-0077).
+
+```ts
+uiSchema: {
+  title: { searchable: true },
+  status: { searchable: true },
+  body: { showPreview: false }
+}
+```
+
+*Why:* since the listing pages (OD18), a filter over the loaded rows looks like a search of the
+collection and silently misses the rest (OF36). Some stores need an index for a field, or for a
+combination of fields, and only the developer can create it, so the developer chooses the fields.
+One input per field shows what can be searched, where a single box would promise a search of
+everything. Databases match text differently (`contracts/database.md` CD20), so each input's label
+says whether the field starts with the text or contains it. A search costs reads, so it runs when it
+is submitted. In the address it survives a reload and the back button, and can be shared. A missing
+index is reported with a reference, because the store's error names the project and its fields, and
+the person who can create the index can read the server log.
+*Cost:* nothing narrows while typing, also in a collection that fits on one page. Until the developer
+marks a field, only the document id can be searched. The searched text appears in the web server's
+access log. The developer has to look up the reference in the log, on their own machine too. A
+combination of fields that needs an index is found out by the first search that uses it.
 
 ### Findings
 
@@ -435,6 +480,8 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 | OF33 | **A restricted creation can store a document its schema refuses (DOC-4, DOC-8).** The submission is validated before DOC-4 drops the fields the writer may not write, so `{ name, isA }` by a writer of `name` alone, with `isA` required, stores `{ name }`; that writer's later updates then fail as invalid. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | OF34 | **A document deleted between an update's read and its write fails with the contract's message (DOC-3).** The adapter's `database/not-found: …` reaches the caller, not `documents/not-found: …`. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | OF35 | **A restricted update writes back every stored field (DOC-3).** It stores the whole merged record, so a hidden field changed by someone else between the read and the write is set back to the value read. The contract merges top-level fields (`contracts/database.md` DATA-6), so sending only the writable fields would not. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
+| OF36 | **The filter misses documents that are not loaded.** Since the listing pages, `Filter documents` looks only at the loaded rows (LST-7), so a document on a later page is not found, and nothing but the word `loaded` in the count says so. Found 2026-12-21 while reviewing RFC-0076. | open, in RFC-0077 |
+| OF37 | **A query on the document id is refused to a principal limited to some fields (DOC-9).** The document service refuses a condition on any field the principal may not read, the key field included, although every document read carries its id. Only `agent-access.md` TOL-19 stated the refusal, so nothing covered it for the listing. Found 2026-12-22 by reading `database/user.server.ts` for RFC-0077. | open, in RFC-0077 |
 
 ### History
 
@@ -563,6 +610,19 @@ DATA-1). Core reads `name`, `schema` and the optional `uiSchema`.
 
 The fields of a collection are the keys of `schema.properties`, in their declared order. A schema
 without `properties` has no fields.
+
+A field is searchable when `uiSchema[<field>].searchable` is `true`. Its kind (EDT-4) says how:
+
+| Kind | Searched by |
+| :-- | :-- |
+| `string`, `text`, `markdown` | text, as the adapter matches it (`contracts/database.md` DATA-13) |
+| `uuid`, `enum`, `number`, `boolean` | the equal value |
+| any other kind, or a name that is no field of the schema | not searchable: the definition is refused |
+
+The document id is always searchable, by the equal value, and marking the key field
+(`primaryKey.key`) changes nothing. A refused definition fails with `collection/unsearchable-field:
+<collection>.<field>`, naming the first such field: a configured one fails `genoa build`, and
+resolving any (COL-2) fails with it.
 
 - Test: `packages/core/src/lib/script/database/fields.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/utils.test.ts`
 - Level: unit
@@ -739,6 +799,17 @@ one `hidden fields` (OU7). The permission check of DOC-1 comes first.
 - Test: `packages/core/src/lib/script/database/user.server.test.ts`
 - Level: unit
 
+#### DOC-9 · Queries name readable fields only
+
+Reading a collection with a condition or a search term (`contracts/database.md` DATA-8) on a field
+the principal may not read (DOC-2) fails with `documents/unreadable-field: <field>`, naming the first
+such field, conditions before search terms, and the adapter is not called. The key field is always
+allowed, because every document read carries its id.
+
+- State: new (RFC-0077)
+- Test: none yet
+- Level: unit
+
 ### Listing
 
 #### LST-1 · The listing
@@ -746,6 +817,7 @@ one `hidden fields` (OU7). The permission check of DOC-1 comes first.
 `/collections/<name>` shows the heading `Collection: <name>`, the count `<n> documents` (`1
 document`) once everything is loaded or `<n> documents loaded` (`1 document loaded`) while there is
 a next page (LST-9), a header row of field names and one row per loaded document of the collection.
+During a search (LST-7) the rows and the count are of the documents that match it.
 The initial load reads the first page with `limit: 50` (`contracts/database.md` DATA-8, DATA-10). A
 field whose `uiSchema[<field>].showPreview` is `false` has no column. The lead field, the first
 field with a column of kind `string`, `text` or `markdown` (EDT-4), has the first column, and the
@@ -773,9 +845,9 @@ collection; New document only to one with `write`. Each is an icon button named 
 
 Each row has a checkbox named `Select <id>`, which toggles the document's id in the selection. A
 selection with a cap (LST-5) hides the checkboxes of unselected rows when full; a selected row can
-always be deselected. Select all adds the id of every loaded row shown (LST-7, LST-9), and is shown
-while the selection is empty; Unselect all clears it otherwise. Loading more pages keeps the current
-selection (LST-9). The selection belongs to the open collection: navigating to another collection
+always be deselected. Select all adds the id of every loaded row (LST-9), and is shown while the
+selection is empty; Unselect all clears it otherwise. Loading more pages (LST-9), searching and
+clearing a search (LST-7) keep the current selection. The selection belongs to the open collection: navigating to another collection
 creates a fresh empty selection and never carries ids across collections.
 
 - Test: `packages/core/e2e/collections.test.ts`
@@ -794,7 +866,7 @@ submits the selection to DOC-7 while showing `Deleting`. On success it clears th
 
 Opened with `?selectionId=<id>`, the listing joins the picker protocol of PCK-2: it receives
 `maxItems` as the selection's cap (`0` for none) and preselects the opener's current value. A
-preselected document that has not been loaded yet (LST-9) stays selected and is included when
+preselected document that has not been loaded yet (LST-9), or that a search leaves out (LST-7), stays selected and is included when
 confirmed; Unselect all clears it. While the selection is not empty, Confirm selection sends it and
 closes the tab.
 
@@ -812,16 +884,43 @@ or `An error occurred`.
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
 
-#### LST-7 · Filtering the listing
+#### LST-7 · Searching the listing
 
-A field labelled `Filter documents` above the listing filters the loaded rows only (LST-9), showing
-only those in which the document's id, or the title of one of its cells that is not empty (LST-8),
-contains the field's text, trimmed, ignoring case and diacritics: both are compared decomposed,
-without combining marks, and upper-cased. While the field holds more than spaces, the count reads
-`<shown> of <n> documents` (`of 1 document`) once everything is loaded, or `<shown> of <n> documents
-loaded` (`of 1 document loaded`) while there is a next page. `Show more` stays visible while
-filtering (LST-9). Filtering reads nothing from the server and leaves the selection as it is.
-Opening another collection empties the field.
+Above the listing stands one labelled input for each searchable field (COL-4) the principal may read
+(DOC-2), in the schema's order, then the input `Document id` and a `Search` button.
+
+| Searched by | The input |
+| :-- | :-- |
+| text, `match: 'prefix'` | a text input labelled `<field> starts with` |
+| text, `match: 'contains'` | a text input labelled `<field> contains` |
+| text, `match: 'words'` | a text input labelled `<field> has the words` |
+| the equal value of an `enum` | a select labelled `<field> is`: `Any`, then `String(option)` for each option that is a non-empty string, a number or a boolean |
+| the equal value of a `boolean` | a select labelled `<field> is`: `Any`, `true`, `false` |
+| the equal value of a `number` | a number input labelled `<field> is` |
+| the equal value of a `uuid` | a text input labelled `<field> is` |
+
+The label of a text field that does not ignore case ends in `, case-sensitive`. The match and the case
+are what the adapter's `textSearch` answers for the field (`contracts/database.md` DATA-13). An input is
+filled in when it holds something; text, uuid and document id inputs drop leading and trailing spaces
+first.
+
+The search is part of the address: `search.<field>=<value>` for each input filled in, the document id
+under the name of the key field. An address without a value for a field, or with an empty one, leaves
+its input empty, and of a repeated parameter the first counts. The inputs show the search of the
+address.
+
+| Case | Outcome |
+| :-- | :-- |
+| `Search`, or Enter in an input | the page moves to the address of the inputs filled in, and the listing shows the first page of the documents that match all of them |
+| `Clear`, shown while the address holds a search | the page moves to the address without a search, and the listing shows the whole collection |
+| either of them | the address keeps its other parameters, such as `selectionId` (LST-5) |
+| no document matches | `No documents match this search` in place of the rows |
+| the address searches a field that is not searchable, that the principal may not read, or that does not exist | HTTP 400 `unsearchable-field: <field>`, the same for the three, and no document is read |
+| the address holds a value that is no finite number, no offered option, or holds U+0000 | HTTP 400 `invalid-search: <field>`, and no document is read |
+| the store cannot serve the search (`contracts/database.md` DATA-11) | in place of the count and the rows, `The database needs an index for this search. Ask a developer to create it.` and `Reference: <errorId>`; the inputs stay |
+
+In the last case `errorId` is a new UUID, and the full error is logged under it as `shell.md` SHL-2
+logs an unexpected error. Nothing sent to the browser holds the store's reason.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
@@ -852,13 +951,13 @@ expects, or an object with nothing to show, shows a muted `—`. A cell's title 
 #### LST-9 · Showing more
 
 While the listing has a next page (`next` from `getUserCollection`), a `Show more` button below the
-rows loads the next page with `limit: 50` and `pageToken: next`, and appends its documents to those
-shown (OD18). A document whose id is already shown is not repeated. While loading, `Show more` is
+rows loads the next page of the same search (LST-7) with `limit: 50` and `pageToken: next`, and
+appends its documents to those shown (OD18). A document whose id is already shown is not repeated. While loading, `Show more` is
 disabled. When loading fails, the loaded rows stay, `Show more` is enabled again, and the error
-`Failed to load more documents` is reported. A response that arrives after the collection was left
-or the listing reloaded is dropped. Reloading the listing (such as after a deletion, LST-4) shows
+`Failed to load more documents` is reported. A response that arrives after the collection was left,
+the listing reloaded or another search shown is dropped. Reloading the listing (such as after a deletion, LST-4) shows
 the first page again. Reading a further page runs the same `db:collection:read` permission check
-(DOC-1) and field masking (DOC-2); a permission denial answers HTTP 403 `permission-denied` and is
+(DOC-1), field masking (DOC-2) and refusals of a search (LST-7); a permission denial answers HTTP 403 `permission-denied` and is
 recorded as a denial (`activity.md` ACT-4).
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts`, `packages/core/e2e/collections.test.ts`
