@@ -94,8 +94,8 @@ sequenceDiagram
   participant D as Document service
   participant A as Database adapter
   L->>A: how each searchable text field is matched (DATA-13)
-  L-->>U: one input per searchable field, saying how it matches (LST-7)
-  U->>L: title "Hel", Search
+  L-->>U: a search box, a button per choice, More, each saying what it searches (LST-7)
+  U->>L: title "Hel" and Enter, or an option picked
   L->>D: the first page with search.title=Hel in the address (LST-7)
   D->>D: refuse a field the principal may not read (DOC-9)
   D->>A: getCollection(collection, { search, where, limit: 50 }) (DATA-13)
@@ -105,7 +105,7 @@ sequenceDiagram
 ```
 
 **OJ1f. A search needs an index the database lacks.** LST-7. The store refuses the query, the
-listing says that an index is missing and gives a reference, the search inputs stay usable, and the
+listing says that an index is missing and gives a reference to copy, the search inputs stay usable, and the
 server log holds the store's own error under that reference.
 
 **OJ1e. A user pages through a long collection.** LST-1, LST-9.
@@ -266,6 +266,7 @@ selection` and `Clear all`.
 | OU11 | 2026-12-11, RFC-0058. A reference field stores its target collection in `x-reference` rather than JSON Schema `description`, as a breaking schema change in `@genoacms/contracts/schemas` (OF7). | OD17; COL-5, EDT-4, EDT-6 |
 | OU12 | 2026-12-21, RFC-0076. The collection listing reads 50 documents per page and appends further pages through a `Show more` button matching the storage browser (OF8; issue #42). | OD18; LST-1, LST-3, LST-5, LST-7, LST-9 |
 | OU13 | 2026-12-21, **New** (RFC-0077): the listing's filter is replaced by a search the database runs. The developer marks the searchable fields in the collection's definition, the listing shows one input for each, and the search is kept in the address. | OD19; COL-4, DOC-9, LST-7; `contracts/database.md` CU23 |
+| OU15 | 2026-12-22, **New** (RFC-0077): the search form leads with one search box for the first text field, a choice is a button that searches as soon as an option is picked, and the other inputs stand under `More`. A search without a match and a missing index explain themselves. The first form, all inputs side by side, was not user friendly: on a phone it took half the screen. | OD19; LST-7 |
 | OU14 | 2026-12-22, **New** (RFC-0077): when the database lacks an index a search needs, the listing shows a message of its own and a reference, and the store's error stays in the server log, as `storage.md` BD9 and `shell.md` VD2 decide for other failures. Agents get the same (`agent-access.md` TU20). | OD19; LST-7 |
 
 **OD1. Permissions are checked by the document service, per collection (DOC-1).** Every operation
@@ -415,7 +416,7 @@ numbered pages would hide earlier rows from the selection.
 and `Select all` applies only to the loaded rows.
 
 **OD19. The database searches the fields the developer marks, and the listing says how each one
-matches (OU13, OU14; COL-4, DOC-9, LST-7).** **New** (RFC-0077).
+matches (OU13, OU14, OU15; COL-4, DOC-9, LST-7).** **New** (RFC-0077).
 
 ```ts
 uiSchema: {
@@ -428,13 +429,15 @@ uiSchema: {
 *Why:* since the listing pages (OD18), a filter over the loaded rows looks like a search of the
 collection and silently misses the rest (OF36). Some stores need an index for a field, or for a
 combination of fields, and only the developer can create it, so the developer chooses the fields.
-One input per field shows what can be searched, where a single box would promise a search of
-everything. Databases match text differently (`contracts/database.md` CD20), so each input's label
-says whether the field starts with the text or contains it. A search costs reads, so it runs when it
-is submitted. In the address it survives a reload and the back button, and can be shared. A missing
+One input per field shows what can be searched, where a single box for all would promise a search of
+everything. Most searches are for a title or a name, so the first text field leads and the rarely used
+inputs stand under `More` (OU15). Databases match text differently (`contracts/database.md` CD20), so each input's name
+says whether the field starts with the text or contains it. A search costs reads, so a text is searched
+when it is submitted, and a choice when it is picked, which is one deliberate step. In the address it survives a reload and the back button, and can be shared. A missing
 index is reported with a reference, because the store's error names the project and its fields, and
 the person who can create the index can read the server log.
-*Cost:* nothing narrows while typing, also in a collection that fits on one page. Until the developer
+*Cost:* a field under `More` takes one more step, and the schema's order decides which text field leads.
+Nothing narrows while typing, also in a collection that fits on one page. Until the developer
 marks a field, only the document id can be searched. The searched text appears in the web server's
 access log. The developer has to look up the reference in the log, on their own machine too. A
 combination of fields that needs an index is found out by the first search that uses it.
@@ -804,7 +807,8 @@ one `hidden fields` (OU7). The permission check of DOC-1 comes first.
 Reading a collection with a condition or a search term (`contracts/database.md` DATA-8) on a field
 the principal may not read (DOC-2) fails with `documents/unreadable-field: <field>`, naming the first
 such field, conditions before search terms, and the adapter is not called. The key field is always
-allowed, because every document read carries its id.
+allowed, because every document read carries its id. A malformed query is refused first, as
+`contracts/database.md` DATA-8 says, whatever the principal may read.
 
 - State: new (RFC-0077)
 - Test: none yet
@@ -886,21 +890,44 @@ or `An error occurred`.
 
 #### LST-7 · Searching the listing
 
-Above the listing stands one labelled input for each searchable field (COL-4) the principal may read
-(DOC-2), in the schema's order, then the input `Document id` and a `Search` button.
+Above the rows stands one input for each searchable field (COL-4) the principal may read (DOC-2), and
+one for the document id. They are arranged in this order, each place in the schema's order:
 
-| Searched by | The input |
+| Place | What it holds |
 | :-- | :-- |
-| text, `match: 'prefix'` | a text input labelled `<field> starts with` |
-| text, `match: 'contains'` | a text input labelled `<field> contains` |
-| text, `match: 'words'` | a text input labelled `<field> has the words` |
-| the equal value of an `enum` | a select labelled `<field> is`: `Any`, then `String(option)` for each option that is a non-empty string, a number or a boolean. Of options with the same text only the first is offered |
-| the equal value of a `boolean` | a select labelled `<field> is`: `Any`, `true`, `false` |
-| the equal value of a `number` | a number input labelled `<field> is`, which takes fractions |
-| the equal value of a `uuid` | a text input labelled `<field> is` |
+| the search box | the first text field, or the document id when no field is searched by text |
+| a button for each choice | the `enum` and `boolean` fields |
+| `More` | the other text fields, the `number` and `uuid` fields, then the document id unless it is in the search box. Without any of them there is no `More` |
 
-The label of a text field that does not ignore case ends in `, case-sensitive`. The match and the case
-are what the adapter's `textSearch` answers for the field (`contracts/database.md` DATA-13).
+| Searched by | the input and its name |
+| :-- | :-- |
+| text, `match: 'prefix'` | a text input `<field> starts with` |
+| text, `match: 'contains'` | a text input `<field> contains` |
+| text, `match: 'words'` | a text input `<field> has the words` |
+| the equal value of an `enum` or a `boolean` | a button `<field>`, or `<field>: <option>` while the address searches it. It opens a menu of `Any` and the options, with the current one checked |
+| the equal value of a `number` | a number input `<field> is`, which takes fractions |
+| the equal value of a `uuid` | a text input `<field> is` |
+| the document id | a text input `Document id` |
+
+The options of an `enum` are `String(option)` for each option that is a non-empty string, a number or a
+boolean, and of options with the same text only the first is offered. Those of a `boolean` are `true`
+and `false`. The name of a text field that does not ignore case ends in `, case-sensitive`.
+The match and the case are what the adapter's `textSearch` answers for the field
+(`contracts/database.md` DATA-13).
+
+The search box shows its name without that ending, followed by `…`, while it is empty. While it has
+the focus and searches a text field, a hint stands below it:
+
+| Match | The hint |
+| :-- | :-- |
+| `prefix` | `Finds a <field> that starts with this text.` |
+| `contains` | `Finds a <field> that contains this text.` |
+| `words` | `Finds a <field> that has all these words.` |
+
+`Capital letters matter.` follows when the field does not ignore case, then `Press Enter to search.`
+
+`More` opens a panel with its labelled inputs and a `Search` button. It reads `More (<n>)` while the
+address searches `<n>` of its fields.
 
 The search is part of the address: `search.<field>=<value>` for each input filled in, the document id
 under the name of the key field. The value of an input or a parameter is read so:
@@ -914,16 +941,31 @@ The inputs show the search of the address.
 
 | Case | Outcome |
 | :-- | :-- |
-| `Search`, or Enter in an input | the page moves to the address of the inputs filled in, and the listing shows the first page of the documents that match all of them |
-| `Clear`, shown while the address holds a search | the page moves to the address without a search, and the listing shows the whole collection |
-| either of them | the address keeps its other parameters, such as `selectionId` (LST-5) |
-| no document matches | `No documents match this search` in place of the rows |
-| the address searches a field that is not searchable, that the principal may not read, or that does not exist | HTTP 400 `unsearchable-field: <field>`, the same for the three, and no document is read |
+| `Search` at the search box or in the panel, Enter in an input, or picking an option of a choice | the page moves to the address of all inputs filled in, wherever they stand, and the listing shows the first page of the documents that match all of them, scrolled to its top |
+| that address is the current one | the first page is read again, and the browser's history gains no entry |
+| `Clear <name>` in the search box, shown while it holds text | the box is emptied. When the address searches its field, the page also moves to the address of the other inputs |
+| `Clear search`, shown while the address holds a search | the page moves to the address without a search, and the listing shows the whole collection |
+| any of them | the address keeps its other parameters, such as `selectionId` (LST-5), and the focus is not moved to the start of the page |
+| no document matches | `No documents match this search` in place of the rows, and below it a line for each text searched |
+| the address searches a field that is not searchable, that the principal may not read, or that does not exist | HTTP 400 `unsearchable-field: <field>`, the same for the three and whatever the value, and no document is read |
 | a value is not what its field is searched by: no number, no offered option, or a text or number a document cannot hold (`contracts/database.md` DATA-2) | HTTP 400 `invalid-search: <field>`, and no document is read |
-| the store cannot serve the search (`contracts/database.md` DATA-11) | in place of the count and the rows, `The database needs an index for this search. Ask a developer to create it.` and `Reference: <errorId>`; the inputs stay |
+| the store cannot serve the search (`contracts/database.md` DATA-11) | the message below in place of the count and the rows; the inputs stay |
 
-In the last case `errorId` is a new UUID, and the full error is logged under it as `shell.md` SHL-2
-logs an unexpected error. Nothing sent to the browser holds the store's reason.
+The line for a text is `<field> has to start with “<text>”`, `<field> has to contain “<text>”` or
+`<field> has to have the words “<text>”`, by its match. When the field does not ignore case it goes on
+with `, with the same capital letters`. It ends with a full stop.
+
+```text
+This search needs a database index
+Ask a developer to create it, and give them this reference:
+3f2a6c1e-…                                             [Copy reference]
+```
+
+`Copy reference` copies the reference and then reads `Copied`. When the browser refuses, the error
+`Failed to copy the reference` is reported.
+
+The reference is a new UUID, and the full error is logged under it as `shell.md` SHL-2 logs an
+unexpected error. Nothing sent to the browser holds the store's reason.
 
 - Test: `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
