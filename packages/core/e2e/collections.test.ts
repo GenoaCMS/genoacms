@@ -90,7 +90,7 @@ async function openPanel (page: Page): Promise<void> {
   if (await panel(page).isVisible()) return
   await textbox(page, NAME_SEARCH).blur()
   await page.getByRole('button', { name: /^More( \(\d+\))?$/ }).click()
-  await panel(page).waitFor({ state: 'visible' })
+  await panel(page).locator(':focus').waitFor()
 }
 
 async function closePanel (page: Page): Promise<void> {
