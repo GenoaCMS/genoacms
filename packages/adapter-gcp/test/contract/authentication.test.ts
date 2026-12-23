@@ -146,7 +146,7 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
     expect(await provider.getIdentity(disabled.subject)).toBeNull()
   })
 
-  it.fails('AUTH-4, AUTH-11: a code from an app completes the sign-in', async () => {
+  it('AUTH-4, AUTH-11: a code from an app completes the sign-in', async () => {
     const challenge = await signIn(providerWithKey, withApp.email, withApp.password) as Challenge
     expect(challenge).toEqual({
       options: [{ id: withApp.option, label: 'Contract app', step: { kind: 'form', fields: [{ name: 'code', label: 'Code from the app', type: 'code' }] } }],
@@ -158,21 +158,28 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
     expect(await enterCode(withApp, challenge.state, code)).toEqual({ subject: withApp.subject, email: withApp.email })
   }, CODE_TIMEOUT)
 
-  it.fails('AUTH-4: without an API key the user\'s sign-in names the missing option', async () => {
+  it('AUTH-4: without an API key the user\'s sign-in names the missing option', async () => {
     await expect(signIn(provider, withApp.email, withApp.password)).rejects.toThrow(/^authentication\/missing-api-key: a second factor needs the option apiKey$/)
   })
 
-  it.fails('AUTH-11: an account disabled after the password is refused', async () => {
+  it('AUTH-11: an account disabled after the password is refused', async () => {
     const { state } = await signIn(providerWithKey, disabledLater.email, disabledLater.password) as Challenge
     await disable(disabledLater.subject)
     expect(await enterCode(disabledLater, state, await disabledLater.nextCode())).toEqual({ rejected: 'disabled' })
   }, CODE_TIMEOUT)
 
-  it.fails('AUTH-11: a pending credential Google does not know is expired', async () => {
+  it('AUTH-11: a pending credential Google does not know is expired', async () => {
     expect(await enterCode(withApp, 'nonsense', '123456')).toEqual({ rejected: 'expired' })
   })
 
   describe('CONF-4: Identity Platform conformance', () => {
-    if (fixture !== undefined) runAuthenticationConformance(provider, { identity: signingIn(fixture.identity), disabled: signingIn(fixture.disabled) }, { runs: 5 })
+    if (fixture === undefined) return
+    const { steps, ...known } = signingIn(withApp)
+    const codeStep = { option: withApp.option, values: async () => ({ code: await withApp.nextCode() }) }
+    runAuthenticationConformance(providerWithKey, {
+      identity: signingIn(identity),
+      disabled: signingIn(disabled),
+      severalSteps: { ...known, steps: [...steps, codeStep] }
+    }, { runs: 5 })
   })
 })

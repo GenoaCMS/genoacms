@@ -422,7 +422,7 @@ describe('the code from an app', () => {
   const enterCode = async (code = '123456', options: Record<string, unknown> = { apiKey: 'api-key' }): Promise<unknown> =>
     await respondTo(provider(options), 'totp:app-1', code)
 
-  it.fails('AUTH-4: a user with apps gets one option for each', async () => {
+  it('AUTH-4: a user with apps gets one option for each', async () => {
     const phone = { mfaEnrollmentId: 'phone-1', phoneInfo: '+1*******00' }
     const optionOf = (id: string, label: string): object => ({ id, label, step: { kind: 'form', fields: [{ name: 'code', label: 'Code from the app', type: 'code' }] } })
     for (const displayName of [undefined, '', 7]) {
@@ -434,20 +434,20 @@ describe('the code from an app', () => {
     }
   })
 
-  it.fails('AUTH-4, AUTH-7: an app without a usable pending credential is malformed', async () => {
+  it('AUTH-4, AUTH-7: an app without a usable pending credential is malformed', async () => {
     for (const credential of [null, '', 7]) {
       reply = pendingWith([APP], credential)
       expect(await outcome(signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace'))).toBe(MALFORMED)
     }
   })
 
-  it.fails('AUTH-4: an app without an API key names the missing option', async () => {
+  it('AUTH-4: an app without an API key names the missing option', async () => {
     reply = pendingWith([APP])
 
     expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe(MISSING_KEY)
   })
 
-  it.fails('AUTH-11: the code goes to Google once, with the key and no token', async () => {
+  it('AUTH-11: the code goes to Google once, with the key and no token', async () => {
     const controllers = replaceTimeout()
     reply = inTurn(completed, found)
     await enterCode('012345', { apiKey: 'api-key', tenantId: 'cms-tenant' })
@@ -467,41 +467,41 @@ describe('the code from an app', () => {
     expect(sent[1].init.signal).toBe(controllers[1].signal)
   })
 
-  it.fails('AUTH-11: the body has no tenant when none is configured', async () => {
+  it('AUTH-11: the body has no tenant when none is configured', async () => {
     reply = inTurn(completed, found)
     await enterCode()
 
     expect(Object.keys(body(0)).sort()).toEqual(['mfaEnrollmentId', 'mfaPendingCredential', 'totpVerificationInfo'])
   })
 
-  it.fails('AUTH-11: the enrolment is everything after the first colon', async () => {
+  it('AUTH-11: the enrolment is everything after the first colon', async () => {
     reply = inTurn(completed, found)
     await respondTo(provider({ apiKey: 'api-key' }), 'totp:app:totp:1', '123456')
 
     expect(body(0).mfaEnrollmentId).toBe('app:totp:1')
   })
 
-  it.fails('AUTH-11, AUTH-10: the right code signs in the token\'s subject', async () => {
+  it('AUTH-11, AUTH-10: the right code signs in the token\'s subject', async () => {
     reply = inTurn(completed, json(200, { users: [{ localId: 'uid-ada', email: 'ada@new.example.com' }] }))
 
     expect(await enterCode()).toStrictEqual({ subject: 'uid-ada', email: 'ada@new.example.com' })
     expect(body(1).localId).toEqual(['uid-ada'])
   })
 
-  it.fails('AUTH-11: an account that is gone after the code is disabled', async () => {
+  it('AUTH-11: an account that is gone after the code is disabled', async () => {
     for (const answer of [{}, { users: [{ ...ADA, disabled: true }] }, { users: [{ localId: 'uid-ada' }] }]) {
       reply = inTurn(completed, json(200, answer))
       expect(await enterCode()).toEqual({ rejected: 'disabled' })
     }
   })
 
-  it.fails('AUTH-11, AUTH-7: a failed lookup after the code is a provider failure', async () => {
+  it('AUTH-11, AUTH-7: a failed lookup after the code is a provider failure', async () => {
     reply = inTurn(completed, toolkitError(503, 'UNAVAILABLE'))
 
     expect(await outcome(enterCode())).toBe('authentication/provider-failed: 503 UNAVAILABLE')
   })
 
-  it.fails('AUTH-11: a wrong code and an empty one can be tried again', async () => {
+  it('AUTH-11: a wrong code and an empty one can be tried again', async () => {
     for (const message of ['INVALID_CODE', 'INVALID_CODE : Wrong code.']) {
       sent = []
       reply = toolkitError(400, message)
@@ -514,7 +514,7 @@ describe('the code from an app', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it.fails('AUTH-11: a sign-in Google has given up on is expired', async () => {
+  it('AUTH-11: a sign-in Google has given up on is expired', async () => {
     for (const code of ['TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID']) {
       for (const message of [code, `${code} : provide first factor again.`]) {
         reply = toolkitError(400, message)
@@ -523,7 +523,7 @@ describe('the code from an app', () => {
     }
   })
 
-  it.fails('AUTH-11, AUTH-6: too many codes are throttled', async () => {
+  it('AUTH-11, AUTH-6: too many codes are throttled', async () => {
     for (const message of ['QUOTA_EXCEEDED : Exceeded quota.', 'TOO_MANY_ATTEMPTS_TRY_LATER']) {
       reply = toolkitError(400, message)
       expect(await outcome(enterCode())).toBe('authentication/throttled')
@@ -536,7 +536,7 @@ describe('the code from an app', () => {
     expect(await outcome(signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 400 QUOTA_EXCEEDED : Exceeded quota.')
   })
 
-  it.fails('AUTH-11, AUTH-7: a 200 without a usable token is malformed', async () => {
+  it('AUTH-11, AUTH-7: a 200 without a usable token is malformed', async () => {
     const tokens = [undefined, 7, 'one-part', 'e30.!!!.signature', ...['no json', 'null', '[]', '{}'].map(tokenOf), tokenOf({ sub: '' }), tokenOf({ sub: 7 })]
     for (const answer of [...tokens.map(idToken => json(200, { idToken })), json(200, null), text(200, '<html>OK</html>')]) {
       sent = []
@@ -546,7 +546,7 @@ describe('the code from an app', () => {
     }
   })
 
-  it.fails('AUTH-11, AUTH-7: any other outcome is a provider failure, sent once', async () => {
+  it('AUTH-11, AUTH-7: any other outcome is a provider failure, sent once', async () => {
     const timedOut = timeoutError()
     const mappedCodes = ['INVALID_CODE', 'TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID', 'QUOTA_EXCEEDED', 'TOO_MANY_ATTEMPTS_TRY_LATER']
     const answers: Array<[number, string]> = [
@@ -569,7 +569,7 @@ describe('the code from an app', () => {
     }
   })
 
-  it.fails('AUTH-11: without an API key no code is sent', async () => {
+  it('AUTH-11: without an API key no code is sent', async () => {
     for (const code of ['123456', '']) expect(await outcome(enterCode(code, {}))).toBe(MISSING_KEY)
     expect(sent).toHaveLength(0)
   })
@@ -581,7 +581,7 @@ describe('the code from an app', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it.fails('AUTH-8: nothing of either response is kept or written', async () => {
+  it('AUTH-8: nothing of either response is kept or written', async () => {
     const idToken = tokenOf({ sub: 'uid-ada' })
     const secrets = ['secret-first-token', 'secret-refresh-token', idToken]
     const holding = (values: string[]) => (value: string): boolean => values.some(secret => value.includes(secret))

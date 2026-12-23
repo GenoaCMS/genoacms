@@ -5,7 +5,10 @@ export interface GcpIdentityPlatformOptions {
   projectId: string
   /** An Identity Platform tenant. Omit for the project's own user pool. */
   tenantId?: string
-  /** An API key restricted to the Identity Toolkit API. Omit to sign in with the runtime identity. */
+  /**
+   * An API key restricted to the Identity Toolkit API. Omit to sign in with the runtime identity.
+   * Users with an authenticator app enrolled cannot sign in without it.
+   */
   apiKey?: Secret<string>
   /** Omit for Application Default Credentials; only for running outside GCP. */
   credentials?: Secret<ServiceAccount>
