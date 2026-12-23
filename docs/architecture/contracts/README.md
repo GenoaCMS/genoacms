@@ -139,12 +139,12 @@ Every `C` ID, where it lives, and its state.
 | CU24 | Signing in is a series of steps the adapter declares | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | CU25 | The user chooses the provider | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | CU26 | A second factor is the service's concern; the CMS never does a service's work | decided, RFC-0079 | [`authentication.md`](authentication.md) |
-| CU27 | Passkeys: keys in core, set up through a setup link | decided, no RFC yet | [`authentication.md`](authentication.md) |
+| CU27 | Passkeys: keys in core, set up through a setup link | decided, no RFC yet | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
 | CD21 | A step says what the user does, not which factor it is | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | CD22 | The user picks the provider, and only that one is asked | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | CD23 | A sign-in under way is kept in the default bucket, signed | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | CD24 | Wrong codes are limited per account | current, RFC-0079 | [`authentication.md`](authentication.md) |
-| CD25 | Passkeys: what holds whatever the details | new | [`authentication.md`](authentication.md) |
+| CD25 | Passkeys are a provider of core's own, behind the same contract | new | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
 | CF51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF52 | `QueryParams` cannot be implemented as typed | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | CF53 | Who chooses an ID differs | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |

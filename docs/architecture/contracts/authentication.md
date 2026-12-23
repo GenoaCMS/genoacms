@@ -20,7 +20,8 @@ people in: its first screen, and each step after it. Core shows the steps and do
 service's work (CU26). This document also specifies what core does with the answers: it signs users in
 through the provider they choose, and revalidates each session when it refreshes.
 
-Passkeys (CU27) are the one part of signing in that is not built: AUTHN-18 is **New**.
+Passkeys (CU27) are the one part of signing in that is not built: the step AUTHN-18 is **New**, and so is
+core's own provider for them, [`passkeys.md`](../passkeys.md).
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -151,8 +152,8 @@ from. At the limit, the next code is refused without calling the provider.
 fails as `sign-in-expired` and leads back to the first screen. So does choosing to start again, without
 a message.
 
-**CJ1i. A passkey signs the user in.** AUTHN-5, AUTHN-16, AUTHN-18. The first screen is a button. What
-checks the passkey behind the adapter is not specified yet (CU27).
+**CJ1i. A passkey signs the user in.** AUTHN-5, AUTHN-16, AUTHN-18. The first screen is a button. The
+chosen provider here is core's own (`passkeys.md` PKY-4, PKY-5).
 
 ```mermaid
 sequenceDiagram
@@ -168,6 +169,7 @@ sequenceDiagram
   U-->>B: confirmed
   B->>C: the signed credential (AUTHN-18)
   C->>P: respond with the credential (AUTHN-18)
+  P->>P: check the credential against the person's passkeys (PKY-5)
   P-->>C: an Identity
   C-->>U: signed in (AUTHN-5)
 ```
@@ -210,7 +212,7 @@ area answers 303 to `/` and renders nothing; `/` and `/login` answer 200.
 | CU24 | 2026-12-22: signing in is a series of steps that the adapter declares, the first screen included. The contract names what the user does, never a factor or a vendor: a service nobody has thought of yet needs an adapter, not a change to core. It replaces `authenticate(email, password)`. RFC-0079. | CD21; AUTHN-2, AUTHN-14, AUTHN-16 |
 | CU25 | 2026-12-23: the user chooses the provider. Trying the providers in key order (CU4) ends, also for providers that all take an email and a password. RFC-0079. | CD22; AUTHN-5, AUTHN-15 |
 | CU26 | 2026-12-22: a second factor is the service's concern. The service decides who has one and checks it, the adapter passes it on, and core only runs the step. Users enrol outside the CMS. The CMS never does the work of a service: for a code sent by email, the service sends the mail. RFC-0079. | CD21; AUTHN-16; `adapter-gcp/authentication-identity-platform.md` GD17 |
-| CU27 | 2026-12-23: passkeys follow, after the steps and the second factor. Decided so far: core takes care of the keys and keeps them in the default bucket, and a person sets up a passkey through a setup link, not by trust on first use and not with an initial password. The passkey adapter signs in the accounts core already stores, and a passkey is its only way in. A person may have several. Account managers issue setup links in the CMS, a CLI command issues the first one, and a link lasts 24 hours. For any other adapter, a passkey can be a second factor that its service checks (CU26). **New** (no RFC yet). | CD25; AUTHN-18 |
+| CU27 | 2026-12-23: passkeys follow, after the steps and the second factor. Core keeps the keys, and a person sets up a passkey through a setup link, not by trust on first use and not with an initial password. For any other adapter, a passkey can be a second factor that its service checks (CU26). **New** (no RFC yet). | CD25; AUTHN-18; `passkeys.md` XU1 to XU7 |
 | CU22 | 2026-12-12: close remaining contracts, conformance and authentication hygiene findings (`CF67`, `CF34`, `CF27`, `CF28`, `CF35`, `CF36`, `CF38`, `CF39`, `CF41`, `CF43`, `GF34`): move adapter-model type tests into Vitest `.test-d.ts`, specify and tighten `isRejection` to the three valid reasons, validate array-adapter entries strictly (string subject/email, no duplicate emails/subjects), strengthen the authentication conformance suite (deterministic email/newline variants, optional `secondFactor` fixture, non-constant throttling requirement, allow alternating `disabled`/`credentials`, rename mutant test to `CONF-6`, update README), and close the remaining core and GCP auth test gaps (RFC-0062). | AUTHN-2, AUTHN-3, AUTHN-4, AUTHN-5, AUTHN-7, CONF-1, CONF-4, CONF-6, MOD-1 to MOD-4, MOD-6, AUTH-8 |
 
 **CD2. Core revalidates a session with `getIdentity` at each refresh (CF5).** AUTHN-4, AUTHN-6,
@@ -337,29 +339,16 @@ guessing. That is the better failure, and the password has to be changed anyway.
 password has no such limit: after an email alone, wrong codes count for the pair and the address only.
 Core counts wrong answers, not the messages a service sends: limiting those is left to the service.
 
-**CD25. Passkeys: what holds whatever the details (CU27).** **New** (no RFC yet). The Specification has
-only the step (AUTHN-18). The keys, the setup link and the settings get theirs when they are decided.
-- The keys are in a signed document with a mark against older copies, as the key manifest is
-  (`signing.md` REG-4). An unsigned file would let anyone who can write the bucket add a key and sign in
-  as an administrator.
-- A missing or damaged document is a damaged state, never "no passkeys yet", so that deleting it opens
-  nothing.
-- The users of the passkey adapter are the stored accounts whose key starts with its provider key, such
-  as `passkey:<subject>`, with their email and roles (`authorization.md` MAN-1). There is no second list.
-- A setup link names one account, works once and expires after 24 hours. It adds a passkey and removes
-  none. Core keeps only the SHA-256 of its token, as it does for agents (`agent-access.md` TD2).
-- Whoever opens a setup link signs in as its account. Issuing one for an account that holds roles
-  therefore needs `config:roles:manage` beside `config:users:manage`, as a new token for an agent does
-  (`authorization.md` ZU13).
-- The domain passkeys belong to is a setting, never read from a request.
-
+**CD25. Passkeys are a provider of core's own, behind the same contract (CU27).** **New** (no RFC yet). AUTHN-18.
+[`passkeys.md`](../passkeys.md) decides and specifies it: the document with the keys, the setup link, who
+manages passkeys, and what ends a session.
 *Why:* a setup link proves that the person received it, where trust on first use gives the account to
 whoever types the address first. An initial password needs rules for creating, delivering and changing
-it, and can be used until it is changed. The same link serves a lost passkey.
-*Cost:* somebody has to deliver the link safely. A passkey belongs to a domain, so moving the CMS to
-another one means setting every passkey up again. Whoever can run the CLI against an instance can issue a
-link for any account. A lost device keeps its passkey until somebody removes it. The `webauthn` step also serves a service that keeps
-passkeys itself: there, the service checks the credential and core keeps no key.
+it, and can be used until it is changed. Behind the contract, the login page, the pending sign-in and the
+limits work as for every other provider.
+*Cost:* core holds keys of its own for the first time, and with them the duty to protect them. The
+`webauthn` step also serves a service that keeps passkeys itself: there, the service checks the credential
+and core keeps no key.
 
 **CD7. Core limits failed sign-ins per email and address, and per address, before any provider (CF1).**
 AUTHN-8 to AUTHN-11.
@@ -699,11 +688,14 @@ A challenge may offer a `webauthn` step. A first screen may not, because its req
 challenge each time. `PublicKeyCredentialRequestOptionsJSON` and `AuthenticationResponseJSON` are the
 types of W3C Web Authentication Level 3. Core hands `request` unchanged to the browser's
 `navigator.credentials.get()`, as soon as the step is shown and again whenever the user presses the
-option's button. It passes the browser's answer
+option's button. It converts it with `PublicKeyCredential.parseRequestOptionsFromJSON()`, and passes the answer's `toJSON()`
 unchanged as `credential`, with `values` empty. Core does not judge the credential in this step. A
 submission whose `credential` is not a JSON object is refused as one that lacks a field (AUTHN-5).
 
-When the browser has no such function, or the user cancels, nothing is submitted. The page says so, and
+`isChallenge` accepts a `webauthn` step whose `request` is an object with a non-empty string `challenge`.
+A challenge may mix it with forms. The page needs JavaScript for this step only.
+
+When the browser lacks one of these functions, or the user cancels, nothing is submitted. The page says so, and
 the step can be started again.
 
 - Test: none yet
@@ -782,7 +774,8 @@ The session family created at sign-in records the key of the provider whose `Ide
 Before it rotates a refresh token, core checks that the session family records a `provider`; a
 family recording none is revoked (`provider-unknown`) because a provider-scoped access token cannot
 be minted without one (`authorization.md` RES-3). Otherwise core calls `getIdentity` with the
-family's subject on the provider the family records, and on no other: its `null` is the result. A
+family's subject on the provider the family records, and on no other: its `null` is the result. **New** (no RFC yet): a family of core's provider
+`passkey` that is as old as `passkeys.md` PKY-6 says also revalidates as `null`. A
 family whose provider the config no longer holds revalidates as `null`. An answer that is neither an
 `Identity` nor `null` counts as a thrown failure. Every rotation is revalidated, however many came
 before. The result is that `Identity`; when there is none, it is a failure if the provider threw,
@@ -874,6 +867,7 @@ password during recovery.
 A page of the admin area, `/dashboard`, `/collections`, `/components`, `/configuration` and
 `/storage` and every page under them, requested without a signed-in user, is answered with a 303
 redirect to `/`, and renders nothing of the page. `/` and `/login` are served without a session.
+**New** (no RFC yet): so is `/passkey` (`passkeys.md` PKY-8).
 
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
@@ -891,6 +885,7 @@ name below it, and choosing one opens it. With a single entry, the page shows it
 | several, and this one has several options | `<provider's label>: <option's label>` |
 
 A provider's label is the `label` of its entry in the config, or its key (`configuration.md` CFG-3).
+**New** (no RFC yet): core's provider `passkey` comes after the configured ones (`passkeys.md` PKY-4).
 
 Each entry has an address of its own: `/login?provider=<key>&option=<id>`, both URL-encoded. The entry
 that is open is the first of these that is offered:

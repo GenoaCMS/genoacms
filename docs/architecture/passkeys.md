@@ -1,0 +1,630 @@
+---
+type: architecture
+title: Passkeys
+prefix: X
+codes: [PKY]
+verified: bcf441dd
+---
+
+# Passkeys
+
+**Everything in this document is New.** No RFC yet.
+
+## Design
+
+### Role
+
+Core's own way to sign people in, without a password and without an identity service. A person signs in
+with a **passkey**: a key pair whose private half stays with their device or password manager, and is used
+only after a fingerprint, a face or a PIN. Core keeps the public halves.
+
+Core acts here as one more authentication provider, with the key `passkey`. It follows the contract of
+[`contracts/authentication.md`](contracts/authentication.md), but it is part of core and not an adapter,
+because it reads core's accounts and writes core's signed data (XD1).
+
+```mermaid
+flowchart LR
+  config["genoa.config<br/>authentication.passkeys (LDR-25)"] --> provider
+  subgraph core [GenoaCMS core]
+    login[Login page] -->|the webauthn step, AUTHN-18| provider[The provider passkey]
+    setup["/passkey<br/>the setup page"]
+    own["/configuration/passkeys<br/>My passkeys"]
+    iam["/configuration/iam<br/>Roles and access"]
+    provider & setup & own & iam --> service[Passkey service]
+  end
+  cli["genoa passkey-link, passkey-reset"] --> service
+  service -->|reads and writes, PKY-1, PKY-2| document[(".genoacms/security/passkeys.json<br/>signed by the root")]
+  mark[("secret GENOACMS_PASSKEYS_SEQUENCE")] -.->|refuses older copies, PKY-2| document
+  service -->|who is known, and their email| accounts["accounts and declarations"]
+  click login "contracts/authentication.md"
+  click iam "authorization.md"
+  click accounts "authorization.md"
+  click cli "cli.md"
+  click config "configuration.md"
+  click document "signing.md"
+```
+
+A **person** here is an account whose principal key is `passkey:<subject>`, stored in the CMS or declared in
+the config. What they may do stays with [`authorization.md`](authorization.md).
+
+Out of scope: a passkey as a second factor of another provider, which its service checks (AUTHN-18);
+sending the setup link, because the CMS has no mail service; which make of device a passkey is on.
+
+### Use cases
+
+```mermaid
+flowchart LR
+  operator[Operator]
+  manager[Account manager]
+  user[User]
+  subgraph core [GenoaCMS]
+    XJ1([Let the first administrator in])
+    XJ2([Set up a passkey])
+    XJ3([Manage who gets in with a passkey])
+    XJ4([Manage my passkeys])
+    XJ5([Start again after damage])
+  end
+  operator --- XJ1 & XJ5
+  manager --- XJ3
+  user --- XJ2 & XJ4
+  XJ1 -. includes .-> XJ2
+  XJ3 -. includes .-> XJ2
+```
+
+| # | Use case | Actors | Statements |
+| :-- | :-- | :-- | :-- |
+| XJ1 | Let the first administrator in | Operator | |
+| XJ2 | Set up a passkey | User | |
+| XJ3 | Manage who gets in with a passkey | Account manager | |
+| XJ4 | Manage my passkeys | User | |
+| XJ5 | Start again after damage | Operator | |
+
+Signing in with a passkey is CJ1i of [`contracts/authentication.md`](contracts/authentication.md).
+
+### Scenarios
+
+**XJ1a. The operator lets the first administrator in.** CLI-23, PKY-7. The config declares
+`passkey:filip` with the role `Administrator`.
+
+```mermaid
+sequenceDiagram
+  actor O as Operator
+  participant G as genoa
+  participant S as Storage
+  O->>G: genoa passkey-link filip
+  G->>O: which email? (CLI-23)
+  O-->>G: filip@example.com
+  G->>S: the person, their email and the link's hash, signed (PKY-1, PKY-2, PKY-7)
+  G-->>O: https://cms.example.com/passkey#… (PKY-7)
+```
+
+**XJ2a. A person sets up a passkey from a link.** PKY-8, PKY-9.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant B as Browser
+  participant C as Core
+  participant S as Storage
+  U->>B: open the link
+  B->>C: the token from the address (PKY-8)
+  C-->>B: whose account it is, and the options of a new passkey (PKY-8)
+  U->>B: a name for the device, Create passkey
+  B->>U: ask for a fingerprint, a face or a PIN
+  U-->>B: confirmed
+  B->>C: the token, the name and the new public key (PKY-9)
+  C->>S: the passkey added and the link gone, in one write (PKY-9)
+  C-->>B: 303 to /login?provider=passkey (PKY-9)
+```
+
+**XJ2b. The link is no longer valid.** PKY-8. It was used, replaced or is older than 24 hours. The page says
+so and asks the person to get a new one.
+
+**XJ3a. A manager adds a person.** PKY-7, PKY-10.
+
+```mermaid
+sequenceDiagram
+  actor M as Account manager
+  participant C as Core
+  M->>C: Add account: provider passkey, an email, roles (PKY-10)
+  C-->>M: the account, its subject made by core (PKY-10)
+  M->>C: Create setup link (PKY-10)
+  C-->>M: the link, shown once (PKY-7)
+  Note over M: gives it to the person
+```
+
+**XJ3b. A person lost a device.** PKY-6, PKY-10 to PKY-13. They sign in with another passkey, or with a new
+one from a link the manager makes, and remove the lost one themselves. Every session of theirs ends.
+
+**XJ3c. An account is compromised.** PKY-6, PKY-10. The manager takes its roles away, or removes the
+account. Either stops everything that needs a permission within `grantCacheSeconds` (`authorization.md`
+RES-4). Without roles, whoever has the passkey can still sign in and use `My passkeys`. Once the account is
+removed, nobody can sign in to it, and its sessions end at their next renewal. When a stranger may have added
+a passkey, the way back is to remove the account and add a new one, which has none of the old passkeys.
+
+**XJ4a. A person adds another device.** PKY-12, PKY-13.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant B as Browser
+  participant C as Core
+  U->>C: My passkeys, Add (PKY-12)
+  C-->>B: a request to confirm with a passkey they have (PKY-13)
+  B->>U: ask for a fingerprint, a face or a PIN
+  U-->>B: confirmed
+  B->>C: the signed credential (PKY-13)
+  C-->>U: a setup link for their own account (PKY-12)
+```
+
+**XJ4b. A person removes a device.** PKY-11, PKY-12, PKY-13. They confirm with a passkey, and the last one
+cannot be removed.
+
+**XJ5a. The operator starts again after damage.** CLI-24, PKY-3, PKY-14. Nobody can sign in with a passkey
+until `genoa passkey-reset` has replaced the document. Everybody then needs a new link.
+
+### Decisions
+
+| # | Decision | Where |
+| :-- | :-- | :-- |
+| XU1 | 2026-12-23: core keeps the passkeys, in the default bucket. A person gets in through a setup link that works once and for 24 hours, and may have several passkeys. A passkey is the only way into such an account (`contracts/authentication.md` CU27). | XD1, XD3 |
+| XU2 | 2026-12-23: the first administrator is declared in the config as everywhere else (`authorization.md` ZU5). A CLI command makes their setup link and asks for the email to show. | XD5; CLI-23, PKY-7 |
+| XU3 | 2026-12-23: people manage their own passkeys, in a part of Configuration and not on a page of its own. They confirm with a passkey they have, and cannot remove the last one. | XD6; PKY-12, PKY-13 |
+| XU4 | 2026-12-23: removing a passkey signs its person out everywhere, by one stored time. No list of sessions per person: that is not worth its code. | XD4; PKY-6, PKY-11 |
+| XU5 | 2026-12-23: a damaged or missing document lets nobody in, and a CLI command starts again with an empty one. | XD2; CLI-24, PKY-3, PKY-14 |
+| XU6 | 2026-12-23: the library `@simplewebauthn/server` checks what browsers answer. | XD7 |
+| XU7 | 2026-12-23: nobody removes the passkeys of somebody else. A compromised account loses its roles or is removed. | XD9; PKY-10, PKY-11 |
+
+**XD1. Passkeys are a provider inside core, switched on by one stanza (XU1).** PKY-4, LDR-25.
+
+```ts
+authentication: {
+  cookieName: '__session',
+  providers: { /* none, or others beside it */ },
+  passkeys: { origin: 'https://cms.example.com' }
+},
+authorization: {
+  assignments: { 'passkey:filip': ['Administrator'] }
+}
+```
+
+*Why:* an adapter receives its options and never sees the host (`contracts/adapter-model.md`), and this
+provider needs core's accounts, signing keys and bucket. One origin gives all three things a passkey needs:
+the domain it belongs to, the origin a browser must have answered from, and the start of a setup link.
+A request could lie about each of them.
+*Cost:* the key `passkey` is reserved for core. A passkey belongs to one host name, so moving the CMS to
+another one means setting up every passkey again.
+
+**XD2. One document holds every person's passkeys, signed by the root (XU1, XU5).** PKY-1 to PKY-3.
+*Why:* whoever could write an unsigned file could add their own key to an administrator. The mark in the
+secrets store stops the same person from putting back an old copy, in which a removed passkey still works.
+The root signs it, as it signs the security policy, because an administrator can revoke a subordinate key on
+a screen (`signing.md` KEY-4). A document signed by that key would stop verifying, and lock out everybody
+who signs in with a passkey, the administrator included.
+*Cost:* a root signature took about 1 second on the author's machine (XS2), so making a link, setting up and
+removing a passkey are slow. Signing in and renewing a session only verify, which took 2 milliseconds. They
+read the document and the mark each time. Rotating the root empties the document (PKY-15). When the mark
+could not be written, an old copy is refused only after the next reading has raised it.
+
+**XD3. A setup link is a secret that is used up by the passkey it adds (XU1).** PKY-7 to PKY-9. The link's
+hash stands in the document beside the passkeys.
+
+*Why:* one conditional write adds the passkey and removes the link, so a link cannot add two. Opening a link
+changes nothing, because programs that check mail for harmful links open them too. The token stands behind
+the `#` of the address, which browsers do not send, so no server log holds it. The browser signs a value
+derived from the token, so nothing has to be kept between showing the page and setting up.
+*Cost:* whoever gets the link first gets the account. The person then finds the link used, and has to say
+so. The page needs JavaScript, as passkeys do anyway. The address stays in the browser's history, where it
+is worth nothing once used.
+
+**XD4. A stored time ends sessions (XU4).** PKY-6. A session records when it began (`contracts/authentication.md`
+AUTHN-7 reads that record at each renewal), so a session that began before the person's time is not renewed.
+The time is set 10 seconds ahead. Signing the document takes about a second (XS2), and somebody could sign
+in with the passkey during it. The 10 seconds cover that, the write, and clocks that differ a little.
+
+*Why:* it takes one number and one comparison, where finding a person's sessions would take an index that
+every sign-in writes.
+*Cost:* an access token lasts until it expires, up to `accessTokenMinutes`, 15 by default. Taking the
+account's roles away works sooner (`authorization.md` RES-4). Removing one's own passkey ends the session it
+is done from, too. Whoever signs in again within the 10 seconds has to do it once more, at their first
+renewal. A write that takes longer than that can miss a sign-in with a passkey just removed, when the person has others.
+
+**XD5. People are core's accounts, and declared ones keep their email in the document (XU2).** PKY-1, PKY-4.
+*Why:* there is no second list of people to keep in step. A declared person has no stored account and so no
+email, which the interface shows and the activity record names.
+*Cost:* the email of a declared person is changed only by the CLI. Removing an account leaves its passkeys in the
+document. They let nobody in, because an unknown person is refused, and a new account gets a new subject. Core
+therefore never takes that subject from a request: with an old one, a removed account's passkeys would work
+again, for whoever has them (PKY-10). A
+declared subject is the exception: declared again, it has its old passkeys. A new person therefore gets a
+new subject in the config, never that of somebody who left.
+
+**XD6. Adding one's own passkey makes a setup link for oneself (XU3).** PKY-12.
+*Why:* one way to add a passkey is enough, and the link can be opened on the device it is for.
+Confirming first keeps a stranger at an unlocked computer from adding their own device. A confirmation names
+the document's sequence, so it is used up by the change it allows, and nothing has to be stored for it.
+*Cost:* one more click than setting up on the spot. When somebody else's passkeys change in the moment of
+confirming, the person has to confirm again. A person
+without permissions who keeps adding links of their own can cause that on purpose, and slow down other
+changes. The activity record names them, and removing the account stops them.
+
+**XD7. A library checks the browser's answers (XU6).** PKY-5, PKY-9.
+*Why:* the answers are nested binary formats with several signature algorithms, and a mistake in reading
+them lets somebody in. `@simplewebauthn/server` is maintained and does only this.
+*Cost:* core gains a dependency with 10 of its own, 7 of them for device certificates, which core does not
+ask for. The library does not check which user a passkey claims to belong to, so core does (PKY-5).
+
+**XD8. What core does not do.**
+- It does not use the signature counter. Passkeys that a password manager copies between devices always send 0, and storing it would take a root signature at each sign-in. A cloned hardware key is therefore not noticed.
+- It does not ask which make of device a passkey is on, so it cannot allow only some.
+- It does not show when a passkey was last used, for the same cost.
+- It does not accept a device that cannot check its user. An old security key without a PIN is refused.
+
+**XD9. Passkeys belong to their person; a manager acts on the account (XU7).** PKY-10 to PKY-12.
+*Why:* roles are what a stranger in the account is after. Taking them away works sooner than ending sessions
+(XD4), exists already, and leaves alone what only the person can judge: which device is theirs. It also
+keeps an account manager from locking out an administrator device by device.
+*Cost:* between losing a device and removing its passkey, only the device's own check protects the account.
+An account declared in the config is changed in the config and deployed, so stopping a compromised one takes
+a deployment. Its way back is a new subject there, or `genoa passkey-reset`, which ends everybody's passkeys.
+While roles are locked (`authorization.md` TIR-4), a stored account cannot be changed either: the lock is
+taken off by a deployment first.
+
+**XD10. Whoever makes a link can become that person, so it needs the right to give roles (XU1).** PKY-10.
+*Why:* the maker can open the link themselves. An account without roles is no exception: a manager could put
+a passkey of their own on it, and wait until an administrator gives it roles. A person declared in the
+config gets a link only from the CLI. Otherwise somebody who had taken over a stored administrator could
+keep a way in as the declared one, after every stored account was thrown away (`authorization.md` ZU6).
+*Cost:* a manager who may not give roles can add an account, but somebody else has to make its link. A
+declared administrator who lost every device needs the CLI.
+
+### Findings
+
+None.
+
+### History
+
+None: nothing is implemented yet.
+
+### Verification
+
+- **XS1, reading `@simplewebauthn/server` 14.2.1, 2026-12-23.** Its sign-in check compares the type, the challenge, the origin and the domain, and requires the flags for presence and for a checked user. It verifies the signature, refuses an answer from a foreign frame, and accepts any counter when the stored one is 0. It does not compare the user handle. It needs Node 22 or later and has the MIT licence.
+- **XS2, measured 2026-12-23** on the author's development machine with core's own library: signing with SLH-DSA-SHA2-128s took 1.05 to 1.07 seconds, and verifying 1 to 2 milliseconds. Not measured on Cloud Run or Lambda.
+- **From documentation, not by experiment, 2026-12-23.** Chrome 129, Edge 129, Firefox 119 and Safari 18.4 are the first with the JSON functions of `PublicKeyCredential` that AUTHN-18 uses ([Chrome for Developers](https://developer.chrome.com/blog/passkeys-updates-chrome-129)). Sources disagree on whether Safari still wants a click before a passkey is asked for, which is why the step has a button.
+
+The `e2e` tests use Chromium's virtual authenticator, a device in software that the tests control. No test
+level uses a real device.
+
+## Specification
+
+**New**, all of it: no RFC yet.
+
+Every rule applies only when the config has `authentication.passkeys` (`configuration.md` LDR-25). Without
+it, core reads nothing here, offers no provider `passkey`, and answers `/passkey` with 404, as it does
+`/configuration/passkeys` to a signed-in user. The **domain** is the host name of its `origin`, without the
+port. Every base64url value is without padding.
+
+### The document
+
+#### PKY-1 · The passkey document
+
+`.genoacms/security/passkeys.json` in the default bucket is an envelope (`signing.md` ENV-1) of type
+`genoacms.passkeys.v1`, signed by the root. Its payload is:
+
+```ts
+interface PasskeyDocument {
+  sequence: number                  // at least 1 (PKY-2)
+  endedAt: number                   // PKY-6; 0 when nothing ended everybody's sessions
+  people: Record<string, Person>    // by subject, without `passkey:`
+}
+
+interface Person {
+  email?: string                    // only of a person declared in the config
+  passkeys: Passkey[]
+  link?: { tokenHash: string, expiresAt: number }   // the open setup link (PKY-7)
+  endedAt?: number                  // PKY-6
+}
+
+interface Passkey {
+  id: string                        // the credential's id, base64url
+  publicKey: string                 // the COSE key, base64url
+  name: string                      // 1 to 64 characters on one line, no whitespace at either end
+  addedAt: number
+}
+```
+
+Times are milliseconds since the epoch, integers from 0. `tokenHash` is the SHA-256 of the token's UTF-8 bytes, 64
+lowercase hexadecimal digits. A payload is valid only when all of these hold:
+
+- it has exactly these members, of these types;
+- `sequence` is a safe integer;
+- each `id` and `publicKey` is non-empty base64url, and no `id` is there twice;
+- no subject is empty, `__proto__`, `constructor` or `prototype`.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### PKY-2 · Changes, sequence and mark
+
+Every change raises `sequence` by 1 and is conditional on the version that was read, or on absence. When the
+condition fails, the document is read and the change decided again, three attempts in all. After that it
+fails with `passkeys/busy` and has changed nothing.
+
+The secret `GENOACMS_PASSKEYS_SEQUENCE` is the mark, in the format of `signing.md` REG-4, and is written
+after the document. When that write fails, the change has been made all the same: core logs the failure, and
+the operation succeeds. Reading a document with a higher sequence raises the mark. When nothing is stored and the mark is absent or
+0, the document reads as one with no people, and nothing is written until the first change.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### PKY-3 · A damaged document
+
+The document is damaged when any of these holds:
+
+- it is not JSON, is not signed by the root, is of another type or breaks PKY-1;
+- its sequence is below the mark;
+- nothing is stored while the mark is above 0;
+- the mark has another form than REG-4's.
+
+Reading it then fails with `passkeys/damaged: <reason>`. A damaged document never reads as one without
+people, and only PKY-14 and PKY-15 replace it. While it is damaged, or while storage or the secrets store
+cannot be reached:
+
+| Where | What happens |
+| :-- | :-- |
+| signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
+| renewing a session of a person | fails and keeps the session (AUTHN-7) |
+| the setup page, `My passkeys` | say that passkeys are unavailable right now |
+| `/configuration/iam` | works for everything else. In place of the number of passkeys it shows the reason and, for damage, `genoa passkey-reset` |
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+### The provider
+
+#### PKY-4 · The provider passkey
+
+Core offers a provider with the key `passkey` after those of `authentication.providers`, in every place that
+lists providers. Its label is `authentication.passkeys.label`, or `Passkey`. Its first screen is one option:
+
+```ts
+{ id: 'passkey', label: 'Sign in with a passkey', step: { kind: 'form', fields: [] } }
+```
+
+A person is **known** when `passkey:<subject>` is (`authorization.md` RES-1). One declared in the config is known
+without reading any stored data, so they can sign in while it cannot be read (`authorization.md` TIR-3).
+Whether anybody else is known **cannot be told** while only the declarations are in effect, because
+`roles.json` or `users.json` cannot be read or was rejected in this reading (`authorization.md` TIR-3).
+Whatever needs to know then does what PKY-3 says for storage that cannot be reached: it says that passkeys are
+unavailable, never that a person is unknown or a link invalid. Making a link fails with
+`passkeys/unavailable: <reason>` (PKY-7). Their email is that of the
+stored account. For a declared person it is the one in the document, or `''`.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-5 · Signing in with a passkey
+
+`respond` answers the option `passkey` without a `state` with a `Challenge`. Its `state` is 32 random bytes in
+base64url, and its one option is:
+
+```ts
+{
+  id: 'passkey',
+  label: 'Use a passkey',
+  step: {
+    kind: 'webauthn',
+    request: { challenge: state, rpId: domain, userVerification: 'required', timeout: 300_000 }
+  }
+}
+```
+
+The submission of that option signs a person in when all of these hold:
+
+1. the credential's `id` is that of a passkey in the document;
+2. its `userHandle` is that of the passkey's person: the SHA-256 of the UTF-8 bytes of their subject, in base64url;
+3. it is an answer to `webauthn.get` for this `challenge`, from exactly `origin` and no foreign frame, for this domain;
+4. the device reports that the user was present and was checked;
+5. its signature verifies with the stored public key;
+6. the person is known.
+
+The answer is then their `Identity`, with the subject and the email of PKY-4. In every other case, whatever
+the credential holds, it is `{ rejected: 'credentials' }`. The signature counter is not checked. When the document cannot be read, or
+whether the person is known cannot be told (PKY-4), it throws
+`authentication/passkeys-unavailable: <reason>`.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-6 · Renewing a session
+
+`getIdentity` answers the `Identity` of a known person who has a passkey, and `null` for any other subject. It throws
+in the cases PKY-5 does, and never answers `null` then.
+
+A session of the provider `passkey` that began at or before `endedAt`, of the document or of its person, is
+not renewed. It ends as one whose `getIdentity` answers `null` (AUTHN-7).
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+### Setting up
+
+#### PKY-7 · A setup link
+
+A setup link is `<origin>/passkey#<token>`, its token 32 random bytes in base64url without padding. Making one for a person
+stores the token's hash and an expiry 24 hours later, and replaces the person's open link. Their passkeys
+stay. For somebody who is not known, it fails with `passkeys/unknown-person: <subject>`. The token is shown to whoever made the link, once, and is
+neither stored nor logged.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-8 · The setup page
+
+`/passkey` is served with or without a session. The page reads the token from the address and sends it to
+core in the body of a request. A link is valid when its hash is that of an unexpired link and its person is
+known. For a valid link, core answers the person's email, or the subject when it is empty, and these options:
+
+```ts
+{
+  rp: { id: domain, name: 'GenoaCMS' },
+  user: { id: userHandle, name: email || subject, displayName: email || subject },   // PKY-5
+  challenge,          // base64url of the SHA-256 of the UTF-8 bytes of `genoacms.passkeySetup.v1:<token>`
+  pubKeyCredParams: [{ type: 'public-key', alg: -8 }, { type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+  authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+  excludeCredentials,   // the person's passkeys, each { id, type: 'public-key' }
+  attestation: 'none',
+  timeout: 300_000
+}
+```
+
+The page shows whose account it is, a field for the device's name and the button `Create passkey`, which
+converts the options with `PublicKeyCredential.parseCreationOptionsFromJSON()`, calls
+`navigator.credentials.create()` and sends the answer's `toJSON()` (PKY-9). Opening the page, and asking for the options, change nothing, however often.
+
+For any other token, or none, the page says `This link is no longer valid. Ask for a new one.` and does not say why. A browser
+without JavaScript or without passkeys is told that it cannot set one up.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-9 · Adding the passkey
+
+Submitting the token, a name and the browser's answer adds a passkey when all of these hold:
+
+1. the link is valid (PKY-8);
+2. the name follows PKY-1 once the whitespace at its ends is removed;
+3. the answer is one to `webauthn.create` for the `challenge` of this token, from exactly `origin` and no foreign frame, for this domain, with one of the offered algorithms;
+4. the device reports that the user was present and was checked;
+5. no passkey in the document has its `id`.
+
+The passkey is added and the link removed in one change (PKY-2). Of two submissions of one link, at most one
+succeeds. The answer is a 303 redirect to `/login?provider=passkey`, and no session is opened. When it is
+refused or the document cannot be written, nothing changes and the link stays: the page says what to do, and
+the person can try again.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+### Managing
+
+#### PKY-10 · Passkeys in Roles and access
+
+On `/configuration/iam`, the card of each account of the provider `passkey`, stored or declared, says how many
+passkeys it has and until when an open link is valid. It neither names them nor offers to remove one. It offers:
+
+| Action | Needs |
+| :-- | :-- |
+| seeing the number of passkeys and the open link's expiry | `config:users:manage` |
+| `Create setup link` for a stored account, with roles or without | `config:users:manage` and `config:roles:manage`, and no lock (`authorization.md` TIR-4) |
+| `Create setup link` for a declared person | not offered, and refused with `passkeys/declared`: CLI-23 makes it |
+
+`config:users:manage` is checked first. For a link, the lock follows, then whether the person is
+declared, then `config:roles:manage`, as for an agent (`agent-access.md` AGT-3). A denial changes nothing.
+
+Adding an account of this provider asks for an email and roles, and for no subject. Core makes the subject,
+a random UUID, and refuses a request that brings one with `user/subject-not-accepted`. Replacing an account
+of this provider needs one that is stored, or is refused with `user/not-found`. The other rules of
+`authorization.md` ADM-3 stay.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-11 · Removing a passkey
+
+A person removes only their own passkeys (PKY-12). Removing one takes it from them, removes their open link and
+sets their `endedAt` to 10 seconds after the current time, in one change. A passkey they do not have fails
+with `passkeys/not-found`, and their only one with `passkeys/last-passkey`.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-12 · My passkeys
+
+`/configuration/passkeys`, titled `My passkeys`, lists the passkeys of the signed-in person by name, with the day each was added.
+It needs no permission, only a session of the provider `passkey` whose person is known. Such a person sees the entry
+`Configuration` in the navigation, whatever their permissions, and the card `My passkeys` on it. In any other
+session, the entry depends on permissions as before, the card is absent and the address answers 404.
+
+| Action, after PKY-13 | Effect |
+| :-- | :-- |
+| `Add` | makes a setup link for the person's own account (PKY-7), shown with `Open here` |
+| `Remove` | PKY-11 |
+
+Neither is stopped by the lock. Before removing, the page says that the person will be signed out
+everywhere, here too.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+#### PKY-13 · Confirming with a passkey
+
+Before an action of PKY-12, core gives the page a **confirmation** and the options to ask for a passkey with.
+The confirmation is a token valid for 5 minutes. It names the person, the action, for `Remove` the
+passkey, and the document's `sequence`. It is signed with a key derived from the root seed for this purpose
+alone, so it is never accepted as an access token, nor an access token as a confirmation. The options are:
+
+```ts
+{
+  challenge,          // base64url of the SHA-256 of the token's UTF-8 bytes
+  rpId: domain,
+  allowCredentials,   // the person's passkeys, each { id, type: 'public-key' }
+  userVerification: 'required',
+  timeout: 300_000
+}
+```
+
+The page uses them as AUTHN-18 does. The action runs only when all of these hold:
+
+1. the token is valid and names the person of the session, the submitted action and, for `Remove`, the submitted passkey;
+2. the `sequence` of the document that is changed is the one it names;
+3. the credential fulfils PKY-5 for this challenge, with one of that person's passkeys.
+
+Otherwise it fails with `passkeys/not-confirmed` and changes nothing. Every change of the document so uses
+up the confirmations made before it, and none works twice.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
+### Starting again
+
+#### PKY-14 · Resetting
+
+A reset replaces whatever is stored by a document with no people and with `endedAt` 10 seconds after the
+current time. Its sequence is 1 above the higher of these two:
+
+- the mark, or 0 when it is absent or has another form than REG-4's;
+- the stored document's sequence, or 0 unless it is signed by the root and follows PKY-1.
+
+It is conditional and tried again as PKY-2 says. The mark is written after it, also over one of another
+form, and the reset fails when that fails: running it again repairs it. Every passkey, link and session of
+the provider `passkey` has then ended.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### PKY-15 · Root rotation
+
+Rotating the root replaces the document as PKY-14 does, signed by the new root, after the policy
+(`signing.md` POL-4). It is unconditional, and its sequence is 1 above the mark alone, because nothing
+signed by the old root is believed. When it fails, the old document is damaged under the new root, and
+PKY-14 repairs it.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)

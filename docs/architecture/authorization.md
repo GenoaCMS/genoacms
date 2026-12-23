@@ -597,7 +597,8 @@ list of grants, and `assignments`, an object from principal key (`agent:<name>` 
 `<provider>:<subject>` with non-empty `<provider>` not equal to `agent` and containing no `:`, and
 non-empty `<subject>`) to a list of role names. Every role name in `assignments` MUST be declared in
 `authorization.roles`, and at config-load time every human `<provider>` MUST be a key of
-`authentication.providers` (which itself forbids `'agent'` and `':'`). They are validated by the
+`authentication.providers` (which itself forbids `'agent'` and `':'`). **New** (no RFC yet): it also forbids
+`'passkey'`, which `<provider>` may be when the config has `authentication.passkeys`. They are validated by the
 rules of MAN-1. When they are not valid, every resolution and every administration read fails with
 an error whose message starts with `security/invalid-declarations:`, and nothing is resolved from
 them in part.
@@ -636,7 +637,8 @@ existing valid sessions continue on Tier-1 declarations.
 When `authorization.lockRoles` is `true`, every operation that changes roles, accounts or agents
 (ENF-3, `agent-access.md` AGT-3) refuses with `administration/locked-by-configuration` after its
 first permission check and changes nothing, and the IAM listing marks every role, account and agent
-not editable.
+not editable. **New** (no RFC yet): it also refuses making a setup link for another person, and does not stop
+managing one's own passkeys (`passkeys.md` PKY-10, PKY-12).
 
 - Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
 - Level: unit
@@ -732,7 +734,9 @@ declarations, and is refused, changing nothing, with the first reason that appli
 | removing an account | `user/declared-in-configuration`; `user/not-found` |
 
 Nothing refuses removing the last account that can administer, nor removing a stored account with an
-`agent:` subject.
+`agent:` subject. **New** (no RFC yet): creating an account of the provider `passkey` is refused with
+`user/subject-not-accepted` when it brings a subject, which core makes, and replacing one that is not stored
+with `user/not-found` (`passkeys.md` PKY-10).
 
 - Test: `packages/core/src/lib/script/authorization/administration.test.ts`
 - Level: unit
@@ -771,6 +775,9 @@ AUTHN-12).
 | creating, replacing or deleting a role | `config:roles:manage` |
 | creating an account with no roles, replacing one with the same roles, or removing one | `config:users:manage` |
 | creating an account with roles, replacing one with different roles, or changing roles | `config:users:manage` and `config:roles:manage` |
+| seeing how many passkeys a person has. **New** (no RFC yet) | `config:users:manage`, PKY-10 |
+| making a setup link for another person. **New** (no RFC yet) | `config:users:manage` and `config:roles:manage`, PKY-10 |
+| managing one's own passkeys. **New** (no RFC yet) | none, PKY-12 |
 | reading or changing the security policy | `config:security:manage` |
 | reading or changing webhook delivery settings: HKS-4 (the screen), HKS-5 (saving the settings) | `config:webhooks:manage` |
 | listing, resending, or deleting failed deliveries: HKS-6 (failed deliveries), DLV-3 (resending), DLV-4 (deleting) | `config:webhooks:manage` |

@@ -219,6 +219,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
     providers: AP                     // offered on the login page in key order, each by its label (AUTHN-15)
     cookieName: string
     agents?: Record<string, { label: string, token: Secret<string> }>   // keyed by agent:<name>
+    passkeys?: { origin: string, label?: string }   // passkeys.md; New (no RFC yet)
   }
   database: { providers: DP, databases: Record<string, { provider: keyof DP & string, collections: CollectionReference[] }> }
   storage: {
@@ -261,7 +262,7 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (CFG-2), loads
-its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 to LDR-24 and the agent rules of
+its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 to LDR-25 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGT-1, AGT-5), then builds the manifest (LDR-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
 `secrets.providers`, `languages.providers` and `deployment.targets`; its path is
@@ -274,7 +275,8 @@ plain objects, or the issue `config/missing-stanza` at the stanza's name reads `
 be an object`. When `authentication` is a plain object, `authentication.providers` is a plain object
 with at least one key, or `config/missing-providers` at `authentication.providers` reads `at least
 one provider is required`; the same holds for `languages.providers` when `languages` is a plain
-object. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
+object. **New** (no RFC yet): with `authentication.passkeys` present, `authentication.providers` may be
+empty. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
 `config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor specifier>',
 options: { … } }`.
 
@@ -413,6 +415,22 @@ surrounding whitespace`. The manifest carries it with the entry (LDR-17).
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
+
+#### LDR-25 · The passkeys stanza
+
+`authentication.passkeys` is absent, or a plain object with the member `origin`, optionally `label`, and no other. Otherwise the issue
+`config/invalid-passkeys` is at `authentication.passkeys`, or at the member:
+
+| Member | Rule | Reads |
+| :-- | :-- | :-- |
+| the stanza | a plain object | `must be an object` |
+| `origin` | a string equal to the origin a URL parser reads from it, whose host is a name and no IP address, with `https:`, or `http:` for the host `localhost` | `must be the origin people open the CMS at, such as https://cms.example.com` |
+| `label` | LDR-24's rule | LDR-24's reason |
+| any other | none allowed | `is not a passkey setting` |
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 #### LDR-13 · Development-only adapters
 

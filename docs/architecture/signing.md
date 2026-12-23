@@ -25,6 +25,7 @@ flowchart LR
   root -->|signs, POL-1| policy[".genoacms/security/policy.json<br/>the security policy"]
   regmark[("secret GENOACMS_KEY_REGISTRY_SEQUENCE")] -.->|REG-4, VFY-2| manifest
   polmark[("secret GENOACMS_SECURITY_POLICY_SEQUENCE")] -.->|POL-2| policy
+  root -->|signs, PKY-1| passkeys["the passkey document (New)"]
   manifest -->|digest binds, REG-2| keyfile[".genoacms/keys/public/&lt;keyId&gt;.json<br/>one key file per key"]
   keyfile -->|verifies, VFY-1| documents["manifests, page trees,<br/>publications, collection definitions"]
   screen["/configuration/keys (KEY)"] -->|rotate, revoke: REG-3| manifest
@@ -393,7 +394,7 @@ reference. An unset optional member is omitted, never `undefined` or `null`.
 #### ENV-3 · The algorithms
 
 The root key is SLH-DSA-SHA2-128s (FIPS 205) and signs only the key manifest and the security
-policy. Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
+policy. **New** (no RFC yet): it also signs the passkey document (`passkeys.md` PKY-1). Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
 hedged, with fresh randomness, so signing one digest twice gives two signatures. A key pair is
 derived from a seed, which is all that is kept secret:
 
@@ -713,7 +714,8 @@ without locking an administrator out on a single mistyped password during recove
 #### POL-4 · What root rotation writes to the policy
 
 Rotating the root writes, unconditionally, the policy of the `security` stanza signed by the
-new root, with the mark plus 1 as its sequence, then the mark.
+new root, with the mark plus 1 as its sequence, then the mark. **New** (no RFC yet): with
+`authentication.passkeys` in the config, it also resets the passkey document (`passkeys.md` PKY-15).
 
 - Test: `packages/core/src/lib/script/bootstrap.test.ts`
 - Level: unit

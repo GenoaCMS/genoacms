@@ -316,6 +316,9 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `role.create`, `role.update`, `role.delete` | `{ role }` | ROL-5 (managing roles), ADM-2 (changing roles) |
 | `account.create`, `account.update`, `account.delete` | `{ account }` | ADM-3 (changing accounts), ENF-3 (configuration permissions) |
 | `agent.create`, `agent.update`, `agent.token`, `agent.revoke` | `{ agent }` | AGT-3 (administering agents) |
+| `passkey.link`, **New** (no RFC yet) | `{ account }` | PKY-10 and PKY-12 (making a setup link) |
+| `passkey.add`, **New** (no RFC yet) | `{ account }` | PKY-9 (adding the passkey) |
+| `passkey.remove`, **New** (no RFC yet) | `{ account, passkey }` | PKY-11 (removing one's own passkey) |
 | `policy.update` | `{}` | POL-2 (sequence and mark), written from the security screen |
 | `key.rotate` | `{}` | KEY-3 (rotating) |
 | `key.revoke` | `{ key }` | KEY-4 (revoking) |
@@ -325,12 +328,13 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3 (sessions and MCP auth), ACT-7 (failed sign-ins and refused tokens) | |
 | `permission.denied` | ACT-4 (denials) | |
 
-`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`.
+`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`. `passkey` is a passkey's `name`.
 
 Nothing else writes an entry:
 
 - Reads or session refreshes.
 - Automatic key rotation, key issuance, or root rotation, REG-5 (what root rotation writes).
+- **New** (no RFC yet): a setup link that is not valid, PKY-8 (the setup page), and what the CLI does with passkeys, CLI-23 (making a link) and CLI-24 (resetting).
 - Creating absent manifests or policy, MAN-2 (absent manifest created signed) and POL-1 (the policy document), or a quarantine, MAN-3 (rejected manifest quarantined).
 - Requests sending a page's webhook events while it is built, DLV-1 (delivering an event), which `page.build` covers.
 
@@ -418,7 +422,8 @@ type Actor =
 `AuthContext` carries optional `email` and `address`, populated at request entry and on `/mcp`
 (AD4). A person's `subject` is their provider-scoped principal key `<provider>:<sub>`
 (`authorization.md` RES-1) and their `email` is that of the session's access token. An agent's
-subject starts with `agent:` (`agent-access.md` AGT-4). `anonymous` is the actor of the entries of
+subject starts with `agent:` (`agent-access.md` AGT-4). **New** (no RFC yet): the actor of
+`passkey.add` is the person the passkey is for. `anonymous` is the actor of the entries of
 ACT-7, which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
