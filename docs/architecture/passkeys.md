@@ -8,8 +8,8 @@ verified: bcf441dd
 
 # Passkeys
 
-The document and signing in with it are built, PKY-1 to PKY-6 (RFC-0086). Setting up, managing and starting
-again are **New** (no RFC yet), so nobody can add a passkey.
+The document and signing in with it are built, PKY-1 to PKY-6 (RFC-0086). Setting up and starting again are
+**New** (RFC-0087: PKY-7 to PKY-9, PKY-14, PKY-15). Managing is **New** (no RFC yet).
 
 ## Design
 
@@ -299,7 +299,7 @@ level uses a real device.
 
 ## Specification
 
-PKY-7 to PKY-15 are **New**, without an RFC yet.
+PKY-7 to PKY-9, PKY-14 and PKY-15 are **New** (RFC-0087). PKY-10 to PKY-13 are **New** (no RFC yet).
 
 Every rule applies only when the config has `authentication.passkeys` (`configuration.md` LDR-25). Without
 it, core reads nothing here, offers no provider `passkey`, and answers `/passkey` with 404, as it does
@@ -378,7 +378,8 @@ cannot be reached:
 | :-- | :-- |
 | signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
 | renewing a session of a person | fails and keeps the session (AUTHN-7) |
-| the setup page, `My passkeys`. **New** (no RFC yet) | say that passkeys are unavailable right now |
+| the setup page. **New** (RFC-0087) | says that passkeys are unavailable right now (PKY-8, PKY-9) |
+| `My passkeys`. **New** (no RFC yet) | says so too |
 | `/configuration/iam`. **New** (no RFC yet) | works for everything else. In place of the number of passkeys it shows the reason and, for damage, `genoa passkey-reset` |
 
 - Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
@@ -457,13 +458,13 @@ not renewed. It ends as one whose `getIdentity` answers `null` (AUTHN-7).
 #### PKY-7 · A setup link
 
 A setup link is `<origin>/passkey#<token>`, its token 32 random bytes in base64url without padding. Making one for a person
-stores the token's hash and an expiry 24 hours later, and replaces the person's open link. Their passkeys
+stores the token's hash and the moment 24 hours later at which it expires, and replaces the person's open link. Their passkeys
 stay. For somebody who is not known, it fails with `passkeys/unknown-person: <subject>`. The token is shown to whoever made the link, once, and is
 neither stored nor logged.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 #### PKY-8 · The setup page
 
@@ -484,16 +485,24 @@ known. For a valid link, core answers the person's email, or the subject when it
 }
 ```
 
-The page shows whose account it is, a field for the device's name and the button `Create passkey`, which
+The page shows whose account it is, the field `Name of this device` and the button `Create passkey`, which
 converts the options with `PublicKeyCredential.parseCreationOptionsFromJSON()`, calls
 `navigator.credentials.create()` and sends the answer's `toJSON()` (PKY-9). Opening the page, and asking for the options, change nothing, however often.
 
-For any other token, or none, the page says `This link is no longer valid. Ask for a new one.` and does not say why. A browser
-without JavaScript or without passkeys is told that it cannot set one up.
+In every other case the page offers nothing to press, and says:
+
+| Case | It says |
+| :-- | :-- |
+| any other token, or none | `This link is no longer valid. Ask for a new one`, and not why |
+| the document cannot be read, or whether the person is known cannot be told | `Passkeys are unavailable right now. Try again later` |
+| a browser that lacks `parseCreationOptionsFromJSON()` or `credentials.create()` | `This browser cannot set up a passkey. Open the link in another browser` |
+| no JavaScript | `Setting up a passkey needs JavaScript` |
+
+When the address gets another token while the page is open, the page starts again with that one.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 #### PKY-9 · Adding the passkey
 
@@ -506,13 +515,23 @@ Submitting the token, a name and the browser's answer adds a passkey when all of
 5. no passkey in the document has its `id`.
 
 The passkey is added and the link removed in one change (PKY-2). Of two submissions of one link, at most one
-succeeds. The answer is a 303 redirect to `/login?provider=passkey`, and no session is opened. When it is
-refused or the document cannot be written, nothing changes and the link stays: the page says what to do, and
-the person can try again.
+succeeds. The answer is a 303 redirect to `/login?provider=passkey`, and no session is opened. In every
+other case nothing changes and an open link stays. The page keeps the name and says:
+
+| Case | It says |
+| :-- | :-- |
+| the device holds a passkey of this person already, and refuses (`InvalidStateError`) | `This device already has a passkey for this account. Sign in with it` |
+| the browser gave no answer for any other reason | `No passkey was created. Press the button to try again` |
+| the link is no longer valid | what PKY-8 says of it |
+| the name breaks its rule | `Give the device a name of 1 to 64 characters` |
+| the answer breaks one of 3 to 5 | `This passkey was not accepted. Press the button to try again` |
+| the document cannot be read or written, or it stays busy | `Passkeys are unavailable right now. Try again later` |
+
+Without an answer of the browser, nothing is submitted. The link is checked first, then the name, then the answer.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 ### Managing
 
@@ -614,15 +633,15 @@ the provider `passkey` has then ended.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 #### PKY-15 · Root rotation
 
 Rotating the root replaces the document as PKY-14 does, signed by the new root, after the policy
 (`signing.md` POL-4). It is unconditional, and its sequence is 1 above the mark alone, because nothing
-signed by the old root is believed. When it fails, the old document is damaged under the new root, and
-PKY-14 repairs it.
+signed by the old root is believed. Its failure does not fail the rotation: the command says so, and to run
+`genoa passkey-reset`. The old document is damaged under the new root until then.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0087)

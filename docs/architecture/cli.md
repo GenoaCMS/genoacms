@@ -188,7 +188,7 @@ code at `7174f7f`.
 
 #### CLI-2 · Commands and default modes
 
-The commands, with the mode used when `--mode` is absent: `init` (none), `dev` (`development`), `build` (`production`), `deploy` (`production`), `database` (`development`), `roles` (`development`), `rotate-root` (`development`). **New** (no RFC yet): `passkey-link` (`development`), `passkey-reset` (`development`).
+The commands, with the mode used when `--mode` is absent: `init` (none), `dev` (`development`), `build` (`production`), `deploy` (`production`), `database` (`development`), `roles` (`development`), `rotate-root` (`development`). **New** (RFC-0087): `passkey-link` (`development`), `passkey-reset` (`development`).
 
 - Test: `packages/cli/src/commands.test.js`
 - Level: unit
@@ -215,7 +215,7 @@ Any error of a command is printed to standard error as its message alone, and th
 an unset value is never an empty string (`build.md` PD7). No `GENOA_*` variable of the CLI's own
 environment reaches Vite: those it does not set are removed (LF12). Vite runs from core's own
 installation, with core as its working directory; a non-zero exit fails with
-`cli/vite-failed: vite <arguments> exited with <code>`. **New** (no RFC yet): `passkey-link` and
+`cli/vite-failed: vite <arguments> exited with <code>`. **New** (RFC-0087): `passkey-link` and
 `passkey-reset` hand Vite what `rotate-root` does.
 
 - Test: `packages/cli/src/environment.test.js`, `packages/cli/src/vite.test.js`
@@ -255,7 +255,7 @@ Runs `build`, then resolves the target's options on the operator's machine throu
 
 #### CLI-9 · rotate-root
 
-Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's `scripts/rotate-root.ts` through Vite's server API with the environment of CLI-5 and `GENOACMS_CONFIRM_ROOT_ROTATION=1`. **New** (no RFC yet): when the config has `authentication.passkeys`, or cannot be loaded, the warning also says that every passkey, setup link and session signed in with a passkey ends (`passkeys.md` PKY-15).
+Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's `scripts/rotate-root.ts` through Vite's server API with the environment of CLI-5 and `GENOACMS_CONFIRM_ROOT_ROTATION=1`. **New** (RFC-0087): when the config has `authentication.passkeys`, or cannot be loaded, the warning also says that every passkey, setup link and session signed in with a passkey ends (`passkeys.md` PKY-15).
 
 - Test: `packages/cli/src/rotateRoot.test.js`
 - Level: unit
@@ -276,11 +276,12 @@ and prints it as the last line of standard output. Not in a terminal, it is the 
 | a declared person, not in a terminal | the email stays as it is |
 | a question is cancelled | prints `Cancelled. Nothing was changed.` and changes nothing |
 
+These are checked in this order: the subject, the config, the person. The question for the email comes last.
 It needs no permission and asks for no confirmation: whoever can run it holds the instance's secrets.
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 #### CLI-24 · passkey-reset
 
@@ -292,7 +293,7 @@ document through core, as CLI-9 runs its script (`passkeys.md` PKY-14), and says
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0087)
 
 #### CLI-10 · database
 
@@ -311,7 +312,7 @@ Adding a collection is offered but does nothing (LF7) and returns to the mode me
 
 #### CLI-11 · roles
 
-Composes a role or an assignment and prints it as JavaScript to paste into `authorization`; it writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none; a database read or write grant may be narrowed to fields. An assignment's prompt lists the roles the config declares (LF6). **New** (no RFC yet): it offers `passkey` after the declared providers when the config has `authentication.passkeys`. A config that cannot be loaded is reported as a warning, and composing goes on. A role name is printed as written when it is a JavaScript identifier, and as a JSON string otherwise, as keys are, so the printed text is always valid JavaScript.
+Composes a role or an assignment and prints it as JavaScript to paste into `authorization`; it writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none; a database read or write grant may be narrowed to fields. An assignment's prompt lists the roles the config declares (LF6). **New** (RFC-0087): it offers `passkey` after the declared providers when the config has `authentication.passkeys`. A config that cannot be loaded is reported as a warning, and composing goes on. A role name is printed as written when it is a JavaScript identifier, and as a JSON string otherwise, as keys are, so the printed text is always valid JavaScript.
 
 - Test: `packages/cli/src/roles.test.js`, `packages/cli/src/declaration.test.js`
 - Level: unit

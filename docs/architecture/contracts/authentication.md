@@ -884,7 +884,7 @@ password during recovery.
 A page of the admin area, `/dashboard`, `/collections`, `/components`, `/configuration` and
 `/storage` and every page under them, requested without a signed-in user, is answered with a 303
 redirect to `/`, and renders nothing of the page. `/` and `/login` are served without a session.
-**New** (no RFC yet): so is `/passkey` (`passkeys.md` PKY-8).
+**New** (RFC-0087): so is `/passkey` (`passkeys.md` PKY-8).
 
 - Test: `packages/core/e2e/signIn.test.ts`
 - Level: e2e
