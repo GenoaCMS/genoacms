@@ -586,6 +586,8 @@ A first screen is checked with the same rules as a challenge: `isChallenge({ opt
 | `loginPage.server.ts` (new) | What `/login` shows |
 | `providers.server.ts` | `firstScreenOf`, `respond` and `revalidate`. The trial goes |
 | `limits.ts`, `limits.server.ts` | The account counter |
+| `email.ts` (new) | `normalizeEmail` of IDS-1, moved out of `limits.ts`, which imports `node:crypto`, so that `submission.ts` runs in the browser |
+| `authLog.ts` (new) | The log lines of a sign-in, which hold a provider's key and a reason or a message |
 | `auth.server.ts` | Sessions only: `openSession`, `authenticateRequest`, `verifyAuthCookie`, `logout` |
 
 ```ts
@@ -597,6 +599,8 @@ function submissionOf (option: Option, form: FormData, state?: string): Submissi
 /** The normalized identifier (AUTHN-8, IDS-1), or `null` when no field says who signs in. */
 function identifierIn (step: Step, values: Submission['values']): string | null
 function asksForPassword (step: Step): boolean
+/** Whether a field says who signs in (AUTHN-8). */
+function identifies (field: Field): boolean
 /** The values of `email` and `username` fields, by field name (AUTHN-17). */
 function keptValues (step: FormStep, values: Submission['values']): Record<string, string>
 
@@ -1119,7 +1123,7 @@ codes, the tokens of pending sign-ins and the test adapter's `state`. A client g
 7. The login page, then the e2e helpers, the demo script and `genoa.config/e2e.ts`.
 8. Remove the `it.fails` markers. No assertion changes.
 9. The docs site, the READMEs and the changeset, in a commit of their own.
-10. Make the architecture documents current: drop the markers and the History entry of the old call, name the test files, set `verified`, and regenerate the map. The markers of RFC-0080 stay.
+10. Make the architecture documents current: drop the markers, put the History entry of the old call in the past, name the test files, set `verified`, and regenerate the map. The markers of RFC-0080 stay.
 
 ## Verification
 
@@ -1130,7 +1134,7 @@ codes, the tokens of pending sign-ins and the test adapter's `state`. A client g
 | `node scripts/test-level.mjs conformance` | Every test passes, with one failing test title for each new mutant |
 | `GENOACMS_TEST_GCP=1 pnpm --filter @genoacms/core exec vitest run --mode e2e e2e/signIn.test.ts` | Every test passes on real Google Cloud |
 | `GENOACMS_TEST_GCP=1 GENOACMS_TEST_GCP_IDENTITY=1 pnpm --filter @genoacms/adapter-gcp exec vitest run test/contract/authentication.test.ts` | Every test passes |
-| `grep -rn "second-factor-required\|secondFactor" packages --include=*.ts --include=*.js --include=*.md --exclude=CHANGELOG.md --exclude-dir=node_modules` | Only the test that refuses the old reason |
+| `grep -rn "second-factor-required\|secondFactor" packages --include=*.ts --include=*.js --include=*.md --exclude=CHANGELOG.md --exclude-dir=node_modules` | Only two tests that refuse the old reason, one mutant that answers it, and that file's variable `secondFactor` |
 | `node docs/tools/check-docs.mjs docs` | 0 errors |
 
 A falsification audit covers every statement in `changes`, and a scenario audit CJ1a to CJ1h, before the
