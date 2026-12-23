@@ -1,6 +1,6 @@
 import { join } from 'path'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { isNotFound } from '@genoacms/contracts/storage'
+import { ObjectNotFoundError, isNotFound } from '@genoacms/contracts/storage'
 import {
   defaultBucketId,
   getObject,
@@ -14,6 +14,7 @@ import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.j
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import {
   assessToken,
+  isFamilyId,
   newFamily,
   parseSessionFamily,
   rotated,
@@ -43,6 +44,7 @@ function generateToken (): string {
 }
 
 function familyPath (familyId: string): string {
+  if (!isFamilyId(familyId)) throw new ObjectNotFoundError({ bucket: defaultBucketId, name: familyId }) // AUTHN-19
   return join(sessionsDirectory, `${familyId}.json`)
 }
 

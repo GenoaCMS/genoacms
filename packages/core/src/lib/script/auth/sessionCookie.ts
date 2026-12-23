@@ -1,3 +1,5 @@
+import { isFamilyId } from './session'
+
 /**
  * The session as a single cookie value.
  *
@@ -7,9 +9,10 @@
  * split session arrives at the backend with two of its parts missing. Renewal then fails with
  * nothing to explain it: the user is signed out at every access-token expiry.
  *
- * **Not signed as a whole, deliberately.** A tampered access token fails `jwtVerify`, and a tampered
- * refresh token or family identifier fails to match a stored record. A signature over the envelope
- * would cost a verification on every request to detect nothing that is not already detected.
+ * **Not signed as a whole, deliberately.** A tampered access token fails `jwtVerify`, a tampered
+ * refresh token fails to match a stored record, and a family identifier core could not have made is
+ * dropped before it names an object (AUTHN-19). A signature over the envelope would cost a
+ * verification on every request to detect nothing that is not already detected.
  *
  * Size is not a constraint: an HS256 JWT of a few hundred bytes, a 43-character token and a
  * 36-character identifier sit far inside the 4096-byte cookie limit.
@@ -72,7 +75,7 @@ function unpackSessionCookie (value: string | undefined): SessionCookie | undefi
   const session: SessionCookie = { accessToken: a }
   // The refresh half is optional and only useful whole: an identifier without its token names a
   // family we cannot prove anything about, and a token without one names no family at all.
-  if (isNonEmptyString(r) && isNonEmptyString(f)) {
+  if (isNonEmptyString(r) && isFamilyId(f)) { // AUTHN-19
     session.refreshToken = r
     session.familyId = f
   }
