@@ -149,7 +149,7 @@ No scenario changes. CJ1f (the provider asks for another step) already draws thi
 - Operators have to create an API key, restrict it to the Identity Toolkit API and keep it as a secret.
 - With `apiKey` set, the password step uses the key too, as AUTH-2 already says. It no longer needs the runtime's identity.
 - A sign-in with a code makes three calls to Google.
-- The contract tests take up to 90 seconds longer, because Google accepts a code only once and the test waits for the next one.
+- The contract tests take about two minutes longer, because Google accepts a code only once and the test waits for the next one.
 
 **Blindspots & missed edge cases**
 - After about seven wrong codes Google refuses an account for some seconds, the right code included. The user reads that there were too many attempts.
@@ -204,8 +204,8 @@ the config names it:
 - A user is created with `emailVerified: true`, signs in, and enrols through `v2/accounts/mfaEnrollment:start` and `:finalize` with its `idToken` and the project's web API key.
 - The key is read with the runner's identity from `admin/v2/projects/<project>/config`, member `client.apiKey`. It is neither printed nor kept.
 - The code is computed in the test, by RFC 6238 with SHA-1, 6 digits and 30 seconds.
-- Google accepts each code once. A helper waits for a time step that no code of this user was taken from.
-- The user is deleted with the others in `afterAll`.
+- Google accepts each code once. A helper waits for a time step that no code of this user was taken from. It takes a code up to one step early, and no closer than 5 seconds to the limit, because clocks differ.
+- The user is deleted with the others in `afterAll`. When the setup fails, it waits for every user it was creating, and then deletes them too.
 
 ## Files
 
@@ -233,12 +233,13 @@ recognize it by `mfaPendingCredential` alone, `null` included, stay: without `mf
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AUTH-4: a user with only a phone gets an unsupported step` | `mfaInfo` with `phoneInfo` only, with an app that has an empty `mfaEnrollmentId`, and with one whose `totpInfo` is no object | `respond` is called for `password` | `{ rejected: 'unsupported-step' }` for each |
+| `AUTH-4: a user with only a phone gets an unsupported step` | `mfaInfo` with `phoneInfo` only, with an app whose `mfaEnrollmentId` is empty or no string, with one whose `totpInfo` is no object, an array included, and a `mfaInfo` that is no array | `respond` is called for `password` | `{ rejected: 'unsupported-step' }` for each |
 | `AUTH-4: a user with apps gets one option for each` | `mfaInfo` with an app named `Phone`, a phone number, and an app without a name, and an API key | `respond` is called for `password` | Exactly the `Challenge` of AUTH-4: two options in that order, labelled `Phone` and `Authenticator app`, and the credential as the `state` |
 | `AUTH-4, AUTH-7: an app without a usable pending credential is malformed` | An app, and a `mfaPendingCredential` of `null`, an empty string and a number | `respond` is called for `password` | It throws `authentication/provider-failed: 200 malformed response` |
 | `AUTH-4: an app without an API key names the missing option` | An app, and no `apiKey` | `respond` is called for `password` | It throws exactly the message of AUTH-4 |
 | `AUTH-11: the code goes to Google once, with the key and no token` | An API key and a tenant | `respond` is called for `totp:app-1` with a code and a `state` | One `POST` to the address of AUTH-11 with exactly its body and no `authorization`, then the lookup |
 | `AUTH-11: the body has no tenant when none is configured` | An API key | `respond` is called for `totp:app-1` | The body has no member `tenantId` |
+| `AUTH-11: the enrolment is everything after the first colon` | The option `totp:app:totp:1` | `respond` is called | The body's `mfaEnrollmentId` is `app:totp:1` |
 | `AUTH-11, AUTH-10: the right code signs in the token's subject` | A `200` with an `idToken` for `uid-ada`, and a lookup that answers her account | `respond` is called | `{ subject: 'uid-ada', email: 'ada@example.com' }`, both from the lookup |
 | `AUTH-11: an account that is gone after the code is disabled` | A right code, and a lookup without a user, with a disabled one and with one without an email | `respond` is called | `{ rejected: 'disabled' }` for each |
 | `AUTH-11, AUTH-7: a failed lookup after the code is a provider failure` | A right code, and a lookup that answers `503` | `respond` is called | It throws `authentication/provider-failed: 503 …` |
@@ -247,10 +248,11 @@ recognize it by `mfaPendingCredential` alone, `null` included, stay: without `mf
 | `AUTH-11, AUTH-6: too many codes are throttled` | `400` with `QUOTA_EXCEEDED : Exceeded quota.` and with `TOO_MANY_ATTEMPTS_TRY_LATER` | `respond` is called | It throws `authentication/throttled` |
 | `AUTH-6, AUTH-7: an exceeded quota at the password step is a provider failure` | `400 QUOTA_EXCEEDED : Exceeded quota.` | `respond` is called for `password` | It throws `authentication/provider-failed: 400 QUOTA_EXCEEDED : Exceeded quota.` |
 | `AUTH-11, AUTH-7: a 200 without a usable token is malformed` | No `idToken`, a number, one part, a second part that is no JSON, `null` or an array, and a `sub` that is absent, empty or a number | `respond` is called | It throws `authentication/provider-failed: 200 malformed response` |
-| `AUTH-11, AUTH-7: any other outcome is a provider failure, sent once` | `401`, `500`, `400 OPERATION_NOT_ALLOWED`, a network error and a timeout | `respond` is called | It throws as AUTH-7, and one call was made |
+| `AUTH-11, AUTH-7: any other outcome is a provider failure, sent once` | `401` to `599`, the codes of AUTH-11 with a status other than `400` or with text after them that is not ` : `, `400 OPERATION_NOT_ALLOWED`, a network error and a timeout | `respond` is called | It throws as AUTH-7, and one call was made |
 | `AUTH-11: without an API key no code is sent` | No `apiKey` | `respond` is called for `totp:app-1` | It throws the message of AUTH-4, and no call is made |
 | `AUTH-11: an option the adapter did not offer throws` | — | `respond` is called for `sms:1` and for `totp:` | It throws `authentication/unknown-option: sms:1`, and `authentication/unknown-option: totp:`. No call is made |
-| `AUTH-8: nothing of either response is kept or written` | Both steps with recognizable tokens and a recognizable credential, and every output captured | The user signs in | None of them is written or reachable from the adapter or the `Identity`. The credential is in the `state` only |
+| `AUTH-8: nothing of either response is kept or written` | Both steps with recognizable tokens and a recognizable credential, and every output captured | The user signs in | None of them is written or reachable from the adapter or the `Identity`. The credential is in the `state` and the body of the code call only |
+| `AUTH-8: a sign-in that stops after the password writes nothing of the response` | A phone only, an app without an API key, and an app with a malformed credential, with recognizable tokens and every output captured | `respond` is called for `password` | Nothing is written, and no answer holds a token or the credential |
 
 ### `packages/adapter-gcp/test/contract/authentication.test.ts` (contract)
 
@@ -261,7 +263,9 @@ recognize it by `mfaPendingCredential` alone, `null` included, stay: without `mf
 | `AUTH-11: an account disabled after the password is refused` | A second user with an app, disabled between the steps | The right code is given | `{ rejected: 'disabled' }` |
 | `AUTH-11: a pending credential Google does not know is expired` | The user's option, and the `state` `nonsense` | A code is given | `{ rejected: 'expired' }` |
 
-The conformance suite in this file gets `severalSteps`, the first user, whose code comes from the helper.
+The conformance suite in this file gets `severalSteps`, the first user, whose code comes from the helper. It runs
+with the web API key, because a code needs one. This change lands with the code: the suite has no marker for
+an expected failure.
 
 ## Steps
 
