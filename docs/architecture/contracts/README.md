@@ -166,6 +166,7 @@ Every `C` ID, where it lives, and its state.
 | CF69 | The logging mutants miss `at`, `severity` and escaping, and do not pin 64 KiB | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
 | CF70 | CONF-6 promises one failing test per mutant; mutants name several | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
 | CF71 | The paging test misses its inequality mutant at random | fixed, RFC-0042 (`e29ff213`) | [`conformance.md`](conformance.md) |
+| CF72 | A form whose body is damaged is answered with a server error | open | [`authentication.md`](authentication.md) |
 | CS8 | Falsification audit of the database contract | current | [`database.md`](database.md) |
 | CS9 | The adapter model's Specification from the types | current | [`adapter-model.md`](adapter-model.md) |
 | CS10 | Falsification audit of RFC-0051's statements | run 2026-11-29 at `6626c366`; CF68 to CF70 and findings in five other documents | [`logging.md`](logging.md) |
