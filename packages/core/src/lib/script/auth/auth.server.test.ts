@@ -95,7 +95,7 @@ vi.mock('../authorization/resolution.server', () => ({
 
 const EXPIRY = Date.now() + 14 * 24 * 60 * 60 * 1_000
 
-const started = { familyId: 'family-1', token: 'refresh-token-1', expiresAt: EXPIRY }
+const started = { familyId: '8f14e45f-ceea-467a-9b1e-7a12c0e7a1d4', token: 'refresh-token-1', expiresAt: EXPIRY }
 const startedWith: unknown[][] = []
 const sessionStore: { failure?: Error } = {}
 const refreshOutcome: { value: unknown } = { value: undefined }

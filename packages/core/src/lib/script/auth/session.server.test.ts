@@ -388,22 +388,23 @@ describe('the provider and revalidation', () => {
   })
 
   it('AUTHN-6, RES-3: a family written without a provider cannot mint a token carrying one, so it ends and the user signs in again', async () => {
+    const olderId = '3b241101-e2bb-4255-8caf-4136c566a962'
     const { sign } = await import('#lib/script/signing/envelope.js')
     const { getCurrentSigningKey } = await import('#lib/script/signing/keyResolution.server.js')
     const { newFamily } = await import('./session')
-    const { provider: _dropped, ...older } = newFamily('family-older', SUBJECT, EMAIL, 'unused', 'token-older', Date.now(), 14)
+    const { provider: _dropped, ...older } = newFamily(olderId, SUBJECT, EMAIL, 'unused', 'token-older', Date.now(), 14)
     const envelope = sign(sessions.SESSION_DOCUMENT, older, await getCurrentSigningKey())
-    objects.set(`${sessions.sessionsDirectory}/family-older.json`, { data: JSON.stringify(envelope), version: 'v-older' })
+    objects.set(`${sessions.sessionsDirectory}/${olderId}.json`, { data: JSON.stringify(envelope), version: 'v-older' })
     const revalidated: unknown[] = []
 
-    const result = await sessions.refreshSession('family-older', 'token-older', async family => {
+    const result = await sessions.refreshSession(olderId, 'token-older', async family => {
       revalidated.push(family)
       return IDENTITY
     })
 
     expect(result).toEqual({ outcome: 'rejected', reason: 'provider-unknown' })
     expect(revalidated).toEqual([])
-    expect(await sessions.loadFamily('family-older')).toBeUndefined()
+    expect(await sessions.loadFamily(olderId)).toBeUndefined()
   })
 
   it('AUTHN-6, AUTHN-7: a refresh returns the family\'s provider', async () => {

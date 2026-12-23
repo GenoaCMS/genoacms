@@ -111,7 +111,7 @@ vi.mock('../authorization/resolution.server', () => ({
 
 const EXPIRY = Date.now() + 14 * 24 * 60 * 60 * 1_000
 
-const started = { familyId: 'family-1', token: 'refresh-token-1', expiresAt: EXPIRY }
+const started = { familyId: '8f14e45f-ceea-467a-9b1e-7a12c0e7a1d4', token: 'refresh-token-1', expiresAt: EXPIRY }
 const startedWith: unknown[][] = []
 const sessionStore: { failure?: Error } = {}
 
@@ -657,7 +657,7 @@ describe('a sign-in of several steps', () => {
   })
 
   it('AUTHN-16: a later step without a cookie is expired', async () => {
-    const session = packSessionCookie({ accessToken: 'header.payload.signature', refreshToken: 'refresh', familyId: 'family-1' })
+    const session = packSessionCookie({ accessToken: 'header.payload.signature', refreshToken: 'refresh', familyId: '8f14e45f-ceea-467a-9b1e-7a12c0e7a1d4' })
     const jars = [cookieJar(), cookieJar({ [COOKIE_NAME]: 'no-token' }), cookieJar({ [COOKIE_NAME]: session })]
     const other = hashOf(randomBytes(32).toString('base64url'))
 
