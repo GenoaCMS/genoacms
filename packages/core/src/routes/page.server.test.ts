@@ -21,7 +21,7 @@ async function signOut (locals: App.Locals): Promise<unknown> {
 beforeEach(() => { logout.mockReset() })
 
 describe('signing out', () => {
-  it.fails('ACT-3: is recorded for the person of the session, whether their permissions can be read or not', async () => {
+  it('ACT-3: is recorded for the person of the session, whether their permissions can be read or not', async () => {
     expect(await signOut({ user: USER, authUnavailable: true })).toEqual(PERSON)
     logout.mockReset()
     expect(await signOut({ user: USER, auth: { subject: 'array:u1', grants: [], fromDeclarationsOnly: false } })).toEqual(PERSON)

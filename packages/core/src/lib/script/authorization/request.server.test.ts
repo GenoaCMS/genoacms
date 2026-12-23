@@ -19,7 +19,7 @@ describe('the principal of a request', () => {
     expect(statusAndMessageOf(() => requireAuthContext({ user: { sub: 'u1' } }))).toEqual({ status: 401, message: 'unauthenticated' })
   })
 
-  it.fails('ENF-2: a request whose permissions cannot be read is answered 503', () => {
+  it('ENF-2: a request whose permissions cannot be read is answered 503', () => {
     const locals = { user: { sub: 'u1' }, authUnavailable: true } as App.Locals
 
     expect(statusAndMessageOf(() => requireAuthContext(locals))).toEqual({ status: 503, message: UNREADABLE })

@@ -19,7 +19,7 @@ describe('the admin area', () => {
     expect(isRedirect(thrown) && [thrown.status, thrown.location]).toEqual([303, '/'])
   })
 
-  it.fails('ENF-2: every page answers 503 while the permissions cannot be read', async () => {
+  it('ENF-2: every page answers 503 while the permissions cannot be read', async () => {
     const thrown = await thrownBy(loadWith({ user: USER, authUnavailable: true }))
 
     expect(isHttpError(thrown) && [thrown.status, thrown.body.message]).toEqual([503, 'Your permissions cannot be read right now. Try again in a moment.'])

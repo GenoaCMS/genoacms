@@ -1,6 +1,7 @@
 <script lang="ts">
   import { saveComponentRemote } from './save.remote.js'
   import { toastError, toastSuccess } from '#lib/script/alert.svelte.js'
+  import { shownMessageOf } from '#lib/script/shownMessage.js'
 
   /**
    * Writes the draft, and reports the history it produced.
@@ -39,7 +40,7 @@
         version: result.version as string
       })
     } catch (error) {
-      toastError(error instanceof Error ? error.message : String(error))
+      toastError(shownMessageOf(error))
     }
   })
 </script>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button, Input, Label, Modal } from '#lib/components/ui/index.js'
   import { publishComponentRemote } from './publish.remote.js'
+  import { shownMessageOf } from '#lib/script/shownMessage.js'
   import { toastError, toastSuccess, toastWarning } from '#lib/script/alert.svelte.js'
 
   /**
@@ -66,7 +67,7 @@
       isModalOpen = false
       publishComponentRemote.fields.note.set('')
     } catch (error) {
-      toastError(error instanceof Error ? error.message : String(error))
+      toastError(shownMessageOf(error))
     }
   })
 </script>

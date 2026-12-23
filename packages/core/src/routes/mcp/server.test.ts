@@ -94,7 +94,7 @@ describe('the MCP endpoint', () => {
     }
   })
 
-  it.fails.each(['roles.json', 'users.json'])('AGT-6, TIR-3: while %s cannot be read, a stored agent is answered 503 and no denial is recorded', async (manifest) => {
+  it.each(['roles.json', 'users.json'])('AGT-6, TIR-3: while %s cannot be read, a stored agent is answered 503 and no denial is recorded', async (manifest) => {
     const records: LogRecord[] = []
     captureConsole()
     const { createAgent } = await importModule('#lib/script/agents/administration.server.js')

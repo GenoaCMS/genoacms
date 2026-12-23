@@ -53,7 +53,7 @@ describe('a principal whose permissions cannot be read', () => {
     return event.locals
   }
 
-  it.fails('ENF-2: is told apart from an unknown one', async () => {
+  it('ENF-2: is told apart from an unknown one', async () => {
     const user = { sub: 'u1', provider: 'array', email: 'u1@example.com' }
 
     expect(await locals('unavailable')).toEqual({ user, authUnavailable: true })

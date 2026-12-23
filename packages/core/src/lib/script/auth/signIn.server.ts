@@ -2,6 +2,7 @@ import { host } from '#lib/script/host.server.js'
 import type { Cookies } from '@sveltejs/kit'
 import type { Challenge, FormStep, Identity, Option, Submission } from '@genoacms/contracts/authentication'
 import { resolvePrincipal } from '../authorization/resolution.server'
+import type { Resolution } from '../authorization/resolution'
 import { formatHumanPrincipal } from '../authorization/principals'
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import type { Actor } from '#lib/script/activity/entry.js'
@@ -82,6 +83,12 @@ async function completeSignIn (identity: Identity, principal: string, { attempt,
   await recordActivity(actor, 'session.sign-in', { provider: attempt.provider }, 'succeeded')
 }
 
+// AUTHN-5, TIR-3
+function admissionFailure ({ known, context }: Resolution): SignInFailure | undefined {
+  if (known) return undefined
+  return context.fromDeclarationsOnly ? 'sign-in-unavailable' : 'invalid-credentials'
+}
+
 /**
  * Valid credentials are not admission: the provider-scoped principal must also be known to the
  * authorization data. A known user holding no roles may sign in and will simply be denied every
@@ -89,8 +96,8 @@ async function completeSignIn (identity: Identity, principal: string, { attempt,
  */
 async function admit (identity: Identity, offered: OfferedSubmission, cookies: Cookies): Promise<SignInOutcome> {
   const principal = formatHumanPrincipal(offered.attempt.provider, identity.subject)
-  const { known } = await resolvePrincipal(principal)
-  if (!known) return await failStep(offered, 'invalid-credentials', false, cookies)
+  const failure = admissionFailure(await resolvePrincipal(principal))
+  if (failure !== undefined) return await failStep(offered, failure, false, cookies)
   await completeSignIn(identity, principal, offered, cookies)
   return { outcome: 'signed-in' }
 }

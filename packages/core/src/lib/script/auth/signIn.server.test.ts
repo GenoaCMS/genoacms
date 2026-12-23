@@ -432,7 +432,7 @@ describe('the sign-in limits', () => {
     expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
   })
 
-  it.fails('AUTHN-5, AUTHN-9: an identity not known from the declarations alone is unavailable and not recorded', async () => {
+  it('AUTHN-5, AUTHN-9: an identity not known from the declarations alone is unavailable and not recorded', async () => {
     principal.known = false
     principal.declarationsOnly = true
 
@@ -612,7 +612,7 @@ describe('a sign-in of several steps', () => {
     }
   })
 
-  it.fails('AUTHN-5, AUTHN-9, AUTHN-16: an identity not known from the declarations alone keeps the step', async () => {
+  it('AUTHN-5, AUTHN-9, AUTHN-16: an identity not known from the declarations alone keeps the step', async () => {
     configured.adapters.b = codeProvider()
     const { cookies, jar, token, hash } = await startPending()
     principal.known = false
@@ -1093,7 +1093,7 @@ describe('a storage outage during sign-in', () => {
     expect(startedWith).toHaveLength(1)
   })
 
-  it.fails.each(['roles.json', 'users.json'])('AUTHN-5, AUTHN-9, TIR-3: while %s cannot be read, somebody not declared is not refused', async (manifest) => {
+  it.each(['roles.json', 'users.json'])('AUTHN-5, AUTHN-9, TIR-3: while %s cannot be read, somebody not declared is not refused', async (manifest) => {
     const { login, session } = await signInAs('stored-1', name => name.endsWith(`/${manifest}`))
 
     await expect(login).rejects.toMatchObject({ code: 'sign-in-unavailable' })
@@ -1103,7 +1103,7 @@ describe('a storage outage during sign-in', () => {
     expect(startedWith).toEqual([])
   })
 
-  it.fails('AUTHN-5, AUTHN-9, MAN-3: while the keys of the manifests cannot be read, a stored account is not refused and nothing is replaced', async () => {
+  it('AUTHN-5, AUTHN-9, MAN-3: while the keys of the manifests cannot be read, a stored account is not refused and nothing is replaced', async () => {
     keysUnreachable = true
     const roles = signedRoles()
     const { login, session } = await signInAs('stored-1', () => false, { 'roles.json': roles, 'users.json': signedAccount('array:stored-1') })
@@ -1115,7 +1115,7 @@ describe('a storage outage during sign-in', () => {
     expect(session()).toBeUndefined()
   })
 
-  it.fails('AUTHN-5, AUTHN-9, MAN-3: the reading that rejects a manifest refuses no stored account', async () => {
+  it('AUTHN-5, AUTHN-9, MAN-3: the reading that rejects a manifest refuses no stored account', async () => {
     const { login: first } = await signInAs('stored-1', () => false, { 'roles.json': { damaged: true }, 'users.json': signedAccount('array:stored-1') })
 
     await expect(first).rejects.toMatchObject({ code: 'sign-in-unavailable' })

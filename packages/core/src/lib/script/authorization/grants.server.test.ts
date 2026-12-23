@@ -49,21 +49,21 @@ describe('the context of a principal', () => {
     expect(await getAuthContext('array:stranger')).toBeUndefined()
   })
 
-  it.fails.each([ROLES_PATH, USERS_PATH])('ENF-2, TIR-3: while %s cannot be read, a stored account is unavailable and a declared one works', async (path) => {
+  it.each([ROLES_PATH, USERS_PATH])('ENF-2, TIR-3: while %s cannot be read, a stored account is unavailable and a declared one works', async (path) => {
     refuseStorage('getObject', path, 'storage/outage')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')
     expect(await getAuthContext(DECLARED)).toMatchObject({ subject: DECLARED, grants: READER.grants })
   })
 
-  it.fails('ENF-2, MAN-3: the reading that rejects roles.json takes no stored account for an unknown one', async () => {
+  it('ENF-2, MAN-3: the reading that rejects roles.json takes no stored account for an unknown one', async () => {
     memory.set(ROLES_PATH, '{"damaged":true}')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')
     expect(await getAuthContext(STORED)).toMatchObject({ subject: STORED, grants: [] })
   })
 
-  it.fails('ENF-2, MAN-3: the reading that rejects users.json cannot tell, and the next one can', async () => {
+  it('ENF-2, MAN-3: the reading that rejects users.json cannot tell, and the next one can', async () => {
     memory.set(USERS_PATH, '{"damaged":true}')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')
