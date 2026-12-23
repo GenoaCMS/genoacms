@@ -143,6 +143,21 @@ describe('host construction', () => {
     expect(webhooksOf(declared)).toEqual({ attempts: 4 })
   })
 
+  it.fails('HST-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
+    const { load } = runtimes()
+    const declaring = manifest()
+    const authentication = declaring.config.authentication as unknown as Record<string, unknown>
+    authentication.passkeys = { origin: 'https://cms.example.com' }
+    const passkeysOf = (target: unknown): unknown => (target as { passkeys?: unknown }).passkeys
+    const declared = createHost({ manifest: declaring, load })
+    const absent = createHost({ manifest: manifest(), load })
+
+    expect(passkeysOf(declared)).toEqual({ origin: 'https://cms.example.com' })
+    expect(passkeysOf(absent)).toBeUndefined()
+    authentication.passkeys = { origin: 'https://admin.example.com', label: 'Security key' }
+    expect(passkeysOf(declared)).toEqual({ origin: 'https://admin.example.com', label: 'Security key' })
+  })
+
   it('HST-7: close() forgets constructed providers', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })

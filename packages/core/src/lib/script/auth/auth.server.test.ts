@@ -78,7 +78,7 @@ vi.mock('./providers.server', () => ({
       ? { kind: 'identity', identity: admitted.value }
       : { kind: 'failed', failure: credentials.failure, retry: false }
   },
-  revalidate: async (...args: unknown[]) => { revalidated.push(args); return await revalidation.answer() }
+  revalidate: async (subject: string, provider: string) => { revalidated.push([subject, provider]); return await revalidation.answer() }
 }))
 
 vi.mock('#lib/script/activity/record.server.js', () => ({

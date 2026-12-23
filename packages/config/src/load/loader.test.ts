@@ -560,3 +560,103 @@ describe('a provider\'s label', () => {
     expect(await issuesOf(config)).toContainEqual({ code: 'config/integer-key', path: 'authentication.providers.1', message: INTEGER_KEY })
   })
 })
+
+const INVALID_ORIGIN = 'must be the origin people open the CMS at, such as https://cms.example.com'
+const PASSKEY_ORIGINS = ['https://cms.example.com', 'https://cms.example.com:8443', 'http://localhost:5173', 'https://localhost']
+const REFUSED_ORIGINS: Array<{ origin: unknown }> = [
+  undefined,
+  '',
+  5,
+  'https://cms.example.com/',
+  'https://cms.example.com/admin',
+  'https://CMS.example.com',
+  'https://cms.example.com:443',
+  'http://cms.example.com',
+  'ftp://cms.example.com',
+  'https://192.0.2.1',
+  'https://[2001:db8::1]'
+].map(origin => ({ origin }))
+
+function withPasskeys (passkeys: unknown): Record<string, any> {
+  const config = baseConfig()
+  config.authentication.passkeys = passkeys
+  return config
+}
+
+const invalidPasskeys = (path: string, message: string): ConfigIssue => ({ code: 'config/invalid-passkeys', path, message })
+
+describe('the passkeys stanza', () => {
+  it.each(PASSKEY_ORIGINS.map(origin => ({ origin })))('LDR-25, LDR-17: a passkeys stanza reaches the manifest: $origin', async ({ origin }) => {
+    for (const passkeys of [{ origin }, { origin, label: 'Security key' }]) {
+      clearLoadCache()
+      const { root } = project({ config: configSource(withPasskeys(passkeys)) })
+
+      const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+      expect((manifest.config.authentication as { passkeys?: unknown }).passkeys).toEqual(passkeys)
+    }
+  })
+
+  it.fails.each(REFUSED_ORIGINS)('LDR-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
+    expect(await issuesOf(withPasskeys({ origin }))).toEqual([invalidPasskeys('authentication.passkeys.origin', INVALID_ORIGIN)])
+  })
+
+  it.fails('LDR-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
+    const origin = 'https://cms.example.com'
+    const notAnObject = invalidPasskeys('authentication.passkeys', 'must be an object')
+    const cases: Array<[unknown, ConfigIssue]> = [
+      [true, notAnObject],
+      [null, notAnObject],
+      [[], notAnObject],
+      ...['', 'a'.repeat(65), 'Pass\nkey', 'Passkey ', ' Passkey'].map((label): [unknown, ConfigIssue] =>
+        [{ origin, label }, invalidPasskeys('authentication.passkeys.label', INVALID_LABEL)]),
+      [{ origin, rpId: 'cms.example.com' }, invalidPasskeys('authentication.passkeys.rpId', 'is not a passkey setting')]
+    ]
+
+    for (const [passkeys, issue] of cases) {
+      clearLoadCache()
+      expect(await issuesOf(withPasskeys(passkeys)), JSON.stringify(passkeys)).toEqual([issue])
+    }
+  })
+
+  it.fails('LDR-1: with passkeys the authentication providers may be empty, but not absent', async () => {
+    const passkeys = { origin: 'https://cms.example.com' }
+    const missing = { code: 'config/missing-providers', path: 'authentication.providers', message: 'at least one provider is required' }
+    const withAuthentication = (authentication: object) => ({ ...baseConfig(), authentication: { cookieName: '__session', ...authentication } })
+
+    expect(await issuesOf(withAuthentication({ providers: {}, passkeys }))).toEqual([])
+    clearLoadCache()
+    expect(await issuesOf(withAuthentication({ providers: {} }))).toEqual([missing])
+    clearLoadCache()
+    expect(await issuesOf(withAuthentication({ passkeys }))).toEqual([missing])
+    clearLoadCache()
+    expect(await issuesOf({ ...withPasskeys(passkeys), languages: { providers: {} } }))
+      .toEqual([{ ...missing, path: 'languages.providers' }])
+  })
+
+  it.fails('TIR-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
+    const assignments = { 'passkey:filip': ['Administrator'] }
+    const declaring = withPasskeys({ origin: 'https://cms.example.com' })
+    declaring.authorization.assignments = assignments
+    const without = baseConfig()
+    without.authorization.assignments = assignments
+
+    expect(await issuesOf(declaring)).toEqual([])
+    clearLoadCache()
+    expect(codesAt(await issuesOf(without))).toEqual(['authorization/unknown-provider authorization.assignments.passkey:filip'])
+  })
+
+  it.fails('TIR-1: no authentication provider may be named passkey', async () => {
+    const reserved = {
+      code: 'authentication/provider-key',
+      path: 'authentication.providers.passkey',
+      message: 'authentication/provider-key: passkey is reserved for the passkeys of GenoaCMS itself; rename the provider.'
+    }
+
+    for (const config of [withPasskeys({ origin: 'https://cms.example.com' }), baseConfig()]) {
+      clearLoadCache()
+      config.authentication.providers.passkey = config.authentication.providers.array
+      expect(await issuesOf(config)).toEqual([reserved])
+    }
+  })
+})
