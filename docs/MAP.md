@@ -363,6 +363,7 @@ flowchart LR
 | AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-18 · The webauthn step (new) | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-19 · The session a cookie may name (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -432,6 +433,7 @@ flowchart LR
 | CMP-13 · Document reference attributes | unit | NJ1c, NJ5d | [architecture/components.md](architecture/components.md) |
 | CMP-14 · Choosing the accepted collections | unit, e2e | NJ1c | [architecture/components.md](architecture/components.md) |
 | CMP-15 · Prop names | unit, e2e | NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
+| CMP-16 · A component identifier is one name (new) | unit | — | [architecture/components.md](architecture/components.md) |
 | COL-1 · Where collections come from | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
 | COL-2 · Resolving a definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
 | COL-3 · The catalog a principal sees | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |

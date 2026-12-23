@@ -404,7 +404,8 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CF25 | *History.* **A provider that answers `null` to `authenticate` crashes the sign-in.** `isRejection(null)` is false, so `signIn` reports `signed-in` with no identity, and `login` throws a `TypeError` reading its subject: the user sees `Login failed`, not one of AUTHN-5's three messages. The provider violates AUTHN-2, and a provider written before RFC-0030 does exactly this. Found 2026-10-02 by CS3, by reading. | fixed, RFC-0030 |
 | CF72 | **A form whose body is damaged is answered with a server error.** A `multipart/form-data` body that is cut off makes `request.formData()` throw, and nothing catches it. The login page answers 500 instead of `sign-in-expired` (AUTHN-5), and a fault is logged. Nobody is signed in, and the pending sign-in stays. It predates RFC-0079, and the other forms of core, 11 more `+page.server.ts` files, read their bodies the same way. | open; to be fixed for all forms together |
 | CF73 | *History.* **Somebody with the right password is told that their details are wrong, while the stored accounts cannot be read.** Core takes a stored account it cannot look up for an unknown one: resolution then knows only declared principals (`authorization.md` TIR-3), and core's sign-in ignores that. The reading that rejects a damaged manifest does the same. The attempt counts as a failure, so repeating it can end in `too-many-attempts`. AUTHN-5 does not tell the two apart either. Found 2026-12-23 while checking the design of passkeys. | fixed, RFC-0081 (`2f6b9b22`) |
-| CF74 | **A short storage outage signs people out for good.** `loadFamily` (`session.server.ts`) takes every error of reading a session for a session that does not exist. When an access token expires during the outage, core refuses the renewal as `unknown-session`, tries to delete the session and clears the cookie. The person has to sign in again. AUTHN-7 keeps the session when the provider fails and says nothing about storage failing. It predates RFC-0081. Found 2026-12-23 by its check. | open |
+| CF74 | **A short storage outage signs people out for good.** `loadFamily` (`session.server.ts`) takes every error of reading a session for a session that does not exist. When an access token expires during the outage, core refuses the renewal as `unknown-session` and clears the cookie, though the session is still stored. The person has to sign in again. AUTHN-7 keeps the session when the provider fails and says nothing about storage failing. It predates RFC-0081. Found 2026-12-23 by its check. | RFC-0082 |
+| CF75 | **Anyone can delete JSON files of the default bucket, without signing in.** A sign-out needs no session and deletes the one its cookie names. The cookie is not signed, and core put the identifier into the object's path as it came. `../roles` names the roles manifest, `../../../content/x` any object `content/x.json`. Shown 2026-12-23 against memory storage. In every release of `core` from 0.1.0 to 0.9.0. No statement said what a cookie may name. | RFC-0083 |
 
 ### Open questions
 
@@ -783,7 +784,8 @@ and `null` otherwise.
 
 When the result is `null`, core revokes the family and clears the cookie, and the user signs in
 again. When the result is a failure, or the family cannot be removed, the request fails and the family
-and the cookie are left unchanged. Otherwise the renewed access token carries the session family's
+and the cookie are left unchanged. The same holds when the family, or the key that signed it, cannot be read.
+A family that is not stored, or that does not verify, is no session: core clears the cookie. Otherwise the renewed access token carries the session family's
 `provider` and the email `getIdentity` returned, as returned, also when another request rotated the
 family first and the rotation is not written.
 
@@ -981,6 +983,19 @@ Labels are shown as plain text, never as HTML. A form shown again after a failur
 
 - Test: `packages/core/src/lib/script/auth/submission.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/e2e/signIn.test.ts`
 - Level: unit, e2e
+
+#### AUTHN-19 · The session a cookie may name
+
+The session cookie is not signed, so anyone can write one. Core takes a session identifier from it only when
+it has the form of those core makes: a UUID in lowercase, as `crypto.randomUUID()` returns it.
+
+A cookie with any other identifier is read as one without a refresh token: its access token alone decides
+whether the request is signed in. Core reads, writes and deletes no session object for it, and a sign-out
+clears the cookie. To the session store, such an identifier names no session, whoever passes it.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0083)
 
 #### AUTHN-13 · The array adapter
 
