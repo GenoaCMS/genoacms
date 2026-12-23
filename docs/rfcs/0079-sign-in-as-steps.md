@@ -310,7 +310,8 @@ It is a signed envelope (ENV-1) of type `genoacms.pendingSignIn.v1` in the defau
 
 ```text
 .genoacms/security/sign-in/pending-<h>.json
-  <h>: the lowercase hexadecimal SHA-256 of its token, 32 random bytes in base64url without padding
+  <h>: the lowercase hexadecimal SHA-256 of the UTF-8 bytes of its token
+  the token: 32 random bytes in base64url without padding
 ```
 
 ```ts
@@ -398,10 +399,11 @@ field, the checks about it are skipped. These are new:
 
 - `signIn` follows AUTHN-2 and offers the first step of every identity of the fixture.
 - Every step but the last answers a `Challenge` that follows AUTHN-2 and offers the next step. No `state` contains a value the suite enters into a `password` or `code` field.
-- A wrong value of a `code` field, and an empty one, answer `{ rejected: 'credentials' }`, with or without `retry`. The right last step is given once in the whole run.
+- A wrong value of a `code` field, and an empty one, answer `{ rejected: 'credentials' }`, with or without `retry`. On the first screen it is without. The right last step of several is given once in the whole run, so the generated sequence repeats only the first one.
 - When the first step has no password, an unknown email is answered as the fixture's is: with the same reason, or with a `Challenge` that offers the same options.
 - The last step of `severalSteps` returns its exact `Identity`.
-- The steps of `disabled` are given once. One of them returns `disabled` or `credentials`, and none returns an `Identity`.
+- The steps of `disabled` are given once, and a single one is repeated in the generated sequence too. One of them returns `disabled` or `credentials`, and none returns an `Identity`. `disabled` comes only once a step had a `password`, `code` or `text` field.
+- `getIdentity` returns the exact `Identity` of `severalSteps` too.
 
 The checks of wrong passwords, unknown emails and `getIdentity` stay as they are. They go through
 `respond`.
@@ -599,7 +601,8 @@ function asksForPassword (step: Step): boolean
 function keptValues (step: FormStep, values: Submission['values']): Record<string, string>
 
 // entries.ts
-interface LoginEntry { provider: string, option: string, name: string, address: string, step: FormStep }
+/** `name` lists the entry, and `label` is the option's own, for the button of a form without fields (AUTHN-17). */
+interface LoginEntry { provider: string, option: string, name: string, label: string, address: string, step: FormStep }
 interface OfferedProvider { key: string, label: string, signIn: readonly Option<FormStep>[] }
 /** `configured` counts the providers of the config, also those left out (AUTHN-15). */
 function entriesOf (offered: OfferedProvider[], configured: number): LoginEntry[]
@@ -633,6 +636,10 @@ type Answer =
 async function firstScreenOf (provider: string): Promise<readonly Option<FormStep>[] | undefined>
 /** Never rejects. Logs a rejection and a failure (AUTHN-5). An `agent:` subject fails as `invalid-credentials`. */
 async function respond (provider: string, submission: Submission): Promise<Answer>
+
+// limits.ts
+/** AUTHN-10. Normalizes the identifier, as `pairKey` does. */
+function accountKey (provider: string, identifier: string): string
 
 // limits.server.ts: one argument instead of an email and an address
 interface Attempt { provider: string, identifier: string | null, address: string, passwordAccepted: boolean }
@@ -679,6 +686,7 @@ How `submitSignIn` works:
 | `readPending` answers `undefined` | `sign-in-expired` |
 | The token's hash is not the form's `pending` | `next-step`, and nothing changes |
 
+- Failures and rejections are logged as today: `[genoacms:auth] provider <key> failed: <message>` and `[genoacms:auth] provider <key> rejected the sign-in: <reason>`. A first screen that cannot be had counts as a failure.
 - The expiry is computed when the first submission arrives, before the provider is called.
 - `resolvePrincipal` decides admission, and a rejection of it still fails the request.
 - Signed in: `openSession`, then `dropPending`, `clearFailures` and the activity entry `session.sign-in`, in this order.
@@ -719,7 +727,7 @@ export const actions = {
 - `FirstScreen` shows the entry `named ?? remembered ?? first`, as a `$derived`. `remembered` is read in `onMount`, only when `named` is null and every visible input is empty. An address that no entry has is ignored.
 - The browser keeps the entry's address in `localStorage` as `genoacms.lastSignIn`, written when a first screen is submitted. A storage that throws is ignored.
 - With more than one entry the open one's name stands above its form, and the list has the heading `Other ways to sign in`.
-- `StepForm` holds its values in `$state`, starting from `kept`. After a failure it calls `invalidateAll()`, then `applyAction(result)`, and empties every field that is no `email` or `username`.
+- `StepForm` holds its values in `$state`, starting from `kept`. After a failure it calls `refreshAll()`, then `applyAction(result)`, and empties every field that is no `email` or `username`.
 - It is keyed on the entry's address, and on `pending` and the option for a later step.
 - The button says `Login` on a first screen and `Continue` on a later step. A form without fields has the option's label. The second button of a later step says `Start again`.
 - `alertPending('Logging in')` stays, and the failure toast goes. The toast `Logged in` appears only for a redirect to `/dashboard`, because a next step is a redirect too.
@@ -783,7 +791,7 @@ interface SteppedOptions { users: Secret<SteppedUser[]> }
 | `code`, `Code`, a `code` field | next step | the `Identity` | `credentials` with `retry` |
 | `backup`, `Backup code`, a `text` field | next step | the `Identity` | `credentials` without `retry` |
 
-Its `state` is `code:<subject>`, and `code:` alone for an unknown address. It sends no mail.
+The fields are named `email`, `password`, `code` and `backup`. Its `state` is `code:<subject>`, and `code:` alone for an unknown address. It sends no mail.
 
 ### Conformance (`packages/conformance/`)
 
@@ -801,6 +809,7 @@ Its `state` is `code:<subject>`, and `code:` alone for an unknown address. It se
 | :-- | :-- |
 | `packages/contracts/src/authentication/types.d.ts`, `adapter.d.ts`, `index.js`, `index.d.ts` | AUTHN-2, AUTHN-14 |
 | `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts` | Their tests |
+| `packages/contracts/package.json` | `fast-check` as a `devDependency`, in the version the other packages use |
 | `packages/conformance/src/authentication.js`, `src/index.d.ts`, `README.md` | CONF-4 |
 | `packages/conformance/test/authentication.test.js`, `test/memory.js`, `test/mutants/authentication.js`, `test/mutants/authentication.mutant.js`, `test/index.test-d.ts` | CONF-4, CONF-6 |
 | `packages/config/src/config.ts`, `src/providers.ts`, `src/load/rules.ts`, `src/host/index.ts`, `README.md` | CFG-3, CFG-4, LDR-12, LDR-24, HST-6 |
@@ -828,15 +837,21 @@ A test this section does not name keeps its title and its assertions, and only i
 `authenticate(email, password)` becomes `respond` with the option `password`, and `login(email, password, …)`
 becomes `submitSignIn` with that form.
 
+What core's functions take and answer has a new shape, so some assertions name it. In `providers.server.test.ts`,
+the tests about an identity's form and about `agent:` subjects expect an `Answer`. In `signIn.server.test.ts`, the
+tests of the limits expect an `Attempt`. In `limits.server.test.ts`, the test of a failing deletion lets only the
+pair's deletion fail, because there are two.
+
 ### `packages/contracts/src/authentication.test.js` (unit)
 
 The first row replaces `AUTHN-2: isRejection accepts only the three RejectionReason values`.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AUTHN-2: isRejection accepts the four reasons, and retry beside credentials only` | Every reason, alone, with `retry: true`, `retry: false` and `retry: undefined`, and the invalid values of today's test | `isRejection` reads each | `true` for a reason alone or with `retry` undefined, and for `credentials` with `true`. `false` for the rest, `second-factor-required` included |
+| `AUTHN-2: isRejection accepts the four reasons, and retry beside credentials only` | Every reason, alone, with `retry` being `true`, `undefined`, `false` and values that are only truthy, and the invalid values of today's test | `isRejection` reads each | `true` for a reason alone or with `retry` undefined, and for `credentials` with `true`. `false` for the rest, `second-factor-required` included |
 | `AUTHN-2: isChallenge accepts a challenge that follows every rule` | One with a form of each field type, one with a form without fields, one with several options | `isChallenge` reads each | `true` |
 | `AUTHN-2: isChallenge refuses each broken rule` | A valid challenge with one thing broken: no options, no `state`, an empty or repeated `id` or `name`, an empty label, an unknown `kind` or type, two fields saying who signs in | `isChallenge` reads each | `false` |
+| `AUTHN-2: isChallenge refuses each broken rule` | `null`, a list, and a function with the members of a challenge | `isChallenge` reads each | `false` |
 | `AUTHN-2: isChallenge never throws` | Generated values of any shape | `isChallenge` reads each | A boolean (property-based) |
 | `AUTHN-14: passwordSignIn offers an email and a password` | — | `signIn` is read | Exactly the option of AUTHN-14, and it follows AUTHN-2 |
 | `AUTHN-14: respond hands the values to authenticate unchanged and answers what it answers` | An `authenticate` that notes its calls and answers an identity, a challenge and a rejection in turn, and generated emails and passwords | `respond` is called for `password` | One call with exactly the two values, and the very same answer |
@@ -889,11 +904,13 @@ the title of the suite's test that fails, the others give the mutant.
 | :-- | :-- | :-- | :-- |
 | `AUTHN-2: the first screen follows the contract and offers the fixture's first steps` | Mutants with a repeated option `id`, and without the fixture's option | The suite runs | This test fails, and the tests that need the option |
 | `AUTHN-2: the steps of the identity return exactly it` | A mutant whose identity has another email. It replaces `AUTHN-2: the fixture's credentials return its identity` | The suite runs | This test and the sequence test fail |
-| `AUTHN-2: every step but the last offers the next one` | Mutants whose challenge has an empty label, does not offer the next step, or whose `state` holds the password or the right code | The suite runs | This test fails |
-| `AUTHN-2: a wrong code and an empty one are rejected for credentials` | Mutants that accept any code, accept the empty one, throw for the empty one, or answer `disabled` | The suite runs | This test fails |
+| `AUTHN-2: every step but the last offers the next one` | Mutants whose challenge has an empty label, does not offer the next step, or whose `state` holds the password or the right code | The suite runs | This test fails. Without the next step, the wrong-code test fails too |
+| `AUTHN-2: a wrong code and an empty one are rejected for credentials` | Mutants that accept any code, accept the empty one, throw for the empty one, or answer `disabled`. With the code on the first screen, mutants that ignore it, or allow a retry | The suite runs | This test fails |
 | `AUTHN-2: the steps of the identity in several steps return exactly it` | A mutant that answers `credentials` to its right code | The suite runs | This test fails |
 | `AUTHN-2: an unknown email is answered as a known one` | On the first screen without a password, mutants that reject an unknown email, or offer it another option | The suite runs | This test fails |
 | `AUTHN-2: the steps of a disabled identity never sign it in` | A mutant that signs it in. It replaces `AUTHN-2: a disabled identity's correct password is rejected` | The suite runs | This test and the sequence test fail |
+| `AUTHN-2: the steps of a disabled identity never sign it in` | A mutant that answers `disabled` to the email alone, on the first screen without a password | The suite runs | This test fails |
+| `AUTHN-4: getIdentity returns the fixture's identity` | A mutant that answers `null` for the identity in several steps | The suite runs | This test and the sequence test fail |
 
 `CONF-4: an adapter that only throttles or alternates allowed rejections passes the suite` gets one more
 conforming adapter. It accepts each right code once and answers a wrong one without `retry`.
@@ -921,7 +938,7 @@ conforming adapter. It accepts each right code once and answers a wrong one with
 | :-- | :-- | :-- | :-- |
 | `AUTHN-15: entries follow the providers' order, then each one's options` | Two providers with two options each | `entriesOf` runs | Four entries in that order |
 | `AUTHN-15: one configured provider names its entries by option` | One provider with two options | `entriesOf` runs | The two option labels |
-| `AUTHN-15: several name them by provider, and by both where it has several options` | Providers `Staff` with one option and `Guest` with two | `entriesOf` runs | `Staff`, `Guest: Password`, `Guest: Code` |
+| `AUTHN-15: several name them by provider, and by both where it has several options` | Providers `Staff` with one option and `Guest` with two | `entriesOf` runs | `Staff`, `Guest: Password`, `Guest: Code`. Each `label` is the option's own |
 | `AUTHN-15: a provider left out still counts as configured` | Two configured, one offered | `entriesOf` runs | The provider's label |
 | `AUTHN-15: an entry's address is encoded and names it back` | Generated keys and option ids with any characters | The address is parsed as a URL and given to `namedEntry` | The same entry (property-based) |
 | `AUTHN-15: an address without an option names the provider's first` | A provider with two options | `namedEntry` gets its key and `null` | Its first entry |
@@ -944,9 +961,10 @@ conforming adapter. It accepts each right code once and answers a wrong one with
 | :-- | :-- | :-- | :-- |
 | `AUTHN-16: a pending sign-in is kept signed, and its token is not in it` | In-memory storage and real signing | `keepPending` runs, then `readPending` with its token | The same pending sign-in. The object is an envelope of `genoacms.pendingSignIn.v1` and lacks the token |
 | `AUTHN-16: each pending sign-in has its own token of 32 bytes` | — | `keepPending` runs twice | Two different tokens of 43 base64url characters |
-| `AUTHN-16: an object that cannot be trusted is none` | A changed payload, a signature of another document type, a revoked key, text that is no JSON | `readPending` reads each | `undefined` |
+| `AUTHN-16: an object that cannot be trusted is none` | A changed payload, a signature of another document type, a revoked key, text that is no JSON, and a signed payload that is incomplete or expired | `readPending` reads each | `undefined` |
 | `AUTHN-16: a missing one, and one of an unknown provider, are none` | No object, and one that names a provider the config lacks | `readPending` reads each | `undefined` |
 | `AUTHN-16: a storage that cannot be read is no expiry` | A storage whose read fails | `readPending` runs | It rejects |
+| `AUTHN-16: dropping one that is gone is silent` | No object | `dropPending` runs | It resolves, and nothing is logged |
 | `AUTHN-16: a failed deletion is logged without the token` | A storage whose delete fails | `dropPending` runs | It resolves. One log line, without the token |
 
 ### `packages/core/src/lib/script/auth/providers.server.test.ts` (unit)
@@ -971,6 +989,8 @@ logs the email or the password` goes too. What they say about one provider's ans
 | :-- | :-- | :-- | :-- |
 | `AUTHN-8: the account is refused at its limit, from any address` | Five failures recorded with `passwordAccepted`, each from another address | `checkLimits` runs from a sixth address | `too-many-attempts` |
 | `AUTHN-8: the account's failures do not refuse a password` | The same five failures | `checkLimits` runs with `passwordAccepted: false` from a new address | `allowed` |
+| `AUTHN-8, AUTHN-11: the account's window and limit are the stored policy's` | A policy with 2 failures in 1 minute, and two failures from two addresses | `checkLimits` runs just before and at the end of the window | `too-many-attempts`, then `allowed` |
+| `AUTHN-8: it rejects when the account counter cannot be read` | A storage whose read of that object fails | `checkLimits` runs with `passwordAccepted` | It rejects |
 | `AUTHN-8: another provider's account with the same email is another account` | The same five failures | `checkLimits` runs for another provider from a new address | `allowed` |
 | `AUTHN-8, AUTHN-9: a sign-in without an identifier has the address counter only` | An attempt with `identifier: null` | A failure is recorded | One object, the address's |
 | `AUTHN-9: a failure before an accepted password leaves the account's counter alone` | An attempt with `passwordAccepted: false` | A failure is recorded | The pair's and the address's objects only |
@@ -980,7 +1000,7 @@ logs the email or the password` goes too. What they say about one provider's ans
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AUTHN-10: the account is keyed by its provider and the identifier` | The provider `a` and `ada@example.com` | The key is computed | `account-` and the lowercase SHA-256 of `a\nada@example.com` |
+| `AUTHN-10: the account is keyed by its provider and the identifier` | The provider `a` and ` Ada@Example.COM ` | The key is computed | `account-` and the lowercase SHA-256 of `a\nada@example.com` |
 
 ### `packages/core/src/lib/script/auth/signIn.server.test.ts` (unit)
 
@@ -990,8 +1010,9 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `CJ1f, AUTHN-16: a challenge starts no session and keeps a pending sign-in` | A provider that asks for a code | The password is submitted | `next-step`. The cookie holds a token, no session is started, no activity recorded, no failure counted |
+| `AUTHN-16: members the contract does not name are not kept` | A challenge with an extra member at each level | The password is submitted | The stored challenge has none of them |
 | `CJ1f, AUTHN-16, AUTHN-6: the next step goes to the same provider with its state` | A pending sign-in with a provider | The code is submitted | One call with exactly the code and the `state`. A session records the provider, the cookie is the session's, and the object is gone |
-| `AUTHN-16: a further challenge keeps the expiry and changes the token` | A provider with three steps, and a clock | The second step is submitted after 4 minutes | A new token and object with the first expiry. The old object is gone |
+| `AUTHN-16: a further challenge keeps the expiry and changes the token` | A provider with three steps, and a clock | The second step is submitted after 4 minutes | A new token and object with the first expiry, the identifier and `passwordAccepted: true`. The old object is gone |
 | `AUTHN-16: each result keeps or ends the pending sign-in` | A pending sign-in, and a provider giving each result of AUTHN-16's table | The step is submitted | The object, the cookie and the outcome of the row |
 | `AUTHN-16: a sign-in ends 10 minutes after its first submission` | A pending sign-in, and a clock at its expiry | The step is submitted | `sign-in-expired`, no provider called, no cookie left |
 | `AUTHN-16: an older form changes nothing` | A cookie of one pending sign-in, and a form with the hash of another | It is submitted | `next-step`, no provider called, and the object and the cookie are unchanged |
@@ -1000,9 +1021,13 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | `AUTHN-16: a first screen ends the sign-in under way` | A pending sign-in | A first screen is submitted with a wrong password | The old object and its token are gone, and the outcome is `invalid-credentials` |
 | `AUTHN-16: a storage that fails is unavailable and keeps the step` | Storage that fails while the next pending sign-in is written | A step is submitted that needs another one | `sign-in-unavailable`. The old object and the cookie are unchanged |
 | `AUTHN-5: a form that was not offered reaches no provider` | An unknown provider, an unknown option, a missing field, on the first screen and on a later step | Each is submitted | `sign-in-expired`. No provider is called and no counter is read |
+| `AUTHN-5: a provider that cannot be constructed makes its first screen unavailable` | A provider that fails to construct | Its form is submitted | `sign-in-unavailable`, and one log line with its key and the message |
 | `AUTHN-5: a challenge that cannot be signed is unavailable` | A challenge whose `state` holds a lone surrogate | The password is submitted | `sign-in-unavailable`, and a log line with the provider's key |
 | `AUTHN-8, AUTHN-16: the account counts from the step after the password` | A provider that accepts a password, and wrong codes | The password and a code are submitted | `passwordAccepted` is `false` for the first check and `true` for the second. The failure is recorded with `true` |
 | `AUTHN-8, AUTHN-16: an identifier given in a later step is kept from there` | A provider that asks a button, then a username, then a code | The three are submitted | The attempts have `null`, the username and the username |
+| `AUTHN-16: the cookie of a pending sign-in is protected as a session's is, and ends with it` | A provider with three steps, and a clock | The first step is submitted, and the second 4 minutes later | Both cookies are `httpOnly`, `sameSite: 'lax'` and for `/`. They last 600 and 360 seconds |
+| `AUTHN-16: a pending sign-in that cannot be read is unavailable and stays` | Storage that fails to read the object | The code is submitted | `sign-in-unavailable`, no provider called. The object and the cookie are unchanged |
+| `AUTHN-17: a failure gives back the email and nothing else` | A provider that refuses the password | The first screen is submitted | `kept` holds the email as typed, and no other member |
 | `AUTHN-16: starting again ends the pending sign-in` | A pending sign-in | `startAgain` runs | The object and the cookie are gone |
 | `AUTHN-5: nothing written holds a value, a state or a token` | Every branch of AUTHN-5 and AUTHN-16, with recognizable values | Each runs, with `console` and both output streams captured | None of the values, the states and the tokens |
 
@@ -1029,6 +1054,7 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `AUTHN-5: a signed-in user is redirected, and nothing they submit is processed` | A valid session | The page is loaded, and both actions are called | 303 to `/dashboard` each time. No provider is called and no cookie changes |
+| `AUTHN-16: starting again ends the sign-in and shows the first screen` | No session | The action `restart` runs | `startAgain` gets the cookies, and the answer is 303 to `/login` |
 | `AUTHN-5: each outcome has its answer` | `submitSignIn` answering each outcome | The action `submit` runs | 303 to `/dashboard`, 303 to `/login`, and 400 with the reason and the kept values |
 
 ### `packages/core/src/routes/login/login.browser.test.ts` (unit)
@@ -1036,18 +1062,22 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `AUTHN-17: each field type has its input, keyboard and autofill` | A form with one field of each type | The page is shown | In order, each with its label, `required`, and the attributes of the table |
-| `AUTHN-17: a form without fields is one button with the option's label` | The option `Continue with Acme` | The page is shown | One button with that name, and no input |
+| `AUTHN-17: a form without fields is one button with the option's label` | The option `Continue with Acme`, on a later step, and on a first screen under the name `Partners` | The page is shown | One button `Continue with Acme` each time, and no input |
 | `AUTHN-17: a label is text` | The label `<b>x</b>` on a field, an option and a provider | The page is shown | The text as it is, and no `b` element |
 | `AUTHN-17: a failure keeps the email and empties the rest` | Filled fields of every type | The submission fails | `email` and `username` keep their values. The others are empty |
+| `AUTHN-17: a page rendered after a failure starts from the kept email` | A failure with a kept email, and nothing typed | The page is shown | The email is in its field, and the password is empty |
 | `AUTHN-15: one entry shows no list` | One entry | The page is shown | Its form, no name above it and no link to another entry |
 | `AUTHN-15: the entry last submitted here is open` | Three entries, the third remembered, and an address that names none | The page is shown | The third is open, and the first two are listed as links to their addresses |
+| `AUTHN-15: a submitted first screen is remembered by its address` | Three entries, the second open | Its form is submitted | `genoacms.lastSignIn` holds its address |
 | `AUTHN-15: the address wins over the browser's memory` | The third remembered, the address naming the second | The page is shown | The second is open |
 | `AUTHN-15: an entry someone has begun to fill stays open` | The third remembered, and text in the first one's email before the page is live | The page becomes live | The first stays open, with its text |
 | `AUTHN-15: a remembered entry that is not offered is ignored` | An address remembered that no entry has | The page is shown | The first is open |
 | `AUTHN-15: a browser without storage still signs in` | A `localStorage` that throws | The page is shown and submitted | The first is open, and the form is submitted |
 | `AUTHN-5: each outcome has its message` | Each failure, on a first screen and on a later step | The page is shown | Its text in the element with the role `alert` |
+| `AUTHN-15: a page without an entry says that signing in is unavailable` | The kind `unavailable`, and a first screen without entries | The page is shown | The message of `sign-in-unavailable`, and no form |
 | `AUTHN-15: only a refused first screen with other entries suggests them` | `invalid-credentials` with one entry, with two, and on a later step | The page is shown | The suggestion with two entries only |
 | `AUTHN-16: a later step lists its other options and offers to start again` | A step with two options | The page is shown | The first open, the second a link to `/login?option=<id>`, and a button `Start again` |
+| `AUTHN-16: the form of a later step carries the pending sign-in it was shown for` | A step with a code | It is submitted | `pending` and the code are posted, and nothing is remembered as the way last used |
 | `AUTHN-16: after a retry the submitted option stays open` | A step with two options, the second one open | It is submitted and fails as `invalid-credentials` | The second is still open, with the message |
 | `AUTHN-16: a next step is not announced as signed in` | A first screen | Its submission redirects to `/login`, and another one to `/dashboard` | The toast `Logged in` for the second only |
 
