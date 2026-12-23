@@ -4,6 +4,18 @@ import runtime from './runtime.js'
 const ctx = { name: 'array', resources: [] }
 const ada = { subject: 's-ada', email: 'ada@example.com', password: 'lovelace' }
 
+const PASSWORD_OPTION = {
+    id: 'password',
+    label: 'Email and password',
+    step: {
+        kind: 'form',
+        fields: [
+            { name: 'email', label: 'Email', type: 'email' },
+            { name: 'password', label: 'Password', type: 'password' }
+        ]
+    }
+}
+
 describe('the array authentication runtime', () => {
     it('AUTHN-3: a value that is not a list is refused with an authentication/ error', () => {
         expect(() => runtime.create({ credentials: { ada } }, ctx)).toThrow(/^authentication\/missing-credentials$/)
@@ -96,6 +108,14 @@ describe('the array authentication runtime', () => {
         for (const [email, password] of [['Ada@example.com', 'Lovelace'], [' ada@example.com', 'Lovelace'], ['ada@example.com ', 'Lovelace'], [ada.email, 'lovelace'], [ada.email, 'Lovelace ']]) {
             expect(await provider.authenticate(email, password)).toEqual({ rejected: 'credentials' })
         }
+    })
+
+    it.fails('AUTHN-13, AUTHN-14: signs in through the first screen of passwordSignIn', async () => {
+        const provider = runtime.create({ credentials: [ada] }, ctx)
+
+        expect(provider.signIn).toStrictEqual([PASSWORD_OPTION])
+        expect(await provider.respond({ option: 'password', values: { email: ada.email, password: ada.password } }))
+            .toStrictEqual({ subject: ada.subject, email: ada.email })
     })
 
     it('keeps two providers independent', async () => {

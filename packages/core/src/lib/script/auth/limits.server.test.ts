@@ -320,3 +320,100 @@ describe('clearing the pair', () => {
     expect(warnings()).toEqual(['[genoacms:auth] could not clear sign-in failures: storage/unavailable'])
   })
 })
+
+interface Attempt { provider: string, identifier: string | null, address: string, passwordAccepted: boolean }
+
+const accountLimitsModule: string = './limits.server'
+const attemptLimits = async () => await import(/* @vite-ignore */ accountLimitsModule)
+
+const BY_ACCOUNT = `.genoacms/security/sign-in/account-${sha256(`a\n${EMAIL}`)}.json`
+
+const attemptFrom = (changes: Partial<Attempt> = {}): Attempt =>
+  ({ provider: 'a', identifier: EMAIL, address: ADDRESS, passwordAccepted: true, ...changes })
+
+async function failAccountFromFiveAddresses (): Promise<void> {
+  const { recordFailure } = await attemptLimits()
+  for (let host = 1; host <= 5; host++) await recordFailure(attemptFrom({ address: `198.51.100.${host}` }), NOW)
+}
+
+async function verdictFrom (changes: Partial<Attempt>): Promise<unknown> {
+  const { checkLimits } = await attemptLimits()
+  return await checkLimits(attemptFrom({ address: '198.51.100.6', ...changes }), NOW)
+}
+
+describe('the account counter', () => {
+  beforeEach(() => { storeTestPolicy() })
+
+  it.fails('AUTHN-8: the account is refused at its limit, from any address', async () => {
+    await failAccountFromFiveAddresses()
+
+    expect(await verdictFrom({})).toBe('too-many-attempts')
+  })
+
+  it.fails('AUTHN-8: the account\'s failures do not refuse a password', async () => {
+    await failAccountFromFiveAddresses()
+
+    expect(await verdictFrom({ passwordAccepted: false })).toBe('allowed')
+  })
+
+  it.fails('AUTHN-8, AUTHN-11: the account\'s window and limit are the stored policy\'s', async () => {
+    storeTestPolicy({ signInFailuresPerPair: 2, signInWindowMinutes: 1 })
+    const { checkLimits, recordFailure } = await attemptLimits()
+    const elsewhere = attemptFrom({ address: '198.51.100.6' })
+
+    await recordFailure(attemptFrom({ address: '198.51.100.1' }), NOW)
+    expect(await checkLimits(elsewhere, NOW)).toBe('allowed')
+    await recordFailure(attemptFrom({ address: '198.51.100.2' }), NOW)
+
+    expect(await checkLimits(elsewhere, NOW + 59_999)).toBe('too-many-attempts')
+    expect(await checkLimits(elsewhere, NOW + 60_000)).toBe('allowed')
+  })
+
+  it.fails('AUTHN-8: it rejects when the account counter cannot be read', async () => {
+    failOn('read', name => name === BY_ACCOUNT, () => new Error('storage/unavailable'))
+    const { checkLimits } = await attemptLimits()
+
+    await expect(checkLimits(attemptFrom(), NOW)).rejects.toThrow('storage/unavailable')
+  })
+
+  it.fails('AUTHN-8: another provider\'s account with the same email is another account', async () => {
+    await failAccountFromFiveAddresses()
+
+    expect(await verdictFrom({ provider: 'b' })).toBe('allowed')
+  })
+
+  it.fails('AUTHN-8, AUTHN-9: a sign-in without an identifier has the address counter only', async () => {
+    const { recordFailure } = await attemptLimits()
+
+    for (const passwordAccepted of [false, true]) {
+      memory.clear()
+      storeTestPolicy()
+
+      await recordFailure(attemptFrom({ identifier: null, passwordAccepted }), NOW)
+
+      expect(counters()).toEqual([BY_ADDRESS])
+    }
+  })
+
+  it.fails('AUTHN-9: a failure before an accepted password leaves the account\'s counter alone', async () => {
+    const { recordFailure } = await attemptLimits()
+
+    await recordFailure(attemptFrom({ passwordAccepted: false }), NOW)
+
+    expect(counters()).toEqual([BY_ADDRESS, PAIR])
+  })
+
+  it.fails('AUTHN-9, AUTHN-10: a completed sign-in clears the pair and the account', async () => {
+    const { recordFailure, clearFailures } = await attemptLimits()
+
+    for (const passwordAccepted of [false, true]) {
+      await recordFailure(attemptFrom(), NOW)
+      expect(counters()).toEqual([BY_ACCOUNT, BY_ADDRESS, PAIR])
+
+      await clearFailures(attemptFrom({ passwordAccepted }))
+
+      expect(counters()).toEqual([BY_ADDRESS])
+    }
+    expect(warnings()).toEqual([])
+  })
+})

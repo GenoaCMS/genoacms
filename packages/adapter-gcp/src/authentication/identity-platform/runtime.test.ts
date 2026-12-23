@@ -74,6 +74,23 @@ const replaceTimeout = (): AbortController[] => {
   return controllers
 }
 
+interface SteppedAdapter {
+  signIn: unknown
+  respond: (submission: { option: string, values: Record<string, string> }) => Promise<unknown>
+}
+
+const PASSWORD_OPTION = {
+  id: 'password',
+  label: 'Email and password',
+  step: {
+    kind: 'form',
+    fields: [
+      { name: 'email', label: 'Email', type: 'email' },
+      { name: 'password', label: 'Password', type: 'password' }
+    ]
+  }
+}
+
 beforeEach(() => {
   sent = []
   auth.constructed.length = 0
@@ -131,6 +148,18 @@ describe('signing in', () => {
     reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaPendingCredential: 'pending', mfaInfo: [] })
 
     expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ rejected: 'second-factor-required' })
+  })
+
+  it.fails('AUTH-2: the first screen asks for an email and a password', () => {
+    expect((provider() as unknown as SteppedAdapter).signIn).toStrictEqual([PASSWORD_OPTION])
+  })
+
+  it.fails('AUTH-4: a pending second factor is a step the adapter does not support', async () => {
+    reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaPendingCredential: 'pending', mfaInfo: [] })
+
+    const answer = await (provider() as unknown as SteppedAdapter).respond({ option: 'password', values: { email: 'ada@example.com', password: 'lovelace' } })
+
+    expect(answer).toEqual({ rejected: 'unsupported-step' })
   })
 
   it('AUTH-5: every credential error code is rejected for credentials, suffix or not', async () => {

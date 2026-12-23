@@ -430,6 +430,19 @@ describe('routing and reads', () => {
     expect(host.authorization.roles).toEqual({ Editor: [] })
   })
 
+  it.fails('HST-6: a provider\'s label is the config\'s, or its key', async () => {
+    const { load, creates } = runtimes()
+    const loaded: string[] = []
+    const m = manifest()
+    ;(m.config.authentication as any).providers.first.label = 'Company account'
+    const host = createHost({ manifest: m, load: async (specifier) => { loaded.push(specifier); return await load(specifier) } })
+
+    expect((host as unknown as { authenticationProviderLabels: unknown }).authenticationProviderLabels).toEqual({ first: 'Company account', second: 'second' })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(loaded).toEqual([])
+    expect(creates).toEqual([])
+  })
+
   it('HST-6: lists the authentication provider keys in config key order, constructing nothing', async () => {
     const { load } = runtimes()
     const loaded: string[] = []

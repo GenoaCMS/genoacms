@@ -497,3 +497,66 @@ describe('the webhooks stanza', () => {
     }
   })
 })
+
+const INVALID_LABEL = 'must be 1 to 64 characters on one line, without surrounding whitespace'
+const INTEGER_KEY = 'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'
+const LINE_BREAKS = ['\n', '\r', '\u2028', '\u2029']
+const VALID_LABELS = ['A', 'a'.repeat(64), '😀'.repeat(64)]
+const INVALID_LABELS: unknown[] = ['', 'a'.repeat(65), ...LINE_BREAKS.map(lineBreak => `Staff${lineBreak}account`), ' Guest', 'Guest ', 5, null]
+
+function labelled (label: unknown): Record<string, any> {
+  const config = baseConfig()
+  config.authentication.providers.array.label = label
+  return config
+}
+
+describe('a provider\'s label', () => {
+  it.fails('CFG-4: authenticationProvider carries a label, and none when none is given', async () => {
+    const source = [
+      "import { authenticationProvider, inline } from '@genoacms/config'",
+      `const config = ${JSON.stringify(baseConfig())}`,
+      'const options = () => ({ credentials: inline([]) })',
+      'config.authentication.providers = {',
+      "  guest: authenticationProvider('fake-auth', options(), { label: 'Guest' }),",
+      "  empty: authenticationProvider('fake-auth', options(), {}),",
+      "  plain: authenticationProvider('fake-auth', options())",
+      '}',
+      'export default config'
+    ].join('\n')
+    const { root } = project({ config: source, linkConfigPackage: true })
+
+    const { providers } = (await loadConfig({ root, mode: 'development', onWarning: silent })).config.authentication as { providers: Record<string, object> }
+
+    expect(providers.guest).toHaveProperty('label', 'Guest')
+    expect(Object.keys(providers.empty)).not.toContain('label')
+    expect(Object.keys(providers.plain)).not.toContain('label')
+  })
+
+  it('LDR-24, LDR-17: a valid label reaches the manifest', async () => {
+    for (const label of VALID_LABELS) {
+      clearLoadCache()
+      const { root } = project({ config: configSource(labelled(label)) })
+
+      const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+      expect(manifest.config.authentication.providers.array, label).toHaveProperty('label', label)
+    }
+  })
+
+  it.fails('LDR-24: any other label is refused', async () => {
+    for (const label of INVALID_LABELS) {
+      clearLoadCache()
+
+      expect(await issuesOf(labelled(label)), JSON.stringify(label)).toEqual([
+        { code: 'config/invalid-label', path: 'authentication.providers.array.label', message: INVALID_LABEL }
+      ])
+    }
+  })
+
+  it.fails('LDR-12: the message says that providers are offered in key order', async () => {
+    const config = baseConfig()
+    config.authentication.providers = { 1: config.authentication.providers.array }
+
+    expect(await issuesOf(config)).toContainEqual({ code: 'config/integer-key', path: 'authentication.providers.1', message: INTEGER_KEY })
+  })
+})

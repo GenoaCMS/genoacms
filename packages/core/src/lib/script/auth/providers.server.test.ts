@@ -12,7 +12,8 @@ const EMAIL = 'ada@example.com'
 const PASSWORD = 'lovelace-secret'
 const ada: Identity = { subject: 's-ada', email: EMAIL }
 
-type Provider = Partial<Adapter> | Error
+type SteppedProvider = Omit<Partial<Adapter>, 'signIn' | 'respond'> & { signIn?: unknown, respond?: (submission: unknown) => Promise<unknown> }
+type Provider = SteppedProvider | Error
 
 const configured: { providers: Record<string, Provider> } = { providers: {} }
 const calls: string[] = []
@@ -25,6 +26,11 @@ vi.mock('#lib/script/host.server.js', () => ({
       if (provider === undefined) throw new Error(`provider/not-found: ${key}`)
       if (provider instanceof Error) throw provider
       return {
+        get signIn () { return provider.signIn },
+        respond: async (submission: unknown) => {
+          calls.push(`${key}.respond`)
+          return await provider.respond!(submission)
+        },
         authenticate: async (email: string, password: string) => {
           calls.push(`${key}.authenticate`)
           return await provider.authenticate!(email, password)
@@ -451,5 +457,153 @@ describe('the cases CS4 found untested', () => {
     await revalidate(UNNORMALIZED.subject, undefined)
 
     expect(asked).toStrictEqual([UNNORMALIZED.subject, UNNORMALIZED.subject])
+  })
+})
+
+const respondingModule: string = './providers.server'
+const stepped = async () => await import(/* @vite-ignore */ respondingModule)
+
+const TYPED_EMAIL = 'Recognizable.Person@Example.test'
+const TYPED_PASSWORD = 'recognizable-password'
+const TYPED_STATE = 'recognizable-state'
+const SUBMISSION = { option: 'code', values: { email: TYPED_EMAIL, password: TYPED_PASSWORD }, state: TYPED_STATE }
+
+const codeOption = { id: 'code', label: 'Code', step: { kind: 'form', fields: [{ name: 'code', label: 'Code', type: 'code' }] } }
+const aChallenge = { options: [codeOption], state: 'state-1' }
+
+const respondingWith = (answer: unknown): SteppedProvider => ({ respond: async () => answer })
+const failingWith = (message: string): SteppedProvider => ({ respond: async () => { throw new Error(message) } })
+const offering = (signIn: unknown): SteppedProvider => ({ signIn })
+
+const failed = (failure: string, retry = false) => ({ kind: 'failed', failure, retry })
+
+const ANSWERS: Array<[string, SteppedProvider, object]> = [
+  ['an identity', respondingWith(ada), { kind: 'identity', identity: ada }],
+  ['a challenge', respondingWith(aChallenge), { kind: 'challenge', challenge: aChallenge }],
+  ['credentials', respondingWith({ rejected: 'credentials' }), failed('invalid-credentials')],
+  ['credentials with retry', respondingWith({ rejected: 'credentials', retry: true }), failed('invalid-credentials', true)],
+  ['disabled', respondingWith({ rejected: 'disabled' }), failed('invalid-credentials')],
+  ['unsupported-step', respondingWith({ rejected: 'unsupported-step' }), failed('unsupported-step')],
+  ['expired', respondingWith({ rejected: 'expired' }), failed('sign-in-expired')],
+  ['a throttled error', failingWith('authentication/throttled'), failed('too-many-attempts')],
+  ['another error', failingWith('authentication/provider-failed: 503 down'), failed('sign-in-unavailable')],
+  ['none of the three', respondingWith(undefined), failed('sign-in-unavailable')]
+]
+
+const IDENTITY_AND_CHALLENGE = { ...ada, ...aChallenge }
+const IDENTITY_AND_REJECTION = { ...ada, rejected: 'credentials' }
+const CHALLENGE_AND_REJECTION = { ...aChallenge, rejected: 'credentials' }
+const NO_ANSWERS: Array<[string, unknown]> = [
+  ['null', null],
+  ['a string', 'ada'],
+  ['an identity with an empty subject', { subject: '', email: EMAIL }],
+  ['a rejection with an unknown reason', { rejected: 'second-factor-required' }],
+  ['an identity that is a challenge', IDENTITY_AND_CHALLENGE],
+  ['an identity that is a rejection', IDENTITY_AND_REJECTION],
+  ['a challenge that is a rejection', CHALLENGE_AND_REJECTION]
+]
+
+const writtenLines = (): string[] => [...warnings, ...errors, ...others]
+const forgetLines = (): void => { warnings.length = 0; errors.length = 0; others.length = 0 }
+
+describe('asking the chosen provider', () => {
+  it.fails('AUTHN-5: only the chosen provider is asked, once', async () => {
+    const submitted: unknown[][] = []
+    const noting = (key: string): SteppedProvider => ({ respond: async (...args: unknown[]) => { submitted.push([key, ...args]); return { rejected: 'credentials' } } })
+    configured.providers = { first: noting('first'), second: noting('second'), third: noting('third') }
+    const { respond } = await stepped()
+
+    await respond('second', SUBMISSION)
+
+    expect(submitted).toStrictEqual([['second', SUBMISSION]])
+    expect(calls).toEqual(['second.respond'])
+  })
+
+  it.fails('AUTHN-5: each answer has its outcome', async () => {
+    const { respond } = await stepped()
+
+    for (const [name, provider, expected] of ANSWERS) {
+      configured.providers = { chosen: provider }
+
+      expect(await respond('chosen', SUBMISSION), name).toEqual(expected)
+    }
+  })
+
+  it.fails('AUTHN-5: an answer that is none of the three is a failure', async () => {
+    const { respond } = await stepped()
+
+    for (const [name, answer] of NO_ANSWERS) {
+      forgetLines()
+      configured.providers = { 'chosen-provider': respondingWith(answer) }
+
+      expect(await respond('chosen-provider', SUBMISSION), name).toEqual(failed('sign-in-unavailable'))
+      expect(writtenLines(), name).toHaveLength(1)
+      expect(writtenLines()[0], name).toContain('chosen-provider')
+      expect(writtenLines()[0], name).toContain('authentication/invalid-answer')
+    }
+  })
+
+  it.fails('AUTHN-5: only a message starting authentication/throttled is throttled', async () => {
+    const { respond } = await stepped()
+    const cases: Array<[string, string]> = [
+      ['authentication/throttled: retry after 30s', 'too-many-attempts'],
+      ['Authentication/Throttled', 'sign-in-unavailable'],
+      ['AUTHENTICATION/THROTTLED', 'sign-in-unavailable'],
+      ['x authentication/throttled', 'sign-in-unavailable'],
+      ['authentication/provider-failed: 429 authentication/throttled', 'sign-in-unavailable']
+    ]
+
+    for (const [message, failure] of cases) {
+      configured.providers = { chosen: failingWith(message) }
+
+      expect(await respond('chosen', SUBMISSION), message).toEqual(failed(failure))
+    }
+  })
+
+  it.fails('AUTHN-5: a provider that cannot be constructed is unavailable and logged', async () => {
+    configured.providers = { 'chosen-provider': new Error('provider/secret-unavailable: chosen') }
+    const { respond } = await stepped()
+
+    expect(await respond('chosen-provider', SUBMISSION)).toEqual(failed('sign-in-unavailable'))
+    expect(writtenLines()).toHaveLength(1)
+    expect(writtenLines()[0]).toContain('chosen-provider')
+    expect(writtenLines()[0]).toContain('provider/secret-unavailable: chosen')
+  })
+
+  it.fails('AUTHN-5: rejections and failures are logged without what the user entered', async () => {
+    const { respond } = await stepped()
+    const cases: Array<[SteppedProvider, string]> = [
+      [respondingWith({ rejected: 'credentials' }), 'credentials'],
+      [respondingWith({ rejected: 'credentials', retry: true }), 'credentials'],
+      [respondingWith({ rejected: 'disabled' }), 'disabled'],
+      [respondingWith({ rejected: 'unsupported-step' }), 'unsupported-step'],
+      [respondingWith({ rejected: 'expired' }), 'expired'],
+      [failingWith('authentication/provider-failed: 503 down'), 'authentication/provider-failed: 503 down']
+    ]
+
+    for (const [provider, reason] of cases) {
+      forgetLines()
+      configured.providers = { 'chosen-provider': provider }
+
+      await respond('chosen-provider', SUBMISSION)
+
+      expect(writtenLines(), reason).toHaveLength(1)
+      expect(writtenLines()[0], reason).toContain('chosen-provider')
+      expect(writtenLines()[0], reason).toContain(reason)
+      for (const typed of [TYPED_EMAIL, TYPED_PASSWORD, TYPED_STATE]) expect(writtenLines()[0].toLowerCase(), reason).not.toContain(typed.toLowerCase())
+    }
+  })
+})
+
+describe('the first screen of a provider', () => {
+  it.fails('AUTHN-15: a first screen that breaks the contract is none', async () => {
+    const { firstScreenOf } = await stepped()
+    const broken: Array<[string, unknown]> = [['absent', undefined], ['empty', []], ['a repeated id', [codeOption, codeOption]]]
+
+    for (const [name, signIn] of broken) {
+      configured.providers = { chosen: offering(signIn) }
+
+      expect(await firstScreenOf('chosen'), name).toBeUndefined()
+    }
   })
 })
