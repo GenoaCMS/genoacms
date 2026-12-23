@@ -63,4 +63,7 @@ const manifest = await loadConfig({ root: process.cwd(), mode: 'production' })
 and a config `path`, and never includes an option's value. An `authentication` or `languages` stanza
 without a provider, for instance, is `config/missing-providers`.
 
+An `authentication` provider may carry a label, which the login page lists it by:
+`authenticationProvider(adapter, options, { label: 'Company account' })`.
+
 See [`docs/architecture/configuration.md`](../../docs/architecture/configuration.md).

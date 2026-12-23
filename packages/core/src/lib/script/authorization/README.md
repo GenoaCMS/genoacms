@@ -47,7 +47,7 @@ Decision is pure and synchronous. Resolution reads storage and is where things f
                                  ▲       ▲
               declared.server.ts  ┘       └ ../signing  (envelope, key resolution)
                                     ▲
-                              auth.server.ts (login)
+                              auth/signIn.server.ts (sign-in)
 ```
 
 Dependencies point **downward and inward only**. Nothing in the model layer knows that storage

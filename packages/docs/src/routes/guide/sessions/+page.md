@@ -19,27 +19,59 @@ A subject is only unique within the provider that issued it, so a person is keye
 name on screen. The access token carries `sub` and `provider`; a token issued before upgrading carries
 no `provider`, so it is renewed from the session on the next request.
 
-## Signing in across providers
+## Choosing how to sign in
 
-A config may name several [authentication providers](/guide/config/services#Authentication). At
-sign-in GenoaCMS tries them **one at a time, in the order of their keys**:
+A config may name several [authentication providers](/guide/config/services#Authentication), and the
+user chooses which one they sign in with. The login page offers one entry for each way each provider
+declares: providers in the order of their keys, the ways of each in its own order. One entry is open
+and shows its form, and the others are listed below it by name.
 
-- a provider that recognizes the email and password returns an identity, and the trial stops;
-- a provider that does not know the user, or finds the password wrong, passes to the next;
-- a provider that knows the user and refuses them — a disabled account, a second factor GenoaCMS cannot ask for — stops the trial;
-- a provider that fails — unreachable, throttled, misconfigured — is logged, and passes to the next.
+| Case | An entry's name |
+| :--- | :--- |
+| one provider is configured | the label of the provider's option, such as *Email and password* |
+| several, and this one has one way | the provider's [`label`](/guide/config/providers#Labels), or its key |
+| several, and this one has several | `<provider's label>: <option's label>` |
 
-An identity is admitted only if the authorization data knows its `<provider>:<subject>` principal key. A user sees one of three
-messages, and never which provider answered or why:
+The open entry is the one the address names (`/login?provider=<key>&option=<id>`), else the one last
+submitted in this browser, else the first. Choosing an entry and signing in work without JavaScript.
+
+**Only the chosen provider sees what the user enters.** GenoaCMS never tries another one, so one
+provider's outage does not affect the users of another. A provider that cannot be constructed is left
+out of the page and logged.
+
+## Signing in step by step
+
+A provider may ask for more after the first form, such as a code. GenoaCMS then shows the next step,
+starts no session yet, and sends what the user enters to the same provider. A step can offer several
+ways, such as a code or a backup code. The sign-in ends ten minutes after its first submission, and
+every later step offers to start again.
+
+An identity is admitted only if the authorization data knows its `<provider>:<subject>` principal key.
+A user who is not signed in sees one of these messages, and never why:
 
 | Message | When |
 | :--- | :--- |
-| invalid credentials | every provider refused, or the authorization data does not know the identity |
-| too many attempts | no provider decided, and at least one was throttled |
-| sign-in unavailable | no provider decided, and at least one failed; or none is configured |
+| These sign-in details were not accepted | the provider refused them, or the authorization data does not know the identity |
+| Too many attempts. Try again later | a failure limit is reached, or the provider is throttled |
+| Sign-in is unavailable right now. Try again later | the provider failed, or a counter or the pending sign-in could not be read or written |
+| This account needs a sign-in step that GenoaCMS does not support. Ask an administrator | the service requires a step the adapter cannot offer |
+| The sign-in expired. Start again | the sign-in was pending for too long, or the form no longer fits it |
 
 Each refusal and each failure is logged with the provider's key and the reason. No log line holds
-the email or the password.
+anything the user entered.
+
+## Failure limits
+
+GenoaCMS counts failed sign-ins and refuses further ones before asking the provider:
+
+| Counter | Counts failures of | Limit ([security policy](/guide/storage-layout)) |
+| :--- | :--- | :--- |
+| address | the client address | `signInFailuresPerAddress` |
+| pair | the email or username and the client address | `signInFailuresPerPair` |
+| account | the provider and the email or username, on steps after an accepted password, from any address | `signInFailuresPerPair` |
+
+The account counter keeps a code from being guessed. A completed sign-in clears the pair's and the
+account's failures.
 
 ## Two tokens, one cookie
 

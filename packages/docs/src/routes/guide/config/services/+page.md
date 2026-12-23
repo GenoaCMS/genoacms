@@ -18,9 +18,10 @@ authentication: {
 }
 ```
 
-At sign-in the providers are tried **one at a time, in key order**, until one recognizes the user.
-Several providers can therefore serve one instance — an identity platform for editors and a fixed
-list for a break-glass administrator, for example.
+Several providers can serve one instance — an identity platform for editors and a fixed list for a
+break-glass administrator, for example. The login page offers them in key order, and the user
+[chooses one](/guide/sessions#Choosing-how-to-sign-in). With several, give each a
+[label](/guide/config/providers#Labels) the users recognize.
 
 :::info[Ensure cookie name is valid]
 Some cloud hosting services strip cookies from requests and allow only specific ones. To avoid

@@ -140,12 +140,14 @@ Signs users in against Identity Platform (and Firebase Authentication) with emai
 | `apiKey` | string secret | none | An API key for signing in. Without it, the call carries the runtime identity's access token (scope `https://www.googleapis.com/auth/identitytoolkit`). |
 | `credentials` | service-account key, JSON | Application Default Credentials | Only for running outside Google Cloud. |
 
+The sign-in form asks for an email and a password.
+
 Sign-in results:
 
 | Outcome | Result |
 | :-- | :-- |
 | Success | `{ subject, email }`, taken from the response. |
-| A second factor is required | `{ rejected: 'second-factor-required' }`. There is no second step. |
+| A second factor is required | `{ rejected: 'unsupported-step' }`. The adapter offers no second step yet, so the user reads that the account needs a step GenoaCMS does not support. |
 | `INVALID_LOGIN_CREDENTIALS`, `EMAIL_NOT_FOUND`, `INVALID_PASSWORD`, `INVALID_EMAIL`, `MISSING_PASSWORD`, `USER_DISABLED` | `{ rejected: 'credentials' }`. `USER_DISABLED` is reported as `credentials` too. |
 | `TOO_MANY_ATTEMPTS_TRY_LATER` | throws `authentication/throttled`. |
 | Anything else: network error, timeout, `403`, `5xx`, an invalid key, an unlisted `400` such as `OPERATION_NOT_ALLOWED`, a `200` without a usable body | throws `authentication/provider-failed: <status> <message>`, where `<status>` is the HTTP status or `network`. |

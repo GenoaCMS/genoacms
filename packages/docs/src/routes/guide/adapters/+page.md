@@ -203,8 +203,10 @@ runStorageConformance(adapter, { bucket })
 ```
 
 `runDatabaseConformance(adapter, { collection, prefix })`, with `prefix` a name unique to the run, and
-`runAuthenticationConformance(adapter, { identity, disabled })` do the same for databases and
-authentication. Each registers a vitest suite, so call it at the top level of a test file.
+`runAuthenticationConformance(adapter, { identity, disabled, severalSteps })` do the same for databases
+and authentication. An identity of the authentication fixture is `{ subject, email, steps }`, the steps
+being what a user submits to sign in, such as
+`{ option: 'password', values: { email, password } }`. Each registers a vitest suite, so call it at the top level of a test file.
 
 :::note[Adapters are Tier-1 configuration]
 Nothing at runtime can change which adapter a service uses. Adapter declarations are immutable once
