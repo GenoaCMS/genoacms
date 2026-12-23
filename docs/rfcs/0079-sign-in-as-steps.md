@@ -69,7 +69,7 @@ flowchart TB
   subgraph core [GenoaCMS core]
     page["Login page<br/>AUTHN-15, AUTHN-17"]
     signin["Sign-in<br/>AUTHN-5"]
-    limits["Failure limits<br/>AUTHN-8 to AUTHN-11, POL-1"]
+    limits["Failure limits<br/>AUTHN-8, AUTHN-9, AUTHN-10,<br/>AUTHN-11, POL-1"]
     pending["Pending sign-ins<br/>AUTHN-16"]
     sessions[Sessions]
     signing[Signing keys]
