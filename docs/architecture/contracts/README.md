@@ -167,7 +167,7 @@ Every `C` ID, where it lives, and its state.
 | CF70 | CONF-6 promises one failing test per mutant; mutants name several | fixed, RFC-0051 | [`conformance.md`](conformance.md) |
 | CF71 | The paging test misses its inequality mutant at random | fixed, RFC-0042 (`e29ff213`) | [`conformance.md`](conformance.md) |
 | CF72 | A form whose body is damaged is answered with a server error | open | [`authentication.md`](authentication.md) |
-| CF73 | An unreadable account store reads as wrong details at sign-in | RFC-0081 | [`authentication.md`](authentication.md) |
+| CF73 | An unreadable account store reads as wrong details at sign-in | fixed, RFC-0081 (`2f6b9b22`) | [`authentication.md`](authentication.md) |
 | CF74 | A short storage outage signs people out for good | open | [`authentication.md`](authentication.md) |
 | CS8 | Falsification audit of the database contract | current | [`database.md`](database.md) |
 | CS9 | The adapter model's Specification from the types | current | [`adapter-model.md`](adapter-model.md) |

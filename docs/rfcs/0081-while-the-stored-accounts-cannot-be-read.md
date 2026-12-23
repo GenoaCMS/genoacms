@@ -2,8 +2,8 @@
 type: rfc
 number: 81
 title: While the stored accounts cannot be read
-status: draft
-commits: []
+status: auditing
+commits: [ad5287fa, 2f6b9b22]
 audit: []
 depends: [56, 79]
 architecture: [architecture/contracts/authentication.md, architecture/authorization.md, architecture/agent-access.md]

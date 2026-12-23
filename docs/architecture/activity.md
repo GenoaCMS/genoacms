@@ -377,7 +377,7 @@ revocation complete, so the entry is signed by the newly minted current key.
 | a sign-in fails | none (ACT-7) | |
 | a person signs out | `session.sign-out`, outcome `succeeded`, target `{}` | awaited; fail-open; the session ends either way |
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/sessions.server.test.ts`
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/sessions.server.test.ts`, `packages/core/src/routes/page.server.test.ts`
 - Level: unit, e2e
 
 #### ACT-4 · Denials

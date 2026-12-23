@@ -507,7 +507,7 @@ flowchart LR
 | EDT-11 · Lists | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | EDT-12 · Objects and variants | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | ENF-1 · Every operation is checked first | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation | integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| ENF-2 · No principal, no operation | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-3 · Configuration permissions | unit | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-4 · Interface gates | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ENV-1 · The envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
@@ -859,7 +859,7 @@ flowchart LR
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | ENF-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ENF-2 · No principal, no operation | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-4 · Interface gates | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
