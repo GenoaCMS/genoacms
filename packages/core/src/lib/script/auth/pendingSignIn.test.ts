@@ -86,6 +86,24 @@ describe('the object and the token of a pending sign-in', () => {
     expect(namedMembersOf(extended)).toStrictEqual(challenge)
   })
 
+  it.fails('AUTHN-18: a webauthn step is kept with its whole request and no other member', async () => {
+    const { namedMembersOf } = await pendingModule()
+    const request = {
+      challenge: 'Y2hhbGxlbmdl',
+      rpId: 'cms.example.com',
+      allowCredentials: [{ type: 'public-key', id: 'Y3JlZGVudGlhbA', transports: ['internal'] }],
+      extensions: { unknown: { deeper: true } }
+    }
+    const passkey = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request } }
+    const extended = {
+      state: 'state-1',
+      secret: 'challenge',
+      options: [{ ...passkey, secret: 'option', step: { ...passkey.step, secret: 'step', fields: [field] } }]
+    }
+
+    expect(namedMembersOf(structuredClone(extended))).toStrictEqual({ options: [passkey], state: 'state-1' })
+  })
+
   it('AUTHN-16: a session cookie is no token, and a token is no session cookie', async () => {
     const { isPendingToken } = await pendingModule()
     const session = packSessionCookie({ accessToken: 'header.payload.signature', refreshToken: randomBytes(32).toString('base64url'), familyId: 'family-1' })

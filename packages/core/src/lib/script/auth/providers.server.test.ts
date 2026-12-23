@@ -389,3 +389,21 @@ describe('the first screen of a provider', () => {
     }
   })
 })
+
+describe('a first screen that asks for a passkey', () => {
+  it('AUTHN-18, AUTHN-15: a first screen with a webauthn step is none', async () => {
+    const { firstScreenOf } = await stepped()
+    const passkey = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl' } } }
+    const screens: Array<[string, unknown[]]> = [
+      ['alone', [passkey]],
+      ['before a form', [passkey, codeOption]],
+      ['after a form', [codeOption, passkey]]
+    ]
+
+    for (const [name, signIn] of screens) {
+      configured.providers = { chosen: offering(signIn) }
+
+      expect(await firstScreenOf('chosen'), name).toBeUndefined()
+    }
+  })
+})

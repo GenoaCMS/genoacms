@@ -17,7 +17,7 @@ const MINUTE = 60_000
 const START = 1_700_000_000_000
 
 type Operation = 'read' | 'write' | 'delete'
-interface Submitted { option: string, values: Record<string, string>, state?: string }
+interface Submitted { option: string, values: Record<string, string>, state?: string, credential?: unknown }
 interface FakeAdapter {
   signIn: unknown[]
   respond: (submission: Submitted) => Promise<unknown>
@@ -178,11 +178,12 @@ const codeProvider = (key = 'b', code: () => unknown = () => admitted.value): Fa
 
 const askedFor = (optionId: string) => asked.filter(([, submission]) => submission.option === optionId)
 
-interface Posted { provider?: string | null, option: string, values?: Record<string, string>, pending?: string }
+interface Posted { provider?: string | null, option: string, values?: Record<string, string>, pending?: string, credential?: string }
 
-function posted ({ provider = null, option: optionId, values = {}, pending }: Posted) {
+function posted ({ provider = null, option: optionId, values = {}, pending, credential }: Posted) {
   const data = new FormData()
   if (pending !== undefined) data.set('pending', pending)
+  if (credential !== undefined) data.set('credential', credential)
   for (const [name, value] of Object.entries(values)) data.set(`field.${name}`, value)
   return { provider, option: optionId, data }
 }
@@ -785,6 +786,49 @@ describe('a sign-in of several steps', () => {
 
     await startAgain(cookies)
 
+    expect(pendingNames()).toEqual([])
+    expect(jar.size).toBe(0)
+  })
+})
+
+describe('a sign-in with a passkey step', () => {
+  const PASSKEY_OPTION = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl', rpId: 'localhost' } } }
+  const PASSKEY_CHALLENGE = { options: [PASSKEY_OPTION], state: 'state-passkey' }
+  const CREDENTIAL = {
+    id: 'Y3JlZGVudGlhbA',
+    rawId: 'Y3JlZGVudGlhbA',
+    type: 'public-key',
+    response: { clientDataJSON: 'e30', authenticatorData: 'ZGF0YQ', signature: 'not a signature' },
+    clientExtensionResults: {}
+  }
+
+  beforeEach(() => {
+    configured.adapters.b = stepped('b', { password: () => PASSKEY_CHALLENGE, passkey: () => admitted.value })
+  })
+
+  it.fails('AUTHN-18: a credential goes to the provider with the state, and its identity signs the user in', async () => {
+    const { cookies, jar, hash } = await startPending()
+    asked.length = 0
+
+    const outcome = await submit(cookies, { option: 'passkey', pending: hash, credential: JSON.stringify(CREDENTIAL) })
+
+    expect(outcome).toEqual({ outcome: 'signed-in' })
+    expect(asked).toStrictEqual([['b', { option: 'passkey', values: {}, state: 'state-passkey', credential: CREDENTIAL }]])
+    expect(startedWith).toEqual([[identity, 'b']])
+    expect(sessionIn(jar)).toMatchObject({ refreshToken: started.token, familyId: started.familyId })
+    expect(pendingNames()).toEqual([])
+  })
+
+  it.fails('AUTHN-18: a webauthn step without a credential is refused as expired, and no provider is asked', async () => {
+    const { cookies, jar, hash } = await startPending()
+    asked.length = 0
+    limited.journal.length = 0
+
+    const outcome = await submit(cookies, { option: 'passkey', pending: hash })
+
+    expect(outcome).toEqual({ outcome: 'failed', failure: 'sign-in-expired', kept: {} })
+    expect(asked).toEqual([])
+    expect(limited.journal).toEqual([])
     expect(pendingNames()).toEqual([])
     expect(jar.size).toBe(0)
   })

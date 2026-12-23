@@ -23,6 +23,17 @@ const postedFields = (values: Record<string, string>): FormData =>
 
 const everyTypeValues = (value: string): Record<string, string> => Object.fromEntries(EVERY_TYPE.map(type => [`my-${type}`, value]))
 
+const PASSKEY_STEP = { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl' } }
+const PASSKEY = { id: 'passkey', label: 'Use a passkey', step: PASSKEY_STEP }
+const CREDENTIAL = {
+  id: 'Y3JlZGVudGlhbA',
+  rawId: 'Y3JlZGVudGlhbA',
+  type: 'public-key',
+  response: { clientDataJSON: 'e30', authenticatorData: 'ZGF0YQ', signature: 'c2lnbmF0dXJl', userHandle: null, unknownInside: [1, ' 2 3 ', { deeper: true }] },
+  clientExtensionResults: {},
+  unknown: 'kept \u00a0 as it is'
+}
+
 describe('the submitted form', () => {
   it('AUTHN-5: a submission holds the form\'s fields and nothing else', async () => {
     const { submissionOf } = await submissionModule()
@@ -77,5 +88,54 @@ describe('the submitted form', () => {
     const { keptValues } = await submissionModule()
 
     expect(keptValues(EVERY_TYPE_FORM.step, everyTypeValues('Typed'))).toEqual({ 'my-email': 'Typed', 'my-username': 'Typed' })
+  })
+})
+
+describe('the submitted credential', () => {
+  it.fails('AUTHN-18: a credential is passed on as it came, without values', async () => {
+    const { submissionOf } = await submissionModule()
+    const form = posted({ credential: JSON.stringify(CREDENTIAL), 'field.email': 'ada@example.com', pending: 'ab12' })
+
+    const submission = submissionOf(PASSKEY, form, 'state-1')
+
+    expect(submission).toStrictEqual({ option: 'passkey', values: {}, state: 'state-1', credential: CREDENTIAL })
+  })
+
+  it.fails('AUTHN-18: a credential that is missing or no JSON object makes no submission', async () => {
+    const { submissionOf } = await submissionModule()
+    const json = JSON.stringify(CREDENTIAL)
+    const without = {
+      none: posted({ pending: 'ab12' }),
+      'one posted as a field': posted({ 'field.credential': json }),
+      'a file': posted({ credential: new File([json], 'credential.json') }),
+      'an empty text': posted({ credential: '' }),
+      'broken JSON': posted({ credential: json.slice(0, -1) }),
+      null: posted({ credential: 'null' }),
+      'a list': posted({ credential: `[${json}]` }),
+      'a text': posted({ credential: JSON.stringify(json) }),
+      'a number': posted({ credential: '1' })
+    }
+
+    for (const [name, form] of Object.entries(without)) {
+      expect(submissionOf(PASSKEY, form, 'state-1'), name).toBeUndefined()
+    }
+  })
+
+  it('AUTHN-18, AUTHN-5: the submission of a form carries no credential', async () => {
+    const { submissionOf } = await submissionModule()
+    const form = posted({ 'field.email': 'ada@example.com', 'field.password': 'lovelace', credential: JSON.stringify(CREDENTIAL) })
+
+    const submission = submissionOf(PASSWORD_FORM, form, 'state-1')
+
+    expect(submission).toStrictEqual({ option: 'password', values: { email: 'ada@example.com', password: 'lovelace' }, state: 'state-1' })
+    expect('credential' in submission).toBe(false)
+  })
+
+  it.fails('AUTHN-18: a webauthn step names nobody, asks for no password and keeps nothing', async () => {
+    const { identifierIn, asksForPassword, keptValues } = await submissionModule()
+
+    expect(identifierIn(PASSKEY_STEP, {})).toBeNull()
+    expect(asksForPassword(PASSKEY_STEP)).toBe(false)
+    expect(keptValues(PASSKEY_STEP, {})).toStrictEqual({})
   })
 })

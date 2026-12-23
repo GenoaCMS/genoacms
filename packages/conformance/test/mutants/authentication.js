@@ -123,6 +123,8 @@ function locking (attempts) {
   })
 }
 
+const passkeyOption = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl' } } }
+
 /** One adapter per suite test, each violating exactly that test's assertion (CONF-4). */
 const MUTANTS = {
   'any password signs in': {
@@ -382,6 +384,10 @@ const MUTANTS = {
   'an option id is repeated': {
     tests: ['AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps'],
     adapter: () => ({ ...correct(), signIn: [...correct().signIn, ...correct().signIn] })
+  },
+  'the first screen offers a webauthn step': {
+    tests: ['AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps'],
+    adapter: () => ({ ...correct(), signIn: [...correct().signIn, passkeyOption] })
   },
   'the first screen lacks the fixture\'s option': {
     tests: [

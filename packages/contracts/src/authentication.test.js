@@ -72,6 +72,27 @@ function anythingLikeAChallenge (fc) {
   return fc.oneof(anything, challengeLike)
 }
 
+const passkeyStep = (request) => ({ kind: 'webauthn', request })
+const passkeyOption = (step) => option('passkey', step, 'Use a passkey')
+
+const REQUEST = { challenge: 'Y2hhbGxlbmdl', rpId: 'cms.example.com' }
+
+const PASSKEY_CHALLENGES = {
+  'alone': challenge(passkeyOption(passkeyStep(REQUEST))),
+  'beside a form': challenge(passkeyOption(passkeyStep(REQUEST)), option('code', formStep(field('code', 'code')))),
+  'after a form': challenge(option('code', formStep(field('code', 'code'))), passkeyOption(passkeyStep({ challenge: 'Y2hhbGxlbmdl' })))
+}
+
+const REQUESTS_WITHOUT_A_CHALLENGE = {
+  'no request': { kind: 'webauthn' },
+  'fields in place of a request': { kind: 'webauthn', fields: [] },
+  'a null request': passkeyStep(null),
+  'a request that is text': passkeyStep('Y2hhbGxlbmdl'),
+  'no challenge': passkeyStep({ rpId: 'cms.example.com' }),
+  'an empty challenge': passkeyStep({ challenge: '' }),
+  'a challenge that is a number': passkeyStep({ challenge: 1 })
+}
+
 async function passwordSignInOver (answer) {
   const calls = []
   const { passwordSignIn } = await contract()
@@ -125,6 +146,24 @@ describe('the authentication contract', () => {
     fc.assert(fc.property(anythingLikeAChallenge(fc), value => {
       expect(typeof isChallenge(value)).toBe('boolean')
     }), { numRuns: 1000 })
+  })
+
+  it.fails('AUTHN-18: isChallenge accepts a webauthn step, alone and beside a form', async () => {
+    const { isChallenge } = await contract()
+
+    for (const [name, value] of Object.entries(PASSKEY_CHALLENGES)) {
+      expect(isChallenge(value), name).toBe(true)
+    }
+  })
+
+  it.fails('AUTHN-18: isChallenge refuses a webauthn step without a request that has a challenge', async () => {
+    const { isChallenge } = await contract()
+
+    expect(isChallenge(PASSKEY_CHALLENGES.alone)).toBe(true)
+    for (const [name, step] of Object.entries(REQUESTS_WITHOUT_A_CHALLENGE)) {
+      expect(isChallenge(challenge(passkeyOption(step))), name).toBe(false)
+      expect(isChallenge(challenge(option('code', formStep()), passkeyOption(step))), `${name}, beside a form`).toBe(false)
+    }
   })
 
   it('AUTHN-14: passwordSignIn offers an email and a password', async () => {

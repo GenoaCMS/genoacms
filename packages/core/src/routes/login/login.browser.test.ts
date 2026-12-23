@@ -16,7 +16,16 @@ const MESSAGES = {
 interface Field { name: string, label: string, type: 'email' | 'username' | 'password' | 'code' | 'text' }
 interface Step { kind: 'form', fields: Field[] }
 interface Entry { provider: string, option: string, name: string, label: string, address: string, step: Step }
-interface Option { id: string, label: string, step: Step }
+interface PasskeyRequest {
+  challenge: string
+  rpId: string
+  userVerification: 'required'
+  timeout?: number
+  allowCredentials?: Array<{ type: 'public-key', id: string, transports: AuthenticatorTransport[] }>
+  hints?: string[]
+}
+interface PasskeyStep { kind: 'webauthn', request: PasskeyRequest }
+interface Option { id: string, label: string, step: Step | PasskeyStep }
 
 type LoginPage =
   | { kind: 'first-screen', entries: Entry[], named: string | null }
@@ -62,7 +71,7 @@ vi.mock('$app/forms', () => {
         })
         if (cancelled) return
         app.posted.push({ action, formData })
-        const result = app.results.shift()
+        const result = await app.results.shift()
         if (typeof callback !== 'function') return await applyAction(result)
         await callback({
           formData,
@@ -475,5 +484,245 @@ describe('a later step', () => {
 
     expect(await answeredWith('/login')).toEqual([])
     expect(await answeredWith('/dashboard')).toEqual(['Logged in'])
+  })
+})
+
+describe('a step that asks for a passkey', () => {
+  const NOT_USED = 'No passkey was used. Press the button to try again'
+  const UNSUPPORTED = 'This browser cannot use a passkey here. Try another browser, or another way to sign in'
+  const REQUEST: PasskeyStep['request'] = { challenge: 'dGhlLWNoYWxsZW5nZS1vZi10aGlzLXRlc3Q', rpId: 'localhost', userVerification: 'required' }
+  const PASSKEY_OPTION: Option = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: REQUEST } }
+  const CREDENTIAL = { id: 'Y3JlZGVudGlhbA', type: 'public-key', response: { signature: 'c2lnbmF0dXJl' }, clientExtensionResults: {} }
+
+  interface Asked {
+    publicKey: PublicKeyCredentialRequestOptions & { hints?: string[] }
+    challenge: string
+    rpId: string | undefined
+    userVerification: string | undefined
+    signal: AbortSignal | undefined
+    answer: () => void
+    refuse: () => void
+  }
+
+  const asked: Asked[] = []
+
+  const toBase64Url = (bytes: BufferSource): string =>
+    btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+
+  async function answeredByTheTest (options?: CredentialRequestOptions): Promise<Credential> {
+    const publicKey = options?.publicKey as PublicKeyCredentialRequestOptions
+    const signal = options?.signal ?? undefined
+    return await new Promise((resolve, reject) => {
+      const end = () => { reject(new DOMException('ended', 'AbortError')) }
+      if (signal?.aborted === true) end()
+      signal?.addEventListener('abort', end)
+      asked.push({
+        publicKey,
+        challenge: toBase64Url(publicKey.challenge),
+        rpId: publicKey.rpId,
+        userVerification: publicKey.userVerification,
+        signal,
+        answer: () => { resolve({ id: CREDENTIAL.id, type: CREDENTIAL.type, toJSON: () => structuredClone(CREDENTIAL) } as unknown as Credential) },
+        refuse: () => { reject(new DOMException('cancelled', 'NotAllowedError')) }
+      })
+    })
+  }
+
+  const replacedParse = Object.getOwnPropertyDescriptor(PublicKeyCredential, 'parseRequestOptionsFromJSON') as PropertyDescriptor
+
+  function pressPasskeyButton (): void {
+    const button = buttons().find(each => textOf(each) === PASSKEY_OPTION.label)
+    expect(button, 'the button with the option\'s label').toBeDefined()
+    button?.click()
+  }
+
+  async function awaitRequests (count: number): Promise<void> {
+    await vi.waitFor(() => expect(asked).toHaveLength(count))
+    await settle()
+  }
+
+  async function awaitPosted (count: number): Promise<void> {
+    await vi.waitFor(() => expect(app.posted).toHaveLength(count))
+    await settle()
+  }
+
+  async function showStep (...others: Option[]): Promise<void> {
+    await show(nextStep([PASSKEY_OPTION, ...others]))
+  }
+
+  function expectCredentialPosted (): void {
+    const { action, formData } = app.posted[0]
+    expect(action).toBe('?/submit&option=passkey')
+    expect([...formData.keys()].sort()).toEqual(['credential', 'pending'])
+    expect(formData.get('pending')).toBe('a'.repeat(64))
+    expect(JSON.parse(formData.get('credential') as string)).toStrictEqual(CREDENTIAL)
+  }
+
+  const expectNoMessage = (): void => {
+    expect(pageText()).not.toContain(NOT_USED)
+    expect(pageText()).not.toContain(UNSUPPORTED)
+  }
+
+  beforeEach(() => {
+    asked.length = 0
+    vi.spyOn(navigator.credentials, 'get').mockImplementation(answeredByTheTest)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => { Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', replacedParse) })
+
+  it.fails('AUTHN-18: the step asks for a passkey at once and submits the answer', async () => {
+    await showStep()
+
+    await awaitRequests(1)
+    expect(asked[0]).toMatchObject({ challenge: REQUEST.challenge, rpId: REQUEST.rpId, userVerification: REQUEST.userVerification })
+    expect(app.posted).toHaveLength(0)
+    expectNoMessage()
+
+    app.results.push(redirectTo('/dashboard'))
+    asked[0].answer()
+
+    await awaitPosted(1)
+    expectCredentialPosted()
+    expect(app.redirects).toEqual(['/dashboard'])
+    expect(app.toasts).toEqual(['Logged in'])
+    expect(asked).toHaveLength(1)
+  })
+
+  it.fails('AUTHN-18: without a passkey nothing is submitted, and the button asks again', async () => {
+    await showStep()
+    await awaitRequests(1)
+
+    asked[0].refuse()
+
+    await vi.waitFor(() => expect(pageText()).toContain(NOT_USED))
+    await settle()
+    expect(app.posted).toHaveLength(0)
+    expect(asked).toHaveLength(1)
+
+    pressPasskeyButton()
+    await awaitRequests(2)
+    expect(app.posted).toHaveLength(0)
+
+    app.results.push(redirectTo('/dashboard'))
+    asked[1].answer()
+
+    await awaitPosted(1)
+    expectNoMessage()
+    expectCredentialPosted()
+  })
+
+  it.fails('AUTHN-18: a browser that cannot use passkeys is told so', async () => {
+    Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', { configurable: true, writable: true, value: undefined })
+
+    await showStep()
+
+    await vi.waitFor(() => expect(pageText()).toContain(UNSUPPORTED))
+    await settle()
+    expect(pageText()).not.toContain(NOT_USED)
+    expect(app.posted).toHaveLength(0)
+    expect(asked).toHaveLength(0)
+  })
+
+  it.fails('AUTHN-18: a new request ends the one before, and so does leaving the step', async () => {
+    const pressAgain = async () => {
+      await showStep(CODE_OPTION)
+      await awaitRequests(1)
+      pressPasskeyButton()
+      await awaitRequests(2)
+      expect(asked.map(each => each.signal?.aborted)).toEqual([true, false])
+      expectNoMessage()
+    }
+
+    await pressAgain()
+    close()
+    await settle()
+    expect(asked[1].signal?.aborted, 'the page is left').toBe(true)
+    expect(app.posted).toHaveLength(0)
+
+    asked.length = 0
+    const props = await prepare(nextStep([PASSKEY_OPTION, CODE_OPTION]))
+    mountRoute(props)
+    await awaitRequests(1)
+    props.data = { page: nextStep([PASSKEY_OPTION, CODE_OPTION], 'code') }
+    await settle()
+
+    expect(shownLabels()).toEqual(['Code from the app'])
+    expect(asked.map(each => each.signal?.aborted), 'another option is opened').toEqual([true])
+    expectNoMessage()
+    expect(app.posted).toHaveLength(0)
+  })
+
+  it.fails('AUTHN-18: a failure that keeps the step does not ask by itself', async () => {
+    await showStep()
+    await awaitRequests(1)
+
+    app.results.push(failureOf('too-many-attempts'))
+    asked[0].answer()
+
+    await awaitPosted(1)
+    await vi.waitFor(() => expect(alertTexts()).toContain(MESSAGES['too-many-attempts']))
+    await settle()
+    expect(asked).toHaveLength(1)
+    expect(app.posted).toHaveLength(1)
+    expectNoMessage()
+
+    pressPasskeyButton()
+
+    await awaitRequests(2)
+    expect(app.posted).toHaveLength(1)
+  })
+
+  it.fails('AUTHN-18: the step offers the other options and starting again', async () => {
+    await showStep(CODE_OPTION)
+    await awaitRequests(1)
+
+    expect(linkedAddresses()).toEqual([['Code', '/login?option=code']])
+    expect([...buttonTexts()].sort()).toEqual(['Start again', 'Use a passkey'])
+    expect(document.querySelector('form[action="?/restart"] button')?.textContent?.trim()).toBe('Start again')
+  })
+
+  const passkeyButton = (): HTMLButtonElement | undefined => buttons().find(each => textOf(each) === PASSKEY_OPTION.label)
+
+  function heldResult (): { release: (result: Result) => void } {
+    let release: (result: Result) => void = () => {}
+    app.results.push(new Promise<Result>(resolve => { release = resolve }))
+    return { release }
+  }
+
+  it.fails('AUTHN-18: the button is disabled while a credential is submitted', async () => {
+    await showStep()
+    await awaitRequests(1)
+    const held = heldResult()
+
+    asked[0].answer()
+    await awaitPosted(1)
+
+    expect(passkeyButton()?.disabled).toBe(true)
+    pressPasskeyButton()
+    await settle()
+    expect(asked).toHaveLength(1)
+    expect(app.posted).toHaveLength(1)
+
+    held.release(failureOf('too-many-attempts'))
+    await vi.waitFor(() => expect(passkeyButton()?.disabled).toBe(false))
+    pressPasskeyButton()
+
+    await awaitRequests(2)
+    expect(app.posted).toHaveLength(1)
+  })
+
+  it.fails('AUTHN-18: the whole request reaches the browser', async () => {
+    const allowed = { type: 'public-key' as const, id: 'YWxsb3dlZC1jcmVkZW50aWFs', transports: ['internal' as const] }
+    const request: PasskeyRequest = { ...REQUEST, timeout: 45000, allowCredentials: [allowed], hints: ['client-device'] }
+
+    await show(nextStep([{ ...PASSKEY_OPTION, step: { kind: 'webauthn', request } }]))
+    await awaitRequests(1)
+
+    const { publicKey } = asked[0]
+    expect(publicKey.timeout).toBe(request.timeout)
+    expect(publicKey.allowCredentials?.map(each => ({ ...each, id: toBase64Url(each.id) }))).toStrictEqual([allowed])
+    expect(publicKey.hints).toEqual(request.hints)
   })
 })
