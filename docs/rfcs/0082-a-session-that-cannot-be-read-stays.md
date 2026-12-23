@@ -2,8 +2,8 @@
 type: rfc
 number: 82
 title: A session that cannot be read stays
-status: draft
-commits: []
+status: auditing
+commits: [152881f9, 1e76a5a0]
 audit: []
 depends: [81]
 architecture: [architecture/contracts/authentication.md]

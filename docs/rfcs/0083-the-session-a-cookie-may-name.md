@@ -2,8 +2,8 @@
 type: rfc
 number: 83
 title: The session a cookie may name
-status: draft
-commits: []
+status: auditing
+commits: [577b12d7, 806f54b6]
 audit: []
 depends: [82]
 architecture: [architecture/contracts/authentication.md]

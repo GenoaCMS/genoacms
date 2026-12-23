@@ -2,8 +2,8 @@
 type: rfc
 number: 84
 title: A component identifier is one name
-status: draft
-commits: []
+status: auditing
+commits: [4bcdf31f, eb50a142]
 audit: []
 depends: [83]
 architecture: [architecture/components.md]

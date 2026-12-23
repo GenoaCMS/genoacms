@@ -795,8 +795,8 @@ otherwise.
 | NF35 | **A node whose stored document reference value is damaged cannot show its referenced documents.** Breaks PGE-15. Reading took every stored value for a list of references: `null` rejected with a `TypeError`, and a string read a collection named `undefined`. Saving already counts such a value as empty (PGE-14). Found 2026-12-14 by NS4. | fixed by amending RFC-0064: PGE-15 says a damaged value references nothing |
 | NF36 | **A content editor can run script in the CMS as anyone who opens the page.** Breaks nothing stated: no statement says what the page editor frames. The editor frames the stored `previewURL` as given, and `changePreviewURL` (PGE-6) and `set_preview_url` (`agent-access.md` TOL-14) store any string. A `javascript:` URL then runs in the CMS's origin, with the session of whoever opens the page. Found 2026-12-14 by reading the editor's layout while drafting RFC-0069; not reproduced in a browser. | fixed, RFC-0069 (`2587e32c`): PGE-6 and `agent-access.md` TOL-14 refuse to store, and DRF-2 refuses to frame, any URL but `http:` and `https:` |
 | NF37 | **The internal link picker in the page editor is empty (PGE-12).** `Links.svelte` passes `page.data.pages` to `Link.svelte`, but `[pageName]/+layout.server.ts` does not return `pages` (only `/components/pages/+page.server.ts` does). Found 2026-12-15 during adversarial review of RFC-0070. | fixed (`52b315c8`) |
-| NF38 | **Somebody who may register components and upload files can delete the security data of the CMS.** The identifier of a component goes into storage paths as it comes, through a path library. They upload a component header outside `.genoacms/` whose `uid` is `../../security`, and delete the component `../../../<its place>`. Core then deletes the folder `.genoacms/security/`, with roles, users, agents and sessions. An agent can do the same with `delete_component`. Reading and changing go through the same paths. Shown 2026-12-23 against memory storage. | RFC-0084 |
-| NF39 | **The path of a published page tree goes through a path library.** Breaks PGE-11. A name with `..` would address another object. Nothing reaches it today, because a page's entry is read or deleted first, and its path is built as given. Found 2026-12-23. | RFC-0084 |
+| NF38 | *History.* **Somebody who may register components and upload files can delete the security data of the CMS.** The identifier of a component goes into storage paths as it comes, through a path library. They upload a component header outside `.genoacms/` whose `uid` is `../../security`, and delete the component `../../../<its place>`. Core then deletes the folder `.genoacms/security/`, with roles, users, agents and sessions. An agent can do the same with `delete_component`. Reading and changing go through the same paths. Shown 2026-12-23 against memory storage. | fixed, RFC-0084 (`eb50a142`) |
+| NF39 | *History.* **The path of a published page tree goes through a path library.** Breaks PGE-11. A name with `..` would address another object. Nothing reaches it today, because a page's entry is read or deleted first, and its path is built as given. Found 2026-12-23. | fixed, RFC-0084 (`eb50a142`) |
 
 ### History
 
@@ -1086,9 +1086,8 @@ whether it comes in a request, from an agent or from a stored object. The identi
 Any other names something that does not exist. Each operation answers as it does for one, and core reads,
 writes and deletes no object for it.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/identifiers.server.test.ts`
 - Level: unit
-- State: new (RFC-0084)
 
 #### CMP-13 · Document reference attributes
 
