@@ -131,30 +131,48 @@ Needed on the runtime identity: get and create secrets, add and access versions,
 
 ## Authentication: `@genoacms/adapter-gcp/authentication/identity-platform`
 
-Signs users in against Identity Platform (and Firebase Authentication) with email and password. GenoaCMS stores no password and no password hash. The adapter offers no user management: manage users in Identity Platform.
+Signs users in against Identity Platform (and Firebase Authentication) with email and password, and with a code from an authenticator app for users who have one enrolled. GenoaCMS stores no password and no password hash. The adapter offers no user management: manage users in Identity Platform.
 
 | Option | Type | Default | Meaning |
 | :-- | :-- | :-- | :-- |
 | `projectId` | `string` | required | The Google Cloud project. |
 | `tenantId` | `string` | none | An Identity Platform tenant. Omit it for the project's own user pool. A present value that is not a non-empty string yields `tenantId must be a non-empty string`. |
-| `apiKey` | string secret | none | An API key for signing in. Without it, the call carries the runtime identity's access token (scope `https://www.googleapis.com/auth/identitytoolkit`). |
+| `apiKey` | string secret | none | An API key for signing in, restricted to the Identity Toolkit API. Users with an authenticator app cannot sign in without it. Without it, the password call carries the runtime identity's access token (scope `https://www.googleapis.com/auth/identitytoolkit`). |
 | `credentials` | service-account key, JSON | Application Default Credentials | Only for running outside Google Cloud. |
 
-The sign-in form asks for an email and a password.
+The sign-in form asks for an email and a password. A user with an authenticator app is then asked for its code, and chooses the app when several are enrolled.
 
 Sign-in results:
 
 | Outcome | Result |
 | :-- | :-- |
 | Success | `{ subject, email }`, taken from the response. |
-| A second factor is required | `{ rejected: 'unsupported-step' }`. The adapter offers no second step yet, so the user reads that the account needs a step GenoaCMS does not support. |
+| The user has an authenticator app enrolled | A `Challenge` with one option for each app. Without `apiKey` it throws `authentication/missing-api-key: a second factor needs the option apiKey`. |
+| The user's only second factor is a phone number | `{ rejected: 'unsupported-step' }`. The user reads that the account needs a step GenoaCMS does not support. |
 | `INVALID_LOGIN_CREDENTIALS`, `EMAIL_NOT_FOUND`, `INVALID_PASSWORD`, `INVALID_EMAIL`, `MISSING_PASSWORD`, `USER_DISABLED` | `{ rejected: 'credentials' }`. `USER_DISABLED` is reported as `credentials` too. |
 | `TOO_MANY_ATTEMPTS_TRY_LATER` | throws `authentication/throttled`. |
 | Anything else: network error, timeout, `403`, `5xx`, an invalid key, an unlisted `400` such as `OPERATION_NOT_ALLOWED`, a `200` without a usable body | throws `authentication/provider-failed: <status> <message>`, where `<status>` is the HTTP status or `network`. |
 
-The sign-in call is never retried and is abandoned after 10 seconds. A failed outcome is thrown rather than reported as a wrong password, so an outage is not mistaken for one. The returned tokens are discarded: never stored, logged or returned.
+Results of the code step:
+
+| Outcome | Result |
+| :-- | :-- |
+| Success | `{ subject, email }`, looked up after the code. `{ rejected: 'disabled' }` when the account is gone or disabled by then. |
+| An empty code, or `INVALID_CODE` | `{ rejected: 'credentials', retry: true }`: the user can enter another code. |
+| `TOTP_CHALLENGE_TIMEOUT`, `INVALID_PENDING_TOKEN`, `INVALID_MFA_ENROLLMENT_ID` | `{ rejected: 'expired' }`: the sign-in starts again. Google allows about five minutes for the code. |
+| `QUOTA_EXCEEDED`, `TOO_MANY_ATTEMPTS_TRY_LATER` | throws `authentication/throttled`. |
+| Anything else | throws `authentication/provider-failed: <status> <message>`, as above. |
+
+A sign-in call is never retried and is abandoned after 10 seconds. A failed outcome is thrown rather than reported as a wrong password, so an outage is not mistaken for one. The returned tokens are discarded: never stored, logged or returned.
 
 Looking up a user by subject follows the same rules. A disabled user, or one without an email, is reported as not found; any failed lookup throws `authentication/provider-failed:`, so an outage does not end a session.
+
+To let users sign in with an authenticator app:
+
+1. Upgrade the project from Firebase Authentication to Identity Platform. The upgrade changes the pricing, and Google documents no way back.
+2. Enable TOTP for the project, through the Admin SDK or the REST API. Set `adjacentIntervals` to 1: Google's default of 5 accepts 11 codes at any moment.
+3. Create an API key restricted to the Identity Toolkit API, keep it in the secrets store, and name it in the config: `apiKey: secret('GENOACMS_IDENTITY_API_KEY')`. Create the secret before you deploy a config that names it, or nobody can sign in.
+4. Let users enrol in another application of the project. They need a verified email. The CMS enrols nobody.
 
 Needed on the runtime identity: permission to sign users in and look them up, by an IAM grant or, for signing in, an API key. `roles/firebaseauth.viewer` is the starting point; whether it suffices for every call is not yet confirmed.
 
