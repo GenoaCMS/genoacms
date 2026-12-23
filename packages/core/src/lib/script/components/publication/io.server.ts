@@ -16,6 +16,7 @@ import {
 import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import { validator } from '@exodus/schemasafe'
 import { publishedComponentSchema } from './schemas'
+import { identifierSegment } from '../identifiers.server'
 
 /**
  * Where publications live, and the rule that each is written exactly once.
@@ -61,9 +62,9 @@ const pointerPath = join('.genoacms', 'components', 'publications')
  * component stays one directory deletion rather than a listing and a delete per release.
  */
 const publishedPublicationPath = (uid: string, publicationId: string): string =>
-  join(publicPath, uid, `${publicationId}.json`)
+  join(publicPath, identifierSegment(uid), `${identifierSegment(publicationId)}.json`)
 
-const publishedComponentPath = (uid: string): string => join(pointerPath, `${uid}.json`)
+const publishedComponentPath = (uid: string): string => join(pointerPath, `${identifierSegment(uid)}.json`)
 
 /** Raised instead of overwriting a published document. */
 class PublicationExistsError extends Error {
@@ -165,7 +166,7 @@ const readPublicationEnvelope = async (uid: string, publicationId: string): Prom
  */
 const deleteComponentPublications = async (uid: string): Promise<void> => {
   await Promise.all([
-    tolerateMissing(() => deleteDirectory({ bucket: defaultBucketId, name: `${join(publicPath, uid)}/` })),
+    tolerateMissing(() => deleteDirectory({ bucket: defaultBucketId, name: `${join(publicPath, identifierSegment(uid))}/` })),
     tolerateMissing(() => deleteObject({ bucket: defaultBucketId, name: publishedComponentPath(uid) }))
   ])
 }

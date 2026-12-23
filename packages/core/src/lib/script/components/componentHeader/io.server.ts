@@ -17,6 +17,7 @@ import { join } from 'path'
 import { validator } from '@exodus/schemasafe'
 import type { Json } from '@exodus/schemasafe'
 import { componentHeaderSchema, isHeaderConsistent } from './component/schemas'
+import { identifierSegment } from '../identifiers.server'
 
 /**
  * Where a component's header is stored, and why it is two objects rather than one.
@@ -65,10 +66,10 @@ const validateComponentHeader = (stored: Json): boolean =>
 const HISTORY_SUFFIX = '.history'
 
 const headerPath = (reference: ComponentHeaderReference): string =>
-  join(headerDirectory, `${reference}.json`)
+  join(headerDirectory, `${identifierSegment(reference)}.json`)
 
 const historyPath = (reference: ComponentHeaderReference): string =>
-  join(headerDirectory, `${reference}${HISTORY_SUFFIX}`)
+  join(headerDirectory, `${identifierSegment(reference)}${HISTORY_SUFFIX}`)
 
 /**
  * Runs a storage operation that is allowed to find nothing there.
@@ -82,9 +83,9 @@ const historyPath = (reference: ComponentHeaderReference): string =>
  * Absence is `ObjectNotFoundError`, and a stored object that is not valid JSON counts as absent too
  * (CMP-4, CMP-7). Any other failure is an outage and propagates (CMP-7).
  */
-const toleratingAbsence = async <T>(operation: Promise<T>): Promise<T | undefined> => {
+const toleratingAbsence = async <T>(operation: () => Promise<T>): Promise<T | undefined> => {
   try {
-    return await operation
+    return await operation()
   } catch (error) {
     if (isNotFound(error) || error instanceof SyntaxError) return undefined
     throw error
@@ -124,7 +125,7 @@ const listOrCreateComponentHeaderList = async (): Promise<Array<ComponentHeader>
  * as absent and has to be created again.
  */
 const readHeader = async (reference: ComponentHeaderReference): Promise<Record<string, unknown> | undefined> =>
-  await toleratingAbsence(getInternalObjectJSON(headerPath(reference))) as Record<string, unknown> | undefined
+  await toleratingAbsence(() => getInternalObjectJSON(headerPath(reference))) as Record<string, unknown> | undefined
 
 /**
  * A stored header, or `null` if there is nothing valid there.
@@ -143,7 +144,7 @@ const getComponentHeader = async (reference: ComponentHeaderReference): Promise<
 const getComponentHeaderVersioned = async (
   reference: ComponentHeaderReference
 ): Promise<{ header: ComponentHeader, version?: string } | null> => {
-  const stored = await toleratingAbsence(getInternalObjectJSONVersioned(headerPath(reference)))
+  const stored = await toleratingAbsence(() => getInternalObjectJSONVersioned(headerPath(reference)))
   if (stored === undefined || !validateComponentHeader(stored.data as Json)) return null
   return { header: stored.data as ComponentHeader, version: stored.version }
 }
@@ -152,7 +153,7 @@ const getComponentHeaderVersioned = async (
 const getComponentHeaderHistory = async (
   reference: ComponentHeaderReference
 ): Promise<UndoRedoAdjunct<ComponentHeader>> => {
-  const stored = await toleratingAbsence(getInternalObjectFlatted(historyPath(reference))) as
+  const stored = await toleratingAbsence(() => getInternalObjectFlatted(historyPath(reference))) as
     Partial<UndoRedoAdjunct<ComponentHeader>> | undefined | null
   if (stored === undefined || stored === null) return noHistory<ComponentHeader>()
   if (!Array.isArray(stored.history) || !Array.isArray(stored.future)) {
@@ -185,8 +186,8 @@ const uploadComponentHeaderHistory = async (
  */
 const deleteComponentHeader = async (reference: ComponentHeaderReference) => {
   await Promise.all([
-    toleratingAbsence(deleteInternalObject(headerPath(reference))),
-    toleratingAbsence(deleteInternalObject(historyPath(reference)))
+    toleratingAbsence(() => deleteInternalObject(headerPath(reference))),
+    toleratingAbsence(() => deleteInternalObject(historyPath(reference)))
   ])
 }
 

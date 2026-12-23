@@ -74,7 +74,7 @@ beforeEach(() => {
 })
 
 describe('a component identifier that is no name of its own', () => {
-  it.fails.each(['dynamic', 'prebuilt'])('CMP-16: a planted %s header is not deleted, nor what it names', async (type) => {
+  it.each(['dynamic', 'prebuilt'])('CMP-16: a planted %s header is not deleted, nor what it names', async (type) => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('../../security', type)))
     const before = everyObject()
 
@@ -83,7 +83,7 @@ describe('a component identifier that is no name of its own', () => {
     expect(everyObject()).toEqual(before)
   })
 
-  it.fails('CMP-16: a planted header is not published, so that nothing is written where it says', async () => {
+  it('CMP-16: a planted header is not published, so that nothing is written where it says', async () => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('../../security/roles', 'prebuilt')))
     const before = everyObject()
 
@@ -92,7 +92,7 @@ describe('a component identifier that is no name of its own', () => {
     expect(everyObject()).toEqual(before)
   })
 
-  it.fails('CMP-16: a planted header is not changed', async () => {
+  it('CMP-16: a planted header is not changed', async () => {
     const uid = `../../../${PLANTED}`
     memory.set(`${PLANTED}.json`, JSON.stringify(planted(uid, 'prebuilt')))
     const before = everyObject()
@@ -103,14 +103,14 @@ describe('a component identifier that is no name of its own', () => {
     expect(everyObject()).toEqual(before)
   })
 
-  it.fails('CMP-16: the page of a planted header is not found', async () => {
+  it('CMP-16: the page of a planted header is not found', async () => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('x', 'prebuilt')))
     const event = { locals: { auth: everything }, params: { componentId: `../../../${PLANTED}` } }
 
     await expect((registrarOne.load as (event: unknown) => Promise<unknown>)(event)).rejects.toMatchObject({ status: 404 })
   })
 
-  it.fails.each(FOREIGN)('CMP-16: one that $name reads as absent, and no object is asked for', async ({ id }) => {
+  it.each(FOREIGN)('CMP-16: one that $name reads as absent, and no object is asked for', async ({ id }) => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('x', 'prebuilt')))
 
     expect(await getComponentHeader(id)).toBeNull()
@@ -122,7 +122,7 @@ describe('a component identifier that is no name of its own', () => {
     expect(touched).toEqual([])
   })
 
-  it.fails.each(FOREIGN)('CMP-16: one that $name writes and deletes nothing', async ({ id }) => {
+  it.each(FOREIGN)('CMP-16: one that $name writes and deletes nothing', async ({ id }) => {
     const before = everyObject()
 
     await Promise.allSettled([

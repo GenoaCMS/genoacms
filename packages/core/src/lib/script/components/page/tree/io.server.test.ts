@@ -143,7 +143,7 @@ describe('reading one back', () => {
 })
 
 describe('where a published tree lives', () => {
-  it.fails.each(['../../security/roles.json', 'a/../b'])('PGE-11: the name %s is appended as given', (name) => {
+  it.each(['../../security/roles.json', 'a/../b'])('PGE-11: the name %s is appended as given', (name) => {
     expect(readablePageTreePath(name)).toBe(`.genoacms/pages/readables/${name}`)
   })
 })
