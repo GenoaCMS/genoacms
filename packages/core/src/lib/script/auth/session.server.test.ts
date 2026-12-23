@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { StorageAccessDeniedError } from '@genoacms/contracts/storage'
 
 /**
  * The session store against a storage stub that actually enforces preconditions.
@@ -51,8 +52,9 @@ vi.mock('#lib/script/secrets/providers.server.js', () => ({
   }
 }))
 
-vi.mock('#lib/script/storage/storage.server.js', () => {
-  const notFound = (name: string): never => { throw Object.assign(new Error(`no such object: ${name}`), { name: 'ObjectNotFoundError' }) }
+vi.mock('#lib/script/storage/storage.server.js', async () => {
+  const { ObjectNotFoundError } = await import('@genoacms/contracts/storage')
+  const notFound = (name: string): never => { throw new ObjectNotFoundError({ bucket: 'test-bucket', name }) }
   return {
     defaultBucketId: 'test-bucket',
     getObject: async ({ name }: { name: string }) => {
@@ -482,6 +484,80 @@ describe('the provider and revalidation', () => {
       .rejects.toThrow('session/revalidation-failed')
     expect(objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)).toEqual(before)
     expect((await sessions.refreshSession(started.familyId, started.token, stillKnown)).outcome).toBe('refreshed')
+  })
+
+  const OUTAGES = [
+    { name: 'the read fails', message: 'storage/unavailable', object: async () => { throw new Error('storage/unavailable') } },
+    { name: 'the storage denies access', message: 'storage/access-denied', object: async () => { throw new StorageAccessDeniedError({ bucket: 'test-bucket', name: 'x' }) } },
+    { name: 'the connection breaks while reading', message: 'storage/unavailable', object: async () => ({ data: Promise.reject(new Error('storage/unavailable')), version: 'v1' }) }
+  ]
+
+  async function failNextRead (object: () => Promise<unknown>): Promise<void> {
+    const storage = await import('#lib/script/storage/storage.server.js')
+    vi.spyOn(storage, 'getObject').mockImplementationOnce(object as never)
+  }
+
+  it.fails.each(OUTAGES)('AUTHN-7: a session that cannot be read fails the refresh and stays as it was: $name', async ({ object, message }) => {
+    const started = await sessions.startSession(IDENTITY, PROVIDER)
+    const before = objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)
+    const revalidate = vi.fn(stillKnown)
+    await failNextRead(object)
+
+    await expect(sessions.refreshSession(started.familyId, started.token, revalidate)).rejects.toThrow(message)
+
+    expect(revalidate).not.toHaveBeenCalled()
+    expect(objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)).toEqual(before)
+    expect((await sessions.refreshSession(started.familyId, started.token, stillKnown)).outcome).toBe('refreshed')
+  })
+
+  it('AUTHN-7: a session whose signing key cannot be read fails the refresh and stays as it was', async () => {
+    const started = await sessions.startSession(IDENTITY, PROVIDER)
+    const documents = await import('#lib/script/signing/signedDocument.server.js')
+    vi.spyOn(documents, 'readSignedDocument').mockImplementationOnce(async () => { throw new Error('registry/unreachable') })
+
+    await expect(sessions.refreshSession(started.familyId, started.token, stillKnown)).rejects.toThrow('registry/unreachable')
+
+    expect((await sessions.refreshSession(started.familyId, started.token, stillKnown)).outcome).toBe('refreshed')
+  })
+
+  it.each([
+    { name: 'absent', stored: undefined },
+    { name: 'no JSON', stored: '{"familyId":' },
+    { name: 'not signed', stored: '{"familyId":"x"}' }
+  ])('AUTHN-7: a session that is $name is no session', async ({ stored }) => {
+    const started = await sessions.startSession(IDENTITY, PROVIDER)
+    const path = `${sessions.sessionsDirectory}/${started.familyId}.json`
+    if (stored === undefined) objects.delete(path)
+    else objects.set(path, { data: stored, version: 'v1' })
+
+    expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
+  })
+
+  it('AUTHN-7: a signed session that is not a whole one is no session', async () => {
+    const { sign } = await import('#lib/script/signing/envelope.js')
+    const { getCurrentSigningKey } = await import('#lib/script/signing/keyResolution.server.js')
+    const started = await sessions.startSession(IDENTITY, PROVIDER)
+    const envelope = sign(sessions.SESSION_DOCUMENT, { familyId: started.familyId }, await getCurrentSigningKey())
+    objects.set(`${sessions.sessionsDirectory}/${started.familyId}.json`, { data: JSON.stringify(envelope), version: 'v1' })
+
+    expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
+  })
+
+  it.fails('AUTHN-7: a request during a storage outage fails and keeps the cookie, and the next one is signed in', async () => {
+    for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
+    chainProviders.b = { getIdentity: async subject => ({ subject, email: EMAIL }) }
+    const started = await sessions.startSession(IDENTITY, 'b')
+    const { packSessionCookie } = await import('./sessionCookie')
+    const { authenticateRequest, cookieName } = await import('./auth.server')
+    const cookie = packSessionCookie({ accessToken: 'expired', refreshToken: started.token, familyId: started.familyId })
+    const jar = new Map([[cookieName, cookie]])
+    const cookies = { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value) }, delete: (name: string) => { jar.delete(name) } } as unknown as import('@sveltejs/kit').Cookies
+    await failNextRead(OUTAGES[0].object)
+
+    await expect(authenticateRequest(cookies)).rejects.toThrow('storage/unavailable')
+
+    expect([...jar.entries()]).toEqual([[cookieName, cookie]])
+    expect((await authenticateRequest(cookies))?.sub).toBe(SUBJECT)
   })
 
   it('AUTHN-7: the renewed session carries the current email', async () => {
