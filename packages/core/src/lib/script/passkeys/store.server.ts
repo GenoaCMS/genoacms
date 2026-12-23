@@ -5,19 +5,20 @@ import {
   uploadInternalObjectJSON
 } from '#lib/script/storage/storage.server.js'
 import { parsedJSON } from '#lib/script/utils.js'
-import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
+import { sign, type DocumentType, type SigningKey } from '#lib/script/signing/envelope.js'
 import { readRootSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { getRootSigningKey } from '#lib/script/signing/rootKey.server.js'
 import { PASSKEYS_SEQUENCE_SECRET } from '#lib/script/signing/secretNames.js'
-import { MarkFormatError, readMark, recordMark } from '#lib/script/signing/sequenceMark.server.js'
+import { MarkFormatError, overwriteMark, readMark, recordMark } from '#lib/script/signing/sequenceMark.server.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { emptyDocument, parsePasskeyDocument, type PasskeyDocument } from './document'
 
-// PKY-1 to PKY-3
+// PKY-1 to PKY-3, PKY-14, PKY-15
 
 const DOCUMENT_PATH = join('.genoacms', 'security', 'passkeys.json')
 const PASSKEY_DOCUMENT: DocumentType = 'genoacms.passkeys.v1'
 const ATTEMPTS = 3
+const ENDS_AHEAD_MS = 10_000
 
 /** `message` is `passkeys/damaged: <reason>` (PKY-3). */
 class PasskeysDamagedError extends Error {
@@ -106,10 +107,15 @@ function refuseInvalid (document: PasskeyDocument): void {
   if (!parsed.ok) throw new Error(`passkeys/invalid-change: ${parsed.reason}`)
 }
 
+async function upload (document: PasskeyDocument, key: SigningKey, condition: { ifAbsent?: true, ifVersion?: string }): Promise<void> {
+  const envelope = sign(PASSKEY_DOCUMENT, document as unknown as JsonValue, key)
+  await uploadInternalObjectJSON(DOCUMENT_PATH, envelope, condition)
+}
+
 async function writtenUnlessOutrun (document: PasskeyDocument, version?: string): Promise<boolean> {
-  const envelope = sign(PASSKEY_DOCUMENT, document as unknown as JsonValue, await getRootSigningKey())
+  const key = await getRootSigningKey()
   try {
-    await uploadInternalObjectJSON(DOCUMENT_PATH, envelope, version === undefined ? { ifAbsent: true } : { ifVersion: version })
+    await upload(document, key, version === undefined ? { ifAbsent: true } : { ifVersion: version })
     return true
   } catch (error) {
     if (isPreconditionFailed(error)) return false
@@ -146,4 +152,62 @@ async function changePasskeys (change: (document: PasskeyDocument) => PasskeyDoc
   throw new Error('passkeys/busy')
 }
 
-export { readPasskeys, changePasskeys, PasskeysDamagedError }
+// PKY-14
+async function markOrZero (): Promise<number> {
+  try {
+    return await seenSequence()
+  } catch (error) {
+    if (error instanceof PasskeysDamagedError) return 0
+    throw error
+  }
+}
+
+// PKY-14
+async function trustedSequence (stored: StoredText | undefined): Promise<number> {
+  if (stored === undefined) return 0
+  try {
+    return (await trustedDocument(stored.text)).sequence
+  } catch (error) {
+    if (error instanceof PasskeysDamagedError) return 0
+    throw error
+  }
+}
+
+const documentOfNobody = (sequence: number): PasskeyDocument =>
+  ({ sequence, endedAt: Date.now() + ENDS_AHEAD_MS, people: {} })
+
+// PKY-14: also over a mark of another form
+async function markReset (sequence: number): Promise<void> {
+  try {
+    await recordSequence(sequence)
+  } catch (error) {
+    if (!(error instanceof PasskeysDamagedError)) throw error
+    await overwriteMark(PASSKEYS_SEQUENCE_SECRET, sequence)
+  }
+}
+
+async function attemptReset (): Promise<boolean> {
+  const mark = await markOrZero()
+  const stored = await storedText()
+  const sequence = Math.max(mark, await trustedSequence(stored)) + 1
+  if (!await writtenUnlessOutrun(documentOfNobody(sequence), stored?.version)) return false
+  await markReset(sequence)
+  return true
+}
+
+/** PKY-14. Replaces whatever is stored by a document with nobody. Rejects when the mark cannot be written. */
+async function resetPasskeys (): Promise<void> {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (await attemptReset()) return
+  }
+  throw new Error('passkeys/busy')
+}
+
+/** PKY-15. As `resetPasskeys`, signed by `key` and whatever is stored. */
+async function resetPasskeysUnder (key: SigningKey): Promise<void> {
+  const sequence = await markOrZero() + 1
+  await upload(documentOfNobody(sequence), key, {})
+  await markReset(sequence)
+}
+
+export { readPasskeys, changePasskeys, resetPasskeys, resetPasskeysUnder, PasskeysDamagedError }

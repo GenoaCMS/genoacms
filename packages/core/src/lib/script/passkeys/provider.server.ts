@@ -1,10 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import type { Adapter, Challenge, Identity, Rejection, Submission } from '@genoacms/contracts/authentication'
-import { lookUpAccount, type AccountLookup } from '#lib/script/authorization/resolution.server.js'
-import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
-import { PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
-import { answeringPerson, relyingParty } from './assertion.server'
-import { personOf, type PasskeyDocument, type Person } from './document'
+import { answeringPerson } from './assertion.server'
+import { personOf, type PasskeyDocument } from './document'
+import { knownPerson, PersonUnknowableError, type KnownPerson } from './people.server'
+import { relyingParty } from './relyingParty.server'
 import { readPasskeys } from './store.server'
 
 // PKY-4 to PKY-6
@@ -24,17 +23,19 @@ async function readDocument (): Promise<PasskeyDocument> {
 }
 
 // PKY-4
-async function accountOf (subject: string): Promise<Exclude<AccountLookup, { known: 'cannot-be-told' }>> {
-  const account = await lookUpAccount(formatHumanPrincipal(PASSKEY_PROVIDER, subject))
-  if (account.known === 'cannot-be-told') throw unavailable(account.reason)
-  return account
+async function providerPerson (document: PasskeyDocument, subject: string): Promise<KnownPerson | undefined> {
+  try {
+    return await knownPerson(document, subject)
+  } catch (error) {
+    if (error instanceof PersonUnknowableError) throw unavailable(error.reason)
+    throw error
+  }
 }
 
 // PKY-4
-async function identityOf (subject: string, person: Person | undefined): Promise<Identity | null> {
-  const account = await accountOf(subject)
-  if (!account.known) return null
-  return { subject, email: account.declared ? person?.email ?? '' : account.email }
+async function identityOf (document: PasskeyDocument, subject: string): Promise<Identity | null> {
+  const person = await providerPerson(document, subject)
+  return person === undefined ? null : { subject, email: person.email }
 }
 
 // PKY-5
@@ -47,7 +48,7 @@ function passkeyRequest (): Challenge {
 async function signedIn (credential: unknown, challenge: string): Promise<Identity | Rejection> {
   const document = await readDocument()
   const answering = await answeringPerson(document, credential, challenge)
-  const identity = answering === undefined ? null : await identityOf(answering.subject, personOf(document, answering.subject))
+  const identity = answering === undefined ? null : await identityOf(document, answering.subject)
   return identity ?? { rejected: 'credentials' }
 }
 
@@ -55,7 +56,7 @@ async function signedIn (credential: unknown, challenge: string): Promise<Identi
 async function identityWithPasskey (document: PasskeyDocument, subject: string): Promise<Identity | null> {
   const person = personOf(document, subject)
   if (person === undefined || person.passkeys.length === 0) return null
-  return await identityOf(subject, person)
+  return await identityOf(document, subject)
 }
 
 /** PKY-4 to PKY-6. */

@@ -50,3 +50,11 @@ console.log('  Authorization manifests signed by the previous subordinate keys n
 console.log('  They will be quarantined to .genoacms/security/rejected/ and replaced with empty')
 console.log('  ones on next start; roles must be rebuilt by the seed administrator.')
 console.log('')
+
+const PASSKEY_NOTES = {
+  none: [],
+  reset: ['  Every passkey has ended. Make new setup links with genoa passkey-link.'],
+  failed: ['  The passkeys could not be reset. Run genoa passkey-reset: until then they cannot be read.']
+}
+
+for (const note of PASSKEY_NOTES[result.passkeys]) console.log(note)

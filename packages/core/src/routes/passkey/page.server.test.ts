@@ -98,7 +98,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the route of the setup page', () => {
-  it.fails('PKY-8, PKY-9: without passkeys in the config the address does not exist', async () => {
+  it('PKY-8, PKY-9: without passkeys in the config the address does not exist', async () => {
     configured.passkeys = undefined
     const { load, actions } = await route()
     const missing = { status: 404 }
@@ -110,7 +110,7 @@ describe('the route of the setup page', () => {
     expect(memory.has(PATH)).toBe(false)
   })
 
-  it.fails('PKY-9: a passkey that was added leads to the login page, and opens no session', async () => {
+  it('PKY-9: a passkey that was added leads to the login page, and opens no session', async () => {
     await storeOpenLink()
     const { actions } = await route()
     const cookies = untouchedCookies()
@@ -122,7 +122,7 @@ describe('the route of the setup page', () => {
     expect(cookies.serialize).not.toHaveBeenCalled()
   })
 
-  it.fails('PKY-9: a refusal answers 400 with its reason', async () => {
+  it('PKY-9: a refusal answers 400 with its reason', async () => {
     await storeOpenLink()
     const { actions } = await route()
 

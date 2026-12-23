@@ -257,7 +257,7 @@ afterEach(() => {
 })
 
 describe('the setup page', () => {
-  it.fails('PKY-8: the page sends the token of the address and shows whose account it is', async () => {
+  it('PKY-8: the page sends the token of the address and shows whose account it is', async () => {
     await show(TOKEN)
 
     await vi.waitFor(expectForm)
@@ -266,7 +266,7 @@ describe('the setup page', () => {
     expect(sentTo('add')).toEqual([])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'the link is not valid', token: TOKEN, answer: { kind: 'invalid-link' }, message: INVALID_LINK },
     { name: 'passkeys are unavailable', token: TOKEN, answer: { kind: 'unavailable' }, message: UNAVAILABLE },
     { name: 'the address has no token', token: '', answer: { kind: 'invalid-link' }, message: INVALID_LINK }
@@ -278,7 +278,7 @@ describe('the setup page', () => {
     await vi.waitFor(() => expectNothingToPress(message))
   })
 
-  it.fails('PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it('PKY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show(TOKEN)
@@ -288,7 +288,7 @@ describe('the setup page', () => {
     expect(createButton()).toBeUndefined()
   })
 
-  it.fails('PKY-8: another token in the address starts the page again', async () => {
+  it('PKY-8: another token in the address starts the page again', async () => {
     app.answers.open = token => token === OTHER_TOKEN ? OPEN : { kind: 'invalid-link' }
     await show(TOKEN)
     await vi.waitFor(() => expect(pageText()).toContain(INVALID_LINK))
@@ -300,7 +300,7 @@ describe('the setup page', () => {
     expect(pageText()).not.toContain(INVALID_LINK)
   })
 
-  it.fails('PKY-9: the button creates the passkey and submits it with its name', async () => {
+  it('PKY-9: the button creates the passkey and submits it with its name', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
     const adding = held<Result>()
@@ -350,7 +350,7 @@ describe('the setup page', () => {
     await vi.waitFor(() => expect(app.redirects).toEqual(['/login?provider=passkey']))
   }
 
-  it.fails.each([
+  it.each([
     { name: 'the browser gave no answer', refusal: 'NotAllowedError', message: NOT_CREATED },
     { name: 'the device holds one already', refusal: 'InvalidStateError', message: ALREADY_THERE }
   ])('PKY-9: without an answer nothing is submitted, and the page says why: $name', async ({ refusal, message }) => {
@@ -368,7 +368,7 @@ describe('the setup page', () => {
     expect(sentTo('add')).toHaveLength(1)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'invalid-link', message: INVALID_LINK },
     { name: 'invalid-name', message: INVALID_NAME },
     { name: 'not-accepted', message: NOT_ACCEPTED },

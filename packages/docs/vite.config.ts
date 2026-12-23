@@ -116,6 +116,10 @@ const config = defineConfig({
                   to: '/guide/sessions/'
                 },
                 {
+                  title: 'Passkeys',
+                  to: '/guide/passkeys/'
+                },
+                {
                   title: 'Signing keys',
                   to: '/guide/signing-keys/'
                 },

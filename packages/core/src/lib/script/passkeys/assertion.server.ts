@@ -1,24 +1,11 @@
-import { createHash } from 'node:crypto'
 import { verifyAuthenticationResponse } from '@simplewebauthn/server'
-import { decodeClientDataJSON } from '@simplewebauthn/server/helpers'
 import type { AuthenticationResponseJSON } from '@genoacms/contracts/authentication'
-import { host } from '#lib/script/host.server.js'
+import { isFromForeignFrame, relyingParty, userHandleOf } from './relyingParty.server'
 import type { Passkey, PasskeyDocument } from './document'
 
 // PKY-5
 
 interface AnsweringPerson { subject: string, passkey: Passkey }
-
-/** The origin of the config, and its domain: what a passkey belongs to (LDR-25). */
-function relyingParty (): { origin: string, domain: string } {
-  const { origin } = host.passkeys!
-  return { origin, domain: new URL(origin).hostname }
-}
-
-/** PKY-5, 2: the SHA-256 of the UTF-8 bytes of the subject, base64url. */
-function userHandleOf (subject: string): string {
-  return createHash('sha256').update(subject, 'utf8').digest('base64url')
-}
 
 function holderOf (document: PasskeyDocument, id: string): AnsweringPerson | undefined {
   for (const [subject, { passkeys }] of Object.entries(document.people)) {
@@ -27,10 +14,6 @@ function holderOf (document: PasskeyDocument, id: string): AnsweringPerson | und
   }
   return undefined
 }
-
-// PKY-5
-const isFromForeignFrame = ({ response }: AuthenticationResponseJSON): boolean =>
-  Boolean(decodeClientDataJSON(response.clientDataJSON).crossOrigin)
 
 async function isSigned (credential: AuthenticationResponseJSON, { id, publicKey }: Passkey, challenge: string): Promise<boolean> {
   const { origin, domain } = relyingParty()
@@ -61,5 +44,5 @@ async function answeringPerson (document: PasskeyDocument, credential: unknown, 
   }
 }
 
-export { answeringPerson, userHandleOf, relyingParty }
+export { answeringPerson }
 export type { AnsweringPerson }

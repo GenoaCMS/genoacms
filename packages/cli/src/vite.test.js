@@ -111,7 +111,7 @@ describe('spawnVite', () => {
 })
 
 describe('runCoreScript', () => {
-  test.fails('CLI-5: a script\'s module is used before the server closes', async () => {
+  test('CLI-5: a script\'s module is used before the server closes', async () => {
     const env = { GENOA_PROJECT: '/p', GENOA_MODE: 'development' }
     const events = []
     const coreDir = coreWithViteServerRecording(events)

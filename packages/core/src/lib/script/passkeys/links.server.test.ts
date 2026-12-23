@@ -78,7 +78,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('a setup link', () => {
-  it.fails('PKY-7: a setup link holds a token of 32 bytes, and only its hash is stored', async () => {
+  it('PKY-7: a setup link holds a token of 32 bytes, and only its hash is stored', async () => {
     const { createSetupLink } = await linksModule()
     const before = Date.now()
 
@@ -96,7 +96,7 @@ describe('a setup link', () => {
     expect(written.join('\n')).not.toContain(token)
   })
 
-  it.fails('PKY-7: a new link replaces the open one and leaves the passkeys', async () => {
+  it('PKY-7: a new link replaces the open one and leaves the passkeys', async () => {
     storePasskeys({ ada: { passkeys: [passkey('YWRhLWtleQ')], link: { tokenHash: hashOf('old'), expiresAt: Date.now() + DAY_MS } } })
     const { createSetupLink } = await linksModule()
 
@@ -108,7 +108,7 @@ describe('a setup link', () => {
     expect(storedPerson('ada').link.tokenHash).toBe(hashOf(tokenOf(second)))
   })
 
-  it.fails('PKY-7: only a known person gets a link', async () => {
+  it('PKY-7: only a known person gets a link', async () => {
     const { createSetupLink, describePerson } = await linksModule()
 
     await expect(createSetupLink('nobody')).rejects.toThrow('passkeys/unknown-person: nobody')
@@ -118,7 +118,7 @@ describe('a setup link', () => {
     expect(memorySecrets.get(MARK)).toBeUndefined()
   })
 
-  it.fails('PKY-7, PKY-4: while the accounts cannot be read, only a declared person gets a link', async () => {
+  it('PKY-7, PKY-4: while the accounts cannot be read, only a declared person gets a link', async () => {
     mockedStorage.refuse('getObject', ROLES_PATH, 'storage unreachable')
     const { createSetupLink } = await linksModule()
 
@@ -128,7 +128,7 @@ describe('a setup link', () => {
     expect(storedPerson('ada')).toBeUndefined()
   })
 
-  it.fails('PKY-7, CLI-23: the email is stored for a declared person, and only for one', async () => {
+  it('PKY-7, CLI-23: the email is stored for a declared person, and only for one', async () => {
     const { createSetupLink } = await linksModule()
 
     await createSetupLink('filip', 'filip@example.com')
@@ -142,7 +142,7 @@ describe('a setup link', () => {
     expect(storedPerson('filip').email).toBe('filip@example.com')
   })
 
-  it.fails('PKY-7, PKY-3: a damaged document is told at once', async () => {
+  it('PKY-7, PKY-3: a damaged document is told at once', async () => {
     memory.set(PATH, 'not json {')
     const { createSetupLink, describePerson } = await linksModule()
 
@@ -153,7 +153,7 @@ describe('a setup link', () => {
     expect(memorySecrets.get(MARK)).toBeUndefined()
   })
 
-  it.fails('PKY-7: without the stanza there are no links', async () => {
+  it('PKY-7: without the stanza there are no links', async () => {
     configured.passkeys = undefined
     const { createSetupLink, describePerson } = await linksModule()
 

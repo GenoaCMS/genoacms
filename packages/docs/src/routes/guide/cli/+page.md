@@ -25,6 +25,8 @@ Run in a terminal with no command, it opens a menu. `genoa --help` lists the com
 | `database` | Deletes dynamic collections from the default bucket | development |
 | `roles` | Composes a role or an assignment to paste into the config | development |
 | `rotate-root` | Rotates the root trust anchor, after asking to confirm. **See below before running it** | development |
+| `passkey-link [subject]` | Makes a [setup link](/guide/passkeys) for a person who signs in with a passkey | development |
+| `passkey-reset` | Ends every passkey, setup link and passkey session, after asking to confirm | development |
 
 An unknown command is an error that prints the usage; it never opens the menu.
 
@@ -89,6 +91,22 @@ cannot be loaded at all, the command still runs and asks you to type resource na
 offering them.
 :::
 
+## Passkeys
+
+```bash
+genoa passkey-link filip --config genoa.config/production.ts
+genoa passkey-reset --config genoa.config/production.ts
+```
+
+`passkey-link` prints a setup link as its last line, and outside a terminal it prints nothing else.
+Without a subject it asks for one in a terminal, and fails outside one. In a terminal it also asks which
+email to show for a person declared in the config.
+
+`passkey-reset` starts again: every passkey, open setup link and session signed in with a passkey ends.
+It asks first, with `No` as the default.
+
+Both need `authentication.passkeys` in the config. See [passkeys](/guide/passkeys).
+
 ## Key rotation
 
 ### Subordinate keys — automatic
@@ -127,7 +145,9 @@ Rotating also:
 - consequently **invalidates `roles.json` and `users.json`**, which are quarantined and replaced
   empty — the instance returns to seed-administrator-only until roles are rebuilt;
 - **resets the security policy** to the `security` stanza of `genoa.config`, signed by the new root:
-  values an administrator set at runtime have to be entered again.
+  values an administrator set at runtime have to be entered again;
+- with `authentication.passkeys` in the config, **ends every passkey, setup link and session signed in
+  with a passkey**. Make new links with [`genoa passkey-link`](/guide/passkeys).
 
 The command prints the new public key. That output is the only record of it, so capture it before
 closing the terminal.

@@ -156,7 +156,7 @@ const browserCreating = (answer: () => Promise<unknown>) =>
   vi.spyOn(navigator.credentials, 'create').mockImplementation(answer as () => Promise<Credential | null>)
 
 describe('asking the browser to create a passkey', () => {
-  it.fails('PKY-9: the browser creates a passkey, and its answer is JSON', async () => {
+  it('PKY-9: the browser creates a passkey, and its answer is JSON', async () => {
     await authenticatorWithPasskey()
     const { createPasskey } = await webauthnModule()
 
@@ -169,7 +169,7 @@ describe('asking the browser to create a passkey', () => {
     expect(JSON.parse(JSON.stringify(answer.credential))).toStrictEqual(answer.credential)
   })
 
-  it.fails('PKY-9: a device that holds one of the person\'s passkeys is told apart', async () => {
+  it('PKY-9: a device that holds one of the person\'s passkeys is told apart', async () => {
     const { passkeyId } = await authenticatorWithPasskey()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { createPasskey } = await webauthnModule()
@@ -186,7 +186,7 @@ describe('asking the browser to create a passkey', () => {
     { name: 'navigator.credentials.create', remove: () => { replaceMember(navigator.credentials, 'create', undefined) } }
   ]
 
-  it.fails.each(LACKING_TO_CREATE)('PKY-8: a browser that cannot create one is told apart: $name', async ({ remove }) => {
+  it.each(LACKING_TO_CREATE)('PKY-8: a browser that cannot create one is told apart: $name', async ({ remove }) => {
     const { canCreatePasskey, createPasskey } = await webauthnModule()
     const create = browserCreating(async () => credentialWithoutJson)
     remove()
@@ -196,7 +196,7 @@ describe('asking the browser to create a passkey', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it.fails.each([
+  it.each([
     { name: 'the browser rejects', create: async () => { throw new DOMException('cancelled', 'NotAllowedError') } },
     { name: 'the browser answers null', create: async () => null }
   ])('PKY-9: when the browser gives no answer, no passkey was created: $name', async ({ create }) => {

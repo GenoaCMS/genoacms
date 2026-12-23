@@ -35,7 +35,8 @@ export default defineConfig({
     },
     agents: {
       'agent:e2e-builder': { label: 'End-to-end builder', token: env('GENOACMS_E2E_AGENT_TOKEN') }
-    }
+    },
+    passkeys: { origin: process.env.GENOACMS_E2E_ORIGIN ?? 'http://localhost:3000' }
   },
   secrets: {
     prefix: 'E2E',
@@ -76,6 +77,7 @@ export default defineConfig({
       'secondary:e2e-bob': ['Administrator'],
       'stepped:e2e-grace': ['Administrator'],
       'stepped:e2e-hedy': ['Administrator'],
+      'passkey:e2e-ida': ['Administrator'],
       'primary:e2e-carol': ['TestReader'],
       'primary:e2e-dan': ['StorageReader'],
       'primary:e2e-erin': ['PageEditor'],

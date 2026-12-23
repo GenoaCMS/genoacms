@@ -140,7 +140,7 @@ describe('roles', () => {
     assert.ok(padded.includes('\n  Copywriter: ['), padded)
   })
 
-  test.fails('CLI-11: an assignment offers passkey after the providers of the config', async () => {
+  test('CLI-11: an assignment offers passkey after the providers of the config', async () => {
     const offeredWith = async (authentication, provider) => {
       vi.clearAllMocks()
       loadConfig.mockResolvedValue({ config: { ...manifest.config, authentication } })

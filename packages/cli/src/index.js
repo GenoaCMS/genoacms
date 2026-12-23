@@ -4,6 +4,7 @@ import { isCancel, select } from '@clack/prompts'
 import { parseCliArgs } from './args.js'
 import { COMMANDS, findCommand } from './commands.js'
 import { usage, commandUsage, version } from './help.js'
+import { inTerminal } from './terminal.js'
 
 async function selectCommand () {
     return await select({
@@ -21,8 +22,6 @@ async function commandContext (command, args) {
     const project = resolveProject({ cwd: process.cwd(), config: args.config })
     return { ...project, target: args.target, mode: args.mode ?? command.mode, noInline: args.noInline }
 }
-
-const inTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY)
 
 /** CLI-17 */
 function knownCommand (name) {

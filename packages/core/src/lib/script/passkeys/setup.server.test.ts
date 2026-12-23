@@ -180,7 +180,7 @@ describe('the setup page', () => {
     timeout: 300_000
   })
 
-  it.fails('PKY-8: a valid link opens with the options of a new passkey', async () => {
+  it('PKY-8: a valid link opens with the options of a new passkey', async () => {
     expect(await open()).toEqual({
       kind: 'open',
       person: 'ada@example.com',
@@ -188,13 +188,13 @@ describe('the setup page', () => {
     })
   })
 
-  it.fails('PKY-8: without an email the page names the subject', async () => {
+  it('PKY-8: without an email the page names the subject', async () => {
     storePasskeys(peopleWith('linus'))
 
     expect(await open()).toEqual({ kind: 'open', person: 'linus', options: optionsFor('linus', 'linus', []) })
   })
 
-  it.fails('PKY-8: opening a link changes nothing, however often', async () => {
+  it('PKY-8: opening a link changes nothing, however often', async () => {
     const before = memory.text(PATH)
     countWrites()
 
@@ -234,13 +234,13 @@ describe('the setup page', () => {
     }
   ]
 
-  it.fails.each(NOT_VALID)('PKY-8: a link that is not valid is told so and no more: $name', async ({ arrange }) => {
+  it.each(NOT_VALID)('PKY-8: a link that is not valid is told so and no more: $name', async ({ arrange }) => {
     const value = await arrange()
 
     expect(await open(value)).toEqual({ kind: 'invalid-link' })
   })
 
-  it.fails('PKY-7, PKY-8: a link expires at the moment that is stored for it', async () => {
+  it('PKY-7, PKY-8: a link expires at the moment that is stored for it', async () => {
     const now = Date.now()
     vi.useFakeTimers({ toFake: ['Date'], now })
 
@@ -261,7 +261,7 @@ describe('the setup page', () => {
     { name: 'padding', value: `${TOKEN}=` }
   ]
 
-  it.fails.each(OTHER_FORMS)('PKY-8: a token of another form is refused before anything is read: $name', async ({ value }) => {
+  it.each(OTHER_FORMS)('PKY-8: a token of another form is refused before anything is read: $name', async ({ value }) => {
     const readSoFar = () => [memory.reads(PATH), memory.reads(ROLES_PATH), memory.reads(USERS_PATH), memorySecrets.reads(MARK)]
     const before = readSoFar()
 
@@ -278,7 +278,7 @@ describe('the setup page', () => {
 
   const failedLines = (): string[] => written.filter(line => line.startsWith(FAILED_LINE))
 
-  it.fails.each(UNAVAILABLE_BECAUSE)('PKY-8, PKY-3: while the passkeys or the accounts cannot be read, the page says unavailable: $name', async ({ arrange }) => {
+  it.each(UNAVAILABLE_BECAUSE)('PKY-8, PKY-3: while the passkeys or the accounts cannot be read, the page says unavailable: $name', async ({ arrange }) => {
     arrange()
 
     expect(await open()).toEqual({ kind: 'unavailable' })
@@ -294,7 +294,7 @@ describe('the setup page', () => {
 describe('adding a passkey', () => {
   const storedPayload = () => memory.json(PATH).payload
 
-  it.fails('PKY-9, ACT-1, ACT-6: setting up adds the passkey, uses up the link and is recorded', async () => {
+  it('PKY-9, ACT-1, ACT-6: setting up adds the passkey, uses up the link and is recorded', async () => {
     countWrites()
     const before = Date.now()
 
@@ -312,7 +312,7 @@ describe('adding a passkey', () => {
     expect(await recordedEntries()).toEqual([addEntry('succeeded')])
   })
 
-  it.fails.each(['ES256', 'EdDSA', 'RS256'].map(algorithm => ({ algorithm: algorithm as Algorithm })))(
+  it.each(['ES256', 'EdDSA', 'RS256'].map(algorithm => ({ algorithm: algorithm as Algorithm })))(
     'PKY-9, PKY-5: whoever set up a passkey signs in with it: $algorithm',
     async ({ algorithm }) => {
       const device = softwarePasskey(algorithm)
@@ -326,7 +326,7 @@ describe('adding a passkey', () => {
         .toEqual({ subject: 'ada', email: 'ada@example.com' })
     })
 
-  it.fails('PKY-9: of two submissions of one link one succeeds', async () => {
+  it('PKY-9: of two submissions of one link one succeeds', async () => {
     const devices = [softwarePasskey(), softwarePasskey()]
     const { addPasskey } = await setupModule()
 
@@ -354,7 +354,7 @@ describe('adding a passkey', () => {
     })
   }
 
-  it.fails('PKY-9: of two people who submit the same passkey at once one succeeds', async () => {
+  it('PKY-9: of two people who submit the same passkey at once one succeeds', async () => {
     const gracesToken = token()
     storePasskeys({ ...peopleWith(), grace: { passkeys: [stored(other)], link: openLink(gracesToken) } })
     const submissions = [
@@ -391,7 +391,7 @@ describe('adding a passkey', () => {
     { name: 'an id that is in the document at another person', credential: () => other.created(asked()) }
   ]
 
-  it.fails.each(BROKEN)('PKY-9: an answer that breaks one condition is not accepted: $name', async ({ credential }) => {
+  it.each(BROKEN)('PKY-9: an answer that breaks one condition is not accepted: $name', async ({ credential }) => {
     const before = memory.text(PATH)
 
     expect(await add(submitted(credential()))).toBe('not-accepted')
@@ -423,7 +423,7 @@ describe('adding a passkey', () => {
       .filter(value => kindOf(value) !== kindOf(memberAt(right, path)))
       .map(value => replaced(right, path, value)))
 
-  it.fails('PKY-9: whatever the browser\'s answer holds, it is refused without an error', async () => {
+  it('PKY-9: whatever the browser\'s answer holds, it is refused without an error', async () => {
     const before = memory.text(PATH)
     const anyAnswer = fc.oneof(fc.jsonValue(), oneMemberOfAnotherType(fresh.created(asked())))
     const { addPasskey } = await setupModule()
@@ -443,7 +443,7 @@ describe('adding a passkey', () => {
     { name: 'a file', deviceName: new File(['Laptop'], 'name.txt') }
   ]
 
-  it.fails.each(BAD_NAMES)('PKY-9: a name that breaks its rule is refused, and the link stays: $name', async ({ deviceName }) => {
+  it.each(BAD_NAMES)('PKY-9: a name that breaks its rule is refused, and the link stays: $name', async ({ deviceName }) => {
     const before = memory.text(PATH)
 
     expect(await add(submitted(fresh.created(asked()), deviceName))).toBe('invalid-name')
@@ -451,7 +451,7 @@ describe('adding a passkey', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it.fails('PKY-9: the name is checked before the answer, and its refusal is recorded', async () => {
+  it('PKY-9: the name is checked before the answer, and its refusal is recorded', async () => {
     const answer = fresh.created(asked(), { clientData: { type: 'webauthn.get' } })
 
     expect(await add(submitted(answer, ''))).toBe('invalid-name')
@@ -473,7 +473,7 @@ describe('adding a passkey', () => {
     { name: 'the document changes during every attempt', arrange: changedDuringEveryAttempt }
   ]
 
-  it.fails.each(UNSTORABLE)('PKY-9, PKY-2: a passkey that cannot be stored is told as unavailable, and the link stays: $name', async ({ arrange }) => {
+  it.each(UNSTORABLE)('PKY-9, PKY-2: a passkey that cannot be stored is told as unavailable, and the link stays: $name', async ({ arrange }) => {
     const before = memory.text(PATH)
     arrange()
 
@@ -488,7 +488,7 @@ describe('adding a passkey', () => {
     expect(await open()).toMatchObject({ kind: 'open' })
   })
 
-  it.fails('PKY-9, ACT-1: a link that is not valid adds nothing and is not recorded', async () => {
+  it('PKY-9, ACT-1: a link that is not valid adds nothing and is not recorded', async () => {
     storePasskeys(peopleWith('ada', { tokenHash: hashOf(TOKEN), expiresAt: Date.now() - 1 }))
     countWrites()
 

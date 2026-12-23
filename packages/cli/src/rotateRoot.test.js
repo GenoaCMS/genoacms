@@ -51,7 +51,7 @@ describe('rotateRoot', () => {
     }]])
   })
 
-  test.fails('CLI-9: the warning names the passkeys when the config has them or cannot be loaded', async () => {
+  test('CLI-9: the warning names the passkeys when the config has them or cannot be loaded', async () => {
     const cases = [
       { name: 'with passkeys', load: async () => configWith({ providers: {}, passkeys: { origin: 'https://cms.example.com' } }), named: true },
       { name: 'cannot be loaded', load: async () => { throw new Error('config/not-found: no config file') }, named: true },

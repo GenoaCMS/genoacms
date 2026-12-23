@@ -70,6 +70,24 @@ const COMMANDS = [
     mode: 'development',
     examples: ['genoa rotate-root --config genoa.config/production.ts'],
     load: async () => (await import('./rotateRoot.js')).default
+  },
+  {
+    name: 'passkey-link',
+    summary: 'Make a setup link for a person who signs in with a passkey',
+    usage: 'genoa passkey-link [subject] [--config <file>] [--mode <mode>]',
+    flags: ['config', 'mode'],
+    mode: 'development',
+    examples: ['genoa passkey-link filip --config genoa.config/production.ts'],
+    load: async () => (await import('./passkeyLink.js')).default
+  },
+  {
+    name: 'passkey-reset',
+    summary: 'End every passkey and start again (asks to confirm)',
+    usage: 'genoa passkey-reset [--config <file>] [--mode <mode>]',
+    flags: ['config', 'mode'],
+    mode: 'development',
+    examples: ['genoa passkey-reset --config genoa.config/production.ts'],
+    load: async () => (await import('./passkeyReset.js')).default
   }
 ]
 

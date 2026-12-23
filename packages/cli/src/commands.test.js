@@ -23,8 +23,17 @@ describe('the command table', () => {
       ['deploy', 'production'],
       ['database', 'development'],
       ['roles', 'development'],
-      ['rotate-root', 'development']
+      ['rotate-root', 'development'],
+      ['passkey-link', 'development'],
+      ['passkey-reset', 'development']
     ])
+  })
+
+  test('CLI-2: the passkey commands run in development by default', async () => {
+    const { findCommand } = await import('./commands.js')
+
+    assert.equal(findCommand('passkey-link')?.mode, 'development')
+    assert.equal(findCommand('passkey-reset')?.mode, 'development')
   })
 
   test('CLI-18: the menu offers every command, then Exit', async () => {

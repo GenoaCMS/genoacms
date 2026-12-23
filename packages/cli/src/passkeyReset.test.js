@@ -57,7 +57,7 @@ beforeEach(() => {
 })
 
 describe('passkey-reset', () => {
-  test.fails('CLI-24: warns, asks with No as the default, and resets when confirmed', async () => {
+  test('CLI-24: warns, asks with No as the default, and resets when confirmed', async () => {
     let warned
     confirm.mockImplementation(async () => {
       warned = shown()
@@ -79,7 +79,7 @@ describe('passkey-reset', () => {
     assert.ok(shown().includes(DONE))
   })
 
-  test.fails('CLI-24: changes nothing when declined or cancelled', async () => {
+  test('CLI-24: changes nothing when declined or cancelled', async () => {
     for (const answer of [false, CANCEL]) {
       printed.length = 0
       runCoreScript.mockClear()
@@ -94,7 +94,7 @@ describe('passkey-reset', () => {
     assert.equal(core.resetPasskeys.mock.calls.length, 0)
   })
 
-  test.fails('CLI-24: without passkeys in the config it fails before it asks', async () => {
+  test('CLI-24: without passkeys in the config it fails before it asks', async () => {
     loadConfig.mockResolvedValue(configWith({ providers: {} }))
 
     await assert.rejects(passkeyReset(), /passkeys\/not-configured/)
