@@ -332,10 +332,10 @@ flowchart LR
 | AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-14 · passwordSignIn (new) | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-15 · The login page (new) | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-16 · A sign-in of several steps (new) | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-17 · How a form is shown (new) | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-14 · passwordSignIn | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-18 · The webauthn step (new) | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -584,7 +584,7 @@ flowchart LR
 | LDR-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-24 · A provider's label (new) | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |

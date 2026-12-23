@@ -627,7 +627,7 @@ a default-bucket storage outage where sign-in counters or session storage cannot
 sign-ins fail closed with `sign-in-unavailable` (`contracts/authentication.md` AUTHN-8) while
 existing valid sessions continue on Tier-1 declarations.
 
-- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### TIR-4 · The lock

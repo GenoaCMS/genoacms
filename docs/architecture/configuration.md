@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 prefix: K
 codes: [CFG, LDR]
-verified: 0bf6d1d4
+verified: af084cf7
 ---
 
 # Configuration
@@ -252,7 +252,7 @@ Under `tsc --strict`, a bucket or database naming a provider not in its `provide
 service's registry (CD16): a registered specifier takes its registered option type, a bare object
 in a `Secret` field is a type error, and `secretsProvider` refuses `secret()` in any field (REF-7).
 `authenticationProvider` takes a third, optional argument `{ label?: string }` and returns
-`{ adapter, options, label }`, without `label` when none is given. **New** (RFC-0079).
+`{ adapter, options, label }`, without `label` when none is given.
 The helpers evaluate inside a config file.
 
 - Test: `packages/config/src/load/loader.test.ts` (unverified: the type errors, which `tsc` checks in `packages/config/test/types/config.test.ts` without a report)
@@ -411,9 +411,8 @@ no line break and no whitespace at either end. Any other value gives the issue `
 `authentication.providers.<key>.label`, reading `must be 1 to 64 characters on one line, without
 surrounding whitespace`. The manifest carries it with the entry (LDR-17).
 
-- Test: none yet
+- Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
-- State: new (RFC-0079)
 
 #### LDR-13 · Development-only adapters
 

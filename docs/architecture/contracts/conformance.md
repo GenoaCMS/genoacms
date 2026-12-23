@@ -2,7 +2,7 @@
 type: architecture
 title: Conformance suites
 codes: [CONF]
-verified: 4010a2e2
+verified: af084cf7
 ---
 
 # Conformance suites
@@ -166,7 +166,7 @@ together with conditions and across pages. Its titles carry those IDs.
 
 #### CONF-4 · The authentication suite
 
-**New** (RFC-0079): the fixture describes sign-ins as steps (`authentication.md` CU24).
+The fixture describes sign-ins as steps (`authentication.md` CU24).
 
 ```ts
 interface FixtureStep {

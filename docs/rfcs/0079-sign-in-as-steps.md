@@ -2,8 +2,8 @@
 type: rfc
 number: 79
 title: Signing in as steps the adapter declares, with a provider the user chooses
-status: draft
-commits: []
+status: auditing
+commits: [9c664041, af084cf7]
 audit: []
 depends: [30, 62]
 architecture: [architecture/contracts/authentication.md, architecture/contracts/conformance.md, architecture/configuration.md, architecture/host.md, architecture/signing.md, architecture/adapter-gcp/authentication-identity-platform.md]

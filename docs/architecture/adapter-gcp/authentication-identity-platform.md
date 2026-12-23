@@ -2,7 +2,7 @@
 type: architecture
 title: GCP authentication: Identity Platform
 codes: [AUTH]
-verified: a830c48
+verified: af084cf7
 ---
 
 # GCP authentication: Identity Platform
@@ -23,8 +23,7 @@ authentication adapters on GCP; the other is the Firestore identity store
 core's: a subject that signs in is admitted only if the authorization data knows it.
 
 **New** (RFC-0080): the code from an authenticator app. AUTH-4, AUTH-8 and AUTH-11 below state the target. Until
-RFC-0080 lands, AUTH-4 answers every second factor alike: with `second-factor-required` today, and with
-`unsupported-step` once RFC-0079 lands.
+RFC-0080 lands, AUTH-4 answers every second factor alike, with `unsupported-step`.
 
 ### Decisions
 
@@ -45,7 +44,7 @@ subjects but not their passwords, because Identity Platform's password hashes ar
 format (`identities.md` ID1). Further costs, which RFC-0032 accepted:
 - every sign-in comes from the function's address, so the provider's abuse protection may refuse correct sign-ins for everybody, or never trip on a slow attack spread over many accounts (GS1c; `contracts/authentication.md` CF1, CQ1);
 - an email changed in Identity Platform stays stale in the CMS and its access token until the next sign-in; authorization is unaffected, because `localId` stays;
-- a user whose only second factor is a phone number cannot sign in, and is told that the account needs a step GenoaCMS does not support (AUTH-4, GD17). *History.* Until the RFC of GU17 lands, this holds for every second factor, and the user sees a rejected credential;
+- a user whose only second factor is a phone number cannot sign in, and is told that the account needs a step GenoaCMS does not support (AUTH-4, GD17). Until RFC-0080 lands, this holds for every second factor. *History.* Before RFC-0079, the user saw a rejected credential;
 - switching reCAPTCHA password protection to enforce mode, for another app of the project, breaks every CMS sign-in at once (AUTH-7);
 - without `tenantId`, users of the project's pool from other applications can sign in if their UID has role assignments; authorization bounds the exposure;
 - the seed administrator's subject becomes an Identity Platform UID, so switching core's production config without updating `authorization.ts` leaves nobody able to sign in.
