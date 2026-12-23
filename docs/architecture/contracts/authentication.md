@@ -321,7 +321,10 @@ anybody. This is the reason sessions are signed.
 *Cost:* each further step costs a few more calls to storage. An abandoned one leaves
 an object behind until the lifecycle rule of CD7 removes it. Whoever can read the bucket can read the
 `state`, which is why it never holds a code (AUTHN-2). Ten minutes is a compromise between slow mail
-and an unattended browser.
+and an unattended browser. Core reads a pending sign-in and deletes it in two calls. The same step submitted twice
+at the same moment is therefore answered twice, and a right code can open two sessions. That takes the browser's
+token and a right code, so it gets nobody past a step. Accepting a code once is the service's part (CU26), as
+Google does (`adapter-gcp/authentication-identity-platform.md` GS1g).
 
 **CD24. Wrong codes are limited per account, whatever their address (CF1).** AUTHN-8,
 AUTHN-9.

@@ -558,6 +558,7 @@ message.
 - Password managers fill by the origin of the page. With two providers they may offer the wrong one's password, and the user has to look.
 - Whoever knows the password can lock its owner out of the second step for the window of the limit.
 - Codes sent at the same moment are all checked before any of them is counted, as passwords are today (CD7). A burst can therefore try more codes than the limit.
+- The same step submitted twice at the same moment is answered twice, so a right code can open two sessions (CD23). A code that works only once is the service's part.
 - The account counter is new, so failures recorded before the upgrade do not count for it.
 - After an upgrade, an adapter written for the old contract is left out of the login page and logged. The only sign for users is a missing way to sign in.
 
