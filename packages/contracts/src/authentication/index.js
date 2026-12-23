@@ -19,7 +19,12 @@ const areFields = (value) => isListOf(value, isField) && areUnique(value.map(fie
 
 const isFormStep = (value) => isObject(value) && value.kind === 'form' && areFields(value.fields)
 
-const isOption = (value) => isObject(value) && isName(value.id) && isName(value.label) && isFormStep(value.step)
+// AUTHN-18
+const isWebAuthnStep = (value) => isObject(value) && value.kind === 'webauthn' && isObject(value.request) && isName(value.request.challenge)
+
+const isStep = (value) => isFormStep(value) || isWebAuthnStep(value)
+
+const isOption = (value) => isObject(value) && isName(value.id) && isName(value.label) && isStep(value.step)
 
 const areOptions = (value) => isListOf(value, isOption) && value.length > 0 && areUnique(value.map(option => option.id))
 

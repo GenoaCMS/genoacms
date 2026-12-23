@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { FormStep, Option } from '@genoacms/contracts/authentication'
+  import type { Option } from '@genoacms/contracts/authentication'
   import { enhance } from '$app/forms'
   import { Button } from '#lib/components/ui/index.js'
   import StepForm from './StepForm.svelte'
+  import WebAuthnForm from './WebAuthnForm.svelte'
 
   interface Props {
     options: Option[]
@@ -16,20 +17,25 @@
   // AUTHN-16
   const opened = $derived(options.find(option => option.id === open) ?? options[0])
   const others = $derived(options.filter(option => option.id !== opened.id))
-  const step = $derived(opened.step as FormStep)
 
   const queryOf = (option: Option): string => new URLSearchParams({ option: option.id }).toString()
+
+  const action = $derived(`?/submit&${queryOf(opened)}`)
 </script>
 
 {#key `${pending} ${opened.id}`}
-  <StepForm
-    {step}
-    action="?/submit&{queryOf(opened)}"
-    submitLabel="Continue"
-    optionLabel={opened.label}
-    {kept}
-    {pending}
-  />
+  {#if opened.step.kind === 'webauthn'}
+    <WebAuthnForm step={opened.step} {action} optionLabel={opened.label} {pending} />
+  {:else}
+    <StepForm
+      step={opened.step}
+      {action}
+      submitLabel="Continue"
+      optionLabel={opened.label}
+      {kept}
+      {pending}
+    />
+  {/if}
 {/key}
 {#if others.length > 0}
   <ul class="mt-4 space-y-1">

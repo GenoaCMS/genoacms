@@ -572,7 +572,7 @@ describe('a step that asks for a passkey', () => {
 
   afterEach(() => { Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', replacedParse) })
 
-  it.fails('AUTHN-18: the step asks for a passkey at once and submits the answer', async () => {
+  it('AUTHN-18: the step asks for a passkey at once and submits the answer', async () => {
     await showStep()
 
     await awaitRequests(1)
@@ -590,7 +590,7 @@ describe('a step that asks for a passkey', () => {
     expect(asked).toHaveLength(1)
   })
 
-  it.fails('AUTHN-18: without a passkey nothing is submitted, and the button asks again', async () => {
+  it('AUTHN-18: without a passkey nothing is submitted, and the button asks again', async () => {
     await showStep()
     await awaitRequests(1)
 
@@ -613,7 +613,7 @@ describe('a step that asks for a passkey', () => {
     expectCredentialPosted()
   })
 
-  it.fails('AUTHN-18: a browser that cannot use passkeys is told so', async () => {
+  it('AUTHN-18: a browser that cannot use passkeys is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await showStep()
@@ -625,7 +625,7 @@ describe('a step that asks for a passkey', () => {
     expect(asked).toHaveLength(0)
   })
 
-  it.fails('AUTHN-18: a new request ends the one before, and so does leaving the step', async () => {
+  it('AUTHN-18: a new request ends the one before, and so does leaving the step', async () => {
     const pressAgain = async () => {
       await showStep(CODE_OPTION)
       await awaitRequests(1)
@@ -654,7 +654,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(0)
   })
 
-  it.fails('AUTHN-18: a failure that keeps the step does not ask by itself', async () => {
+  it('AUTHN-18: a failure that keeps the step does not ask by itself', async () => {
     await showStep()
     await awaitRequests(1)
 
@@ -674,7 +674,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(1)
   })
 
-  it.fails('AUTHN-18: the step offers the other options and starting again', async () => {
+  it('AUTHN-18: the step offers the other options and starting again', async () => {
     await showStep(CODE_OPTION)
     await awaitRequests(1)
 
@@ -691,7 +691,7 @@ describe('a step that asks for a passkey', () => {
     return { release }
   }
 
-  it.fails('AUTHN-18: the button is disabled while a credential is submitted', async () => {
+  it('AUTHN-18: the button is disabled while a credential is submitted', async () => {
     await showStep()
     await awaitRequests(1)
     const held = heldResult()
@@ -713,7 +713,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(1)
   })
 
-  it.fails('AUTHN-18: the whole request reaches the browser', async () => {
+  it('AUTHN-18: the whole request reaches the browser', async () => {
     const allowed = { type: 'public-key' as const, id: 'YWxsb3dlZC1jcmVkZW50aWFs', transports: ['internal' as const] }
     const request: PasskeyRequest = { ...REQUEST, timeout: 45000, allowCredentials: [allowed], hints: ['client-device'] }
 

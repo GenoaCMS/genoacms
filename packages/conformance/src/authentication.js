@@ -526,6 +526,7 @@ function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
 
     it('AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps', async () => {
       expect(isChallenge({ options: adapter.signIn, state: '' })).toBe(true)
+      expect(adapter.signIn.map(({ step }) => step.kind), 'a first screen offers forms only').not.toContain('webauthn')
       for (const who of known) {
         const [first] = who.steps
         const offered = offeredOption(adapter.signIn, first.option)

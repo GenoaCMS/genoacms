@@ -125,4 +125,30 @@ GenoaCMS signs the `state` and keeps it in the default bucket, for at most ten m
 submission; the browser holds only a random token. A provider may be asked about a step on another
 instance than the one that offered it, so keep nothing about a sign-in in memory.
 
+## A passkey step
+
+An adapter whose service keeps passkeys can offer one as a step, on its own or beside a form. The
+`request` holds the options of the Web Authentication standard in their JSON form, with a new random
+`challenge` each time. Keep in `state` what you need to check the answer against it.
+
+```js
+function passkeyChallenge (challenge) {
+  return {
+    state: challenge,
+    options: [{
+      id: 'passkey',
+      label: 'Use a passkey',
+      step: { kind: 'webauthn', request: { challenge, rpId: 'cms.example.com' } }
+    }]
+  }
+}
+```
+
+The login page asks the browser for a passkey as soon as the step is shown, and `respond` then gets
+`{ option: 'passkey', values: {}, state, credential }`.
+
+- **GenoaCMS does not check the `credential`.** It passes on what the browser posted, so the adapter must verify it completely: the signature, the challenge, the origin, the relying party and whose passkey it is.
+- A first screen cannot offer the step, because its `request` needs a new challenge each time.
+- The step needs HTTPS or `localhost`, and JavaScript.
+
 `runAuthenticationConformance` in `@genoacms/conformance` checks an adapter against this contract.

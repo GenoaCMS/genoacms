@@ -1,6 +1,6 @@
 import { host } from '#lib/script/host.server.js'
 import type { Cookies } from '@sveltejs/kit'
-import type { Challenge, FormStep, Identity, Option, Submission } from '@genoacms/contracts/authentication'
+import type { Challenge, FormStep, Identity, Option, Step, Submission } from '@genoacms/contracts/authentication'
 import { resolvePrincipal } from '../authorization/resolution.server'
 import type { Resolution } from '../authorization/resolution'
 import { formatHumanPrincipal } from '../authorization/principals'
@@ -27,7 +27,7 @@ interface PostedForm { provider: string | null, option: string | null, data: For
 
 interface OfferedSubmission {
   attempt: Attempt
-  step: FormStep
+  step: Step
   submission: Submission
   expiresAt: number
   pending?: string

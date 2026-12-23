@@ -86,7 +86,7 @@ describe('the object and the token of a pending sign-in', () => {
     expect(namedMembersOf(extended)).toStrictEqual(challenge)
   })
 
-  it.fails('AUTHN-18: a webauthn step is kept with its whole request and no other member', async () => {
+  it('AUTHN-18: a webauthn step is kept with its whole request and no other member', async () => {
     const { namedMembersOf } = await pendingModule()
     const request = {
       challenge: 'Y2hhbGxlbmdl',

@@ -1,12 +1,11 @@
 <script lang="ts">
   import type { Field, FormStep } from '@genoacms/contracts/authentication'
   import type { HTMLInputAttributes } from 'svelte/elements'
-  import { applyAction, enhance } from '$app/forms'
-  import type { ActionResult, SubmitFunction } from '$app/forms'
-  import { refreshAll } from '$app/navigation'
+  import { enhance } from '$app/forms'
+  import type { SubmitFunction } from '$app/forms'
   import { Button, Input } from '#lib/components/ui/index.js'
-  import { alertPending, toastSuccess } from '#lib/script/alert.svelte.js'
   import { postedName, identifies } from '#lib/script/auth/submission.js'
+  import { submitStep } from './submitStep'
 
   interface Props {
     step: FormStep
@@ -42,27 +41,14 @@
   const secretNames = (): string[] => step.fields.filter(field => !identifies(field)).map(field => field.name)
 
   // AUTHN-17
-  async function showFailure (result: ActionResult, secrets: string[]) {
-    await refreshAll()
-    await applyAction(result)
-    for (const name of secrets) values[name] = ''
-  }
-
-  // AUTHN-16
-  async function follow (result: ActionResult) {
-    if (result.type === 'redirect' && result.location === '/dashboard') toastSuccess('Logged in')
-    await applyAction(result)
+  function clear (names: string[]) {
+    for (const name of names) values[name] = ''
   }
 
   const enhanceStep: SubmitFunction = () => {
     onsubmit?.()
     const secrets = secretNames()
-    const waiting = alertPending('Logging in')
-    return async ({ result }) => {
-      waiting.close()
-      if (result.type === 'failure') await showFailure(result, secrets)
-      else await follow(result)
-    }
+    return submitStep(() => { clear(secrets) })
   }
 </script>
 

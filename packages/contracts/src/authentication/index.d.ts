@@ -1,14 +1,17 @@
 import type { Adapter } from './adapter.d.ts'
 import type {
+  AuthenticationResponseJSON,
   Challenge,
   Field,
   FormStep,
   Identity,
   Option,
+  PublicKeyCredentialRequestOptionsJSON,
   Rejection,
   RejectionReason,
   Step,
-  Submission
+  Submission,
+  WebAuthnStep
 } from './types.d.ts'
 
 /** True for a Rejection that follows AUTHN-2, false otherwise. */
@@ -23,4 +26,18 @@ declare function passwordSignIn (
 ): Pick<Adapter, 'signIn' | 'respond'>
 
 export { isRejection, isChallenge, passwordSignIn }
-export type { Adapter, Identity, Field, FormStep, Step, Option, Challenge, Rejection, RejectionReason, Submission }
+export type {
+  Adapter,
+  Identity,
+  Field,
+  FormStep,
+  WebAuthnStep,
+  Step,
+  Option,
+  Challenge,
+  Rejection,
+  RejectionReason,
+  Submission,
+  PublicKeyCredentialRequestOptionsJSON,
+  AuthenticationResponseJSON
+}

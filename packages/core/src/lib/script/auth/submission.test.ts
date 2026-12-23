@@ -92,7 +92,7 @@ describe('the submitted form', () => {
 })
 
 describe('the submitted credential', () => {
-  it.fails('AUTHN-18: a credential is passed on as it came, without values', async () => {
+  it('AUTHN-18: a credential is passed on as it came, without values', async () => {
     const { submissionOf } = await submissionModule()
     const form = posted({ credential: JSON.stringify(CREDENTIAL), 'field.email': 'ada@example.com', pending: 'ab12' })
 
@@ -101,7 +101,7 @@ describe('the submitted credential', () => {
     expect(submission).toStrictEqual({ option: 'passkey', values: {}, state: 'state-1', credential: CREDENTIAL })
   })
 
-  it.fails('AUTHN-18: a credential that is missing or no JSON object makes no submission', async () => {
+  it('AUTHN-18: a credential that is missing or no JSON object makes no submission', async () => {
     const { submissionOf } = await submissionModule()
     const json = JSON.stringify(CREDENTIAL)
     const without = {
@@ -131,7 +131,7 @@ describe('the submitted credential', () => {
     expect('credential' in submission).toBe(false)
   })
 
-  it.fails('AUTHN-18: a webauthn step names nobody, asks for no password and keeps nothing', async () => {
+  it('AUTHN-18: a webauthn step names nobody, asks for no password and keeps nothing', async () => {
     const { identifierIn, asksForPassword, keptValues } = await submissionModule()
 
     expect(identifierIn(PASSKEY_STEP, {})).toBeNull()

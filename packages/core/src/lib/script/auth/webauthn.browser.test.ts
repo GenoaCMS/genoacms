@@ -73,7 +73,7 @@ afterEach(async () => {
 })
 
 describe('asking the browser for a passkey', () => {
-  it.fails('AUTHN-18: the browser signs the challenge of the request, and its answer is JSON', async () => {
+  it('AUTHN-18: the browser signs the challenge of the request, and its answer is JSON', async () => {
     const { passkeyId } = await authenticatorWithPasskey()
     const { askForPasskey } = await webauthnModule()
 
@@ -87,7 +87,7 @@ describe('asking the browser for a passkey', () => {
     expect(JSON.parse(JSON.stringify(answer.credential))).toStrictEqual(answer.credential)
   })
 
-  it.fails('AUTHN-18: Chromium takes a new request right after the one before was ended', async () => {
+  it('AUTHN-18: Chromium takes a new request right after the one before was ended', async () => {
     const { authenticatorId } = await authenticatorWithPasskey({ automaticPresenceSimulation: false })
     const { askForPasskey } = await webauthnModule()
     const first = endedAfterTheTest()
@@ -111,7 +111,7 @@ describe('asking the browser for a passkey', () => {
     { name: 'toJSON of the credential', remove: () => {}, asked: 1 }
   ]
 
-  it.fails.each(LACKING)('AUTHN-18: a browser that lacks one of the functions is told apart: $name', async ({ remove, asked }) => {
+  it.each(LACKING)('AUTHN-18: a browser that lacks one of the functions is told apart: $name', async ({ remove, asked }) => {
     const { askForPasskey } = await webauthnModule()
     const get = browserAnswering(async () => credentialWithoutJson)
     remove()
@@ -130,7 +130,7 @@ describe('asking the browser for a passkey', () => {
     { name: 'the request cannot be converted', request: { ...REQUEST, challenge: 'not base64url!' }, get: async () => credentialWithoutJson, asked: 0 }
   ]
 
-  it.fails.each(NO_CREDENTIAL)('AUTHN-18: when the browser gives no credential, no passkey was used: $name', async ({ request, get, asked }) => {
+  it.each(NO_CREDENTIAL)('AUTHN-18: when the browser gives no credential, no passkey was used: $name', async ({ request, get, asked }) => {
     const { askForPasskey } = await webauthnModule()
     const spy = browserAnswering(get)
 

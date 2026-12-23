@@ -40,7 +40,7 @@ const outsideNoScript = (element: Element): boolean => element.closest('noscript
 const all = <Kind extends Element>(document: Document, selector: string): Kind[] => [...document.querySelectorAll<Kind>(selector)]
 
 describe('the passkey step without JavaScript', () => {
-  it.fails('AUTHN-18: without JavaScript the step says that it needs it, and the rest of the page works', () => {
+  it('AUTHN-18: without JavaScript the step says that it needs it, and the rest of the page works', () => {
     const document = renderedOnServer()
 
     expect(all(document, 'noscript').map(textOf).join(' ')).toContain('This step needs JavaScript')

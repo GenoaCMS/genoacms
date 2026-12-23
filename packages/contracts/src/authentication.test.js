@@ -148,7 +148,7 @@ describe('the authentication contract', () => {
     }), { numRuns: 1000 })
   })
 
-  it.fails('AUTHN-18: isChallenge accepts a webauthn step, alone and beside a form', async () => {
+  it('AUTHN-18: isChallenge accepts a webauthn step, alone and beside a form', async () => {
     const { isChallenge } = await contract()
 
     for (const [name, value] of Object.entries(PASSKEY_CHALLENGES)) {
@@ -156,7 +156,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it.fails('AUTHN-18: isChallenge refuses a webauthn step without a request that has a challenge', async () => {
+  it('AUTHN-18: isChallenge refuses a webauthn step without a request that has a challenge', async () => {
     const { isChallenge } = await contract()
 
     expect(isChallenge(PASSKEY_CHALLENGES.alone)).toBe(true)

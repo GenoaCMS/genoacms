@@ -59,10 +59,16 @@ function thrownAnswer (provider: string, error: unknown): Answer {
   return failed(messageOf(error).startsWith(THROTTLED) ? 'too-many-attempts' : 'sign-in-unavailable')
 }
 
-/** Rejects when the provider cannot be constructed. `undefined` when `signIn` breaks AUTHN-2. */
+// AUTHN-18
+const offersFormsOnly = (signIn: readonly Option[]): boolean => signIn.every(({ step }) => step.kind === 'form')
+
+const isFirstScreen = (signIn: readonly Option[]): boolean =>
+  isChallenge({ options: signIn, state: '' }) && offersFormsOnly(signIn)
+
+/** Rejects when the provider cannot be constructed. `undefined` when `signIn` breaks AUTHN-2 or AUTHN-18. */
 async function firstScreenOf (provider: string): Promise<readonly Option<FormStep>[] | undefined> {
   const { signIn } = await host.authentication(provider)
-  return isChallenge({ options: signIn, state: '' }) ? signIn : undefined
+  return isFirstScreen(signIn) ? signIn : undefined
 }
 
 /**

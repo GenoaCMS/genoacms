@@ -1,5 +1,5 @@
 import { isChallenge } from '@genoacms/contracts/authentication'
-import type { Challenge, Field, FormStep, Option } from '@genoacms/contracts/authentication'
+import type { Challenge, Field, FormStep, Option, Step, WebAuthnStep } from '@genoacms/contracts/authentication'
 import { SIGN_IN_DIRECTORY, sha256Hex } from './limits'
 
 // AUTHN-16
@@ -43,7 +43,12 @@ function parsePending (payload: unknown, now: number): PendingSignIn | undefined
 
 const namedField = ({ name, label, type }: Field): Field => ({ name, label, type })
 
-const namedStep = ({ kind, fields }: FormStep): FormStep => ({ kind, fields: fields.map(namedField) })
+const namedFormStep = ({ kind, fields }: FormStep): FormStep => ({ kind, fields: fields.map(namedField) })
+
+// AUTHN-18
+const namedWebAuthnStep = ({ kind, request }: WebAuthnStep): WebAuthnStep => ({ kind, request })
+
+const namedStep = (step: Step): Step => step.kind === 'form' ? namedFormStep(step) : namedWebAuthnStep(step)
 
 const namedOption = ({ id, label, step }: Option): Option => ({ id, label, step: namedStep(step) })
 

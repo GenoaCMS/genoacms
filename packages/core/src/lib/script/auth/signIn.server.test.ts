@@ -806,7 +806,7 @@ describe('a sign-in with a passkey step', () => {
     configured.adapters.b = stepped('b', { password: () => PASSKEY_CHALLENGE, passkey: () => admitted.value })
   })
 
-  it.fails('AUTHN-18: a credential goes to the provider with the state, and its identity signs the user in', async () => {
+  it('AUTHN-18: a credential goes to the provider with the state, and its identity signs the user in', async () => {
     const { cookies, jar, hash } = await startPending()
     asked.length = 0
 
@@ -819,7 +819,7 @@ describe('a sign-in with a passkey step', () => {
     expect(pendingNames()).toEqual([])
   })
 
-  it.fails('AUTHN-18: a webauthn step without a credential is refused as expired, and no provider is asked', async () => {
+  it('AUTHN-18: a webauthn step without a credential is refused as expired, and no provider is asked', async () => {
     const { cookies, jar, hash } = await startPending()
     asked.length = 0
     limited.journal.length = 0
