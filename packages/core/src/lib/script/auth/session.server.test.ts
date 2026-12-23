@@ -497,7 +497,7 @@ describe('the provider and revalidation', () => {
     vi.spyOn(storage, 'getObject').mockImplementationOnce(object as never)
   }
 
-  it.fails.each(OUTAGES)('AUTHN-7: a session that cannot be read fails the refresh and stays as it was: $name', async ({ object, message }) => {
+  it.each(OUTAGES)('AUTHN-7: a session that cannot be read fails the refresh and stays as it was: $name', async ({ object, message }) => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const before = objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)
     const revalidate = vi.fn(stillKnown)
@@ -543,7 +543,7 @@ describe('the provider and revalidation', () => {
     expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
   })
 
-  it.fails('AUTHN-7: a request during a storage outage fails and keeps the cookie, and the next one is signed in', async () => {
+  it('AUTHN-7: a request during a storage outage fails and keeps the cookie, and the next one is signed in', async () => {
     for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
     chainProviders.b = { getIdentity: async subject => ({ subject, email: EMAIL }) }
     const started = await sessions.startSession(IDENTITY, 'b')
