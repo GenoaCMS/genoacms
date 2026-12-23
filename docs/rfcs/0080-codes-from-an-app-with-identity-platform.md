@@ -2,8 +2,8 @@
 type: rfc
 number: 80
 title: A code from an authenticator app completes a sign-in with Identity Platform
-status: draft
-commits: []
+status: auditing
+commits: [f03b7fb7, 3f7aabb5]
 audit: []
 depends: [32, 79]
 architecture: [architecture/adapter-gcp/authentication-identity-platform.md, architecture/adapter-gcp/README.md]

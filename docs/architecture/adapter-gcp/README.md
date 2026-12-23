@@ -90,7 +90,7 @@ flowchart LR
 | GU14 | 2026-12-12: raise the default Cloud Run functions runtime from `nodejs22` to `nodejs24` ahead of Node 22 EOL (2027-04-30), matching CI's Node 24 (`deployment.md` GF40). | [`deployment.md`](deployment.md) GD3, DEP-3, DEP-4, RFC-0063 |
 | GU15 | 2026-12-12: enable public unauthenticated access (`roles/run.invoker` for `allUsers` on the backing Cloud Run service) by default after deploying a Cloud Run function, matching AWS Lambda (`adapter-aws/deployment.md` LMB-9), with opt-out via `allowUnauthenticated: false`. | [`deployment.md`](deployment.md) GD15, DEP-2, DEP-3, DEP-4, DEP-13, DEP-15, RFC-0063 |
 | GU16 | 2026-12-21: upgrade `@google-cloud/storage` to `^8.4.0`, disable its built-in retries on a dedicated read client, and retry transient media read failures inside the adapter before the first byte reaches the reader (GF43, GF44; issue #50). | [`storage.md`](storage.md) GD16, STO-2, STO-4, STO-14, RFC-0073 |
-| GU17 | 2026-12-22: the Identity Platform adapter signs in users with a second factor, by a code from an authenticator app. SMS is left out, because Google wants a reCAPTCHA token made in the browser. Users enrol outside the CMS. `genoacms` is upgraded to Identity Platform for the contract tests, so GU12 holds for AUTH-6 only. **New** (RFC-0080); the upgrade is done. | [`authentication-identity-platform.md`](authentication-identity-platform.md) GD17, AUTH-4, AUTH-11 |
+| GU17 | 2026-12-22: the Identity Platform adapter signs in users with a second factor, by a code from an authenticator app. SMS is left out, because Google wants a reCAPTCHA token made in the browser. Users enrol outside the CMS. `genoacms` is upgraded to Identity Platform for the contract tests, so GU12 holds for AUTH-6 only. RFC-0080. | [`authentication-identity-platform.md`](authentication-identity-platform.md) GD17, AUTH-4, AUTH-11 |
 
 **GD6. Every current runtime statement has a unit test (GF12, GF13, and SEC and DEP gaps).**
 RFC-0024. STO-4 to STO-12, DB-3 to DB-7, SEC-3, SEC-5, SEC-10, SEC-11 and DEP-13 get unit
@@ -228,7 +228,7 @@ Every `G` ID, where it lives, and its state.
 | GU14 | Raise default Cloud Run functions runtime to `nodejs24` | decided, RFC-0063 | [`deployment.md`](deployment.md) |
 | GU15 | Enable public unauthenticated access (`roles/run.invoker` for `allUsers`) by default on GCP deploy | decided, RFC-0063 | [`deployment.md`](deployment.md) |
 | GU16 | Upgrade `@google-cloud/storage` to `^8.4.0` and retry object reads in the adapter | decided, RFC-0073 | [`storage.md`](storage.md) |
-| GU17 | A code from an authenticator app completes a sign-in; SMS is left out | decided, RFC-0080 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
+| GU17 | A code from an authenticator app completes a sign-in; SMS is left out | current, RFC-0080 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GU5 | SEC-9 and SEC-10 at `unit` only | decided | [`secrets.md`](secrets.md) |
 | GU6 | Contract tests in production's project, confined per run | decided | README |
 | GU7 | A real deploy on every push to `main` | decided | [`deployment.md`](deployment.md) |
@@ -253,7 +253,7 @@ Every `G` ID, where it lives, and its state.
 | GD14 | Each write is one awaited `entries.write` | current, RFC-0051 | [`logging.md`](logging.md) |
 | GD15 | Deploy grants `roles/run.invoker` to `allUsers` on the Cloud Run service unless `allowUnauthenticated: false` | current, RFC-0063 | [`deployment.md`](deployment.md) |
 | GD16 | Storage provider owns a separate read client with `autoRetry: false` and retries reads before the first byte | current, RFC-0073 | [`storage.md`](storage.md) |
-| GD17 | A code from an authenticator app completes the sign-in, a code by SMS does not | new | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
+| GD17 | A code from an authenticator app completes the sign-in, a code by SMS does not | current, RFC-0080 | [`authentication-identity-platform.md`](authentication-identity-platform.md) |
 | GF1 | The deploy reported success before the function was built | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF2 | The upload ignored the HTTP status | fixed, RFC-0021 | [`deployment.md`](deployment.md) |
 | GF3 | Function settings were hardcoded | fixed, RFC-0021 | [`deployment.md`](deployment.md) |

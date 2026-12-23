@@ -188,7 +188,7 @@ Every `C` ID, where it lives, and its state.
 | CF27 | Parts of the third amendment that CS4 found untested | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
 | CF28 | The authentication suite catches some faults only by chance, and others not at all | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF29 | The authentication suite's tests outlast vitest's default timeout against a real provider | fixed, RFC-0030 | [`conformance.md`](conformance.md) |
-| CF30 | A user with a second factor enrolled cannot sign in with Identity Platform | open; the contract and core done, RFC-0079; the adapter, RFC-0080 | [`authentication.md`](authentication.md) |
+| CF30 | A user with a second factor enrolled cannot sign in with Identity Platform | fixed for a code from an app, RFC-0079, RFC-0080; SMS left out, GU17 | [`authentication.md`](authentication.md) |
 | CF31 | The array adapter's construction errors carry no `authentication/` prefix, and one names emails | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF32 | The array adapter's `getIdentity` finds an entry that cannot sign in | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF33 | `@genoacms/contracts`' tests and type checks do not run in CI | fixed, RFC-0033 | [`authentication.md`](authentication.md) |

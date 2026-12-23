@@ -2,7 +2,7 @@
 type: architecture
 title: GCP authentication: Identity Platform
 codes: [AUTH]
-verified: af084cf7
+verified: 3f7aabb5
 ---
 
 # GCP authentication: Identity Platform
@@ -21,9 +21,6 @@ so that GenoaCMS stores no password material there (GU1). It is one of two
 authentication adapters on GCP; the other is the Firestore identity store
 ([`authentication-firestore.md`](authentication-firestore.md), GU9). Authorization stays
 core's: a subject that signs in is admitted only if the authorization data knows it.
-
-**New** (RFC-0080): the code from an authenticator app. AUTH-4, AUTH-8 and AUTH-11 below state the target. Until
-RFC-0080 lands, AUTH-4 answers every second factor alike, with `unsupported-step`.
 
 ### Decisions
 
@@ -44,13 +41,13 @@ subjects but not their passwords, because Identity Platform's password hashes ar
 format (`identities.md` ID1). Further costs, which RFC-0032 accepted:
 - every sign-in comes from the function's address, so the provider's abuse protection may refuse correct sign-ins for everybody, or never trip on a slow attack spread over many accounts (GS1c; `contracts/authentication.md` CF1, CQ1);
 - an email changed in Identity Platform stays stale in the CMS and its access token until the next sign-in; authorization is unaffected, because `localId` stays;
-- a user whose only second factor is a phone number cannot sign in, and is told that the account needs a step GenoaCMS does not support (AUTH-4, GD17). Until RFC-0080 lands, this holds for every second factor. *History.* Before RFC-0079, the user saw a rejected credential;
+- a user whose only second factor is a phone number cannot sign in, and is told that the account needs a step GenoaCMS does not support (AUTH-4, GD17). *History.* Until RFC-0080, this held for every second factor, and before RFC-0079 the user saw a rejected credential;
 - switching reCAPTCHA password protection to enforce mode, for another app of the project, breaks every CMS sign-in at once (AUTH-7);
 - without `tenantId`, users of the project's pool from other applications can sign in if their UID has role assignments; authorization bounds the exposure;
 - the seed administrator's subject becomes an Identity Platform UID, so switching core's production config without updating `authorization.ts` leaves nobody able to sign in.
 
-**GD17. A code from an authenticator app completes the sign-in, a code by SMS does not (GU17).** **New**
-(RFC-0080). AUTH-4, AUTH-11. The adapter turns each authenticator app the user has enrolled into an option
+**GD17. A code from an authenticator app completes the sign-in, a code by SMS does not (GU17).**
+AUTH-4, AUTH-11. The adapter turns each authenticator app the user has enrolled into an option
 of a challenge, and hands the code to Google:
 
 ```mermaid
@@ -133,8 +130,7 @@ AUTH-5 maps to `credentials`, and that an invalid API key answers `400`; for GS1
 `accounts:lookup` answers for an existing, a disabled and an unknown UID. Since 2026-10-04, core's
 production signs in through this adapter on plain Firebase Authentication, as the runtime identity
 with no API key (GS1a). Not yet established: the
-narrowest permission for GS1a and GS1f, a disabled user with a wrong password and a user with MFA
-enrolled (GS1b), GS1c, GS1d and GS1e. *History.* Until 2026-10-02 the GD2 RFC was to be written
+narrowest permission for GS1a and GS1f, a disabled user with a wrong password (GS1b), GS1c, GS1d and GS1e. *History.* Until 2026-10-02 the GD2 RFC was to be written
 only after GS1 passed; since GU11, RFC-0032 is written from Google's reference documentation, and a
 GS1 result that contradicts a statement reopens it through a new RFC (discovery rule).
 
@@ -228,8 +224,8 @@ The challenge's `state` is the `mfaPendingCredential`. It has one option for eac
 }
 ```
 
-- Test: `packages/adapter-gcp/src/authentication/identity-platform/runtime.test.ts`
-- Level: unit (wanted contract: the test with an enrolled user comes with the RFC of GU17)
+- Test: `packages/adapter-gcp/src/authentication/identity-platform/runtime.test.ts`, `packages/adapter-gcp/test/contract/authentication.test.ts`
+- Level: unit, contract
 
 #### AUTH-5 · Rejected credentials
 
@@ -295,9 +291,8 @@ JSON. Its signature is not checked, because the token comes straight from Google
 Connect Core 1.0 §3.1.3.7). Any option that is neither this nor `password` throws
 `authentication/unknown-option: <id>`.
 
-- Test: none yet
+- Test: `packages/adapter-gcp/src/authentication/identity-platform/runtime.test.ts`, `packages/adapter-gcp/test/contract/authentication.test.ts`
 - Level: unit, contract
-- State: new (RFC-0080)
 
 #### AUTH-10 · getIdentity
 

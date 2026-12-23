@@ -311,14 +311,14 @@ flowchart LR
 | AUTH-1 · Descriptor | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-2 · One sign-in call | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-3 · Success | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-4 · Second factor required | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| AUTH-4 · Second factor required | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-5 · Rejected credentials | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-6 · Throttled | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-7 · Provider failure | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-8 · Tokens are discarded | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-9 · No management capability | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-10 · getIdentity | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-11 · The code from an app (new) | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| AUTH-11 · The code from an app | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTHN-1 · Identity | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-2 · Signing in, step by step | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
@@ -854,7 +854,6 @@ flowchart LR
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| AUTH-4 · Second factor required | required |  |  | wanted |  | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
