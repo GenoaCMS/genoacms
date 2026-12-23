@@ -219,7 +219,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
     providers: AP                     // offered on the login page in key order, each by its label (AUTHN-15)
     cookieName: string
     agents?: Record<string, { label: string, token: Secret<string> }>   // keyed by agent:<name>
-    passkeys?: { origin: string, label?: string }   // passkeys.md; New (no RFC yet)
+    passkeys?: { origin: string, label?: string }   // passkeys.md; New (RFC-0086)
   }
   database: { providers: DP, databases: Record<string, { provider: keyof DP & string, collections: CollectionReference[] }> }
   storage: {
@@ -275,7 +275,7 @@ plain objects, or the issue `config/missing-stanza` at the stanza's name reads `
 be an object`. When `authentication` is a plain object, `authentication.providers` is a plain object
 with at least one key, or `config/missing-providers` at `authentication.providers` reads `at least
 one provider is required`; the same holds for `languages.providers` when `languages` is a plain
-object. **New** (no RFC yet): with `authentication.passkeys` present, `authentication.providers` may be
+object. **New** (RFC-0086): with `authentication.passkeys` present, `authentication.providers` may be
 empty. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
 `config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor specifier>',
 options: { … } }`.
@@ -430,7 +430,7 @@ surrounding whitespace`. The manifest carries it with the entry (LDR-17).
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 #### LDR-13 · Development-only adapters
 

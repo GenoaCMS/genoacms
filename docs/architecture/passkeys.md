@@ -8,7 +8,8 @@ verified: bcf441dd
 
 # Passkeys
 
-**Everything in this document is New.** No RFC yet.
+**Everything in this document is New.** RFC-0086 builds the document and signing in: PKY-1 to PKY-6. Setting up,
+managing and starting again have no RFC yet.
 
 ## Design
 
@@ -252,7 +253,8 @@ changes. The activity record names them, and removing the account stops them.
 *Why:* the answers are nested binary formats with several signature algorithms, and a mistake in reading
 them lets somebody in. `@simplewebauthn/server` is maintained and does only this.
 *Cost:* core gains a dependency with 10 of its own, 7 of them for device certificates, which core does not
-ask for. The library does not check which user a passkey claims to belong to, so core does (PKY-5).
+ask for. The library does not check which user a passkey claims to belong to, and lets some answers from a
+foreign frame pass (XS1), so core checks both itself (PKY-5).
 
 **XD8. What core does not do.**
 - It does not use the signature counter. Passkeys that a password manager copies between devices always send 0, and storing it would take a root signature at each sign-in. A cloned hardware key is therefore not noticed.
@@ -288,7 +290,7 @@ None: nothing is implemented yet.
 
 ### Verification
 
-- **XS1, reading `@simplewebauthn/server` 14.2.1, 2026-12-23.** Its sign-in check compares the type, the challenge, the origin and the domain, and requires the flags for presence and for a checked user. It verifies the signature, refuses an answer from a foreign frame, and accepts any counter when the stored one is 0. It does not compare the user handle. It needs Node 22 or later and has the MIT licence.
+- **XS1, reading `@simplewebauthn/server` 14.2.1, 2026-12-23.** Its sign-in check compares the type, the challenge, the origin and the domain, and requires the flags for presence and for a checked user. It verifies the signature, and accepts any counter when the stored one is 0. It refuses an answer from a foreign frame only when the browser names the page around it, which Safari does not. It does not compare the user handle. It needs Node 22 or later and has the MIT licence.
 - **XS2, measured 2026-12-23** on the author's development machine with core's own library: signing with SLH-DSA-SHA2-128s took 1.05 to 1.07 seconds, and verifying 1 to 2 milliseconds. Not measured on Cloud Run or Lambda.
 - **From documentation, not by experiment, 2026-12-23.** Chrome 129, Edge 129, Firefox 119 and Safari 18.4 are the first with the JSON functions of `PublicKeyCredential` that AUTHN-18 uses ([Chrome for Developers](https://developer.chrome.com/blog/passkeys-updates-chrome-129)). Sources disagree on whether Safari still wants a click before a passkey is asked for, which is why the step has a button.
 
@@ -297,7 +299,7 @@ level uses a real device.
 
 ## Specification
 
-**New**, all of it: no RFC yet.
+**New**, all of it: PKY-1 to PKY-6 in RFC-0086, and the rest without an RFC yet.
 
 Every rule applies only when the config has `authentication.passkeys` (`configuration.md` LDR-25). Without
 it, core reads nothing here, offers no provider `passkey`, and answers `/passkey` with 404, as it does
@@ -328,7 +330,7 @@ interface Person {
 interface Passkey {
   id: string                        // the credential's id, base64url
   publicKey: string                 // the COSE key, base64url
-  name: string                      // 1 to 64 characters on one line, no whitespace at either end
+  name: string                      // the rule of a label (`configuration.md` LDR-24)
   addedAt: number
 }
 ```
@@ -343,22 +345,23 @@ lowercase hexadecimal digits. A payload is valid only when all of these hold:
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 #### PKY-2 · Changes, sequence and mark
 
 Every change raises `sequence` by 1 and is conditional on the version that was read, or on absence. When the
 condition fails, the document is read and the change decided again, three attempts in all. After that it
-fails with `passkeys/busy` and has changed nothing.
+fails with `passkeys/busy` and has changed nothing. A payload that breaks PKY-1 is never written.
 
 The secret `GENOACMS_PASSKEYS_SEQUENCE` is the mark, in the format of `signing.md` REG-4, and is written
 after the document. When that write fails, the change has been made all the same: core logs the failure, and
-the operation succeeds. Reading a document with a higher sequence raises the mark. When nothing is stored and the mark is absent or
-0, the document reads as one with no people, and nothing is written until the first change.
+the operation succeeds. The mark is read before the document, so a change made in between never looks like
+damage. Reading a document with a higher sequence raises the mark. When nothing is stored and the mark is
+absent or 0, the document reads as one with no people, and nothing is written until the first change.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 #### PKY-3 · A damaged document
 
@@ -377,19 +380,19 @@ cannot be reached:
 | :-- | :-- |
 | signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
 | renewing a session of a person | fails and keeps the session (AUTHN-7) |
-| the setup page, `My passkeys` | say that passkeys are unavailable right now |
-| `/configuration/iam` | works for everything else. In place of the number of passkeys it shows the reason and, for damage, `genoa passkey-reset` |
+| the setup page, `My passkeys`. **New** (no RFC yet) | say that passkeys are unavailable right now |
+| `/configuration/iam`. **New** (no RFC yet) | works for everything else. In place of the number of passkeys it shows the reason and, for damage, `genoa passkey-reset` |
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 ### The provider
 
 #### PKY-4 · The provider passkey
 
-Core offers a provider with the key `passkey` after those of `authentication.providers`, in every place that
-lists providers. Its label is `authentication.passkeys.label`, or `Passkey`. Its first screen is one option:
+Core offers a provider with the key `passkey` after those of `authentication.providers`, on the login page
+(AUTHN-15) and when an account is added (PKY-10). Its label is `authentication.passkeys.label`, or `Passkey`. Its first screen is one option:
 
 ```ts
 { id: 'passkey', label: 'Sign in with a passkey', step: { kind: 'form', fields: [] } }
@@ -406,7 +409,7 @@ stored account. For a declared person it is the one in the document, or `''`.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 #### PKY-5 · Signing in with a passkey
 
@@ -434,25 +437,26 @@ The submission of that option signs a person in when all of these hold:
 6. the person is known.
 
 The answer is then their `Identity`, with the subject and the email of PKY-4. In every other case, whatever
-the credential holds, it is `{ rejected: 'credentials' }`. The signature counter is not checked. When the document cannot be read, or
-whether the person is known cannot be told (PKY-4), it throws
-`authentication/passkeys-unavailable: <reason>`.
+the credential holds, it is `{ rejected: 'credentials' }`. The signature counter is not checked. It throws
+`authentication/passkeys-unavailable: <reason>` when the document cannot be read, or when 1 to 5 hold and
+whether the person is known cannot be told (PKY-4).
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 #### PKY-6 · Renewing a session
 
-`getIdentity` answers the `Identity` of a known person who has a passkey, and `null` for any other subject. It throws
-in the cases PKY-5 does, and never answers `null` then.
+`getIdentity` answers the `Identity` of a known person who has a passkey, and `null` for any other subject. It
+throws PKY-5's error, and never answers `null`, when the document cannot be read, or when the subject has a
+passkey and whether they are known cannot be told.
 
 A session of the provider `passkey` that began at or before `endedAt`, of the document or of its person, is
 not renewed. It ends as one whose `getIdentity` answers `null` (AUTHN-7).
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0086)
 
 ### Setting up
 

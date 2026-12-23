@@ -394,7 +394,7 @@ reference. An unset optional member is omitted, never `undefined` or `null`.
 #### ENV-3 · The algorithms
 
 The root key is SLH-DSA-SHA2-128s (FIPS 205) and signs only the key manifest and the security
-policy. **New** (no RFC yet): it also signs the passkey document (`passkeys.md` PKY-1). Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
+policy. **New** (RFC-0086): it also signs the passkey document (`passkeys.md` PKY-1). Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
 hedged, with fresh randomness, so signing one digest twice gives two signatures. A key pair is
 derived from a seed, which is all that is kept secret:
 

@@ -139,7 +139,7 @@ Every `C` ID, where it lives, and its state.
 | CU24 | Signing in is a series of steps the adapter declares | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | CU25 | The user chooses the provider | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | CU26 | A second factor is the service's concern; the CMS never does a service's work | decided, RFC-0079 | [`authentication.md`](authentication.md) |
-| CU27 | Passkeys: keys in core, set up through a setup link | decided, no RFC yet | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
+| CU27 | Passkeys: keys in core, set up through a setup link | decided, RFC-0085 and RFC-0086 | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
 | CD21 | A step says what the user does, not which factor it is | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | CD22 | The user picks the provider, and only that one is asked | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | CD23 | A sign-in under way is kept in the default bucket, signed | current, RFC-0079 | [`authentication.md`](authentication.md) |

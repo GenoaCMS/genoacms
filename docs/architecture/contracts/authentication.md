@@ -339,7 +339,7 @@ guessing. That is the better failure, and the password has to be changed anyway.
 password has no such limit: after an email alone, wrong codes count for the pair and the address only.
 Core counts wrong answers, not the messages a service sends: limiting those is left to the service.
 
-**CD25. Passkeys are a provider of core's own, behind the same contract (CU27).** **New** (no RFC yet). AUTHN-18.
+**CD25. Passkeys are a provider of core's own, behind the same contract (CU27).** **New** (RFC-0086, in part). AUTHN-18.
 [`passkeys.md`](../passkeys.md) decides and specifies it: the document with the keys, the setup link, who
 manages passkeys, and what ends a session.
 *Why:* a setup link proves that the person received it, where trust on first use gives the account to
@@ -790,7 +790,7 @@ The session family created at sign-in records the key of the provider whose `Ide
 Before it rotates a refresh token, core checks that the session family records a `provider`; a
 family recording none is revoked (`provider-unknown`) because a provider-scoped access token cannot
 be minted without one (`authorization.md` RES-3). Otherwise core calls `getIdentity` with the
-family's subject on the provider the family records, and on no other: its `null` is the result. **New** (no RFC yet): a family of core's provider
+family's subject on the provider the family records, and on no other: its `null` is the result. **New** (RFC-0086): a family of core's provider
 `passkey` that is as old as `passkeys.md` PKY-6 says also revalidates as `null`. A
 family whose provider the config no longer holds revalidates as `null`. An answer that is neither an
 `Identity` nor `null` counts as a thrown failure. Every rotation is revalidated, however many came
@@ -902,7 +902,7 @@ name below it, and choosing one opens it. With a single entry, the page shows it
 | several, and this one has several options | `<provider's label>: <option's label>` |
 
 A provider's label is the `label` of its entry in the config, or its key (`configuration.md` CFG-3).
-**New** (no RFC yet): core's provider `passkey` comes after the configured ones (`passkeys.md` PKY-4).
+**New** (RFC-0086): core's provider `passkey` comes after the configured ones (`passkeys.md` PKY-4).
 
 Each entry has an address of its own: `/login?provider=<key>&option=<id>`, both URL-encoded. The entry
 that is open is the first of these that is offered:
