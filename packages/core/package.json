@@ -46,6 +46,7 @@
 		"@genoacms/language-adapter-ts": "workspace:^",
 		"@noble/hashes": "^2.3.0",
 		"@noble/post-quantum": "^0.7.0",
+		"@simplewebauthn/server": "^14.2.1",
 		"@skeletonlabs/skeleton": "^5.0.0",
 		"@skeletonlabs/skeleton-svelte": "^5.0.0",
 		"@sveltejs/kit": "^3.1.1",

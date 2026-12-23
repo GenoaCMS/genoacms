@@ -8,6 +8,7 @@ import {
   deleteInternalObject
 } from '#lib/script/storage/storage.server.js'
 import { streamToString } from '#lib/script/utils.server.js'
+import { parsedJSON } from '#lib/script/utils.js'
 import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.js'
@@ -79,14 +80,6 @@ async function storedText (familyId: string): Promise<StoredText | undefined> {
   } catch (error) {
     if (isNotFound(error)) return undefined
     throw error
-  }
-}
-
-function parsedJSON (text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
   }
 }
 

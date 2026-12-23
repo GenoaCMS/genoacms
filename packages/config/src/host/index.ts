@@ -5,7 +5,7 @@ import type { Adapter as AuthenticationAdapter } from '@genoacms/contracts/authe
 import type { Adapter as SecretsAdapter } from '@genoacms/contracts/secrets'
 import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { LanguageAdapter } from '@genoacms/internal/languageAdapter'
-import type { AuthenticationProviders, AuthorizationConfig, ProviderEntry, SecurityConfig, WebhooksConfig } from '../config.js'
+import type { AuthenticationProviders, AuthorizationConfig, PasskeysConfig, ProviderEntry, SecurityConfig, WebhooksConfig } from '../config.js'
 import type { Manifest, RuntimeManifest } from '../manifest.js'
 import { HostError } from './errors.js'
 import { isPlainObject } from '../references.js'
@@ -53,6 +53,8 @@ interface Host {
   /** The declared webhook settings, `{}` when the stanza is absent. */
   readonly webhooks: WebhooksConfig
   readonly cookieName: string
+  /** The `authentication.passkeys` stanza, or `undefined` without it. */
+  readonly passkeys: PasskeysConfig | undefined
   /** The declared agents with their tokens still unresolved; resolve through `resolve`. */
   readonly agents: Readonly<Record<string, { label: string, token: unknown }>>
   readonly defaultBucket: string
@@ -208,6 +210,7 @@ function createHost (options: HostOptions): Host {
     get security () { return config.security },
     get webhooks () { return config.webhooks ?? {} },
     get cookieName () { return config.authentication.cookieName },
+    get passkeys () { return config.authentication.passkeys },
     get agents () { return config.authentication.agents ?? {} },
     get defaultBucket () { return config.storage.defaultBucket },
     get pathDelimiter () { return config.storage.pathDelimiter ?? DEFAULT_PATH_DELIMITER },

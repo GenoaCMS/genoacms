@@ -1,4 +1,3 @@
-import { host } from '#lib/script/host.server.js'
 import type { Cookies } from '@sveltejs/kit'
 import type { Challenge, FormStep, Identity, Option, Step, Submission } from '@genoacms/contracts/authentication'
 import { resolvePrincipal } from '../authorization/resolution.server'
@@ -7,6 +6,7 @@ import { formatHumanPrincipal } from '../authorization/principals'
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import type { Actor } from '#lib/script/activity/entry.js'
 import { openSession } from './auth.server'
+import { providerKeys } from './configuredProviders.server'
 import { clearCookie, readCookie, writeCookie } from './cookie.server'
 import { checkLimits, recordFailure, clearFailures, type Attempt } from './limits.server'
 import { firstScreenOf, respond, type Answer, type SignInFailure } from './providers.server'
@@ -145,7 +145,7 @@ async function submitOffered (offered: OfferedSubmission, cookies: Cookies): Pro
 
 // AUTHN-5
 async function firstScreenChoice ({ provider, option }: PostedForm): Promise<FirstScreenChoice | SignInFailure> {
-  if (provider === null || !host.authenticationProviderKeys.includes(provider)) return 'sign-in-expired'
+  if (provider === null || !providerKeys().includes(provider)) return 'sign-in-expired'
   try {
     const chosen = (await firstScreenOf(provider))?.find(({ id }) => id === option)
     return chosen === undefined ? 'sign-in-expired' : { provider, option: chosen }

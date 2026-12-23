@@ -61,7 +61,7 @@ async function renewSession (cookies: Cookies): Promise<string | undefined> {
   const presented = readSessionCookie(cookies)
   if (presented?.refreshToken === undefined || presented.familyId === undefined) return undefined
 
-  const result = await refreshSession(presented.familyId, presented.refreshToken, async family => await revalidate(family.subject, family.provider))
+  const result = await refreshSession(presented.familyId, presented.refreshToken, async family => await revalidate(family.subject, family.provider, family.createdAt))
   if (result.outcome === 'rejected') {
     clearCookie(cookies)
     return undefined

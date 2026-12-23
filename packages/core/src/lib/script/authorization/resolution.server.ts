@@ -247,8 +247,33 @@ async function resolvePrincipal (subject: string): Promise<Resolution> {
   return markedOutage({ ...resolution, warnings: allWarnings }, source)
 }
 
+type AccountLookup =
+  | { known: true, email: string, declared: boolean }
+  | { known: false }
+  | { known: 'cannot-be-told', reason: string }
+
+const isDeclared = (principal: string): boolean =>
+  readDeclarations().users.some(user => user.subject === principal)
+
+// PKY-4, TIR-3
+function accountIn ({ source, warnings }: LoadedSource, principal: string): AccountLookup {
+  if (!source.available) return { known: 'cannot-be-told', reason: source.reason }
+  if (source.declarationsOnly === true) return { known: 'cannot-be-told', reason: warnings.join(' ') }
+  const account = source.users.find(user => user.subject === principal)
+  return account === undefined ? { known: false } : { known: true, email: account.email, declared: false }
+}
+
+/** PKY-4. A declared principal is answered without reading stored data. `email` is `''` for one. */
+async function lookUpAccount (principal: string): Promise<AccountLookup> {
+  if (isDeclared(principal)) return { known: true, email: '', declared: true }
+  return accountIn(await loadSourceOrDeclarationsOnOutage(), principal)
+}
+
 export {
+  lookUpAccount,
   resolvePrincipal,
   loadAuthorizationSource,
   loadStoredAgents
 }
+
+export type { AccountLookup }

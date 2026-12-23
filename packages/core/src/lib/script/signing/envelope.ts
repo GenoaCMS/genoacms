@@ -29,7 +29,8 @@ const DOCUMENT_TYPES = [
   'genoacms.agents.v1',
   'genoacms.activityEntry.v1',
   'genoacms.pageWebhook.v1',
-  'genoacms.webhookSettings.v1'
+  'genoacms.webhookSettings.v1',
+  'genoacms.passkeys.v1'
 ] as const
 
 type DocumentType = typeof DOCUMENT_TYPES[number]

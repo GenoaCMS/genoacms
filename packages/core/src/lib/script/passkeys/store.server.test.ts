@@ -172,7 +172,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('changes of the passkey document', () => {
-  it.fails('PKY-2: without a document nobody has a passkey, and reading writes nothing', async () => {
+  it('PKY-2: without a document nobody has a passkey, and reading writes nothing', async () => {
     const { readPasskeys } = await storeModule()
     const nobody = { sequence: 0, endedAt: 0, people: {} }
 
@@ -187,7 +187,7 @@ describe('changes of the passkey document', () => {
     expect(writes()).toEqual([])
   })
 
-  it.fails('PKY-2, PKY-1: the first change writes sequence 1, signed by the root, and then the mark', async () => {
+  it('PKY-2, PKY-1: the first change writes sequence 1, signed by the root, and then the mark', async () => {
     const { changePasskeys } = await storeModule()
 
     await changePasskeys(adding('ada', ADA))
@@ -198,7 +198,7 @@ describe('changes of the passkey document', () => {
     expect(writes()).toEqual([`write ${PATH}`, `secret ${MARK}=1`])
   })
 
-  it.fails('PKY-2: a change that lost to another is decided again on the newer document', async () => {
+  it('PKY-2: a change that lost to another is decided again on the newer document', async () => {
     store(documentAt(4, {}))
     const other = signedText(documentAt(5, { grace: GRACE }))
     const seen: Document[] = []
@@ -218,7 +218,7 @@ describe('changes of the passkey document', () => {
     expect(memorySecrets.get(MARK)).toBe('6')
   })
 
-  it.fails('PKY-2: two first changes at once are both stored', async () => {
+  it('PKY-2: two first changes at once are both stored', async () => {
     const other = signedText(documentAt(1, { grace: GRACE }))
     const seen: Document[] = []
     const { changePasskeys } = await storeModule()
@@ -237,7 +237,7 @@ describe('changes of the passkey document', () => {
     expect(memorySecrets.get(MARK)).toBe('2')
   })
 
-  it.fails('PKY-2: after three lost attempts the change fails and has changed nothing', async () => {
+  it('PKY-2: after three lost attempts the change fails and has changed nothing', async () => {
     store(documentAt(4, { grace: GRACE }))
     const other = memory.text(PATH) as string
     const change = vi.fn((document: Document) => {
@@ -254,7 +254,7 @@ describe('changes of the passkey document', () => {
     expect(writes()).toEqual([])
   })
 
-  it.fails('PKY-2: a change stands when its mark cannot be written, and the next reading raises it', async () => {
+  it('PKY-2: a change stands when its mark cannot be written, and the next reading raises it', async () => {
     const lines = captureConsole()
     recorded.refuseSecretWrite = new Error('secrets unreachable')
     const { changePasskeys, readPasskeys } = await storeModule()
@@ -268,7 +268,7 @@ describe('changes of the passkey document', () => {
     expect(memorySecrets.get(MARK)).toBe('1')
   })
 
-  it.fails('PKY-2: a change made while the document is read is no damage', async () => {
+  it('PKY-2: a change made while the document is read is no damage', async () => {
     store(documentAt(4))
     const newer = documentAt(5, { ada: ADA, grace: GRACE })
     const newerText = signedText(newer)
@@ -288,7 +288,7 @@ describe('changes of the passkey document', () => {
     await expect(reading).resolves.toEqual(newer)
   })
 
-  it.fails('PKY-2: a change that breaks the document is refused before it is written', async () => {
+  it('PKY-2: a change that breaks the document is refused before it is written', async () => {
     store(documentAt(4))
     const stored = memory.text(PATH)
     const { changePasskeys } = await storeModule()
@@ -303,7 +303,7 @@ describe('changes of the passkey document', () => {
 })
 
 describe('a damaged passkey document', () => {
-  it.fails.each(DAMAGE)('PKY-3: a damaged document is never read as one without people: $name', async ({ stored, mark, reason }) => {
+  it.each(DAMAGE)('PKY-3: a damaged document is never read as one without people: $name', async ({ stored, mark, reason }) => {
     if (stored !== undefined) memory.set(PATH, stored())
     if (mark !== undefined) memorySecrets.set(MARK, mark)
     const before = memory.text(PATH)
@@ -323,7 +323,7 @@ describe('a damaged passkey document', () => {
     expect(writes()).toEqual([])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'storage fails', fail: failingStorage },
     { name: 'the secrets store fails', fail: failingSecrets }
   ])('PKY-3: an outage is no damage: $name', async ({ fail }) => {

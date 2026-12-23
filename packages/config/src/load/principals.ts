@@ -7,6 +7,7 @@ interface PrincipalRuleContext {
 
 const AGENT_PREFIX = 'agent:'
 const AGENT_PROVIDER_KEY = 'agent'
+const PASSKEY_PROVIDER_KEY = 'passkey'
 const KEY_SEPARATOR = ':'
 
 const issue = (code: string, path: string, message: string): ConfigIssue => ({ code, path, message })
@@ -16,6 +17,13 @@ function authenticationProviderKeys (ctx: PrincipalRuleContext): string[] {
   if (!isPlainObject(authentication) || !isPlainObject(authentication.providers)) return []
   return Object.keys(authentication.providers)
 }
+
+const hasPasskeys = (ctx: PrincipalRuleContext): boolean =>
+  isPlainObject(ctx.config.authentication) && Object.hasOwn(ctx.config.authentication, 'passkeys')
+
+// TIR-1
+const peopleProviderKeys = (ctx: PrincipalRuleContext): string[] =>
+  [...authenticationProviderKeys(ctx), ...(hasPasskeys(ctx) ? [PASSKEY_PROVIDER_KEY] : [])]
 
 function declaredRoleNames (ctx: PrincipalRuleContext): string[] {
   const authorization = ctx.config.authorization
@@ -48,8 +56,14 @@ function providerKeyIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
 }
 
 // TIR-1
+const passkeyKeyIssues = (ctx: PrincipalRuleContext): ConfigIssue[] => authenticationProviderKeys(ctx)
+  .filter(key => key === PASSKEY_PROVIDER_KEY)
+  .map(key => issue('authentication/provider-key', `authentication.providers.${key}`,
+    `authentication/provider-key: ${key} is reserved for the passkeys of GenoaCMS itself; rename the provider.`))
+
+// TIR-1
 function humanAssignmentIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
-  const providers = new Set(authenticationProviderKeys(ctx))
+  const providers = new Set(peopleProviderKeys(ctx))
   return declaredAssignments(ctx)
     .filter(([key]) => isHumanKey(key))
     .flatMap(([key]) => {
@@ -75,7 +89,7 @@ function undeclaredRoleIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
 
 /** The rules of `authorization.md` TIR-1 and RES-1 that the config alone decides. */
 function principalIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
-  return [...providerKeyIssues(ctx), ...humanAssignmentIssues(ctx), ...undeclaredRoleIssues(ctx)]
+  return [...providerKeyIssues(ctx), ...passkeyKeyIssues(ctx), ...humanAssignmentIssues(ctx), ...undeclaredRoleIssues(ctx)]
 }
 
 export { principalIssues }

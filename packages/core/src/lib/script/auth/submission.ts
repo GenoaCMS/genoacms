@@ -1,5 +1,6 @@
 import type { AuthenticationResponseJSON, Field, FormStep, Option, Step, Submission } from '@genoacms/contracts/authentication'
 import { normalizeEmail } from './email'
+import { parsedJSON } from '#lib/script/utils.js'
 
 // AUTHN-5, AUTHN-8, AUTHN-17, AUTHN-18
 
@@ -31,20 +32,12 @@ function formEntered (step: FormStep, form: FormData): Entered | undefined {
   return { values: Object.fromEntries(entries) as Submission['values'] }
 }
 
-function parsedJson (text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 const isJsonObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // AUTHN-18
 function passkeyEntered (form: FormData): Entered | undefined {
   const posted = form.get(CREDENTIAL_MEMBER)
-  const credential = typeof posted === 'string' ? parsedJson(posted) : undefined
+  const credential = typeof posted === 'string' ? parsedJSON(posted) : undefined
   if (!isJsonObject(credential)) return undefined
   return { values: {}, credential: credential as AuthenticationResponseJSON }
 }

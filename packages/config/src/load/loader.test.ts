@@ -597,11 +597,11 @@ describe('the passkeys stanza', () => {
     }
   })
 
-  it.fails.each(REFUSED_ORIGINS)('LDR-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
+  it.each(REFUSED_ORIGINS)('LDR-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
     expect(await issuesOf(withPasskeys({ origin }))).toEqual([invalidPasskeys('authentication.passkeys.origin', INVALID_ORIGIN)])
   })
 
-  it.fails('LDR-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
+  it('LDR-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
     const origin = 'https://cms.example.com'
     const notAnObject = invalidPasskeys('authentication.passkeys', 'must be an object')
     const cases: Array<[unknown, ConfigIssue]> = [
@@ -619,7 +619,7 @@ describe('the passkeys stanza', () => {
     }
   })
 
-  it.fails('LDR-1: with passkeys the authentication providers may be empty, but not absent', async () => {
+  it('LDR-1: with passkeys the authentication providers may be empty, but not absent', async () => {
     const passkeys = { origin: 'https://cms.example.com' }
     const missing = { code: 'config/missing-providers', path: 'authentication.providers', message: 'at least one provider is required' }
     const withAuthentication = (authentication: object) => ({ ...baseConfig(), authentication: { cookieName: '__session', ...authentication } })
@@ -634,7 +634,7 @@ describe('the passkeys stanza', () => {
       .toEqual([{ ...missing, path: 'languages.providers' }])
   })
 
-  it.fails('TIR-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
+  it('TIR-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
     const assignments = { 'passkey:filip': ['Administrator'] }
     const declaring = withPasskeys({ origin: 'https://cms.example.com' })
     declaring.authorization.assignments = assignments
@@ -646,7 +646,7 @@ describe('the passkeys stanza', () => {
     expect(codesAt(await issuesOf(without))).toEqual(['authorization/unknown-provider authorization.assignments.passkey:filip'])
   })
 
-  it.fails('TIR-1: no authentication provider may be named passkey', async () => {
+  it('TIR-1: no authentication provider may be named passkey', async () => {
     const reserved = {
       code: 'authentication/provider-key',
       path: 'authentication.providers.passkey',

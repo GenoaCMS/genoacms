@@ -1,6 +1,6 @@
-import { host } from '#lib/script/host.server.js'
 import type { Cookies } from '@sveltejs/kit'
 import type { Option } from '@genoacms/contracts/authentication'
+import { providerKeys, providerLabel } from './configuredProviders.server'
 import { clearCookie, readCookie } from './cookie.server'
 import { entriesOf, namedEntry, type LoginEntry, type OfferedProvider } from './entries'
 import { firstScreenOf } from './providers.server'
@@ -22,7 +22,7 @@ async function offeredBy (key: string): Promise<OfferedProvider | undefined> {
   try {
     const signIn = await firstScreenOf(key)
     if (signIn === undefined) throw new Error('authentication/invalid-first-screen')
-    return { key, label: host.authenticationProviderLabels[key], signIn: signIn.map(option => namedOption(option) as OfferedProvider['signIn'][number]) }
+    return { key, label: providerLabel(key), signIn: signIn.map(option => namedOption(option) as OfferedProvider['signIn'][number]) }
   } catch (error) {
     logNotOffered(key, error)
     return undefined
@@ -30,7 +30,7 @@ async function offeredBy (key: string): Promise<OfferedProvider | undefined> {
 }
 
 async function offeredEntries (): Promise<LoginEntry[]> {
-  const keys = host.authenticationProviderKeys
+  const keys = providerKeys()
   const offered = await Promise.all(keys.map(offeredBy))
   return entriesOf(offered.filter(provider => provider !== undefined), keys.length)
 }

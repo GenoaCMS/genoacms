@@ -1,17 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { isNotFound } from '@genoacms/contracts/storage'
-import { host } from '#lib/script/host.server.js'
 import {
   getInternalObjectStringVersioned,
   uploadInternalObjectJSON,
   deleteInternalObject
 } from '#lib/script/storage/storage.server.js'
+import { parsedJSON } from '#lib/script/utils.js'
 import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { parsePending, pendingHash, pendingPath, type PendingSignIn } from './pendingSignIn'
 import { messageOf } from './authLog'
+import { providerKeys } from './configuredProviders.server'
 
 // AUTHN-16, CD23
 
@@ -37,14 +38,6 @@ async function storedText (path: string): Promise<string | undefined> {
   }
 }
 
-function parsedJSON (text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 async function trustedPayload (text: string): Promise<unknown> {
   const read = await readSignedDocument(parsedJSON(text), PENDING_DOCUMENT)
   return read.ok ? read.payload : undefined
@@ -55,7 +48,7 @@ async function readPending (token: string): Promise<PendingSignIn | undefined> {
   const text = await storedText(pathOf(token))
   if (text === undefined) return undefined
   const pending = parsePending(await trustedPayload(text), Date.now())
-  return pending !== undefined && host.authenticationProviderKeys.includes(pending.provider) ? pending : undefined
+  return pending !== undefined && providerKeys().includes(pending.provider) ? pending : undefined
 }
 
 /** Never rejects. A missing object is no failure, any other one is logged without the token. */

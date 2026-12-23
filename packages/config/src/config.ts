@@ -17,6 +17,14 @@ type AuthenticationProviderEntry<S extends string = string, O = unknown> = Provi
 
 type AuthenticationProviders = Record<string, AuthenticationProviderEntry>
 
+/** Signing in with passkeys core keeps itself (LDR-25). */
+interface PasskeysConfig {
+  /** The origin people open the CMS at, such as `https://cms.example.com`. */
+  origin: string
+  /** Names the entry on the login page. Default `Passkey`. */
+  label?: string
+}
+
 /**
  * Tier-1 authorization: what this instance declares about who may do what.
  *
@@ -140,6 +148,8 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
      * alone, on `/mcp` alone, and holds the roles `authorization.assignments` gives it.
      */
     agents?: Record<string, { label: string, token: Secret<string> }>
+    /** Without it core offers no passkeys, and `providers` needs an entry (LDR-1, LDR-25). */
+    passkeys?: PasskeysConfig
   }
   database: {
     providers: DP
@@ -181,4 +191,4 @@ function defineConfig<AP extends AuthenticationProviders, DP extends Providers, 
 type SerializedConfig = Config<AuthenticationProviders, Providers, Providers, Providers, Providers, Providers>
 
 export { defineConfig }
-export type { Config, SerializedConfig, ProviderEntry, Providers, AuthenticationProviderEntry, AuthenticationProviders, AuthorizationConfig, SecurityConfig, WebhooksConfig }
+export type { Config, SerializedConfig, ProviderEntry, Providers, AuthenticationProviderEntry, AuthenticationProviders, AuthorizationConfig, PasskeysConfig, SecurityConfig, WebhooksConfig }

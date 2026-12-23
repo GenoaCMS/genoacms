@@ -1,7 +1,7 @@
-import { host } from '#lib/script/host.server.js'
 import { isChallenge, isRejection } from '@genoacms/contracts/authentication'
 import type { Adapter, Challenge, FormStep, Identity, Option, Rejection, RejectionReason, Submission } from '@genoacms/contracts/authentication'
 import { isAgentSubject } from '#lib/script/agents/ceiling.js'
+import { PASSKEY_PROVIDER, providerKeys, providerOf } from './configuredProviders.server'
 import { logProviderFailure, logRejection, messageOf } from './authLog'
 
 type SignInFailure = 'invalid-credentials' | 'too-many-attempts' | 'sign-in-unavailable' | 'unsupported-step' | 'sign-in-expired'
@@ -67,7 +67,7 @@ const isFirstScreen = (signIn: readonly Option[]): boolean =>
 
 /** Rejects when the provider cannot be constructed. `undefined` when `signIn` breaks AUTHN-2 or AUTHN-18. */
 async function firstScreenOf (provider: string): Promise<readonly Option<FormStep>[] | undefined> {
-  const { signIn } = await host.authentication(provider)
+  const { signIn } = await providerOf(provider)
   return isFirstScreen(signIn) ? signIn : undefined
 }
 
@@ -80,16 +80,23 @@ async function firstScreenOf (provider: string): Promise<readonly Option<FormSte
  */
 async function respond (provider: string, submission: Submission): Promise<Answer> {
   try {
-    const adapter: Adapter = await host.authentication(provider)
+    const adapter: Adapter = await providerOf(provider)
     return answerOf(provider, await adapter.respond(submission))
   } catch (error) {
     return thrownAnswer(provider, error)
   }
 }
 
-async function lookUp (key: string, subject: string): Promise<Identity | null> {
+// PKY-6
+async function askedIdentity (key: string, subject: string, beganAt: number): Promise<unknown> {
+  if (key !== PASSKEY_PROVIDER) return await (await providerOf(key)).getIdentity(subject)
+  const { renewedIdentity } = await import('#lib/script/passkeys/provider.server.js')
+  return await renewedIdentity(subject, beganAt)
+}
+
+async function lookUp (key: string, subject: string, beganAt: number): Promise<Identity | null> {
   try {
-    const answer: unknown = await (await host.authentication(key)).getIdentity(subject)
+    const answer = await askedIdentity(key, subject, beganAt)
     if (isIdentity(answer) && isAgentSubject(answer.subject)) return null // AGT-4
     if (answer === null || isIdentity(answer)) return answer
     throw new Error(INVALID_ANSWER) // AUTHN-7
@@ -98,11 +105,11 @@ async function lookUp (key: string, subject: string): Promise<Identity | null> {
   }
 }
 
-async function lookUpInOrder (subject: string): Promise<Identity | null> {
+async function lookUpInOrder (subject: string, beganAt: number): Promise<Identity | null> {
   let firstFailure: unknown
-  for (const key of host.authenticationProviderKeys) {
+  for (const key of providerKeys()) {
     try {
-      const identity = await lookUp(key, subject)
+      const identity = await lookUp(key, subject, beganAt)
       if (identity !== null) return identity
     } catch (error) {
       firstFailure ??= error
@@ -113,10 +120,10 @@ async function lookUpInOrder (subject: string): Promise<Identity | null> {
 }
 
 /** Whether a session's subject may continue, and under which email (AUTHN-7). */
-async function revalidate (subject: string, provider: string | undefined): Promise<Identity | null> {
-  if (provider === undefined) return await lookUpInOrder(subject)
-  if (!host.authenticationProviderKeys.includes(provider)) return null
-  return await lookUp(provider, subject)
+async function revalidate (subject: string, provider: string | undefined, beganAt = 0): Promise<Identity | null> {
+  if (provider === undefined) return await lookUpInOrder(subject, beganAt)
+  if (!providerKeys().includes(provider)) return null
+  return await lookUp(provider, subject, beganAt)
 }
 
 export {

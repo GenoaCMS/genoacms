@@ -143,7 +143,7 @@ describe('host construction', () => {
     expect(webhooksOf(declared)).toEqual({ attempts: 4 })
   })
 
-  it.fails('HST-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
+  it('HST-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
     const { load } = runtimes()
     const declaring = manifest()
     const authentication = declaring.config.authentication as unknown as Record<string, unknown>

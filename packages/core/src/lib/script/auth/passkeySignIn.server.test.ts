@@ -174,7 +174,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('signing in with a stored passkey', () => {
-  it.fails('PKY-4, AUTHN-15: passkeys are offered after the providers of the config, under their label', async () => {
+  it('PKY-4, AUTHN-15: passkeys are offered after the providers of the config, under their label', async () => {
     const offered = (name: string) => [
       { provider: 'array', option: 'password' },
       {
@@ -192,7 +192,7 @@ describe('signing in with a stored passkey', () => {
     expect((await loginPageFor(cookieJar().cookies)).entries).toMatchObject(offered('Security key'))
   })
 
-  it.fails('PKY-4, AUTHN-15: alone, the entry is named by its option', async () => {
+  it('PKY-4, AUTHN-15: alone, the entry is named by its option', async () => {
     configured.providers = {}
 
     const page = await loginPageFor(cookieJar().cookies)
@@ -201,7 +201,7 @@ describe('signing in with a stored passkey', () => {
     expect(page.entries).toHaveLength(1)
   })
 
-  it.fails('PKY-5, AUTHN-5, AUTHN-18: a person signs in with a passkey', async () => {
+  it('PKY-5, AUTHN-5, AUTHN-18: a person signs in with a passkey', async () => {
     const { jar } = await signedInWithPasskey()
 
     const session = await sessionIn(jar)
@@ -211,7 +211,7 @@ describe('signing in with a stored passkey', () => {
     expect(memory.json(families()[0]).payload).toMatchObject({ subject: ADA.subject, provider: 'passkey' })
   })
 
-  it.fails('PKY-5, AUTHN-16: an answer that was used signs nobody in again', async () => {
+  it('PKY-5, AUTHN-16: an answer that was used signs nobody in again', async () => {
     const { form, pendingToken } = await signedInWithPasskey()
     const replay = cookieJar({ [COOKIE_NAME]: pendingToken })
 
@@ -221,7 +221,7 @@ describe('signing in with a stored passkey', () => {
     expect(families()).toHaveLength(1)
   })
 
-  it.fails('PKY-6, AUTHN-7: a session that is not ended is renewed, and an ended one is signed out', async () => {
+  it('PKY-6, AUTHN-7: a session that is not ended is renewed, and an ended one is signed out', async () => {
     const { cookies, jar } = await sessionOfAda()
     const expired = (await sessionIn(jar)).accessToken
 
@@ -236,7 +236,7 @@ describe('signing in with a stored passkey', () => {
     expect(families()).toEqual([])
   })
 
-  it.fails('PKY-3, AUTHN-7: a renewal fails and keeps the session while the passkeys cannot be read', async () => {
+  it('PKY-3, AUTHN-7: a renewal fails and keeps the session while the passkeys cannot be read', async () => {
     const { cookies, jar } = await sessionOfAda()
     const cookie = jar.get(COOKIE_NAME)
     const family = memory.text(families()[0])
