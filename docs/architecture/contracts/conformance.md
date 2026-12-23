@@ -198,7 +198,7 @@ first step. The checks about passwords are skipped for a first step without one.
   AUTHN-2 and offers the next step. No `state` contains a value the suite enters into a `password` or
   `code` field, on that step or a later one.
   A wrong value of a `code` field, and an empty one, return `{ rejected: 'credentials' }`, with or without
-  `retry`. The
+  `retry`, and without it on the first screen. The
   right last step is given once in the whole run, because a service may accept a code only once.
 - When the first step has no password, an unknown email is answered as the fixture's is: with the same
   reason, or with a `Challenge` that offers the same options.
@@ -224,8 +224,9 @@ first step. The checks about passwords are skipped for a first step without one.
   a combining mark after its first character, and with its first ASCII letter, if any, in its
   fullwidth form.
 - With `disabled`, its steps are given once. One of them returns `{ rejected: 'disabled' }` or
-  `{ rejected: 'credentials' }`, and none returns an `Identity`. `getIdentity` returns `null` for its
-  subject.
+  `{ rejected: 'credentials' }`, and none returns an `Identity`. It returns `disabled` only once a step had a
+  `password`, `code` or `text` field, because the user has proved nothing before. `getIdentity` returns `null`
+  for its subject.
 - In any generated sequence of first steps, right and wrong, and of `getIdentity` calls, every call returns one of its
   allowed answers above (a `disabled` identity may return its specific reason or
   `credentials` on each call independently), and every wrong password returns

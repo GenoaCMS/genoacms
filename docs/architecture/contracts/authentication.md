@@ -911,8 +911,8 @@ options: the first one open, the others listed below it by their labels. A pendi
 session, and a request that carries one counts as signed out.
 
 It is a signed envelope (`signing.md` ENV-1) of type `genoacms.pendingSignIn.v1` in the default bucket,
-at `.genoacms/security/sign-in/pending-<h>.json`. `<h>` is the lowercase hexadecimal SHA-256 of its
-token, 32 random bytes in base64url without padding. The browser holds the token alone, in the session
+at `.genoacms/security/sign-in/pending-<h>.json`. `<h>` is the lowercase hexadecimal SHA-256 of
+the UTF-8 bytes of its token, which is 32 random bytes in base64url without padding. The browser holds the token alone, in the session
 cookie (`cookieName`, with the attributes a session has) until it expires. The `state` never reaches it. The payload is:
 
 ```ts
