@@ -140,3 +140,72 @@ describe('asking the browser for a passkey', () => {
     expect(spy).toHaveBeenCalledTimes(asked)
   })
 })
+
+const CREATION = {
+  rp: { id: 'localhost', name: 'GenoaCMS' },
+  user: { id: 'dXNlci1oYW5kbGU', name: 'ada@example.com', displayName: 'ada@example.com' },
+  challenge: 'dGhlLWNoYWxsZW5nZS1vZi10aGlzLXRlc3Q',
+  pubKeyCredParams: [{ type: 'public-key' as const, alg: -8 }, { type: 'public-key' as const, alg: -7 }, { type: 'public-key' as const, alg: -257 }],
+  authenticatorSelection: { residentKey: 'required' as const, requireResidentKey: true, userVerification: 'required' as const },
+  excludeCredentials: [] as Array<{ type: 'public-key', id: string }>,
+  attestation: 'none' as const,
+  timeout: 300_000
+}
+
+const browserCreating = (answer: () => Promise<unknown>) =>
+  vi.spyOn(navigator.credentials, 'create').mockImplementation(answer as () => Promise<Credential | null>)
+
+describe('asking the browser to create a passkey', () => {
+  it.fails('PKY-9: the browser creates a passkey, and its answer is JSON', async () => {
+    await authenticatorWithPasskey()
+    const { createPasskey } = await webauthnModule()
+
+    const answer = await createPasskey(structuredClone(CREATION))
+
+    expect(Object.keys(answer).sort()).toEqual(['credential', 'outcome'])
+    expect(answer.outcome).toBe('answered')
+    const clientData = JSON.parse(fromBase64Url(answer.credential.response.clientDataJSON))
+    expect(clientData).toMatchObject({ type: 'webauthn.create', challenge: CREATION.challenge })
+    expect(JSON.parse(JSON.stringify(answer.credential))).toStrictEqual(answer.credential)
+  })
+
+  it.fails('PKY-9: a device that holds one of the person\'s passkeys is told apart', async () => {
+    const { passkeyId } = await authenticatorWithPasskey()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { createPasskey } = await webauthnModule()
+
+    const answer = await createPasskey({ ...CREATION, excludeCredentials: [{ type: 'public-key', id: passkeyId }] })
+
+    expect(answer).toStrictEqual({ outcome: 'already-there' })
+  })
+
+  const LACKING_TO_CREATE: Array<{ name: string, remove: () => void }> = [
+    { name: 'PublicKeyCredential', remove: () => { vi.stubGlobal('PublicKeyCredential', undefined) } },
+    { name: 'parseCreationOptionsFromJSON', remove: () => { replaceMember(PublicKeyCredential, 'parseCreationOptionsFromJSON', undefined) } },
+    { name: 'navigator.credentials', remove: () => { replaceMember(navigator, 'credentials', undefined) } },
+    { name: 'navigator.credentials.create', remove: () => { replaceMember(navigator.credentials, 'create', undefined) } }
+  ]
+
+  it.fails.each(LACKING_TO_CREATE)('PKY-8: a browser that cannot create one is told apart: $name', async ({ remove }) => {
+    const { canCreatePasskey, createPasskey } = await webauthnModule()
+    const create = browserCreating(async () => credentialWithoutJson)
+    remove()
+
+    expect(canCreatePasskey()).toBe(false)
+    expect(await createPasskey(CREATION)).toStrictEqual({ outcome: 'unsupported' })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it.fails.each([
+    { name: 'the browser rejects', create: async () => { throw new DOMException('cancelled', 'NotAllowedError') } },
+    { name: 'the browser answers null', create: async () => null }
+  ])('PKY-9: when the browser gives no answer, no passkey was created: $name', async ({ create }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { canCreatePasskey, createPasskey } = await webauthnModule()
+    const spy = browserCreating(create)
+
+    expect(canCreatePasskey()).toBe(true)
+    expect(await createPasskey(CREATION)).toStrictEqual({ outcome: 'not-created' })
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+})

@@ -139,4 +139,26 @@ describe('roles', () => {
     const padded = await compose('  Copywriter  ')
     assert.ok(padded.includes('\n  Copywriter: ['), padded)
   })
+
+  test.fails('CLI-11: an assignment offers passkey after the providers of the config', async () => {
+    const offeredWith = async (authentication, provider) => {
+      vi.clearAllMocks()
+      loadConfig.mockResolvedValue({ config: { ...manifest.config, authentication } })
+      answering({
+        'What would you like to compose?': 'assignment',
+        'Which authentication provider issues the subject?': provider,
+        'Subject (as issued by your authentication provider, never an email address)': 'filip',
+        'Which roles? (comma separated; declared today: Editor, Administrator)': 'Administrator'
+      })
+      await roles(ctx)
+      return promptCall(select, 'Which authentication provider issues the subject?').options.map(option => option.value)
+    }
+    const providers = manifest.config.authentication.providers
+
+    const offered = await offeredWith({ providers, passkeys: { origin: 'https://cms.example.com' } }, 'passkey')
+
+    assert.deepEqual(offered, ['array', 'idp', 'passkey'])
+    assert.match(note.mock.calls[0][0], /"passkey:filip"/)
+    assert.deepEqual(await offeredWith({ providers }, 'array'), ['array', 'idp'])
+  })
 })
