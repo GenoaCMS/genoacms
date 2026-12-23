@@ -72,9 +72,11 @@ const expectNoSecretsLogged = (): void => {
   }
 }
 
+const passwordAttempt = (email: string, address: string): Attempt => ({ provider: 'a', identifier: email, address, passwordAccepted: false })
+
 async function fail (times: number, email = EMAIL, address = ADDRESS): Promise<void> {
   const { recordFailure } = await limits()
-  for (let failure = 0; failure < times; failure++) await recordFailure(email, address, NOW)
+  for (let failure = 0; failure < times; failure++) await recordFailure(passwordAttempt(email, address), NOW)
 }
 
 beforeEach(() => {
@@ -97,13 +99,13 @@ describe('checking the limits', () => {
     const { checkLimits } = await limits()
 
     await fail(4)
-    expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('allowed')
     await fail(1, '  ADA@Example.com ')
 
-    expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('too-many-attempts')
-    expect(await checkLimits('\tAda@EXAMPLE.COM\n', ADDRESS, NOW)).toBe('too-many-attempts')
-    expect(await checkLimits(EMAIL, ELSEWHERE, NOW)).toBe('allowed')
-    expect(await checkLimits('bob@example.com', ADDRESS, NOW)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt('\tAda@EXAMPLE.COM\n', ADDRESS), NOW)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt(EMAIL, ELSEWHERE), NOW)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt('bob@example.com', ADDRESS), NOW)).toBe('allowed')
   })
 
   it('AUTHN-8: the address is refused at signInFailuresPerAddress failures across emails', async () => {
@@ -112,11 +114,11 @@ describe('checking the limits', () => {
 
     await fail(1, 'one@example.com')
     await fail(1, 'two@example.com')
-    expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('allowed')
     await fail(1, 'three@example.com')
 
-    expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('too-many-attempts')
-    expect(await checkLimits(EMAIL, ELSEWHERE, NOW)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt(EMAIL, ELSEWHERE), NOW)).toBe('allowed')
   })
 
   it('AUTHN-8, AUTHN-11: the window and the limits are the stored policy\'s', async () => {
@@ -124,9 +126,9 @@ describe('checking the limits', () => {
     const { checkLimits } = await limits()
     await fail(2)
 
-    expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('too-many-attempts')
-    expect(await checkLimits(EMAIL, ADDRESS, NOW + 59_999)).toBe('too-many-attempts')
-    expect(await checkLimits(EMAIL, ADDRESS, NOW + 60_000)).toBe('allowed')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW + 59_999)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW + 60_000)).toBe('allowed')
   })
 
   it.each([['pair', PAIR], ['address', BY_ADDRESS]])(
@@ -135,7 +137,7 @@ describe('checking the limits', () => {
       failOn('read', name => name === path, () => new Error('storage/unavailable'))
       const { checkLimits } = await limits()
 
-      await expect(checkLimits(EMAIL, ADDRESS, NOW)).rejects.toThrow('storage/unavailable')
+      await expect(checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).rejects.toThrow('storage/unavailable')
     })
 
   it.each(['not json {', '{"failures":"many"}', '[1,2,3]', 'null', ''])(
@@ -145,12 +147,12 @@ describe('checking the limits', () => {
       memory.set(BY_ADDRESS, text)
       const { checkLimits } = await limits()
 
-      expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('allowed')
+      expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('allowed')
       await fail(1)
 
       expect(memory.json(PAIR)).toEqual({ failures: [NOW] })
       expect(memory.json(BY_ADDRESS)).toEqual({ failures: [NOW] })
-      expect(await checkLimits(EMAIL, ADDRESS, NOW)).toBe('too-many-attempts')
+      expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS), NOW)).toBe('too-many-attempts')
       expect(warnings()).toEqual([])
     })
 })
@@ -160,8 +162,8 @@ describe('the counter objects', () => {
     storeTestPolicy()
     const { recordFailure } = await limits()
 
-    await recordFailure(` ${EMAIL.toUpperCase()} `, ADDRESS, NOW - 1)
-    await recordFailure(EMAIL, ADDRESS, NOW)
+    await recordFailure(passwordAttempt(` ${EMAIL.toUpperCase()} `, ADDRESS), NOW - 1)
+    await recordFailure(passwordAttempt(EMAIL, ADDRESS), NOW)
 
     expect(counters()).toEqual([BY_ADDRESS, PAIR])
     expect(memory.text(PAIR)).toBe(`{"failures":[${NOW - 1},${NOW}]}`)
@@ -219,9 +221,9 @@ describe('the counter objects', () => {
   it('AUTHN-10: three failures recorded at once are all kept', async () => {
     storeTestPolicy()
     const { checkLimits, recordFailure } = await limits()
-    await checkLimits(EMAIL, ADDRESS)
+    await checkLimits(passwordAttempt(EMAIL, ADDRESS))
 
-    await Promise.all([1, 2, 3].map(async () => { await recordFailure(EMAIL, ADDRESS) }))
+    await Promise.all([1, 2, 3].map(async () => { await recordFailure(passwordAttempt(EMAIL, ADDRESS)) }))
 
     expect(memory.json(PAIR).failures).toHaveLength(3)
     expect(memory.json(BY_ADDRESS).failures).toHaveLength(3)
@@ -231,9 +233,9 @@ describe('the counter objects', () => {
   it('AUTHN-9, AUTHN-10: of four failures recorded at once, each is either written or logged as not recorded', async () => {
     storeTestPolicy()
     const { checkLimits, recordFailure } = await limits()
-    await checkLimits(EMAIL, ADDRESS)
+    await checkLimits(passwordAttempt(EMAIL, ADDRESS))
 
-    await Promise.all([1, 2, 3, 4].map(async () => { await recordFailure(EMAIL, ADDRESS) }))
+    await Promise.all([1, 2, 3, 4].map(async () => { await recordFailure(passwordAttempt(EMAIL, ADDRESS)) }))
 
     for (const [kind, path] of [['pair', PAIR], ['address', BY_ADDRESS]] as const) {
       const written = memory.json(path).failures as number[]
@@ -248,13 +250,13 @@ describe('the counter objects', () => {
   it('AUTHN-8, AUTHN-10: a parallel burst on one process records up to the limit without starving its own retries', async () => {
     storeTestPolicy({ signInFailuresPerPair: 5, signInFailuresPerAddress: 50 })
     const { checkLimits, recordFailure } = await limits()
-    await checkLimits(EMAIL, ADDRESS)
+    await checkLimits(passwordAttempt(EMAIL, ADDRESS))
 
-    await Promise.all(Array.from({ length: 10 }, async () => { await recordFailure(EMAIL, ADDRESS) }))
+    await Promise.all(Array.from({ length: 10 }, async () => { await recordFailure(passwordAttempt(EMAIL, ADDRESS)) }))
 
     expect(memory.json(PAIR).failures).toHaveLength(5)
     expect(memory.json(BY_ADDRESS).failures).toHaveLength(10)
-    expect(await checkLimits(EMAIL, ADDRESS)).toBe('too-many-attempts')
+    expect(await checkLimits(passwordAttempt(EMAIL, ADDRESS))).toBe('too-many-attempts')
     expect(warnings()).toEqual([])
   })
 
@@ -263,7 +265,7 @@ describe('the counter objects', () => {
     failOn('write', isCounter, () => new PreconditionFailedError({ bucket: memory.bucket, name: PAIR }, 'version mismatch'))
     const { recordFailure } = await limits()
 
-    await expect(recordFailure(EMAIL, ADDRESS, NOW)).resolves.toBeUndefined()
+    await expect(recordFailure(passwordAttempt(EMAIL, ADDRESS), NOW)).resolves.toBeUndefined()
 
     expect(attemptsOn('write', PAIR)).toBe(3)
     expect(attemptsOn('write', BY_ADDRESS)).toBe(3)
@@ -283,7 +285,7 @@ describe('the counter objects', () => {
       failOn(operation, name => name === PAIR, () => new Error('storage/unavailable'))
       const { recordFailure } = await limits()
 
-      await expect(recordFailure(EMAIL, ADDRESS, NOW)).resolves.toBeUndefined()
+      await expect(recordFailure(passwordAttempt(EMAIL, ADDRESS), NOW)).resolves.toBeUndefined()
 
       expect(attemptsOn(operation, PAIR)).toBe(1)
       expect(memory.json(BY_ADDRESS)).toEqual({ failures: [NOW] })
@@ -295,27 +297,27 @@ describe('clearing the pair', () => {
   it('AUTHN-9: removes the pair\'s failures and leaves the address\'s', async () => {
     storeTestPolicy()
     await fail(2)
-    const { clearPair } = await limits()
+    const { clearFailures } = await limits()
 
-    await clearPair(' ADA@example.com ', ADDRESS)
+    await clearFailures(passwordAttempt(' ADA@example.com ', ADDRESS))
 
     expect(counters()).toEqual([BY_ADDRESS])
     expect(memory.json(BY_ADDRESS)).toEqual({ failures: [NOW, NOW] })
   })
 
   it('AUTHN-9: nothing to clear is silent', async () => {
-    const { clearPair } = await limits()
+    const { clearFailures } = await limits()
 
-    await expect(clearPair(EMAIL, ADDRESS)).resolves.toBeUndefined()
+    await expect(clearFailures(passwordAttempt(EMAIL, ADDRESS))).resolves.toBeUndefined()
 
     expect(warnings()).toEqual([])
   })
 
   it('AUTHN-9: a failing delete is logged without the email and does not reject', async () => {
-    failOn('delete', isCounter, () => new Error('storage/unavailable'))
-    const { clearPair } = await limits()
+    failOn('delete', name => name === PAIR, () => new Error('storage/unavailable'))
+    const { clearFailures } = await limits()
 
-    await expect(clearPair(EMAIL, ADDRESS)).resolves.toBeUndefined()
+    await expect(clearFailures(passwordAttempt(EMAIL, ADDRESS))).resolves.toBeUndefined()
 
     expect(warnings()).toEqual(['[genoacms:auth] could not clear sign-in failures: storage/unavailable'])
   })
@@ -344,19 +346,19 @@ async function verdictFrom (changes: Partial<Attempt>): Promise<unknown> {
 describe('the account counter', () => {
   beforeEach(() => { storeTestPolicy() })
 
-  it.fails('AUTHN-8: the account is refused at its limit, from any address', async () => {
+  it('AUTHN-8: the account is refused at its limit, from any address', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({})).toBe('too-many-attempts')
   })
 
-  it.fails('AUTHN-8: the account\'s failures do not refuse a password', async () => {
+  it('AUTHN-8: the account\'s failures do not refuse a password', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({ passwordAccepted: false })).toBe('allowed')
   })
 
-  it.fails('AUTHN-8, AUTHN-11: the account\'s window and limit are the stored policy\'s', async () => {
+  it('AUTHN-8, AUTHN-11: the account\'s window and limit are the stored policy\'s', async () => {
     storeTestPolicy({ signInFailuresPerPair: 2, signInWindowMinutes: 1 })
     const { checkLimits, recordFailure } = await attemptLimits()
     const elsewhere = attemptFrom({ address: '198.51.100.6' })
@@ -369,20 +371,20 @@ describe('the account counter', () => {
     expect(await checkLimits(elsewhere, NOW + 60_000)).toBe('allowed')
   })
 
-  it.fails('AUTHN-8: it rejects when the account counter cannot be read', async () => {
+  it('AUTHN-8: it rejects when the account counter cannot be read', async () => {
     failOn('read', name => name === BY_ACCOUNT, () => new Error('storage/unavailable'))
     const { checkLimits } = await attemptLimits()
 
     await expect(checkLimits(attemptFrom(), NOW)).rejects.toThrow('storage/unavailable')
   })
 
-  it.fails('AUTHN-8: another provider\'s account with the same email is another account', async () => {
+  it('AUTHN-8: another provider\'s account with the same email is another account', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({ provider: 'b' })).toBe('allowed')
   })
 
-  it.fails('AUTHN-8, AUTHN-9: a sign-in without an identifier has the address counter only', async () => {
+  it('AUTHN-8, AUTHN-9: a sign-in without an identifier has the address counter only', async () => {
     const { recordFailure } = await attemptLimits()
 
     for (const passwordAccepted of [false, true]) {
@@ -395,7 +397,7 @@ describe('the account counter', () => {
     }
   })
 
-  it.fails('AUTHN-9: a failure before an accepted password leaves the account\'s counter alone', async () => {
+  it('AUTHN-9: a failure before an accepted password leaves the account\'s counter alone', async () => {
     const { recordFailure } = await attemptLimits()
 
     await recordFailure(attemptFrom({ passwordAccepted: false }), NOW)
@@ -403,7 +405,7 @@ describe('the account counter', () => {
     expect(counters()).toEqual([BY_ADDRESS, PAIR])
   })
 
-  it.fails('AUTHN-9, AUTHN-10: a completed sign-in clears the pair and the account', async () => {
+  it('AUTHN-9, AUTHN-10: a completed sign-in clears the pair and the account', async () => {
     const { recordFailure, clearFailures } = await attemptLimits()
 
     for (const passwordAccepted of [false, true]) {

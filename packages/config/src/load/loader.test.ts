@@ -511,7 +511,7 @@ function labelled (label: unknown): Record<string, any> {
 }
 
 describe('a provider\'s label', () => {
-  it.fails('CFG-4: authenticationProvider carries a label, and none when none is given', async () => {
+  it('CFG-4: authenticationProvider carries a label, and none when none is given', async () => {
     const source = [
       "import { authenticationProvider, inline } from '@genoacms/config'",
       `const config = ${JSON.stringify(baseConfig())}`,
@@ -543,7 +543,7 @@ describe('a provider\'s label', () => {
     }
   })
 
-  it.fails('LDR-24: any other label is refused', async () => {
+  it('LDR-24: any other label is refused', async () => {
     for (const label of INVALID_LABELS) {
       clearLoadCache()
 
@@ -553,7 +553,7 @@ describe('a provider\'s label', () => {
     }
   })
 
-  it.fails('LDR-12: the message says that providers are offered in key order', async () => {
+  it('LDR-12: the message says that providers are offered in key order', async () => {
     const config = baseConfig()
     config.authentication.providers = { 1: config.authentication.providers.array }
 

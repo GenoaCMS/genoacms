@@ -430,7 +430,7 @@ describe('routing and reads', () => {
     expect(host.authorization.roles).toEqual({ Editor: [] })
   })
 
-  it.fails('HST-6: a provider\'s label is the config\'s, or its key', async () => {
+  it('HST-6: a provider\'s label is the config\'s, or its key', async () => {
     const { load, creates } = runtimes()
     const loaded: string[] = []
     const m = manifest()

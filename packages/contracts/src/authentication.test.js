@@ -83,20 +83,7 @@ async function passwordSignInOver (answer) {
 }
 
 describe('the authentication contract', () => {
-  it('AUTHN-2: isRejection accepts only the three RejectionReason values', () => {
-    for (const rejected of ['credentials', 'disabled', 'second-factor-required']) {
-      expect(isRejection({ rejected }), rejected).toBe(true)
-    }
-    for (const rejected of INVALID_REASONS) {
-      expect(isRejection({ rejected }), String(rejected)).toBe(false)
-    }
-    for (const result of NOT_REJECTIONS) {
-      expect(isRejection(result), String(result)).toBe(false)
-    }
-    expect(isRejection(Object.assign(() => {}, { rejected: 'credentials' }))).toBe(false)
-  })
-
-  it.fails('AUTHN-2: isRejection accepts the four reasons, and retry beside credentials only', () => {
+  it('AUTHN-2: isRejection accepts the four reasons, and retry beside credentials only', () => {
     for (const rejected of REASONS) {
       expect(isRejection({ rejected }), rejected).toBe(true)
       expect(isRejection({ rejected, retry: undefined }), `${rejected}, retry undefined`).toBe(true)
@@ -114,7 +101,7 @@ describe('the authentication contract', () => {
     expect(isRejection(Object.assign(() => {}, { rejected: 'credentials' }))).toBe(false)
   })
 
-  it.fails('AUTHN-2: isChallenge accepts a challenge that follows every rule', async () => {
+  it('AUTHN-2: isChallenge accepts a challenge that follows every rule', async () => {
     const { isChallenge } = await contract()
 
     for (const [name, value] of Object.entries(VALID_CHALLENGES)) {
@@ -122,7 +109,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it.fails('AUTHN-2: isChallenge refuses each broken rule', async () => {
+  it('AUTHN-2: isChallenge refuses each broken rule', async () => {
     const { isChallenge } = await contract()
 
     expect(isChallenge(oneOption({}))).toBe(true)
@@ -131,7 +118,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it.fails('AUTHN-2: isChallenge never throws', async () => {
+  it('AUTHN-2: isChallenge never throws', async () => {
     const { isChallenge } = await contract()
     const fc = await propertyTesting()
 
@@ -140,7 +127,7 @@ describe('the authentication contract', () => {
     }), { numRuns: 1000 })
   })
 
-  it.fails('AUTHN-14: passwordSignIn offers an email and a password', async () => {
+  it('AUTHN-14: passwordSignIn offers an email and a password', async () => {
     const { isChallenge } = await contract()
 
     const { signIn } = await passwordSignInOver({ rejected: 'credentials' })
@@ -149,7 +136,7 @@ describe('the authentication contract', () => {
     expect(isChallenge({ options: signIn, state: '' })).toBe(true)
   })
 
-  it.fails('AUTHN-14: respond hands the values to authenticate unchanged and answers what it answers', async () => {
+  it('AUTHN-14: respond hands the values to authenticate unchanged and answers what it answers', async () => {
     const fc = await propertyTesting()
     const answers = [
       { subject: 's-ada', email: 'ada@example.com' },
@@ -167,7 +154,7 @@ describe('the authentication contract', () => {
     }))
   })
 
-  it.fails('AUTHN-14: any other option throws', async () => {
+  it('AUTHN-14: any other option throws', async () => {
     const { respond, calls } = await passwordSignInOver({ rejected: 'credentials' })
 
     await expect(respond({ option: 'code', values: { code: '123456' } })).rejects.toThrow(/^authentication\/unknown-option: code$/)

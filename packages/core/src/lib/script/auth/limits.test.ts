@@ -121,7 +121,7 @@ describe('the window', () => {
 describe('the account\'s key', () => {
   const limitsServerModule: string = './limits.server'
 
-  it.fails('AUTHN-10: the account is keyed by its provider and the identifier', async () => {
+  it('AUTHN-10: the account is keyed by its provider and the identifier', async () => {
     vi.doMock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
     vi.doMock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
     const { memory } = await import('#lib/script/testing/memoryStorage.js')

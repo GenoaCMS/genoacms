@@ -251,7 +251,7 @@ afterEach(() => {
 })
 
 describe('login', () => {
-  it.fails('leaves the request able to authenticate and to renew', async () => {
+  it('leaves the request able to authenticate and to renew', async () => {
     const { cookies, jar } = cookieJar()
 
     await login(identity.email, 'password', cookies, '127.0.0.1')
@@ -263,7 +263,7 @@ describe('login', () => {
     expect(session?.familyId).toBe(started.familyId)
   })
 
-  it.fails('writes exactly one cookie', async () => {
+  it('writes exactly one cookie', async () => {
     const { cookies, jar } = cookieJar()
 
     await login(identity.email, 'password', cookies, '127.0.0.1')
@@ -272,7 +272,7 @@ describe('login', () => {
     expect([...jar.keys()]).toEqual([COOKIE_NAME])
   })
 
-  it.fails('refuses invalid credentials without writing a cookie', async () => {
+  it('refuses invalid credentials without writing a cookie', async () => {
     credentials.valid = false
     const { cookies, jar } = cookieJar()
 
@@ -280,7 +280,7 @@ describe('login', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-5: a sign-in authorization does not know fails as invalid credentials', async () => {
+  it('AUTHN-5: a sign-in authorization does not know fails as invalid credentials', async () => {
     principal.known = false
     const { cookies, jar } = cookieJar()
 
@@ -291,7 +291,7 @@ describe('login', () => {
     expect(startedWith).toEqual([])
   })
 
-  it.fails('AUTHN-5: a failing authorization check admits nobody', async () => {
+  it('AUTHN-5: a failing authorization check admits nobody', async () => {
     await signInModule()
     principal.failure = new Error('storage/unavailable')
     const { cookies, jar } = cookieJar()
@@ -301,7 +301,7 @@ describe('login', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-5: login logs neither the email nor the password', async () => {
+  it('AUTHN-5: login logs neither the email nor the password', async () => {
     const PASSWORD = 'correct horse battery staple'
     const lines: string[] = []
     for (const channel of Object.keys(console) as Array<keyof Console>) {
@@ -333,7 +333,7 @@ describe('login', () => {
     }
   })
 
-  it.fails('AUTHN-5: the session and the access token carry the identity as the provider returned it', async () => {
+  it('AUTHN-5: the session and the access token carry the identity as the provider returned it', async () => {
     admitted.value = { subject: identity.subject, email: ' Ada@Example.COM ' }
     const { cookies, jar } = cookieJar()
 
@@ -343,7 +343,7 @@ describe('login', () => {
     expect(decodeJwt(sessionIn(jar)?.accessToken as string).email).toBe(' Ada@Example.COM ')
   })
 
-  it.fails('AUTHN-5: authorization is asked about the subject', async () => {
+  it('AUTHN-5: authorization is asked about the subject', async () => {
     const { cookies } = cookieJar()
 
     await login(identity.email, 'password', cookies, '127.0.0.1')
@@ -351,7 +351,7 @@ describe('login', () => {
     expect(askedAbout).toEqual(['b:subject-1'])
   })
 
-  it.fails('AUTHN-5: each failure reaches the caller as its code', async () => {
+  it('AUTHN-5: each failure reaches the caller as its code', async () => {
     for (const failure of ['invalid-credentials', 'too-many-attempts', 'sign-in-unavailable'] as const) {
       credentials.valid = false
       credentials.failure = failure
@@ -364,7 +364,7 @@ describe('login', () => {
     }
   })
 
-  it.fails('AUTHN-6: a session records the provider that signed it in', async () => {
+  it('AUTHN-6: a session records the provider that signed it in', async () => {
     const { cookies } = cookieJar()
 
     await login(identity.email, 'password', cookies, '127.0.0.1')
@@ -389,7 +389,7 @@ describe('the sign-in limits', () => {
     }
   }
 
-  it.fails('AUTHN-5, AUTHN-8, AUTHN-9: an attempt over a limit reaches no provider and records nothing', async () => {
+  it('AUTHN-5, AUTHN-8, AUTHN-9: an attempt over a limit reaches no provider and records nothing', async () => {
     limited.verdict = 'too-many-attempts'
 
     const { code, jar } = await attempt()
@@ -400,7 +400,7 @@ describe('the sign-in limits', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-5, AUTHN-8: a counter that cannot be read makes the sign-in unavailable, before any provider', async () => {
+  it('AUTHN-5, AUTHN-8: a counter that cannot be read makes the sign-in unavailable, before any provider', async () => {
     limited.unreadable = new Error('storage/unavailable')
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
@@ -413,21 +413,21 @@ describe('the sign-in limits', () => {
     logged.mockRestore()
   })
 
-  it.fails('AUTHN-9: credentials the providers reject are recorded', async () => {
+  it('AUTHN-9: credentials the providers reject are recorded', async () => {
     credentials.valid = false
 
     expect((await attempt()).code).toBe('invalid-credentials')
     expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
   })
 
-  it.fails('AUTHN-9: a principal authorization does not know is recorded', async () => {
+  it('AUTHN-9: a principal authorization does not know is recorded', async () => {
     principal.known = false
 
     expect((await attempt()).code).toBe('invalid-credentials')
     expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
   })
 
-  it.fails.each(['too-many-attempts', 'sign-in-unavailable'] as const)('AUTHN-9: a sign-in the providers fail with %s records nothing', async (failure) => {
+  it.each(['too-many-attempts', 'sign-in-unavailable'] as const)('AUTHN-9: a sign-in the providers fail with %s records nothing', async (failure) => {
     credentials.valid = false
     credentials.failure = failure
 
@@ -435,14 +435,14 @@ describe('the sign-in limits', () => {
     expect(limited.journal).toEqual([CHECKED, ['providers']])
   })
 
-  it.fails('AUTHN-9: a sign-in whose authorization check fails records nothing', async () => {
+  it('AUTHN-9: a sign-in whose authorization check fails records nothing', async () => {
     principal.failure = new Error('storage/unavailable')
 
     expect((await attempt()).jar.size).toBe(0)
     expect(limited.journal).toEqual([CHECKED, ['providers']])
   })
 
-  it.fails('AUTHN-9: a successful sign-in clears the pair and records nothing', async () => {
+  it('AUTHN-9: a successful sign-in clears the pair and records nothing', async () => {
     const { code, jar } = await attempt()
 
     expect(code).toBeUndefined()
@@ -450,7 +450,7 @@ describe('the sign-in limits', () => {
     expect(limited.journal).toEqual([CHECKED, ['providers'], CLEARED])
   })
 
-  it.fails('AUTHN-9: clearing uses the typed email even when the provider returns an alias', async () => {
+  it('AUTHN-9: clearing uses the typed email even when the provider returns an alias', async () => {
     admitted.value = { subject: identity.subject, email: 'alias@example.com' }
 
     const { code, jar } = await attempt()
@@ -460,7 +460,7 @@ describe('the sign-in limits', () => {
     expect(limited.journal).toEqual([CHECKED, ['providers'], CLEARED])
   })
 
-  it.fails('AUTHN-9: a session-start failure does not clear the pair counter', async () => {
+  it('AUTHN-9: a session-start failure does not clear the pair counter', async () => {
     sessionStore.failure = new Error('storage/unavailable')
 
     const { jar } = await attempt()
@@ -473,7 +473,7 @@ describe('the sign-in limits', () => {
 describe('a sign-in of several steps', () => {
   beforeEach(() => { configured.adapters.b = codeProvider() })
 
-  it.fails('CJ1f, AUTHN-16: a challenge starts no session and keeps a pending sign-in', async () => {
+  it('CJ1f, AUTHN-16: a challenge starts no session and keeps a pending sign-in', async () => {
     const { cookies, jar } = cookieJar()
 
     const outcome = await submit(cookies, passwordForm())
@@ -487,7 +487,7 @@ describe('a sign-in of several steps', () => {
     expect(limited.journal.filter(([name]) => name === 'record' || name === 'clear')).toEqual([])
   })
 
-  it.fails('AUTHN-16: members the contract does not name are not kept', async () => {
+  it('AUTHN-16: members the contract does not name are not kept', async () => {
     const extended = {
       ...CODE_CHALLENGE,
       secret: 'challenge',
@@ -500,7 +500,7 @@ describe('a sign-in of several steps', () => {
     expect(payloadOf(token).challenge).toStrictEqual(CODE_CHALLENGE)
   })
 
-  it.fails('CJ1f, AUTHN-16, AUTHN-6: the next step goes to the same provider with its state', async () => {
+  it('CJ1f, AUTHN-16, AUTHN-6: the next step goes to the same provider with its state', async () => {
     configured.adapters.a = codeProvider('a')
     const { cookies, jar, hash } = await startPending('b')
     asked.length = 0
@@ -515,7 +515,7 @@ describe('a sign-in of several steps', () => {
     expect(pendingNames()).toEqual([])
   })
 
-  it.fails('AUTHN-16: a further challenge keeps the expiry and changes the token', async () => {
+  it('AUTHN-16: a further challenge keeps the expiry and changes the token', async () => {
     configured.adapters.b = stepped('b', { password: () => CODE_CHALLENGE, code: () => BACKUP_CHALLENGE, backup: () => admitted.value })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(START)
@@ -564,7 +564,7 @@ describe('a sign-in of several steps', () => {
     { name: 'an unreadable counter', arrange: () => { limited.unreadable = new Error('storage/unavailable') }, outcome: failedWith('sign-in-unavailable'), leaves: 'the step', calls: 0 }
   ]
 
-  it.fails.each(RESULTS)('AUTHN-16: each result keeps or ends the pending sign-in: $name', async ({ arrange, form, outcome, leaves, calls }) => {
+  it.each(RESULTS)('AUTHN-16: each result keeps or ends the pending sign-in: $name', async ({ arrange, form, outcome, leaves, calls }) => {
     configured.adapters.b = codeProvider('b', () => answering.code())
     const { cookies, jar, token, hash } = await startPending()
     const object = memory.text(pendingName(token))
@@ -595,7 +595,7 @@ describe('a sign-in of several steps', () => {
     }
   })
 
-  it.fails('AUTHN-16: a sign-in ends 10 minutes after its first submission', async () => {
+  it('AUTHN-16: a sign-in ends 10 minutes after its first submission', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(START)
     configured.adapters.b = stepped('b', {
@@ -612,7 +612,7 @@ describe('a sign-in of several steps', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-16: an older form changes nothing', async () => {
+  it('AUTHN-16: an older form changes nothing', async () => {
     const older = await startPending()
     const newer = await startPending()
     const objects = memory.snapshot()
@@ -625,7 +625,7 @@ describe('a sign-in of several steps', () => {
     expect(newer.jar.get(COOKIE_NAME)).toBe(newer.token)
   })
 
-  it.fails('AUTHN-16: a later step without a cookie is expired', async () => {
+  it('AUTHN-16: a later step without a cookie is expired', async () => {
     const session = packSessionCookie({ accessToken: 'header.payload.signature', refreshToken: 'refresh', familyId: 'family-1' })
     const jars = [cookieJar(), cookieJar({ [COOKIE_NAME]: 'no-token' }), cookieJar({ [COOKIE_NAME]: session })]
     const other = hashOf(randomBytes(32).toString('base64url'))
@@ -636,7 +636,7 @@ describe('a sign-in of several steps', () => {
     expect(asked).toEqual([])
   })
 
-  it.fails('AUTHN-16: an older form is expired when the cookie\'s sign-in is too', async () => {
+  it('AUTHN-16: an older form is expired when the cookie\'s sign-in is too', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(START)
     const older = await startPending()
@@ -649,7 +649,7 @@ describe('a sign-in of several steps', () => {
     expect(newer.jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-16: a first screen ends the sign-in under way', async () => {
+  it('AUTHN-16: a first screen ends the sign-in under way', async () => {
     let attempts = 0
     configured.adapters.b = stepped('b', { password: () => attempts++ === 0 ? CODE_CHALLENGE : { rejected: 'credentials' } })
     const { cookies, jar, token } = await startPending()
@@ -662,7 +662,7 @@ describe('a sign-in of several steps', () => {
     expect(jar.get(COOKIE_NAME)).toBeUndefined()
   })
 
-  it.fails('AUTHN-16: a storage that fails is unavailable and keeps the step', async () => {
+  it('AUTHN-16: a storage that fails is unavailable and keeps the step', async () => {
     configured.adapters.b = codeProvider('b', () => BACKUP_CHALLENGE)
     const { cookies, jar, token, hash } = await startPending()
     const objects = memory.snapshot()
@@ -678,7 +678,7 @@ describe('a sign-in of several steps', () => {
     expect(jar.get(COOKIE_NAME)).toBe(token)
   })
 
-  it.fails('AUTHN-8, AUTHN-16: the account counts from the step after the password', async () => {
+  it('AUTHN-8, AUTHN-16: the account counts from the step after the password', async () => {
     configured.adapters.b = codeProvider('b', () => WRONG_CODE)
     const { cookies, hash } = await startPending()
 
@@ -692,7 +692,7 @@ describe('a sign-in of several steps', () => {
     ])
   })
 
-  it.fails('AUTHN-8, AUTHN-16: an identifier given in a later step is kept from there', async () => {
+  it('AUTHN-8, AUTHN-16: an identifier given in a later step is kept from there', async () => {
     const button = option('start')
     const username = option('who', field('handle', 'username'))
     configured.adapters.b = stepped('b', {
@@ -711,7 +711,7 @@ describe('a sign-in of several steps', () => {
     expect(checked).toEqual([null, 'ada.l', 'ada.l'])
   })
 
-  it.fails('AUTHN-16: the cookie of a pending sign-in is protected as a session\'s is, and ends with it', async () => {
+  it('AUTHN-16: the cookie of a pending sign-in is protected as a session\'s is, and ends with it', async () => {
     configured.adapters.b = stepped('b', { password: () => CODE_CHALLENGE, code: () => BACKUP_CHALLENGE })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(START)
@@ -726,7 +726,7 @@ describe('a sign-in of several steps', () => {
     ])
   })
 
-  it.fails('AUTHN-16: a pending sign-in that cannot be read is unavailable and stays', async () => {
+  it('AUTHN-16: a pending sign-in that cannot be read is unavailable and stays', async () => {
     const { cookies, jar, token, hash } = await startPending()
     const objects = memory.snapshot()
     storage.fails = (operation, name) => operation === 'read' && name.startsWith(PENDING_PREFIX)
@@ -740,7 +740,7 @@ describe('a sign-in of several steps', () => {
     expect(jar.get(COOKIE_NAME)).toBe(token)
   })
 
-  it.fails('AUTHN-17: a failure gives back the email and nothing else', async () => {
+  it('AUTHN-17: a failure gives back the email and nothing else', async () => {
     configured.adapters.b = stepped('b', { password: () => ({ rejected: 'credentials' }) })
 
     const outcome = await submit(cookieJar().cookies, passwordForm('b', ' Ada@Example.COM ', 'wrong'))
@@ -748,7 +748,7 @@ describe('a sign-in of several steps', () => {
     expect(outcome).toEqual({ outcome: 'failed', failure: 'invalid-credentials', kept: { email: ' Ada@Example.COM ' } })
   })
 
-  it.fails('AUTHN-16: starting again ends the pending sign-in', async () => {
+  it('AUTHN-16: starting again ends the pending sign-in', async () => {
     const { startAgain } = await signInModule()
     const { cookies, jar } = await startPending()
 
@@ -760,7 +760,7 @@ describe('a sign-in of several steps', () => {
 })
 
 describe('forms and challenges that are refused', () => {
-  it.fails('AUTHN-5: a form that was not offered reaches no provider', async () => {
+  it('AUTHN-5: a form that was not offered reaches no provider', async () => {
     configured.adapters.b = codeProvider()
     const expired = { outcome: 'failed', failure: 'sign-in-expired' }
     const firstScreens: Posted[] = [
@@ -792,7 +792,7 @@ describe('forms and challenges that are refused', () => {
     }
   })
 
-  it.fails('AUTHN-5: a provider that cannot be constructed makes its first screen unavailable', async () => {
+  it('AUTHN-5: a provider that cannot be constructed makes its first screen unavailable', async () => {
     const lines: string[] = []
     for (const channel of ['log', 'info', 'warn', 'error', 'debug'] as const) {
       vi.spyOn(console, channel).mockImplementation((...parts: unknown[]) => { lines.push(parts.map(String).join(' ')) })
@@ -806,7 +806,7 @@ describe('forms and challenges that are refused', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-5: a challenge that cannot be signed is unavailable', async () => {
+  it('AUTHN-5: a challenge that cannot be signed is unavailable', async () => {
     const lines: string[] = []
     for (const channel of ['log', 'info', 'warn', 'error', 'debug'] as const) {
       vi.spyOn(console, channel).mockImplementation((...parts: unknown[]) => { lines.push(parts.map(String).join(' ')) })
@@ -859,7 +859,7 @@ describe('what a sign-in writes to the log', () => {
     return lines
   }
 
-  it.fails('AUTHN-5: nothing written holds a value, a state or a token', async () => {
+  it('AUTHN-5: nothing written holds a value, a state or a token', async () => {
     const lines = captured()
     const tokens = new Set<string>()
     const { startAgain } = await signInModule()
@@ -986,7 +986,7 @@ async function withRealLimits (fault: (operation: Operation, name: string) => bo
 }
 
 describe('a counter that cannot be written', () => {
-  it.fails('AUTHN-9: a failure that cannot be recorded still fails as invalid credentials', async () => {
+  it('AUTHN-9: a failure that cannot be recorded still fails as invalid credentials', async () => {
     await withRealLimits(operation => operation === 'write')
     admitted.provider = 'array'
     credentials.valid = false
@@ -997,7 +997,7 @@ describe('a counter that cannot be written', () => {
     expect(console.warn).toHaveBeenCalledWith('[genoacms:auth] could not record a failed sign-in: storage/outage')
   })
 
-  it.fails('AUTHN-9: a pair that cannot be cleared still signs in', async () => {
+  it('AUTHN-9: a pair that cannot be cleared still signs in', async () => {
     await withRealLimits(operation => operation === 'delete')
     admitted.provider = 'array'
     const { cookies, jar } = cookieJar()
@@ -1030,7 +1030,7 @@ describe('a storage outage during sign-in', () => {
     }
   }
 
-  it.fails('TIR-3, POL-3: a declared administrator can sign in while the stored policy and authorization data cannot be read', async () => {
+  it('TIR-3, POL-3: a declared administrator can sign in while the stored policy and authorization data cannot be read', async () => {
     const { login, session } = await signInAsDeclared(name => !isSignInCounter(name))
 
     await login
@@ -1041,7 +1041,7 @@ describe('a storage outage during sign-in', () => {
     expect(startedWith).toHaveLength(1)
   })
 
-  it.fails('TIR-3, AUTHN-8: while the default bucket cannot be reached, a new sign-in is unavailable', async () => {
+  it('TIR-3, AUTHN-8: while the default bucket cannot be reached, a new sign-in is unavailable', async () => {
     const { login, session } = await signInAsDeclared(() => true)
 
     await expect(login).rejects.toMatchObject({ code: 'sign-in-unavailable' })

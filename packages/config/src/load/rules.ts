@@ -254,8 +254,20 @@ function integerKeys (ctx: RuleContext): ConfigIssue[] {
   return keyed
     .filter(({ key }) => INTEGER_KEY.test(key))
     .map(({ path }) => issue('config/integer-key', path,
-      'integer-like keys are reordered by JavaScript, which would change the order providers are tried in; use a name'))
+      'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'))
 }
+
+// LDR-24
+const LABEL_MAX_LENGTH = 64
+const LINE_BREAK = /[\n\r\u2028\u2029]/
+
+const isProviderLabel = (value: unknown): boolean =>
+  typeof value === 'string' && value !== '' && [...value].length <= LABEL_MAX_LENGTH && !LINE_BREAK.test(value) && value.trim() === value
+
+const invalidProviderLabels = (ctx: RuleContext): ConfigIssue[] => ctx.slots
+  .filter(({ stanza, value }) => stanza === 'authentication' && isPlainObject(value) && Object.hasOwn(value, 'label') && !isProviderLabel(value.label))
+  .map(({ path }) => issue('config/invalid-label', `${path}.label`,
+    `must be 1 to ${LABEL_MAX_LENGTH} characters on one line, without surrounding whitespace`))
 
 // LDR-13
 const developmentOnlyInProduction = (ctx: RuleContext): ConfigIssue[] => ctx.mode !== 'production'
@@ -300,6 +312,7 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   unknownProviders,
   unknownDefaultBucket,
   integerKeys,
+  invalidProviderLabels,
   developmentOnlyInProduction,
   inlineValues,
   agentRules,

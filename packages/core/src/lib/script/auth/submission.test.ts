@@ -24,7 +24,7 @@ const postedFields = (values: Record<string, string>): FormData =>
 const everyTypeValues = (value: string): Record<string, string> => Object.fromEntries(EVERY_TYPE.map(type => [`my-${type}`, value]))
 
 describe('the submitted form', () => {
-  it.fails('AUTHN-5: a submission holds the form\'s fields and nothing else', async () => {
+  it('AUTHN-5: a submission holds the form\'s fields and nothing else', async () => {
     const { submissionOf } = await submissionModule()
     const form = posted({ 'field.email': 'ada@example.com', 'field.password': 'lovelace', 'field.role': 'Administrator', pending: 'ab12' })
 
@@ -35,7 +35,7 @@ describe('the submitted form', () => {
     expect('state' in submission).toBe(false)
   })
 
-  it.fails('AUTHN-5: a code loses its whitespace, and every other value is passed as typed', async () => {
+  it('AUTHN-5: a code loses its whitespace, and every other value is passed as typed', async () => {
     const { submissionOf } = await submissionModule()
 
     const submission = submissionOf(EVERY_TYPE_FORM, postedFields(everyTypeValues(SPACED)))
@@ -43,7 +43,7 @@ describe('the submitted form', () => {
     expect(submission.values).toEqual({ ...everyTypeValues(SPACED), 'my-code': '123456' })
   })
 
-  it.fails('AUTHN-5: a missing field makes no submission', async () => {
+  it('AUTHN-5: a missing field makes no submission', async () => {
     const { submissionOf } = await submissionModule()
     const file = new File(['lovelace'], 'password.txt')
     const incomplete = {
@@ -59,21 +59,21 @@ describe('the submitted form', () => {
     }
   })
 
-  it.fails('AUTHN-8: the identifier is the normalized email or username', async () => {
+  it('AUTHN-8: the identifier is the normalized email or username', async () => {
     const { identifierIn } = await submissionModule()
     const step = formStep(field('secret', 'password'), field('handle', 'username'))
 
     expect(identifierIn(step, { secret: 'Lovelace', handle: ' Ada@Example.COM ' })).toBe('ada@example.com')
   })
 
-  it.fails('AUTHN-8: a form that names nobody has no identifier', async () => {
+  it('AUTHN-8: a form that names nobody has no identifier', async () => {
     const { identifierIn } = await submissionModule()
 
     expect(identifierIn(formStep(field('code', 'code')), { code: '123456' })).toBeNull()
     expect(identifierIn(formStep(), {})).toBeNull()
   })
 
-  it.fails('AUTHN-17: only an email and a username are kept', async () => {
+  it('AUTHN-17: only an email and a username are kept', async () => {
     const { keptValues } = await submissionModule()
 
     expect(keptValues(EVERY_TYPE_FORM.step, everyTypeValues('Typed'))).toEqual({ 'my-email': 'Typed', 'my-username': 'Typed' })

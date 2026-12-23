@@ -41,14 +41,14 @@ const broken = (): Array<[string, unknown]> => [
 const anyToken = fc.uint8Array({ minLength: 32, maxLength: 32 }).map(bytes => Buffer.from(bytes).toString('base64url'))
 
 describe('the payload of a pending sign-in', () => {
-  it.fails('AUTHN-16: a payload that follows the statement is read back', async () => {
+  it('AUTHN-16: a payload that follows the statement is read back', async () => {
     const { parsePending } = await pendingModule()
 
     expect(parsePending(structuredClone(pending), 1_000)).toEqual(pending)
     expect(parsePending(structuredClone(withMember('identifier', null)), 1_000)).toEqual(withMember('identifier', null))
   })
 
-  it.fails('AUTHN-16: a payload that breaks the statement is none', async () => {
+  it('AUTHN-16: a payload that breaks the statement is none', async () => {
     const { parsePending } = await pendingModule()
 
     expect(parsePending(structuredClone(pending), 1_000)).toBeDefined()
@@ -57,7 +57,7 @@ describe('the payload of a pending sign-in', () => {
     }
   })
 
-  it.fails('AUTHN-16: it is expired from the millisecond of its expiry on', async () => {
+  it('AUTHN-16: it is expired from the millisecond of its expiry on', async () => {
     const { parsePending } = await pendingModule()
     const expiring = withMember('expiresAt', 1_000)
 
@@ -67,7 +67,7 @@ describe('the payload of a pending sign-in', () => {
 })
 
 describe('the object and the token of a pending sign-in', () => {
-  it.fails('AUTHN-16: the object is named by the hash of the token', async () => {
+  it('AUTHN-16: the object is named by the hash of the token', async () => {
     const { pendingHash, pendingPath } = await pendingModule()
     const token = 'dGhlLXRva2VuLW9mLWEtcGVuZGluZy1zaWduLWluLTE'
 
@@ -75,7 +75,7 @@ describe('the object and the token of a pending sign-in', () => {
       .toBe(`.genoacms/security/sign-in/pending-${createHash('sha256').update(token, 'utf8').digest('hex')}.json`)
   })
 
-  it.fails('AUTHN-16: a challenge is kept with its named members only', async () => {
+  it('AUTHN-16: a challenge is kept with its named members only', async () => {
     const { namedMembersOf } = await pendingModule()
     const extended = {
       ...challenge,
@@ -86,7 +86,7 @@ describe('the object and the token of a pending sign-in', () => {
     expect(namedMembersOf(extended)).toStrictEqual(challenge)
   })
 
-  it.fails('AUTHN-16: a session cookie is no token, and a token is no session cookie', async () => {
+  it('AUTHN-16: a session cookie is no token, and a token is no session cookie', async () => {
     const { isPendingToken } = await pendingModule()
     const session = packSessionCookie({ accessToken: 'header.payload.signature', refreshToken: randomBytes(32).toString('base64url'), familyId: 'family-1' })
 

@@ -99,7 +99,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the first screen', () => {
-  it.fails('AUTHN-15: the page offers every provider that can be constructed', async () => {
+  it('AUTHN-15: the page offers every provider that can be constructed', async () => {
     configured.adapters = {
       broken: new Error('provider/secret-unavailable: broken'),
       invalid: offering(),
@@ -118,13 +118,13 @@ describe('the first screen', () => {
     ])
   })
 
-  it.fails('AUTHN-15: without an entry signing in is unavailable', async () => {
+  it('AUTHN-15: without an entry signing in is unavailable', async () => {
     configured.adapters = { broken: new Error('provider/secret-unavailable: broken'), invalid: offering() }
 
     expect(await shown(cookieJar().cookies)).toEqual({ kind: 'unavailable' })
   })
 
-  it.fails('AUTHN-15: the address names the open entry', async () => {
+  it('AUTHN-15: the address names the open entry', async () => {
     configured.adapters = { staff: offering(PASSWORD_OPTION), guest: offering(PASSWORD_OPTION) }
     const { entries } = await shown(cookieJar().cookies)
     expect(entries.map(entry => entry.provider)).toEqual(['staff', 'guest'])
@@ -136,7 +136,7 @@ describe('the first screen', () => {
 })
 
 describe('the step of a pending sign-in', () => {
-  it.fails('AUTHN-16: a pending sign-in shows its step, whatever provider the address names', async () => {
+  it('AUTHN-16: a pending sign-in shows its step, whatever provider the address names', async () => {
     configured.adapters = { good: offering(PASSWORD_OPTION), other: offering(PASSWORD_OPTION) }
     const { cookies, token } = await pendingCookie()
     const step = { kind: 'next-step', options: [CODE_OPTION, BACKUP_OPTION], pending: hashOf(token) }
@@ -146,7 +146,7 @@ describe('the step of a pending sign-in', () => {
     expect(await shown(cookies, '/login?option=unknown')).toEqual({ ...step, open: 'code' })
   })
 
-  it.fails('AUTHN-16: what the page gets holds no state', async () => {
+  it('AUTHN-16: what the page gets holds no state', async () => {
     const { cookies } = await pendingCookie('recognizable-state')
 
     const page = await shown(cookies)
@@ -155,7 +155,7 @@ describe('the step of a pending sign-in', () => {
     expect(JSON.stringify(page)).not.toContain('recognizable-state')
   })
 
-  it.fails('AUTHN-16: a token that names nothing is dropped without a message', async () => {
+  it('AUTHN-16: a token that names nothing is dropped without a message', async () => {
     const { cookies, jar } = cookieJar({ [COOKIE_NAME]: unknownToken() })
 
     const page = await shown(cookies)
@@ -165,7 +165,7 @@ describe('the step of a pending sign-in', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.fails('AUTHN-16: a storage that cannot be read makes signing in unavailable', async () => {
+  it('AUTHN-16: a storage that cannot be read makes signing in unavailable', async () => {
     const token = unknownToken()
     const { cookies, jar } = cookieJar({ [COOKIE_NAME]: token })
     storage.unreadable = PENDING_PREFIX

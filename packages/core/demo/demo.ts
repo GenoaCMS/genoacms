@@ -38,7 +38,7 @@ async function visit (page: Page, path: string): Promise<void> {
 
 async function signIn (page: Page): Promise<void> {
   await visit(page, '/login')
-  await page.getByPlaceholder('Username').fill(required('GENOACMS_DEMO_EMAIL'))
+  await page.getByPlaceholder('Email').fill(required('GENOACMS_DEMO_EMAIL'))
   await page.getByPlaceholder('Password').fill(required('GENOACMS_DEMO_PASSWORD'))
   await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Login' }).click()])
 }

@@ -19,6 +19,8 @@ const { load: signInPage } = await import('../../../routes/login/+page.server')
 
 const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }
 
+const emptyCookieJar = () => ({ get: () => undefined, set: () => {}, delete: () => {} })
+
 let lines: string[]
 
 beforeEach(() => {
@@ -38,7 +40,8 @@ describe('declared agents', () => {
     expect((await callEndpoint({ token: short, body: initialize })).status).toBe(503)
     expect(lines.some(line => line.includes('authentication/agent-token-too-short:'))).toBe(true)
     expect((await callEndpoint({ token: short, body: initialize })).status).toBe(503)
-    await expect((signInPage as (event: unknown) => Promise<unknown>)({ locals: {} })).resolves.toBeUndefined()
+    const event = { locals: {}, cookies: emptyCookieJar(), url: new URL('http://localhost/login') }
+    await expect((signInPage as (event: unknown) => Promise<unknown>)(event)).resolves.toHaveProperty('page')
   })
 
   it('AGT-1: two agents sharing a token are refused', async () => {

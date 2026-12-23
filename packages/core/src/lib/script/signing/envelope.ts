@@ -20,6 +20,7 @@ const DOCUMENT_TYPES = [
   'genoacms.keyRegistry.v2',
   'genoacms.securityPolicy.v2',
   'genoacms.session.v1',
+  'genoacms.pendingSignIn.v1',
   'genoacms.componentPublication.v1',
   'genoacms.pageTree.v1',
   'genoacms.pageDraft.v1',

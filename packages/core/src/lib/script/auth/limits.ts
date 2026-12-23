@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { normalizeEmail } from './email'
 
 /**
  * The arithmetic of the sign-in limits (contracts/authentication.md AUTHN-8, AUTHN-10), free of
@@ -10,24 +11,21 @@ interface Failures {
   failures: number[]
 }
 
-const COUNTER_DIRECTORY = '.genoacms/security/sign-in'
+const SIGN_IN_DIRECTORY = '.genoacms/security/sign-in'
 const MINUTE_MS = 60_000
-// IDS-1
-const SURROUNDING_WHITE_SPACE = /^\p{White_Space}+|(?<!\p{White_Space})\p{White_Space}+$/gu
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
-
-/** identities.md IDS-1: surrounding Unicode `White_Space` removed, NFC, default lowercase. */
-const normalizeEmail = (email: string): string =>
-  email.replace(SURROUNDING_WHITE_SPACE, '').normalize('NFC').toLowerCase()
 
 // AUTHN-10
 const pairKey = (email: string, address: string): string => `pair-${sha256Hex(`${normalizeEmail(email)}\n${address}`)}`
 
 // AUTHN-10
+const accountKey = (provider: string, identifier: string): string => `account-${sha256Hex(`${provider}\n${normalizeEmail(identifier)}`)}`
+
+// AUTHN-10
 const addressKey = (address: string): string => `address-${sha256Hex(address)}`
 
-const counterPath = (key: string): string => `${COUNTER_DIRECTORY}/${key}.json`
+const counterPath = (key: string): string => `${SIGN_IN_DIRECTORY}/${key}.json`
 
 const isFailures = (raw: unknown): raw is Failures => {
   if (typeof raw !== 'object' || raw === null) return false
@@ -52,5 +50,5 @@ const withFailure = (f: Failures, now: number, windowMinutes: number, limit: num
 const isExceeded = (f: Failures, now: number, windowMinutes: number, limit: number): boolean =>
   recent(f, now, windowMinutes).length >= limit
 
-export { normalizeEmail, pairKey, addressKey, counterPath, parseFailures, recent, withFailure, isExceeded }
+export { SIGN_IN_DIRECTORY, sha256Hex, normalizeEmail, pairKey, accountKey, addressKey, counterPath, parseFailures, recent, withFailure, isExceeded }
 export type { Failures }

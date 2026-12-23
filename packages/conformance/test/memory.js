@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream'
 import { randomUUID } from 'node:crypto'
 import * as contracts from '@genoacms/contracts/storage'
+import { passwordSignIn } from '@genoacms/contracts/authentication'
 
 /**
  * In-memory adapters. They exist to prove the suites *run* against a correct implementation; they
@@ -321,19 +322,50 @@ function memoryDatabase ({ assignId = () => randomUUID(), matchesText = contains
   }
 }
 
+const emailField = { name: 'email', label: 'Email', type: 'email' }
+const codeField = { name: 'code', label: 'Code', type: 'code' }
+const optionOf = (id, label, ...fields) => ({ id, label, step: { kind: 'form', fields } })
+const EMAIL_OPTION = optionOf('email', 'Email', emailField)
+const CODE_OPTION = optionOf('code', 'Code', codeField)
+
+const identityOf = ({ subject, email }) => ({ subject, email })
+const codeChallenge = (entry) => ({ options: [CODE_OPTION], state: `code:${entry?.subject ?? ''}` })
+
+function passwordScreen (identities) {
+  return passwordSignIn(async (email, password) => {
+    const entry = identities.find(identity => identity.email === email)
+    if (entry === undefined || entry.password !== password) return { rejected: 'credentials' }
+    if (entry.code !== undefined) return codeChallenge(entry)
+    return entry.disabled === true ? { rejected: 'disabled' } : identityOf(entry)
+  })
+}
+
+function emailScreen (identities) {
+  return {
+    signIn: [EMAIL_OPTION],
+    respond: async ({ values }) => codeChallenge(identities.find(identity => identity.email === values.email))
+  }
+}
+
+function answerCode (identities, { values, state }) {
+  const entry = identities.find(identity => state === `code:${identity.subject}`)
+  if (entry === undefined || values.code !== entry.code) return { rejected: 'credentials', retry: true }
+  return entry.disabled === true ? { rejected: 'disabled' } : identityOf(entry)
+}
+
 /**
- * @param {Array<{ subject: string, email: string, password: string, disabled?: boolean, secondFactor?: boolean }>} identities
+ * An identity with a `code` signs in in two steps.
+ *
+ * @param {Array<{ subject: string, email: string, password?: string, code?: string, disabled?: boolean }>} identities
+ * @param {{ firstScreen?: 'password' | 'email' }} options
  * @returns {import('@genoacms/contracts/authentication').Adapter}
  */
-function memoryAuthentication (identities) {
-  const identityOf = ({ subject, email }) => ({ subject, email })
+function memoryAuthentication (identities, { firstScreen = 'password' } = {}) {
+  const screen = firstScreen === 'password' ? passwordScreen(identities) : emailScreen(identities)
   return {
-    async authenticate (email, password) {
-      const entry = identities.find(identity => identity.email === email)
-      if (entry === undefined || entry.password !== password) return { rejected: 'credentials' }
-      if (entry.disabled === true) return { rejected: 'disabled' }
-      if (entry.secondFactor === true) return { rejected: 'second-factor-required' }
-      return identityOf(entry)
+    signIn: screen.signIn,
+    async respond (submission) {
+      return submission.option === CODE_OPTION.id ? answerCode(identities, submission) : await screen.respond(submission)
     },
     async getIdentity (subject) {
       const entry = identities.find(identity => identity.subject === subject)

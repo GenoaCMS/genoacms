@@ -95,6 +95,7 @@
 		"@genoacms/adapter-secrets-env": "workspace:^",
 		"@genoacms/authentication-adapter-array": "workspace:^",
 		"@genoacms/cli": "workspace:^",
+		"@genoacms/e2e-authentication": "workspace:^",
 		"@genoacms/sdk": "workspace:*",
 		"@genoacms/sveltekit-adapter-cloud-run-functions": "workspace:^",
 		"@google-cloud/logging": "^11.4.0",

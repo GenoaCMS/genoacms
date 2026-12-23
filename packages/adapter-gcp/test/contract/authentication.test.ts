@@ -17,6 +17,12 @@ interface Throwaway { email: string, password: string, subject: string }
 const admin = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'], projectId })
 const created: string[] = []
 
+const signIn = async (provider: Adapter, email: string, password: string): Promise<unknown> =>
+  await provider.respond({ option: 'password', values: { email, password } })
+
+const signingIn = ({ subject, email, password }: Throwaway) =>
+  ({ subject, email, steps: [{ option: 'password', values: { email, password } }] as [{ option: string, values: Record<string, string> }] })
+
 async function call (method: string, body: object): Promise<Record<string, unknown>> {
   const response = await fetch(`${ADMIN}${method}`, {
     method: 'POST',
@@ -49,18 +55,18 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
   }, 60_000)
 
   it('AUTH-2, AUTH-3: signs a user in with the runtime identity', async () => {
-    expect(await provider.authenticate(identity.email, identity.password)).toEqual({ subject: identity.subject, email: identity.email })
+    expect(await signIn(provider, identity.email, identity.password)).toEqual({ subject: identity.subject, email: identity.email })
   })
 
   it('AUTH-5: a wrong password, an unknown email and a disabled user are rejected for credentials', async () => {
-    expect(await provider.authenticate(identity.email, `${identity.password}-wrong`)).toEqual({ rejected: 'credentials' })
-    expect(await provider.authenticate(`nobody-${runId}@genoacms-contract.example.com`, identity.password)).toEqual({ rejected: 'credentials' })
-    expect(await provider.authenticate(disabled.email, disabled.password)).toEqual({ rejected: 'credentials' })
+    expect(await signIn(provider, identity.email, `${identity.password}-wrong`)).toEqual({ rejected: 'credentials' })
+    expect(await signIn(provider, `nobody-${runId}@genoacms-contract.example.com`, identity.password)).toEqual({ rejected: 'credentials' })
+    expect(await signIn(provider, disabled.email, disabled.password)).toEqual({ rejected: 'credentials' })
   })
 
   it('AUTH-7: an invalid API key is a provider failure, not a rejection', async () => {
     const keyed = runtime.create({ projectId, apiKey: 'genoacms-contract-invalid-key' }, ctx) as Adapter
-    await expect(keyed.authenticate(identity.email, identity.password)).rejects.toThrow(/^authentication\/provider-failed: 400 /)
+    await expect(signIn(keyed, identity.email, identity.password)).rejects.toThrow(/^authentication\/provider-failed: 400 /)
   })
 
   it('AUTH-10: looks a user up, and finds neither an unknown nor a disabled one', async () => {
@@ -70,6 +76,6 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
   })
 
   describe('CONF-4: Identity Platform conformance', () => {
-    if (fixture !== undefined) runAuthenticationConformance(provider, fixture, { runs: 5 })
+    if (fixture !== undefined) runAuthenticationConformance(provider, { identity: signingIn(fixture.identity), disabled: signingIn(fixture.disabled) }, { runs: 5 })
   })
 })

@@ -4,9 +4,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runAuthenticationConformance } from '../src/index.js'
-import { MUTANTS, CONFORMING, fixture, correct } from './mutants/authentication.js'
+import { MUTANTS, CONFORMING, fixture, correct, mailFixture, correctByMail } from './mutants/authentication.js'
 
 runAuthenticationConformance(correct(), fixture)
+runAuthenticationConformance(correctByMail(), mailFixture)
 
 /** Runs the suite against one mutant in a child Vitest and returns the titles of the tests that failed. */
 async function failedTests (mutant) {

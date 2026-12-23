@@ -12,6 +12,11 @@ interface ProviderEntry<S extends string = string, O = unknown> {
 /** Providers keyed by name. A record, so names are unique by construction. */
 type Providers = Record<string, ProviderEntry>
 
+/** An authentication provider, which the login page names by its `label` (CFG-3). */
+type AuthenticationProviderEntry<S extends string = string, O = unknown> = ProviderEntry<S, O> & { readonly label?: string }
+
+type AuthenticationProviders = Record<string, AuthenticationProviderEntry>
+
 /**
  * Tier-1 authorization: what this instance declares about who may do what.
  *
@@ -124,10 +129,10 @@ interface SecurityConfig {
 /** The webhook delivery settings an instance declares; a declared one binds (HKS-2). */
 type WebhooksConfig = Partial<WebhookSettings>
 
-interface Config<AP extends Providers, DP extends Providers, SP extends Providers,
+interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> {
   authentication: {
-    /** Tried in key order; the first `Identity` wins. */
+    /** Offered on the login page in key order; the user chooses one (CFG-3). */
     providers: AP
     cookieName: string
     /**
@@ -166,14 +171,14 @@ interface Config<AP extends Providers, DP extends Providers, SP extends Provider
 }
 
 /** Identity function. Exists so provider keys are inferred and cross-references are checked. */
-function defineConfig<AP extends Providers, DP extends Providers, SP extends Providers,
+function defineConfig<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> (
   config: Config<AP, DP, SP, XP, LP, TP>): Config<AP, DP, SP, XP, LP, TP> {
   return config
 }
 
 /** A loaded config: provider options are plain JSON, references collapsed to their `$…` objects. */
-type SerializedConfig = Config<Providers, Providers, Providers, Providers, Providers, Providers>
+type SerializedConfig = Config<AuthenticationProviders, Providers, Providers, Providers, Providers, Providers>
 
 export { defineConfig }
-export type { Config, SerializedConfig, ProviderEntry, Providers, AuthorizationConfig, SecurityConfig, WebhooksConfig }
+export type { Config, SerializedConfig, ProviderEntry, Providers, AuthenticationProviderEntry, AuthenticationProviders, AuthorizationConfig, SecurityConfig, WebhooksConfig }

@@ -7,6 +7,7 @@ import type {} from '@genoacms/adapter-gcp/database'
 import type {} from '@genoacms/adapter-gcp/logging'
 import type {} from '@genoacms/adapter-secrets-env'
 import type {} from '@genoacms/authentication-adapter-array'
+import type {} from '@genoacms/e2e-authentication'
 import type {} from '@genoacms/adapter-node'
 import type { Permission } from '@genoacms/internal/authorization'
 import { collections } from './collections.js'
@@ -29,7 +30,8 @@ export default defineConfig({
     cookieName: '__session',
     providers: {
       primary: authenticationProvider('@genoacms/authentication-adapter-array', { credentials: env('GENOACMS_E2E_PRIMARY_USERS') }),
-      secondary: authenticationProvider('@genoacms/authentication-adapter-array', { credentials: env('GENOACMS_E2E_SECONDARY_USERS') })
+      secondary: authenticationProvider('@genoacms/authentication-adapter-array', { credentials: env('GENOACMS_E2E_SECONDARY_USERS') }),
+      stepped: authenticationProvider('@genoacms/e2e-authentication', { users: env('GENOACMS_E2E_STEPPED_USERS') }, { label: 'Stepped' })
     },
     agents: {
       'agent:e2e-builder': { label: 'End-to-end builder', token: env('GENOACMS_E2E_AGENT_TOKEN') }
@@ -72,6 +74,8 @@ export default defineConfig({
       'primary:e2e-ada': ['Administrator'],
       'secondary:e2e-ada': ['Administrator'],
       'secondary:e2e-bob': ['Administrator'],
+      'stepped:e2e-grace': ['Administrator'],
+      'stepped:e2e-hedy': ['Administrator'],
       'primary:e2e-carol': ['TestReader'],
       'primary:e2e-dan': ['StorageReader'],
       'primary:e2e-erin': ['PageEditor'],

@@ -8,7 +8,7 @@ import type {
   LanguageAdapters,
   DeploymentTargets
 } from '@genoacms/contracts'
-import type { ProviderEntry } from './config.js'
+import type { AuthenticationProviderEntry, ProviderEntry } from './config.js'
 
 /**
  * One typed constructor per service, so an adapter's registered option type is looked up in the
@@ -24,8 +24,8 @@ function databaseProvider<S extends string> (adapter: S, options: OptionsOf<Data
   return entry(adapter, options)
 }
 
-function authenticationProvider<S extends string> (adapter: S, options: OptionsOf<AuthenticationAdapters, S>): ProviderEntry<S, OptionsOf<AuthenticationAdapters, S>> {
-  return entry(adapter, options)
+function authenticationProvider<S extends string> (adapter: S, options: OptionsOf<AuthenticationAdapters, S>, { label }: { label?: string } = {}): AuthenticationProviderEntry<S, OptionsOf<AuthenticationAdapters, S>> {
+  return { ...entry(adapter, options), ...(label === undefined ? {} : { label }) }
 }
 
 function secretsProvider<S extends string> (adapter: S, options: OptionsOf<SecretsAdapters, S>): ProviderEntry<S, OptionsOf<SecretsAdapters, S>> {

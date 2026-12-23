@@ -6,7 +6,9 @@ import { CORE, withoutVitest } from './build'
 
 export interface User { subject: string, email: string, password: string }
 
-export interface Providers { primary?: User[], secondary?: User[] }
+export interface SteppedUser extends User { code: string, backup: string }
+
+export interface Providers { primary?: User[], secondary?: User[], stepped?: SteppedUser[] }
 
 export interface RunningServer {
   origin: string
@@ -22,7 +24,8 @@ const STOP_TIMEOUT_MS = 5_000
 function usersOf (providers: Providers): Record<string, string> {
   return {
     ...(providers.primary === undefined ? {} : { GENOACMS_E2E_PRIMARY_USERS: JSON.stringify(providers.primary) }),
-    ...(providers.secondary === undefined ? {} : { GENOACMS_E2E_SECONDARY_USERS: JSON.stringify(providers.secondary) })
+    ...(providers.secondary === undefined ? {} : { GENOACMS_E2E_SECONDARY_USERS: JSON.stringify(providers.secondary) }),
+    ...(providers.stepped === undefined ? {} : { GENOACMS_E2E_STEPPED_USERS: JSON.stringify(providers.stepped) })
   }
 }
 
@@ -33,6 +36,7 @@ export async function startServer (providers: Providers, entry = SERVER_ENTRY): 
   const environment = withoutVitest(process.env)
   delete environment.GENOACMS_E2E_PRIMARY_USERS
   delete environment.GENOACMS_E2E_SECONDARY_USERS
+  delete environment.GENOACMS_E2E_STEPPED_USERS
   const agentToken = environment.GENOACMS_E2E_AGENT_TOKEN ?? randomBytes(32).toString('base64url')
   const child = spawn('node', [entry], { cwd: CORE, env: { ...environment, ...usersOf(providers), GENOACMS_E2E_AGENT_TOKEN: agentToken, PORT: port } })
   let output = ''

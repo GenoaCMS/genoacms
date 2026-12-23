@@ -98,3 +98,10 @@ loggingProvider('a/logging', { projectId: 'p' })
 loggingProvider('a/logging', { projectId: 1 })
 // @ts-expect-error
 loggingProvider('a/logging', {})
+
+// CFG-3, CFG-4
+authenticationProvider('unregistered/auth', {}, { label: 'Staff' })
+// @ts-expect-error
+authenticationProvider('unregistered/auth', {}, { label: 1 })
+// @ts-expect-error
+storageProvider('a/storage', { projectId: 'p' }, { label: 'Files' })

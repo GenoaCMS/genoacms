@@ -60,6 +60,7 @@
     "@genoacms/internal": "workspace:^"
   },
   "devDependencies": {
+    "fast-check": "^4.10.2",
     "typescript": "^5.2.2",
     "vitest": "^4.1.12"
   }

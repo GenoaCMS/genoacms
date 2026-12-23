@@ -103,7 +103,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('keeping a pending sign-in', () => {
-  it.fails('AUTHN-16: a pending sign-in is kept signed, and its token is not in it', async () => {
+  it('AUTHN-16: a pending sign-in is kept signed, and its token is not in it', async () => {
     const { keepPending, readPending } = await pendingServer()
     const pending = pendingSignIn()
 
@@ -117,7 +117,7 @@ describe('keeping a pending sign-in', () => {
     expect(memory.text(name)).not.toContain(token)
   })
 
-  it.fails('AUTHN-16: each pending sign-in has its own token of 32 bytes', async () => {
+  it('AUTHN-16: each pending sign-in has its own token of 32 bytes', async () => {
     const { keepPending } = await pendingServer()
 
     const tokens: string[] = [await keepPending(pendingSignIn()), await keepPending(pendingSignIn())]
@@ -132,7 +132,7 @@ describe('keeping a pending sign-in', () => {
 })
 
 describe('reading a pending sign-in', () => {
-  it.fails('AUTHN-16: an object that cannot be trusted is none', async () => {
+  it('AUTHN-16: an object that cannot be trusted is none', async () => {
     const { readPending } = await pendingServer()
 
     for (const [name, tamper] of Object.entries(TAMPERING)) {
@@ -148,7 +148,7 @@ describe('reading a pending sign-in', () => {
     expect(await readPending(object.token), 'a revoked key').toBeUndefined()
   })
 
-  it.fails('AUTHN-16: a missing one, and one of an unknown provider, are none', async () => {
+  it('AUTHN-16: a missing one, and one of an unknown provider, are none', async () => {
     const { keepPending, readPending } = await pendingServer()
 
     expect(await readPending(randomBytes(32).toString('base64url'))).toBeUndefined()
@@ -157,7 +157,7 @@ describe('reading a pending sign-in', () => {
     expect(await readPending(token)).toBeUndefined()
   })
 
-  it.fails('AUTHN-16: a storage that cannot be read is no expiry', async () => {
+  it('AUTHN-16: a storage that cannot be read is no expiry', async () => {
     const { readPending } = await pendingServer()
     const object = await kept()
     storage.fails = (operation, name) => operation === 'read' && name === object.name
@@ -167,7 +167,7 @@ describe('reading a pending sign-in', () => {
 })
 
 describe('dropping a pending sign-in', () => {
-  it.fails('AUTHN-16: dropping one that is gone is silent', async () => {
+  it('AUTHN-16: dropping one that is gone is silent', async () => {
     const { dropPending } = await pendingServer()
     const lines = capturedLines()
 
@@ -177,7 +177,7 @@ describe('dropping a pending sign-in', () => {
     expect(lines).toEqual([])
   })
 
-  it.fails('AUTHN-16: a failed deletion is logged without the token', async () => {
+  it('AUTHN-16: a failed deletion is logged without the token', async () => {
     const { dropPending } = await pendingServer()
     const object = await kept()
     storage.fails = operation => operation === 'delete'

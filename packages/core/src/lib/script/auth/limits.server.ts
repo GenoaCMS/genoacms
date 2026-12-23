@@ -7,6 +7,7 @@ import {
 import { cachedAccessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import {
   pairKey,
+  accountKey,
   addressKey,
   counterPath,
   parseFailures,
@@ -40,8 +41,16 @@ async function withKeyQueue (key: string, action: () => Promise<void>): Promise<
   }
 }
 
+/** One submission, as the limits see it (AUTHN-8). */
+interface Attempt {
+  provider: string
+  identifier: string | null
+  address: string
+  passwordAccepted: boolean
+}
+
 interface Counter {
-  kind: 'pair' | 'address'
+  kind: 'pair' | 'account' | 'address'
   key: string
   limit: number
   windowMinutes: number
@@ -52,13 +61,20 @@ interface StoredCounter {
   version?: string
 }
 
+// AUTHN-8, AUTHN-10
+function keysOf ({ provider, identifier, address, passwordAccepted }: Attempt): Array<{ kind: Counter['kind'], key: string }> {
+  const byAddress = { kind: 'address' as const, key: addressKey(address) }
+  if (identifier === null) return [byAddress]
+  const byPair = { kind: 'pair' as const, key: pairKey(identifier, address) }
+  const byAccount = { kind: 'account' as const, key: accountKey(provider, identifier) }
+  return passwordAccepted ? [byPair, byAccount, byAddress] : [byPair, byAddress]
+}
+
 // AUTHN-11, RES-4
-async function countersOf (email: string, address: string): Promise<Counter[]> {
+async function countersOf (attempt: Attempt): Promise<Counter[]> {
   const { signInFailuresPerPair, signInFailuresPerAddress, signInWindowMinutes } = await cachedAccessPolicy()
-  return [
-    { kind: 'pair', key: pairKey(email, address), limit: signInFailuresPerPair, windowMinutes: signInWindowMinutes },
-    { kind: 'address', key: addressKey(address), limit: signInFailuresPerAddress, windowMinutes: signInWindowMinutes }
-  ]
+  const limits = { pair: signInFailuresPerPair, account: signInFailuresPerPair, address: signInFailuresPerAddress }
+  return keysOf(attempt).map(({ kind, key }) => ({ kind, key, limit: limits[kind], windowMinutes: signInWindowMinutes }))
 }
 
 function parseJSON (text: string): unknown {
@@ -85,9 +101,9 @@ async function isReached ({ key, limit, windowMinutes }: Counter, now: number): 
   return isExceeded(failures, now, windowMinutes, limit)
 }
 
-/** Whether a sign-in may go to the providers (AUTHN-8). Rejects when a counter cannot be read. */
-async function checkLimits (email: string, address: string, now: number = Date.now()): Promise<'allowed' | 'too-many-attempts'> {
-  const counters = await countersOf(email, address)
+/** Whether a submission may go to its provider (AUTHN-8). Rejects when a counter cannot be read. */
+async function checkLimits (attempt: Attempt, now: number = Date.now()): Promise<'allowed' | 'too-many-attempts'> {
+  const counters = await countersOf(attempt)
   const reached = await Promise.all(counters.map(async counter => await isReached(counter, now)))
   return reached.includes(true) ? 'too-many-attempts' : 'allowed'
 }
@@ -127,11 +143,11 @@ async function loggingFailure (what: string, action: () => Promise<void>): Promi
   }
 }
 
-/** Records a failed sign-in for the pair and for the address (AUTHN-9). Never rejects. */
-async function recordFailure (email: string, address: string, now?: number): Promise<void> {
+/** Records a failed sign-in in each counter that applied to it (AUTHN-9). Never rejects. */
+async function recordFailure (attempt: Attempt, now?: number): Promise<void> {
   const what = 'could not record a failed sign-in'
   await loggingFailure(what, async () => {
-    const counters = await countersOf(email, address)
+    const counters = await countersOf(attempt)
     await Promise.all(counters.map(async counter => {
       await loggingFailure(what, async () => { await addFailure(counter, now) })
     }))
@@ -146,12 +162,20 @@ async function removeCounter (key: string): Promise<void> {
   }
 }
 
-/** Removes the pair's failures after a successful sign-in; the address's stay (AUTHN-9). Never rejects. */
-async function clearPair (email: string, address: string): Promise<void> {
+async function clearCounter (key: string): Promise<void> {
   await loggingFailure('could not clear sign-in failures', async () => {
-    const key = pairKey(email, address)
     await withKeyQueue(key, async () => { await removeCounter(key) })
   })
 }
 
-export { checkLimits, recordFailure, clearPair }
+/**
+ * Removes the pair's and the account's failures after a completed sign-in, whatever
+ * `passwordAccepted` says; the address's stay (AUTHN-9). Never rejects.
+ */
+async function clearFailures ({ provider, identifier, address }: Attempt): Promise<void> {
+  if (identifier === null) return
+  await Promise.all([pairKey(identifier, address), accountKey(provider, identifier)].map(clearCounter))
+}
+
+export { checkLimits, recordFailure, clearFailures }
+export type { Attempt }

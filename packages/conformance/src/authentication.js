@@ -1,9 +1,16 @@
 import { suite, it, expect } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
+import { isChallenge, isRejection } from '@genoacms/contracts/authentication'
 
 const THROTTLED = 'authentication/throttled'
 const CREDENTIALS_REJECTED = Object.freeze({ rejected: 'credentials' })
+const CODE_REJECTIONS = Object.freeze([CREDENTIALS_REJECTED, Object.freeze({ rejected: 'credentials', retry: true })])
+const PASSWORD_TYPES = ['password']
+const EMAIL_TYPES = ['email', 'username']
+const CODE_TYPES = ['code']
+const SECRET_TYPES = [...PASSWORD_TYPES, ...CODE_TYPES]
+const PROOF_TYPES = [...SECRET_TYPES, 'text']
 /** A real provider answers each call over the network (CONF-4). */
 const TEST_TIMEOUT = 120_000
 
@@ -111,18 +118,25 @@ function nearMiss (text) {
   ).filter(miss => miss !== text)
 }
 
+/**
+ * The right code with its first character replaced, so that it keeps its shape (CONF-4).
+ *
+ * @param {string} code
+ */
+const wrongCodeOf = code => editAt([...code], 0, first => [/\d/.test(first) ? String((Number(first) + 5) % 10) : '0'])
+
 /** @param {unknown} error */
 const isThrottled = error => error instanceof Error && error.message.startsWith(THROTTLED)
 
 /**
- * True when a wrong input got its expected answer, false when the adapter refused to answer (AUTHN-3).
+ * True when a wrong input got one of its expected answers, false when the adapter refused to answer (AUTHN-3).
  *
  * @param {() => Promise<unknown>} call
- * @param {unknown} expected
+ * @param {readonly unknown[]} expected
  */
 async function answersOrThrottles (call, expected) {
   try {
-    expect(await call()).toEqual(expected)
+    expect(expected).toContainEqual(await call())
     return true
   } catch (error) {
     if (isThrottled(error)) return false
@@ -131,12 +145,12 @@ async function answersOrThrottles (call, expected) {
 }
 
 /**
- * A call to a right input answers one of its allowed values, or is throttled inside a property (CONF-4).
+ * A call to a right input passes its check, or is throttled inside a property (CONF-4).
  *
  * @param {() => Promise<unknown>} call
- * @param {unknown[]} allowed
+ * @param {(answer: unknown) => void} check
  */
-async function answersAllowedOrThrottles (call, allowed) {
+async function answersAllowedOrThrottles (call, check) {
   let answer
   try {
     answer = await call()
@@ -144,26 +158,21 @@ async function answersAllowedOrThrottles (call, allowed) {
     if (isThrottled(error)) return
     throw error
   }
-  expect(allowed).toContainEqual(answer)
+  check(answer)
 }
 
-/**
- * The wrong sign-ins of one test: at least one must be rejected rather than throttled (CONF-4).
- *
- * @param {import('@genoacms/contracts/authentication').Adapter} adapter
- */
-function rejectionsOf (adapter) {
+/** The wrong sign-ins of one test: at least one must be rejected rather than throttled (CONF-4). */
+function rejections () {
+  let tried = 0
   let answered = 0
   return {
-    /**
-     * @param {string} email
-     * @param {string} password
-     */
-    async expectRejected (email, password) {
-      if (await answersOrThrottles(() => adapter.authenticate(email, password), CREDENTIALS_REJECTED)) answered++
+    /** @param {() => Promise<unknown>} call @param {readonly unknown[]} [expected] */
+    async expectRejected (call, expected = [CREDENTIALS_REJECTED]) {
+      tried++
+      if (await answersOrThrottles(call, expected)) answered++
     },
     expectSomeAnswered () {
-      expect(answered, 'every wrong input was throttled').toBeGreaterThan(0)
+      if (tried > 0) expect(answered, 'every wrong input was throttled').toBeGreaterThan(0)
     }
   }
 }
@@ -178,49 +187,250 @@ function ownPropertiesOf (answer) {
   return Object.fromEntries(Reflect.ownKeys(answer).map(key => [key, Reflect.get(answer, key)]))
 }
 
-/** @typedef {{ email: string, password: string, subject: string }} FixtureIdentity */
-/** @typedef {{ identity: FixtureIdentity, disabled?: FixtureIdentity, secondFactor?: FixtureIdentity }} Fixture */
-/** @typedef {{ call: () => Promise<unknown>, right: unknown[] } | { wrong: () => Promise<unknown> }} Step */
+/** @typedef {import('./index.d.ts').AuthenticationFixtureStep} FixtureStep */
+/** @typedef {import('./index.d.ts').AuthenticationFixtureIdentity} FixtureIdentity */
+/** @typedef {{ identity: FixtureIdentity, disabled?: FixtureIdentity, severalSteps?: FixtureIdentity }} Fixture */
+/** @typedef {import('@genoacms/contracts/authentication').Adapter} Adapter */
 
 /** @param {FixtureIdentity} who */
 const identityOf = ({ subject, email }) => ({ subject, email })
 
+/** @param {FixtureIdentity} who */
+const takesSeveralSteps = who => who.steps.length > 1
+
+/** @param {FixtureStep} step */
+const valuesOf = async step => typeof step.values === 'function' ? await step.values() : step.values
+
+/**
+ * @param {Adapter} adapter
+ * @param {FixtureStep} step
+ * @param {Record<string, string>} values
+ * @param {unknown} [state]
+ */
+const submit = (adapter, step, values, state) =>
+  adapter.respond(state === undefined ? { option: step.option, values } : { option: step.option, values, state })
+
+/**
+ * @param {readonly { id: string, step: { fields: readonly { name: string, type: string }[] } }[]} options
+ * @param {string} id
+ */
+function offeredOption (options, id) {
+  const offered = options.find(option => option.id === id)
+  expect(offered, `the option ${id} is not offered`).toBeDefined()
+  return offered
+}
+
+/**
+ * @param {{ step: { fields: readonly { name: string, type: string }[] } }} option
+ * @param {string[]} types
+ */
+const fieldNamesOf = (option, types) => option.step.fields.filter(({ type }) => types.includes(type)).map(({ name }) => name)
+
+/**
+ * The name of the first step's field of one of the types, when the first screen offers that step.
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @param {string[]} types
+ */
+const firstFieldOf = (adapter, who, types) => fieldNamesOf(offeredOption(adapter.signIn, who.steps[0].option), types)[0]
+
+/**
+ * True only when the first screen offers the step and it has no such field: a missing step fails its tests instead.
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @param {string[]} types
+ */
+function lacksField (adapter, who, types) {
+  const offered = adapter.signIn.find(option => option.id === who.steps[0].option)
+  return offered !== undefined && fieldNamesOf(offered, types).length === 0
+}
+
+/** @param {unknown} answer */
+function expectNextStep (answer) {
+  expect(isRejection(answer), 'a right step is not rejected').toBe(false)
+  expect(answer).toHaveProperty('options')
+}
+
+/**
+ * Takes the steps before the one at `index`, and answers what that step is offered with.
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @param {number} index
+ */
+async function walkTo (adapter, who, index) {
+  let shown = { options: adapter.signIn, state: undefined }
+  for (const step of who.steps.slice(0, index)) {
+    const answer = await submit(adapter, step, await valuesOf(step), shown.state)
+    expectNextStep(answer)
+    shown = answer
+  }
+  return shown
+}
+
+/**
+ * Takes every step, and answers what the last one answers.
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ */
+async function signIn (adapter, who) {
+  let answer
+  for (const step of who.steps) {
+    answer = await submit(adapter, step, await valuesOf(step), answer?.state)
+  }
+  return answer
+}
+
+/**
+ * Takes the steps until one answers no challenge, and says whether a secret was entered by then (AUTHN-2).
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ */
+async function stepsUntilAnswered (adapter, who) {
+  let answer = { options: adapter.signIn, state: undefined }
+  let proved = false
+  for (const step of who.steps) {
+    proved ||= fieldNamesOf(offeredOption(answer.options, step.option), PROOF_TYPES).length > 0
+    answer = await submit(adapter, step, await valuesOf(step), answer.state)
+    if (!isChallenge(answer)) break
+  }
+  return { answer, proved }
+}
+
+/**
+ * The values a step enters into a field whose value no `state` may hold.
+ *
+ * @param {Adapter['signIn']} options
+ * @param {FixtureStep} step
+ * @param {Record<string, string>} values
+ */
+const secretsOf = (options, step, values) => fieldNamesOf(offeredOption(options, step.option), SECRET_TYPES).map(name => values[name])
+
+/**
+ * Every step but the last offers the next one, and no state holds a password or a code (CONF-4).
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ */
+async function expectEachStepToOfferTheNext (adapter, who) {
+  const states = []
+  const secrets = []
+  let shown = { options: adapter.signIn, state: undefined }
+  for (const [index, step] of who.steps.slice(0, -1).entries()) {
+    const values = await valuesOf(step)
+    secrets.push(...secretsOf(shown.options, step, values))
+    const answer = await submit(adapter, step, values, shown.state)
+    expect(isChallenge(answer), 'a step but the last answers a challenge').toBe(true)
+    offeredOption(answer.options, who.steps[index + 1].option)
+    states.push(answer.state)
+    shown = answer
+  }
+  secrets.push(...secretsOf(shown.options, who.steps.at(-1), await valuesOf(who.steps.at(-1))))
+  for (const state of states) {
+    for (const secret of secrets) expect(state).not.toContain(secret)
+  }
+}
+
+/**
+ * Answers one step wrongly, on a challenge of its own.
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @param {number} index
+ * @param {string} name the code field
+ * @param {(right: string) => string} wrong
+ */
+async function submitWrongCode (adapter, who, index, name, wrong) {
+  const step = who.steps[index]
+  const { state } = await walkTo(adapter, who, index)
+  const values = await valuesOf(step)
+  return await submit(adapter, step, { ...values, [name]: wrong(values[name]) }, state)
+}
+
+/**
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @param {ReturnType<typeof rejections>} refused
+ */
+async function expectWrongCodesRejected (adapter, who, refused) {
+  for (const [index, step] of who.steps.entries()) {
+    const { options } = await walkTo(adapter, who, index)
+    for (const name of fieldNamesOf(offeredOption(options, step.option), CODE_TYPES)) {
+      for (const wrong of [wrongCodeOf, () => '']) {
+        await refused.expectRejected(() => submitWrongCode(adapter, who, index, name, wrong), index === 0 ? [CREDENTIALS_REJECTED] : CODE_REJECTIONS)
+      }
+    }
+  }
+}
+
+/** @typedef {{ call: () => Promise<unknown>, check: (answer: unknown) => void } | { wrong: () => Promise<unknown> }} Call */
+
+const oneOf = (/** @type {unknown[]} */ ...allowed) => (/** @type {unknown} */ answer) => { expect(allowed).toContainEqual(answer) }
+
+/**
+ * The right last step of several is given once in the whole run, so a sequence repeats the first one only (CONF-4).
+ *
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @returns {Call}
+ */
+function rightSignInOf (adapter, who) {
+  const [first] = who.steps
+  const call = async () => await submit(adapter, first, await valuesOf(first))
+  return { call, check: takesSeveralSteps(who) ? expectNextStep : oneOf(identityOf(who)) }
+}
+
+/**
+ * @param {Adapter} adapter
+ * @param {FixtureIdentity} who
+ * @returns {Call[]}
+ */
+function wrongSignInOf (adapter, who) {
+  if (lacksField(adapter, who, PASSWORD_TYPES)) return []
+  const [first] = who.steps
+  return [{
+    wrong: async () => {
+      const name = firstFieldOf(adapter, who, PASSWORD_TYPES)
+      const values = await valuesOf(first)
+      return await submit(adapter, first, { ...values, [name]: `${values[name]}-wrong` })
+    }
+  }]
+}
+
 /**
  * The calls a generated sequence draws from, each with its allowed answers (CONF-4).
  *
- * @param {import('@genoacms/contracts/authentication').Adapter} adapter
+ * @param {Adapter} adapter
  * @param {Fixture} fixture
- * @returns {Step[]}
+ * @returns {Call[]}
  */
-function stepsAbout (adapter, { identity, disabled, secondFactor }) {
-  const signIn = (/** @type {FixtureIdentity} */ who) => () => adapter.authenticate(who.email, who.password)
-  const lookUp = (/** @type {FixtureIdentity} */ who) => () => adapter.getIdentity(who.subject)
-  const wrongSignIn = (/** @type {FixtureIdentity} */ who) => ({ wrong: () => adapter.authenticate(who.email, `${who.password}-wrong`) })
+function callsAbout (adapter, { identity, disabled, severalSteps }) {
+  const lookUp = (/** @type {FixtureIdentity} */ who, /** @type {unknown} */ right) => ({ call: () => adapter.getIdentity(who.subject), check: oneOf(right) })
+  const disabledSignIn = (/** @type {FixtureIdentity} */ who) => takesSeveralSteps(who)
+    ? []
+    : [{ call: () => signIn(adapter, who), check: oneOf({ rejected: 'disabled' }, CREDENTIALS_REJECTED) }]
   return [
-    { call: signIn(identity), right: [identityOf(identity)] },
-    { call: lookUp(identity), right: [identityOf(identity)] },
-    wrongSignIn(identity),
+    rightSignInOf(adapter, identity),
+    lookUp(identity, identityOf(identity)),
+    ...wrongSignInOf(adapter, identity),
     ...(disabled === undefined
       ? []
-      : [
-          { call: signIn(disabled), right: [{ rejected: 'disabled' }, CREDENTIALS_REJECTED] },
-          { call: lookUp(disabled), right: [null] },
-          wrongSignIn(disabled)
-        ]),
-    ...(secondFactor === undefined
+      : [...disabledSignIn(disabled), lookUp(disabled, null), ...wrongSignInOf(adapter, disabled)]),
+    ...(severalSteps === undefined
       ? []
-      : [
-          { call: signIn(secondFactor), right: [{ rejected: 'second-factor-required' }, CREDENTIALS_REJECTED] },
-          wrongSignIn(secondFactor)
-        ])
+      : [rightSignInOf(adapter, severalSteps), lookUp(severalSteps, identityOf(severalSteps)), ...wrongSignInOf(adapter, severalSteps)])
   ]
 }
 
-/** @param {Step[]} sequence */
-async function answersEveryStep (sequence) {
+/** @param {Call[]} sequence */
+async function answersEveryCall (sequence) {
   for (const step of sequence) {
-    if ('wrong' in step) await answersOrThrottles(step.wrong, CREDENTIALS_REJECTED)
-    else await answersAllowedOrThrottles(step.call, step.right)
+    if ('wrong' in step) await answersOrThrottles(step.wrong, [CREDENTIALS_REJECTED])
+    else await answersAllowedOrThrottles(step.call, step.check)
   }
 }
 
@@ -229,90 +439,158 @@ async function answersEveryStep (sequence) {
  *
  * The fixture's identities exist before the suite runs: the contract cannot create them.
  *
- * @param {import('@genoacms/contracts/authentication').Adapter} adapter
+ * @param {Adapter} adapter
  * @param {Fixture} fixture
  * @param {{ runs?: number }} [options] how many generated cases each property runs
  */
 function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
-  const { identity, disabled, secondFactor } = fixture
+  const { identity, disabled, severalSteps } = fixture
   suite('authentication conformance', () => {
     const unknownEmail = `conformance-unknown-${randomUUID()}@example.invalid`
     const unknownSubject = `conformance-unknown-${randomUUID()}`
-    const known = [identity, disabled, secondFactor].filter(who => who !== undefined)
-    const isKnownEmail = (/** @type {string} */ email) => known.some(({ email: knownEmail }) => knownEmail.toLowerCase() === email.toLowerCase())
-    const isUnknownSubject = (/** @type {string} */ subject) => subject !== '' && subject !== identity.subject && subject !== secondFactor?.subject
+    const known = [identity, disabled, severalSteps].filter(who => who !== undefined)
+    const completable = [identity, severalSteps].filter(who => who !== undefined)
+    const isUnknownSubject = (/** @type {string} */ subject) => subject !== '' && subject !== identity.subject && subject !== severalSteps?.subject
     const property = { numRuns: runs }
+    const hasPasswordStep = !lacksField(adapter, identity, PASSWORD_TYPES)
+    const hasEmailStep = !lacksField(adapter, identity, EMAIL_TYPES)
+
+    /** @param {FixtureIdentity} who @param {string[]} types */
+    const enteredFirst = async (who, types) => (await valuesOf(who.steps[0]))[firstFieldOf(adapter, who, types)]
+
+    async function knownPasswords () {
+      const holders = known.filter(who => !lacksField(adapter, who, PASSWORD_TYPES))
+      return await Promise.all(holders.map(who => enteredFirst(who, PASSWORD_TYPES)))
+    }
+
+    async function knownEmails () {
+      const holders = known.filter(who => !lacksField(adapter, who, EMAIL_TYPES))
+      const entered = await Promise.all(holders.map(who => enteredFirst(who, EMAIL_TYPES)))
+      return [...entered, ...known.map(({ email }) => email)].map(email => email.toLowerCase())
+    }
+
+    /**
+     * The first step of the identity with other values.
+     *
+     * @param {FixtureIdentity} who
+     * @param {Record<string, string>} changed
+     */
+    const submitFirst = async (who, changed) => await submit(adapter, who.steps[0], { ...await valuesOf(who.steps[0]), ...changed })
 
     /** @param {FixtureIdentity} who */
     async function wrongPasswordsAreRejected (who) {
-      const others = known.filter(other => other !== who).map(({ password }) => password)
-      const rejections = rejectionsOf(adapter)
-      for (const password of [`${who.password}-wrong`, '', ...nearMissesOf(who.password), ...transformsOf(who.password, others), ...others].filter(wrong => wrong !== who.password)) {
-        await rejections.expectRejected(who.email, password)
+      const name = firstFieldOf(adapter, who, PASSWORD_TYPES)
+      const right = await enteredFirst(who, PASSWORD_TYPES)
+      const others = (await knownPasswords()).filter(other => other !== right)
+      const refused = rejections()
+      const expectRejected = async (/** @type {string} */ password) => await refused.expectRejected(() => submitFirst(who, { [name]: password }))
+      for (const password of [`${right}-wrong`, '', ...nearMissesOf(right), ...transformsOf(right, others), ...others].filter(wrong => wrong !== right)) {
+        await expectRejected(password)
       }
-      await fc.assert(fc.asyncProperty(fc.oneof(fc.string(), nearMiss(who.password)).filter(wrong => wrong !== who.password), async password => {
-        await rejections.expectRejected(who.email, password)
-      }), property)
-      rejections.expectSomeAnswered()
+      await fc.assert(fc.asyncProperty(fc.oneof(fc.string(), nearMiss(right)).filter(wrong => wrong !== right), expectRejected), property)
+      refused.expectSomeAnswered()
     }
 
     async function unknownEmailsAreRejected () {
-      const passwords = [...known.map(({ password }) => password), 'wrong']
-      const emails = [unknownEmail, ...nearMissesOf(identity.email), ...emailVariantsOf(identity.email)].filter(email => !isKnownEmail(email))
-      const rejections = rejectionsOf(adapter)
-      for (const email of emails) {
-        for (const password of passwords) await rejections.expectRejected(email, password)
+      const emailName = firstFieldOf(adapter, identity, EMAIL_TYPES)
+      const passwordName = firstFieldOf(adapter, identity, PASSWORD_TYPES)
+      const right = await enteredFirst(identity, EMAIL_TYPES)
+      const taken = await knownEmails()
+      const isUnknown = (/** @type {string} */ email) => !taken.includes(email.toLowerCase())
+      const passwords = [...await knownPasswords(), 'wrong']
+      const refused = rejections()
+      const expectRejected = async (/** @type {string} */ email, /** @type {string} */ password) =>
+        await refused.expectRejected(() => submitFirst(identity, { [emailName]: email, [passwordName]: password }))
+      for (const email of [unknownEmail, ...nearMissesOf(right), ...emailVariantsOf(right)].filter(isUnknown)) {
+        for (const password of passwords) await expectRejected(email, password)
       }
       await fc.assert(fc.asyncProperty(
-        fc.oneof(fc.emailAddress(), nearMiss(identity.email)).filter(email => !isKnownEmail(email)),
+        fc.oneof(fc.emailAddress(), nearMiss(right)).filter(isUnknown),
         fc.oneof(fc.constantFrom(...passwords), fc.string()),
-        async (email, password) => { await rejections.expectRejected(email, password) }
+        expectRejected
       ), property)
-      rejections.expectSomeAnswered()
+      refused.expectSomeAnswered()
     }
 
-    it('AUTHN-2: the fixture\'s credentials return its identity', async () => {
-      expect(ownPropertiesOf(await adapter.authenticate(identity.email, identity.password))).toStrictEqual(identityOf(identity))
+    async function unknownEmailIsAnsweredAsKnown () {
+      const name = firstFieldOf(adapter, identity, EMAIL_TYPES)
+      const answered = await submitFirst(identity, {})
+      const unknown = await submitFirst(identity, { [name]: unknownEmail })
+      if (isRejection(answered)) {
+        expect(unknown).toEqual(answered)
+        return
+      }
+      expect(isChallenge(unknown), 'an unknown email is offered a challenge too').toBe(true)
+      expect(unknown.options).toEqual(answered.options)
+    }
+
+    it('AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps', async () => {
+      expect(isChallenge({ options: adapter.signIn, state: '' })).toBe(true)
+      for (const who of known) {
+        const [first] = who.steps
+        const offered = offeredOption(adapter.signIn, first.option)
+        if (typeof first.values !== 'function') {
+          expect(offered.step.fields.map(({ name }) => name).sort()).toEqual(Object.keys(first.values).sort())
+        }
+      }
     }, TEST_TIMEOUT)
 
-    it('AUTHN-2: a wrong password is rejected for credentials', async () => {
+    it('AUTHN-2: the steps of the identity return exactly it', async () => {
+      expect(ownPropertiesOf(await signIn(adapter, identity))).toStrictEqual(identityOf(identity))
+    }, TEST_TIMEOUT)
+
+    it.skipIf(!completable.some(takesSeveralSteps))('AUTHN-2: every step but the last offers the next one', async () => {
+      for (const who of completable.filter(takesSeveralSteps)) await expectEachStepToOfferTheNext(adapter, who)
+    }, TEST_TIMEOUT)
+
+    it.skipIf(!completable.some(who => takesSeveralSteps(who) || !lacksField(adapter, who, CODE_TYPES)))('AUTHN-2: a wrong code and an empty one are rejected for credentials', async () => {
+      const refused = rejections()
+      for (const who of completable) await expectWrongCodesRejected(adapter, who, refused)
+      refused.expectSomeAnswered()
+    }, TEST_TIMEOUT)
+
+    it.skipIf(severalSteps === undefined)('AUTHN-2: the steps of the identity in several steps return exactly it', async () => {
+      expect(ownPropertiesOf(await signIn(adapter, severalSteps))).toStrictEqual(identityOf(severalSteps))
+    }, TEST_TIMEOUT)
+
+    it.skipIf(!hasPasswordStep)('AUTHN-2: a wrong password is rejected for credentials', async () => {
       await wrongPasswordsAreRejected(identity)
     }, TEST_TIMEOUT)
 
-    it('AUTHN-2: an unknown email is rejected for credentials', async () => {
+    it.skipIf(!hasPasswordStep || !hasEmailStep)('AUTHN-2: an unknown email is rejected for credentials', async () => {
       await unknownEmailsAreRejected()
     }, TEST_TIMEOUT)
 
-    it.skipIf(disabled === undefined)('AUTHN-2: a disabled identity\'s correct password is rejected', async () => {
-      const result = await adapter.authenticate(disabled.email, disabled.password)
-      expect([{ rejected: 'disabled' }, CREDENTIALS_REJECTED]).toContainEqual(result)
+    it.skipIf(hasPasswordStep || !hasEmailStep)('AUTHN-2: an unknown email is answered as a known one', async () => {
+      await unknownEmailIsAnsweredAsKnown()
     }, TEST_TIMEOUT)
 
-    it.skipIf(disabled === undefined)('AUTHN-2: a disabled identity\'s wrong password is rejected for credentials', async () => {
+    it.skipIf(disabled === undefined)('AUTHN-2: the steps of a disabled identity never sign it in', async () => {
+      const { answer, proved } = await stepsUntilAnswered(adapter, disabled)
+      expect(isRejection(answer), 'no step of a disabled identity signs it in').toBe(true)
+      expect(proved ? ['disabled', 'credentials'] : ['credentials']).toContain(answer.rejected)
+    }, TEST_TIMEOUT)
+
+    it.skipIf(disabled === undefined || lacksField(adapter, disabled, PASSWORD_TYPES))('AUTHN-2: a disabled identity\'s wrong password is rejected for credentials', async () => {
       await wrongPasswordsAreRejected(disabled)
     }, TEST_TIMEOUT)
 
-    it.skipIf(secondFactor === undefined)('AUTHN-2: a second-factor identity\'s correct password is rejected', async () => {
-      const result = await adapter.authenticate(secondFactor.email, secondFactor.password)
-      expect([{ rejected: 'second-factor-required' }, CREDENTIALS_REJECTED]).toContainEqual(result)
-    }, TEST_TIMEOUT)
-
-    it.skipIf(secondFactor === undefined)('AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials', async () => {
-      await wrongPasswordsAreRejected(secondFactor)
+    it.skipIf(severalSteps === undefined || lacksField(adapter, severalSteps, PASSWORD_TYPES))('AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials', async () => {
+      await wrongPasswordsAreRejected(severalSteps)
     }, TEST_TIMEOUT)
 
     it('AUTHN-4: getIdentity returns the fixture\'s identity', async () => {
-      expect(ownPropertiesOf(await adapter.getIdentity(identity.subject))).toStrictEqual(identityOf(identity))
+      for (const who of completable) expect(ownPropertiesOf(await adapter.getIdentity(who.subject))).toStrictEqual(identityOf(who))
     }, TEST_TIMEOUT)
 
     it('AUTHN-4: getIdentity returns null for an unknown subject', async () => {
       const subjects = [unknownSubject, swapCase(identity.subject), ...nearMissesOf(identity.subject), ...lookalikesOf(identity.subject), ...known.map(({ email }) => email)]
       for (const subject of subjects.filter(isUnknownSubject)) {
-        await answersOrThrottles(() => adapter.getIdentity(subject), null)
+        await answersOrThrottles(() => adapter.getIdentity(subject), [null])
       }
       await fc.assert(fc.asyncProperty(
         fc.oneof(fc.string({ minLength: 1 }), nearMiss(identity.subject)).filter(isUnknownSubject),
-        async subject => { await answersOrThrottles(() => adapter.getIdentity(subject), null) }
+        async subject => { await answersOrThrottles(() => adapter.getIdentity(subject), [null]) }
       ), property)
     }, TEST_TIMEOUT)
 
@@ -321,8 +599,8 @@ function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
     }, TEST_TIMEOUT)
 
     it('AUTHN-2, AUTHN-4: the right answers do not change across calls', async () => {
-      const steps = stepsAbout(adapter, fixture)
-      await fc.assert(fc.asyncProperty(fc.array(fc.constantFrom(...steps), { minLength: 1, maxLength: 12 }), answersEveryStep), property)
+      const calls = callsAbout(adapter, fixture)
+      await fc.assert(fc.asyncProperty(fc.array(fc.constantFrom(...calls), { minLength: 1, maxLength: 12 }), answersEveryCall), property)
     }, TEST_TIMEOUT)
   })
 }

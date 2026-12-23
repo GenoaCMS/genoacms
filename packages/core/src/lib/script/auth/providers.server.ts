@@ -1,28 +1,29 @@
 import { host } from '#lib/script/host.server.js'
-import { isRejection } from '@genoacms/contracts/authentication'
-import type { Adapter, Identity, Rejection } from '@genoacms/contracts/authentication'
+import { isChallenge, isRejection } from '@genoacms/contracts/authentication'
+import type { Adapter, Challenge, FormStep, Identity, Option, Rejection, RejectionReason, Submission } from '@genoacms/contracts/authentication'
 import { isAgentSubject } from '#lib/script/agents/ceiling.js'
+import { logProviderFailure, logRejection, messageOf } from './authLog'
 
-type SignInFailure = 'invalid-credentials' | 'too-many-attempts' | 'sign-in-unavailable'
+type SignInFailure = 'invalid-credentials' | 'too-many-attempts' | 'sign-in-unavailable' | 'unsupported-step' | 'sign-in-expired'
 
-type SignInResult =
-  | { outcome: 'signed-in', provider: string, identity: Identity }
-  | { outcome: 'failed', failure: SignInFailure }
-
-/** What one provider said about one attempt. */
+/** What one provider's answer means for the sign-in (AUTHN-5). */
 type Answer =
   | { kind: 'identity', identity: Identity }
-  | { kind: 'rejected', rejection: Rejection }
-  | { kind: 'threw', error: unknown }
+  | { kind: 'challenge', challenge: Challenge }
+  | { kind: 'failed', failure: SignInFailure, retry: boolean }
 
 const THROTTLED = 'authentication/throttled'
 const INVALID_ANSWER = 'authentication/invalid-answer'
 
-const REJECTION_REASONS: readonly unknown[] = ['credentials', 'disabled', 'second-factor-required']
-
-function isValidRejection (answer: unknown): answer is Rejection {
-  return typeof answer === 'object' && answer !== null && isRejection(answer as Rejection) && REJECTION_REASONS.includes((answer as Rejection).rejected)
+// AUTHN-5
+const FAILURE_OF: Record<RejectionReason, SignInFailure> = {
+  credentials: 'invalid-credentials',
+  disabled: 'invalid-credentials',
+  'unsupported-step': 'unsupported-step',
+  expired: 'sign-in-expired'
 }
+
+const failed = (failure: SignInFailure, retry = false): Answer => ({ kind: 'failed', failure, retry })
 
 function isIdentity (answer: unknown): answer is Identity {
   if (typeof answer !== 'object' || answer === null) return false
@@ -30,59 +31,54 @@ function isIdentity (answer: unknown): answer is Identity {
   return typeof subject === 'string' && subject.length > 0 && typeof email === 'string'
 }
 
-function messageOf (error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-async function ask (key: string, email: string, password: string): Promise<Answer> {
-  try {
-    const adapter: Adapter = await host.authentication(key)
-    const result: unknown = await adapter.authenticate(email, password)
-    if (isIdentity(result)) return { kind: 'identity', identity: result }
-    if (isValidRejection(result)) return { kind: 'rejected', rejection: result }
-    throw new Error(INVALID_ANSWER) // AUTHN-5
-  } catch (error) {
-    return { kind: 'threw', error }
-  }
-}
-
-function log (key: string, answer: Answer): void {
-  if (answer.kind === 'rejected') console.warn(`[genoacms:auth] provider ${key} rejected the sign-in: ${answer.rejection.rejected}`)
-  if (answer.kind === 'threw') console.error(`[genoacms:auth] provider ${key} failed: ${messageOf(answer.error)}`)
-}
-
-function failureAfter (failures: unknown[]): SignInFailure {
-  if (failures.length === 0) return 'invalid-credentials'
-  return failures.some(error => messageOf(error).startsWith(THROTTLED)) ? 'too-many-attempts' : 'sign-in-unavailable'
-}
+// AUTHN-5
+const isExactlyOne = (answer: unknown): boolean =>
+  [isIdentity, isChallenge, isRejection].filter(is => is(answer)).length === 1
 
 // AGT-4
-function refusedAgentSubject (key: string): SignInResult {
-  console.error(`[genoacms:auth] provider ${key} returned a subject with the reserved agent: prefix; the sign-in is refused`)
-  return { outcome: 'failed', failure: 'invalid-credentials' }
+function identityAnswer (provider: string, identity: Identity): Answer {
+  if (!isAgentSubject(identity.subject)) return { kind: 'identity', identity }
+  console.error(`[genoacms:auth] provider ${provider} returned a subject with the reserved agent: prefix; the sign-in is refused`)
+  return failed('invalid-credentials')
+}
+
+function rejectionAnswer (provider: string, { rejected, retry }: Rejection): Answer {
+  logRejection(provider, rejected)
+  return failed(FAILURE_OF[rejected], retry === true)
+}
+
+function answerOf (provider: string, result: unknown): Answer {
+  if (!isExactlyOne(result)) throw new Error(INVALID_ANSWER)
+  if (isIdentity(result)) return identityAnswer(provider, result)
+  if (isChallenge(result)) return { kind: 'challenge', challenge: result }
+  return rejectionAnswer(provider, result as Rejection)
+}
+
+function thrownAnswer (provider: string, error: unknown): Answer {
+  logProviderFailure(provider, error)
+  return failed(messageOf(error).startsWith(THROTTLED) ? 'too-many-attempts' : 'sign-in-unavailable')
+}
+
+/** Rejects when the provider cannot be constructed. `undefined` when `signIn` breaks AUTHN-2. */
+async function firstScreenOf (provider: string): Promise<readonly Option<FormStep>[] | undefined> {
+  const { signIn } = await host.authentication(provider)
+  return isChallenge({ options: signIn, state: '' }) ? signIn : undefined
 }
 
 /**
- * Tries the providers one at a time, in key order (AUTHN-5).
+ * Asks the one provider the user chose, once (AUTHN-5). Never rejects, and logs a rejection and a
+ * failure.
  *
- * Authorization is not consulted here: `login` does that, so a known identity is still a failure
+ * Authorization is not consulted here: the sign-in does that, so a known identity is still a failure
  * when the authorization data does not know its subject.
  */
-async function signIn (email: string, password: string): Promise<SignInResult> {
-  if (host.authenticationProviderKeys.length === 0) {
-    console.error('[genoacms:auth] no authentication provider is configured')
-    return { outcome: 'failed', failure: 'sign-in-unavailable' }
+async function respond (provider: string, submission: Submission): Promise<Answer> {
+  try {
+    const adapter: Adapter = await host.authentication(provider)
+    return answerOf(provider, await adapter.respond(submission))
+  } catch (error) {
+    return thrownAnswer(provider, error)
   }
-  const failures: unknown[] = []
-  for (const key of host.authenticationProviderKeys) {
-    const answer = await ask(key, email, password)
-    log(key, answer)
-    if (answer.kind === 'identity' && isAgentSubject(answer.identity.subject)) return refusedAgentSubject(key)
-    if (answer.kind === 'identity') return { outcome: 'signed-in', provider: key, identity: answer.identity }
-    if (answer.kind === 'rejected' && answer.rejection.rejected !== 'credentials') return { outcome: 'failed', failure: 'invalid-credentials' }
-    if (answer.kind === 'threw') failures.push(answer.error)
-  }
-  return { outcome: 'failed', failure: failureAfter(failures) }
 }
 
 async function lookUp (key: string, subject: string): Promise<Identity | null> {
@@ -118,11 +114,12 @@ async function revalidate (subject: string, provider: string | undefined): Promi
 }
 
 export {
-  signIn,
+  firstScreenOf,
+  respond,
   revalidate
 }
 
 export type {
   SignInFailure,
-  SignInResult
+  Answer
 }

@@ -13,13 +13,23 @@ declare function runDatabaseConformance (
   }
 ): void
 
-interface AuthenticationFixtureIdentity { email: string, password: string, subject: string }
+/** One submission of a sign-in. `values` is a function where the right value changes, as a code from an app does. */
+interface AuthenticationFixtureStep {
+  option: string
+  values: Record<string, string> | (() => Promise<Record<string, string>>)
+}
+/** An identity and the steps that sign it in, in order. */
+interface AuthenticationFixtureIdentity {
+  subject: string
+  email: string
+  steps: [AuthenticationFixtureStep, ...AuthenticationFixtureStep[]]
+}
 declare function runAuthenticationConformance (
   adapter: AuthenticationAdapter,
   fixture: {
     identity: AuthenticationFixtureIdentity
     disabled?: AuthenticationFixtureIdentity
-    secondFactor?: AuthenticationFixtureIdentity
+    severalSteps?: AuthenticationFixtureIdentity
   },
   /** How many generated cases each property runs; default 50. */
   options?: { runs?: number }
@@ -36,3 +46,4 @@ declare function runLoggingConformance (
 ): void
 
 export { runStorageConformance, runDatabaseConformance, runAuthenticationConformance, runLoggingConformance }
+export type { AuthenticationFixtureStep, AuthenticationFixtureIdentity }

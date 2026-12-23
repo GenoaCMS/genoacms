@@ -1,4 +1,5 @@
 import { defineRuntime } from '@genoacms/contracts'
+import { passwordSignIn } from '@genoacms/contracts/authentication'
 
 // AUTHN-3, AUTHN-13
 /**
@@ -63,6 +64,17 @@ function identityOf (credentials) {
 }
 
 /**
+ * @param {import('./config').credentialsArray} credentialsArray
+ */
+function passwordCheckOf (credentialsArray) {
+    return async (/** @type {string} */ email, /** @type {string} */ password) => {
+        const credentials = credentialsArray.find(c => c.email === email)
+        if (!credentials || credentials.password !== password) return CREDENTIALS_REJECTED
+        return identityOf(credentials)
+    }
+}
+
+/**
  * Authenticates against a fixed list of credentials, resolved from the provider's `credentials`
  * option: a JSON secret, an environment variable holding JSON, or an inline array.
  *
@@ -74,14 +86,7 @@ export default defineRuntime({
         assertValidCredentials(credentialsArray)
 
         return {
-            /**
-             * @type {import('@genoacms/contracts/authentication').Adapter['authenticate']}
-             */
-            async authenticate (email, password) {
-                const credentials = credentialsArray.find(c => c.email === email)
-                if (!credentials || credentials.password !== password) return CREDENTIALS_REJECTED
-                return identityOf(credentials)
-            },
+            ...passwordSignIn(passwordCheckOf(credentialsArray)), // AUTHN-13, AUTHN-14
             /**
              * @type {import('@genoacms/contracts/authentication').Adapter['getIdentity']}
              */

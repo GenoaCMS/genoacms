@@ -1,25 +1,32 @@
-import { isString } from '#lib/script/utils.js'
-import { fail, redirect } from '@sveltejs/kit'
-import { login, SignInError } from '#lib/script/auth/auth.server.js'
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit'
+import { submitSignIn, startAgain } from '#lib/script/auth/signIn.server.js'
+import { loginPage } from '#lib/script/auth/loginPage.server.js'
 import { clientAddressOf } from '#lib/script/authorization/context.js'
 
-export const load = async ({ locals }) => {
+// AUTHN-5
+function redirectSignedIn ({ locals }: Pick<RequestEvent, 'locals'>): void {
   if (locals.user) redirect(303, '/dashboard')
 }
 
-export const actions = {
-  default: async (event) => {
-    const { request, cookies } = event
-    const data = await request.formData()
-    const username = data.get('username')
-    const password = data.get('password')
-    if (!isString(username) || !isString(password)) return fail(403, { reason: 'missing-credentials' })
-    try {
-      await login(username, password, cookies, clientAddressOf(event))
-    } catch (error) {
-      if (error instanceof SignInError) return fail(400, { reason: error.code })
-      throw error
-    }
-    redirect(303, '/dashboard')
-  }
+export const load = async ({ locals, cookies, url }) => {
+  redirectSignedIn({ locals })
+  return { page: await loginPage(cookies, url) }
 }
+
+async function submit (event: RequestEvent) {
+  redirectSignedIn(event)
+  const { url, request, cookies } = event
+  const form = { provider: url.searchParams.get('provider'), option: url.searchParams.get('option'), data: await request.formData() }
+  const result = await submitSignIn(form, cookies, clientAddressOf(event))
+  if (result.outcome === 'failed') return fail(400, { reason: result.failure, kept: result.kept })
+  redirect(303, result.outcome === 'signed-in' ? '/dashboard' : '/login')
+}
+
+// AUTHN-16
+async function restart (event: RequestEvent) {
+  redirectSignedIn(event)
+  await startAgain(event.cookies)
+  redirect(303, '/login')
+}
+
+export const actions = { submit, restart }

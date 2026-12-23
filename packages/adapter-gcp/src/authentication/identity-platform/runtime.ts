@@ -1,4 +1,5 @@
 import { defineRuntime } from '@genoacms/contracts'
+import { passwordSignIn } from '@genoacms/contracts/authentication'
 import type { Adapter, Identity, Rejection } from '@genoacms/contracts/authentication'
 import { GoogleAuth } from 'google-auth-library'
 import type { GcpIdentityPlatformOptions } from './descriptor.js'
@@ -17,7 +18,7 @@ const CREDENTIAL_CODES = new Set(['INVALID_LOGIN_CREDENTIALS', 'EMAIL_NOT_FOUND'
 // AUTH-6
 const THROTTLED_CODE = 'TOO_MANY_ATTEMPTS_TRY_LATER'
 const CREDENTIALS_REJECTED: Rejection = Object.freeze({ rejected: 'credentials' })
-const SECOND_FACTOR_REQUIRED: Rejection = Object.freeze({ rejected: 'second-factor-required' })
+const UNSUPPORTED_STEP: Rejection = Object.freeze({ rejected: 'unsupported-step' })
 // AUTH-3, AUTH-10, GF32
 const MALFORMED = 'malformed response'
 
@@ -73,7 +74,7 @@ async function send (url: URL, headers: Record<string, string>, body: object, si
 // AUTH-3, AUTH-4, AUTH-8
 function signedIn (body: unknown): Identity | Rejection {
   if (!isObject(body)) throw providerFailed(200, MALFORMED)
-  if (body.mfaPendingCredential !== undefined) return SECOND_FACTOR_REQUIRED
+  if (body.mfaPendingCredential !== undefined) return UNSUPPORTED_STEP
   if (!isNonEmptyString(body.localId) || !isNonEmptyString(body.email)) throw providerFailed(200, MALFORMED)
   return { subject: body.localId, email: body.email }
 }
@@ -126,13 +127,16 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return { url, headers: { 'content-type': 'application/json' } }
     }
 
+    // AUTH-2
+    async function authenticate (email: string, password: string): Promise<Identity | Rejection> {
+      const signal = AbortSignal.timeout(TIMEOUT_MS)
+      const { url, headers } = await signInRequest(signal)
+      const answer = await send(url, headers, { email, password, returnSecureToken: true, ...tenant }, signal)
+      return answer.status === 200 ? signedIn(answer.body) : refused(answer)
+    }
+
     return {
-      async authenticate (email, password) {
-        const signal = AbortSignal.timeout(TIMEOUT_MS)
-        const { url, headers } = await signInRequest(signal)
-        const answer = await send(url, headers, { email, password, returnSecureToken: true, ...tenant }, signal)
-        return answer.status === 200 ? signedIn(answer.body) : refused(answer)
-      },
+      ...passwordSignIn(authenticate),
 
       // AUTH-10
       async getIdentity (subject) {
