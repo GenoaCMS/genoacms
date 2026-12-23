@@ -24,7 +24,10 @@ export default defineConfig({
   authentication: {
     cookieName: '__session',
     providers: {
-      'identity-platform': authenticationProvider('@genoacms/adapter-gcp/authentication/identity-platform', { projectId: 'genoacms' })
+      'identity-platform': authenticationProvider('@genoacms/adapter-gcp/authentication/identity-platform', {
+        projectId: 'genoacms',
+        apiKey: secret('GENOACMS_IDENTITY_API_KEY')
+      })
     },
     agents: {
       'agent:claude': { label: 'Claude', token: secret('GENOACMS_AGENT_CLAUDE') }
