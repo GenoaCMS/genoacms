@@ -615,7 +615,7 @@ flowchart LR
 | LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-25 · The passkeys stanza (new) | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
@@ -716,12 +716,12 @@ flowchart LR
 | PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
-| PKY-1 · The passkey document (new) | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-2 · Changes, sequence and mark (new) | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-3 · A damaged document (new) | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-4 · The provider passkey (new) | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-5 · Signing in with a passkey (new) | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-6 · Renewing a session (new) | unit, e2e | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-1 · The passkey document | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-2 · Changes, sequence and mark | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-3 · A damaged document | unit | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-4 · The provider passkey | unit | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-5 · Signing in with a passkey | unit | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-6 · Renewing a session | unit | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-7 · A setup link (new) | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-8 · The setup page (new) | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-9 · Adding the passkey (new) | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
@@ -916,6 +916,10 @@ flowchart LR
 | MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| PKY-3 · A damaged document | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-4 · The provider passkey | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-5 · Signing in with a passkey | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-6 · Renewing a session | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
 | PRV-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |

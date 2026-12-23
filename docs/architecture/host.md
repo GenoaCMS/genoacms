@@ -147,7 +147,7 @@ These members are read from the manifest on every access, never copied. Reading 
 | `collections` | every collection of every database (databases in key order, collections in array order) |
 | `authenticationProviderKeys` | provider keys in key order |
 | `authenticationProviderLabels` | an object with each provider's `label`, or its key when it has none, by provider key |
-| `passkeys` | `authentication.passkeys`, `undefined` when absent. **New** (RFC-0086) |
+| `passkeys` | `authentication.passkeys`, `undefined` when absent |
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit

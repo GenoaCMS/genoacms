@@ -597,7 +597,7 @@ list of grants, and `assignments`, an object from principal key (`agent:<name>` 
 `<provider>:<subject>` with non-empty `<provider>` not equal to `agent` and containing no `:`, and
 non-empty `<subject>`) to a list of role names. Every role name in `assignments` MUST be declared in
 `authorization.roles`, and at config-load time every human `<provider>` MUST be a key of
-`authentication.providers` (which itself forbids `'agent'` and `':'`). **New** (RFC-0086): it also forbids
+`authentication.providers` (which itself forbids `'agent'` and `':'`). It also forbids
 `'passkey'`, which `<provider>` may be when the config has `authentication.passkeys`. They are validated by the
 rules of MAN-1. When they are not valid, every resolution and every administration read fails with
 an error whose message starts with `security/invalid-declarations:`, and nothing is resolved from

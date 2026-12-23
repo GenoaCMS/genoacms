@@ -20,8 +20,8 @@ people in: its first screen, and each step after it. Core shows the steps and do
 service's work (CU26). This document also specifies what core does with the answers: it signs users in
 through the provider they choose, and revalidates each session when it refreshes.
 
-Passkeys (CU27) are the one part of signing in that is not built: an adapter can ask for one with the step
-AUTHN-18, and core's own provider for them, [`passkeys.md`](../passkeys.md), is **New**.
+Passkeys (CU27) are the one part of signing in that is not complete: an adapter can ask for one with the step
+AUTHN-18, and core's own provider signs in with them, but setting one up is **New** ([`passkeys.md`](../passkeys.md)).
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -339,7 +339,7 @@ guessing. That is the better failure, and the password has to be changed anyway.
 password has no such limit: after an email alone, wrong codes count for the pair and the address only.
 Core counts wrong answers, not the messages a service sends: limiting those is left to the service.
 
-**CD25. Passkeys are a provider of core's own, behind the same contract (CU27).** **New** (RFC-0086, in part). AUTHN-18.
+**CD25. Passkeys are a provider of core's own, behind the same contract (CU27).** AUTHN-18.
 [`passkeys.md`](../passkeys.md) decides and specifies it: the document with the keys, the setup link, who
 manages passkeys, and what ends a session.
 *Why:* a setup link proves that the person received it, where trust on first use gives the account to
@@ -790,7 +790,7 @@ The session family created at sign-in records the key of the provider whose `Ide
 Before it rotates a refresh token, core checks that the session family records a `provider`; a
 family recording none is revoked (`provider-unknown`) because a provider-scoped access token cannot
 be minted without one (`authorization.md` RES-3). Otherwise core calls `getIdentity` with the
-family's subject on the provider the family records, and on no other: its `null` is the result. **New** (RFC-0086): a family of core's provider
+family's subject on the provider the family records, and on no other: its `null` is the result. A family of core's provider
 `passkey` that is as old as `passkeys.md` PKY-6 says also revalidates as `null`. A
 family whose provider the config no longer holds revalidates as `null`. An answer that is neither an
 `Identity` nor `null` counts as a thrown failure. Every rotation is revalidated, however many came
@@ -807,7 +807,7 @@ family first and the rotation is not written.
 A request presenting the token that was just superseded, within the grace window, rotates nothing:
 it is not revalidated, and its access token carries the provider and email the family holds.
 
-- Test: `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`
+- Test: `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/e2e/signIn.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
 - Level: unit, e2e
 
 #### AUTHN-8 · Limits before any provider
@@ -902,7 +902,7 @@ name below it, and choosing one opens it. With a single entry, the page shows it
 | several, and this one has several options | `<provider's label>: <option's label>` |
 
 A provider's label is the `label` of its entry in the config, or its key (`configuration.md` CFG-3).
-**New** (RFC-0086): core's provider `passkey` comes after the configured ones (`passkeys.md` PKY-4).
+Core's provider `passkey` comes after the configured ones (`passkeys.md` PKY-4).
 
 Each entry has an address of its own: `/login?provider=<key>&option=<id>`, both URL-encoded. The entry
 that is open is the first of these that is offered:
@@ -918,7 +918,7 @@ A provider that cannot be constructed, or whose `signIn` does not follow AUTHN-2
 with its key. When no entry remains, the page says that signing in is unavailable and shows no form. With
 more than one entry, `invalid-credentials` on a first screen also suggests another way to sign in.
 
-- Test: `packages/core/src/lib/script/auth/entries.test.ts`, `packages/core/src/lib/script/auth/loginPage.server.test.ts`, `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/e2e/signIn.test.ts`
+- Test: `packages/core/src/lib/script/auth/entries.test.ts`, `packages/core/src/lib/script/auth/loginPage.server.test.ts`, `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/e2e/signIn.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
 - Level: unit, e2e
 
 #### AUTHN-16 · A sign-in of several steps

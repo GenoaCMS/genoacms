@@ -2,8 +2,8 @@
 type: rfc
 number: 86
 title: Signing in with a stored passkey
-status: draft
-commits: []
+status: auditing
+commits: [871f3adf, f361fcdd]
 audit: []
 depends: [85]
 architecture: [architecture/passkeys.md, architecture/configuration.md, architecture/contracts/authentication.md, architecture/authorization.md, architecture/host.md, architecture/signing.md]

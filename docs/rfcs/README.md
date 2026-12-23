@@ -143,4 +143,4 @@ deleted in RFC-0014.
 | manifest | JSON produced by `loadConfig`. The *runtime manifest* is the subset embedded in the server bundle. |
 | host | The per-process object that constructs providers (`@genoacms/config/host`). |
 | project root | Absolute directory holding `genoa.config.ts` or the `genoa.config/` directory. In the monorepo: `packages/core`. |
-| [0086](0086-signing-in-with-a-stored-passkey.md) | Signing in with a stored passkey (`passkeys.md` PKY-1 to PKY-6, `configuration.md` LDR-25): the signed document of public keys, and core's own provider over it. Nobody can add a passkey yet. Draft. | `packages/config`, `core` |
+| [0086](0086-signing-in-with-a-stored-passkey.md) | Signing in with a stored passkey (`passkeys.md` PKY-1 to PKY-6, `configuration.md` LDR-25): the signed document of public keys, and core's own provider over it. Nobody can add a passkey yet. Auditing. | `packages/config`, `core` |
