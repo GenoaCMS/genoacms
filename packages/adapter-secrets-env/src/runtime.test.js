@@ -172,7 +172,7 @@ describe('the secrets-env runtime', () => {
         it('DST-6: does not break a non-stale lock under 30 s and fails with lock-timeout after 5 s', async () => {
             const root = projectRoot()
             const lock = lockOf(root)
-            leaveLock(lock, 'active-holder', 24_000)
+            leaveLock(lock, 'active-holder', 22_000)
             vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })
             try {
                 let outcome
