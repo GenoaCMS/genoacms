@@ -62,6 +62,25 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('a remote function without a known principal', () => {
+  const UNREADABLE = 'Your permissions cannot be read right now. Try again in a moment.'
+  const thrownBy = async (run: Promise<unknown>): Promise<unknown> => await run.then(answer => ({ answered: answer }), (thrown: unknown) => thrown)
+
+  it.fails.each([
+    ['saveComponentRemote', 'components/editor/[componentId]/save.remote.ts', { uid: source.uid, body: 'return 1', version: 'v' }],
+    ['publishComponentRemote', 'components/registrar/[componentId]/publish.remote.ts', { componentId: card.uid, note: 'n' }],
+    ['pagesPinningComponent', '../../lib/script/components/dependents.remote.ts', card.uid]
+  ])('ENF-2: %s answers the status, not a failure of its own', async (name, path, argument) => {
+    const remote = (await route(path))[name]
+
+    request.locals = { authUnavailable: true } as never
+    expect(await thrownBy(remote(argument))).toMatchObject({ status: 503, body: { message: UNREADABLE } })
+    request.locals = {} as never
+    expect(await thrownBy(remote(argument))).toMatchObject({ status: 401, body: { message: 'unauthenticated' } })
+    expect(records).toEqual([])
+  })
+})
+
 describe('denials a route answers itself', () => {
   it('ACT-4: saving code without components:code answers as before and records the denial', async () => {
     const { saveComponentRemote } = await route('components/editor/[componentId]/save.remote.ts')

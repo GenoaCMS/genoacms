@@ -3,6 +3,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import { decodeJwt } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
 import { memory } from '#lib/script/testing/memoryStorage.js'
+import { signingKey } from '#lib/script/testing/signingKeys.js'
+import { sign } from '#lib/script/signing/envelope.js'
+import { serializeRolesManifest, serializeUsersManifest } from '../authorization/manifests'
+import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { unpackSessionCookie, packSessionCookie } from './sessionCookie'
 
 const COOKIE_NAME = 'session'
@@ -97,12 +101,12 @@ vi.mock('#lib/script/activity/record.server.js', () => ({
   recordActivity: async (actor: unknown, action: string) => { activity.push({ actor, action }) }
 }))
 
-const principal: { known: boolean, failure?: Error } = { known: true }
+const principal: { known: boolean, declarationsOnly: boolean, failure?: Error } = { known: true, declarationsOnly: false }
 const askedAbout: string[] = []
 const activity: Array<{ actor: unknown, action: string }> = []
 
 vi.mock('../authorization/resolution.server', () => ({
-  resolvePrincipal: async (subject: string) => { askedAbout.push(subject); if (principal.failure !== undefined) throw principal.failure; return { known: principal.known, warnings: [] } }
+  resolvePrincipal: async (subject: string) => { askedAbout.push(subject); if (principal.failure !== undefined) throw principal.failure; return { known: principal.known, context: { fromDeclarationsOnly: principal.declarationsOnly }, warnings: [] } }
 }))
 
 const EXPIRY = Date.now() + 14 * 24 * 60 * 60 * 1_000
@@ -234,6 +238,7 @@ beforeEach(() => {
   startedWith.length = 0
   sessionStore.failure = undefined
   principal.known = true
+  principal.declarationsOnly = false
   principal.failure = undefined
   askedAbout.length = 0
   asked.length = 0
@@ -427,6 +432,18 @@ describe('the sign-in limits', () => {
     expect(limited.journal).toEqual([CHECKED, ['providers'], RECORDED])
   })
 
+  it.fails('AUTHN-5, AUTHN-9: an identity not known from the declarations alone is unavailable and not recorded', async () => {
+    principal.known = false
+    principal.declarationsOnly = true
+
+    const { code, jar } = await attempt()
+
+    expect(code).toBe('sign-in-unavailable')
+    expect(limited.journal).toEqual([CHECKED, ['providers']])
+    expect(jar.size).toBe(0)
+    expect(startedWith).toEqual([])
+  })
+
   it.each(['too-many-attempts', 'sign-in-unavailable'] as const)('AUTHN-9: a sign-in the providers fail with %s records nothing', async (failure) => {
     credentials.valid = false
     credentials.failure = failure
@@ -593,6 +610,20 @@ describe('a sign-in of several steps', () => {
       expect(held).toBeUndefined()
       expect(pendingNames()).toEqual([])
     }
+  })
+
+  it.fails('AUTHN-5, AUTHN-9, AUTHN-16: an identity not known from the declarations alone keeps the step', async () => {
+    configured.adapters.b = codeProvider()
+    const { cookies, jar, token, hash } = await startPending()
+    principal.known = false
+    principal.declarationsOnly = true
+
+    expect(await submit(cookies, codeForm(hash))).toMatchObject(failedWith('sign-in-unavailable'))
+
+    expect(jar.get(COOKIE_NAME)).toBe(token)
+    expect(pendingNames()).toEqual([pendingName(token)])
+    expect(limited.journal.filter(([call]) => call === 'record')).toEqual([])
+    expect(startedWith).toEqual([])
   })
 
   it('AUTHN-16: a sign-in ends 10 minutes after its first submission', async () => {
@@ -1013,22 +1044,43 @@ describe('a storage outage during sign-in', () => {
   const DECLARED_ADMINISTRATOR = 'cc0Xb1senAPCfF7oKfErZjXSeT03'
   const isSignInCounter = (name: string): boolean => name.startsWith('.genoacms/security/sign-in/')
 
-  /** The declared administrator's sign-in with the real policy and resolution, over a failing bucket. */
-  async function signInAsDeclared (fault: (name: string) => boolean): Promise<{ login: Promise<void>, session: () => ReturnType<typeof unpackSessionCookie> }> {
+  const manifestPath = (name: string): string => `.genoacms/security/${name}`
+  const signedRoles = () => sign('genoacms.roles.v1', serializeRolesManifest([]) as unknown as JsonValue, signingKey)
+  const signedAccount = (subject: string) =>
+    sign('genoacms.users.v1', serializeUsersManifest([{ subject, email: 'admin@example.com', roles: [] }]) as unknown as JsonValue, signingKey)
+
+  let keysUnreachable = false
+  beforeEach(() => { keysUnreachable = false })
+
+  interface SignInUnderFault { login: Promise<void>, session: () => ReturnType<typeof unpackSessionCookie> }
+
+  /** A sign-in with the real policy and resolution, over a failing bucket. */
+  async function signInAs (subject: string, fault: (name: string) => boolean, stored: Record<string, object> = {}): Promise<SignInUnderFault> {
     await withRealLimits((operation, name) => operation === 'read' && fault(name))
     vi.doUnmock('#lib/script/securityPolicy/policy.server.js')
     vi.doUnmock('../authorization/resolution.server')
-    vi.doMock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-    admitted.value = { subject: DECLARED_ADMINISTRATOR, email: 'admin@example.com' }
+    vi.doMock('#lib/script/signing/keyResolution.server.js', async () => {
+      const { testKeyResolution } = await import('#lib/script/testing/signingKeys.js')
+      const resolveVerificationKey = async (keyId: string) => {
+        if (keysUnreachable) throw new Error('storage/outage')
+        return await testKeyResolution.resolveVerificationKey(keyId)
+      }
+      return { ...testKeyResolution, resolveVerificationKey }
+    })
+    admitted.value = { subject, email: 'admin@example.com' }
     admitted.provider = 'array'
     const { host } = await import('#lib/script/host.server.js')
     await signInModule()
+    for (const [name, document] of Object.entries(stored)) memory.set(manifestPath(name), JSON.stringify(document))
     const { cookies, jar } = cookieJar()
     return {
       login: login('admin@example.com', 'password', cookies, '127.0.0.1'),
       session: () => unpackSessionCookie(jar.get(host.cookieName))
     }
   }
+
+  const signInAsDeclared = async (fault: (name: string) => boolean): Promise<SignInUnderFault> =>
+    await signInAs(DECLARED_ADMINISTRATOR, fault)
 
   it('TIR-3, POL-3: a declared administrator can sign in while the stored policy and authorization data cannot be read', async () => {
     const { login, session } = await signInAsDeclared(name => !isSignInCounter(name))
@@ -1039,6 +1091,46 @@ describe('a storage outage during sign-in', () => {
     expect(sub).toBe(DECLARED_ADMINISTRATOR)
     expect((exp as number) - (iat as number)).toBe(60)
     expect(startedWith).toHaveLength(1)
+  })
+
+  it.fails.each(['roles.json', 'users.json'])('AUTHN-5, AUTHN-9, TIR-3: while %s cannot be read, somebody not declared is not refused', async (manifest) => {
+    const { login, session } = await signInAs('stored-1', name => name.endsWith(`/${manifest}`))
+
+    await expect(login).rejects.toMatchObject({ code: 'sign-in-unavailable' })
+
+    expect(memory.names().filter(isSignInCounter)).toEqual([])
+    expect(session()).toBeUndefined()
+    expect(startedWith).toEqual([])
+  })
+
+  it.fails('AUTHN-5, AUTHN-9, MAN-3: while the keys of the manifests cannot be read, a stored account is not refused and nothing is replaced', async () => {
+    keysUnreachable = true
+    const roles = signedRoles()
+    const { login, session } = await signInAs('stored-1', () => false, { 'roles.json': roles, 'users.json': signedAccount('array:stored-1') })
+
+    await expect(login).rejects.toMatchObject({ code: 'sign-in-unavailable' })
+
+    expect(memory.names().filter(isSignInCounter)).toEqual([])
+    expect(memory.json(manifestPath('roles.json'))).toEqual(roles)
+    expect(session()).toBeUndefined()
+  })
+
+  it.fails('AUTHN-5, AUTHN-9, MAN-3: the reading that rejects a manifest refuses no stored account', async () => {
+    const { login: first } = await signInAs('stored-1', () => false, { 'roles.json': { damaged: true }, 'users.json': signedAccount('array:stored-1') })
+
+    await expect(first).rejects.toMatchObject({ code: 'sign-in-unavailable' })
+
+    expect(memory.names().filter(isSignInCounter)).toEqual([])
+    await login('admin@example.com', 'password', cookieJar().cookies, ADDRESS)
+    expect(startedWith).toHaveLength(1)
+  })
+
+  it('AUTHN-5, AUTHN-9: with every manifest readable, somebody unknown is refused and recorded', async () => {
+    const { login } = await signInAs('stranger', () => false)
+
+    await expect(login).rejects.toMatchObject({ code: 'invalid-credentials' })
+
+    expect(memory.names().filter(isSignInCounter)).not.toEqual([])
   })
 
   it('TIR-3, AUTHN-8: while the default bucket cannot be reached, a new sign-in is unavailable', async () => {

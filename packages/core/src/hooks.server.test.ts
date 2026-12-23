@@ -44,6 +44,30 @@ describe('hooks.server handle', () => {
   })
 })
 
+describe('a principal whose permissions cannot be read', () => {
+  const locals = async (context: unknown): Promise<Record<string, unknown>> => {
+    mocks.authenticateRequest.mockResolvedValue({ sub: 'u1', provider: 'array', email: 'u1@example.com' })
+    mocks.getAuthContext.mockResolvedValue(context)
+    const event = { url: new URL('https://cms.example/dashboard'), cookies: {}, locals: {} as Record<string, unknown>, getClientAddress: () => '127.0.0.1' }
+    await handle({ event: event as never, resolve: async () => new Response('ok') })
+    return event.locals
+  }
+
+  it.fails('ENF-2: is told apart from an unknown one', async () => {
+    const user = { sub: 'u1', provider: 'array', email: 'u1@example.com' }
+
+    expect(await locals('unavailable')).toEqual({ user, authUnavailable: true })
+    expect(await locals(undefined)).toEqual({ user })
+  })
+
+  it('ENF-2, TIR-3: a declared person is attached while only the declarations are in effect', async () => {
+    const attached = await locals({ subject: 'array:u1', grants: [], fromDeclarationsOnly: true })
+
+    expect(attached.auth).toMatchObject({ subject: 'array:u1', fromDeclarationsOnly: true })
+    expect(attached).not.toHaveProperty('authUnavailable')
+  })
+})
+
 describe('hooks.server handleError', () => {
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   const STORAGE_REFUSED = 'The storage service refused access. Ask an administrator to check the storage permissions.'
