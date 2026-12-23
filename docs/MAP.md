@@ -362,7 +362,7 @@ flowchart LR
 | AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-18 · The webauthn step (new) | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step (new) | unit | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |

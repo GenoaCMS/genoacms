@@ -576,6 +576,8 @@ declare function isRejection (result: unknown): result is Rejection
 declare function isChallenge (result: unknown): result is Challenge
 ```
 
+**New** (RFC-0085): AUTHN-18 adds a second kind of `Step`, and `credential` to a `Submission`.
+
 `signIn` is the provider's first screen. It holds at least one option and stays the same for the life of
 the instance. `respond` takes what the user submitted for one option: `option` is its `id`, and `values`
 has one string for each field of its form and nothing else. `state` is absent for an option of `signIn`,
@@ -685,23 +687,37 @@ interface Submission {
 }
 ```
 
-A challenge may offer a `webauthn` step. A first screen may not, because its request needs a new random
-challenge each time. `PublicKeyCredentialRequestOptionsJSON` and `AuthenticationResponseJSON` are the
-types of W3C Web Authentication Level 3. Core hands `request` unchanged to the browser's
-`navigator.credentials.get()`, as soon as the step is shown and again whenever the user presses the
-option's button. It converts it with `PublicKeyCredential.parseRequestOptionsFromJSON()`, and passes the answer's `toJSON()`
-unchanged as `credential`, with `values` empty. Core does not judge the credential in this step. A
-submission whose `credential` is not a JSON object is refused as one that lacks a field (AUTHN-5).
+A challenge may offer a `webauthn` step, also beside forms. `PublicKeyCredentialRequestOptionsJSON` and
+`AuthenticationResponseJSON` are the types of W3C Web Authentication Level 3, and
+`@genoacms/contracts/authentication` exports them. `isChallenge` accepts a `webauthn` step whose `request` is
+an object with a non-empty string `challenge`.
 
-`isChallenge` accepts a `webauthn` step whose `request` is an object with a non-empty string `challenge`.
-A challenge may mix it with forms. The page needs JavaScript for this step only.
+A first screen may not offer one, because its `request` needs a new random challenge each time. A provider whose
+`signIn` holds one is left out as one that does not follow AUTHN-2 (AUTHN-15).
 
-When the browser lacks one of these functions, or the user cancels, nothing is submitted. The page says so, and
-the step can be started again.
+**In the browser.** The page hands `request` unchanged to `navigator.credentials.get()`, converted with
+`PublicKeyCredential.parseRequestOptionsFromJSON()`. It does so as soon as the step is shown, and again whenever the
+user presses the button with the option's label. A new request ends the one before it, and so does leaving the
+step. After a failure that keeps the step (AUTHN-16), only the button starts it again. The button is
+disabled while a credential is submitted.
+
+| What comes of it | The page |
+| :-- | :-- |
+| a credential | submits it |
+| the browser lacks one of the functions, or `toJSON()` of the credential | says `This browser cannot use a passkey here. Try another browser, or another way to sign in` |
+| anything else: the user cancels, the time runs out, no passkey fits | says `No passkey was used. Press the button to try again` |
+
+Nothing is submitted unless the browser gave a credential. The step needs JavaScript, and without it the page says so. The other options
+and starting again work without it.
+
+**In core.** The credential's `toJSON()` arrives as JSON text, and `respond` gets it parsed and unchanged as
+`credential`, with `values` empty. Core does not judge it: whether it is a valid answer to `request` is the
+provider's to decide. A submission of this step whose `credential` is missing or is not a JSON object is refused as one
+that lacks a field (AUTHN-5). The submission of a form never carries a `credential`.
 
 - Test: none yet
-- Level: unit, e2e
-- State: new (no RFC yet)
+- Level: unit (wanted e2e: no provider offers the step yet, and `passkeys.md` PKY-4 is the first)
+- State: new (RFC-0085)
 
 ### Core
 
@@ -714,8 +730,8 @@ later step (AUTHN-16). For each, core:
 1. refuses it with `sign-in-expired`, calling no provider, when it names a provider the config does not
    hold or an option that was not offered, or lacks a field of the option's form;
 2. checks the limits (AUTHN-8);
-3. calls the provider's `respond` once, with the fields of the form and nothing else. A `code` loses its
-   whitespace. Every other value is passed as typed.
+3. calls the provider's `respond` once, with the fields of the form and nothing else. **New** (RFC-0085): for a
+   `webauthn` step, with the credential instead (AUTHN-18). A `code` loses its whitespace. Every other value is passed as typed.
 
 A request to `/login` with a valid session is answered with a 303 redirect to `/dashboard`. A submission is
 then not processed, and the session stays as it is.
