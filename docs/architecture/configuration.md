@@ -252,7 +252,7 @@ Under `tsc --strict`, a bucket or database naming a provider not in its `provide
 service's registry (CD16): a registered specifier takes its registered option type, a bare object
 in a `Secret` field is a type error, and `secretsProvider` refuses `secret()` in any field (REF-7).
 `authenticationProvider` takes a third, optional argument `{ label?: string }` and returns
-`{ adapter, options, label }`, without `label` when none is given. **New** (no RFC yet).
+`{ adapter, options, label }`, without `label` when none is given. **New** (RFC-0079).
 The helpers evaluate inside a config file.
 
 - Test: `packages/config/src/load/loader.test.ts` (unverified: the type errors, which `tsc` checks in `packages/config/test/types/config.test.ts` without a report)
@@ -413,7 +413,7 @@ surrounding whitespace`. The manifest carries it with the entry (LDR-17).
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0079)
 
 #### LDR-13 · Development-only adapters
 

@@ -22,6 +22,10 @@ authentication adapters on GCP; the other is the Firestore identity store
 ([`authentication-firestore.md`](authentication-firestore.md), GU9). Authorization stays
 core's: a subject that signs in is admitted only if the authorization data knows it.
 
+**New** (RFC-0080): the code from an authenticator app. AUTH-4, AUTH-8 and AUTH-11 below state the target. Until
+RFC-0080 lands, AUTH-4 answers every second factor alike: with `second-factor-required` today, and with
+`unsupported-step` once RFC-0079 lands.
+
 ### Decisions
 
 **GD2. Identity Platform authenticates (GU1).** AUTH-1 to AUTH-11.
@@ -46,8 +50,8 @@ format (`identities.md` ID1). Further costs, which RFC-0032 accepted:
 - without `tenantId`, users of the project's pool from other applications can sign in if their UID has role assignments; authorization bounds the exposure;
 - the seed administrator's subject becomes an Identity Platform UID, so switching core's production config without updating `authorization.ts` leaves nobody able to sign in.
 
-**GD17. A code from an authenticator app completes the sign-in, a code by SMS does not (GU17).** **New** (no RFC
-yet). AUTH-4, AUTH-11. The adapter turns each authenticator app the user has enrolled into an option
+**GD17. A code from an authenticator app completes the sign-in, a code by SMS does not (GU17).** **New**
+(RFC-0080). AUTH-4, AUTH-11. The adapter turns each authenticator app the user has enrolled into an option
 of a challenge, and hands the code to Google:
 
 ```mermaid
@@ -261,7 +265,7 @@ The `mfaPendingCredential` leaves the adapter only as the `state` of a challenge
 
 #### AUTH-11 · The code from an app
 
-For an option `totp:<mfaEnrollmentId>`, `respond` makes one call: `POST
+For an option `totp:<mfaEnrollmentId>` whose id is not empty, `respond` makes one call: `POST
 https://identitytoolkit.googleapis.com/v2/accounts/mfaSignIn:finalize` with this JSON body, `tenantId`
 only when configured:
 
@@ -294,7 +298,7 @@ Connect Core 1.0 §3.1.3.7). Any option that is neither this nor `password` thro
 
 - Test: none yet
 - Level: unit, contract
-- State: new (no RFC yet)
+- State: new (RFC-0080)
 
 #### AUTH-10 · getIdentity
 

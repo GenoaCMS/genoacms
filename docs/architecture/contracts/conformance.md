@@ -166,7 +166,7 @@ together with conditions and across pages. Its titles carry those IDs.
 
 #### CONF-4 · The authentication suite
 
-**New** (no RFC yet): the fixture describes sign-ins as steps (`authentication.md` CU24).
+**New** (RFC-0079): the fixture describes sign-ins as steps (`authentication.md` CU24).
 
 ```ts
 interface FixtureStep {

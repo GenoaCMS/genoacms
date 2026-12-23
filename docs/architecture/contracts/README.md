@@ -47,7 +47,7 @@ flowchart LR
 | Document | Codes | Covers | State |
 | :-- | :-- | :-- | :-- |
 | [`adapter-model.md`](adapter-model.md) | MOD | descriptors and runtimes, references, registries, packages and their dependency direction | conforming since 2026-11-26; current (RFC-0062) |
-| [`authentication.md`](authentication.md) | AUTHN | signing in step by step, `getIdentity`, and what core does with them: the login page, sign-in and its limits, session revalidation | conforming; sign-in as steps **New** (no RFC yet) |
+| [`authentication.md`](authentication.md) | AUTHN | signing in step by step, `getIdentity`, and what core does with them: the login page, sign-in and its limits, session revalidation | conforming; sign-in as steps **New** (RFC-0079) |
 | [`storage.md`](storage.md) | STOR | the ten storage methods, names and directories, conditional writes and versions, failures | conforming; every statement `unverified` |
 | [`conformance.md`](conformance.md) | CONF | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATA | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |
@@ -105,7 +105,7 @@ Every `C` ID, where it lives, and its state.
 | CD11 | A refused conditional write is recognized by the error's name | current | [`storage.md`](storage.md) |
 | CF1 | Nothing limits failed sign-ins | fixed, RFC-0031 (`a0d23228`) | [`authentication.md`](authentication.md) |
 | CF2 | The array adapter compares plain-text passwords, not in constant time | open | [`authentication.md`](authentication.md) |
-| CF3 | Every password is sent to every provider | mitigated, RFC-0030; closed by CU25, no RFC yet | [`authentication.md`](authentication.md) |
+| CF3 | Every password is sent to every provider | mitigated, RFC-0030; closed by CU25, RFC-0079 | [`authentication.md`](authentication.md) |
 | CF4 | A provider failure reads as a wrong password | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF5 | A disabled user keeps an open session until its family expires | fixed, RFC-0030 | [`authentication.md`](authentication.md) |
 | CF6 | The storage suite's read check could not fail its test | fixed, `f22136c` | [`conformance.md`](conformance.md) |
@@ -136,9 +136,9 @@ Every `C` ID, where it lives, and its state.
 | CD19 | Records are written one at a time, bounded to 64 KiB | current, RFC-0051 | [`logging.md`](logging.md) |
 | CU23 | One search contract, its strength declared per field by the adapter | decided, RFC-0077 | [`database.md`](database.md) |
 | CD20 | A search term is matched as strongly as the store can, and the adapter says how | decided, RFC-0077 | [`database.md`](database.md) |
-| CU24 | Signing in is a series of steps the adapter declares | decided, no RFC yet | [`authentication.md`](authentication.md) |
-| CU25 | The user chooses the provider | decided, no RFC yet | [`authentication.md`](authentication.md) |
-| CU26 | A second factor is the service's concern; the CMS never does a service's work | decided, no RFC yet | [`authentication.md`](authentication.md) |
+| CU24 | Signing in is a series of steps the adapter declares | decided, RFC-0079 | [`authentication.md`](authentication.md) |
+| CU25 | The user chooses the provider | decided, RFC-0079 | [`authentication.md`](authentication.md) |
+| CU26 | A second factor is the service's concern; the CMS never does a service's work | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | CU27 | Passkeys: keys in core, set up through a setup link | decided, no RFC yet | [`authentication.md`](authentication.md) |
 | CD21 | A step says what the user does, not which factor it is | new | [`authentication.md`](authentication.md) |
 | CD22 | The user picks the provider, and only that one is asked | new | [`authentication.md`](authentication.md) |
@@ -188,7 +188,7 @@ Every `C` ID, where it lives, and its state.
 | CF27 | Parts of the third amendment that CS4 found untested | fixed, RFC-0062 (`4dcc3bbc`) | [`authentication.md`](authentication.md) |
 | CF28 | The authentication suite catches some faults only by chance, and others not at all | fixed, RFC-0062 (`4dcc3bbc`) | [`conformance.md`](conformance.md) |
 | CF29 | The authentication suite's tests outlast vitest's default timeout against a real provider | fixed, RFC-0030 | [`conformance.md`](conformance.md) |
-| CF30 | A user with a second factor enrolled cannot sign in | open; decided by CU24 and CU26, no RFC yet | [`authentication.md`](authentication.md) |
+| CF30 | A user with a second factor enrolled cannot sign in | open; decided by CU24 and CU26, RFC-0079, RFC-0080 | [`authentication.md`](authentication.md) |
 | CF31 | The array adapter's construction errors carry no `authentication/` prefix, and one names emails | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF32 | The array adapter's `getIdentity` finds an entry that cannot sign in | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
 | CF33 | `@genoacms/contracts`' tests and type checks do not run in CI | fixed, RFC-0033 | [`authentication.md`](authentication.md) |
