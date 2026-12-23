@@ -362,7 +362,7 @@ flowchart LR
 | AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-18 · The webauthn step (new) | unit | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step | unit | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -901,6 +901,7 @@ flowchart LR
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step | required |  | wanted |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |

@@ -47,7 +47,7 @@ flowchart LR
 | Document | Codes | Covers | State |
 | :-- | :-- | :-- | :-- |
 | [`adapter-model.md`](adapter-model.md) | MOD | descriptors and runtimes, references, registries, packages and their dependency direction | conforming since 2026-11-26; current (RFC-0062) |
-| [`authentication.md`](authentication.md) | AUTHN | signing in step by step, `getIdentity`, and what core does with them: the login page, sign-in and its limits, session revalidation | conforming; the passkey step (AUTHN-18) **New** (no RFC yet) |
+| [`authentication.md`](authentication.md) | AUTHN | signing in step by step, `getIdentity`, and what core does with them: the login page, sign-in and its limits, session revalidation | conforming |
 | [`storage.md`](storage.md) | STOR | the ten storage methods, names and directories, conditional writes and versions, failures | conforming; every statement `unverified` |
 | [`conformance.md`](conformance.md) | CONF | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATA | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |

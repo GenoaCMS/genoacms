@@ -2,8 +2,8 @@
 type: rfc
 number: 85
 title: The passkey step
-status: draft
-commits: []
+status: auditing
+commits: [6ba5d22b, ec9203e5]
 audit: []
 depends: [79]
 architecture: [architecture/contracts/authentication.md]

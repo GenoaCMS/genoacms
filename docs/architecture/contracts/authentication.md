@@ -20,8 +20,8 @@ people in: its first screen, and each step after it. Core shows the steps and do
 service's work (CU26). This document also specifies what core does with the answers: it signs users in
 through the provider they choose, and revalidates each session when it refreshes.
 
-Passkeys (CU27) are the one part of signing in that is not built: the step AUTHN-18 is **New**, and so is
-core's own provider for them, [`passkeys.md`](../passkeys.md).
+Passkeys (CU27) are the one part of signing in that is not built: an adapter can ask for one with the step
+AUTHN-18, and core's own provider for them, [`passkeys.md`](../passkeys.md), is **New**.
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -576,7 +576,7 @@ declare function isRejection (result: unknown): result is Rejection
 declare function isChallenge (result: unknown): result is Challenge
 ```
 
-**New** (RFC-0085): AUTHN-18 adds a second kind of `Step`, and `credential` to a `Submission`.
+AUTHN-18 adds a second kind of `Step`, and `credential` to a `Submission`.
 
 `signIn` is the provider's first screen. It holds at least one option and stays the same for the life of
 the instance. `respond` takes what the user submitted for one option: `option` is its `id`, and `values`
@@ -715,9 +715,8 @@ and starting again work without it.
 provider's to decide. A submission of this step whose `credential` is missing or is not a JSON object is refused as one
 that lacks a field (AUTHN-5). The submission of a form never carries a `credential`.
 
-- Test: none yet
+- Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/core/src/lib/script/auth/submission.test.ts`, `packages/core/src/lib/script/auth/pendingSignIn.test.ts`, `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/src/routes/login/withoutJavaScript.test.ts`
 - Level: unit (wanted e2e: no provider offers the step yet, and `passkeys.md` PKY-4 is the first)
-- State: new (RFC-0085)
 
 ### Core
 
@@ -730,8 +729,8 @@ later step (AUTHN-16). For each, core:
 1. refuses it with `sign-in-expired`, calling no provider, when it names a provider the config does not
    hold or an option that was not offered, or lacks a field of the option's form;
 2. checks the limits (AUTHN-8);
-3. calls the provider's `respond` once, with the fields of the form and nothing else. **New** (RFC-0085): for a
-   `webauthn` step, with the credential instead (AUTHN-18). A `code` loses its whitespace. Every other value is passed as typed.
+3. calls the provider's `respond` once, with the fields of the form and nothing else. For a `webauthn` step, it
+   is called with the credential instead (AUTHN-18). A `code` loses its whitespace. Every other value is passed as typed.
 
 A request to `/login` with a valid session is answered with a 303 redirect to `/dashboard`. A submission is
 then not processed, and the session stays as it is.

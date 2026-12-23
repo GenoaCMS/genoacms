@@ -106,7 +106,7 @@ own before starting the next.
 | [0082](0082-a-session-that-cannot-be-read-stays.md) | A session that cannot be read stays (`contracts/authentication.md` AUTHN-7, CF74): a storage outage at the moment a session renews fails the request and no longer signs the person out. Auditing. | `packages/core` |
 | [0083](0083-the-session-a-cookie-may-name.md) | The session a cookie may name (`contracts/authentication.md` AUTHN-19, CF75): a forged session cookie can no longer make a sign-out delete other files of the default bucket. Auditing. | `packages/core` |
 | [0084](0084-a-component-identifier-is-one-name.md) | A component identifier is one name (`components.md` CMP-16, NF38, NF39): a forged component identifier can no longer delete, read or change other files of the default bucket. Auditing. | `packages/core` |
-| [0085](0085-the-passkey-step.md) | The passkey step (`contracts/authentication.md` AUTHN-18, AUTHN-2, AUTHN-5): an authentication adapter can ask for a passkey, and the login page asks the browser for it. No provider offers it yet. Draft. | `packages/contracts`, `conformance`, `core`, `docs` |
+| [0085](0085-the-passkey-step.md) | The passkey step (`contracts/authentication.md` AUTHN-18, AUTHN-2, AUTHN-5): an authentication adapter can ask for a passkey, and the login page asks the browser for it. No provider offers it yet. Auditing. | `packages/contracts`, `conformance`, `core`, `docs` |
 | [0016](0016-remove-cloudabstraction.md) | Delete `@genoacms/cloudabstraction` | `packages/cloudAbstraction`, `packages/internal` |
 | [0017](0017-documentation-site.md) | Documentation site, with example configs checked in CI. Amended 2026-10-04, 2026-10-05 and 2026-10-06 (sveltepress update). | `packages/docs`, `packages/core` (example configs), CI |
 
