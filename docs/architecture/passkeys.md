@@ -315,9 +315,9 @@ declared administrator who lost every device needs the CLI.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| XF1 | **During an outage, somebody who removes a passkey or makes a setup link reads an internal error.** PKY-3 said nothing about these two. `answer` hands on the message of any error, and `refusalMessage` shows a reason it does not know as it is. Adding a passkey says it properly while the document cannot be read, and ends in an error page while the session record cannot. Found 2026-12-24 by reading. | open, RFC-0088 |
-| XF2 | **A name that is refused leaves a passkey on the device that signs nobody in.** The page asks the browser first, and only core checks the name (PKY-9). A name of spaces or of more than 64 characters gets there. Found 2026-12-24 by reading. | open, RFC-0087 |
-| XF3 | **Whoever opens a setup link sees an empty card until core has answered**, for seconds after a cold start (PKY-8). Found 2026-12-24 by reading. | open, RFC-0087 |
+| XF1 | *History.* **During an outage, somebody who removes a passkey or makes a setup link reads an internal error.** PKY-3 said nothing about these two. `answer` hands on the message of any error, and `refusalMessage` shows a reason it does not know as it is. Adding a passkey says it properly while the document cannot be read, and ends in an error page while the session record cannot. Found 2026-12-24 by reading. | fixed, RFC-0088 (`eb06e2c1`) |
+| XF2 | *History.* **A name that is refused leaves a passkey on the device that signs nobody in.** The page asks the browser first, and only core checks the name (PKY-9). A name of spaces or of more than 64 characters gets there. Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
+| XF3 | *History.* **Whoever opens a setup link sees an empty card until core has answered**, for seconds after a cold start (PKY-8). Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
 
 ### History
 
@@ -330,7 +330,7 @@ declared administrator who lost every device needs the CLI.
 
 - **XS1, reading `@simplewebauthn/server` 14.2.1, 2026-12-23.** Its sign-in check compares the type, the challenge, the origin and the domain, and requires the flags for presence and for a checked user. It verifies the signature, and accepts any counter when the stored one is 0. It refuses an answer from a foreign frame only when the browser names the page around it, which Safari does not. It does not compare the user handle. It needs Node 22 or later and has the MIT licence.
 - **XS2, measured 2026-12-23** on the author's development machine with core's own library: signing with SLH-DSA-SHA2-128s took 1.05 to 1.07 seconds, and verifying 1 to 2 milliseconds. Not measured on Lambda; on Cloud Run see XS3.
-- **XS3, measured 2026-12-24 on the live instance**, a Cloud Run function with 1 GiB and 0.58 CPU, with the root's signature: a change of the document took 8.2 to 8.8 seconds, and reading it 0.3 to 1.1. By the audit log, the first secret was written after 6.1 seconds, and saving the mark and removing its old version took most of the other 2.6. The signature was not timed alone: the 5 to 6 seconds are what the reads and the write leave of the first 6.1. On the development machine, computing an ML-DSA-65 key and signing with it took 10 and 8 milliseconds.
+- **XS3, measured 2026-12-24 on the live instance**, a Cloud Run function with 1 GiB and 0.58 CPU, with the root's signature: a change of the document took 8.2 to 8.8 seconds, and reading it 0.3 to 1.1. By the audit log, the first secret was written after 6.1 seconds, and saving the mark and removing its old version took most of the other 2.6. The signature was not timed alone: the 5 to 6 seconds are what the reads and the write leave of the first 6.1. On the development machine, computing an ML-DSA-65 key and signing with it took 10 and 8 milliseconds. With the key of RFC-0089, one measurement each by the request log: setting up from a link took 3.6 seconds, adding on the spot 4.1, and signing in 1.0 to 1.9. Most of a change is the secrets store.
 - **From documentation, not by experiment, 2026-12-23.** Chrome 129, Edge 129, Firefox 119 and Safari 18.4 are the first with the JSON functions of `PublicKeyCredential` that AUTHN-18 uses ([Chrome for Developers](https://developer.chrome.com/blog/passkeys-updates-chrome-129)). Sources disagree on whether Safari still wants a click before a passkey is asked for, which is why the step has a button.
 
 The `e2e` tests use Chromium's virtual authenticator, a device in software that the tests control. No test
@@ -423,7 +423,7 @@ cannot be reached:
 
 A session record that cannot be read (PKY-13) counts as storage that cannot be reached.
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/refusalMessage.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`
 - Level: unit, e2e
 
 ### The provider
@@ -594,7 +594,7 @@ never replaced either. The other rules of `authorization.md` ADM-3 stay. Without
 and making a link fail with `passkeys/not-configured`, right after the lock is checked. While the link
 is made, the button cannot be pressed again and says `Creating the link…`.
 
-- Test: `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
+- Test: `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`, `packages/core/src/routes/(admin)/configuration/refusalMessage.test.ts`
 - Level: unit, e2e
 
 #### PKY-11 · Removing a passkey
@@ -603,7 +603,7 @@ A person removes only their own passkeys (PKY-12). Removing one takes it from th
 sets their `endedAt` to 10 seconds after the current time, in one change. A passkey they do not have fails
 with `passkeys/not-found`, and their only one with `passkeys/last-passkey`.
 
-- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`
 - Level: unit, e2e
 
 #### PKY-12 · My passkeys
