@@ -12,6 +12,8 @@ const parsedJSON = (text: string): unknown => {
   }
 }
 
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
 const duplicateObject = <T extends object> (object: T): T => JSON.parse(JSON.stringify(object))
 
 /** Wraps an asynchronous read so each key is read at most once over the wrapper's lifetime. */
@@ -47,6 +49,7 @@ export type { Settled }
 export {
   isString,
   parsedJSON,
+  messageOf,
   settle,
   settledValue,
   duplicateObject,

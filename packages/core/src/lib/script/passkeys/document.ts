@@ -92,4 +92,4 @@ function personOf (document: PasskeyDocument, subject: string): Person | undefin
 }
 
 export { parsePasskeyDocument, emptyDocument, personOf }
-export type { Passkey, Person, PasskeyDocument, ParsedDocument }
+export type { Passkey, PasskeyDocument }

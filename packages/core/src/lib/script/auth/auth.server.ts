@@ -1,4 +1,3 @@
-import { host } from '#lib/script/host.server.js'
 import { type Cookies } from '@sveltejs/kit'
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import { randomUUID } from 'node:crypto'
@@ -12,8 +11,6 @@ import { packSessionCookie, unpackSessionCookie, type SessionCookie } from './se
 import { writeCookie, readCookie, clearCookie } from './cookie.server'
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import type { Actor } from '#lib/script/activity/entry.js'
-
-const { cookieName } = host
 
 /** Mints an access token for a subject and the provider that issued it. Identity only; grants are resolved per request (RES-3). */
 async function issueAccessToken (subject: string, email: string, provider: string): Promise<string> {
@@ -149,7 +146,6 @@ async function logout (cookies: Cookies, actor: Actor | undefined) {
 }
 
 export {
-  cookieName,
   openSession,
   authenticateRequest,
   verifyAuthCookie,

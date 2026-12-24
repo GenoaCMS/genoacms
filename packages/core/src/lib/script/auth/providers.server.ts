@@ -1,8 +1,9 @@
 import { isChallenge, isRejection } from '@genoacms/contracts/authentication'
 import type { Adapter, Challenge, FormStep, Identity, Option, Rejection, RejectionReason, Submission } from '@genoacms/contracts/authentication'
 import { isAgentSubject } from '#lib/script/agents/ceiling.js'
+import { messageOf } from '#lib/script/utils.js'
 import { PASSKEY_PROVIDER, providerKeys, providerOf } from './configuredProviders.server'
-import { logProviderFailure, logRejection, messageOf } from './authLog'
+import { logProviderFailure, logRejection } from './authLog'
 
 type SignInFailure = 'invalid-credentials' | 'too-many-attempts' | 'sign-in-unavailable' | 'unsupported-step' | 'sign-in-expired'
 

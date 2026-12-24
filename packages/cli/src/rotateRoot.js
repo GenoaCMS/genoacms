@@ -13,12 +13,6 @@ async function mayHavePasskeys ({ root, file, mode }) {
   }
 }
 
-/**
- * Rotating the root trust anchor strands every deployed consumer until it is rebuilt with the new
- * public key, so this is a command an operator runs rather than an action in the CMS — the one
- * operation whose blast radius is every consumer should not sit behind a session that can be
- * hijacked.
- */
 async function warn (context) {
   log.warn('Rotating the root trust anchor will:')
   log.message('  - invalidate the key every deployed consumer SDK has embedded')
@@ -28,6 +22,12 @@ async function warn (context) {
   if (await mayHavePasskeys(context)) log.message('  - end every passkey, setup link and session signed in with a passkey')
 }
 
+/**
+ * Rotating the root trust anchor strands every deployed consumer until it is rebuilt with the new
+ * public key, so this is a command an operator runs rather than an action in the CMS — the one
+ * operation whose blast radius is every consumer should not sit behind a session that can be
+ * hijacked.
+ */
 async function rotateRoot (context) {
   const { root, file, coreDir, mode } = context
   await warn(context)

@@ -1,8 +1,7 @@
 import type { RejectionReason } from '@genoacms/contracts/authentication'
+import { messageOf } from '#lib/script/utils.js'
 
 // AUTHN-5
-
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
 function logProviderFailure (provider: string, error: unknown): void {
   console.error(`[genoacms:auth] provider ${provider} failed: ${messageOf(error)}`)
@@ -16,4 +15,4 @@ function logNotOffered (provider: string, error: unknown): void {
   console.error(`[genoacms:auth] provider ${provider} is not offered: ${messageOf(error)}`)
 }
 
-export { messageOf, logProviderFailure, logRejection, logNotOffered }
+export { logProviderFailure, logRejection, logNotOffered }

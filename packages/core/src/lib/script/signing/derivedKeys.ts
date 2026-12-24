@@ -2,7 +2,7 @@ import { hkdf } from '@noble/hashes/hkdf.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 
 /**
- * Keys derived from the root seed for purposes other than signing artifacts.
+ * Keys derived from the root seed, each for one purpose beside the root's own signing.
  *
  * Deriving rather than storing means there is one fewer secret for an operator to set, to set
  * weakly, or to leak. The seed already exists and is already handled as the most sensitive value in

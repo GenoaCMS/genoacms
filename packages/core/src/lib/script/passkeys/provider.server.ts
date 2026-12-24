@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Adapter, Challenge, Identity, Rejection, Submission } from '@genoacms/contracts/authentication'
+import { messageOf } from '#lib/script/utils.js'
 import { answeringPerson } from './assertion.server'
 import { personOf, type PasskeyDocument } from './document'
 import { knownPerson, PersonUnknowableError, type KnownPerson } from './people.server'
@@ -18,7 +19,7 @@ async function readDocument (): Promise<PasskeyDocument> {
   try {
     return await readPasskeys()
   } catch (error) {
-    throw unavailable(error instanceof Error ? error.message : String(error))
+    throw unavailable(messageOf(error))
   }
 }
 

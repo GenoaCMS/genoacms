@@ -13,7 +13,8 @@ import { firstScreenOf, respond, type Answer, type SignInFailure } from './provi
 import { keepPending, readPending, dropPending } from './pendingSignIn.server'
 import { PENDING_MINUTES, isPendingToken, pendingHash, namedMembersOf, type PendingSignIn } from './pendingSignIn'
 import { submissionOf, identifierIn, asksForPassword, keptValues } from './submission'
-import { logProviderFailure, messageOf } from './authLog'
+import { logProviderFailure } from './authLog'
+import { messageOf } from '#lib/script/utils.js'
 
 // AUTHN-5, AUTHN-16
 
@@ -218,4 +219,3 @@ async function startAgain (cookies: Cookies): Promise<void> {
 }
 
 export { submitSignIn, startAgain }
-export type { SignInOutcome, PostedForm }

@@ -466,7 +466,8 @@ describe('the provider and revalidation', () => {
     const { SignJWT } = await import('jose')
     const { getSessionKey } = await import('#lib/script/signing/rootKey.server.js')
     const { packSessionCookie } = await import('./sessionCookie')
-    const { authenticateRequest, cookieName } = await import('./auth.server')
+    const { host: { cookieName } } = await import('#lib/script/host.server.js')
+    const { authenticateRequest } = await import('./auth.server')
     const expired = await new SignJWT({ email: EMAIL }).setProtectedHeader({ alg: 'HS256' }).setSubject(SUBJECT).setExpirationTime('-1s').sign(await getSessionKey())
     const jar = new Map([[cookieName, packSessionCookie({ accessToken: expired, refreshToken: started.token, familyId: started.familyId })]])
     const cookies = { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value) }, delete: (name: string) => { jar.delete(name) } }
@@ -549,7 +550,8 @@ describe('the provider and revalidation', () => {
     chainProviders.b = { getIdentity: async subject => ({ subject, email: EMAIL }) }
     const started = await sessions.startSession(IDENTITY, 'b')
     const { packSessionCookie } = await import('./sessionCookie')
-    const { authenticateRequest, cookieName } = await import('./auth.server')
+    const { host: { cookieName } } = await import('#lib/script/host.server.js')
+    const { authenticateRequest } = await import('./auth.server')
     const cookie = packSessionCookie({ accessToken: 'expired', refreshToken: started.token, familyId: started.familyId })
     const jar = new Map([[cookieName, cookie]])
     const cookies = { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value) }, delete: (name: string) => { jar.delete(name) } } as unknown as import('@sveltejs/kit').Cookies
@@ -669,7 +671,8 @@ describe('the cases CS4 found untested', () => {
     const { SignJWT } = await import('jose')
     const { getSessionKey } = await import('#lib/script/signing/rootKey.server.js')
     const { packSessionCookie } = await import('./sessionCookie')
-    const { authenticateRequest, cookieName } = await import('./auth.server')
+    const { host: { cookieName } } = await import('#lib/script/host.server.js')
+    const { authenticateRequest } = await import('./auth.server')
     const expired = await new SignJWT({ email }).setProtectedHeader({ alg: 'HS256' }).setSubject(subject).setExpirationTime('-1s').sign(await getSessionKey())
     const jar = new Map([[cookieName, packSessionCookie({ accessToken: expired, refreshToken: started.token, familyId: started.familyId })]])
     const cookies = { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value) }, delete: (name: string) => { jar.delete(name) } }

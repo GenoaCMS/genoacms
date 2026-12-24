@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fc from 'fast-check'
+import { normalizeEmail } from './email'
 import {
-  normalizeEmail,
   pairKey,
   addressKey,
   counterPath,

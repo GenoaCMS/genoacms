@@ -2,6 +2,7 @@ import { recordChange } from '#lib/script/activity/record.server.js'
 import type { OwnSession } from '#lib/script/auth/auth.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { parsePrincipalKey } from '#lib/script/authorization/principals.js'
+import { messageOf } from '#lib/script/utils.js'
 import { creationOptions, Refused, submittedPasskey, withPasskey } from './creation.server'
 import { personOf, type Passkey, type PasskeyDocument } from './document'
 import { addChallengeOf } from './key.server'
@@ -73,8 +74,7 @@ async function storedOwnPasskey (subject: string, session: OwnSession | undefine
 
 function refusalOf (error: unknown): AddRefusal {
   if (error instanceof Refused) return error.refusal as AddRefusal
-  const message = error instanceof Error ? error.message : String(error)
-  console.error(`[genoacms:passkeys] the passkey could not be added: ${message}`)
+  console.error(`[genoacms:passkeys] the passkey could not be added: ${messageOf(error)}`)
   return 'unavailable'
 }
 

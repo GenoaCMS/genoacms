@@ -5,6 +5,7 @@ import {
   deleteInternalObject
 } from '#lib/script/storage/storage.server.js'
 import { cachedAccessPolicy } from '#lib/script/securityPolicy/policy.server.js'
+import { messageOf, parsedJSON } from '#lib/script/utils.js'
 import {
   pairKey,
   accountKey,
@@ -77,19 +78,11 @@ async function countersOf (attempt: Attempt): Promise<Counter[]> {
   return keysOf(attempt).map(({ kind, key }) => ({ kind, key, limit: limits[kind], windowMinutes: signInWindowMinutes }))
 }
 
-function parseJSON (text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 // AUTHN-8, CD7
 async function readCounter (key: string): Promise<StoredCounter> {
   try {
     const { text, version } = await getInternalObjectStringVersioned(counterPath(key))
-    return { failures: parseFailures(parseJSON(text)), version }
+    return { failures: parseFailures(parsedJSON(text)), version }
   } catch (error) {
     if (isNotFound(error)) return { failures: parseFailures(undefined) }
     throw error
@@ -139,7 +132,7 @@ async function loggingFailure (what: string, action: () => Promise<void>): Promi
   try {
     await action()
   } catch (error) {
-    console.warn(`[genoacms:auth] ${what}: ${error instanceof Error ? error.message : String(error)}`)
+    console.warn(`[genoacms:auth] ${what}: ${messageOf(error)}`)
   }
 }
 

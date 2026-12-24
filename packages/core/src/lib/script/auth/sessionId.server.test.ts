@@ -22,7 +22,8 @@ const SESSION_KEY = new Uint8Array(32).fill(7)
 
 vi.mock('#lib/script/signing/rootKey.server.js', () => ({ getSessionKey: async () => SESSION_KEY }))
 
-const { cookieName, authenticateRequest, logout } = await import('./auth.server')
+const { host: { cookieName } } = await import('#lib/script/host.server.js')
+const { authenticateRequest, logout } = await import('./auth.server')
 const { loadFamily, refreshSession, revokeSession } = await import('./session.server')
 const { packSessionCookie, unpackSessionCookie } = await import('./sessionCookie')
 

@@ -50,5 +50,5 @@ const withFailure = (f: Failures, now: number, windowMinutes: number, limit: num
 const isExceeded = (f: Failures, now: number, windowMinutes: number, limit: number): boolean =>
   recent(f, now, windowMinutes).length >= limit
 
-export { SIGN_IN_DIRECTORY, sha256Hex, normalizeEmail, pairKey, accountKey, addressKey, counterPath, parseFailures, recent, withFailure, isExceeded }
+export { SIGN_IN_DIRECTORY, sha256Hex, pairKey, accountKey, addressKey, counterPath, parseFailures, recent, withFailure, isExceeded }
 export type { Failures }

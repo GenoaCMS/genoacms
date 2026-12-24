@@ -6,7 +6,8 @@ import { entriesOf, namedEntry, type LoginEntry, type OfferedProvider } from './
 import { firstScreenOf } from './providers.server'
 import { readPending } from './pendingSignIn.server'
 import { isPendingToken, pendingHash, namedOption, type PendingSignIn } from './pendingSignIn'
-import { logNotOffered, messageOf } from './authLog'
+import { logNotOffered } from './authLog'
+import { messageOf } from '#lib/script/utils.js'
 
 /** What `/login` shows (AUTHN-15, AUTHN-16). Nothing in it holds a `state`. */
 

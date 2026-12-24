@@ -45,4 +45,3 @@ async function answeringPerson (document: PasskeyDocument, credential: unknown, 
 }
 
 export { answeringPerson }
-export type { AnsweringPerson }

@@ -1,6 +1,7 @@
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import { PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
+import { messageOf } from '#lib/script/utils.js'
 import { creationOptions, Refused, submittedPasskey, withPasskey } from './creation.server'
 import { personOf, type Passkey, type PasskeyDocument } from './document'
 import { holderOfLink, isToken, setupChallengeOf, tokenHashOf } from './links'
@@ -21,8 +22,7 @@ interface ValidLink { token: string, document: PasskeyDocument, person: KnownPer
 interface Submitted { token: unknown, name: unknown, credential: unknown }
 
 function logFailure (error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error)
-  console.error(`[genoacms:passkeys] the setup page failed: ${message}`)
+  console.error(`[genoacms:passkeys] the setup page failed: ${messageOf(error)}`)
 }
 
 // PKY-8

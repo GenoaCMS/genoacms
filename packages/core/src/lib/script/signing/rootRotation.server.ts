@@ -4,6 +4,7 @@ import { passkeyKeyOf } from '#lib/script/passkeys/key.server.js'
 import { resetPasskeysUnder } from '#lib/script/passkeys/store.server.js'
 import { setSecret } from '#lib/script/secrets/providers.server.js'
 import { uploadInternalObjectJSON } from '#lib/script/storage/storage.server.js'
+import { messageOf } from '#lib/script/utils.js'
 import { getAlgorithm, ROOT_ALGORITHM } from './algorithms'
 import { deriveKeyId } from './keyId'
 import { sign, toBase64, type SigningKey } from './envelope'
@@ -37,15 +38,14 @@ interface RootRotationResult {
   passkeys: 'none' | 'reset' | 'failed'
 }
 
-// PKY-15: a failure does not fail the rotation
+// PKY-15
 async function resetPasskeyDocument (rootSeed: Uint8Array): Promise<RootRotationResult['passkeys']> {
   if (host.passkeys === undefined) return 'none'
   try {
     await resetPasskeysUnder(passkeyKeyOf(derivePasskeyDocumentSeed(rootSeed)))
     return 'reset'
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error(`[genoacms:passkeys] the passkeys could not be reset: ${message}`)
+    console.error(`[genoacms:passkeys] the passkeys could not be reset: ${messageOf(error)}`)
     return 'failed'
   }
 }

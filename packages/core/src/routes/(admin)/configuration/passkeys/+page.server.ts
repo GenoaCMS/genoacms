@@ -6,7 +6,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { host } from '#lib/script/host.server.js'
 import { credentialOf } from '#lib/script/passkeys/credentialOf.js'
-import { isString } from '#lib/script/utils.js'
+import { isString, messageOf } from '#lib/script/utils.js'
 import { answer } from '../answer.server'
 
 // PKY-12, PKY-13
@@ -23,8 +23,7 @@ const sessionOf = async (cookies: Cookies, locals: App.Locals): Promise<OwnSessi
   await ownSession(cookies, locals.user as { sub: string, provider: string })
 
 function logFailure (cause: unknown): void {
-  const message = cause instanceof Error ? cause.message : String(cause)
-  console.error(`[genoacms:passkeys] the passkeys cannot be shown: ${message}`)
+  console.error(`[genoacms:passkeys] the passkeys cannot be shown: ${messageOf(cause)}`)
 }
 
 // PKY-3

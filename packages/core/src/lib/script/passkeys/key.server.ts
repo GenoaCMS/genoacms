@@ -28,4 +28,3 @@ async function addChallengeOf (sessionId: string): Promise<string> {
 }
 
 export { passkeyKeyOf, getPasskeyKey, addChallengeOf }
-export type { PasskeyKey }

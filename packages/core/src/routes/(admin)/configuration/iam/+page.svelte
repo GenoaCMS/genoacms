@@ -13,7 +13,7 @@
   import AgentCard from './AgentCard.svelte'
   import CreateAgent from './CreateAgent.svelte'
   import IssuedToken from './IssuedToken.svelte'
-  import SetupLink from '../SetupLink.svelte'
+  import SetupLink from './SetupLink.svelte'
   import { parsePrincipalKey } from '#lib/script/authorization/principals.js'
   import type { UserRecord } from '#lib/script/authorization/manifests.js'
   import { enhance } from '$app/forms'
@@ -105,11 +105,7 @@
   {/if}
 
   {#if setupLink}
-    <SetupLink
-      link={setupLink.link}
-      note="Send this link to {setupLink.person}. It works once and for 24 hours, and cannot be shown again."
-      onclose={() => { setupLink = undefined }}
-    />
+    <SetupLink person={setupLink.person} link={setupLink.link} onclose={() => { setupLink = undefined }} />
   {/if}
 
   <section class="mb-8">

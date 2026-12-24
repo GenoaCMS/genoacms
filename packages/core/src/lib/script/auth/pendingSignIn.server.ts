@@ -5,13 +5,12 @@ import {
   uploadInternalObjectJSON,
   deleteInternalObject
 } from '#lib/script/storage/storage.server.js'
-import { parsedJSON } from '#lib/script/utils.js'
+import { messageOf, parsedJSON } from '#lib/script/utils.js'
 import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { parsePending, pendingHash, pendingPath, type PendingSignIn } from './pendingSignIn'
-import { messageOf } from './authLog'
 import { providerKeys } from './configuredProviders.server'
 
 // AUTHN-16, CD23

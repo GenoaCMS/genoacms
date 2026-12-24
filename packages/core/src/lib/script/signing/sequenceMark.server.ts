@@ -1,8 +1,8 @@
 import { getSecret, setSecret } from '#lib/script/secrets/providers.server.js'
 
 /**
- * A high-water mark for a root-signed document's sequence, held in the secrets service so that it
- * cannot be rolled back with the document it dates (REG-4, POL-2).
+ * A high-water mark for a signed document's sequence, held in the secrets service so that it cannot
+ * be rolled back with the document it dates (REG-4, POL-2, PKY-2).
  */
 
 const MARK_FORMAT = /^(0|[1-9][0-9]*)$/

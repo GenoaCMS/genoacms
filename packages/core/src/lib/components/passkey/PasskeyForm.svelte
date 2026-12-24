@@ -50,7 +50,7 @@
     }
   }
 
-  // PKY-9: without an answer of the browser nothing is submitted
+  // PKY-9
   const createThenSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
     setBusy(true)
     problem = null

@@ -275,5 +275,3 @@ export {
   loadAuthorizationSource,
   loadStoredAgents
 }
-
-export type { AccountLookup }

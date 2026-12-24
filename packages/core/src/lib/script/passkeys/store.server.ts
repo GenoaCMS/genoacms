@@ -4,7 +4,7 @@ import {
   getInternalObjectStringVersioned,
   uploadInternalObjectJSON
 } from '#lib/script/storage/storage.server.js'
-import { parsedJSON } from '#lib/script/utils.js'
+import { messageOf, parsedJSON } from '#lib/script/utils.js'
 import { sign, verify, type DocumentType, type SigningKey } from '#lib/script/signing/envelope.js'
 import { PASSKEYS_SEQUENCE_SECRET } from '#lib/script/signing/secretNames.js'
 import { MarkFormatError, overwriteMark, readMark, recordMark } from '#lib/script/signing/sequenceMark.server.js'
@@ -132,8 +132,7 @@ async function recordChange (sequence: number): Promise<void> {
   try {
     await recordSequence(sequence)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.warn(`[genoacms:passkeys] the change is stored, but its sequence could not be recorded: ${message}`)
+    console.warn(`[genoacms:passkeys] the change is stored, but its sequence could not be recorded: ${messageOf(error)}`)
   }
 }
 
@@ -180,7 +179,7 @@ async function trustedSequence (stored: StoredText | undefined): Promise<number>
 const documentOfNobody = (sequence: number): PasskeyDocument =>
   ({ sequence, endedAt: Date.now() + ENDS_AHEAD_MS, people: {} })
 
-// PKY-14: also over a mark of another form
+// PKY-14
 async function markReset (sequence: number): Promise<void> {
   try {
     await recordSequence(sequence)
