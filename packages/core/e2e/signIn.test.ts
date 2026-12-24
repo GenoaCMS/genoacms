@@ -302,7 +302,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
         expect(await html.getAttribute('data-hydrated')).toBe('')
 
         await page.evaluate(() => { (window as unknown as Record<string, unknown>).kept = true })
-        await page.getByRole('link', { name: /log ?in/i }).click()
+        await page.getByRole('link', { name: 'Sign in', exact: true }).click()
         await page.waitForURL(url => url.pathname === '/login', { timeout: HYDRATION_TIMEOUT_MS })
         expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).kept)).toBe(true)
         expect(await page.locator('html').getAttribute('data-hydrated')).toBe('')
