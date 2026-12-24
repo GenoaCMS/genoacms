@@ -371,7 +371,7 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-10: the form gives the link, or the reason why not` | A stored person, then a declared one | `createSetupLink` | `{ link }`, then 409 with `passkeys/declared` |
 | `PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name` | Storage that fails for the document, and accounts that cannot be read | `createSetupLink` | 409 with exactly `passkeys/unavailable`, and the cause logged |
 | `PKY-3, PKY-10: a refused link keeps its reason: $name` | The lock, a config without passkeys, an account that does not exist, a damaged document, and one that stays busy | `createSetupLink` | 409 with the reason that PKY-10, PKY-3 and PKY-2 name |
-| `PKY-10, ENF-3: a denied permission is no refusal of passkeys` | A person without `config:users:manage` | `createSetupLink` | The denial is thrown, and nothing says that passkeys are unavailable |
+| `PKY-10, ENF-3: a denied permission is no refusal of passkeys` | A person without `config:users:manage` | `createSetupLink` | 403 with `permission-denied`, and nothing says that passkeys are unavailable |
 | `PKY-4, PKY-10: passkey is offered as the last provider of an account` | A config with passkeys and one without | `load` | Last in `authProviders`, then absent |
 
 ### `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts` (unit)
