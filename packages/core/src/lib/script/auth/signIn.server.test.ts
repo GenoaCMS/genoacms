@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { decodeJwt } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
 import { memory } from '#lib/script/testing/memoryStorage.js'
+import { captureConsole } from '#lib/script/testing/host.js'
 import { signingKey } from '#lib/script/testing/signingKeys.js'
 import { sign } from '#lib/script/signing/envelope.js'
 import { serializeRolesManifest, serializeUsersManifest } from '../authorization/manifests'
@@ -56,8 +57,13 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
   }
 })
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+const sessionKey = vi.hoisted(() => ({ failure: undefined as Error | undefined }))
+
 vi.mock('#lib/script/signing/rootKey.server.js', () => ({
-  getSessionKey: async () => SESSION_KEY
+  getSessionKey: async () => {
+    if (sessionKey.failure !== undefined) throw sessionKey.failure
+    return SESSION_KEY
+  }
 }))
 
 const access = vi.hoisted(() => ({
@@ -238,6 +244,7 @@ beforeEach(() => {
   credentials.failure = 'invalid-credentials'
   startedWith.length = 0
   sessionStore.failure = undefined
+  sessionKey.failure = undefined
   principal.known = true
   principal.declarationsOnly = false
   principal.failure = undefined
@@ -485,6 +492,66 @@ describe('the sign-in limits', () => {
 
     expect(jar.size).toBe(0)
     expect(limited.journal).toEqual([CHECKED, ['providers']])
+  })
+})
+
+describe('a sign-in core cannot complete', () => {
+  const PASSWORD = 'recognizable-password'
+  const CAUSE = 'storage/unavailable'
+  const LOGGED = `[genoacms:auth] the sign-in could not be completed: ${CAUSE}`
+  const counted = () => limited.journal.filter(([name]) => name === 'record' || name === 'clear')
+  const unavailable = { outcome: 'failed', failure: 'sign-in-unavailable' }
+
+  async function submitted () {
+    const lines = captureConsole()
+    const { cookies, jar } = cookieJar()
+    const outcome = await submit(cookies, passwordForm('b', identity.email, PASSWORD))
+    return { outcome, jar, lines }
+  }
+
+  function expectRefused ({ outcome, jar, lines }: Awaited<ReturnType<typeof submitted>>): void {
+    expect(outcome).toMatchObject(unavailable)
+    expect(jar.size).toBe(0)
+    expect(counted()).toEqual([])
+    expect(activity).toEqual([])
+    expect(lines).toEqual([LOGGED])
+    expect(lines.join()).not.toContain(identity.email)
+    expect(lines.join()).not.toContain(PASSWORD)
+  }
+
+  it.fails.each([
+    { name: 'the session store rejects', arrange: () => { sessionStore.failure = new Error(CAUSE) } },
+    { name: 'the access token cannot be signed', arrange: () => { sessionKey.failure = new Error(CAUSE) } }
+  ])('AUTHN-5, AUTHN-9: a session that cannot be opened is unavailable: $name', async ({ arrange }) => {
+    arrange()
+
+    expectRefused(await submitted())
+  })
+
+  it.fails('AUTHN-5: authorization data that cannot be asked is unavailable', async () => {
+    principal.failure = new Error(CAUSE)
+
+    expectRefused(await submitted())
+    expect(startedWith).toEqual([])
+  })
+
+  it.fails('AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in', async () => {
+    configured.adapters.b = codeProvider()
+    const { cookies, jar, token, hash } = await startPending()
+    const objects = memory.snapshot()
+    sessionStore.failure = new Error(CAUSE)
+    captureConsole()
+
+    expect(await submit(cookies, codeForm(hash))).toMatchObject(unavailable)
+    expect(memory.snapshot()).toEqual(objects)
+    expect(jar.get(COOKIE_NAME)).toBe(token)
+    expect(counted()).toEqual([])
+
+    sessionStore.failure = undefined
+
+    expect(await submit(cookies, codeForm(hash))).toEqual({ outcome: 'signed-in' })
+    expect(pendingNames()).toEqual([])
+    expect(sessionIn(jar)?.familyId).toBe(started.familyId)
   })
 })
 

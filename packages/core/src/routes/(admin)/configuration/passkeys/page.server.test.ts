@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Cookies } from '@sveltejs/kit'
-import { memory, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
+import { memory, type memoryProviders as MemoryProviders, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
 import { ROOT_SEED_SECRET, testRootSeed, passkeySigned, testAddChallengeOf } from '#lib/script/testing/keyManifests.js'
@@ -18,7 +18,10 @@ const MINUTE_MS = 60_000
 
 const configured = vi.hoisted(() => ({ passkeys: undefined as undefined | { origin: string } }))
 
-const mockedStorage = vi.hoisted(() => ({ refuse: undefined as unknown as typeof RefuseStorage }))
+const mockedStorage = vi.hoisted(() => ({
+  refuse: undefined as unknown as typeof RefuseStorage,
+  providers: undefined as unknown as typeof MemoryProviders
+}))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
@@ -34,8 +37,9 @@ vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   }
 })
 vi.mock('#lib/script/storage/providers.server.js', async () => {
-  const { spyableProviders, refuseStorage } = await import('#lib/script/testing/memoryStorage.js')
+  const { spyableProviders, refuseStorage, memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
   mockedStorage.refuse = refuseStorage
+  mockedStorage.providers = memoryProviders
   return spyableProviders
 })
 vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
@@ -247,6 +251,77 @@ describe('the route of My passkeys', () => {
     await expectSignedOut(session, () => act({ session }, 'remove', { id: LAPTOP.id }))
 
     expect(memory.json(PATH).payload.people.ada.passkeys).toEqual([PHONE])
+  })
+
+  function expectStillSignedIn (session: Signed): void {
+    expect(session.jar.has(COOKIE_NAME)).toBe(true)
+    expect(families()).toHaveLength(1)
+  }
+
+  it.fails.each([
+    { name: 'the document', prefix: PATH },
+    { name: 'the session record', prefix: SESSIONS }
+  ])('PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name', async ({ prefix }) => {
+    const session = await sessionOfAda()
+    const before = memory.text(PATH)
+    mockedStorage.refuse('getObject', prefix, 'storage unreachable')
+
+    const answer = await answerOf(() => act({ session }, 'remove', { id: LAPTOP.id }))
+
+    expect(answer.status).toBe(409)
+    expect(answer.data).toStrictEqual({ reason: 'passkeys/unavailable' })
+    expect(written).toContainEqual(expect.stringMatching(/^\[genoacms:passkeys\] the action failed: .*storage unreachable/))
+    expectStillSignedIn(session)
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  const onlyLaptop = (): void => {
+    const payload = { sequence: 1, endedAt: 0, people: { ada: { passkeys: [LAPTOP] } } }
+    memory.set(PATH, JSON.stringify(passkeySigned(payload as unknown as JsonValue)))
+  }
+
+  function keepOutrunningWrites (): void {
+    const providers = mockedStorage.providers
+    const real = providers.uploadObject
+    vi.spyOn(providers, 'uploadObject').mockImplementation(async (reference, data, options) => {
+      if (reference.name === PATH) memory.set(PATH, memory.text(PATH) as string)
+      await real(reference, data, options)
+    })
+  }
+
+  const MINUTES_11 = 11 * MINUTE_MS
+
+  it.each([
+    { name: 'a damaged document', age: 0, arrange: () => { memory.set(PATH, 'not json {') }, id: LAPTOP.id, reason: 'passkeys/damaged: not JSON' },
+    { name: 'the only passkey', age: 0, arrange: onlyLaptop, id: LAPTOP.id, reason: 'passkeys/last-passkey' },
+    { name: 'one that is gone', age: 0, arrange: () => {}, id: 'Z29uZQ', reason: 'passkeys/not-found' },
+    { name: 'an old session', age: MINUTES_11, arrange: () => {}, id: LAPTOP.id, reason: 'passkeys/sign-in-again' },
+    { name: 'a document that stays busy', age: 0, arrange: keepOutrunningWrites, id: LAPTOP.id, reason: 'passkeys/busy' }
+  ])('PKY-3, PKY-11: a refused removal keeps its reason: $name', async ({ age, arrange, id, reason }) => {
+    const session = await sessionOfAda('passkey', age)
+    arrange()
+    const before = memory.text(PATH)
+
+    const answer = await answerOf(() => act({ session }, 'remove', { id }))
+
+    expect(answer).toMatchObject({ status: 409, data: { reason } })
+    expectStillSignedIn(session)
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  it.fails('PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read', async () => {
+    const session = await sessionOfAda()
+    const submitted = { name: 'Tablet', credential: await newPasskeyFor(session) }
+    const before = memory.text(PATH)
+    mockedStorage.refuse('getObject', SESSIONS, 'storage unreachable')
+
+    const answer = await answerOf(() => act({ session }, 'add', submitted))
+
+    expect(answer).toMatchObject({ status: 400 })
+    expect(answer.data).toStrictEqual({ reason: 'unavailable' })
+    expect(written).toContainEqual(expect.stringMatching(/^\[genoacms:passkeys\] .*storage unreachable/))
+    expect(written.join('\n')).not.toContain('Tablet')
+    expect(memory.text(PATH)).toBe(before)
   })
 
   it('PKY-13: signing in again leaves the session', async () => {

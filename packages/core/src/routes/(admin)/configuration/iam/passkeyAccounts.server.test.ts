@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, type memoryProviders as MemoryProviders, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole, clearDeclarations, declared } from '#lib/script/testing/host.js'
 import { ROOT_SEED_SECRET, testRootSeed } from '#lib/script/testing/keyManifests.js'
@@ -10,18 +10,32 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const ORIGIN = 'https://cms.example.com'
 
-const hooks = vi.hoisted(() => ({ passkeys: undefined as undefined | { origin: string } }))
+const hooks = vi.hoisted(() => ({ passkeys: undefined as undefined | { origin: string }, locked: false }))
+
+const mockedStorage = vi.hoisted(() => ({
+  refuse: undefined as unknown as typeof RefuseStorage,
+  providers: undefined as unknown as typeof MemoryProviders
+}))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
   return {
     host: new Proxy(withDeclarations(host), {
-      get: (target, key) => key === 'passkeys' ? hooks.passkeys : Reflect.get(target, key)
+      get: (target, key) => {
+        if (key === 'passkeys') return hooks.passkeys
+        const value = Reflect.get(target, key)
+        return key === 'authorization' && hooks.locked ? { ...value as object, lockRoles: true } : value
+      }
     })
   }
 })
-vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/storage/providers.server.js', async () => {
+  const { spyableProviders, refuseStorage, memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+  mockedStorage.refuse = refuseStorage
+  mockedStorage.providers = memoryProviders
+  return spyableProviders
+})
 vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
@@ -31,6 +45,9 @@ vi.mock('#lib/script/database/database.server.js', () => ({
 }))
 
 const { load, actions } = await import('./+page.server')
+
+const PATH = '.genoacms/security/passkeys.json'
+const USERS = '.genoacms/security/users.json'
 
 const administrator = principal(['config:users:manage', 'config:roles:manage'], 'primary:owner')
 
@@ -47,19 +64,22 @@ async function storedAccounts (): Promise<Parsed[]> {
   return loaded.value.value
 }
 
-const submit = async (action: string, fields: Record<string, string>) =>
-  await runAction(actions, action, fields, { auth: administrator, path: '/configuration/iam' })
+const submit = async (action: string, fields: Record<string, string>, auth = administrator) =>
+  await runAction(actions, action, fields, { auth, path: '/configuration/iam' })
 
 const authProviders = async (): Promise<string[]> =>
   (await load({ locals: { auth: administrator } } as never) as Parsed).authProviders
 
+let written: string[]
+
 beforeEach(async () => {
+  hooks.locked = false
   memory.clear()
   memorySecrets.clear()
   memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
   clearDeclarations()
   hooks.passkeys = { origin: ORIGIN }
-  captureConsole()
+  written = captureConsole()
   await storeAccounts()
 })
 
@@ -103,6 +123,62 @@ describe('passkey accounts on the IAM screen', () => {
     expect(made.status).toBe(200)
     expect(made.data).toEqual({ link: expect.stringMatching(new RegExp(`^${ORIGIN}/passkey#[A-Za-z0-9_-]{43}$`)) })
     expect(refused).toMatchObject({ status: 409, data: { reason: 'passkeys/declared' } })
+  })
+
+  it.fails.each([
+    { name: 'the document', prefix: PATH },
+    { name: 'the accounts', prefix: USERS }
+  ])('PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name', async ({ prefix }) => {
+    mockedStorage.refuse('getObject', prefix, 'storage unreachable')
+
+    const answer = await submit('createSetupLink', { subject: 'passkey:ada' })
+
+    expect(answer.status).toBe(409)
+    expect(answer.data).toStrictEqual({ reason: 'passkeys/unavailable' })
+    expect(written).toContainEqual(expect.stringMatching(/^\[genoacms:passkeys\] .*storage unreachable/))
+    expect(memory.has(PATH)).toBe(false)
+  })
+
+  function keepOutrunningWrites (): void {
+    const providers = mockedStorage.providers
+    const real = providers.uploadObject
+    vi.spyOn(providers, 'uploadObject').mockImplementation(async (reference, data, options) => {
+      if (reference.name === PATH) memory.set(PATH, memory.text(PATH) as string)
+      await real(reference, data, options)
+    })
+  }
+
+  async function keepTheDocumentBusy (): Promise<void> {
+    await submit('createSetupLink', { subject: 'passkey:ada' })
+    keepOutrunningWrites()
+  }
+
+  it.each([
+    { name: 'the lock', arrange: () => { hooks.locked = true }, account: 'passkey:ada', reason: 'administration/locked-by-configuration' },
+    { name: 'a config without passkeys', arrange: () => { hooks.passkeys = undefined }, account: 'passkey:ada', reason: 'passkeys/not-configured' },
+    { name: 'an account that does not exist', arrange: () => {}, account: 'passkey:gone', reason: 'passkeys/unknown-person: passkey:gone' },
+    { name: 'a damaged document', arrange: () => { memory.set(PATH, 'not json {') }, account: 'passkey:ada', reason: 'passkeys/damaged: not JSON' },
+    { name: 'a document that stays busy', arrange: keepTheDocumentBusy, account: 'passkey:ada', reason: 'passkeys/busy' }
+  ])('PKY-3, PKY-10: a refused link keeps its reason: $name', async ({ arrange, account, reason }) => {
+    await arrange()
+    const before = memory.text(PATH)
+
+    const answer = await submit('createSetupLink', { subject: account })
+
+    expect(answer).toMatchObject({ status: 409, data: { reason } })
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  it('PKY-10, ENF-3: a denied permission is no refusal of passkeys', async () => {
+    const roleManager = principal(['config:roles:manage'], 'primary:owner')
+
+    const answer = await submit('createSetupLink', { subject: 'passkey:ada' }, roleManager)
+
+    expect(answer.status).toBe(403)
+    expect(answer.data).toStrictEqual({ reason: 'permission-denied' })
+    expect(written.join('\n')).not.toContain('passkeys/unavailable')
+    expect(written.join('\n')).not.toContain('[genoacms:passkeys]')
+    expect(memory.has(PATH)).toBe(false)
   })
 
   it('PKY-4, PKY-10: passkey is offered as the last provider of an account', async () => {

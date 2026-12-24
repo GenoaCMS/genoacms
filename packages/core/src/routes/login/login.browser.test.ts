@@ -326,6 +326,25 @@ describe('how a form is shown', () => {
   })
 })
 
+describe('what the button says', () => {
+  const NAME = 'AUTHN-17: the button says what it does: $name'
+  const SSO = entry('partner', 'sso', 'Partners', step(), 'Continue with Acme')
+
+  const expectButtons = async ({ screen, texts }: { screen: LoginPage, texts: string[] }) => {
+    await show(screen)
+    expect(buttonTexts()).toEqual(texts)
+  }
+
+  it.fails.each([
+    { name: 'a first screen', screen: firstScreen([STAFF]), texts: ['Sign in'] }
+  ])(NAME, expectButtons)
+
+  it.each([
+    { name: 'a later step', screen: nextStep([CODE_OPTION]), texts: ['Continue', 'Start again'] },
+    { name: 'a form without fields', screen: firstScreen([SSO]), texts: ['Continue with Acme'] }
+  ])(NAME, expectButtons)
+})
+
 describe('the entries of the first screen', () => {
   it('AUTHN-15: one entry shows no list', async () => {
     await show(firstScreen([STAFF]))

@@ -344,6 +344,51 @@ describe('the setup page', () => {
     await vi.waitFor(() => expect(app.redirects).toEqual(['/login?provider=passkey']))
   })
 
+  const CHECKING = 'Checking the link…'
+  const statusTexts = (): string[] => [...document.querySelectorAll('[role="status"]')].map(textOf)
+
+  it.fails('PKY-8: the page says that it checks the link until core answers', async () => {
+    const opening = held<unknown>()
+    app.answers.open = () => opening.promise
+
+    await show(TOKEN)
+
+    await vi.waitFor(() => expect(statusTexts()).toContain(CHECKING))
+    expect(inputs()).toHaveLength(0)
+    expect(buttons()).toHaveLength(0)
+
+    opening.release(OPEN)
+
+    await vi.waitFor(expectForm)
+    expect(pageText()).not.toContain(CHECKING)
+  })
+
+  it.fails.each([
+    { name: 'spaces alone', wrong: '   ' },
+    { name: '65 characters', wrong: 'a'.repeat(65) },
+    { name: 'a line separator', wrong: 'Lap\u2028top' }
+  ])('PKY-9: a name that breaks its rule never reaches the device: $name', async ({ wrong }) => {
+    const create = browserCreating(async () => credential())
+    app.answers.add.push(redirect)
+    await show(TOKEN)
+    await vi.waitFor(expectForm)
+
+    typeName(wrong)
+    await press()
+
+    await vi.waitFor(() => expect(pageText()).toContain(INVALID_NAME))
+    expect(create).not.toHaveBeenCalled()
+    expect(sentTo('add')).toEqual([])
+    expect(inputs()[0].value).toBe(wrong)
+
+    typeName('Laptop')
+    await press()
+
+    await vi.waitFor(() => expect(app.redirects).toEqual(['/login?provider=passkey']))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(sentTo('add').map(members => members.name)).toEqual(['Laptop'])
+  })
+
   async function pressTwice (): Promise<void> {
     await press()
     submitButton()?.click()
