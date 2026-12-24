@@ -29,7 +29,7 @@ export default defineConfig({
       'identity-platform': authenticationProvider('@genoacms/adapter-gcp/authentication/identity-platform', {
         projectId: 'genoacms',
         apiKey: secret('GENOACMS_IDENTITY_API_KEY')
-      })
+      }, { label: 'Email and password' })
     },
     passkeys: { origin: 'https://genoacms-cbahseeaka-ey.a.run.app' },
     agents: {
