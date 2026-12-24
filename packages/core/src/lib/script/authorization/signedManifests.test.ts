@@ -241,7 +241,7 @@ describe('a manifest refused to an administrator', () => {
 
   afterEach(() => { vi.restoreAllMocks() })
 
-  it.fails('ADM-1: a manifest that cannot be read is refused, and its cause logged', async () => {
+  it('ADM-1: a manifest that cannot be read is refused, and its cause logged', async () => {
     const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
     const real = memoryProviders.getObject
     vi.spyOn(memoryProviders, 'getObject').mockImplementation(async reference => {
@@ -253,7 +253,7 @@ describe('a manifest refused to an administrator', () => {
     expect(lines).toEqual([`[genoacms:authorization] manifest/unreadable: ${ROLES_PATH}: storage unreachable`])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'no JSON', text: 'not json', reason: `manifest/not-json: ${USERS_PATH}` },
     { name: 'not signed', text: JSON.stringify({ users: {} }), reason: `manifest/unverified: ${USERS_PATH}: ` },
     { name: 'an invalid payload', text: signedUsers({ u1: { email: 'u1@example.com', roles: [] } }), reason: `manifest/invalid: ${USERS_PATH}: ` }

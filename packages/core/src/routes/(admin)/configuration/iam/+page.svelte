@@ -162,12 +162,14 @@
                 failure="Account not removed"
               />
               {#if isPasskeyAccount(account)}
+                {@const progress = linking === account.subject ? 'Creating the link…' : ''}
                 <PermissionGate permission={['config:users:manage', 'config:roles:manage']}>
                   <form method="POST" action="?/createSetupLink" use:enhance={enhanceSetupLink(account)}>
                     <input type="hidden" name="subject" value={account.subject} />
                     <Button preset="outlined" class="btn-sm" type="submit" disabled={linking !== undefined}>
-                      {linking === account.subject ? 'Creating the link…' : 'Create setup link'}
+                      {progress || 'Create setup link'}
                     </Button>
+                    <span class="sr-only" role="status">{progress}</span>
                   </form>
                 </PermissionGate>
               {/if}

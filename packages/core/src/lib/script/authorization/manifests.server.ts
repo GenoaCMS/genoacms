@@ -5,6 +5,7 @@ import {
   uploadObject
 } from '#lib/script/storage/storage.server.js'
 import { streamToString } from '#lib/script/utils.server.js'
+import { messageOf } from '#lib/script/utils.js'
 import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
 import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.js'
 import {
@@ -74,6 +75,12 @@ async function writeUsersManifest (users: UserRecord[], expected?: string): Prom
   await writeSignedManifest(usersManifestPath, USERS_DOCUMENT, serializeUsersManifest(users) as unknown as JsonValue, expected)
 }
 
+// ADM-1
+function logRefusedManifest (reason: string, cause?: unknown): void {
+  const detail = cause === undefined ? '' : `: ${messageOf(cause)}`
+  console.error(`[genoacms:authorization] ${reason}${detail}`)
+}
+
 /**
  * Preserves a manifest that failed verification, before it is replaced.
  *
@@ -100,7 +107,8 @@ export {
   writeSignedManifest,
   writeRolesManifest,
   writeUsersManifest,
-  quarantineManifest
+  quarantineManifest,
+  logRefusedManifest
 }
 
 export type {

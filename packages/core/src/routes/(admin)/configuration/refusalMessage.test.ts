@@ -26,7 +26,7 @@ const UNREADABLE = 'The stored roles and accounts cannot be read right now. Try 
 const DAMAGED = 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.'
 
 describe('the words for unreadable roles and accounts', () => {
-  it.fails.each([
+  it.each([
     { reason: 'manifest/unreadable: .genoacms/security/roles.json: storage unreachable', text: UNREADABLE },
     { reason: 'manifest/not-json: .genoacms/security/roles.json', text: DAMAGED },
     { reason: 'manifest/unverified: .genoacms/security/users.json: signature mismatch', text: DAMAGED },

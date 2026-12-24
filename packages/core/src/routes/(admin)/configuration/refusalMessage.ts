@@ -26,6 +26,10 @@ const explanations: Record<string, string> = {
   'passkeys/not-configured': 'Passkeys are not switched on in genoa.config.'
 }
 
+// ADM-1
+const UNREADABLE = 'The stored roles and accounts cannot be read right now. Try again in a moment.'
+const DAMAGED = 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.'
+
 /**
  * Reasons that name what they refer to, matched on their prefix.
  *
@@ -33,6 +37,10 @@ const explanations: Record<string, string> = {
  * them — so these carry their subject and are rewritten rather than looked up whole.
  */
 const prefixed: Array<[string, (detail: string) => string]> = [
+  ['manifest/unreadable', () => UNREADABLE],
+  ['manifest/not-json', () => DAMAGED],
+  ['manifest/unverified', () => DAMAGED],
+  ['manifest/invalid', () => DAMAGED],
   ['passkeys/damaged', () => 'The stored passkeys are damaged. An operator has to run genoa passkey-reset.'],
   ['passkeys/unknown-person', () => 'That account no longer exists. Reload to see the current ones.'],
   ['key/unknown', detail => `No key ${detail} is in the registry. Reload to see the current keys.`],

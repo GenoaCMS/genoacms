@@ -279,12 +279,18 @@ describe('My passkeys', () => {
 
   const statusTexts = (elements: HTMLElement[]): string[] => elements.map(element => element.textContent?.trim() ?? '')
 
+  const expectHeard = (element: HTMLElement): void => {
+    expect(element.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+    expect(getComputedStyle(element).display).not.toBe('none')
+    expect(getComputedStyle(element).visibility).toBe('visible')
+  }
+
   const ANNOUNCED = [
     { ...WHILE_CORE_WORKS[0], button: () => buttonsNamed(ADD)[0], said: SAVING },
     { ...WHILE_CORE_WORKS[1], button: () => buttonsNamed(REMOVE)[1], said: REMOVING }
   ]
 
-  it.fails.each(ANNOUNCED)('PKY-12: a screen reader is told what core works on: $name', async ({ work, button, said, refusal }) => {
+  it.each(ANNOUNCED)('PKY-12: a screen reader is told what core works on: $name', async ({ work, button, said, refusal }) => {
     browserCreating(async () => credential())
     const answer = held<unknown>()
     app.answers.push(answer.promise)
@@ -299,6 +305,7 @@ describe('My passkeys', () => {
     await work()
 
     await vi.waitFor(() => expect(statusTexts(before)).toEqual(whileWorking))
+    expectHeard(status)
     expect(app.sent).toHaveLength(1)
     expect(statusElements()).toEqual(before)
 

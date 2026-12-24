@@ -28,6 +28,7 @@
   let problem = $state<SetupProblem | null>(null)
   let busy = $state(false)
   let saving = $state(false)
+  const progress = $derived(saving ? 'Saving the passkey…' : '')
 
   function setBusy (next: boolean) {
     busy = next
@@ -94,7 +95,8 @@
       <Input id="{id}-name" name="name" type="text" autocomplete="off" required />
     </div>
     <Button preset="filled" class="@md:h-9" type="submit" disabled={busy || disabled}>
-      {saving ? 'Saving the passkey…' : button}
+      {progress || button}
     </Button>
+    <span class="sr-only" role="status">{progress}</span>
   </form>
 </div>

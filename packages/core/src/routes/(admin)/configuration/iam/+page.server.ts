@@ -13,6 +13,7 @@ import {
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
 import { providerKeys, PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
 import { answer } from '../answer.server'
+import { refusalMessage } from '../refusalMessage'
 import { passkeyAnswer } from '../passkeyAnswer.server'
 import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import type { GrantableResources } from '#lib/script/configuration/resources.js'
@@ -44,7 +45,7 @@ export const load = async ({ locals }) => {
 
   // A read that failed is not an empty instance. Rendering empty lists would suggest the roles are
   // gone, when the manifests may simply be unreadable.
-  if (!result.ok) error(503, result.reason) // ADM-1, ZD14
+  if (!result.ok) error(503, refusalMessage(result.reason, 'Roles and access cannot be shown')) // ADM-1, ZD14
 
   return {
     ...result.value,
@@ -85,6 +86,11 @@ function selectedRoleNames (data: FormData): string[] {
   return data.getAll('roles').filter(isString).filter(name => name.length > 0)
 }
 
+async function assignAgentRoles (ctx: AuthContext, subject: string, roles: string[]): Promise<void> {
+  const agent = (await listAgents(ctx)).find(candidate => candidate.subject === subject)
+  await updateAgent(ctx, subject, { label: agent?.label ?? subject, roles })
+}
+
 export const actions = withPermissionActions({
   createAgent: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
@@ -109,9 +115,8 @@ export const actions = withPermissionActions({
     const data = await request.formData()
     const subject = data.get('subject')
     if (!isString(subject)) return fail(400, { reason: 'user/subject-required' })
-    const agent = (await listAgents(ctx)).find(candidate => candidate.subject === subject)
 
-    return await answer(() => updateAgent(ctx, subject, { label: agent?.label ?? subject, roles: selectedRoleNames(data) }), () => ({ success: true }))
+    return await answer(() => assignAgentRoles(ctx, subject, selectedRoleNames(data)), () => ({ success: true }))
   },
 
   revokeAgent: async ({ request, locals }) => {

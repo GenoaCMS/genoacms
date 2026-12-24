@@ -106,24 +106,9 @@ async function lookUp (key: string, subject: string, beganAt: number): Promise<I
   }
 }
 
-async function lookUpInOrder (subject: string, beganAt: number): Promise<Identity | null> {
-  let firstFailure: unknown
-  for (const key of providerKeys()) {
-    try {
-      const identity = await lookUp(key, subject, beganAt)
-      if (identity !== null) return identity
-    } catch (error) {
-      firstFailure ??= error
-    }
-  }
-  if (firstFailure !== undefined) throw firstFailure
-  return null
-}
-
 /** Whether a session's subject may continue, and under which email (AUTHN-7). */
 async function revalidate (subject: string, provider: string | undefined, beganAt = 0): Promise<Identity | null> {
-  if (provider === undefined) return await lookUpInOrder(subject, beganAt)
-  if (!providerKeys().includes(provider)) return null
+  if (provider === undefined || !providerKeys().includes(provider)) return null
   return await lookUp(provider, subject, beganAt)
 }
 

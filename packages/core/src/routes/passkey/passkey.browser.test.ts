@@ -400,7 +400,7 @@ describe('the setup page', () => {
     expect(textOf(element)).toBe(text)
   }
 
-  it.fails('PKY-9: a screen reader is told that the passkey is being saved', async () => {
+  it('PKY-9: a screen reader is told that the passkey is being saved', async () => {
     const asking = held<Credential>()
     browserCreating(async () => await asking.promise)
     const adding = held<Result>()

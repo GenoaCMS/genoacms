@@ -55,7 +55,7 @@ describe('the agents manifest', () => {
     vi.spyOn(memoryProviders, 'getObject').mockRejectedValue(new Error('storage unreachable'))
   }
 
-  it.fails.each([
+  it.each([
     { name: 'cannot be read', text: '{}', reason: 'manifest/unreadable', arrange: failReading },
     { name: 'no JSON', text: 'not json', reason: 'manifest/not-json', arrange: undefined },
     { name: 'not signed', text: JSON.stringify({ agents: {} }), reason: 'manifest/unverified', arrange: undefined },
