@@ -14,6 +14,7 @@ import {
 } from '#lib/script/storage/storage.server.js'
 import { getComponentHeader, listOrCreateComponentHeaderList } from '../componentHeader/io.server'
 import { NoSuchComponentError } from './errors'
+import { identifierSegment } from '../identifiers.server'
 import { validator, type Json } from '@exodus/schemasafe'
 import { componentDefinitionSchema } from './schemas'
 
@@ -37,7 +38,7 @@ import { componentDefinitionSchema } from './schemas'
 const componentDefinitionPath = join('.genoacms', 'components/', 'dynamic/')
 
 const definitionPath = (reference: ComponentReference): string =>
-  join(componentDefinitionPath, reference, 'data.json')
+  join(componentDefinitionPath, identifierSegment(reference), 'data.json')
 
 /**
  * The editing history, stored **beside** the definition rather than inside it.
@@ -48,7 +49,7 @@ const definitionPath = (reference: ComponentReference): string =>
  * a history that can be far larger than it.
  */
 const historyPath = (reference: ComponentReference): string =>
-  join(componentDefinitionPath, reference, 'history.json')
+  join(componentDefinitionPath, identifierSegment(reference), 'history.json')
 
 async function uploadComponentDefinition (definition: ComponentDefinition, options?: UploadOptions) {
   await uploadInternalObjectFlatted(definitionPath(definition.uid), definition, options)
@@ -147,8 +148,8 @@ async function listOrCreateComponentList (): Promise<Array<Component>> {
  * went unnoticed because the deletion never reached here: the server refused on the confirmation
  * name first, every time.
  */
-const deleteComponentDefinition = (reference: ComponentReference) =>
-  deleteDirectory({ bucket: defaultBucketId, name: `${join(componentDefinitionPath, reference)}/` })
+const deleteComponentDefinition = async (reference: ComponentReference): Promise<void> =>
+  await deleteDirectory({ bucket: defaultBucketId, name: `${join(componentDefinitionPath, identifierSegment(reference))}/` })
 
 export {
   uploadComponentDefinition,

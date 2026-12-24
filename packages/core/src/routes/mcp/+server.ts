@@ -22,19 +22,23 @@ function tokenOf (request: Request): string | undefined {
   return BEARER.exec(request.headers.get('authorization') ?? '')?.[1]
 }
 
+const unavailable = (): Response => new Response(null, { status: 503 })
+
 // AGT-1
 async function subjectOf (token: string): Promise<string | undefined | Response> {
   try {
     return await agentForToken(token)
   } catch (error) {
     console.error(`[genoacms:mcp] the agent endpoint is closed: ${error instanceof Error ? error.message : String(error)}`)
-    return new Response(null, { status: 503 })
+    return unavailable()
   }
 }
 
 // AGT-6
-const contextOf = async (subject: string): Promise<AuthContext> =>
-  await getAuthContext(subject) ?? createAuthContext(subject, [])
+async function contextOf (subject: string): Promise<AuthContext | Response> {
+  const context = await getAuthContext(subject)
+  return context === 'unavailable' ? unavailable() : context ?? createAuthContext(subject, [])
+}
 
 async function parse (request: Request): Promise<{ message: unknown } | Response> {
   try {
@@ -54,10 +58,13 @@ export const POST: RequestHandler = async (event) => {
   if (subject instanceof Response) return subject
   if (subject === undefined) return unauthorized()
 
+  const context = await contextOf(subject)
+  if (context instanceof Response) return context
+
   const parsed = await parse(request)
   if (parsed instanceof Response) return parsed
-  const context = withRequestIdentity(await contextOf(subject), { address: clientAddressOf(event) }) // ACT-6
-  const response = await handleMessage(parsed.message, context, toolRegistry, { onDenied: recordDenial }) // ACT-4
+  const identified = withRequestIdentity(context, { address: clientAddressOf(event) }) // ACT-6
+  const response = await handleMessage(parsed.message, identified, toolRegistry, { onDenied: recordDenial }) // ACT-4
   return response === undefined ? new Response(null, { status: 202 }) : Response.json(response)
 }
 

@@ -16,6 +16,8 @@ files from unexpected ones.
 │   ├── roles.json             what each role may do
 │   ├── users.json             who holds which roles
 │   ├── sessions/              one record per signed-in session
+│   ├── sign-in/               failure counters and pending sign-ins
+│   ├── passkeys.json          people's passkeys and open setup links
 │   └── rejected/              documents that failed verification
 ├── components/                component definitions and revisions
 └── pages/
@@ -102,6 +104,31 @@ not, has to sign in again.
 Expired records are harmless — the expiry is inside the signed payload, so an expired one grants
 nothing whether or not anything has got around to deleting it. Deleting the directory signs everyone
 out; nothing else is lost.
+
+### `security/sign-in/`
+
+The counters of [failed sign-ins](/guide/sessions#Failure-limits), and one object for each sign-in that
+waits for its next step:
+
+```text
+.genoacms/security/sign-in/pending-<hash of its token>.json
+```
+
+A pending sign-in is signed, and holds the provider, the step it offers and the adapter's state. The
+browser holds the token, and the object is named only by its hash. It expires ten minutes after the
+first submission, and is deleted when the sign-in ends; an abandoned one stays, and grants nothing once
+expired. Deleting the directory clears the failure counts and ends the sign-ins under way.
+
+### `security/passkeys.json`
+
+There only with [passkeys](/guide/passkeys): each person's passkeys, open setup link and email. Signed by
+a key of its own, which is computed from the root seed and not listed in `keys/`. A passkey is stored as its public key, and a setup link as the hash of its token, so a copy of
+this file lets nobody sign in.
+
+It carries a `sequence`, and the secret `GENOACMS_PASSKEYS_SEQUENCE` holds the highest one seen, so an
+older copy put back is detected. A document that does not verify, breaks its format, is older than that
+mark, or is missing once it has existed is **damaged**: nobody signs in with a passkey until
+`genoa passkey-reset` replaces it.
 
 ### `security/rejected/`
 

@@ -25,8 +25,9 @@ export const publishComponentRemote = form('unchecked', async (data: { component
   const isValid = validate(data)
   if (!isValid) return { status: 'fail', text: 'Invalid data' }
 
+  const ctx = requireAuthContext(getRequestEvent().locals) // ENF-2
+
   try {
-    const ctx = requireAuthContext(getRequestEvent().locals)
     const { record, warnings } = await publishUserComponent(ctx, data)
     return {
       status: 'success',

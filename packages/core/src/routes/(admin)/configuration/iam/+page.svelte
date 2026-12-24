@@ -1,5 +1,6 @@
 <script lang="ts">
   import TopPanel from '#lib/components/TopPanel.svelte'
+  import { Button } from '#lib/components/ui/index.js'
   import GridLargeItems from '#lib/components/GridLargeItems.svelte'
   import LockNotice from './LockNotice.svelte'
   import RoleCard from './RoleCard.svelte'
@@ -12,6 +13,9 @@
   import AgentCard from './AgentCard.svelte'
   import CreateAgent from './CreateAgent.svelte'
   import IssuedToken from './IssuedToken.svelte'
+  import SetupLink from './SetupLink.svelte'
+  import { parsePrincipalKey } from '#lib/script/authorization/principals.js'
+  import type { UserRecord } from '#lib/script/authorization/manifests.js'
   import { enhance } from '$app/forms'
   import { toastError } from '#lib/script/alert.svelte.js'
   import { refusalMessage } from '../refusalMessage'
@@ -31,6 +35,27 @@
       return
     }
     issued = result.data?.issued as { subject: string, token: string }
+  }
+
+  let setupLink = $state<{ person: string, link: string } | undefined>()
+
+  const isPasskeyAccount = ({ subject }: UserRecord) => parsePrincipalKey(subject)?.provider === 'passkey'
+
+  const personOf = ({ subject, email }: UserRecord) => email || (parsePrincipalKey(subject)?.subject ?? subject)
+
+  let linking = $state<string | undefined>()
+
+  // PKY-10
+  const enhanceSetupLink = (account: UserRecord): SubmitFunction => () => {
+    linking = account.subject
+    return async ({ result }) => {
+      linking = undefined
+      if (result.type !== 'success') {
+        toastError(refusalMessage(result.type === 'failure' ? result.data?.reason : undefined, 'Setup link not created'))
+        return
+      }
+      setupLink = { person: personOf(account), link: result.data?.link as string }
+    }
   }
 </script>
 
@@ -77,6 +102,10 @@
 
   {#if issued}
     <IssuedToken subject={issued.subject} token={issued.token} onclose={() => { issued = undefined }} />
+  {/if}
+
+  {#if setupLink}
+    <SetupLink person={setupLink.person} link={setupLink.link} onclose={() => { setupLink = undefined }} />
   {/if}
 
   <section class="mb-8">
@@ -132,6 +161,16 @@
                 success="Account removed"
                 failure="Account not removed"
               />
+              {#if isPasskeyAccount(account)}
+                <PermissionGate permission={['config:users:manage', 'config:roles:manage']}>
+                  <form method="POST" action="?/createSetupLink" use:enhance={enhanceSetupLink(account)}>
+                    <input type="hidden" name="subject" value={account.subject} />
+                    <Button preset="outlined" class="btn-sm" type="submit" disabled={linking !== undefined}>
+                      {linking === account.subject ? 'Creating the link…' : 'Create setup link'}
+                    </Button>
+                  </form>
+                </PermissionGate>
+              {/if}
               <!-- Assignment needs both permissions, which the service checks; the gate mirrors the
                    narrower of the two so the control is not offered to someone holding only one. -->
               <PermissionGate permission="config:roles:manage">

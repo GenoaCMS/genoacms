@@ -60,7 +60,13 @@ const manifest = await loadConfig({ root: process.cwd(), mode: 'production' })
 ```
 
 `loadConfig` rejects with a `ConfigError` listing every problem at once. Each issue has a stable `code`
-and a config `path`, and never includes an option's value. An `authentication` or `languages` stanza
-without a provider, for instance, is `config/missing-providers`.
+and a config `path`, and never includes an option's value. A `languages` stanza without a
+provider, for instance, is `config/missing-providers`.
+
+An `authentication` provider may carry a label, which the login page lists it by:
+`authenticationProvider(adapter, options, { label: 'Company account' })`.
+
+`authentication.passkeys: { origin: 'https://cms.example.com' }` lets GenoaCMS keep people's passkeys
+itself. `authentication.providers` may then be `{}`.
 
 See [`docs/architecture/configuration.md`](../../docs/architecture/configuration.md).

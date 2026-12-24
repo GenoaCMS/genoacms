@@ -422,9 +422,12 @@ An agent holds no permission of the `configuration` domain (`config:users:manage
 An agent's `AuthContext` has its subject, and the grants of its roles, matched exactly as a
 person's are, through the same grant cache: a changed role takes effect within the policy's
 `grantCacheSeconds`, as it does for a person. The token is looked up on every request, so a
-revoked token or a removed declaration takes effect at the next request.
+revoked token or a removed declaration takes effect at the next request. While only the declarations are in
+effect (`authorization.md` TIR-3), every request of an agent that is not known answers 503 without a body, a
+malformed one included. That is each stored agent, and a declared one without roles. Nothing is denied or
+recorded.
 
-- Test: `packages/core/src/lib/script/agents/authenticate.server.test.ts`
+- Test: `packages/core/src/lib/script/agents/authenticate.server.test.ts`, `packages/core/src/routes/mcp/server.test.ts`
 - Level: unit
 
 ### The endpoint

@@ -18,6 +18,8 @@ declare global {
        * principal this instance knows. Absent means unauthenticated or unknown — never "allowed".
        */
       auth?: AuthContext
+      /** Set when it cannot be told whether the session's principal is known (ENF-2). */
+      authUnavailable?: true
     }
     // interface PageData {}
     // interface PageState {}

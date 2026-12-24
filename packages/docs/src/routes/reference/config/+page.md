@@ -25,6 +25,10 @@ error.
 a `label` and a `token` that is a `secret()` of at least 43 characters. See
 [AI agents](/guide/agents) and the [MCP tools](/reference/mcp).
 
+`authentication.passkeys` switches on [passkeys](/guide/passkeys) that GenoaCMS keeps itself: an
+`origin`, the address people open the CMS at, and an optional `label` for the login page. With it,
+`providers` may be empty.
+
 ### Provider helpers
 
 One per service, so an adapter's options are looked up in that service's registry. Each returns

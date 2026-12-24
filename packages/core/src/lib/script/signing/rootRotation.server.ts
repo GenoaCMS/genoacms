@@ -1,10 +1,15 @@
 import { randomBytes } from 'node:crypto'
+import { host } from '#lib/script/host.server.js'
+import { passkeyKeyOf } from '#lib/script/passkeys/key.server.js'
+import { resetPasskeysUnder } from '#lib/script/passkeys/store.server.js'
 import { setSecret } from '#lib/script/secrets/providers.server.js'
 import { uploadInternalObjectJSON } from '#lib/script/storage/storage.server.js'
+import { messageOf } from '#lib/script/utils.js'
 import { getAlgorithm, ROOT_ALGORITHM } from './algorithms'
 import { deriveKeyId } from './keyId'
 import { sign, toBase64, type SigningKey } from './envelope'
 import { ROOT_SEED_SECRET, POLICY_SEQUENCE_SECRET } from './secretNames'
+import { derivePasskeyDocumentSeed } from './derivedKeys'
 import { createSubordinateKey } from './subordinateKey.server'
 import { registryPath, MANIFEST_DOCUMENT, publishKeyFile, registeredKeyOf } from './registry.server'
 import { toPayload, type KeyManifest } from './registry'
@@ -29,6 +34,20 @@ interface RootRotationResult {
   /** The single key the new registry contains. */
   subordinateKeyId: string
   sequence: number
+  /** What became of the passkey document (PKY-15). */
+  passkeys: 'none' | 'reset' | 'failed'
+}
+
+// PKY-15
+async function resetPasskeyDocument (rootSeed: Uint8Array): Promise<RootRotationResult['passkeys']> {
+  if (host.passkeys === undefined) return 'none'
+  try {
+    await resetPasskeysUnder(passkeyKeyOf(derivePasskeyDocumentSeed(rootSeed)))
+    return 'reset'
+  } catch (error) {
+    console.error(`[genoacms:passkeys] the passkeys could not be reset: ${messageOf(error)}`)
+    return 'failed'
+  }
 }
 
 /**
@@ -70,11 +89,14 @@ async function rotateRootKey (): Promise<RootRotationResult> {
   await uploadInternalObjectJSON(policyPath, await signedPolicy({ ...defaultPolicy(), sequence: policySequence }, signingKey), {})
   await recordMark(POLICY_SEQUENCE_SECRET, policySequence, unreadableMark)
 
+  const passkeys = await resetPasskeyDocument(seed) // POL-4, PKY-15
+
   return {
     keyId,
     publicKey: toBase64(keypair.publicKey),
     subordinateKeyId: subordinate.keyId,
-    sequence
+    sequence,
+    passkeys
   }
 }
 

@@ -74,6 +74,26 @@ const replaceTimeout = (): AbortController[] => {
   return controllers
 }
 
+interface SteppedAdapter {
+  signIn: unknown
+  respond: (submission: { option: string, values: Record<string, string>, state?: string }) => Promise<unknown>
+}
+
+const signIn = async (adapter: unknown, email: string, password: string): Promise<unknown> =>
+  await (adapter as SteppedAdapter).respond({ option: 'password', values: { email, password } })
+
+const PASSWORD_OPTION = {
+  id: 'password',
+  label: 'Email and password',
+  step: {
+    kind: 'form',
+    fields: [
+      { name: 'email', label: 'Email', type: 'email' },
+      { name: 'password', label: 'Password', type: 'password' }
+    ]
+  }
+}
+
 beforeEach(() => {
   sent = []
   auth.constructed.length = 0
@@ -89,7 +109,7 @@ afterEach(() => {
 
 describe('signing in', () => {
   it('AUTH-2: makes one POST to signInWithPassword, with the API key as key and no token', async () => {
-    await provider({ apiKey: 'api-key' }).authenticate('ada@example.com', 'lovelace')
+    await signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace')
 
     expect(sent).toHaveLength(1)
     expect(sent[0].url.origin + sent[0].url.pathname).toBe('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword')
@@ -101,7 +121,7 @@ describe('signing in', () => {
 
   it('AUTH-2: without an API key, carries an ADC token with the identitytoolkit scope', async () => {
     const credentials = { client_email: 'sa@genoacms.iam.gserviceaccount.com', private_key: 'k' }
-    await provider({ credentials }).authenticate('ada@example.com', 'lovelace')
+    await signIn(provider({ credentials }), 'ada@example.com', 'lovelace')
 
     expect(sent[0].url.searchParams.has('key')).toBe(false)
     expect(sent[0].init.headers.authorization).toBe('Bearer adc-token')
@@ -109,7 +129,7 @@ describe('signing in', () => {
   })
 
   it('AUTH-2: sends the tenant when configured', async () => {
-    await provider({ tenantId: 'cms-tenant' }).authenticate('ada@example.com', 'lovelace')
+    await signIn(provider({ tenantId: 'cms-tenant' }), 'ada@example.com', 'lovelace')
 
     expect(body()).toEqual({ email: 'ada@example.com', password: 'lovelace', returnSecureToken: true, tenantId: 'cms-tenant' })
   })
@@ -118,26 +138,36 @@ describe('signing in', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout')
     reply = async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError') }
 
-    await expect(provider().authenticate('ada@example.com', 'lovelace')).rejects.toThrow(/^authentication\/provider-failed: network The operation was aborted/)
+    await expect(signIn(provider(), 'ada@example.com', 'lovelace')).rejects.toThrow(/^authentication\/provider-failed: network The operation was aborted/)
     expect(timeout).toHaveBeenCalledWith(10_000)
     expect(sent[0].init.signal).toBeInstanceOf(AbortSignal)
   })
 
   it('AUTH-3: a 200 returns the subject and email it carries', async () => {
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
+    expect(await signIn(provider(), 'ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
   })
 
-  it('AUTH-4: a pending second factor is rejected as second-factor-required', async () => {
-    reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaPendingCredential: 'pending', mfaInfo: [] })
+  it('AUTH-2: the first screen asks for an email and a password', () => {
+    expect((provider() as unknown as SteppedAdapter).signIn).toStrictEqual([PASSWORD_OPTION])
+  })
 
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ rejected: 'second-factor-required' })
+  it('AUTH-4: a user with only a phone gets an unsupported step', async () => {
+    const phone = { mfaEnrollmentId: 'phone-1', phoneInfo: '+1*******00' }
+    const enrolments = [[], [phone], [phone, { mfaEnrollmentId: '', totpInfo: {} }], [phone, { mfaEnrollmentId: 'app-1', totpInfo: 'app' }], [{ mfaEnrollmentId: 'app-1', totpInfo: null }],
+      [{ mfaEnrollmentId: 'app-1', totpInfo: [] }], [{ mfaEnrollmentId: 7, totpInfo: {} }], [null], null, {}, 'app']
+    for (const options of [{}, { apiKey: 'api-key' }]) {
+      for (const mfaInfo of enrolments) {
+        reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaPendingCredential: 'pending', mfaInfo })
+        expect(await signIn(provider(options), 'ada@example.com', 'lovelace')).toEqual({ rejected: 'unsupported-step' })
+      }
+    }
   })
 
   it('AUTH-5: every credential error code is rejected for credentials, suffix or not', async () => {
     for (const code of ['INVALID_LOGIN_CREDENTIALS', 'EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_EMAIL', 'MISSING_PASSWORD', 'USER_DISABLED']) {
       for (const message of [code, `${code} : The user account has been disabled by an administrator.`]) {
         reply = toolkitError(400, message)
-        expect(await provider().authenticate('ada@example.com', 'wrong')).toEqual({ rejected: 'credentials' })
+        expect(await signIn(provider(), 'ada@example.com', 'wrong')).toEqual({ rejected: 'credentials' })
       }
     }
   })
@@ -145,7 +175,7 @@ describe('signing in', () => {
   it('AUTH-6: too many attempts throws authentication/throttled', async () => {
     reply = toolkitError(400, 'TOO_MANY_ATTEMPTS_TRY_LATER : Access to this account has been temporarily disabled')
 
-    await expect(provider().authenticate('ada@example.com', 'wrong')).rejects.toThrow(/^authentication\/throttled$/)
+    await expect(signIn(provider(), 'ada@example.com', 'wrong')).rejects.toThrow(/^authentication\/throttled$/)
   })
 
   it('AUTH-7: any other outcome throws a provider failure with its status and message', async () => {
@@ -158,21 +188,21 @@ describe('signing in', () => {
     ]
     for (const [answer, message] of cases) {
       reply = answer
-      await expect(provider({ apiKey: 'k' }).authenticate('ada@example.com', 'lovelace')).rejects.toThrow(message)
+      await expect(signIn(provider({ apiKey: 'k' }), 'ada@example.com', 'lovelace')).rejects.toThrow(message)
     }
   })
 
   it('AUTH-7: an ADC token that cannot be obtained is a provider failure, and nothing is sent', async () => {
     auth.token = new Error('Could not load the default credentials')
 
-    await expect(provider().authenticate('ada@example.com', 'lovelace')).rejects.toThrow('authentication/provider-failed: network Could not load the default credentials')
+    await expect(signIn(provider(), 'ada@example.com', 'lovelace')).rejects.toThrow('authentication/provider-failed: network Could not load the default credentials')
     expect(sent).toHaveLength(0)
   })
 
   it('AUTH-8: the tokens of the response are neither returned nor logged', async () => {
     const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map(level => vi.spyOn(console, level).mockImplementation(() => {}))
 
-    const result = await provider().authenticate('ada@example.com', 'lovelace')
+    const result = await signIn(provider(), 'ada@example.com', 'lovelace')
 
     expect(JSON.stringify(result)).not.toMatch(/id-token|refresh-token/)
     for (const spy of logged) expect(spy).not.toHaveBeenCalled()
@@ -188,12 +218,12 @@ describe('signing in', () => {
       const keys = Reflect.ownKeys(adapter)
       reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', ...tokens })
 
-      const result = await adapter.authenticate('ada@example.com', 'lovelace')
-      await adapter.authenticate('ada@example.com', 'lovelace')
+      const result = await signIn(adapter, 'ada@example.com', 'lovelace')
+      await signIn(adapter, 'ada@example.com', 'lovelace')
       reply = json(200, { users: [{ localId: 'uid-ada', email: 'ada@example.com' }] })
       const found = await adapter.getIdentity('uid-ada')
 
-      expect(Reflect.ownKeys(result)).toEqual(['subject', 'email'])
+      expect(Reflect.ownKeys(result as object)).toEqual(['subject', 'email'])
       expect(Reflect.ownKeys(found as object)).toEqual(['subject', 'email'])
       expect(Reflect.ownKeys(adapter)).toEqual(keys)
       expect(reachableStrings(adapter).filter(holdingToken)).toEqual([])
@@ -205,8 +235,8 @@ describe('signing in', () => {
   })
 
   it('AUTH-2: sends the JSON content type with and without an API key', async () => {
-    await provider({ apiKey: 'api-key' }).authenticate('ada@example.com', 'lovelace')
-    await provider().authenticate('ada@example.com', 'lovelace')
+    await signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace')
+    await signIn(provider(), 'ada@example.com', 'lovelace')
 
     expect(sent).toHaveLength(2)
     for (const request of sent) expect(new Headers(request.init.headers).get('content-type')).toBe('application/json')
@@ -220,7 +250,7 @@ describe('signing in', () => {
     for (const [answer, message] of cases) {
       sent = []
       reply = answer
-      expect(await outcome(provider({ apiKey: 'k' }).authenticate('ada@example.com', 'lovelace'))).toBe(message)
+      expect(await outcome(signIn(provider({ apiKey: 'k' }), 'ada@example.com', 'lovelace'))).toBe(message)
       expect(sent).toHaveLength(1)
     }
   })
@@ -229,7 +259,7 @@ describe('signing in', () => {
     const controllers = replaceTimeout()
     auth.token = new Promise<string>(() => {})
     const calls = [
-      async () => await provider().authenticate('ada@example.com', 'lovelace'),
+      async () => await signIn(provider(), 'ada@example.com', 'lovelace'),
       async () => await provider().getIdentity('uid-ada')
     ]
     for (const [index, call] of calls.entries()) {
@@ -245,21 +275,21 @@ describe('signing in', () => {
 
   it('AUTH-2, AUTH-7: the request and the body read share the 10-second signal', async () => {
     const controllers = replaceTimeout()
-    await provider().authenticate('ada@example.com', 'lovelace')
+    await signIn(provider(), 'ada@example.com', 'lovelace')
 
     expect(controllers).toHaveLength(1)
     expect(sent[0].init.signal).toBe(controllers[0].signal)
 
     const error = timeoutError()
     reply = failingBody(error)
-    expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: network ${error.message}`)
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: network ${error.message}`)
     expect(await outcome(provider().getIdentity('uid-ada'))).toBe(`authentication/provider-failed: network ${error.message}`)
   })
 
   it('AUTH-3: the subject and email come from the response, not the request', async () => {
     reply = json(200, { localId: 'uid-ada', email: 'ada@example.com' })
 
-    expect(await provider().authenticate('Ada@Example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
+    expect(await signIn(provider(), 'Ada@Example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
   })
 
   it('AUTH-3, AUTH-7: a 200 without a usable body is a provider failure', async () => {
@@ -275,31 +305,31 @@ describe('signing in', () => {
     ]
     for (const answer of answers) {
       reply = answer
-      expect(await outcome(provider({ apiKey: 'k' }).authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 200 malformed response')
+      expect(await outcome(signIn(provider({ apiKey: 'k' }), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 200 malformed response')
     }
   })
 
   it('AUTH-4: a second factor is recognised by mfaPendingCredential alone', async () => {
     reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaInfo: [{ mfaEnrollmentId: 'factor', phoneInfo: '+1*******00' }] })
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
+    expect(await signIn(provider(), 'ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'ada@example.com' })
 
     reply = json(200, { mfaPendingCredential: 'pending' })
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ rejected: 'second-factor-required' })
+    expect(await signIn(provider(), 'ada@example.com', 'lovelace')).toEqual({ rejected: 'unsupported-step' })
   })
 
   it('AUTH-5, AUTH-7: the error code is the message up to " : ", compared exactly', async () => {
     for (const message of ['INVALID_PASSWORD extra', 'INVALID_PASSWORD:extra', 'INVALID_PASSWORDS', 'OPERATION_NOT_ALLOWED', 'INVALID_ID_TOKEN']) {
       reply = toolkitError(400, message)
-      expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: 400 ${message}`)
+      expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: 400 ${message}`)
     }
   })
 
   it('AUTH-7: the message is the status and the response\'s message, and nothing else', async () => {
     reply = toolkitError(403, 'PERMISSION_DENIED')
-    expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 403 PERMISSION_DENIED')
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 403 PERMISSION_DENIED')
 
     reply = text(502, '<html>Bad gateway</html>')
-    expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 502 ')
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 502 ')
   })
 
   it('AUTH-8: no property of the result holds a token, and nothing is written anywhere', async () => {
@@ -310,19 +340,19 @@ describe('signing in', () => {
       vi.spyOn(process.stderr, 'write')
     ]
 
-    const result = await provider().authenticate('ada@example.com', 'lovelace')
+    const result = await signIn(provider(), 'ada@example.com', 'lovelace')
     const calls = written.map(spy => spy.mock.calls.length)
     for (const spy of written) spy.mockRestore()
 
     expect(calls).toEqual(written.map(() => 0))
-    expect(heldValues(result).filter(value => /id-token|refresh-token/.test(value))).toEqual([])
+    expect(heldValues(result as object).filter(value => /id-token|refresh-token/.test(value))).toEqual([])
   })
 
   it('AUTH-2, AUTH-10: a call that times out is not sent again', async () => {
     const error = timeoutError()
     reply = async () => { throw error }
     const calls = [
-      async () => await provider().authenticate('ada@example.com', 'lovelace'),
+      async () => await signIn(provider(), 'ada@example.com', 'lovelace'),
       async () => await provider().getIdentity('uid-ada')
     ]
     for (const call of calls) {
@@ -335,46 +365,270 @@ describe('signing in', () => {
   it('AUTH-7: the message is the error\'s own, without its cause', async () => {
     reply = async () => { throw new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') }) }
 
-    expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: network fetch failed')
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: network fetch failed')
   })
 
   it('AUTH-7: a provider failure keeps the whole response message', async () => {
     reply = toolkitError(400, 'OPERATION_NOT_ALLOWED : Password sign-in is disabled')
 
-    expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 400 OPERATION_NOT_ALLOWED : Password sign-in is disabled')
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 400 OPERATION_NOT_ALLOWED : Password sign-in is disabled')
   })
 
   it('AUTH-3, AUTH-7: an empty localId or a non-string email is malformed', async () => {
     for (const answer of [json(200, { localId: '', email: 'ada@example.com' }), json(200, { localId: 'uid-ada', email: 7 })]) {
       reply = answer
-      expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 200 malformed response')
+      expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 200 malformed response')
     }
   })
 
   it('AUTH-3: the email is the response\'s, as it is', async () => {
     reply = json(200, { localId: 'uid-ada', email: 'Ada.Lovelace@Example.org' })
 
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'Ada.Lovelace@Example.org' })
+    expect(await signIn(provider(), 'ada@example.com', 'lovelace')).toEqual({ subject: 'uid-ada', email: 'Ada.Lovelace@Example.org' })
   })
 
   it('AUTH-4: a null mfaPendingCredential still requires the second factor', async () => {
     reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', mfaPendingCredential: null })
 
-    expect(await provider().authenticate('ada@example.com', 'lovelace')).toEqual({ rejected: 'second-factor-required' })
+    expect(await signIn(provider(), 'ada@example.com', 'lovelace')).toEqual({ rejected: 'unsupported-step' })
   })
 
   it('AUTH-2, AUTH-7: an ADC token that resolves empty is a provider failure, and nothing is sent', async () => {
     for (const token of [null, undefined, '']) {
       auth.token = Promise.resolve(token as never)
-      expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: network no access token')
+      expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: network no access token')
     }
     expect(sent).toHaveLength(0)
   })
 })
 
+describe('the code from an app', () => {
+  const MISSING_KEY = 'authentication/missing-api-key: a second factor needs the option apiKey'
+  const MALFORMED = 'authentication/provider-failed: 200 malformed response'
+  const APP = { mfaEnrollmentId: 'app-1', displayName: 'Phone', enrolledAt: '2026-12-23T00:00:00Z', totpInfo: {} }
+  const ADA = { localId: 'uid-ada', email: 'ada@example.com' }
+
+  const tokenOf = (payload: unknown): string => `e30.${Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload)).toString('base64url')}.signature`
+  const completed = json(200, { idToken: tokenOf({ sub: 'uid-ada', name: 'Ada ÿþ~~~???>>>' }), refreshToken: 'refresh-token' })
+  const found = json(200, { users: [ADA] })
+  const pendingWith = (mfaInfo: unknown, mfaPendingCredential: unknown = 'pending') => json(200, { ...ADA, mfaPendingCredential, mfaInfo })
+  const inTurn = (...answers: Array<() => Promise<Response>>) => async (): Promise<Response> => {
+    const answer = answers.shift()
+    if (answer === undefined) throw new Error('one call too many')
+    return await answer()
+  }
+  const respondTo = async (adapter: unknown, option: string, code: string): Promise<unknown> =>
+    await (adapter as SteppedAdapter).respond({ option, values: { code }, state: 'pending' })
+  const enterCode = async (code = '123456', options: Record<string, unknown> = { apiKey: 'api-key' }): Promise<unknown> =>
+    await respondTo(provider(options), 'totp:app-1', code)
+
+  it('AUTH-4: a user with apps gets one option for each', async () => {
+    const phone = { mfaEnrollmentId: 'phone-1', phoneInfo: '+1*******00' }
+    const optionOf = (id: string, label: string): object => ({ id, label, step: { kind: 'form', fields: [{ name: 'code', label: 'Code from the app', type: 'code' }] } })
+    for (const displayName of [undefined, '', 7]) {
+      reply = pendingWith([{ ...APP, mfaEnrollmentId: 'app-2' }, phone, { mfaEnrollmentId: 'app-1', displayName, totpInfo: {} }], 'pending-credential')
+      expect(await signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace')).toStrictEqual({
+        options: [optionOf('totp:app-2', 'Phone'), optionOf('totp:app-1', 'Authenticator app')],
+        state: 'pending-credential'
+      })
+    }
+  })
+
+  it('AUTH-4, AUTH-7: an app without a usable pending credential is malformed', async () => {
+    for (const credential of [null, '', 7]) {
+      reply = pendingWith([APP], credential)
+      expect(await outcome(signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace'))).toBe(MALFORMED)
+    }
+  })
+
+  it('AUTH-4: an app without an API key names the missing option', async () => {
+    reply = pendingWith([APP])
+
+    expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe(MISSING_KEY)
+  })
+
+  it('AUTH-11: the code goes to Google once, with the key and no token', async () => {
+    const controllers = replaceTimeout()
+    reply = inTurn(completed, found)
+    await enterCode('012345', { apiKey: 'api-key', tenantId: 'cms-tenant' })
+
+    expect(sent).toHaveLength(2)
+    expect(sent[0].url.href).toBe('https://identitytoolkit.googleapis.com/v2/accounts/mfaSignIn:finalize?key=api-key')
+    expect(sent[0].init.method).toBe('POST')
+    const headers = new Headers(sent[0].init.headers)
+    expect(headers.get('content-type')).toBe('application/json')
+    expect(headers.has('authorization')).toBe(false)
+    expect(body(0)).toEqual({ mfaPendingCredential: 'pending', mfaEnrollmentId: 'app-1', totpVerificationInfo: { verificationCode: '012345' }, tenantId: 'cms-tenant' })
+    expect(sent[1].url.href).toBe('https://identitytoolkit.googleapis.com/v1/accounts:lookup')
+    expect(body(1)).toEqual({ localId: ['uid-ada'], targetProjectId: 'genoacms', tenantId: 'cms-tenant' })
+    expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[10_000], [10_000]])
+    expect(sent.map(({ init }) => init.signal)).toEqual(controllers.map(({ signal }) => signal))
+    expect(sent[0].init.signal).toBe(controllers[0].signal)
+    expect(sent[1].init.signal).toBe(controllers[1].signal)
+  })
+
+  it('AUTH-11: the body has no tenant when none is configured', async () => {
+    reply = inTurn(completed, found)
+    await enterCode()
+
+    expect(Object.keys(body(0)).sort()).toEqual(['mfaEnrollmentId', 'mfaPendingCredential', 'totpVerificationInfo'])
+  })
+
+  it('AUTH-11: the enrolment is everything after the first colon', async () => {
+    reply = inTurn(completed, found)
+    await respondTo(provider({ apiKey: 'api-key' }), 'totp:app:totp:1', '123456')
+
+    expect(body(0).mfaEnrollmentId).toBe('app:totp:1')
+  })
+
+  it('AUTH-11, AUTH-10: the right code signs in the token\'s subject', async () => {
+    reply = inTurn(completed, json(200, { users: [{ localId: 'uid-ada', email: 'ada@new.example.com' }] }))
+
+    expect(await enterCode()).toStrictEqual({ subject: 'uid-ada', email: 'ada@new.example.com' })
+    expect(body(1).localId).toEqual(['uid-ada'])
+  })
+
+  it('AUTH-11: an account that is gone after the code is disabled', async () => {
+    for (const answer of [{}, { users: [{ ...ADA, disabled: true }] }, { users: [{ localId: 'uid-ada' }] }]) {
+      reply = inTurn(completed, json(200, answer))
+      expect(await enterCode()).toEqual({ rejected: 'disabled' })
+    }
+  })
+
+  it('AUTH-11, AUTH-7: a failed lookup after the code is a provider failure', async () => {
+    reply = inTurn(completed, toolkitError(503, 'UNAVAILABLE'))
+
+    expect(await outcome(enterCode())).toBe('authentication/provider-failed: 503 UNAVAILABLE')
+  })
+
+  it('AUTH-11: a wrong code and an empty one can be tried again', async () => {
+    for (const message of ['INVALID_CODE', 'INVALID_CODE : Wrong code.']) {
+      sent = []
+      reply = toolkitError(400, message)
+      expect(await enterCode()).toEqual({ rejected: 'credentials', retry: true })
+      expect(sent).toHaveLength(1)
+    }
+
+    sent = []
+    expect(await enterCode('')).toEqual({ rejected: 'credentials', retry: true })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('AUTH-11: a sign-in Google has given up on is expired', async () => {
+    for (const code of ['TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID']) {
+      for (const message of [code, `${code} : provide first factor again.`]) {
+        reply = toolkitError(400, message)
+        expect(await enterCode()).toEqual({ rejected: 'expired' })
+      }
+    }
+  })
+
+  it('AUTH-11, AUTH-6: too many codes are throttled', async () => {
+    for (const message of ['QUOTA_EXCEEDED : Exceeded quota.', 'TOO_MANY_ATTEMPTS_TRY_LATER']) {
+      reply = toolkitError(400, message)
+      expect(await outcome(enterCode())).toBe('authentication/throttled')
+    }
+  })
+
+  it('AUTH-6, AUTH-7: an exceeded quota at the password step is a provider failure', async () => {
+    reply = toolkitError(400, 'QUOTA_EXCEEDED : Exceeded quota.')
+
+    expect(await outcome(signIn(provider({ apiKey: 'api-key' }), 'ada@example.com', 'lovelace'))).toBe('authentication/provider-failed: 400 QUOTA_EXCEEDED : Exceeded quota.')
+  })
+
+  it('AUTH-11, AUTH-7: a 200 without a usable token is malformed', async () => {
+    const tokens = [undefined, 7, 'one-part', 'e30.!!!.signature', ...['no json', 'null', '[]', '{}'].map(tokenOf), tokenOf({ sub: '' }), tokenOf({ sub: 7 })]
+    for (const answer of [...tokens.map(idToken => json(200, { idToken })), json(200, null), text(200, '<html>OK</html>')]) {
+      sent = []
+      reply = answer
+      expect(await outcome(enterCode())).toBe(MALFORMED)
+      expect(sent).toHaveLength(1)
+    }
+  })
+
+  it('AUTH-11, AUTH-7: any other outcome is a provider failure, sent once', async () => {
+    const timedOut = timeoutError()
+    const mappedCodes = ['INVALID_CODE', 'TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID', 'QUOTA_EXCEEDED', 'TOO_MANY_ATTEMPTS_TRY_LATER']
+    const answers: Array<[number, string]> = [
+      ...Array.from({ length: 199 }, (_, index): [number, string] => [401 + index, 'FAILURE']),
+      ...[401, 429, 503].flatMap(status => mappedCodes.map((code): [number, string] => [status, code])),
+      ...mappedCodes.flatMap(code => [`${code}:extra`, `${code} extra`, `${code}S`]).map((message): [number, string] => [400, message]),
+      [400, 'OPERATION_NOT_ALLOWED'],
+      [400, 'INVALID_LOGIN_CREDENTIALS']
+    ]
+    const cases: Array<[() => Promise<Response>, string]> = [
+      ...answers.map(([status, message]): [() => Promise<Response>, string] => [toolkitError(status, message), `${status} ${message}`]),
+      [async () => { throw new TypeError('fetch failed') }, 'network fetch failed'],
+      [async () => { throw timedOut }, `network ${timedOut.message}`]
+    ]
+    for (const [answer, message] of cases) {
+      sent = []
+      reply = answer
+      expect(await outcome(enterCode())).toBe(`authentication/provider-failed: ${message}`)
+      expect(sent).toHaveLength(1)
+    }
+  })
+
+  it('AUTH-11: without an API key no code is sent', async () => {
+    for (const code of ['123456', '']) expect(await outcome(enterCode(code, {}))).toBe(MISSING_KEY)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('AUTH-11: an option the adapter did not offer throws', async () => {
+    for (const option of ['sms:1', 'totp:', 'totp']) {
+      expect(await outcome(respondTo(provider({ apiKey: 'api-key' }), option, '123456'))).toBe(`authentication/unknown-option: ${option}`)
+    }
+    expect(sent).toHaveLength(0)
+  })
+
+  it('AUTH-8: nothing of either response is kept or written', async () => {
+    const idToken = tokenOf({ sub: 'uid-ada' })
+    const secrets = ['secret-first-token', 'secret-refresh-token', idToken]
+    const holding = (values: string[]) => (value: string): boolean => values.some(secret => value.includes(secret))
+    const written = captureOutput()
+    const adapter = provider({ apiKey: 'api-key' }) as unknown as SteppedAdapter
+    reply = inTurn(
+      json(200, { ...ADA, mfaPendingCredential: 'secret-credential', mfaInfo: [APP], idToken: 'secret-first-token', refreshToken: 'secret-refresh-token' }),
+      json(200, { idToken, refreshToken: 'secret-refresh-token' }),
+      found
+    )
+
+    const challenge = await signIn(adapter, 'ada@example.com', 'lovelace') as { state: string, options: unknown }
+    const identity = await adapter.respond({ option: 'totp:app-1', values: { code: '123456' }, state: challenge.state })
+
+    expect(challenge.state).toBe('secret-credential')
+    expect(reachableStrings(challenge).filter(holding(secrets))).toEqual([])
+    expect(reachableStrings(challenge.options).filter(holding(['secret-credential']))).toEqual([])
+    expect(identity).toStrictEqual({ subject: 'uid-ada', email: 'ada@example.com' })
+    expect(Reflect.ownKeys(identity as object)).toEqual(['subject', 'email'])
+    expect([...reachableStrings(adapter), ...written].filter(holding([...secrets, 'secret-credential']))).toEqual([])
+    const requests = sent.map(({ url, init }) => `${url.href} ${JSON.stringify([...new Headers(init.headers).entries()])} ${String(init.body)}`)
+    expect(requests).toHaveLength(3)
+    expect(requests.filter(holding(secrets))).toEqual([])
+    expect(requests.map(holding(['secret-credential']))).toEqual([false, true, false])
+  })
+
+  it('AUTH-8: a sign-in that stops after the password writes nothing of the response', async () => {
+    const written = captureOutput()
+    const stops: Array<[Record<string, unknown>, unknown, unknown]> = [
+      [{ apiKey: 'api-key' }, [], 'secret-credential'],
+      [{}, [APP], 'secret-credential'],
+      [{ apiKey: 'api-key' }, [APP], ['secret-credential']]
+    ]
+    const answers: unknown[] = []
+    for (const [options, mfaInfo, mfaPendingCredential] of stops) {
+      reply = json(200, { ...ADA, mfaPendingCredential, mfaInfo, idToken: 'secret-id-token', refreshToken: 'secret-refresh-token' })
+      answers.push(await outcome(signIn(provider(options), 'ada@example.com', 'lovelace')))
+    }
+
+    expect(written).toEqual([])
+    expect(reachableStrings(answers).filter(value => value.includes('secret-'))).toEqual([])
+  })
+})
+
 describe('the provider', () => {
   it('AUTH-9: offers no management capability', () => {
-    expect(Object.keys(provider()).sort()).toEqual(['authenticate', 'getIdentity'])
+    expect(Object.keys(provider()).sort()).toEqual(['getIdentity', 'respond', 'signIn'])
   })
 
   it('AUTH-9: management is not reachable on the instance', () => {
@@ -482,7 +736,7 @@ describe('the authentication contract', () => {
     for (const [name, arrange] of failures) {
       auth.token = 'adc-token'
       arrange()
-      const failure = await failureOf(provider().authenticate('ada@example.com', 'lovelace'))
+      const failure = await failureOf(signIn(provider(), 'ada@example.com', 'lovelace'))
       expect(failure, name).toBeInstanceOf(Error)
       expect((failure as Error).message, name).toMatch(/^authentication\//)
     }
@@ -516,7 +770,7 @@ describe('the cases GS13 found untested', () => {
     for (const [status, message] of answers) {
       sent = []
       reply = toolkitError(status, message)
-      expect(await outcome(provider({ apiKey: 'k' }).authenticate('ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: ${status} ${message}`)
+      expect(await outcome(signIn(provider({ apiKey: 'k' }), 'ada@example.com', 'lovelace'))).toBe(`authentication/provider-failed: ${status} ${message}`)
       expect(sent).toHaveLength(1)
     }
   })
@@ -526,7 +780,7 @@ describe('the cases GS13 found untested', () => {
       sent = []
       const tenantProvider = provider(apiKey === undefined ? { tenantId: 'cms-tenant' } : { tenantId: 'cms-tenant', apiKey })
       reply = json(200, { localId: 'uid-ada', email: 'ada@example.com', idToken: 'id-token', refreshToken: 'refresh-token' })
-      await tenantProvider.authenticate('ada@example.com', 'lovelace')
+      await signIn(tenantProvider, 'ada@example.com', 'lovelace')
       reply = json(200, { users: [{ localId: 'uid-ada', email: 'ada@example.com' }] })
       await tenantProvider.getIdentity('uid-ada')
 
@@ -537,7 +791,7 @@ describe('the cases GS13 found untested', () => {
   })
 
   it('AUTH-2: the password is sent exactly as given', async () => {
-    await provider().authenticate('ada@example.com', '  pass word\t')
+    await signIn(provider(), 'ada@example.com', '  pass word\t')
 
     expect(body().password).toBe('  pass word\t')
   })
@@ -549,7 +803,7 @@ describe('the cases GS13 found untested', () => {
     ]
     for (const [answer, message] of cases) {
       reply = answer
-      expect(await outcome(provider().authenticate('ada@example.com', 'lovelace'))).toBe(message)
+      expect(await outcome(signIn(provider(), 'ada@example.com', 'lovelace'))).toBe(message)
     }
   })
 })

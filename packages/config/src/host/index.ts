@@ -5,7 +5,7 @@ import type { Adapter as AuthenticationAdapter } from '@genoacms/contracts/authe
 import type { Adapter as SecretsAdapter } from '@genoacms/contracts/secrets'
 import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { LanguageAdapter } from '@genoacms/internal/languageAdapter'
-import type { AuthorizationConfig, ProviderEntry, SecurityConfig, WebhooksConfig } from '../config.js'
+import type { AuthenticationProviders, AuthorizationConfig, PasskeysConfig, ProviderEntry, SecurityConfig, WebhooksConfig } from '../config.js'
 import type { Manifest, RuntimeManifest } from '../manifest.js'
 import { HostError } from './errors.js'
 import { isPlainObject } from '../references.js'
@@ -44,6 +44,8 @@ interface Host {
   databaseNamed: (database: string) => Promise<DatabaseAdapter>
   /** Authentication provider keys, in config key order. Constructs nothing: `authentication(key)` does. */
   readonly authenticationProviderKeys: readonly string[]
+  /** Each authentication provider's label, or its key when it has none, by provider key. */
+  readonly authenticationProviderLabels: Readonly<Record<string, string>>
 
   /** Read from the manifest on every access, never copied: authority is re-read. */
   readonly authorization: AuthorizationConfig
@@ -51,6 +53,8 @@ interface Host {
   /** The declared webhook settings, `{}` when the stanza is absent. */
   readonly webhooks: WebhooksConfig
   readonly cookieName: string
+  /** The `authentication.passkeys` stanza, or `undefined` without it. */
+  readonly passkeys: PasskeysConfig | undefined
   /** The declared agents with their tokens still unresolved; resolve through `resolve`. */
   readonly agents: Readonly<Record<string, { label: string, token: unknown }>>
   readonly defaultBucket: string
@@ -78,6 +82,11 @@ function languageNotConfigured (language: string, configured: string[]): HostErr
     ? `Configured languages: ${configured.join(', ')}.`
     : 'No language adapters are configured at all.'
   return new HostError('language/not-configured', `No language adapter is configured for '${language}'. ${available}`)
+}
+
+// HST-6
+function labelsOf (providers: AuthenticationProviders): Record<string, string> {
+  return Object.fromEntries(Object.entries(providers).map(([key, { label }]) => [key, label ?? key]))
 }
 
 // HST-9
@@ -196,10 +205,12 @@ function createHost (options: HostOptions): Host {
     databaseForCollection,
     databaseNamed,
     get authenticationProviderKeys () { return Object.keys(providersOf('authentication')) },
+    get authenticationProviderLabels () { return labelsOf(config.authentication.providers) },
     get authorization () { return config.authorization },
     get security () { return config.security },
     get webhooks () { return config.webhooks ?? {} },
     get cookieName () { return config.authentication.cookieName },
+    get passkeys () { return config.authentication.passkeys },
     get agents () { return config.authentication.agents ?? {} },
     get defaultBucket () { return config.storage.defaultBucket },
     get pathDelimiter () { return config.storage.pathDelimiter ?? DEFAULT_PATH_DELIMITER },

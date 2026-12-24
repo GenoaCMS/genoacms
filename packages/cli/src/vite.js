@@ -39,7 +39,7 @@ function spawnVite (coreDir, args, env) {
  * Runs one of core's scripts with core's aliases (`$lib`, the virtual manifest), which is what
  * `vite-node` did. `vite-node` is a devDependency of core, so user installs do not have it.
  */
-async function runCoreScript (coreDir, script, env) {
+async function runCoreScript (coreDir, script, env, use) {
   replaceGenoaVariables(env)
   const { createServer } = await import(pathToFileURL(resolveFromProject('vite', coreDir)).href)
   const server = await createServer({
@@ -50,7 +50,8 @@ async function runCoreScript (coreDir, script, env) {
     logLevel: 'error'
   })
   try {
-    await server.ssrLoadModule(join(coreDir, script))
+    const module = await server.ssrLoadModule(join(coreDir, script))
+    await use?.(module)
   } finally {
     await server.close()
   }

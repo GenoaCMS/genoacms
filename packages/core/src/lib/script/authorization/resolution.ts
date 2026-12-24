@@ -68,8 +68,8 @@ function resolveRoles (roles: Role[], names: string[]): { resolved: Role[], miss
   return { resolved, missing }
 }
 
-function deniedResolution (subject: string, warnings: string[]): Resolution {
-  return { context: createAuthContext(subject, []), known: false, warnings }
+function deniedResolution (subject: string, warnings: string[], fromDeclarationsOnly = false): Resolution {
+  return { context: createAuthContext(subject, [], fromDeclarationsOnly), known: false, warnings }
 }
 
 /**
@@ -94,7 +94,7 @@ function resolveSubject (subject: string, source: AuthorizationSource): Resoluti
   }
 
   const user = findUser(source.users, subject)
-  if (user === undefined) return deniedResolution(subject, [])
+  if (user === undefined) return deniedResolution(subject, [], source.declarationsOnly) // AUTHN-5
 
   const { resolved, missing } = resolveRoles(source.roles, user.roles)
   const warnings = missing.map(name => `unknown-role: '${name}' referenced by subject '${subject}'`)

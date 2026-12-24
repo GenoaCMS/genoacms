@@ -53,6 +53,10 @@ code they sign. A subordinate signing it could rewrite the rule that retires it.
 | **`signedDocument.server.ts`** | The read-verify core, shared. Two paths: one resolves through the registry, one terminates at the anchor — which is what makes the chain finite. |
 | **`rootRotation.server.ts`** | Replaces the anchor. Reached only through `npm run rotate-root`, which refuses without explicit confirmation. |
 
+`derivedKeys.ts` derives the keys that are computed from the root seed and never stored: the one for
+session tokens, the one of the passkey document and the one for the challenges of adding a passkey. The
+passkey document's key is in no registry, and `../passkeys/` verifies the document with it alone.
+
 `../securityPolicy/` holds the signed policy document that this module reads for the rotation
 interval. It lives outside `signing/` because it is not about keys — guard ceilings and the fetch
 origin allowlist join it as those are built.
@@ -66,6 +70,7 @@ document from the bucket
   └─ peekUnverifiedHeader()      keyId, for lookup only — named for what it is
   └─ resolve the key
        ├─ root-signed documents  -> the trust anchor directly        (registry, policy)
+       ├─ the passkey document   -> the passkey key, from the root seed
        └─ everything else        -> keyResolver -> registry lookup   (manifests)
   └─ verify()                    signature over { alg, keyId, type, payload }
   └─ parse                       schema validation

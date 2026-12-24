@@ -497,3 +497,166 @@ describe('the webhooks stanza', () => {
     }
   })
 })
+
+const INVALID_LABEL = 'must be 1 to 64 characters on one line, without surrounding whitespace'
+const INTEGER_KEY = 'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'
+const LINE_BREAKS = ['\n', '\r', '\u2028', '\u2029']
+const VALID_LABELS = ['A', 'a'.repeat(64), '😀'.repeat(64)]
+const INVALID_LABELS: unknown[] = ['', 'a'.repeat(65), ...LINE_BREAKS.map(lineBreak => `Staff${lineBreak}account`), ' Guest', 'Guest ', 5, null]
+
+function labelled (label: unknown): Record<string, any> {
+  const config = baseConfig()
+  config.authentication.providers.array.label = label
+  return config
+}
+
+describe('a provider\'s label', () => {
+  it('CFG-4: authenticationProvider carries a label, and none when none is given', async () => {
+    const source = [
+      "import { authenticationProvider, inline } from '@genoacms/config'",
+      `const config = ${JSON.stringify(baseConfig())}`,
+      'const options = () => ({ credentials: inline([]) })',
+      'config.authentication.providers = {',
+      "  guest: authenticationProvider('fake-auth', options(), { label: 'Guest' }),",
+      "  empty: authenticationProvider('fake-auth', options(), {}),",
+      "  plain: authenticationProvider('fake-auth', options())",
+      '}',
+      'export default config'
+    ].join('\n')
+    const { root } = project({ config: source, linkConfigPackage: true })
+
+    const { providers } = (await loadConfig({ root, mode: 'development', onWarning: silent })).config.authentication as { providers: Record<string, object> }
+
+    expect(providers.guest).toHaveProperty('label', 'Guest')
+    expect(Object.keys(providers.empty)).not.toContain('label')
+    expect(Object.keys(providers.plain)).not.toContain('label')
+  })
+
+  it('LDR-24, LDR-17: a valid label reaches the manifest', async () => {
+    for (const label of VALID_LABELS) {
+      clearLoadCache()
+      const { root } = project({ config: configSource(labelled(label)) })
+
+      const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+      expect(manifest.config.authentication.providers.array, label).toHaveProperty('label', label)
+    }
+  })
+
+  it('LDR-24: any other label is refused', async () => {
+    for (const label of INVALID_LABELS) {
+      clearLoadCache()
+
+      expect(await issuesOf(labelled(label)), JSON.stringify(label)).toEqual([
+        { code: 'config/invalid-label', path: 'authentication.providers.array.label', message: INVALID_LABEL }
+      ])
+    }
+  })
+
+  it('LDR-12: the message says that providers are offered in key order', async () => {
+    const config = baseConfig()
+    config.authentication.providers = { 1: config.authentication.providers.array }
+
+    expect(await issuesOf(config)).toContainEqual({ code: 'config/integer-key', path: 'authentication.providers.1', message: INTEGER_KEY })
+  })
+})
+
+const INVALID_ORIGIN = 'must be the origin people open the CMS at, such as https://cms.example.com'
+const PASSKEY_ORIGINS = ['https://cms.example.com', 'https://cms.example.com:8443', 'http://localhost:5173', 'https://localhost']
+const REFUSED_ORIGINS: Array<{ origin: unknown }> = [
+  undefined,
+  '',
+  5,
+  'https://cms.example.com/',
+  'https://cms.example.com/admin',
+  'https://CMS.example.com',
+  'https://cms.example.com:443',
+  'http://cms.example.com',
+  'ftp://cms.example.com',
+  'https://192.0.2.1',
+  'https://[2001:db8::1]'
+].map(origin => ({ origin }))
+
+function withPasskeys (passkeys: unknown): Record<string, any> {
+  const config = baseConfig()
+  config.authentication.passkeys = passkeys
+  return config
+}
+
+const invalidPasskeys = (path: string, message: string): ConfigIssue => ({ code: 'config/invalid-passkeys', path, message })
+
+describe('the passkeys stanza', () => {
+  it.each(PASSKEY_ORIGINS.map(origin => ({ origin })))('LDR-25, LDR-17: a passkeys stanza reaches the manifest: $origin', async ({ origin }) => {
+    for (const passkeys of [{ origin }, { origin, label: 'Security key' }]) {
+      clearLoadCache()
+      const { root } = project({ config: configSource(withPasskeys(passkeys)) })
+
+      const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+      expect((manifest.config.authentication as { passkeys?: unknown }).passkeys).toEqual(passkeys)
+    }
+  })
+
+  it.each(REFUSED_ORIGINS)('LDR-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
+    expect(await issuesOf(withPasskeys({ origin }))).toEqual([invalidPasskeys('authentication.passkeys.origin', INVALID_ORIGIN)])
+  })
+
+  it('LDR-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
+    const origin = 'https://cms.example.com'
+    const notAnObject = invalidPasskeys('authentication.passkeys', 'must be an object')
+    const cases: Array<[unknown, ConfigIssue]> = [
+      [true, notAnObject],
+      [null, notAnObject],
+      [[], notAnObject],
+      ...['', 'a'.repeat(65), 'Pass\nkey', 'Passkey ', ' Passkey'].map((label): [unknown, ConfigIssue] =>
+        [{ origin, label }, invalidPasskeys('authentication.passkeys.label', INVALID_LABEL)]),
+      [{ origin, rpId: 'cms.example.com' }, invalidPasskeys('authentication.passkeys.rpId', 'is not a passkey setting')]
+    ]
+
+    for (const [passkeys, issue] of cases) {
+      clearLoadCache()
+      expect(await issuesOf(withPasskeys(passkeys)), JSON.stringify(passkeys)).toEqual([issue])
+    }
+  })
+
+  it('LDR-1: with passkeys the authentication providers may be empty, but not absent', async () => {
+    const passkeys = { origin: 'https://cms.example.com' }
+    const missing = { code: 'config/missing-providers', path: 'authentication.providers', message: 'at least one provider is required' }
+    const withAuthentication = (authentication: object) => ({ ...baseConfig(), authentication: { cookieName: '__session', ...authentication } })
+
+    expect(await issuesOf(withAuthentication({ providers: {}, passkeys }))).toEqual([])
+    clearLoadCache()
+    expect(await issuesOf(withAuthentication({ providers: {} }))).toEqual([missing])
+    clearLoadCache()
+    expect(await issuesOf(withAuthentication({ passkeys }))).toEqual([missing])
+    clearLoadCache()
+    expect(await issuesOf({ ...withPasskeys(passkeys), languages: { providers: {} } }))
+      .toEqual([{ ...missing, path: 'languages.providers' }])
+  })
+
+  it('TIR-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
+    const assignments = { 'passkey:filip': ['Administrator'] }
+    const declaring = withPasskeys({ origin: 'https://cms.example.com' })
+    declaring.authorization.assignments = assignments
+    const without = baseConfig()
+    without.authorization.assignments = assignments
+
+    expect(await issuesOf(declaring)).toEqual([])
+    clearLoadCache()
+    expect(codesAt(await issuesOf(without))).toEqual(['authorization/unknown-provider authorization.assignments.passkey:filip'])
+  })
+
+  it('TIR-1: no authentication provider may be named passkey', async () => {
+    const reserved = {
+      code: 'authentication/provider-key',
+      path: 'authentication.providers.passkey',
+      message: 'authentication/provider-key: passkey is reserved for the passkeys of GenoaCMS itself; rename the provider.'
+    }
+
+    for (const config of [withPasskeys({ origin: 'https://cms.example.com' }), baseConfig()]) {
+      clearLoadCache()
+      config.authentication.providers.passkey = config.authentication.providers.array
+      expect(await issuesOf(config)).toEqual([reserved])
+    }
+  })
+})

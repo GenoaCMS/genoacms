@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { inject } from 'vitest'
 import { Storage } from '@google-cloud/storage'
@@ -24,6 +25,16 @@ export async function whileHeld<T> (name: string, action: () => Promise<T>): Pro
   } finally {
     await file.setMetadata({ temporaryHold: false })
   }
+}
+
+/** The object of the pending sign-in that the token names (AUTHN-16). */
+export function pendingSignInName (token: string): string {
+  return `.genoacms/security/sign-in/pending-${createHash('sha256').update(token, 'utf8').digest('hex')}.json`
+}
+
+export async function objectExists (name: string): Promise<boolean> {
+  const [exists] = await testBucket().file(name).exists()
+  return exists
 }
 
 /** Removes everything core keeps in the test bucket and in its secrets file, so each run bootstraps an instance of its own. */

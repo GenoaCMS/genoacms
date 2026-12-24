@@ -6,17 +6,21 @@ import {
   deleteUserRole,
   assignUserAccountRoles,
   upsertUserAccount,
+  createUserPasskeyAccount,
+  createUserSetupLink,
   removeUserAccount
 } from '#lib/script/configuration/user.server.js'
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
-import { host } from '#lib/script/host.server.js'
+import { providerKeys, PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
+import { answer } from '../answer.server'
+import { passkeyAnswer } from '../passkeyAnswer.server'
 import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import type { GrantableResources } from '#lib/script/configuration/resources.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { isString, settle, settledValue } from '#lib/script/utils.js'
-import { PermissionDeniedError, hasPermission } from '#lib/script/authorization/enforce.js'
+import { hasPermission } from '#lib/script/authorization/enforce.js'
 import { error, fail, type Actions } from '@sveltejs/kit'
 import type { AdministrationResult } from '#lib/script/authorization/administration.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
@@ -46,7 +50,7 @@ export const load = async ({ locals }) => {
     ...result.value,
     resources: settledValue(resources),
     agents: settledValue(agents),
-    authProviders: [...host.authenticationProviderKeys]
+    authProviders: providerKeys()
   }
 }
 
@@ -79,16 +83,6 @@ function parseGrants (raw: FormDataEntryValue | null): Grant[] | undefined {
  */
 function selectedRoleNames (data: FormData): string[] {
   return data.getAll('roles').filter(isString).filter(name => name.length > 0)
-}
-
-/** AGT-3: a refusal of an agent action is an answer, not a fault. */
-async function answer<T> (run: () => Promise<T>, success: (value: T) => object) {
-  try {
-    return success(await run())
-  } catch (cause) {
-    if (cause instanceof PermissionDeniedError) throw cause
-    return fail(409, { reason: cause instanceof Error ? cause.message : String(cause) })
-  }
 }
 
 export const actions = withPermissionActions({
@@ -170,6 +164,9 @@ export const actions = withPermissionActions({
     const email = data.get('email')
     const roles = selectedRoleNames(data)
 
+    if (provider === PASSKEY_PROVIDER && subject === null) {
+      return report(await createUserPasskeyAccount(ctx, { email: isString(email) ? email : '', roles }))
+    }
     if (!isString(subject) || subject.length === 0) return fail(400, { reason: 'user/subject-required' })
     if (!isString(provider) || provider.length === 0) return fail(400, { reason: 'user/provider-required' })
 
@@ -178,6 +175,14 @@ export const actions = withPermissionActions({
       email: isString(email) ? email : '',
       roles
     }))
+  },
+
+  createSetupLink: async ({ request, locals }) => {
+    const ctx = requireAuthContext(locals)
+    const subject = (await request.formData()).get('subject')
+    if (!isString(subject)) return fail(400, { reason: 'user/subject-required' })
+
+    return await passkeyAnswer(() => createUserSetupLink(ctx, subject), link => ({ link }))
   },
 
   assignRoles: async ({ request, locals }) => {

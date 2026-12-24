@@ -29,6 +29,27 @@ describe('deriveSessionKey', () => {
   })
 })
 
+describe('the keys of the passkeys', () => {
+  const modulePath = './derivedKeys'
+
+  const hkdfOf = (label: string): string =>
+    hex(new Uint8Array(hkdfSync('sha256', seed, new Uint8Array(0), label, 32)))
+
+  it('PKY-1, PKY-12: the keys of the passkeys are what HKDF gives, each under its own label', async () => {
+    const { derivePasskeyDocumentSeed, derivePasskeyAddKey } = await import(/* @vite-ignore */ modulePath)
+
+    const documentSeed: Uint8Array = derivePasskeyDocumentSeed(seed)
+    const addKey: Uint8Array = derivePasskeyAddKey(seed)
+
+    expect(hex(documentSeed)).toBe(hkdfOf('genoacms:passkey-document:v1'))
+    expect(hex(addKey)).toBe(hkdfOf('genoacms:passkey-add:v1'))
+    for (const key of [documentSeed, addKey]) {
+      expect(key).toHaveLength(32)
+      expect(hex(key)).not.toBe(hex(deriveSessionKey(seed)))
+    }
+  })
+})
+
 describe('domain separation', () => {
   it('is unrelated to the signing key the same seed produces', () => {
     // The property that makes reusing the seed sound: one seed, two unrelated outputs.

@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 prefix: K
 codes: [CFG, LDR]
-verified: 0bf6d1d4
+verified: af084cf7
 ---
 
 # Configuration
@@ -211,13 +211,15 @@ the file itself first, then every file it imported.
 ```ts
 interface ProviderEntry<S extends string = string, O = unknown> { readonly adapter: S, readonly options: O }
 type Providers = Record<string, ProviderEntry>
+type AuthenticationProviders = Record<string, ProviderEntry & { readonly label?: string }>
 
-interface Config<AP extends Providers, DP extends Providers, SP extends Providers,
+interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> {
   authentication: {
-    providers: AP                     // tried in key order; the first Identity wins
+    providers: AP                     // offered on the login page in key order, each by its label (AUTHN-15)
     cookieName: string
     agents?: Record<string, { label: string, token: Secret<string> }>   // keyed by agent:<name>
+    passkeys?: { origin: string, label?: string }   // passkeys.md
   }
   database: { providers: DP, databases: Record<string, { provider: keyof DP & string, collections: CollectionReference[] }> }
   storage: {
@@ -250,6 +252,8 @@ Under `tsc --strict`, a bucket or database naming a provider not in its `provide
 `deploymentTarget` each take an adapter specifier and its options and return `{ adapter, options }`. Each types the options by its
 service's registry (CD16): a registered specifier takes its registered option type, a bare object
 in a `Secret` field is a type error, and `secretsProvider` refuses `secret()` in any field (REF-7).
+`authenticationProvider` takes a third, optional argument `{ label?: string }` and returns
+`{ adapter, options, label }`, without `label` when none is given.
 The helpers evaluate inside a config file.
 
 - Test: `packages/config/src/load/loader.test.ts` (unverified: the type errors, which `tsc` checks in `packages/config/test/types/config.test.ts` without a report)
@@ -258,7 +262,7 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (CFG-2), loads
-its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22, LDR-23 and the agent rules of
+its descriptors (LDR-16) and applies LDR-1 to LDR-14, LDR-22 to LDR-25 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGT-1, AGT-5), then builds the manifest (LDR-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
 `secrets.providers`, `languages.providers` and `deployment.targets`; its path is
@@ -271,7 +275,8 @@ plain objects, or the issue `config/missing-stanza` at the stanza's name reads `
 be an object`. When `authentication` is a plain object, `authentication.providers` is a plain object
 with at least one key, or `config/missing-providers` at `authentication.providers` reads `at least
 one provider is required`; the same holds for `languages.providers` when `languages` is a plain
-object. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
+object. With `authentication.passkeys` present, `authentication.providers` may be
+empty. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
 `config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor specifier>',
 options: { … } }`.
 
@@ -396,7 +401,32 @@ name a key of deployment.targets`.
 
 A provider key, bucket name or database name matching `^(0|[1-9][0-9]*)$` gives `config/integer-key`
 at its path: `integer-like keys are reordered by JavaScript, which would change the order providers
-are tried in; use a name`.
+are offered in; use a name`.
+
+- Test: `packages/config/src/load/loader.test.ts`
+- Level: unit
+
+#### LDR-24 · A provider's label
+
+The `label` of an entry of `authentication.providers` is absent, or a string of 1 to 64 characters with
+no line break and no whitespace at either end. Any other value gives the issue `config/invalid-label` at
+`authentication.providers.<key>.label`, reading `must be 1 to 64 characters on one line, without
+surrounding whitespace`. The manifest carries it with the entry (LDR-17).
+
+- Test: `packages/config/src/load/loader.test.ts`
+- Level: unit
+
+#### LDR-25 · The passkeys stanza
+
+`authentication.passkeys` is absent, or a plain object with the member `origin`, optionally `label`, and no other. Otherwise the issue
+`config/invalid-passkeys` is at `authentication.passkeys`, or at the member:
+
+| Member | Rule | Reads |
+| :-- | :-- | :-- |
+| the stanza | a plain object | `must be an object` |
+| `origin` | a string equal to the origin a URL parser reads from it, whose host is a name and no IP address, with `https:`, or `http:` for the host `localhost` | `must be the origin people open the CMS at, such as https://cms.example.com` |
+| `label` | LDR-24's rule | LDR-24's reason |
+| any other | none allowed | `is not a passkey setting` |
 
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit

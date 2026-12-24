@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page, type Response } from 'playwright'
+import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page, type Response } from 'playwright'
 import type { RunningServer, User } from './server'
 
 export interface Session {
@@ -31,6 +31,13 @@ export async function closeBrowser (): Promise<void> {
   browser = undefined
 }
 
+/** A fresh browser context on the server, signed out. */
+export async function freshSession (server: RunningServer, options: BrowserContextOptions = {}): Promise<Session> {
+  if (browser === undefined) throw new Error('launchBrowser first')
+  const context = await browser.newContext({ ...options, baseURL: server.origin })
+  return { context, page: await context.newPage() }
+}
+
 /**
  * A fresh browser context signed in through the login form, on the dashboard.
  *
@@ -38,16 +45,14 @@ export async function closeBrowser (): Promise<void> {
  * other dialog is left to the test.
  */
 export async function signedInSession (server: RunningServer, user: User): Promise<Session> {
-  if (browser === undefined) throw new Error('launchBrowser first')
-  const context = await browser.newContext({ baseURL: server.origin })
-  const page = await context.newPage()
+  const { context, page } = await freshSession(server)
   page.on('dialog', async dialog => { if (dialog.type() === 'beforeunload') await dialog.accept() })
   await page.goto('/login')
-  await page.getByPlaceholder('Username').fill(user.email)
-  await page.getByPlaceholder('Password').fill(user.password)
+  await page.getByPlaceholder('Email', { exact: true }).fill(user.email)
+  await page.getByPlaceholder('Password', { exact: true }).fill(user.password)
   await Promise.all([
     page.waitForURL('**/dashboard'),
-    page.getByRole('button', { name: 'Login' }).click()
+    page.getByRole('button', { name: 'Sign in', exact: true }).click()
   ])
   return { context, page }
 }

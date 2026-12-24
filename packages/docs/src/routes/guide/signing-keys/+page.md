@@ -22,6 +22,9 @@ That is why the screen manages subordinate keys and the root is
 The screen shows the root public key so you can copy it into a consumer, and offers nothing that
 changes it.
 
+With [passkeys](/guide/passkeys) in the config, rotating the root also ends every passkey, setup link and
+session signed in with a passkey.
+
 ## Rotating
 
 **Rotation happens on its own.** `security.subordinateKeyRotationDays` sets the interval — 90 days

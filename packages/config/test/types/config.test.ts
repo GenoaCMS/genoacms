@@ -98,3 +98,31 @@ loggingProvider('a/logging', { projectId: 'p' })
 loggingProvider('a/logging', { projectId: 1 })
 // @ts-expect-error
 loggingProvider('a/logging', {})
+
+// CFG-3, CFG-4
+authenticationProvider('unregistered/auth', {}, { label: 'Staff' })
+// @ts-expect-error
+authenticationProvider('unregistered/auth', {}, { label: 1 })
+// @ts-expect-error
+storageProvider('a/storage', { projectId: 'p' }, { label: 'Files' })
+
+// CFG-3, LDR-25
+defineConfig({
+  ...stanzas,
+  authentication: { cookieName: '__session', providers: {}, passkeys: { origin: 'https://cms.example.com', label: 'Security key' } },
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
+})
+
+// LDR-25
+defineConfig({
+  ...stanzas,
+  authentication: {
+    cookieName: '__session',
+    providers: {},
+    // @ts-expect-error
+    passkeys: { label: 'Security key' }
+  },
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
+})

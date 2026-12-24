@@ -43,6 +43,10 @@ async function attachPrincipal (event: RequestEvent): Promise<void> {
   if (typeof payload.sub !== 'string' || typeof payload.provider !== 'string') return
   const context = await getAuthContext(formatHumanPrincipal(payload.provider, payload.sub)) // RES-1, RES-3
   if (context === undefined) return
+  if (context === 'unavailable') {
+    event.locals.authUnavailable = true // ENF-2
+    return
+  }
   // ACT-6, AD4
   event.locals.auth = withRequestIdentity(context, { email: emailOf(payload), address: clientAddressOf(event) })
 }

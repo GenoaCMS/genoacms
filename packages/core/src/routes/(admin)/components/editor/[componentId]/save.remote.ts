@@ -30,9 +30,9 @@ export const saveComponentRemote = form('unchecked', async (data: { uid: string,
   const isValid = validate(data)
   if (!isValid) return { status: 'fail', text: 'Invalid data' }
 
+  const ctx = requireAuthContext(getRequestEvent().locals) // ENF-2
+
   try {
-    // A remote function has no `locals` parameter; the request context is fetched rather than passed.
-    const ctx = requireAuthContext(getRequestEvent().locals)
     const saved = await saveUserComponentBody(ctx, data.uid, data.body, data.version)
     return {
       status: 'success',
@@ -43,7 +43,7 @@ export const saveComponentRemote = form('unchecked', async (data: { uid: string,
     }
   } catch (e) {
     console.log(e)
-    await recordIfDenied(getRequestEvent().locals.auth, e) // ACT-4
+    await recordIfDenied(ctx, e) // ACT-4
     return { status: 'fail', text: e instanceof Error ? e.message : String(e) }
   }
 })

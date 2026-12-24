@@ -122,7 +122,7 @@ Opens the default bucket's storage provider and offers a menu: delete a collecti
 genoa roles [--config <file>] [--mode <mode>]
 ```
 
-Composes a role or an assignment and prints it as JavaScript to paste into `authorization` in the config. It writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none. A database read or write grant may be narrowed to fields. An assignment lists the roles the config declares. A config that cannot be loaded is reported as a warning, and composing goes on. A role name that is not a JavaScript identifier is printed as a JSON string.
+Composes a role or an assignment and prints it as JavaScript to paste into `authorization` in the config. It writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none. A database read or write grant may be narrowed to fields. An assignment offers the providers the config declares, then `passkey` when the config has `authentication.passkeys`, and lists the roles the config declares. A config that cannot be loaded is reported as a warning, and composing goes on. A role name that is not a JavaScript identifier is printed as a JSON string.
 
 ### `genoa rotate-root`
 
@@ -130,11 +130,28 @@ Composes a role or an assignment and prints it as JavaScript to paste into `auth
 genoa rotate-root [--config <file>] [--mode <mode>]
 ```
 
-Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's rotation script.
+Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's rotation script. When the config has `authentication.passkeys`, or cannot be loaded, the warning also says that every passkey, setup link and session signed in with a passkey ends.
+
+### `genoa passkey-link`
+
+```
+genoa passkey-link [subject] [--config <file>] [--mode <mode>]
+genoa passkey-link filip --config genoa.config/production.ts
+```
+
+Makes a setup link for the person `passkey:<subject>` and prints it as the last line of standard output; outside a terminal it is the only line there. Without a subject it asks for one in a terminal, and fails with `cli/missing-subject` outside one. In a terminal it asks which email to show for a person declared in the config. It fails with `passkeys/not-configured` without `authentication.passkeys`, with `passkeys/unknown-person: <subject>` for somebody who is not known, and with `passkeys/unavailable: <reason>` when that cannot be told. A cancelled question changes nothing. The link works once, for 24 hours, and replaces the person's open link.
+
+### `genoa passkey-reset`
+
+```
+genoa passkey-reset [--config <file>] [--mode <mode>]
+```
+
+Warns that every passkey, every open setup link and every session signed in with a passkey ends, and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. It fails with `passkeys/not-configured` without `authentication.passkeys`.
 
 ## Environment passed to Vite
 
-`dev` and `build` run Vite from core's installation, with core as the working directory; `rotate-root` loads core's rotation script through Vite inside the CLI's own process. All three pass these variables:
+`dev` and `build` run Vite from core's installation, with core as the working directory; `rotate-root`, `passkey-link` and `passkey-reset` load a script of core through Vite inside the CLI's own process. All of them pass these variables:
 
 | Variable | Value |
 | :-- | :-- |

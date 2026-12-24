@@ -19,11 +19,15 @@ function getCache (): GrantCache {
   return cache
 }
 
-/** The context for an authenticated principal key, or `undefined` if it is not a principal here. */
-async function getAuthContext (subject: string): Promise<AuthContext | undefined> {
+/**
+ * The context for an authenticated principal key, `undefined` if it is not a principal here, or
+ * `unavailable` while that cannot be told (ENF-2, TIR-3).
+ */
+async function getAuthContext (subject: string): Promise<AuthContext | 'unavailable' | undefined> {
   const { grantCacheSeconds } = await cachedAccessPolicy()
-  const resolution = await getCache().get(subject, grantCacheSeconds)
-  return resolution.known ? resolution.context : undefined
+  const { known, context } = await getCache().get(subject, grantCacheSeconds)
+  if (known) return context
+  return context.fromDeclarationsOnly ? 'unavailable' : undefined
 }
 
 /** Called after this instance changes a user's roles, so the change is not delayed by the window. */

@@ -45,6 +45,19 @@ function withShellEnvironment (shell, run) {
   return Promise.resolve().then(run).finally(restore)
 }
 
+function coreWithViteServerRecording (events) {
+  const coreDir = coreWithViteServer()
+  globalThis.genoaViteEvents = events
+  writeFileSync(join(coreDir, 'node_modules', 'vite', 'index.js'), `export async function createServer () {
+  return {
+    ssrLoadModule: async (path) => ({ path }),
+    close: async () => { globalThis.genoaViteEvents.push(['closed']) }
+  }
+}
+`)
+  return coreDir
+}
+
 const SHELL_GENOA = { GENOA_CONFIG: '/shell/genoa.config.ts', GENOA_TARGET: 'aws', GENOA_STRAY: 'x' }
 
 function exitingWith (code) {
@@ -94,5 +107,30 @@ describe('spawnVite', () => {
     for (const key of Object.keys(SHELL_GENOA)) assert.equal(Object.hasOwn(during, key), false, key)
     assert.equal(during.GENOA_PROJECT, '/p')
     assert.equal(during.GENOA_MODE, 'development')
+  })
+})
+
+describe('runCoreScript', () => {
+  test('CLI-5: a script\'s module is used before the server closes', async () => {
+    const env = { GENOA_PROJECT: '/p', GENOA_MODE: 'development' }
+    const events = []
+    const coreDir = coreWithViteServerRecording(events)
+    const loaded = { path: join(coreDir, 'scripts/passkeys.ts') }
+    const refusal = new Error('the use failed')
+
+    await withShellEnvironment({}, () => runCoreScript(coreDir, 'scripts/passkeys.ts', env, async (module) => {
+      await new Promise(resolve => setImmediate(resolve))
+      events.push(['used', module])
+    }))
+
+    assert.deepEqual(events, [['used', loaded], ['closed']])
+
+    events.length = 0
+    await assert.rejects(withShellEnvironment({}, () => runCoreScript(coreDir, 'scripts/passkeys.ts', env, async () => {
+      events.push(['used'])
+      throw refusal
+    })), refusal)
+
+    assert.deepEqual(events, [['used'], ['closed']])
   })
 })

@@ -24,9 +24,14 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', () => ({
   accessPolicy: async () => ({ accessTokenMinutes: 15, refreshTokenDays: 14, grantCacheSeconds: 30 })
 }))
 vi.mock('#lib/script/auth/providers.server.js', () => ({
-  signIn: async () => logged.signIn === 'failed'
-    ? { outcome: 'failed', failure: 'invalid-credentials' }
-    : { outcome: 'signed-in', provider: 'array', identity: { subject: 'subject-1', email: 'admin@example.com' } },
+  firstScreenOf: async () => [{
+    id: 'password',
+    label: 'Email and password',
+    step: { kind: 'form', fields: [{ name: 'email', label: 'Email', type: 'email' }, { name: 'password', label: 'Password', type: 'password' }] }
+  }],
+  respond: async () => logged.signIn === 'failed'
+    ? { kind: 'failed', failure: 'invalid-credentials', retry: false }
+    : { kind: 'identity', identity: { subject: 'subject-1', email: 'admin@example.com' } },
   revalidate: async () => null
 }))
 vi.mock('#lib/script/authorization/resolution.server.js', () => ({ resolvePrincipal: async () => ({ known: true, warnings: [] }) }))
@@ -38,10 +43,23 @@ vi.mock('#lib/script/auth/session.server.js', () => ({
 vi.mock('#lib/script/auth/limits.server.js', () => ({
   checkLimits: async () => 'allowed',
   recordFailure: async () => undefined,
-  clearPair: async () => undefined
+  clearFailures: async () => undefined
 }))
 
-const { login, logout } = await import('#lib/script/auth/auth.server.js')
+const { logout } = await import('#lib/script/auth/auth.server.js')
+const { submitSignIn } = await import('#lib/script/auth/signIn.server.js')
+
+const fieldsOf = (email: string, password: string): FormData => {
+  const data = new FormData()
+  data.set('field.email', email)
+  data.set('field.password', password)
+  return data
+}
+
+async function login (email: string, password: string, cookies: Cookies, address: string): Promise<void> {
+  const { outcome } = await submitSignIn({ provider: 'array', option: 'password', data: fieldsOf(email, password) }, cookies, address)
+  if (outcome !== 'signed-in') throw new Error(outcome)
+}
 
 function cookieJar (): Cookies {
   const jar = new Map<string, string>()
@@ -108,11 +126,10 @@ describe('sessions', () => {
 
   it('ACT-3, ACT-6: the sign-in route records the client\'s address', async () => {
     const { actions } = await import('../../../routes/login/+page.server')
-    const body = new FormData()
-    body.set('username', IDENTITY.email)
-    body.set('password', 'password')
+    const url = new URL('http://localhost/login?/submit&provider=array&option=password')
+    const request = new Request(url, { method: 'POST', body: fieldsOf(IDENTITY.email, 'password') })
 
-    await actions.default({ request: new Request('http://localhost/login', { method: 'POST', body }), cookies: cookieJar(), getClientAddress: () => ADDRESS } as never).catch(() => undefined)
+    await actions.submit({ request, url, locals: {}, cookies: cookieJar(), getClientAddress: () => ADDRESS } as never).catch(() => undefined)
 
     expect((await verifiedEntry(logged.records[0])).actor.address).toBe(ADDRESS)
   })

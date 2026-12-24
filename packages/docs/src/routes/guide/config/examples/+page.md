@@ -22,6 +22,7 @@ service account, so the config holds no credential.
 Before the first deploy:
 
 - **Authentication.** Enable Firebase Authentication (or Identity Platform) with email and password sign-in in `my-project`, and create the users there. The first administrator's `authorization.assignments` key is `<provider>:<uid>`, the provider's key and that user's UID.
+- **Second factors** (optional). Users with an authenticator app enrolled are asked for its code. That needs Identity Platform with TOTP enabled, and the option `apiKey: secret('GENOACMS_IDENTITY_API_KEY')` on the authentication provider: an API key restricted to the Identity Toolkit API. Create the secret before you deploy, or nobody can sign in. Codes by SMS are not supported.
 - **Runtime service account** (`serviceAccount` above): `roles/storage.objectAdmin` on each bucket, `roles/datastore.user`, `roles/secretmanager.admin` or a narrower custom role, `roles/iam.serviceAccountTokenCreator` on itself (for signed URLs), and `roles/firebaseauth.viewer`.
 - **You, deploying:** `roles/cloudfunctions.developer`, and `roles/iam.serviceAccountUser` on the runtime service account. `genoa deploy` uses your Application Default Credentials (`gcloud auth application-default login`), since the target sets no `credentials`.
 

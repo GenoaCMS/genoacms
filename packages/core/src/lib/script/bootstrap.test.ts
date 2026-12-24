@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
 
 /**
  * Drives the real bootstrap with storage and secrets replaced by in-memory stubs.
@@ -55,6 +55,7 @@ vi.mock('#lib/script/utils.server.js', () => ({
 }))
 
 const declaredRoles: { value: unknown } = { value: undefined }
+const declaredPasskeys: { value: unknown } = { value: undefined }
 
 vi.mock('#lib/script/host.server.js', async () => {
   const { authorizationFor } = await import('../../../genoa.config/authorization')
@@ -63,6 +64,7 @@ vi.mock('#lib/script/host.server.js', async () => {
     host: {
       get authorization () { return { ...authorizationFor('array'), roles: declaredRoles.value, assignments: {} } },
       security,
+      get passkeys () { return declaredPasskeys.value },
       defaultBucket: 'test-bucket'
     }
   }
@@ -259,6 +261,106 @@ describe('rotating the root trust anchor', () => {
     const registry = JSON.parse(objects.get(registryPath) as string)
     expect(registry.payload.keys.map((k: { keyId: string }) => k.keyId)).not.toContain(roles.keyId)
   })
+})
+
+describe('rotating the root with passkeys', () => {
+  const passkeysPath = '.genoacms/security/passkeys.json'
+  const passkeysMark = 'GENOACMS_PASSKEYS_SEQUENCE'
+
+  const storeOldPasskeys = async (): Promise<void> => {
+    const { passkeySigned } = await import('./testing/keyManifests')
+    const people = { ada: { passkeys: [] } }
+    objects.set(passkeysPath, JSON.stringify(passkeySigned({ sequence: 9, endedAt: 0, people })))
+    secrets.set(passkeysMark, '3')
+  }
+
+  const rotate = async () => {
+    const { rotateRootKey } = await import('./signing/rootRotation.server')
+    return await rotateRootKey()
+  }
+
+  const useThePasskeyKey = async (): Promise<void> => {
+    const { changePasskeys } = await import('./passkeys/store.server')
+    await changePasskeys(document => document)
+  }
+
+  const storedSeed = async (): Promise<string> => {
+    const { ROOT_SEED_SECRET } = await import('./testing/keyManifests')
+    return secrets.get(ROOT_SEED_SECRET) as string
+  }
+
+  const verifiedUnder = async (encodedSeed: string, envelope: unknown) => {
+    const { passkeyKeypairOf } = await import('./testing/keyManifests')
+    const { verify } = await import('./signing/envelope')
+    const { publicKey } = passkeyKeypairOf(new Uint8Array(Buffer.from(encodedSeed, 'base64')))
+    return verify(envelope, 'genoacms.passkeys.v1' as never, { alg: 'ML-DSA-65', publicKey })
+  }
+
+  beforeEach(async () => {
+    freshState()
+    declaredPasskeys.value = { origin: 'https://cms.example.com' }
+    await runBootstrap()
+  }, 60_000)
+
+  afterAll(() => { declaredPasskeys.value = undefined })
+
+  it('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
+    await useThePasskeyKey()
+    const oldSeed = await storedSeed()
+    await storeOldPasskeys()
+    const storage = await import('#lib/script/storage/storage.server.js')
+    const uploaded = vi.spyOn(storage, 'uploadInternalObjectJSON')
+    const before = Date.now()
+
+    const result = await rotate()
+
+    const after = Date.now()
+    const stored = JSON.parse(objects.get(passkeysPath) as string)
+    expect(await verifiedUnder(await storedSeed(), stored))
+      .toEqual({ valid: true, payload: { sequence: 4, endedAt: expect.any(Number), people: {} } })
+    expect(await verifiedUnder(oldSeed, stored)).toMatchObject({ valid: false })
+    expect(secrets.get(passkeysMark)).toBe('4')
+    expect(result.passkeys).toBe('reset')
+    expect(stored.payload.endedAt).toBeGreaterThanOrEqual(before + 10_000)
+    expect(stored.payload.endedAt).toBeLessThanOrEqual(after + 10_000)
+    const conditions = uploaded.mock.calls.filter(([path]) => path === passkeysPath).map(([, , condition]) => condition ?? {})
+    expect(conditions).toEqual([{}])
+  }, 60_000)
+
+  it('PKY-15: a rotation replaces the document whatever the mark holds', async () => {
+    await storeOldPasskeys()
+    secrets.set(passkeysMark, 'x')
+
+    const result = await rotate()
+
+    expect(JSON.parse(objects.get(passkeysPath) as string).payload).toMatchObject({ sequence: 1, people: {} })
+    expect(secrets.get(passkeysMark)).toBe('1')
+    expect(result.passkeys).toBe('reset')
+  }, 60_000)
+
+  it('PKY-15: a reset that fails does not fail the rotation', async () => {
+    const storage = await import('#lib/script/storage/storage.server.js')
+    const upload = storage.uploadInternalObjectJSON
+    vi.spyOn(storage, 'uploadInternalObjectJSON').mockImplementation(async (...args) => {
+      if (args[0] === passkeysPath) throw new Error('bucket refuses')
+      return await upload(...args)
+    })
+
+    const result = await rotate()
+
+    expect(Buffer.from(result.publicKey, 'base64')).toHaveLength(32)
+    expect(result.passkeys).toBe('failed')
+    expect(objects.has(passkeysPath)).toBe(false)
+  }, 60_000)
+
+  it('PKY-15: without the stanza a rotation leaves the passkeys alone', async () => {
+    declaredPasskeys.value = undefined
+
+    const result = await rotate()
+
+    expect(objects.has(passkeysPath)).toBe(false)
+    expect(result.passkeys).toBe('none')
+  }, 60_000)
 })
 
 describe('Tier-1 role declarations', () => {

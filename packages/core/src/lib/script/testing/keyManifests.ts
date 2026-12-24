@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
+import { createHash, createHmac, hkdfSync } from 'node:crypto'
 import { getAlgorithm, ROOT_ALGORITHM, SUBORDINATE_ALGORITHM, type Keypair } from '#lib/script/signing/algorithms.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
-import { sign, toBase64, type DocumentType, type SignedEnvelope } from '#lib/script/signing/envelope.js'
+import { sign, toBase64, type DocumentType, type SignedEnvelope, type SigningKey } from '#lib/script/signing/envelope.js'
 import { ROOT_SEED_SECRET, REGISTRY_SEQUENCE_SECRET, subordinateSeedSecret } from '#lib/script/signing/secretNames.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
@@ -15,6 +15,25 @@ const subordinateAlgorithm = getAlgorithm(SUBORDINATE_ALGORITHM)
 const testRootSeed = new Uint8Array(rootAlgorithm.lengths.seed).fill(4)
 const testRoot: Keypair = rootAlgorithm.generateKeypair(testRootSeed)
 const testRootKeyId = deriveKeyId(testRoot.publicKey)
+
+const derivedFrom = (rootSeed: Uint8Array, label: string): Uint8Array =>
+  new Uint8Array(hkdfSync('sha256', rootSeed, new Uint8Array(0), label, 32))
+
+/** The key pair PKY-1 names, under any root seed. */
+const passkeyKeypairOf = (rootSeed: Uint8Array): Keypair =>
+  subordinateAlgorithm.generateKeypair(derivedFrom(rootSeed, 'genoacms:passkey-document:v1'))
+
+const testPasskeyKeypair = passkeyKeypairOf(testRootSeed)
+const testPasskeyKey: SigningKey & { publicKey: Uint8Array } = {
+  alg: SUBORDINATE_ALGORITHM,
+  keyId: deriveKeyId(testPasskeyKeypair.publicKey),
+  publicKey: testPasskeyKeypair.publicKey,
+  secretKey: testPasskeyKeypair.secretKey
+}
+
+/** The challenge PKY-12 names for a session, under the test root. */
+const testAddChallengeOf = (sessionId: string): string =>
+  createHmac('sha256', derivedFrom(testRootSeed, 'genoacms:passkey-add:v1')).update(sessionId, 'utf8').digest('base64url')
 
 const keyFilePathOf = (keyId: string): string => `.genoacms/keys/public/${keyId}.json`
 
@@ -42,6 +61,10 @@ const keyFileOf = (publicKey: Uint8Array) => ({
 const rootSigned = (type: string, payload: JsonValue): SignedEnvelope =>
   sign(type as DocumentType, payload, { alg: ROOT_ALGORITHM, keyId: testRootKeyId, secretKey: testRoot.secretKey })
 
+/** The passkey document as core reads it. */
+const passkeySigned = (payload: JsonValue): SignedEnvelope =>
+  sign('genoacms.passkeys.v1' as DocumentType, payload, testPasskeyKey)
+
 export {
   MANIFEST_PATH,
   KEY_FILE_PATTERN,
@@ -56,5 +79,9 @@ export {
   subordinateKeypair,
   registeredKeyOf,
   keyFileOf,
-  rootSigned
+  rootSigned,
+  passkeyKeypairOf,
+  testPasskeyKey,
+  testAddChallengeOf,
+  passkeySigned
 }

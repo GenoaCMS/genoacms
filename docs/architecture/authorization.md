@@ -235,7 +235,7 @@ than its record suggests, and only a warning says so.
 
 **ZD15. Outage is distinct from absence, `accessPolicy` fails closed during outages, and denials answer 403 (MAN-2, MAN-3, TIR-3, GRT-5).** Manifest loading creates an empty signed manifest only on `isNotFound(error)`; any other storage, secret-store or registry failure during `resolvePrincipal` falls back to Tier-1 declarations alone without quarantining or caching the fallback (while `loadAuthorizationSource` itself still throws so bootstrap logs `MAN-4` and administration does not act on partial roles). `accessPolicy()` similarly falls back to `STRICTEST_ACCESS` on an outage so declared administrators can sign in and hold sessions during storage outages. Uncaught `PermissionDeniedError` maps to status `403` / `Forbidden` at `handleError` (for loads and remote functions, keeping the status override synchronous) and via route action helpers (for non-enhanced form actions), after recording `ACT-4` once and without logging it as a server fault.
 *Why:* ZF3, ZF4, ZF6. Treating every error as absence turned transient outages into silent sign-outs; leaving `accessPolicy()` throwing still broke declared-admin sign-in during outages; SvelteKit 3.1's `handleError` covers loads and remote functions, while non-enhanced form actions take their status from SvelteKit's `error(403)`/`fail(403)`.
-*Cost:* a genuine outage during sign-in admits declared principals only (on 1-minute access tokens and 0 s grant cache) and denies stored accounts until the store recovers; form actions outside `/storage` wrap denials through a shared helper.
+*Cost:* a genuine outage during sign-in admits declared principals only (on 1-minute access tokens and 0 s grant cache) and turns stored accounts away as `sign-in-unavailable` until the store recovers (`contracts/authentication.md` AUTHN-5); form actions outside `/storage` wrap denials through a shared helper.
 
 **ZD16. Human principals are `<provider>:<subject>`, keeping `genoacms.users.v1` (MAN-1, TIR-1, RES-1, ADM-3).** A person's principal key combines the configured authentication provider key (`contracts/authentication.md` AUTHN-6) with `Identity.subject`, matching `agent:<name>`. Provider keys may not be `agent` or contain `:`, and `@genoacms/config` validates provider existence and declared roles at load time. Access tokens carry `provider` alongside `sub`, and `refreshSession` returns `provider` so tokens lacking `provider` fail verification and renew silently from the session family. Because GenoaCMS is pre-1.0 with announced breaking changes, `users.json` stays on `genoacms.users.v1` rather than bumping the document type on every schema change: a pre-change `users.json` with bare `<subject>` keys fails `MAN-1` payload validation (`users-manifest-invalid-principal-key`), so resolution quarantines and replaces it (`MAN-3`, falling back to Tier-1 declarations) and administration refuses it as `manifest/invalid` (`ADM-1`); operators delete or migrate `users.json` and strip any legacy `config:adapters:manage` grant from `roles.json` before deploying (`signing.md` YD10).
 *Why:* ZF14. Subjects are unique only within a provider (`identities.md` ID4); reading both v1 and v2 would keep an unscoped path alive (`signing.md` YD7, YD10).
@@ -267,6 +267,8 @@ than its record suggests, and only a warning says so.
 | ZF16 | *History.* **On a locked instance, the roles of agents can still be changed.** Breaks the purpose of TIR-4: `authorization.lockRoles` freezes roles and accounts, but a holder of both permissions still creates agents with roles and changes their roles. Cause: agent administration never consults the lock. A non-goal of RFC-0047 (ZU16). Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). TIR-4, `agent-access.md` AGT-3. | fixed, RFC-0057 (`c2f814b3`) |
 | ZF17 | *History.* **On a locked instance, an account manager assigning roles is told they lack a permission, not that the instance is locked; and no test would notice the other checks reordered.** Breaks ENF-3: `config:users:manage` first, then the lock, then `config:roles:manage`. Cause: `assignUserAccountRoles` demands `config:roles:manage` before it consults the lock. No test runs the lock against a principal without `config:users:manage`, nor the role check against a refusal of ADM-3, so reversing either order in `upsertUserAccount` passes every test. Decided by ZU15. Found 2026-11-21 by the falsification audit of RFC-0047 (ZS1). ENF-3, TIR-4. | fixed, RFC-0047 (`471437ff`) |
 | ZF18 | **Resolution could apply stored roles when `users.json` is rejected, or throw when `agents.json` cannot be read after `users.json` was rejected, and no test would notice (TIR-3).** Cause: `TIR-3: declarations alone when users.json cannot be read` in `signedManifests.test.ts` inherited an invalid `roles.json` from `beforeEach` and never reached the `users.json` branch; no test stored a valid signed `roles.json` with a rejected `users.json`. Found 2026-12-10 by the falsification audit of RFC-0054 (`components.md` NS1). | fixed, RFC-0054 (`e21aecff`) |
+| ZF21 | **Whoever changes a role or an account gets an error page, while the bucket cannot be written.** `writeManifest` (`administration.server.ts`) turns only a lost race into an answer and throws every other error. When a manifest cannot be read, the page shows the internal reason, such as `manifest/unreadable: <path>`. Nothing is changed. Found 2026-12-24 by reading. | open |
+| ZF20 | *History.* **While the stored accounts cannot be read, a signed-in user is told they are not signed in, and an agent is told it lacks permission.** `getAuthContext` answers nothing for a principal it does not know and drops that only the declarations are in effect (TIR-3). A gated operation then answers 401 `unauthenticated` (ENF-2), while `/login` sends the user back to `/dashboard`. On `/mcp` every tool call is denied, and the activity record gets a `permission.denied` for each. Nobody gains a permission. The same cause as CF73 (`contracts/authentication.md`). Found 2026-12-23 by the check of RFC-0081. | fixed, RFC-0081 (`2f6b9b22`) |
 | ZF19 | **Stored agents could keep their roles when `users.json` is rejected, and no test would notice (TIR-3).** Cause: neither ZF18 test stored a signed `agents.json`, leaving the "no stored ... agent is known" half of TIR-3 untested. Found 2026-12-10 by the falsification re-audit of RFC-0054 (`components.md` NS2). | fixed, RFC-0054 (`e0258434`) |
 
 ### History
@@ -596,7 +598,8 @@ list of grants, and `assignments`, an object from principal key (`agent:<name>` 
 `<provider>:<subject>` with non-empty `<provider>` not equal to `agent` and containing no `:`, and
 non-empty `<subject>`) to a list of role names. Every role name in `assignments` MUST be declared in
 `authorization.roles`, and at config-load time every human `<provider>` MUST be a key of
-`authentication.providers` (which itself forbids `'agent'` and `':'`). They are validated by the
+`authentication.providers` (which itself forbids `'agent'` and `':'`). It also forbids
+`'passkey'`, which `<provider>` may be when the config has `authentication.passkeys`. They are validated by the
 rules of MAN-1. When they are not valid, every resolution and every administration read fails with
 an error whose message starts with `security/invalid-declarations:`, and nothing is resolved from
 them in part.
@@ -627,7 +630,7 @@ a default-bucket storage outage where sign-in counters or session storage cannot
 sign-ins fail closed with `sign-in-unavailable` (`contracts/authentication.md` AUTHN-8) while
 existing valid sessions continue on Tier-1 declarations.
 
-- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`
+- Test: `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`
 - Level: unit (wanted integration: no live storage integration suite for authorization manifests yet)
 
 #### TIR-4 · The lock
@@ -635,9 +638,10 @@ existing valid sessions continue on Tier-1 declarations.
 When `authorization.lockRoles` is `true`, every operation that changes roles, accounts or agents
 (ENF-3, `agent-access.md` AGT-3) refuses with `administration/locked-by-configuration` after its
 first permission check and changes nothing, and the IAM listing marks every role, account and agent
-not editable.
+not editable. It also refuses making a setup link for another person, and does not stop
+managing one's own passkeys (`passkeys.md` PKY-10, PKY-12).
 
-- Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
+- Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
 - Level: unit
 
 ### Resolution
@@ -731,9 +735,11 @@ declarations, and is refused, changing nothing, with the first reason that appli
 | removing an account | `user/declared-in-configuration`; `user/not-found` |
 
 Nothing refuses removing the last account that can administer, nor removing a stored account with an
-`agent:` subject.
+`agent:` subject. Creating or replacing an account of the provider `passkey` is refused with
+`user/subject-not-accepted` when the request brings its subject, which core makes (`passkeys.md` PKY-10). This
+is decided after `user/invalid-principal-key` and before `user/declared-in-configuration`.
 
-- Test: `packages/core/src/lib/script/authorization/administration.test.ts`
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`
 - Level: unit
 
 ### Enforcement
@@ -751,12 +757,15 @@ them before anything is read.
 #### ENF-2 · No principal, no operation
 
 Outside `/mcp`, a gated operation reached by a request that has no session, or whose subject is not
-known (RES-1), is answered 401 with the message `unauthenticated` and runs nothing. A page of the
+known (RES-1), is answered 401 with the message `unauthenticated` and runs nothing. While only the
+declarations are in effect (TIR-3), nobody can tell whether a principal that is not declared is known. Every
+page of the admin area and every gated operation is then answered 503 for it, with the message
+`Your permissions cannot be read right now. Try again in a moment.`, and runs nothing. A page of the
 admin area requested without a session redirects before that (`contracts/authentication.md`
 AUTHN-12).
 
-- Test: unverified (no test carries the ID yet)
-- Level: integration
+- Test: `packages/core/src/lib/script/authorization/request.server.test.ts`, `packages/core/src/lib/script/authorization/grants.server.test.ts`, `packages/core/src/hooks.server.test.ts`, `packages/core/src/routes/(admin)/layout.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/shownMessage.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`
+- Level: unit (wanted integration: no test runs a gated operation through SvelteKit without a principal yet)
 
 #### ENF-3 · Configuration permissions
 
@@ -767,6 +776,8 @@ AUTHN-12).
 | creating, replacing or deleting a role | `config:roles:manage` |
 | creating an account with no roles, replacing one with the same roles, or removing one | `config:users:manage` |
 | creating an account with roles, replacing one with different roles, or changing roles | `config:users:manage` and `config:roles:manage` |
+| making a setup link for another person | `config:users:manage` and `config:roles:manage`, PKY-10 |
+| managing one's own passkeys | none, PKY-12 |
 | reading or changing the security policy | `config:security:manage` |
 | reading or changing webhook delivery settings: HKS-4 (the screen), HKS-5 (saving the settings) | `config:webhooks:manage` |
 | listing, resending, or deleting failed deliveries: HKS-6 (failed deliveries), DLV-3 (resending), DLV-4 (deleting) | `config:webhooks:manage` |
@@ -784,7 +795,7 @@ A write whose decision no longer matches when it lands fails with `manifest/conf
 
 The catalog of grantable resources gives names only. It lists every configured bucket and every collection with its field names, or none for a collection whose definition cannot be read.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/user.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/user.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
 - Level: unit
 
 #### ENF-4 · Interface gates
@@ -795,5 +806,5 @@ nothing when the list is empty. A gate on a resource-scoped permission names the
 service would check. A gate that cannot be decided (GRT-4) hides its element. A hidden element is a
 courtesy only: the service behind it refuses on its own (ENF-1).
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/routes/(admin)/pages.test.ts`
 - Level: unit

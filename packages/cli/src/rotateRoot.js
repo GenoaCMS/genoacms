@@ -1,6 +1,26 @@
 import { confirm, isCancel, log, outro } from '@clack/prompts'
+import { loadConfig } from '@genoacms/config/load'
 import { runCoreScript } from './vite.js'
 import { genoaEnvironment } from './environment.js'
+
+/** CLI-9: a config that cannot be loaded may have them. */
+async function mayHavePasskeys ({ root, file, mode }) {
+  try {
+    const { config } = await loadConfig({ root, file, mode })
+    return config.authentication?.passkeys !== undefined
+  } catch {
+    return true
+  }
+}
+
+async function warn (context) {
+  log.warn('Rotating the root trust anchor will:')
+  log.message('  - invalidate the key every deployed consumer SDK has embedded')
+  log.message('  - discard the existing subordinate keys, since a compromised root could have signed them')
+  log.message('  - stop the authorization manifests verifying, returning the instance to')
+  log.message('    seed-administrator-only until roles are rebuilt')
+  if (await mayHavePasskeys(context)) log.message('  - end every passkey, setup link and session signed in with a passkey')
+}
 
 /**
  * Rotating the root trust anchor strands every deployed consumer until it is rebuilt with the new
@@ -8,12 +28,9 @@ import { genoaEnvironment } from './environment.js'
  * operation whose blast radius is every consumer should not sit behind a session that can be
  * hijacked.
  */
-async function rotateRoot ({ root, file, coreDir, mode }) {
-  log.warn('Rotating the root trust anchor will:')
-  log.message('  - invalidate the key every deployed consumer SDK has embedded')
-  log.message('  - discard the existing subordinate keys, since a compromised root could have signed them')
-  log.message('  - stop the authorization manifests verifying, returning the instance to')
-  log.message('    seed-administrator-only until roles are rebuilt')
+async function rotateRoot (context) {
+  const { root, file, coreDir, mode } = context
+  await warn(context)
 
   const proceed = await confirm({ message: 'Rotate the root trust anchor?', initialValue: false })
   if (isCancel(proceed) || proceed !== true) {

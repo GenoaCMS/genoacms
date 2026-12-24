@@ -143,6 +143,21 @@ describe('host construction', () => {
     expect(webhooksOf(declared)).toEqual({ attempts: 4 })
   })
 
+  it('HST-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
+    const { load } = runtimes()
+    const declaring = manifest()
+    const authentication = declaring.config.authentication as unknown as Record<string, unknown>
+    authentication.passkeys = { origin: 'https://cms.example.com' }
+    const passkeysOf = (target: unknown): unknown => (target as { passkeys?: unknown }).passkeys
+    const declared = createHost({ manifest: declaring, load })
+    const absent = createHost({ manifest: manifest(), load })
+
+    expect(passkeysOf(declared)).toEqual({ origin: 'https://cms.example.com' })
+    expect(passkeysOf(absent)).toBeUndefined()
+    authentication.passkeys = { origin: 'https://admin.example.com', label: 'Security key' }
+    expect(passkeysOf(declared)).toEqual({ origin: 'https://admin.example.com', label: 'Security key' })
+  })
+
   it('HST-7: close() forgets constructed providers', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })
@@ -428,6 +443,19 @@ describe('routing and reads', () => {
     expect(host.security).toEqual({ maxFuel: 5 })
     ;(m.config.authorization as any).roles = { Editor: [] }
     expect(host.authorization.roles).toEqual({ Editor: [] })
+  })
+
+  it('HST-6: a provider\'s label is the config\'s, or its key', async () => {
+    const { load, creates } = runtimes()
+    const loaded: string[] = []
+    const m = manifest()
+    ;(m.config.authentication as any).providers.first.label = 'Company account'
+    const host = createHost({ manifest: m, load: async (specifier) => { loaded.push(specifier); return await load(specifier) } })
+
+    expect((host as unknown as { authenticationProviderLabels: unknown }).authenticationProviderLabels).toEqual({ first: 'Company account', second: 'second' })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(loaded).toEqual([])
+    expect(creates).toEqual([])
   })
 
   it('HST-6: lists the authentication provider keys in config key order, constructing nothing', async () => {

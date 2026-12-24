@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { pages } from './pages'
-import { demandedPermissions } from '#lib/script/authorization/gate.js'
-import { isPermission, isResourceScoped } from '#lib/script/authorization/permissions.js'
+import { demandedPermissions, isPermitted } from '#lib/script/authorization/gate.js'
+import { createAuthContext } from '#lib/script/authorization/context.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
+import { isPermission, isResourceScoped, type Permission } from '#lib/script/authorization/permissions.js'
 
 /**
  * Navigation gating.
@@ -40,5 +42,42 @@ describe('navigation permissions', () => {
   it('gates something, so the mechanism is exercised at all', () => {
     // Guards against the gating quietly disappearing from every entry.
     expect(named.length).toBeGreaterThan(0)
+  })
+})
+
+const navigationModule: string = './pages'
+
+type Offered = (grants: Grant[], user: { sub: string, provider: string }) => Array<{ name: string }>
+
+async function offeredNames (grants: Grant[], provider: string): Promise<string[]> {
+  const { offeredPages } = await import(/* @vite-ignore */ navigationModule) as { offeredPages: Offered }
+  return offeredPages(grants, { sub: 'ada', provider }).map(page => page.name)
+}
+
+const grantOf = (permission: Permission): Grant => ({ permission, resource: '*' }) as Grant
+
+const ungated = pages.filter(page => page.permission === undefined).map(page => page.name)
+
+function permittedNames (grants: Grant[]): string[] {
+  const context = createAuthContext('ada', grants)
+  return pages
+    .filter(page => page.permission === undefined || isPermitted(context, page.permission))
+    .map(page => page.name)
+}
+
+describe('the offered entries', () => {
+  it('PKY-12: a passkey session is offered Configuration without any permission', async () => {
+    expect(await offeredNames([], 'passkey')).toEqual([...ungated, 'Configuration'])
+    expect(await offeredNames([], 'primary')).toEqual(ungated)
+  })
+
+  it('ENF-4, PKY-12: other entries depend on permissions as before', async () => {
+    const demanded = pages.flatMap(page => page.permission === undefined ? [] : demandedPermissions(page.permission))
+
+    for (const permission of demanded) {
+      const grants = [grantOf(permission)]
+      expect({ permission, offered: await offeredNames(grants, 'primary') })
+        .toEqual({ permission, offered: permittedNames(grants) })
+    }
   })
 })

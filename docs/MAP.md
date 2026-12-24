@@ -8,6 +8,18 @@ type: map
 
 ## Use cases by actor
 
+### Account manager
+
+```mermaid
+flowchart LR
+  actor["Account manager"]
+  subgraph doc1 ["Passkeys"]
+    XJ3(["Manage who gets in with a passkey"])
+  end
+  actor --- XJ3
+  click XJ3 "architecture/passkeys.md"
+```
+
 ### Administrator
 
 ```mermaid
@@ -162,11 +174,16 @@ flowchart LR
     LJ4(["Rotate the root key"])
     LJ5(["Compose a role"])
     LJ6(["Delete a dynamic collection"])
+    LJ7(["Let people in with passkeys (`passkeys.md` XJ1, XJ5)"])
   end
-  subgraph doc3 ["Secret references and the secrets provider"]
+  subgraph doc3 ["Passkeys"]
+    XJ1(["Let the first administrator in"])
+    XJ5(["Start again after damage"])
+  end
+  subgraph doc4 ["Secret references and the secrets provider"]
     SJ1(["Run several instances on one store"])
   end
-  actor --- GJ1 & GJ2 & LJ1 & LJ2 & LJ3 & LJ4 & LJ5 & LJ6 & SJ1
+  actor --- GJ1 & GJ2 & LJ1 & LJ2 & LJ3 & LJ4 & LJ5 & LJ6 & LJ7 & XJ1 & XJ5 & SJ1
   click GJ1 "architecture/adapter-gcp/deployment.md"
   click GJ2 "architecture/adapter-gcp/deployment.md"
   click LJ1 "architecture/cli.md"
@@ -175,6 +192,9 @@ flowchart LR
   click LJ4 "architecture/cli.md"
   click LJ5 "architecture/cli.md"
   click LJ6 "architecture/cli.md"
+  click LJ7 "architecture/cli.md"
+  click XJ1 "architecture/passkeys.md"
+  click XJ5 "architecture/passkeys.md"
   click SJ1 "architecture/secrets.md"
 ```
 
@@ -226,12 +246,16 @@ flowchart LR
     CJ2(["Stay signed in"])
     CJ3(["Reach the admin area"])
   end
-  subgraph doc6 ["Storage in core"]
+  subgraph doc6 ["Passkeys"]
+    XJ2(["Set up a passkey"])
+    XJ4(["Manage my passkeys"])
+  end
+  subgraph doc7 ["Storage in core"]
     BJ1(["Browse a bucket"])
     BJ2(["Manage files and directories"])
     BJ3(["Pick files for a field"])
   end
-  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & NJ10 & CJ1 & CJ2 & CJ3 & BJ1 & BJ2 & BJ3
+  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & NJ10 & CJ1 & CJ2 & CJ3 & XJ2 & XJ4 & BJ1 & BJ2 & BJ3
   click AJ1 "architecture/activity.md"
   click AJ2 "architecture/activity.md"
   click ZJ2 "architecture/authorization.md"
@@ -253,6 +277,8 @@ flowchart LR
   click CJ1 "architecture/contracts/authentication.md"
   click CJ2 "architecture/contracts/authentication.md"
   click CJ3 "architecture/contracts/authentication.md"
+  click XJ2 "architecture/passkeys.md"
+  click XJ4 "architecture/passkeys.md"
   click BJ1 "architecture/storage.md"
   click BJ2 "architecture/storage.md"
   click BJ3 "architecture/storage.md"
@@ -311,26 +337,33 @@ flowchart LR
 | AUTH-1 · Descriptor | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-2 · One sign-in call | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-3 · Success | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-4 · Second factor required | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| AUTH-4 · Second factor required | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-5 · Rejected credentials | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-6 · Throttled | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-7 · Provider failure | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-8 · Tokens are discarded | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-9 · No management capability | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTH-10 · getIdentity | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| AUTH-11 · The code from an app | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
 | AUTHN-1 · Identity | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-2 · authenticate | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-2 · Signing in, step by step | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d, CJ1e, CJ1f, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ1f, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-7 · A refresh revalidates the session | unit, e2e | CJ2a, CJ2b, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-9 · Recording failures | unit, e2e | CJ1d | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-9 · Recording failures | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-14 · passwordSignIn | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -384,6 +417,8 @@ flowchart LR
 | CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
 | CLI-22 · `init` refuses build scripts for pnpm | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
+| CLI-23 · passkey-link | unit, e2e | LJ7, XJ1a | [architecture/cli.md](architecture/cli.md) |
+| CLI-24 · passkey-reset | unit | LJ7, XJ5a | [architecture/cli.md](architecture/cli.md) |
 | CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
 | CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
@@ -398,6 +433,7 @@ flowchart LR
 | CMP-13 · Document reference attributes | unit | NJ1c, NJ5d | [architecture/components.md](architecture/components.md) |
 | CMP-14 · Choosing the accepted collections | unit, e2e | NJ1c | [architecture/components.md](architecture/components.md) |
 | CMP-15 · Prop names | unit, e2e | NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
+| CMP-16 · A component identifier is one name | unit | — | [architecture/components.md](architecture/components.md) |
 | COL-1 · Where collections come from | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
 | COL-2 · Resolving a definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
 | COL-3 · The catalog a principal sees | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
@@ -501,7 +537,7 @@ flowchart LR
 | EDT-11 · Lists | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | EDT-12 · Objects and variants | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
 | ENF-1 · Every operation is checked first | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation | integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| ENF-2 · No principal, no operation | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-3 · Configuration permissions | unit | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-4 · Interface gates | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | ENV-1 · The envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
@@ -578,6 +614,8 @@ flowchart LR
 | LDR-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LDR-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| LDR-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
 | LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
@@ -678,6 +716,21 @@ flowchart LR
 | PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
 | PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
+| PKY-1 · The passkey document | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-2 · Changes, sequence and mark | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-3 · A damaged document | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-4 · The provider passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-5 · Signing in with a passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-6 · Renewing a session | unit, e2e | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-7 · A setup link | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-8 · The setup page | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-9 · Adding the passkey | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-10 · Passkeys in Roles and access | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-11 · Removing a passkey | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-12 · My passkeys | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-13 · A recent sign-in | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-14 · Resetting | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
@@ -720,7 +773,7 @@ flowchart LR
 | RES-1 · Resolving a subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
 | RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
-| RES-4 · Resolutions are cached per subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| RES-4 · Resolutions are cached per subject | unit | XJ3c | [architecture/authorization.md](architecture/authorization.md) |
 | RND-1 · Rendering a page | unit | FJ1a, FJ1b, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
 | RND-2 · Running a dynamic component | unit | FJ1a, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
 | RND-3 · The renderer contract | unit | FJ1d | [architecture/sdk.md](architecture/sdk.md) |
@@ -852,8 +905,7 @@ flowchart LR
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | ENF-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-4 · Interface gates | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ENF-2 · No principal, no operation | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-4 · A demand names its resource exactly when it must | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
@@ -875,30 +927,41 @@ flowchart LR
 flowchart LR
   doc1["The activity record"]
   doc2["Agent access"]
-  doc3["Collections"]
-  doc4["Components and pages"]
-  doc5["Database contract"]
-  doc6["Logging contract"]
-  doc7["Consumer SDK"]
-  doc8["Signing in core"]
-  doc9["Storage in core"]
-  doc10["Page webhooks"]
-  doc1 ---|AJ1a, AJ1c| doc6
-  doc2 ---|NJ9c, TJ2a, TJ3a| doc4
-  doc3 ---|OJ1b| doc5
-  doc3 ---|BJ3a| doc9
-  doc4 ---|NJ9a, NJ9b| doc7
-  doc4 ---|NJ8b| doc8
-  doc4 ---|NJ6b, NJ6c| doc10
-  doc8 ---|WHJ3a, WHJ3b| doc10
+  doc3["Authorization in core"]
+  doc4["Command-line interface"]
+  doc5["Collections"]
+  doc6["Components and pages"]
+  doc7["Authentication contract"]
+  doc8["Database contract"]
+  doc9["Logging contract"]
+  doc10["Passkeys"]
+  doc11["Consumer SDK"]
+  doc12["Signing in core"]
+  doc13["Storage in core"]
+  doc14["Page webhooks"]
+  doc1 ---|AJ1a, AJ1c| doc9
+  doc2 ---|NJ9c, TJ2a, TJ3a| doc6
+  doc3 ---|XJ3c| doc10
+  doc4 ---|XJ1a, XJ5a| doc10
+  doc5 ---|OJ1b| doc8
+  doc5 ---|BJ3a| doc13
+  doc6 ---|NJ9a, NJ9b| doc11
+  doc6 ---|NJ8b| doc12
+  doc6 ---|NJ6b, NJ6c| doc14
+  doc7 ---|CJ1i| doc10
+  doc12 ---|WHJ3a, WHJ3b| doc14
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
-  click doc3 "architecture/collections.md"
-  click doc4 "architecture/components.md"
-  click doc5 "architecture/contracts/database.md"
-  click doc6 "architecture/contracts/logging.md"
-  click doc7 "architecture/sdk.md"
-  click doc8 "architecture/signing.md"
-  click doc9 "architecture/storage.md"
-  click doc10 "architecture/webhooks.md"
+  click doc3 "architecture/authorization.md"
+  click doc4 "architecture/cli.md"
+  click doc5 "architecture/collections.md"
+  click doc6 "architecture/components.md"
+  click doc7 "architecture/contracts/authentication.md"
+  click doc8 "architecture/contracts/database.md"
+  click doc9 "architecture/contracts/logging.md"
+  click doc10 "architecture/passkeys.md"
+  click doc11 "architecture/sdk.md"
+  click doc12 "architecture/signing.md"
+  click doc13 "architecture/storage.md"
+  click doc14 "architecture/webhooks.md"
 ```

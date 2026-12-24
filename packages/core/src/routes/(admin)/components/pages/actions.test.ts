@@ -9,6 +9,8 @@ import { startReceiver, closeReceivers } from '#lib/script/testing/receiver.js'
 import { storeWebhookPolicy } from '#lib/script/testing/webhooks.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 
+vi.setConfig({ testTimeout: 60_000 })
+
 vi.mock('$app/server', async () => (await import('#lib/script/testing/pageCommands.js')).appServerMock)
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')

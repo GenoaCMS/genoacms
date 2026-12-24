@@ -20,6 +20,12 @@ import { permissionOptions, principalKey, render, renderKey } from './declaratio
  * of a bucket that does not exist. Both are chosen from a list here, so neither is expressible.
  */
 
+/** CLI-11 */
+function offeredProviders (authentication) {
+  const declared = Object.keys(authentication?.providers ?? {})
+  return authentication?.passkeys === undefined ? declared : [...declared, 'passkey']
+}
+
 /** Resource names offered for a scope, read from the project's own configuration. */
 async function loadCatalog ({ root, file, mode }) {
   try {
@@ -31,7 +37,7 @@ async function loadCatalog ({ root, file, mode }) {
         .flatMap(database => database.collections)
         .map(collection => collection.name),
       roles: Object.keys(manifest.config.authorization?.roles ?? {}),
-      providers: Object.keys(manifest.config.authentication?.providers ?? {})
+      providers: offeredProviders(manifest.config.authentication)
     }
   } catch (error) {
     // Composing roles is otherwise an offline, local editing task. A project that cannot load its

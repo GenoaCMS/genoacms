@@ -3,6 +3,19 @@ import runtime from './runtime.js'
 
 const ctx = { name: 'array', resources: [] }
 const ada = { subject: 's-ada', email: 'ada@example.com', password: 'lovelace' }
+const signIn = (provider, email, password) => provider.respond({ option: 'password', values: { email, password } })
+
+const PASSWORD_OPTION = {
+    id: 'password',
+    label: 'Email and password',
+    step: {
+        kind: 'form',
+        fields: [
+            { name: 'email', label: 'Email', type: 'email' },
+            { name: 'password', label: 'Password', type: 'password' }
+        ]
+    }
+}
 
 describe('the array authentication runtime', () => {
     it('AUTHN-3: a value that is not a list is refused with an authentication/ error', () => {
@@ -25,7 +38,7 @@ describe('the array authentication runtime', () => {
 
     it('AUTHN-4: an empty password is a string, and is accepted', async () => {
         const provider = runtime.create({ credentials: [{ ...ada, password: '' }] }, ctx)
-        expect(await provider.authenticate(ada.email, '')).toEqual({ subject: ada.subject, email: ada.email })
+        expect(await signIn(provider, ada.email, '')).toEqual({ subject: ada.subject, email: ada.email })
     })
 
     it('AUTHN-3, AUTHN-4: an entry without a string password is refused', () => {
@@ -38,13 +51,13 @@ describe('the array authentication runtime', () => {
 
     it('AUTHN-2: authenticates a matching email and password to its subject', async () => {
         const provider = runtime.create({ credentials: [ada] }, ctx)
-        expect(await provider.authenticate('ada@example.com', 'lovelace')).toEqual({ subject: 's-ada', email: 'ada@example.com' })
+        expect(await signIn(provider, 'ada@example.com', 'lovelace')).toEqual({ subject: 's-ada', email: 'ada@example.com' })
     })
 
     it('AUTHN-2: rejects a wrong password and an unknown email for credentials', async () => {
         const provider = runtime.create({ credentials: [ada] }, ctx)
-        expect(await provider.authenticate('ada@example.com', 'wrong')).toEqual({ rejected: 'credentials' })
-        expect(await provider.authenticate('nobody@example.com', 'lovelace')).toEqual({ rejected: 'credentials' })
+        expect(await signIn(provider, 'ada@example.com', 'wrong')).toEqual({ rejected: 'credentials' })
+        expect(await signIn(provider, 'nobody@example.com', 'lovelace')).toEqual({ rejected: 'credentials' })
     })
 
     it('AUTHN-4: looks a subject up', async () => {
@@ -92,16 +105,24 @@ describe('the array authentication runtime', () => {
 
     it('AUTHN-13: email and password match exactly', async () => {
         const provider = runtime.create({ credentials: [{ ...ada, password: 'Lovelace' }] }, ctx)
-        expect(await provider.authenticate(ada.email, 'Lovelace')).toEqual({ subject: ada.subject, email: ada.email })
+        expect(await signIn(provider, ada.email, 'Lovelace')).toEqual({ subject: ada.subject, email: ada.email })
         for (const [email, password] of [['Ada@example.com', 'Lovelace'], [' ada@example.com', 'Lovelace'], ['ada@example.com ', 'Lovelace'], [ada.email, 'lovelace'], [ada.email, 'Lovelace ']]) {
-            expect(await provider.authenticate(email, password)).toEqual({ rejected: 'credentials' })
+            expect(await signIn(provider, email, password)).toEqual({ rejected: 'credentials' })
         }
+    })
+
+    it('AUTHN-13, AUTHN-14: signs in through the first screen of passwordSignIn', async () => {
+        const provider = runtime.create({ credentials: [ada] }, ctx)
+
+        expect(provider.signIn).toStrictEqual([PASSWORD_OPTION])
+        expect(await provider.respond({ option: 'password', values: { email: ada.email, password: ada.password } }))
+            .toStrictEqual({ subject: ada.subject, email: ada.email })
     })
 
     it('keeps two providers independent', async () => {
         const first = runtime.create({ credentials: [ada] }, ctx)
         const second = runtime.create({ credentials: [{ subject: 's-bob', email: 'bob@example.com', password: 'b' }] }, ctx)
-        expect(await first.authenticate('bob@example.com', 'b')).toEqual({ rejected: 'credentials' })
-        expect(await second.authenticate('bob@example.com', 'b')).toEqual({ subject: 's-bob', email: 'bob@example.com' })
+        expect(await signIn(first, 'bob@example.com', 'b')).toEqual({ rejected: 'credentials' })
+        expect(await signIn(second, 'bob@example.com', 'b')).toEqual({ subject: 's-bob', email: 'bob@example.com' })
     })
 })

@@ -2,8 +2,10 @@ import { SECRET_KEY_PATTERN } from '@genoacms/contracts/secrets'
 import type { ConfigIssue } from '../errors.js'
 import { isPlainObject, isReference, isSecretRef, isInlineRef } from '../references.js'
 import { agentIssues, agentTokenPaths } from './agents.js'
+import { passkeyIssues } from './passkeys.js'
 import { principalIssues } from './principals.js'
 import { webhookIssues } from './webhooks.js'
+import { isLabel, LABEL_RULE } from '../label.js'
 import { SECRETS_PREFIX_PATTERN } from '../host/prefixedStore.js'
 import { providerSlots, isWellFormedEntry, type LoadedDescriptor, type ProviderSlot, type WellFormedEntry } from './descriptors.js'
 
@@ -75,8 +77,16 @@ const missingStanzas = (ctx: RuleContext): ConfigIssue[] => REQUIRED_STANZAS
   .map(stanza => issue('config/missing-stanza', stanza, 'is required and must be an object'))
 
 // LDR-1
+function mayBeWithoutProviders (config: Record<string, unknown>, stanza: string): boolean {
+  const authentication = config.authentication
+  return stanza === 'authentication' && isPlainObject(authentication) &&
+    Object.hasOwn(authentication, 'passkeys') && isPlainObject(authentication.providers)
+}
+
+// LDR-1
 const missingProviders = (ctx: RuleContext): ConfigIssue[] => REQUIRED_PROVIDER_STANZAS
   .filter(stanza => isPlainObject(ctx.config[stanza]) && providerCount(ctx.config, stanza) === 0)
+  .filter(stanza => !mayBeWithoutProviders(ctx.config, stanza))
   .map(stanza => issue('config/missing-providers', `${stanza}.providers`, 'at least one provider is required'))
 
 // LDR-1
@@ -254,8 +264,13 @@ function integerKeys (ctx: RuleContext): ConfigIssue[] {
   return keyed
     .filter(({ key }) => INTEGER_KEY.test(key))
     .map(({ path }) => issue('config/integer-key', path,
-      'integer-like keys are reordered by JavaScript, which would change the order providers are tried in; use a name'))
+      'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'))
 }
+
+// LDR-24
+const invalidProviderLabels = (ctx: RuleContext): ConfigIssue[] => ctx.slots
+  .filter(({ stanza, value }) => stanza === 'authentication' && isPlainObject(value) && Object.hasOwn(value, 'label') && !isLabel(value.label))
+  .map(({ path }) => issue('config/invalid-label', `${path}.label`, LABEL_RULE))
 
 // LDR-13
 const developmentOnlyInProduction = (ctx: RuleContext): ConfigIssue[] => ctx.mode !== 'production'
@@ -276,6 +291,9 @@ function inlineValues (ctx: RuleContext): ConfigIssue[] {
 
 // AGT-1, AGT-5
 const agentRules = (ctx: RuleContext): ConfigIssue[] => agentIssues(ctx)
+
+// LDR-25
+const passkeyRules = (ctx: RuleContext): ConfigIssue[] => passkeyIssues(ctx)
 
 // TIR-1, RES-1
 const principalRules = (ctx: RuleContext): ConfigIssue[] => principalIssues(ctx)
@@ -300,6 +318,8 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   unknownProviders,
   unknownDefaultBucket,
   integerKeys,
+  invalidProviderLabels,
+  passkeyRules,
   developmentOnlyInProduction,
   inlineValues,
   agentRules,

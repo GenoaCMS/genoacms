@@ -1,50 +1,16 @@
-import { host } from '#lib/script/host.server.js'
 import { type Cookies } from '@sveltejs/kit'
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import { randomUUID } from 'node:crypto'
 import type { Identity } from '@genoacms/contracts/authentication'
-import { signIn, revalidate } from './providers.server'
-import type { SignInFailure } from './providers.server'
-import { checkLimits, recordFailure, clearPair } from './limits.server'
-import { resolvePrincipal } from '../authorization/resolution.server'
-import { formatHumanPrincipal } from '../authorization/principals'
+import { revalidate } from './providers.server'
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { getSessionKey } from '#lib/script/signing/rootKey.server.js'
-import { startSession, refreshSession, revokeSession } from './session.server'
+import { startSession, refreshSession, revokeSession, loadFamily } from './session.server'
+import { assessToken, type SessionFamily } from './session'
 import { packSessionCookie, unpackSessionCookie, type SessionCookie } from './sessionCookie'
+import { writeCookie, readCookie, clearCookie } from './cookie.server'
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import type { Actor } from '#lib/script/activity/entry.js'
-
-const { cookieName } = host
-
-/**
- * One cookie carries the whole session.
- *
- * Not three, because some hosting layers forward only one: Firebase Hosting and Google Cloud CDN
- * pass `__session` through and strip everything else, which would leave renewal permanently broken
- * on those deployments. Operators there set `authentication.cookieName` to `__session`; the packing
- * is the same everywhere, so there is one code path rather than a deployment-specific one.
- *
- * It is scoped to the whole site rather than a refresh endpoint: SvelteKit renders on the server, so
- * every request that might need to renew is an ordinary page request.
- */
-const cookieOptions = {
-  path: '/',
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production'
-} as const
-
-/**
- * Cookie lifetime, in seconds until the session family's own expiry.
- *
- * Without this the cookie would last only until the browser closed, and the family lifetime in the
- * security policy would describe something no client could ever reach. Tied to the record's expiry
- * rather than restarted on each renewal: the family does not live longer for being used.
- */
-function secondsUntil (expiresAt: number): number {
-  return Math.max(0, Math.floor((expiresAt - Date.now()) / 1_000))
-}
 
 /** Mints an access token for a subject and the provider that issued it. Identity only; grants are resolved per request (RES-3). */
 async function issueAccessToken (subject: string, email: string, provider: string): Promise<string> {
@@ -58,60 +24,12 @@ async function issueAccessToken (subject: string, email: string, provider: strin
     .sign(await getSessionKey())
 }
 
-/** A sign-in that did not succeed, with the one message the user sees (AUTHN-5). */
-class SignInError extends Error {
-  readonly code: SignInFailure
-
-  constructor (code: SignInFailure) {
-    super(code)
-    this.name = 'SignInError'
-    this.code = code
-  }
-}
-
-/** AUTHN-8: refuses the attempt before any provider is called. */
-async function requireWithinLimits (email: string, address: string): Promise<void> {
-  const verdict = await checkLimits(email, address).catch((error: unknown) => {
-    console.error(`[genoacms:auth] could not read the sign-in failures: ${error instanceof Error ? error.message : String(error)}`)
-    return 'sign-in-unavailable' as const
-  })
-  if (verdict !== 'allowed') throw new SignInError(verdict)
-}
-
-/** AUTHN-9: only `invalid-credentials` counts against the limits. */
-async function refuse (failure: SignInFailure, email: string, address: string): Promise<never> {
-  if (failure === 'invalid-credentials') await recordFailure(email, address)
-  throw new SignInError(failure)
-}
-
-interface Admission {
-  identity: Identity
-  provider: string
-  principal: string
-}
-
-/**
- * The identity the providers and the authorization data both accept.
- *
- * Valid credentials are not admission: the provider-scoped principal must also be known to the
- * authorization data. A known user holding no roles may sign in and will simply be denied every
- * operation.
- */
-async function admit (email: string, password: string, address: string): Promise<Admission> {
-  const result = await signIn(email, password)
-  if (result.outcome === 'failed') return await refuse(result.failure, email, address)
-  const principal = formatHumanPrincipal(result.provider, result.identity.subject)
-  const { known } = await resolvePrincipal(principal)
-  if (!known) return await refuse('invalid-credentials', email, address)
-  return { identity: result.identity, provider: result.provider, principal }
-}
-
 /**
  * Identity only. Grants are resolved per request and cached, so the cookie stays a few hundred bytes
  * however many permissions the principal holds — and a revoked permission stops being honored at the
  * cache window rather than at token expiry.
  */
-async function openSession (cookies: Cookies, { identity, provider }: Admission): Promise<void> {
+async function openSession (cookies: Cookies, identity: Identity, provider: string): Promise<void> {
   const session = await startSession(identity, provider)
   writeSessionCookie(cookies, {
     accessToken: await issueAccessToken(identity.subject, identity.email, provider),
@@ -120,25 +38,13 @@ async function openSession (cookies: Cookies, { identity, provider }: Admission)
   }, session.expiresAt)
 }
 
-async function login (email: string, password: string, cookies: Cookies, address: string) {
-  await requireWithinLimits(email, address)
-  const admission = await admit(email, password, address)
-  await openSession(cookies, admission)
-  await clearPair(email, address) // AUTHN-9
-  const actor: Actor = { kind: 'person', subject: admission.principal, email: admission.identity.email, address }
-  await recordActivity(actor, 'session.sign-in', { provider: admission.provider }, 'succeeded') // ACT-3
-}
-
 function writeSessionCookie (cookies: Cookies, session: SessionCookie, expiresAt: number): void {
-  cookies.set(cookieName, packSessionCookie(session), {
-    ...cookieOptions,
-    maxAge: secondsUntil(expiresAt)
-  })
+  writeCookie(cookies, packSessionCookie(session), expiresAt)
 }
 
 /** The session this request presented, or `undefined` when it presented none we can read. */
 function readSessionCookie (cookies: Cookies): SessionCookie | undefined {
-  return unpackSessionCookie(cookies.get(cookieName))
+  return unpackSessionCookie(readCookie(cookies))
 }
 
 /**
@@ -153,9 +59,9 @@ async function renewSession (cookies: Cookies): Promise<string | undefined> {
   const presented = readSessionCookie(cookies)
   if (presented?.refreshToken === undefined || presented.familyId === undefined) return undefined
 
-  const result = await refreshSession(presented.familyId, presented.refreshToken, async family => await revalidate(family.subject, family.provider))
+  const result = await refreshSession(presented.familyId, presented.refreshToken, async family => await revalidate(family.subject, family.provider, family.createdAt))
   if (result.outcome === 'rejected') {
-    clearSession(cookies)
+    clearCookie(cookies)
     return undefined
   }
 
@@ -169,10 +75,6 @@ async function renewSession (cookies: Cookies): Promise<string | undefined> {
     result.expiresAt
   )
   return result.subject
-}
-
-function clearSession (cookies: Cookies): void {
-  cookies.delete(cookieName, { path: '/' })
 }
 
 async function verifyAuthCookie (cookies: Cookies): Promise<JWTPayload | false> {
@@ -215,20 +117,40 @@ async function authenticateRequest (cookies: Cookies): Promise<JWTPayload | unde
   return await verifiedPayload(cookies)
 }
 
+const isSessionOf = (family: SessionFamily, { sub, provider }: { sub: string, provider: string }): boolean =>
+  family.subject === sub && family.provider === provider
+
+function holdsTokenOf (family: SessionFamily, token: string): boolean {
+  const { outcome } = assessToken(family, token, Date.now())
+  return outcome === 'current' || outcome === 'concurrent'
+}
+
+interface OwnSession { id: string, beganAt: number }
+
+/** PKY-13. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
+async function ownSession (cookies: Cookies, user: { sub: string, provider: string }): Promise<OwnSession | undefined> {
+  const { familyId, refreshToken } = readSessionCookie(cookies) ?? {}
+  if (familyId === undefined || refreshToken === undefined) return undefined
+  const family = (await loadFamily(familyId))?.family
+  if (family === undefined || !isSessionOf(family, user) || !holdsTokenOf(family, refreshToken)) return undefined
+  return { id: familyId, beganAt: family.createdAt }
+}
+
 async function logout (cookies: Cookies, actor: Actor | undefined) {
   const familyId = readSessionCookie(cookies)?.familyId
   // Ends the family in storage, not merely in the browser: clearing a cookie leaves a usable
   // refresh token in the hands of anyone who copied it.
   if (familyId !== undefined) await revokeSession(familyId)
-  clearSession(cookies)
+  clearCookie(cookies)
   if (actor !== undefined) await recordActivity(actor, 'session.sign-out', {}, 'succeeded') // ACT-3
 }
 
 export {
-  SignInError,
-  cookieName,
+  openSession,
   authenticateRequest,
-  login,
   verifyAuthCookie,
+  ownSession,
   logout
 }
+
+export type { OwnSession }

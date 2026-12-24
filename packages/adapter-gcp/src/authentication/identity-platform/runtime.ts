@@ -1,5 +1,6 @@
 import { defineRuntime } from '@genoacms/contracts'
-import type { Adapter, Identity, Rejection } from '@genoacms/contracts/authentication'
+import { passwordSignIn } from '@genoacms/contracts/authentication'
+import type { Adapter, Challenge, Identity, Option, Rejection, Submission } from '@genoacms/contracts/authentication'
 import { GoogleAuth } from 'google-auth-library'
 import type { GcpIdentityPlatformOptions } from './descriptor.js'
 
@@ -9,6 +10,9 @@ import type { GcpIdentityPlatformOptions } from './descriptor.js'
  */
 
 const ENDPOINT = 'https://identitytoolkit.googleapis.com/v1/accounts'
+// AUTH-11
+const FINALIZE = 'https://identitytoolkit.googleapis.com/v2/accounts/mfaSignIn:finalize'
+const APP_OPTION = 'totp:'
 const SCOPE = 'https://www.googleapis.com/auth/identitytoolkit'
 // AUTH-2
 const TIMEOUT_MS = 10_000
@@ -16,13 +20,23 @@ const TIMEOUT_MS = 10_000
 const CREDENTIAL_CODES = new Set(['INVALID_LOGIN_CREDENTIALS', 'EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_EMAIL', 'MISSING_PASSWORD', 'USER_DISABLED'])
 // AUTH-6
 const THROTTLED_CODE = 'TOO_MANY_ATTEMPTS_TRY_LATER'
+// AUTH-6, AUTH-11
+const THROTTLED_CODES = new Set([THROTTLED_CODE, 'QUOTA_EXCEEDED'])
+// AUTH-11
+const WRONG_CODE_CODE = 'INVALID_CODE'
+// AUTH-11, GS1g
+const EXPIRED_CODES = new Set(['TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID'])
 const CREDENTIALS_REJECTED: Rejection = Object.freeze({ rejected: 'credentials' })
-const SECOND_FACTOR_REQUIRED: Rejection = Object.freeze({ rejected: 'second-factor-required' })
+const UNSUPPORTED_STEP: Rejection = Object.freeze({ rejected: 'unsupported-step' })
+const WRONG_CODE: Rejection = Object.freeze({ rejected: 'credentials', retry: true })
+const EXPIRED: Rejection = Object.freeze({ rejected: 'expired' })
+const DISABLED: Rejection = Object.freeze({ rejected: 'disabled' })
 // AUTH-3, AUTH-10, GF32
 const MALFORMED = 'malformed response'
 
 type JsonObject = Record<string, unknown>
 interface Answer { status: number, body: unknown }
+interface EnrolledApp { mfaEnrollmentId: string, displayName: unknown }
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -70,10 +84,47 @@ async function send (url: URL, headers: Record<string, string>, body: object, si
   }
 }
 
+// AUTH-4, AUTH-11
+function missingApiKey (): Error {
+  return new Error('authentication/missing-api-key: a second factor needs the option apiKey')
+}
+
+// AUTH-4
+const isApp = (entry: unknown): entry is JsonObject & EnrolledApp =>
+  isObject(entry) && isObject(entry.totpInfo) && isNonEmptyString(entry.mfaEnrollmentId)
+
+// AUTH-4
+function appsIn ({ mfaInfo }: JsonObject): EnrolledApp[] {
+  return Array.isArray(mfaInfo) ? mfaInfo.filter(isApp) : []
+}
+
+// AUTH-4
+function optionOf ({ mfaEnrollmentId, displayName }: EnrolledApp): Option {
+  return {
+    id: `${APP_OPTION}${mfaEnrollmentId}`,
+    label: isNonEmptyString(displayName) ? displayName : 'Authenticator app',
+    step: { kind: 'form', fields: [{ name: 'code', label: 'Code from the app', type: 'code' }] }
+  }
+}
+
+// AUTH-4
+function challengeOf ({ mfaPendingCredential }: JsonObject, apps: EnrolledApp[]): Challenge {
+  if (!isNonEmptyString(mfaPendingCredential)) throw providerFailed(200, MALFORMED)
+  return { options: apps.map(optionOf), state: mfaPendingCredential }
+}
+
+// AUTH-4
+function nextStep (body: JsonObject, canComplete: boolean): Challenge | Rejection {
+  const apps = appsIn(body)
+  if (apps.length === 0) return UNSUPPORTED_STEP
+  if (!canComplete) throw missingApiKey()
+  return challengeOf(body, apps)
+}
+
 // AUTH-3, AUTH-4, AUTH-8
-function signedIn (body: unknown): Identity | Rejection {
+function signedIn (body: unknown, canComplete: boolean): Identity | Challenge | Rejection {
   if (!isObject(body)) throw providerFailed(200, MALFORMED)
-  if (body.mfaPendingCredential !== undefined) return SECOND_FACTOR_REQUIRED
+  if (body.mfaPendingCredential !== undefined) return nextStep(body, canComplete)
   if (!isNonEmptyString(body.localId) || !isNonEmptyString(body.email)) throw providerFailed(200, MALFORMED)
   return { subject: body.localId, email: body.email }
 }
@@ -85,6 +136,25 @@ function refused ({ status, body }: Answer): Rejection {
   if (status === 400 && code === THROTTLED_CODE) throw new Error('authentication/throttled')
   throw providerFailed(status, errorMessage(body))
 }
+
+// AUTH-11
+function refusedCode ({ status, body }: Answer): Rejection {
+  const code = errorCode(body)
+  if (status === 400 && code === WRONG_CODE_CODE) return WRONG_CODE
+  if (status === 400 && EXPIRED_CODES.has(code)) return EXPIRED
+  if (status === 400 && THROTTLED_CODES.has(code)) throw new Error('authentication/throttled')
+  throw providerFailed(status, errorMessage(body))
+}
+
+// AUTH-11
+function subjectOf (idToken: unknown): string | undefined {
+  if (typeof idToken !== 'string') return undefined
+  const payload = parsed(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8'))
+  return isObject(payload) && isNonEmptyString(payload.sub) ? payload.sub : undefined
+}
+
+// AUTH-11
+const isAppOption = (option: string): boolean => option.startsWith(APP_OPTION) && option !== APP_OPTION
 
 // AUTH-10
 function foundIn (body: unknown): Identity | null {
@@ -126,21 +196,51 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return { url, headers: { 'content-type': 'application/json' } }
     }
 
-    return {
-      async authenticate (email, password) {
-        const signal = AbortSignal.timeout(TIMEOUT_MS)
-        const { url, headers } = await signInRequest(signal)
-        const answer = await send(url, headers, { email, password, returnSecureToken: true, ...tenant }, signal)
-        return answer.status === 200 ? signedIn(answer.body) : refused(answer)
-      },
+    // AUTH-2
+    async function authenticate (email: string, password: string): Promise<Identity | Challenge | Rejection> {
+      const signal = AbortSignal.timeout(TIMEOUT_MS)
+      const { url, headers } = await signInRequest(signal)
+      const answer = await send(url, headers, { email, password, returnSecureToken: true, ...tenant }, signal)
+      return answer.status === 200 ? signedIn(answer.body, apiKey !== undefined) : refused(answer)
+    }
 
-      // AUTH-10
-      async getIdentity (subject) {
-        const signal = AbortSignal.timeout(TIMEOUT_MS)
-        const answer = await send(new URL(`${ENDPOINT}:lookup`), await withToken(signal), { localId: [subject], targetProjectId: projectId, ...tenant }, signal)
-        if (answer.status !== 200) throw providerFailed(answer.status, errorMessage(answer.body))
-        return foundIn(answer.body)
-      }
+    // AUTH-10
+    async function getIdentity (subject: string): Promise<Identity | null> {
+      const signal = AbortSignal.timeout(TIMEOUT_MS)
+      const answer = await send(new URL(`${ENDPOINT}:lookup`), await withToken(signal), { localId: [subject], targetProjectId: projectId, ...tenant }, signal)
+      if (answer.status !== 200) throw providerFailed(answer.status, errorMessage(answer.body))
+      return foundIn(answer.body)
+    }
+
+    // AUTH-11
+    async function sendCode (key: string, { option, values, state }: Submission): Promise<Answer> {
+      const url = new URL(FINALIZE)
+      url.searchParams.set('key', key)
+      return await send(url, { 'content-type': 'application/json' }, {
+        mfaPendingCredential: state,
+        mfaEnrollmentId: option.slice(APP_OPTION.length),
+        totpVerificationInfo: { verificationCode: values.code },
+        ...tenant
+      }, AbortSignal.timeout(TIMEOUT_MS))
+    }
+
+    // AUTH-11
+    async function finalizeWithApp (submission: Submission): Promise<Identity | Rejection> {
+      if (apiKey === undefined) throw missingApiKey()
+      if (submission.values.code === '') return WRONG_CODE
+      const answer = await sendCode(apiKey, submission)
+      if (answer.status !== 200) return refusedCode(answer)
+      const subject = isObject(answer.body) ? subjectOf(answer.body.idToken) : undefined
+      if (subject === undefined) throw providerFailed(200, MALFORMED)
+      return await getIdentity(subject) ?? DISABLED
+    }
+
+    const password = passwordSignIn(authenticate)
+
+    return {
+      signIn: password.signIn,
+      respond: async submission => isAppOption(submission.option) ? await finalizeWithApp(submission) : await password.respond(submission),
+      getIdentity
     }
   }
 })

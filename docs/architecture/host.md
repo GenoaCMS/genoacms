@@ -3,7 +3,7 @@ type: architecture
 title: The host
 prefix: D
 codes: [HST]
-verified: 0bf6d1d4
+verified: af084cf7
 ---
 
 # The host
@@ -146,6 +146,8 @@ These members are read from the manifest on every access, never copied. Reading 
 | `buckets`, `databases` | their names in key order |
 | `collections` | every collection of every database (databases in key order, collections in array order) |
 | `authenticationProviderKeys` | provider keys in key order |
+| `authenticationProviderLabels` | an object with each provider's `label`, or its key when it has none, by provider key |
+| `passkeys` | `authentication.passkeys`, `undefined` when absent |
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit

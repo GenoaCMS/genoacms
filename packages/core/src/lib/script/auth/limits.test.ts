@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fc from 'fast-check'
+import { normalizeEmail } from './email'
 import {
-  normalizeEmail,
   pairKey,
   addressKey,
   counterPath,
@@ -115,5 +115,21 @@ describe('the window', () => {
     expect(withFailure(failures, NOW, WINDOW_MINUTES, 2)).toEqual({ failures: [NOW - 1, NOW] })
     expect(withFailure(failures, NOW, WINDOW_MINUTES, 1)).toEqual({ failures: [NOW] })
     expect(failures.failures).toHaveLength(4)
+  })
+})
+
+describe('the account\'s key', () => {
+  const limitsServerModule: string = './limits.server'
+
+  it('AUTHN-10: the account is keyed by its provider and the identifier', async () => {
+    vi.doMock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+    vi.doMock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
+    const { memory } = await import('#lib/script/testing/memoryStorage.js')
+    const { recordFailure } = await import(/* @vite-ignore */ limitsServerModule)
+    memory.clear()
+
+    await recordFailure({ provider: 'a', identifier: ' Ada@Example.COM ', address: ADDRESS, passwordAccepted: true }, NOW)
+
+    expect(memory.names()).toContain(`.genoacms/security/sign-in/account-${sha256('a\nada@example.com')}.json`)
   })
 })

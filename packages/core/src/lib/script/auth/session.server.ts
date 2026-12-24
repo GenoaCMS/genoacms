@@ -1,5 +1,6 @@
 import { join } from 'path'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { ObjectNotFoundError, isNotFound } from '@genoacms/contracts/storage'
 import {
   defaultBucketId,
   getObject,
@@ -7,12 +8,14 @@ import {
   deleteInternalObject
 } from '#lib/script/storage/storage.server.js'
 import { streamToString } from '#lib/script/utils.server.js'
+import { parsedJSON } from '#lib/script/utils.js'
 import { sign, type DocumentType } from '#lib/script/signing/envelope.js'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { getCurrentSigningKey } from '#lib/script/signing/keyResolution.server.js'
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import {
   assessToken,
+  isFamilyId,
   newFamily,
   parseSessionFamily,
   rotated,
@@ -42,6 +45,7 @@ function generateToken (): string {
 }
 
 function familyPath (familyId: string): string {
+  if (!isFamilyId(familyId)) throw new ObjectNotFoundError({ bucket: defaultBucketId, name: familyId }) // AUTHN-19
   return join(sessionsDirectory, `${familyId}.json`)
 }
 
@@ -63,35 +67,37 @@ interface LoadedFamily {
   version?: string
 }
 
+interface StoredText {
+  text: string
+  version?: string
+}
+
+// AUTHN-7
+async function storedText (familyId: string): Promise<StoredText | undefined> {
+  try {
+    const { data, version } = await getObject(reference(familyId))
+    return { text: await streamToString(data), version }
+  } catch (error) {
+    if (isNotFound(error)) return undefined
+    throw error
+  }
+}
+
 /**
- * Reads a family, or `undefined` when it is absent or unusable.
+ * Reads a family, or `undefined` when it is absent or unusable. Throws when it cannot be read (AUTHN-7).
  *
  * A record that fails verification is treated as absent rather than repaired: a session is cheap to
  * re-establish by signing in, so there is nothing to salvage and nothing worth trusting.
  */
 async function loadFamily (familyId: string): Promise<LoadedFamily | undefined> {
-  let raw: string
-  let version: string | undefined
-  try {
-    const object = await getObject(reference(familyId))
-    version = object.version
-    raw = await streamToString(object.data)
-  } catch {
-    return undefined
-  }
+  const stored = await storedText(familyId)
+  if (stored === undefined) return undefined
 
-  let candidate: unknown
-  try {
-    candidate = JSON.parse(raw)
-  } catch {
-    return undefined
-  }
-
-  const read = await readSignedDocument(candidate, SESSION_DOCUMENT)
+  const read = await readSignedDocument(parsedJSON(stored.text), SESSION_DOCUMENT)
   if (!read.ok) return undefined
 
   const family = parseSessionFamily(read.payload)
-  return family === undefined ? undefined : { family, version }
+  return family === undefined ? undefined : { family, version: stored.version }
 }
 
 interface IssuedSession {

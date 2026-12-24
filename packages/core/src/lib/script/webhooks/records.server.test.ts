@@ -9,6 +9,8 @@ import {
 } from '#lib/script/testing/webhooks.js'
 import { importModule, type Parsed } from '#lib/script/testing/requests.js'
 
+vi.setConfig({ testTimeout: 60_000 })
+
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()

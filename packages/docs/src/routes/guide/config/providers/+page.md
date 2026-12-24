@@ -74,8 +74,26 @@ Inside `defineConfig`, a `provider` that names no key of the stanza's `providers
 error**. A config that skips the types fails to load instead, with `config/unknown-provider`. The same
 holds for `deployment.default`, which must name a key of `deployment.targets`.
 
-Authentication providers bind no resources: they are tried in key order at sign-in, as
+Authentication providers bind no resources: the login page offers them in key order, as
 [services](/guide/config/services) describes.
+
+## Labels
+
+With several authentication providers, the login page lists them by name. The third argument of
+`authenticationProvider` sets that name; without it, the provider's key is shown:
+
+```ts
+authentication: {
+  cookieName: '__session',
+  providers: {
+    staff: authenticationProvider('@genoacms/adapter-gcp/authentication/identity-platform', { projectId: 'acme' }, { label: 'Company account' }),
+    guests: authenticationProvider('@genoacms/authentication-adapter-array', { credentials: secret('GENOACMS_CREDENTIALS') }, { label: 'Guest' })
+  }
+}
+```
+
+A label is 1 to 64 characters on one line, without surrounding whitespace. Anything else fails the
+load with `config/invalid-label`.
 
 :::note[Check the adapter's options]
 Each adapter documents its options in its package. The [example configs](/guide/config/examples)

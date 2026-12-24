@@ -1,4 +1,5 @@
-import type { PermissionDemand } from '#lib/script/authorization/gate.js'
+import { isPermitted, type PermissionDemand } from '#lib/script/authorization/gate.js'
+import type { Grant } from '#lib/script/authorization/grants.js'
 
 interface AdminPage {
   name: string
@@ -17,6 +18,8 @@ interface AdminPage {
    * never right for a link to a single operation, where any-of would offer a page certain to refuse.
    */
   permission?: PermissionDemand
+  /** A session of this provider is offered the destination whatever it holds (PKY-12). */
+  provider?: string
 }
 
 export const pages: AdminPage[] = [
@@ -52,6 +55,23 @@ export const pages: AdminPage[] = [
     name: 'Configuration',
     route: '/configuration',
     icon: 'toggles',
-    permission: { anyOf: ['config:roles:manage', 'config:users:manage', 'config:keys:manage', 'config:security:manage', 'config:webhooks:manage'] }
+    permission: { anyOf: ['config:roles:manage', 'config:users:manage', 'config:keys:manage', 'config:security:manage', 'config:webhooks:manage'] },
+    provider: 'passkey'
   }
 ]
+
+interface SessionUser {
+  sub?: string
+  provider?: unknown
+}
+
+function isOffered ({ permission, provider }: AdminPage, grants: Grant[], user: SessionUser | undefined): boolean {
+  if (permission === undefined) return true
+  if (provider !== undefined && provider === user?.provider) return true
+  return isPermitted({ subject: user?.sub ?? '', grants, fromDeclarationsOnly: false }, permission)
+}
+
+/** The navigation entries of a session. Cosmetic, as `PermissionGate` is (ENF-4, PKY-12). */
+export function offeredPages (grants: Grant[], user: SessionUser | undefined): AdminPage[] {
+  return pages.filter(page => isOffered(page, grants, user))
+}

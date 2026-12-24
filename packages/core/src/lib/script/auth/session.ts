@@ -127,6 +127,13 @@ function isPlainObject (value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+const FAMILY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+/** Whether a value has the form of the identifiers `startSession` makes, so that it can name one session and no other object (AUTHN-19). */
+function isFamilyId (value: unknown): value is string {
+  return typeof value === 'string' && FAMILY_ID.test(value)
+}
+
 const isTimestamp = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 
@@ -154,6 +161,7 @@ function parseSessionFamily (payload: unknown): SessionFamily | undefined {
 
 export {
   DEFAULT_GRACE_SECONDS,
+  isFamilyId,
   hashToken,
   assessToken,
   rotated,

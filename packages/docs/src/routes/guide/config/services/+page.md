@@ -18,9 +18,10 @@ authentication: {
 }
 ```
 
-At sign-in the providers are tried **one at a time, in key order**, until one recognizes the user.
-Several providers can therefore serve one instance — an identity platform for editors and a fixed
-list for a break-glass administrator, for example.
+Several providers can serve one instance — an identity platform for editors and a fixed list for a
+break-glass administrator, for example. The login page offers them in key order, and the user
+[chooses one](/guide/sessions#Choosing-how-to-sign-in). With several, give each a
+[label](/guide/config/providers#Labels) the users recognize.
 
 :::info[Ensure cookie name is valid]
 Some cloud hosting services strip cookies from requests and allow only specific ones. To avoid
@@ -227,6 +228,7 @@ the configuration changes. How a config refers to a secret is under [secrets](/g
 | `GENOACMS_SUBORDINATE_KEY_SEED_…` | One per signing key, named by its key id. |
 | `GENOACMS_KEY_REGISTRY_SEQUENCE` | Guards against an old key manifest being restored. A consumer with a server may read it and pass it to the SDK as `minimumRegistrySequence`. Its value is a non-negative integer in decimal, with no leading zeros. |
 | `GENOACMS_SECURITY_POLICY_SEQUENCE` | Guards against an old security policy being restored. A policy below it is treated as damaged: sign-in runs on the strictest token lifetimes and publishing is refused until an administrator saves the policy on *Configuration → Security*. |
+| `GENOACMS_PASSKEYS_SEQUENCE` | Only with [passkeys](/guide/passkeys). Guards against an old passkey document being restored. A document below it is damaged: nobody signs in with a passkey until `genoa passkey-reset` replaces it. |
 
 GenoaCMS creates all of these itself. Nothing here has to be set by hand.
 

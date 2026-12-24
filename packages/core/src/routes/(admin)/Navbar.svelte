@@ -1,23 +1,19 @@
 <script lang="ts">
+  import { page as appPage } from '$app/state'
   import { Navigation } from '@skeletonlabs/skeleton-svelte'
   import Logout from '#lib/components/Logout.svelte'
   import NavbarItem from './NavbarItem.svelte'
   import { DarkMode } from '#lib/components/ui/index.js'
-  import { pages } from './pages'
-  import PermissionGate from '#lib/components/PermissionGate.svelte'
+  import { offeredPages } from './pages'
+
+  const offered = $derived(offeredPages(appPage.data.grants ?? [], appPage.data.user))
 </script>
 
 <Navigation layout="rail" class="h-full">
   <Navigation.Content>
     <Navigation.Menu>
-      {#each pages as page (page.route)}
-        {#if page.permission}
-          <PermissionGate permission={page.permission}>
-            <NavbarItem {...page} />
-          </PermissionGate>
-        {:else}
-          <NavbarItem {...page} />
-        {/if}
+      {#each offered as page (page.route)}
+        <NavbarItem {...page} />
       {/each}
     </Navigation.Menu>
   </Navigation.Content>

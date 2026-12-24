@@ -4,7 +4,7 @@ The suites every GenoaCMS storage, database, authentication and logging adapter 
 
 - `runStorageConformance(adapter, { bucket })`
 - `runDatabaseConformance(adapter, { collection, prefix })`
-- `runAuthenticationConformance(adapter, { identity, disabled?, secondFactor? }, { runs? })`
+- `runAuthenticationConformance(adapter, { identity, disabled?, severalSteps? }, { runs? })`
 - `runLoggingConformance(adapter, { readBack, readTimeoutMs? })`
 
 Each registers a vitest suite when called, so call it at the top level of a test file. They take a
@@ -37,21 +37,40 @@ it. Signed and public URLs are not fetched; test them against the real service.
 
 ## Authentication
 
-The identities of the fixture, each `{ email, password, subject }`, must exist before the suite runs:
-the contract cannot create them.
+The identities of the fixture must exist before the suite runs: the contract cannot create them. Each
+is `{ subject, email, steps }`, the steps being what a user submits to sign in, in order:
+
+```js
+runAuthenticationConformance(adapter, {
+  identity: {
+    subject: 'user-1',
+    email: 'user@example.com',
+    steps: [{ option: 'password', values: { email: 'user@example.com', password: process.env.ACME_TEST_PASSWORD } }]
+  }
+})
+```
+
+`option` is the `id` of an option, and `values` holds one string for each field of its form. `values`
+may be an async function where the right value changes, as a code from an app does.
 
 | Fixture | What it is | What is checked |
 | :-- | :-- | :-- |
-| `identity` | signs in | its credentials and subject return exactly `{ subject, email }`, with no other property |
-| `disabled` | optional: a disabled user | the right password answers `disabled` or `credentials`; `getIdentity` answers `null` |
-| `secondFactor` | optional: a user who must pass a second factor | the right password answers `second-factor-required` or `credentials`; a wrong one only `credentials` |
+| `identity` | signs in, in one step or more | every step but the last answers a `Challenge` that offers the next one; the last step and `getIdentity` return exactly `{ subject, email }`, with no other property |
+| `disabled` | optional: a disabled user | a step answers `disabled` or `credentials`, never before a step with a password, a code or a text, and no step returns an identity; `getIdentity` answers `null` |
+| `severalSteps` | optional: a second identity, in two steps or more | the same as `identity` |
 
-Every wrong password and unknown email must answer `{ rejected: 'credentials' }`. The suite tries
-random ones, near misses and look-alikes, so an adapter or provider that trims, normalizes or ignores
-part of an email or password fails it. A provider may throw `authentication/throttled` instead, but
-each rejection test needs at least one of its wrong inputs answered with the rejection: run the suite
-against accounts that are not already locked. `runs` sets how many cases each property generates, 50
-by default; lower it against a real provider.
+A **password** is the value of a `password` field of the first step, and an **email** that of its
+`email` or `username` field; the checks about one are skipped without its field. Every wrong password
+and unknown email must answer `{ rejected: 'credentials' }`. The suite tries random ones, near misses
+and look-alikes, so an adapter or provider that trims, normalizes or ignores part of an email or
+password fails it. Where the first step has no password, an unknown email must be answered as the
+fixture's is. A wrong code and an empty one must answer `credentials`, and no `state` may hold an
+entered password or code.
+
+A provider may throw `authentication/throttled` instead, but each rejection test needs at least one of
+its wrong inputs answered with the rejection: run the suite against accounts that are not already
+locked. `runs` sets how many cases each property generates, 50 by default; lower it against a real
+provider.
 
 ## Logging
 

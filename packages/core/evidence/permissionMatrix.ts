@@ -118,6 +118,8 @@ const matrixOperations = [
   'updateUserRole',
   'deleteUserRole',
   'upsertUserAccount',
+  'createUserPasskeyAccount',
+  'createUserSetupLink',
   'assignUserAccountRoles',
   'removeUserAccount',
   // signing keys
@@ -332,14 +334,15 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
   },
   AccountAdministrator: {
     grants: [instanceGrant('config:users:manage')],
-    allowed: ['listUserRolesAndAccounts', 'upsertUserAccount', 'removeUserAccount']
+    allowed: ['listUserRolesAndAccounts', 'upsertUserAccount', 'createUserPasskeyAccount', 'removeUserAccount']
   },
   IdentityAdministrator: {
     grants: [instanceGrant('config:users:manage'), instanceGrant('config:roles:manage')],
     allowed: [
       'listUserRolesAndAccounts', 'listGrantableResources',
       'createUserRole', 'updateUserRole', 'deleteUserRole',
-      'upsertUserAccount', 'removeUserAccount', 'assignUserAccountRoles'
+      'upsertUserAccount', 'createUserPasskeyAccount', 'createUserSetupLink',
+      'removeUserAccount', 'assignUserAccountRoles'
     ]
   },
   /**

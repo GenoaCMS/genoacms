@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, refuseStorage } from '#lib/script/testing/memoryStorage.js'
 import type { LogRecord } from '@genoacms/contracts/logging'
 import { declared, declareAgent, clearDeclarations, captureConsole, setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
 import { callEndpoint, endpointEvent } from '#lib/script/testing/mcp.js'
-import { importModule } from '#lib/script/testing/requests.js'
+import { importModule, principal } from '#lib/script/testing/requests.js'
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
   return { host: withDeclarations(host) }
 })
-vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).spyableProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('#lib/script/securityPolicy/policy.server.js')>(),
@@ -21,6 +21,9 @@ const TOKEN = 'declared-token-of-the-site-builder-0123456789'
 const WRONG = 'gat_this-token-was-never-issued-to-any-agent-00'
 
 const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }
+const ROLELESS_TOKEN = 'declared-token-of-an-agent-without-roles-0123'
+
+const listPages = { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'list_pages', arguments: {} } }
 const listTools = { jsonrpc: '2.0', id: 2, method: 'tools/list' }
 const initialized = { jsonrpc: '2.0', method: 'notifications/initialized' }
 
@@ -36,6 +39,7 @@ beforeEach(() => {
   clearDeclarations()
   declared.roles['Page builder'] = [{ permission: 'pages:read', resource: '*' }]
   declareAgent('agent:site-builder', TOKEN, ['Page builder'])
+  declareAgent('agent:roleless', ROLELESS_TOKEN, [])
 })
 
 afterEach(() => {
@@ -88,6 +92,31 @@ describe('the MCP endpoint', () => {
       expect(line).not.toContain(TOKEN)
       expect(line).not.toContain(WRONG)
     }
+  })
+
+  it.each(['roles.json', 'users.json'])('AGT-6, TIR-3: while %s cannot be read, a stored agent is answered 503 and no denial is recorded', async (manifest) => {
+    const records: LogRecord[] = []
+    captureConsole()
+    const { createAgent } = await importModule('#lib/script/agents/administration.server.js')
+    const { token } = await createAgent(principal(['config:users:manage', 'config:roles:manage']), { name: 'writer', label: 'W', roles: ['Page builder'] })
+    expect((await callEndpoint({ token, body: listTools })).status).toBe(200)
+    setLoggingAdapter({ write: async (record) => { records.push(record) } })
+    refuseStorage('getObject', `.genoacms/security/${manifest}`, 'storage/outage')
+
+    for (const body of [listPages, listTools, initialize, initialized, '{', [listTools]]) {
+      const refused = await callEndpoint({ token, body })
+      expect(refused.status, JSON.stringify(body)).toBe(503)
+      expect(await refused.text()).toBe('')
+    }
+
+    expect(records).toEqual([])
+    const declaredAnswer = await callEndpoint({ token: TOKEN, body: listPages })
+    expect(await declaredAnswer.json()).toMatchObject({ result: { structuredContent: expect.any(Object) } })
+  })
+
+  it('AGT-6: an agent without roles is answered, and denied what it asks for', async () => {
+    expect((await callEndpoint({ token: ROLELESS_TOKEN, body: listTools })).status).toBe(200)
+    expect(await (await callEndpoint({ token: ROLELESS_TOKEN, body: listPages })).json()).toMatchObject({ result: { isError: true } })
   })
 
   it('ACT-6: an MCP call records the request\'s address', async () => {

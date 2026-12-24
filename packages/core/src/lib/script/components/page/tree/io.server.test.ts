@@ -141,3 +141,9 @@ describe('reading one back', () => {
     expect(await getReadablePageTree('never-built')).toBeNull()
   })
 })
+
+describe('where a published tree lives', () => {
+  it.each(['../../security/roles.json', 'a/../b'])('PGE-11: the name %s is appended as given', (name) => {
+    expect(readablePageTreePath(name)).toBe(`.genoacms/pages/readables/${name}`)
+  })
+})

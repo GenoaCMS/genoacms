@@ -5,15 +5,15 @@
   import { clearSubtreeClipboard } from '#lib/script/components/page/clipboard.js'
 
   const enhanceLogout: SubmitFunction = () => {
-    const processing = alertPending('Logging out')
+    const processing = alertPending('Signing out')
     return async function ({ result }) {
       processing.close()
       if (result.type !== 'redirect') {
-        toastError('Failed to logout')
+        toastError('Signing out failed')
         return
       }
       clearSubtreeClipboard()
-      toastSuccess('Logged out')
+      toastSuccess('Signed out')
       applyAction(result)
     }
   }
@@ -23,7 +23,7 @@
   <button
     class="btn-icon preset-tonal hover:preset-filled-surface-950-50"
     type="submit"
-    aria-label="Logout"
+    aria-label="Sign out"
   >
     <i class="bi bi-box-arrow-right"></i>
   </button>

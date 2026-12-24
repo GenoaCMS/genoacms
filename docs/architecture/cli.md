@@ -26,6 +26,7 @@ genoa <command> [target] [flags]
   project   root = cwd, --config against cwd, core = the project or its installed @genoacms/core
   command   dev, build, deploy: spawn core's Vite (cwd = core) with GENOA_* (D7)
             rotate-root: run core's script through Vite's server API
+            passkey-link, passkey-reset: run core's scripts the same way
             database, roles: load the config themselves; init: no project at all
   failure   message to stderr, exit 1
 ```
@@ -42,8 +43,9 @@ flowchart LR
     LJ4([Rotate the root key])
     LJ5([Compose a role])
     LJ6([Delete a dynamic collection])
+    LJ7([Let people in with passkeys])
   end
-  operator --- LJ1 & LJ2 & LJ3 & LJ4 & LJ5 & LJ6
+  operator --- LJ1 & LJ2 & LJ3 & LJ4 & LJ5 & LJ6 & LJ7
 ```
 
 | # | Use case | Actors | Statements |
@@ -54,6 +56,7 @@ flowchart LR
 | LJ4 | Rotate the root key | Operator | CLI-9 |
 | LJ5 | Compose a role | Operator | CLI-11 |
 | LJ6 | Delete a dynamic collection | Operator | CLI-10 |
+| LJ7 | Let people in with passkeys (`passkeys.md` XJ1, XJ5) | Operator | CLI-23, CLI-24 |
 
 ### Scenarios
 
@@ -185,7 +188,7 @@ code at `7174f7f`.
 
 #### CLI-2 · Commands and default modes
 
-The commands, with the mode used when `--mode` is absent: `init` (none), `dev` (`development`), `build` (`production`), `deploy` (`production`), `database` (`development`), `roles` (`development`), `rotate-root` (`development`).
+The commands, with the mode used when `--mode` is absent: `init` (none), `dev` (`development`), `build` (`production`), `deploy` (`production`), `database` (`development`), `roles` (`development`), `rotate-root` (`development`), `passkey-link` (`development`), `passkey-reset` (`development`).
 
 - Test: `packages/cli/src/commands.test.js`
 - Level: unit
@@ -212,7 +215,8 @@ Any error of a command is printed to standard error as its message alone, and th
 an unset value is never an empty string (`build.md` PD7). No `GENOA_*` variable of the CLI's own
 environment reaches Vite: those it does not set are removed (LF12). Vite runs from core's own
 installation, with core as its working directory; a non-zero exit fails with
-`cli/vite-failed: vite <arguments> exited with <code>`.
+`cli/vite-failed: vite <arguments> exited with <code>`. `passkey-link` and
+`passkey-reset` hand Vite what `rotate-root` does.
 
 - Test: `packages/cli/src/environment.test.js`, `packages/cli/src/vite.test.js`
 - Level: unit
@@ -251,9 +255,42 @@ Runs `build`, then resolves the target's options on the operator's machine throu
 
 #### CLI-9 · rotate-root
 
-Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's `scripts/rotate-root.ts` through Vite's server API with the environment of CLI-5 and `GENOACMS_CONFIRM_ROOT_ROTATION=1`.
+Warns what rotating the root trust anchor does and asks for confirmation, `No` by default. Declined or cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it runs core's `scripts/rotate-root.ts` through Vite's server API with the environment of CLI-5 and `GENOACMS_CONFIRM_ROOT_ROTATION=1`. When the config has `authentication.passkeys`, or cannot be loaded, the warning also says that every passkey, setup link and session signed in with a passkey ends (`passkeys.md` PKY-15).
 
 - Test: `packages/cli/src/rotateRoot.test.js`
+- Level: unit
+
+#### CLI-23 · passkey-link
+
+`genoa passkey-link <subject>` makes a setup link for the person `passkey:<subject>` (`passkeys.md` PKY-7), through core as CLI-9 runs its script,
+and prints it as the last line of standard output. Not in a terminal, it is the only line there. "In a terminal" is as in CLI-18.
+
+| Case | What happens |
+| :-- | :-- |
+| no subject, in a terminal | asks for it, also when the command was chosen from the menu (CLI-18) |
+| no subject, not in a terminal | fails with `cli/missing-subject` and the command's usage |
+| the config has no `authentication.passkeys` | fails with `passkeys/not-configured` |
+| the person is not known | fails with `passkeys/unknown-person: <subject>` |
+| whether the person is known cannot be told (`passkeys.md` PKY-4) | fails with `passkeys/unavailable: <reason>` |
+| a declared person, in a terminal | asks for the email to show, offering the one the document holds, and stores the answer |
+| a declared person, not in a terminal | the email stays as it is |
+| a question is cancelled | prints `Cancelled. Nothing was changed.` and changes nothing |
+
+These are checked in this order: the subject, the config, the person. The question for the email comes last.
+It needs no permission and asks for no confirmation: whoever can run it holds the instance's secrets.
+
+- Test: `packages/cli/src/passkeyLink.test.js`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Level: unit, e2e
+
+#### CLI-24 · passkey-reset
+
+Without `authentication.passkeys` in the config, it fails with `passkeys/not-configured` before asking anything. Otherwise it warns
+that every passkey, every open setup link and every session signed in with a passkey ends, and asks for confirmation, `No` by default. Declined or
+cancelled, it prints `Cancelled. Nothing was changed.` and changes nothing. Confirmed, it resets the
+document through core, as CLI-9 runs its script (`passkeys.md` PKY-14), and says to make new links with
+`genoa passkey-link`.
+
+- Test: `packages/cli/src/passkeyReset.test.js`
 - Level: unit
 
 #### CLI-10 · database
@@ -273,7 +310,7 @@ Adding a collection is offered but does nothing (LF7) and returns to the mode me
 
 #### CLI-11 · roles
 
-Composes a role or an assignment and prints it as JavaScript to paste into `authorization`; it writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none; a database read or write grant may be narrowed to fields. An assignment's prompt lists the roles the config declares (LF6). A config that cannot be loaded is reported as a warning, and composing goes on. A role name is printed as written when it is a JavaScript identifier, and as a JSON string otherwise, as keys are, so the printed text is always valid JavaScript.
+Composes a role or an assignment and prints it as JavaScript to paste into `authorization`; it writes no file. Permissions are offered grouped by domain. A resource-scoped permission offers the buckets or collections the config declares and `*`, or free text when the config cannot be loaded or declares none; a database read or write grant may be narrowed to fields. An assignment's prompt lists the roles the config declares (LF6). It offers `passkey` after the declared providers when the config has `authentication.passkeys`. A config that cannot be loaded is reported as a warning, and composing goes on. A role name is printed as written when it is a JavaScript identifier, and as a JSON string otherwise, as keys are, so the printed text is always valid JavaScript.
 
 - Test: `packages/cli/src/roles.test.js`, `packages/cli/src/declaration.test.js`
 - Level: unit

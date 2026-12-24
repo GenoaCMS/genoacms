@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto'
+import { host } from '#lib/script/host.server.js'
+import { PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
+import { formatHumanPrincipal, parsePrincipalKey } from '#lib/script/authorization/principals.js'
+import { createSetupLink } from '#lib/script/passkeys/links.server.js'
+import { knownPerson } from '#lib/script/passkeys/people.server.js'
+import { readPasskeys } from '#lib/script/passkeys/store.server.js'
 import { hasPermission, requirePermission } from '#lib/script/authorization/enforce.js'
 import { isPermitted } from '#lib/script/authorization/gate.js'
 import { forgetAllSubjects, forgetSubject } from '#lib/script/authorization/grants.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
-import { recordResultChange } from '#lib/script/activity/record.server.js'
+import { recordChange, recordResultChange } from '#lib/script/activity/record.server.js'
 import type { Role } from '#lib/script/authorization/roles.js'
 import type { UserRecord } from '#lib/script/authorization/manifests.js'
 import type { AdministrationResult } from '#lib/script/authorization/administration.js'
@@ -56,7 +63,10 @@ import {
  * containment but was not would be worse than the documented truth.
  */
 
-const LOCKED: AdministrationResult<never> = { ok: false, reason: 'administration/locked-by-configuration' }
+const LOCKED_REASON = 'administration/locked-by-configuration'
+const NOT_CONFIGURED_REASON = 'passkeys/not-configured'
+const LOCKED: AdministrationResult<never> = { ok: false, reason: LOCKED_REASON }
+const NOT_CONFIGURED: AdministrationResult<never> = { ok: false, reason: NOT_CONFIGURED_REASON }
 
 const LISTING_PERMISSIONS = ['config:roles:manage', 'config:users:manage'] as const
 
@@ -212,6 +222,25 @@ const deleteUserRole = async (ctx: AuthContext, name: string): Promise<Administr
     return forgetOnSuccess(await deleteRole(name), forgetAllSubjects)
   })
 
+// ENF-3, ADM-3, PKY-10
+const writeAccount = async (
+  ctx: AuthContext,
+  record: UserRecord,
+  subjectFrom: 'request' | 'core'
+): Promise<AdministrationResult<void>> => {
+  let existed = false
+  return await recordResultChange(ctx, () => existed ? 'account.update' : 'account.create', { account: record.subject }, async () => {
+    requirePermission(ctx, 'config:users:manage')
+    if (isAdministrationLocked()) return LOCKED
+    if (subjectFrom === 'core' && host.passkeys === undefined) return NOT_CONFIGURED
+    const result = await upsertAccount(record, (changes, wasStored) => {
+      existed = wasStored
+      if (changes) requirePermission(ctx, 'config:roles:manage')
+    }, subjectFrom === 'request' ? PASSKEY_PROVIDER : undefined)
+    return forgetOnSuccess(result, () => { forgetSubject(record.subject) })
+  })
+}
+
 /**
  * Creates or replaces an account. Changing its roles, against the stored account the write
  * replaces, also needs `config:roles:manage` (ENF-3, ZU13).
@@ -219,18 +248,38 @@ const deleteUserRole = async (ctx: AuthContext, name: string): Promise<Administr
 const upsertUserAccount = async (
   ctx: AuthContext,
   record: UserRecord
+): Promise<AdministrationResult<void>> => await writeAccount(ctx, record, 'request')
+
+/** PKY-10. Core makes the subject. */
+const createUserPasskeyAccount = async (
+  ctx: AuthContext,
+  { email, roles }: { email: string, roles: string[] }
 ): Promise<AdministrationResult<void>> => {
-  let existed = false
-  return await recordResultChange(ctx, () => existed ? 'account.update' : 'account.create', { account: record.subject }, async () => {
-    requirePermission(ctx, 'config:users:manage')
-    if (isAdministrationLocked()) return LOCKED
-    const result = await upsertAccount(record, (changes, wasStored) => {
-      existed = wasStored
-      if (changes) requirePermission(ctx, 'config:roles:manage')
-    })
-    return forgetOnSuccess(result, () => { forgetSubject(record.subject) })
-  })
+  const subject = formatHumanPrincipal(PASSKEY_PROVIDER, randomUUID())
+  return await writeAccount(ctx, { subject, email, roles }, 'core')
 }
+
+// PKY-10
+async function linkableSubject (account: string): Promise<string> {
+  const principal = parsePrincipalKey(account)
+  const person = principal?.provider === PASSKEY_PROVIDER
+    ? await knownPerson(await readPasskeys(), principal.subject)
+    : undefined
+  if (person === undefined) throw new Error(`passkeys/unknown-person: ${account}`)
+  if (person.declared) throw new Error('passkeys/declared')
+  return person.subject
+}
+
+/** PKY-10. `account` is the principal key. Gives the address, or throws the refusal. */
+const createUserSetupLink = async (ctx: AuthContext, account: string): Promise<string> =>
+  await recordChange(ctx, 'passkey.link', { account }, { account }, async () => {
+    requirePermission(ctx, 'config:users:manage')
+    if (isAdministrationLocked()) throw new Error(LOCKED_REASON)
+    if (host.passkeys === undefined) throw new Error(NOT_CONFIGURED_REASON)
+    const subject = await linkableSubject(account)
+    requirePermission(ctx, 'config:roles:manage')
+    return await createSetupLink(subject)
+  })
 
 /**
  * Changes which roles an account holds.
@@ -268,6 +317,8 @@ export {
   updateUserRole,
   deleteUserRole,
   upsertUserAccount,
+  createUserPasskeyAccount,
+  createUserSetupLink,
   assignUserAccountRoles,
   removeUserAccount
 }
