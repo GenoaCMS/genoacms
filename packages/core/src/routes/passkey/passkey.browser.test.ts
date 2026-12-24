@@ -283,7 +283,7 @@ describe('the setup page', () => {
     await vi.waitFor(() => expectNothingToPress(message))
   })
 
-  it.fails('PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it('PKY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show(TOKEN)
@@ -350,7 +350,7 @@ describe('the setup page', () => {
     await settle()
   }
 
-  it.fails('PKY-9: while core saves the passkey the button says so and cannot be pressed again', async () => {
+  it('PKY-9: while core saves the passkey the button says so and cannot be pressed again', async () => {
     browserCreating(async () => credential())
     const adding = held<Result>()
     app.answers.add.push(adding.promise)

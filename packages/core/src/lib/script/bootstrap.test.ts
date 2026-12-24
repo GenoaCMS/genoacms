@@ -304,7 +304,7 @@ describe('rotating the root with passkeys', () => {
 
   afterAll(() => { declaredPasskeys.value = undefined })
 
-  it.fails('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
+  it('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
     await useThePasskeyKey()
     const oldSeed = await storedSeed()
     await storeOldPasskeys()

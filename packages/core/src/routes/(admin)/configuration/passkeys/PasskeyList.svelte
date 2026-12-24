@@ -6,8 +6,12 @@
   interface Props {
     passkeys: OwnPasskeys['passkeys']
     removable: boolean
+    busy: boolean
+    /** The id of the passkey that is being removed. */
+    removing: string | undefined
+    onremoving: (id: string | undefined) => void
   }
-  const { passkeys, removable }: Props = $props()
+  const { passkeys, removable, busy, removing, onremoving }: Props = $props()
 
   const listId = $props.id()
 
@@ -24,7 +28,14 @@
           <p class="text-xs opacity-70">added {dayOf(passkey.addedAt)}</p>
         </div>
         {#if removable}
-          <RemovePasskey id={passkey.id} name={passkey.name} describedBy={nameId} />
+          <RemovePasskey
+            id={passkey.id}
+            name={passkey.name}
+            describedBy={nameId}
+            disabled={busy}
+            removing={removing === passkey.id}
+            {onremoving}
+          />
         {/if}
       </Card>
     </li>

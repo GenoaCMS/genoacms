@@ -171,7 +171,7 @@ afterEach(() => {
 })
 
 describe('my passkeys', () => {
-  it.fails('PKY-12: a person sees their own passkeys and nobody else\'s', async () => {
+  it('PKY-12: a person sees their own passkeys and nobody else\'s', async () => {
     const { readOwnPasskeys } = await ownModule()
 
     const own = await readOwnPasskeys(ADA, recentSession())
@@ -198,7 +198,7 @@ describe('my passkeys', () => {
     { name: 'without an email', subject: 'grace', email: '', shown: 'grace' }
   ]
 
-  it.fails.each(PEOPLE_SHOWN)('PKY-12, PKY-8: a recent session gets the options of a new passkey: $name', async ({ subject, email, shown }) => {
+  it.each(PEOPLE_SHOWN)('PKY-12, PKY-8: a recent session gets the options of a new passkey: $name', async ({ subject, email, shown }) => {
     const held = [LAPTOP, PHONE].map(each => ({ ...each, id: `${each.id}-${subject}` }))
     storePasskeys({ [subject]: { passkeys: held } })
     const ctx = withRequestIdentity(createAuthContext(`passkey:${subject}`, []), { email, address: ADDRESS })
@@ -209,7 +209,7 @@ describe('my passkeys', () => {
     expect(own.options).toEqual(creationOptions(subject, shown, held))
   })
 
-  it.fails('PKY-12, PKY-13: a session that is not recent gets no options', async () => {
+  it('PKY-12, PKY-13: a session that is not recent gets no options', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const { readOwnPasskeys } = await ownModule()
 
@@ -222,7 +222,7 @@ describe('my passkeys', () => {
 })
 
 describe('adding a passkey on the spot', () => {
-  it.fails('PKY-12, ACT-1: a passkey is added on the spot', async () => {
+  it('PKY-12, ACT-1: a passkey is added on the spot', async () => {
     const link = openLink()
     const graces = { passkeys: [GRACES], link: openLink() }
     storePasskeys(peopleWith({ passkeys: [LAPTOP, PHONE], link }, graces))
@@ -245,7 +245,7 @@ describe('adding a passkey on the spot', () => {
     })])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'an empty one', deviceName: '' },
     { name: '65 characters', deviceName: 'a'.repeat(65) }
   ])('PKY-12, PKY-9, ACT-6: a name that breaks its rule adds nothing: $name', async ({ deviceName }) => {
@@ -271,7 +271,7 @@ describe('adding a passkey on the spot', () => {
     { name: 'a user who was not checked', credential: answering(askedOf(), { flags: USER_PRESENT }) }
   ]
 
-  it.fails.each(NOT_FOR_THIS_SESSION)('PKY-12, PKY-9, ACT-6: an answer that is not for this session adds nothing: $name', async ({ credential }) => {
+  it.each(NOT_FOR_THIS_SESSION)('PKY-12, PKY-9, ACT-6: an answer that is not for this session adds nothing: $name', async ({ credential }) => {
     const tokenHash = createHash('sha256').update(LINK_TOKEN, 'utf8').digest('hex')
     storePasskeys(peopleWith({ passkeys: [LAPTOP], link: { tokenHash, expiresAt: Date.now() + DAY_MS } }))
     const before = memory.text(PATH)
@@ -285,7 +285,7 @@ describe('adding a passkey on the spot', () => {
   const adasHeld = softwarePasskey()
   const gracesHeld = softwarePasskey()
 
-  it.fails.each([
+  it.each([
     { name: 'an id of this person', device: adasHeld },
     { name: 'an id of another person', device: gracesHeld }
   ])('PKY-12, PKY-9: a passkey that is stored already is not added: $name', async ({ device }) => {
@@ -298,7 +298,7 @@ describe('adding a passkey on the spot', () => {
     expect(await outcomesOfEntries()).toEqual(failedWith('not-accepted'))
   })
 
-  it.fails('PKY-12, PKY-13, ACT-6: an old session is refused first, whatever it submits', async () => {
+  it('PKY-12, PKY-13, ACT-6: an old session is refused first, whatever it submits', async () => {
     const before = memory.text(PATH)
 
     expect(await add(sessionAt(Date.now() - RECENT_MS), { name: '', credential: undefined })).toBe('sign-in-again')
@@ -308,7 +308,7 @@ describe('adding a passkey on the spot', () => {
     expect(await outcomesOfEntries()).toEqual([...failedWith('sign-in-again'), ...failedWith('sign-in-again')])
   })
 
-  it.fails('PKY-12: an answer still counts after the session was renewed', async () => {
+  it('PKY-12: an answer still counts after the session was renewed', async () => {
     const NOW = Date.UTC(2026, 11, 24, 12)
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const { openSession, authenticateRequest, ownSession } = await authModule()
@@ -333,7 +333,7 @@ describe('adding a passkey on the spot', () => {
     expect(storedAda().passkeys.at(-1).id).toBe(newDevice.id)
   })
 
-  it.fails('PKY-12, PKY-3: while the document is damaged nothing is added', async () => {
+  it('PKY-12, PKY-3: while the document is damaged nothing is added', async () => {
     memory.set(PATH, 'not json {')
 
     expect(await add(recentSession())).toBe('unavailable')
@@ -345,7 +345,7 @@ describe('adding a passkey on the spot', () => {
 })
 
 describe('removing a passkey', () => {
-  it.fails('PKY-11, ACT-1: removing takes the passkey and the open link away, and ends the person\'s sessions', async () => {
+  it('PKY-11, ACT-1: removing takes the passkey and the open link away, and ends the person\'s sessions', async () => {
     const graces = { passkeys: [GRACES], link: openLink() }
     storePasskeys(peopleWith({ passkeys: [LAPTOP, PHONE], link: openLink() }, graces))
     countWrites()
@@ -366,7 +366,7 @@ describe('removing a passkey', () => {
     })])
   })
 
-  it.fails('PKY-11, PKY-6: after a removal no session of the person is renewed', async () => {
+  it('PKY-11, PKY-6: after a removal no session of the person is renewed', async () => {
     const older = Date.now() - 5 * MINUTE_MS
     const newer = justNow()
     const { removeOwnPasskey } = await ownModule()
@@ -379,7 +379,7 @@ describe('removing a passkey', () => {
     expect(await renewedIdentity('grace', older)).toEqual({ subject: 'grace', email: 'grace@example.com' })
   })
 
-  it.fails('PKY-11: the only passkey stays', async () => {
+  it('PKY-11: the only passkey stays', async () => {
     storePasskeys(peopleWith({ passkeys: [LAPTOP] }))
     const before = memory.text(PATH)
     const { removeOwnPasskey } = await ownModule()
@@ -392,7 +392,7 @@ describe('removing a passkey', () => {
     expect(entries[0].target).toStrictEqual({ account: 'passkey:ada' })
   })
 
-  it.fails('PKY-11: a passkey of somebody else is not found', async () => {
+  it('PKY-11: a passkey of somebody else is not found', async () => {
     storePasskeys(peopleWith({ passkeys: [LAPTOP] }))
     const before = memory.text(PATH)
     const { removeOwnPasskey } = await ownModule()
@@ -418,7 +418,7 @@ describe('removing a passkey', () => {
     })
   }
 
-  it.fails('PKY-11, PKY-2: of two removals at once one passkey stays', async () => {
+  it('PKY-11, PKY-2: of two removals at once one passkey stays', async () => {
     const sessions = [justNow() - MINUTE_MS, justNow()]
     const { removeOwnPasskey } = await ownModule()
     bothLookBeforeEitherWrites()
@@ -443,7 +443,7 @@ describe('a recent sign-in', () => {
     { name: 'began at the endedAt of the document', beganAt: LATELY, ofDocument: LATELY }
   ]
 
-  it.fails.each(NOT_RECENT)('PKY-13: a session that is not recent changes nothing: $name', async ({ beganAt, ofPerson, ofDocument }) => {
+  it.each(NOT_RECENT)('PKY-13: a session that is not recent changes nothing: $name', async ({ beganAt, ofPerson, ofDocument }) => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const ada = ofPerson === undefined ? { passkeys: [LAPTOP, PHONE] } : { passkeys: [LAPTOP, PHONE], endedAt: ofPerson }
     storePasskeys(peopleWith(ada), ofDocument)
@@ -462,7 +462,7 @@ describe('a recent sign-in', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it.fails('PKY-13: a session 1 ms younger than 10 minutes is recent', async () => {
+  it('PKY-13: a session 1 ms younger than 10 minutes is recent', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     storePasskeys()
     const session = sessionAt(NOW - RECENT_MS + 1)
@@ -487,7 +487,7 @@ describe('a recent sign-in', () => {
     })
   }
 
-  it.fails('PKY-13: a session that is ended during the change adds nothing', async () => {
+  it('PKY-13: a session that is ended during the change adds nothing', async () => {
     const { removeOwnPasskey } = await ownModule()
     removedBeforeTheWrite(async () => { await removeOwnPasskey(ADA, recentSession(), PHONE.id) })
 
@@ -497,7 +497,7 @@ describe('a recent sign-in', () => {
     expect(await outcomesOfEntries()).toEqual(expect.arrayContaining(failedWith('sign-in-again')))
   })
 
-  it.fails('PKY-13, PKY-11: a session that is ended during the change removes nothing', async () => {
+  it('PKY-13, PKY-11: a session that is ended during the change removes nothing', async () => {
     const tablet = passkey('YWRhLXRhYmxldA', 'Tablet', 4_000)
     storePasskeys(peopleWith({ passkeys: [LAPTOP, PHONE, tablet] }))
     const { removeOwnPasskey } = await ownModule()

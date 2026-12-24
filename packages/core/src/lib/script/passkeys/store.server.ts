@@ -5,13 +5,12 @@ import {
   uploadInternalObjectJSON
 } from '#lib/script/storage/storage.server.js'
 import { parsedJSON } from '#lib/script/utils.js'
-import { sign, type DocumentType, type SigningKey } from '#lib/script/signing/envelope.js'
-import { readRootSignedDocument } from '#lib/script/signing/signedDocument.server.js'
-import { getRootSigningKey } from '#lib/script/signing/rootKey.server.js'
+import { sign, verify, type DocumentType, type SigningKey } from '#lib/script/signing/envelope.js'
 import { PASSKEYS_SEQUENCE_SECRET } from '#lib/script/signing/secretNames.js'
 import { MarkFormatError, overwriteMark, readMark, recordMark } from '#lib/script/signing/sequenceMark.server.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { emptyDocument, parsePasskeyDocument, type PasskeyDocument } from './document'
+import { getPasskeyKey } from './key.server'
 
 // PKY-1 to PKY-3, PKY-14, PKY-15
 
@@ -65,12 +64,17 @@ async function storedText (): Promise<StoredText | undefined> {
   }
 }
 
+// PKY-1
+async function signedPayload (candidate: unknown): Promise<JsonValue> {
+  const verified = verify(candidate, PASSKEY_DOCUMENT, await getPasskeyKey())
+  if (!verified.valid) throw new PasskeysDamagedError(`signature: ${verified.reason}`)
+  return verified.payload
+}
+
 async function trustedDocument (text: string): Promise<PasskeyDocument> {
   const candidate = parsedJSON(text)
   if (candidate === undefined) throw new PasskeysDamagedError('not JSON')
-  const read = await readRootSignedDocument(candidate, PASSKEY_DOCUMENT)
-  if (!read.ok) throw new PasskeysDamagedError(read.reason)
-  const parsed = parsePasskeyDocument(read.payload)
+  const parsed = parsePasskeyDocument(await signedPayload(candidate))
   if (!parsed.ok) throw new PasskeysDamagedError(`payload: ${parsed.reason}`)
   return parsed.document
 }
@@ -113,7 +117,7 @@ async function upload (document: PasskeyDocument, key: SigningKey, condition: { 
 }
 
 async function writtenUnlessOutrun (document: PasskeyDocument, version?: string): Promise<boolean> {
-  const key = await getRootSigningKey()
+  const key = await getPasskeyKey()
   try {
     await upload(document, key, version === undefined ? { ifAbsent: true } : { ifVersion: version })
     return true

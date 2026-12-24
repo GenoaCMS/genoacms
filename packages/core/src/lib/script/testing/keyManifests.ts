@@ -63,7 +63,7 @@ const rootSigned = (type: string, payload: JsonValue): SignedEnvelope =>
 
 /** The passkey document as core reads it. */
 const passkeySigned = (payload: JsonValue): SignedEnvelope =>
-  rootSigned('genoacms.passkeys.v1', payload)
+  sign('genoacms.passkeys.v1' as DocumentType, payload, testPasskeyKey)
 
 export {
   MANIFEST_PATH,

@@ -122,7 +122,7 @@ expired. Deleting the directory clears the failure counts and ends the sign-ins 
 ### `security/passkeys.json`
 
 There only with [passkeys](/guide/passkeys): each person's passkeys, open setup link and email. Signed by
-the root. A passkey is stored as its public key, and a setup link as the hash of its token, so a copy of
+a key of its own, which is computed from the root seed and not listed in `keys/`. A passkey is stored as its public key, and a setup link as the hash of its token, so a copy of
 this file lets nobody sign in.
 
 It carries a `sequence`, and the secret `GENOACMS_PASSKEYS_SEQUENCE` holds the highest one seen, so an

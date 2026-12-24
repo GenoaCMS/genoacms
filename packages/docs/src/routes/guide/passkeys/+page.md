@@ -86,17 +86,21 @@ A wrong email is corrected by removing the account and adding it again.
 Somebody signed in with a passkey finds **My passkeys** in **Configuration**, whatever their roles. It
 lists their passkeys by name, with the day each was added.
 
-- **Add a device:** press **Add**. The page shows a setup link for their own account. Open it on the device
-  to add, or press **Open here**.
+- **Add a device:** give it a name and press **Add**. The browser asks where to keep the new passkey.
 - **Remove a device:** press **Remove** and confirm. They are signed out everywhere, this browser included,
   and sign in again with a passkey that is left. The only passkey cannot be removed: add another one first.
 
-Both need a sign-in in the last 10 minutes. Later than that the page offers **Sign in again** instead. After
+Adding and removing need a sign-in in the last 10 minutes. Later than that the page offers **Sign in again** instead. After
 removing a passkey, wait 10 seconds before you sign in again. A sign-in before that ends early, and has to
 be done once more.
 
 A removed passkey no longer signs anybody in. A session that is already open can still be used until its
 access token expires, at most 15 minutes by default, but it cannot change passkeys.
+
+To add a phone from a computer, choose the phone when the browser asks, and scan the QR code it shows. To
+add another computer, sign in there first, with a phone or a security key, and add it there. Without either,
+a manager makes a setup link with **Create setup link**, or an operator with `genoa passkey-link`. A browser
+that cannot create passkeys says so.
 
 ## When a device is lost, or the link expired
 

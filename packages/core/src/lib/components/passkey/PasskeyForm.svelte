@@ -1,0 +1,79 @@
+<script lang="ts">
+  import { enhance } from '$app/forms'
+  import type { ActionResult, SubmitFunction } from '$app/forms'
+  import Button from '#lib/components/ui/Button.svelte'
+  import Input from '#lib/components/ui/Input.svelte'
+  import { createPasskey } from '#lib/script/auth/webauthn.js'
+  import type { SetupProblem } from './messages'
+  import Problem from './Problem.svelte'
+
+  interface Props {
+    options: PublicKeyCredentialCreationOptionsJSON
+    action: string
+    button: string
+    token?: string
+    /** The parent is busy with something else. */
+    disabled?: boolean
+    onbusy?: (busy: boolean) => void
+    /** Deals with core's answer, and gives the problem to show, or null. */
+    onresult: (result: ActionResult) => Promise<SetupProblem | null>
+  }
+
+  const { options, action, button, token, disabled = false, onbusy, onresult }: Props = $props()
+
+  const id = $props.id()
+
+  // PKY-9, PKY-12
+  let problem = $state<SetupProblem | null>(null)
+  let busy = $state(false)
+  let saving = $state(false)
+
+  function setBusy (next: boolean) {
+    busy = next
+    onbusy?.(next)
+  }
+
+  async function answeredBy (formData: FormData): Promise<boolean> {
+    const answer = await createPasskey(options)
+    if (answer.outcome === 'answered') formData.set('credential', JSON.stringify(answer.credential))
+    else problem = answer.outcome
+    return answer.outcome === 'answered'
+  }
+
+  async function dealWith (result: ActionResult, form: HTMLFormElement) {
+    try {
+      problem = await onresult(result)
+      if (problem === null) form.reset()
+    } finally {
+      saving = false
+      setBusy(false)
+    }
+  }
+
+  // PKY-9: without an answer of the browser nothing is submitted
+  const createThenSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
+    setBusy(true)
+    problem = null
+    if (!await answeredBy(formData)) {
+      setBusy(false)
+      cancel()
+      return
+    }
+    saving = true
+    return async ({ result }) => { await dealWith(result, formElement) }
+  }
+</script>
+
+{#if problem !== null}
+  <Problem {problem} />
+{/if}
+<form method="post" {action} use:enhance={createThenSubmit}>
+  {#if token !== undefined}
+    <input type="hidden" name="token" value={token} />
+  {/if}
+  <label class="label" for="{id}-name">Name of this device</label>
+  <Input id="{id}-name" name="name" type="text" autocomplete="off" required />
+  <Button preset="outlined" class="w-full mt-4" type="submit" disabled={busy || disabled}>
+    {saving ? 'Saving the passkey…' : button}
+  </Button>
+</form>

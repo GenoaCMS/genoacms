@@ -201,7 +201,7 @@ describe('changes of the passkey document', () => {
     expect(writes()).toEqual([])
   })
 
-  it.fails('PKY-2, PKY-1: the first change writes sequence 1, signed by the passkey key, and then the mark', async () => {
+  it('PKY-2, PKY-1: the first change writes sequence 1, signed by the passkey key, and then the mark', async () => {
     const { changePasskeys } = await storeModule()
 
     await changePasskeys(adding('ada', ADA))
@@ -339,7 +339,7 @@ describe('a damaged passkey document', () => {
 
   it.each(DAMAGE)('PKY-3: a damaged document is never read as one without people: $name', expectDamaged)
 
-  it.fails.each(NOT_BY_THE_PASSKEY_KEY)('PKY-3: a damaged document is never read as one without people: $name', expectDamaged)
+  it.each(NOT_BY_THE_PASSKEY_KEY)('PKY-3: a damaged document is never read as one without people: $name', expectDamaged)
 
   it.each([
     { name: 'storage fails', fail: failingStorage },

@@ -1,7 +1,7 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit'
 import { clientAddressOf } from '#lib/script/authorization/context.js'
 import { host } from '#lib/script/host.server.js'
-import { parsedJSON } from '#lib/script/utils.js'
+import { credentialOf } from '#lib/script/passkeys/credentialOf.js'
 
 // PKY-8, PKY-9, AUTHN-12
 
@@ -21,9 +21,6 @@ async function open ({ request }: RequestEvent) {
   const data = await request.formData()
   return await openSetup(data.get('token'))
 }
-
-const credentialOf = (member: FormDataEntryValue | null): unknown =>
-  typeof member === 'string' ? parsedJSON(member) : undefined
 
 async function add (event: RequestEvent) {
   const { addPasskey } = await setupService()

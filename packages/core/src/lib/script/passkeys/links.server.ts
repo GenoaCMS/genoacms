@@ -25,18 +25,11 @@ function withLink (document: PasskeyDocument, { subject, declared }: KnownPerson
   return { ...document, people: { ...document.people, [subject]: { ...person, ...shown, link } } }
 }
 
-/** PKY-7. Gives the address. `email` is stored for a declared person, and ignored for any other. `permit` gets the document that is changed, and throws to refuse (PKY-13). */
-async function createSetupLink (
-  subject: string,
-  email?: string,
-  permit: (document: PasskeyDocument) => void = () => {}
-): Promise<string> {
+/** PKY-7. Gives the address. `email` is stored for a declared person, and ignored for any other. */
+async function createSetupLink (subject: string, email?: string): Promise<string> {
   const person = await describePerson(subject)
   const token = randomBytes(TOKEN_BYTES).toString('base64url')
-  await changePasskeys(document => {
-    permit(document)
-    return withLink(document, person, token, email)
-  })
+  await changePasskeys(document => withLink(document, person, token, email))
   return `${relyingParty().origin}/passkey#${token}`
 }
 

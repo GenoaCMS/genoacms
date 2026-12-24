@@ -292,7 +292,7 @@ describe('the lock', () => {
     memorySecrets.set(MARK, '1')
   }
 
-  it.fails('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
+  it('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
     hooks.locked = true
     storePasskeys()
     const { addOwnPasskey, removeOwnPasskey } = await importModule('#lib/script/passkeys/own.server.js')

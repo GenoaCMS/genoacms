@@ -110,7 +110,7 @@ describe('a reset', () => {
     { name: 'a mark of another form', stored: () => signedText(6), mark: 'x', sequence: 7 }
   ]
 
-  it.fails.each(STORED)('PKY-14: a reset replaces whatever is stored by a document with nobody: $name', async ({ stored, mark, sequence }) => {
+  it.each(STORED)('PKY-14: a reset replaces whatever is stored by a document with nobody: $name', async ({ stored, mark, sequence }) => {
     arrange(stored?.(), mark)
     const before = Date.now()
 

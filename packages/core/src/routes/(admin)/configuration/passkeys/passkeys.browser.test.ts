@@ -211,7 +211,7 @@ describe('My passkeys', () => {
     expect(buttonsNamed(REMOVE)).toHaveLength(0)
   })
 
-  it.fails('PKY-12: Add creates the passkey here and shows it in the list', async () => {
+  it('PKY-12: Add creates the passkey here and shows it in the list', async () => {
     browserCreating(async () => credential())
     app.answers.push({ type: 'success', status: 200 })
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -251,7 +251,7 @@ describe('My passkeys', () => {
     }
   ]
 
-  it.fails.each(WHILE_CORE_WORKS)('PKY-12: while core works nothing can be pressed again: $name', async ({ work, pressed, working, refusal }) => {
+  it.each(WHILE_CORE_WORKS)('PKY-12: while core works nothing can be pressed again: $name', async ({ work, pressed, working, refusal }) => {
     browserCreating(async () => credential())
     const answer = held<unknown>()
     app.answers.push(answer.promise)
@@ -268,7 +268,7 @@ describe('My passkeys', () => {
     await vi.waitFor(() => expect(pageButtons()).toEqual(buttons([REMOVE, REMOVE, ADD], false)))
   })
 
-  it.fails('PKY-12, PKY-9: while the browser asks, Add cannot be pressed again', async () => {
+  it('PKY-12, PKY-9: while the browser asks, Add cannot be pressed again', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -283,7 +283,7 @@ describe('My passkeys', () => {
     expect(app.sent).toEqual([])
   })
 
-  it.fails('PKY-12, PKY-9: without an answer of the browser nothing is submitted', async () => {
+  it('PKY-12, PKY-9: without an answer of the browser nothing is submitted', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const create = browserCreating(async () => { throw new DOMException('refused', 'NotAllowedError') })
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -298,7 +298,7 @@ describe('My passkeys', () => {
     expect(pageButtons()).toEqual(buttons([ADD], false))
   })
 
-  it.fails('PKY-12, PKY-13: a session that became too old is offered to sign in again', async () => {
+  it('PKY-12, PKY-13: a session that became too old is offered to sign in again', async () => {
     browserCreating(async () => credential())
     app.answers.push(failure('sign-in-again'))
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -314,7 +314,7 @@ describe('My passkeys', () => {
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 
-  it.fails('PKY-12, PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it('PKY-12, PKY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })

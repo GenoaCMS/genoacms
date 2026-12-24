@@ -211,7 +211,7 @@ describe('passkeys in Roles and access', () => {
     await vi.waitFor(() => expect(pageText()).not.toContain(LINK))
   })
 
-  it.fails('PKY-10: while the link is made the button says so and cannot be pressed again', async () => {
+  it('PKY-10: while the link is made the button says so and cannot be pressed again', async () => {
     const answer = held<unknown>()
     app.answers.push(answer.promise, answer.promise)
     await show([STORED, entry('passkey:ann', 'ann@example.com')])

@@ -15,6 +15,8 @@ import { sha256 } from '@noble/hashes/sha2.js'
  */
 
 const SESSION_TOKEN_LABEL = 'genoacms:session-token:v1'
+const PASSKEY_DOCUMENT_LABEL = 'genoacms:passkey-document:v1'
+const PASSKEY_ADD_LABEL = 'genoacms:passkey-add:v1'
 const SESSION_KEY_BYTES = 32
 
 /**
@@ -24,12 +26,27 @@ const SESSION_KEY_BYTES = 32
  * else, so asymmetric signing would buy nothing while costing a token too large for a cookie.
  */
 function deriveSessionKey (rootSeed: Uint8Array): Uint8Array {
-  const info = new TextEncoder().encode(SESSION_TOKEN_LABEL)
-  return hkdf(sha256, rootSeed, undefined, info, SESSION_KEY_BYTES)
+  return derivedKey(rootSeed, SESSION_TOKEN_LABEL)
+}
+
+/** The seed of the key pair that signs the passkey document. */
+function derivePasskeyDocumentSeed (rootSeed: Uint8Array): Uint8Array {
+  return derivedKey(rootSeed, PASSKEY_DOCUMENT_LABEL) // PKY-1
+}
+
+/** The HMAC key of the challenges a signed-in person adds a passkey with. */
+function derivePasskeyAddKey (rootSeed: Uint8Array): Uint8Array {
+  return derivedKey(rootSeed, PASSKEY_ADD_LABEL) // PKY-12
+}
+
+function derivedKey (rootSeed: Uint8Array, label: string): Uint8Array {
+  return hkdf(sha256, rootSeed, undefined, new TextEncoder().encode(label), SESSION_KEY_BYTES)
 }
 
 export {
   SESSION_TOKEN_LABEL,
   SESSION_KEY_BYTES,
-  deriveSessionKey
+  deriveSessionKey,
+  derivePasskeyDocumentSeed,
+  derivePasskeyAddKey
 }

@@ -42,13 +42,19 @@
 
   const personOf = ({ subject, email }: UserRecord) => email || (parsePrincipalKey(subject)?.subject ?? subject)
 
+  let linking = $state<string | undefined>()
+
   // PKY-10
-  const enhanceSetupLink = (account: UserRecord): SubmitFunction => () => async ({ result }) => {
-    if (result.type !== 'success') {
-      toastError(refusalMessage(result.type === 'failure' ? result.data?.reason : undefined, 'Setup link not created'))
-      return
+  const enhanceSetupLink = (account: UserRecord): SubmitFunction => () => {
+    linking = account.subject
+    return async ({ result }) => {
+      linking = undefined
+      if (result.type !== 'success') {
+        toastError(refusalMessage(result.type === 'failure' ? result.data?.reason : undefined, 'Setup link not created'))
+        return
+      }
+      setupLink = { person: personOf(account), link: result.data?.link as string }
     }
-    setupLink = { person: personOf(account), link: result.data?.link as string }
   }
 </script>
 
@@ -162,7 +168,13 @@
                 <PermissionGate permission={['config:users:manage', 'config:roles:manage']}>
                   <form method="POST" action="?/createSetupLink" use:enhance={enhanceSetupLink(account)}>
                     <input type="hidden" name="subject" value={account.subject} />
-                    <button type="submit" class="text-sm cursor-pointer hover:text-warning-800-200">Create setup link</button>
+                    <button
+                      type="submit"
+                      disabled={linking !== undefined}
+                      class="text-sm cursor-pointer hover:text-warning-800-200 disabled:opacity-50 disabled:cursor-default"
+                    >
+                      {linking === account.subject ? 'Creating the link…' : 'Create setup link'}
+                    </button>
                   </form>
                 </PermissionGate>
               {/if}

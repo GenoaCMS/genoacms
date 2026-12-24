@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { host } from '#lib/script/host.server.js'
+import { passkeyKeyOf } from '#lib/script/passkeys/key.server.js'
 import { resetPasskeysUnder } from '#lib/script/passkeys/store.server.js'
 import { setSecret } from '#lib/script/secrets/providers.server.js'
 import { uploadInternalObjectJSON } from '#lib/script/storage/storage.server.js'
@@ -7,6 +8,7 @@ import { getAlgorithm, ROOT_ALGORITHM } from './algorithms'
 import { deriveKeyId } from './keyId'
 import { sign, toBase64, type SigningKey } from './envelope'
 import { ROOT_SEED_SECRET, POLICY_SEQUENCE_SECRET } from './secretNames'
+import { derivePasskeyDocumentSeed } from './derivedKeys'
 import { createSubordinateKey } from './subordinateKey.server'
 import { registryPath, MANIFEST_DOCUMENT, publishKeyFile, registeredKeyOf } from './registry.server'
 import { toPayload, type KeyManifest } from './registry'
@@ -36,10 +38,10 @@ interface RootRotationResult {
 }
 
 // PKY-15: a failure does not fail the rotation
-async function resetPasskeyDocument (key: SigningKey): Promise<RootRotationResult['passkeys']> {
+async function resetPasskeyDocument (rootSeed: Uint8Array): Promise<RootRotationResult['passkeys']> {
   if (host.passkeys === undefined) return 'none'
   try {
-    await resetPasskeysUnder(key)
+    await resetPasskeysUnder(passkeyKeyOf(derivePasskeyDocumentSeed(rootSeed)))
     return 'reset'
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -87,7 +89,7 @@ async function rotateRootKey (): Promise<RootRotationResult> {
   await uploadInternalObjectJSON(policyPath, await signedPolicy({ ...defaultPolicy(), sequence: policySequence }, signingKey), {})
   await recordMark(POLICY_SEQUENCE_SECRET, policySequence, unreadableMark)
 
-  const passkeys = await resetPasskeyDocument(signingKey) // POL-4, PKY-15
+  const passkeys = await resetPasskeyDocument(seed) // POL-4, PKY-15
 
   return {
     keyId,

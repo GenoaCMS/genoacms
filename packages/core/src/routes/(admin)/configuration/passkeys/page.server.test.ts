@@ -202,7 +202,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it.fails('PKY-12: the page needs no permission', async () => {
+  it('PKY-12: the page needs no permission', async () => {
     const session = await sessionOfAda()
 
     const page = await load({ session })
@@ -224,7 +224,7 @@ describe('the route of My passkeys', () => {
     { name: 'an old session', age: 11 * MINUTE_MS, members: {}, reason: 'sign-in-again' }
   ]
 
-  it.fails.each(REFUSED_ADDITIONS)('PKY-12: the form gives the reason why a passkey was not added: $name', async ({ age, members, reason }) => {
+  it.each(REFUSED_ADDITIONS)('PKY-12: the form gives the reason why a passkey was not added: $name', async ({ age, members, reason }) => {
     const session = await sessionOfAda('passkey', age)
     const submitted = { name: 'Tablet', credential: await newPasskeyFor(session), ...members }
     const before = memory.text(PATH)

@@ -128,13 +128,15 @@ function holdsTokenOf (family: SessionFamily, token: string): boolean {
   return outcome === 'current' || outcome === 'concurrent'
 }
 
-/** PKY-13. When the session of the request began. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
-async function sessionBeganAt (cookies: Cookies, user: { sub: string, provider: string }): Promise<number | undefined> {
+interface OwnSession { id: string, beganAt: number }
+
+/** PKY-13. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
+async function ownSession (cookies: Cookies, user: { sub: string, provider: string }): Promise<OwnSession | undefined> {
   const { familyId, refreshToken } = readSessionCookie(cookies) ?? {}
   if (familyId === undefined || refreshToken === undefined) return undefined
   const family = (await loadFamily(familyId))?.family
   if (family === undefined || !isSessionOf(family, user) || !holdsTokenOf(family, refreshToken)) return undefined
-  return family.createdAt
+  return { id: familyId, beganAt: family.createdAt }
 }
 
 async function logout (cookies: Cookies, actor: Actor | undefined) {
@@ -151,6 +153,8 @@ export {
   openSession,
   authenticateRequest,
   verifyAuthCookie,
-  sessionBeganAt,
+  ownSession,
   logout
 }
+
+export type { OwnSession }

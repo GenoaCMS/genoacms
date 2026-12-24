@@ -35,7 +35,7 @@ describe('the keys of the passkeys', () => {
   const hkdfOf = (label: string): string =>
     hex(new Uint8Array(hkdfSync('sha256', seed, new Uint8Array(0), label, 32)))
 
-  it.fails('PKY-1, PKY-12: the keys of the passkeys are what HKDF gives, each under its own label', async () => {
+  it('PKY-1, PKY-12: the keys of the passkeys are what HKDF gives, each under its own label', async () => {
     const { derivePasskeyDocumentSeed, derivePasskeyAddKey } = await import(/* @vite-ignore */ modulePath)
 
     const documentSeed: Uint8Array = derivePasskeyDocumentSeed(seed)

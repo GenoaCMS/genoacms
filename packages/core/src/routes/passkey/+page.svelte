@@ -2,9 +2,9 @@
   import { onMount } from 'svelte'
   import { canCreatePasskey } from '#lib/script/auth/webauthn.js'
   import type { SetupPage } from '#lib/script/passkeys/setup.server.js'
-  import { NEEDS_JAVASCRIPT, type SetupProblem } from './messages'
+  import { NEEDS_JAVASCRIPT, type SetupProblem } from '#lib/components/passkey/messages.js'
+  import Problem from '#lib/components/passkey/Problem.svelte'
   import { openLink } from './openLink'
-  import Problem from './Problem.svelte'
   import SetupForm from './SetupForm.svelte'
 
   type OpenPage = Extract<SetupPage, { kind: 'open' }>

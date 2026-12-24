@@ -1,34 +1,40 @@
 <script lang="ts">
-  import { enhance } from '$app/forms'
+  import { onMount } from 'svelte'
+  import { applyAction } from '$app/forms'
+  import type { ActionResult } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
-  import { Button } from '#lib/components/ui/index.js'
-  import { toastError } from '#lib/script/alert.svelte.js'
-  import SetupLink from '../SetupLink.svelte'
-  import { refusalMessage } from '../refusalMessage'
-  import type { SubmitFunction } from '$app/forms'
+  import { reasonOf, type SetupProblem } from '#lib/components/passkey/messages.js'
+  import PasskeyForm from '#lib/components/passkey/PasskeyForm.svelte'
+  import Problem from '#lib/components/passkey/Problem.svelte'
+  import { canCreatePasskey } from '#lib/script/auth/webauthn.js'
+  import type { AddRefusal } from '#lib/script/passkeys/own.server.js'
 
-  let link = $state<string | undefined>()
+  interface Props {
+    options: PublicKeyCredentialCreationOptionsJSON
+    disabled: boolean
+    onbusy: (busy: boolean) => void
+  }
+  const { options, disabled, onbusy }: Props = $props()
 
-  // PKY-12
-  const showLink: SubmitFunction = () => async ({ result }) => {
-    if (result.type !== 'success') {
-      toastError(refusalMessage(result.type === 'failure' ? result.data?.reason : undefined, 'Setup link not created'))
-      await invalidateAll()
-      return
+  let supported = $state<boolean | undefined>()
+
+  onMount(() => { supported = canCreatePasskey() })
+
+  // PKY-12, PKY-13
+  async function dealWith (result: ActionResult): Promise<SetupProblem | null> {
+    if (result.type === 'redirect') {
+      await applyAction(result)
+      return null
     }
-    link = result.data?.link as string
+    const reason = result.type === 'success' ? undefined : reasonOf(result) as AddRefusal
+    if (reason !== undefined && reason !== 'sign-in-again') return reason
+    await invalidateAll()
+    return null
   }
 </script>
 
-<form method="POST" action="?/add" use:enhance={showLink}>
-  <Button preset="filled" type="submit">Add</Button>
-</form>
-
-{#if link}
-  <SetupLink
-    {link}
-    openHere
-    note="Open this link on the device you want to add. It works once and for 24 hours, and cannot be shown again."
-    onclose={() => { link = undefined }}
-  />
+{#if supported === true}
+  <PasskeyForm {options} {disabled} {onbusy} action="?/add" button="Add" onresult={dealWith} />
+{:else if supported === false}
+  <Problem problem="unsupported" />
 {/if}
