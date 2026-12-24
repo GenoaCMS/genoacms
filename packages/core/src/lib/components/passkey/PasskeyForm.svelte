@@ -67,13 +67,22 @@
 {#if problem !== null}
   <Problem {problem} />
 {/if}
-<form method="post" {action} use:enhance={createThenSubmit}>
-  {#if token !== undefined}
-    <input type="hidden" name="token" value={token} />
-  {/if}
-  <label class="label" for="{id}-name">Name of this device</label>
-  <Input id="{id}-name" name="name" type="text" autocomplete="off" required />
-  <Button preset="outlined" class="w-full mt-4" type="submit" disabled={busy || disabled}>
-    {saving ? 'Saving the passkey…' : button}
-  </Button>
-</form>
+<div class="@container">
+  <form
+    method="post"
+    {action}
+    class="flex flex-col gap-4 @md:flex-row @md:items-end @md:gap-3"
+    use:enhance={createThenSubmit}
+  >
+    {#if token !== undefined}
+      <input type="hidden" name="token" value={token} />
+    {/if}
+    <div class="flex-1">
+      <label class="label" for="{id}-name">Name of this device</label>
+      <Input id="{id}-name" name="name" type="text" autocomplete="off" required />
+    </div>
+    <Button preset="filled" class="@md:h-9" type="submit" disabled={busy || disabled}>
+      {saving ? 'Saving the passkey…' : button}
+    </Button>
+  </form>
+</div>

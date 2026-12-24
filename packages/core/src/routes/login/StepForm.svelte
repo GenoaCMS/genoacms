@@ -68,7 +68,7 @@
       bind:value={values[field.name]}
     />
   {/each}
-  <Button preset="outlined" class="w-full mt-4" type="submit">
+  <Button preset="filled" class="w-full mt-2" type="submit">
     {step.fields.length === 0 ? optionLabel : submitLabel}
   </Button>
 </form>

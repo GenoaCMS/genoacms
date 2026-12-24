@@ -4,6 +4,7 @@
   import type { ActionResult } from '$app/forms'
   import { reasonOf, type SetupProblem } from '#lib/components/passkey/messages.js'
   import PasskeyForm from '#lib/components/passkey/PasskeyForm.svelte'
+  import Subtitle from '#lib/components/signIn/Subtitle.svelte'
 
   interface Props {
     token: string
@@ -29,6 +30,5 @@
   }
 </script>
 
-<h2 class="h5">Set up a passkey</h2>
-<p class="mb-3">for {person}</p>
+<Subtitle>for {person}</Subtitle>
 <PasskeyForm {options} {token} action="?/add" button="Create passkey" onresult={dealWith} />

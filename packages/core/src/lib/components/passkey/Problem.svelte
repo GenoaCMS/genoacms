@@ -8,6 +8,6 @@
   const { problem }: Props = $props()
 </script>
 
-<div class="card preset-tonal-error p-3 mb-3" role="alert">
+<div class="card preset-tonal-error text-sm p-3 mb-4 last:mb-0" role="alert">
   <p>{SETUP_MESSAGES[problem]}</p>
 </div>

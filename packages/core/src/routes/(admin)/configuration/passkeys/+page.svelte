@@ -16,7 +16,7 @@
   <h1 class="text-2xl">My passkeys</h1>
 </TopPanel>
 
-<div class="p-4 space-y-4 max-w-xl">
+<div class="p-4 space-y-4 max-w-2xl">
   {#if 'unavailable' in data}
     <p class="text-sm">Passkeys are unavailable right now. Try again later.</p>
   {:else}

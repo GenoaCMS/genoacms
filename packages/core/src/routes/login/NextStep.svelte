@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Option } from '@genoacms/contracts/authentication'
   import { enhance } from '$app/forms'
-  import { Button } from '#lib/components/ui/index.js'
+  import OtherWays from './OtherWays.svelte'
   import StepForm from './StepForm.svelte'
   import WebAuthnForm from './WebAuthnForm.svelte'
 
@@ -20,6 +20,12 @@
 
   const queryOf = (option: Option): string => new URLSearchParams({ option: option.id }).toString()
 
+  const wayOf = (option: Option) => ({
+    address: `/login?${queryOf(option)}`,
+    name: option.label,
+    icon: option.step.kind === 'webauthn' ? 'fingerprint' : 'shield-lock'
+  })
+
   const action = $derived(`?/submit&${queryOf(opened)}`)
 </script>
 
@@ -37,13 +43,7 @@
     />
   {/if}
 {/key}
-{#if others.length > 0}
-  <ul class="mt-4 space-y-1">
-    {#each others as option (option.id)}
-      <li><a class="anchor" href="/login?{queryOf(option)}">{option.label}</a></li>
-    {/each}
-  </ul>
-{/if}
-<form method="post" action="?/restart" use:enhance>
-  <Button preset="tonal" class="w-full mt-4" type="submit">Start again</Button>
+<OtherWays heading="Other ways to continue" ways={others.map(wayOf)} />
+<form method="post" action="?/restart" use:enhance class="mt-6 text-center">
+  <button type="submit" class="text-sm cursor-pointer text-surface-600-400 hover:text-surface-950-50">Start again</button>
 </form>

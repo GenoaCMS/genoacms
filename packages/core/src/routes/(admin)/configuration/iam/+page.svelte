@@ -1,5 +1,6 @@
 <script lang="ts">
   import TopPanel from '#lib/components/TopPanel.svelte'
+  import { Button } from '#lib/components/ui/index.js'
   import GridLargeItems from '#lib/components/GridLargeItems.svelte'
   import LockNotice from './LockNotice.svelte'
   import RoleCard from './RoleCard.svelte'
@@ -168,13 +169,9 @@
                 <PermissionGate permission={['config:users:manage', 'config:roles:manage']}>
                   <form method="POST" action="?/createSetupLink" use:enhance={enhanceSetupLink(account)}>
                     <input type="hidden" name="subject" value={account.subject} />
-                    <button
-                      type="submit"
-                      disabled={linking !== undefined}
-                      class="text-sm cursor-pointer hover:text-warning-800-200 disabled:opacity-50 disabled:cursor-default"
-                    >
+                    <Button preset="outlined" class="btn-sm" type="submit" disabled={linking !== undefined}>
                       {linking === account.subject ? 'Creating the link…' : 'Create setup link'}
-                    </button>
+                    </Button>
                   </form>
                 </PermissionGate>
               {/if}

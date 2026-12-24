@@ -75,7 +75,7 @@
 <form bind:this={form} method="post" {action} use:enhance={enhancePasskey}>
   <input type="hidden" name="pending" value={pending} />
   <input bind:this={posted} type="hidden" name={CREDENTIAL_MEMBER} />
-  <p role="status">{failure === null ? '' : PASSKEY_MESSAGES[failure]}</p>
+  <p role="status" class="text-sm text-center mb-4 empty:mb-0">{failure === null ? '' : PASSKEY_MESSAGES[failure]}</p>
   <noscript><p>{NEEDS_JAVASCRIPT}</p></noscript>
-  <Button preset="outlined" class="w-full mt-4" type="button" disabled={submitting} onclick={ask}>{optionLabel}</Button>
+  <Button preset="filled" class="w-full" type="button" disabled={submitting} onclick={ask}>{optionLabel}</Button>
 </form>

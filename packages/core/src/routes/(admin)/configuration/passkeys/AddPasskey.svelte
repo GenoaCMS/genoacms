@@ -6,6 +6,7 @@
   import { reasonOf, type SetupProblem } from '#lib/components/passkey/messages.js'
   import PasskeyForm from '#lib/components/passkey/PasskeyForm.svelte'
   import Problem from '#lib/components/passkey/Problem.svelte'
+  import { Card } from '#lib/components/ui/index.js'
   import { canCreatePasskey } from '#lib/script/auth/webauthn.js'
   import type { AddRefusal } from '#lib/script/passkeys/own.server.js'
 
@@ -33,8 +34,12 @@
   }
 </script>
 
-{#if supported === true}
-  <PasskeyForm {options} {disabled} {onbusy} action="?/add" button="Add" onresult={dealWith} />
-{:else if supported === false}
-  <Problem problem="unsupported" />
+{#if supported !== undefined}
+  <Card>
+    {#if supported}
+      <PasskeyForm {options} {disabled} {onbusy} action="?/add" button="Add" onresult={dealWith} />
+    {:else}
+      <Problem problem="unsupported" />
+    {/if}
+  </Card>
 {/if}

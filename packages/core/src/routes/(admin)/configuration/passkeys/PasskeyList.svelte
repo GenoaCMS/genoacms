@@ -18,26 +18,29 @@
   const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10)
 </script>
 
-<ul class="space-y-3">
-  {#each passkeys as passkey (passkey.id)}
-    {@const nameId = `${listId}-${passkey.id}`}
-    <li>
-      <Card class="flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <p id={nameId} class="font-medium break-all">{passkey.name}</p>
-          <p class="text-xs opacity-70">added {dayOf(passkey.addedAt)}</p>
-        </div>
-        {#if removable}
-          <RemovePasskey
-            id={passkey.id}
-            name={passkey.name}
-            describedBy={nameId}
-            disabled={busy}
-            removing={removing === passkey.id}
-            {onremoving}
-          />
-        {/if}
-      </Card>
-    </li>
-  {/each}
-</ul>
+{#if passkeys.length > 0}
+  <Card class="py-0">
+    <ul class="divide-y divide-surface-200-800">
+      {#each passkeys as passkey (passkey.id)}
+        {@const nameId = `${listId}-${passkey.id}`}
+        <li class="flex items-center gap-4 py-4">
+          <i class="bi bi-fingerprint text-2xl text-primary-700-300" aria-hidden="true"></i>
+          <div class="min-w-0 flex-1">
+            <p id={nameId} class="font-medium break-all">{passkey.name}</p>
+            <p class="text-xs opacity-70">added {dayOf(passkey.addedAt)}</p>
+          </div>
+          {#if removable}
+            <RemovePasskey
+              id={passkey.id}
+              name={passkey.name}
+              describedBy={nameId}
+              disabled={busy}
+              removing={removing === passkey.id}
+              {onremoving}
+            />
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </Card>
+{/if}

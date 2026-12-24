@@ -4,6 +4,7 @@
   import type { SetupPage } from '#lib/script/passkeys/setup.server.js'
   import { NEEDS_JAVASCRIPT, type SetupProblem } from '#lib/components/passkey/messages.js'
   import Problem from '#lib/components/passkey/Problem.svelte'
+  import SignInCard from '#lib/components/signIn/SignInCard.svelte'
   import { openLink } from './openLink'
   import SetupForm from './SetupForm.svelte'
 
@@ -41,20 +42,13 @@
 
 <svelte:window onhashchange={start} />
 
-<div class="container mx-auto w-full h-full flex flex-col justify-center items-center">
-  <div class="flex mt-0 justify-center px-5">
-    <div class="m-auto w-auto max-w-[40rem]">
-      <img src="/genoacms-narrow.png" alt="GenoaCMS logo" />
-    </div>
-  </div>
-  <div class="w-full md:w-2/3 xl:w-1/3 p-5">
-    <noscript><p>{NEEDS_JAVASCRIPT}</p></noscript>
-    {#if view.kind === 'problem'}
-      <Problem problem={view.problem} />
-    {:else if view.kind === 'open'}
-      {#key view.token}
-        <SetupForm token={view.token} person={view.person} options={view.options} onexpired={expire} />
-      {/key}
-    {/if}
-  </div>
-</div>
+<SignInCard title="Set up a passkey">
+  <noscript><p>{NEEDS_JAVASCRIPT}</p></noscript>
+  {#if view.kind === 'problem'}
+    <Problem problem={view.problem} />
+  {:else if view.kind === 'open'}
+    {#key view.token}
+      <SetupForm token={view.token} person={view.person} options={view.options} onexpired={expire} />
+    {/key}
+  {/if}
+</SignInCard>

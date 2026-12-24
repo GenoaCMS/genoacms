@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Logo from '#lib/components/Logo.svelte'
   import { Button, Card, } from '#lib/components/ui/index.js'
 </script>
 
@@ -9,14 +10,14 @@
     </h1>
     <div class="flex-grow flex justify-center">
       <div class="m-auto w-auto max-w-[40rem]">
-        <img src="/genoacms-narrow.png" alt="GenoaCMS logo" class="" />
+        <Logo />
       </div>
     </div>
     <div class="flex flex-col">
       <Button preset="outlined" class="mt-auto" href="https://genoacms.js.org" target="_blank">
         Read documentation
       </Button>
-      <Button preset="outlined" class="mt-3" href="/login">
+      <Button preset="filled" class="mt-3" href="/login">
         Login
       </Button>
     </div>
