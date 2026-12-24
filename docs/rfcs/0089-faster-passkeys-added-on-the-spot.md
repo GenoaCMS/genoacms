@@ -2,8 +2,8 @@
 type: rfc
 number: 89
 title: Faster passkeys, added on the spot
-status: draft
-commits: []
+status: auditing
+commits: [453a3112, bebe8076]
 audit: []
 depends: [87, 88]
 architecture: [architecture/passkeys.md, architecture/signing.md, architecture/activity.md]

@@ -316,8 +316,8 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `role.create`, `role.update`, `role.delete` | `{ role }` | ROL-5 (managing roles), ADM-2 (changing roles) |
 | `account.create`, `account.update`, `account.delete` | `{ account }` | ADM-3 (changing accounts), ENF-3 (configuration permissions) |
 | `agent.create`, `agent.update`, `agent.token`, `agent.revoke` | `{ agent }` | AGT-3 (administering agents) |
-| `passkey.link` | `{ account }` | PKY-10 (making a setup link), and PKY-12 until RFC-0089 |
-| `passkey.add` | `{ account }` | PKY-9 (adding the passkey), PKY-12 (adding one's own. **New**, RFC-0089) |
+| `passkey.link` | `{ account }` | PKY-10 (making a setup link) |
+| `passkey.add` | `{ account }` | PKY-9 (adding the passkey), PKY-12 (adding one's own) |
 | `passkey.remove` | `{ account, passkey }` on `succeeded`; `{ account }` on `failed` | PKY-11 (removing one's own passkey) |
 | `policy.update` | `{}` | POL-2 (sequence and mark), written from the security screen |
 | `key.rotate` | `{}` | KEY-3 (rotating) |
@@ -423,12 +423,12 @@ type Actor =
 (AD4). A person's `subject` is their provider-scoped principal key `<provider>:<sub>`
 (`authorization.md` RES-1) and their `email` is that of the session's access token. An agent's
 subject starts with `agent:` (`agent-access.md` AGT-4). The actor of
-`passkey.add` is the person the passkey is for. A failed `passkey.add` from the setup page is recorded only for a valid link. **New** (RFC-0089): one from `My passkeys` is
+`passkey.add` is the person the passkey is for. A failed `passkey.add` from the setup page is recorded only for a valid link. One from `My passkeys` is
 recorded whenever the record of its session could be read. `anonymous` is the actor of the entries of
 ACT-7, which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/entry.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`
 - Level: unit, e2e
 
 #### ACT-7 · Failed sign-ins and refused MCP tokens

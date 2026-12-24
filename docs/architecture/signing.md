@@ -394,8 +394,7 @@ reference. An unset optional member is omitted, never `undefined` or `null`.
 #### ENV-3 · The algorithms
 
 The root key is SLH-DSA-SHA2-128s (FIPS 205) and signs only the key manifest and the security
-policy. The passkey document is signed with an ML-DSA-65 key of its own, computed from the root seed (`passkeys.md` PKY-1).
-**New** (RFC-0089): until then the root signs it. Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
+policy. The passkey document is signed with an ML-DSA-65 key of its own, computed from the root seed (`passkeys.md` PKY-1). Every subordinate key is ML-DSA-65 (FIPS 204) and signs every other document. Both sign
 hedged, with fresh randomness, so signing one digest twice gives two signatures. A key pair is
 derived from a seed, which is all that is kept secret:
 
@@ -434,7 +433,7 @@ A verifier also refuses an envelope whose `alg` is not the algorithm its key was
 registered with, after the type and before the signature:
 `envelope-algorithm-mismatch: <keyId> is registered for <registered>, the envelope names <alg>`. A
 subordinate key is registered with the `alg` of its manifest entry (REG-1); the root with
-SLH-DSA-SHA2-128s. **New** (RFC-0089): the key of the passkey document counts as registered with ML-DSA-65 (`passkeys.md` PKY-1).
+SLH-DSA-SHA2-128s. The key of the passkey document counts as registered with ML-DSA-65 (`passkeys.md` PKY-1).
 
 - Test: `packages/core/src/lib/script/signing/envelope.test.ts`, `packages/sdk/src/verify/client.test.ts`
 - Level: unit

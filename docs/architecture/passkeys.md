@@ -160,7 +160,7 @@ sequenceDiagram
 ```
 
 A phone is added from a computer through the browser's own QR code. Another computer is added by signing in
-there first, with a phone or a security key the person has already. **New** (RFC-0089).
+there first, with a phone or a security key the person has already.
 
 **XJ4b. A person removes a device.** PKY-11, PKY-12, PKY-13. It signs them out everywhere. The last one cannot be
 removed. A session that is older than 10 minutes, or was ended this way, is asked to sign in again first.
@@ -208,7 +208,6 @@ without passkeys. It is loaded only when they are used. The key `passkey` is res
 another one means setting up every passkey again.
 
 **XD2. One document holds every person's passkeys, signed with a key of its own (XU1, XU5, XU9).** PKY-1 to PKY-3.
-**New** (RFC-0089): the key of its own. Until then the root signs the document.
 
 ```ts
 // computed once per process from the root seed, kept in memory, never stored
@@ -262,8 +261,7 @@ again, for whoever has them (PKY-10). A
 declared subject is the exception: declared again, it has its old passkeys. A new person therefore gets a
 new subject in the config, never that of somebody who left.
 
-**XD6. A signed-in person adds a passkey on the spot (XU1, XU3).** PKY-12. **New** (RFC-0089). Until then
-`Add` makes a setup link for oneself.
+**XD6. A signed-in person adds a passkey on the spot (XU1, XU3).** PKY-12.
 
 ```ts
 // the page asks for nothing beyond what it was served with; nothing is stored in between
@@ -322,6 +320,7 @@ None.
 - 2026-12-23: PKY-1 to PKY-6, RFC-0086.
 - 2026-12-24: PKY-7 to PKY-9, PKY-14 and PKY-15, RFC-0087.
 - 2026-12-24: PKY-10 to PKY-13, RFC-0088.
+- 2026-12-24: PKY-1 and PKY-12, RFC-0089. Until then the root signed the document, and `Add` made a setup link for oneself.
 
 ### Verification
 
@@ -345,9 +344,9 @@ port. Every base64url value is without padding.
 #### PKY-1 · The passkey document
 
 `.genoacms/security/passkeys.json` in the default bucket is an envelope (`signing.md` ENV-1) of type
-`genoacms.passkeys.v1`. **New** (RFC-0089): it is signed with the **passkey key**, an ML-DSA-65 key pair whose seed is
+`genoacms.passkeys.v1`. It is signed with the **passkey key**, an ML-DSA-65 key pair whose seed is
 the 32 bytes of HKDF-SHA256 over the root seed, without a salt and with `genoacms:passkey-document:v1` as its info. That key signs nothing
-else, and is neither stored nor listed in the key manifest. Core verifies the document with it alone. Until then the root signs. The payload is:
+else, and is neither stored nor listed in the key manifest. Core verifies the document with it alone. The payload is:
 
 ```ts
 interface PasskeyDocument {
@@ -379,7 +378,7 @@ lowercase hexadecimal digits. A payload is valid only when all of these hold:
 - each `id` and `publicKey` is non-empty base64url, and no `id` is there twice;
 - no subject is empty, `__proto__`, `constructor` or `prototype`.
 
-- Test: `packages/core/src/lib/script/passkeys/document.test.ts`, `packages/core/src/lib/script/passkeys/store.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/document.test.ts`, `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/signing/derivedKeys.test.ts`
 - Level: unit
 
 #### PKY-2 · Changes, sequence and mark
@@ -417,7 +416,7 @@ cannot be reached:
 | the setup page | says that passkeys are unavailable right now (PKY-8, PKY-9) |
 | `My passkeys` | says so too |
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`
 - Level: unit, e2e
 
 ### The provider
@@ -529,12 +528,12 @@ In every other case the page offers nothing to press, and says:
 | :-- | :-- |
 | any other token, or none | `This link is no longer valid. Ask for a new one`, and not why |
 | the document cannot be read, or whether the person is known cannot be told | `Passkeys are unavailable right now. Try again later` |
-| a browser that lacks `parseCreationOptionsFromJSON()` or `credentials.create()` | `This browser cannot set up a passkey. Use another browser` (**New**, RFC-0089: the last sentence) |
+| a browser that lacks `parseCreationOptionsFromJSON()` or `credentials.create()` | `This browser cannot set up a passkey. Use another browser` |
 | no JavaScript | `Setting up a passkey needs JavaScript` |
 
 When the address gets another token while the page is open, the page starts again with that one.
 
-- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/routes/passkey/withoutJavaScript.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/routes/passkey/withoutJavaScript.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`
 - Level: unit, e2e
 
 #### PKY-9 · Adding the passkey
@@ -561,10 +560,10 @@ other case nothing changes and an open link stays. The page keeps the name and s
 | the document cannot be read or written, or it stays busy | `Passkeys are unavailable right now. Try again later` |
 
 Without an answer of the browser, nothing is submitted. The link is checked first, then the name, then the answer.
-**New** (RFC-0089): from the press until core has answered, the button cannot be pressed again, and while core works it
+From the press until core has answered, the button cannot be pressed again, and while core works it
 says `Saving the passkey…`.
 
-- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`
 - Level: unit, e2e
 
 ### Managing
@@ -582,7 +581,7 @@ On `/configuration/iam`, the card of each stored account of the provider `passke
 Adding an account of this provider asks for an email and roles, and for no subject. Core makes the subject, a
 random UUID. A request that brings one is refused with `user/subject-not-accepted`, so such an account is
 never replaced either. The other rules of `authorization.md` ADM-3 stay. Without `authentication.passkeys`, adding one
-and making a link fail with `passkeys/not-configured`, right after the lock is checked. **New** (RFC-0089): while the link
+and making a link fail with `passkeys/not-configured`, right after the lock is checked. While the link
 is made, the button cannot be pressed again and says `Creating the link…`.
 
 - Test: `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
@@ -606,13 +605,13 @@ session, the entry depends on permissions as before, the card is absent and the 
 
 | Action | Effect |
 | :-- | :-- |
-| `Add`, beside the field `Name of this device` | **New** (RFC-0089): adds a passkey on the spot, as below. Until then it makes a setup link |
+| `Add`, beside the field `Name of this device` | adds a passkey on the spot, as below |
 | `Remove`, not offered for the only passkey | PKY-11. The person is signed out here too, and sees the login page with `passkey` chosen |
 
 Both need PKY-13, and neither is stopped by the lock. Before removing, the page says that the person will be
 signed out everywhere.
 
-**New** (RFC-0089), to the end of this statement. In a session that PKY-13 allows, the page is served with the options of
+In a session that PKY-13 allows, the page is served with the options of
 PKY-8 for this person, with another challenge: base64url of the HMAC-SHA256 over the UTF-8 bytes of the
 session's identifier. Its key is the 32 bytes of HKDF-SHA256 over the root seed, without a salt and with
 `genoacms:passkey-add:v1` as its info.
@@ -625,7 +624,7 @@ says what PKY-9 says of it, or offers `Sign in again` (PKY-13). In a browser tha
 
 While core works on either, neither can be pressed again. `Add` says `Saving the passkey…` and `Remove` says `Removing…`.
 
-- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/routes/(admin)/configuration/configuration.browser.test.ts`, `packages/core/src/routes/(admin)/pages.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/routes/(admin)/configuration/configuration.browser.test.ts`, `packages/core/src/routes/(admin)/pages.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`, `packages/core/src/lib/script/signing/derivedKeys.test.ts`
 - Level: unit, e2e
 
 #### PKY-13 · A recent sign-in
