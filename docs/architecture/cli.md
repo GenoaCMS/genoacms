@@ -26,7 +26,7 @@ genoa <command> [target] [flags]
   project   root = cwd, --config against cwd, core = the project or its installed @genoacms/core
   command   dev, build, deploy: spawn core's Vite (cwd = core) with GENOA_* (D7)
             rotate-root: run core's script through Vite's server API
-            passkey-link, passkey-reset (New): run core's scripts the same way
+            passkey-link, passkey-reset: run core's scripts the same way
             database, roles: load the config themselves; init: no project at all
   failure   message to stderr, exit 1
 ```
