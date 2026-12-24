@@ -15,6 +15,8 @@ import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
+const authorization = authorizationFor('identity-platform')
+
 /**
  * Production on GCP. Storage, Firestore, Secret Manager and Identity Platform authenticate as the
  * function's own service account (Application Default Credentials), so no credential ships with the
@@ -29,6 +31,7 @@ export default defineConfig({
         apiKey: secret('GENOACMS_IDENTITY_API_KEY')
       })
     },
+    passkeys: { origin: 'https://genoacms-cbahseeaka-ey.a.run.app' },
     agents: {
       'agent:claude': { label: 'Claude', token: secret('GENOACMS_AGENT_CLAUDE') }
     }
@@ -60,6 +63,9 @@ export default defineConfig({
       })
     }
   },
-  authorization: authorizationFor('identity-platform'),
+  authorization: {
+    ...authorization,
+    assignments: { ...authorization.assignments, 'passkey:filip': ['Administrator'] }
+  },
   security
 })
