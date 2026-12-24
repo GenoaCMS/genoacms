@@ -728,7 +728,7 @@ flowchart LR
 | PKY-10 · Passkeys in Roles and access (new) | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-11 · Removing a passkey (new) | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-12 · My passkeys (new) | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-13 · Confirming with a passkey (new) | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-13 · A recent sign-in (new) | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-14 · Resetting | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
