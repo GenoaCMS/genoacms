@@ -21,6 +21,9 @@ The operator makes a setup link with a CLI command, and whoever opens it creates
 it. With this, an instance works without any other way to sign in. A second command starts again when the
 stored passkeys are damaged. The next RFC, the last one, adds managing passkeys in Configuration.
 
+**Amended 2026-12-24.** A refused name no longer leaves a useless passkey on the device (XF2), and the page says that
+it checks the link (XF3).
+
 ```text
 $ genoa passkey-link filip --config genoa.config/production.ts
 ? Which email should GenoaCMS show for filip?  filip@example.com
@@ -117,6 +120,7 @@ In every other case the page offers nothing to press, and says:
 
 | Case | It says |
 | :-- | :-- |
+| core has not answered yet | `Checking the link…` |
 | any other token, or none | `This link is no longer valid. Ask for a new one`, and not why |
 | the document cannot be read, or whether the person is known cannot be told | `Passkeys are unavailable right now. Try again later` |
 | a browser that lacks `parseCreationOptionsFromJSON()` or `credentials.create()` | `This browser cannot set up a passkey. Open the link in another browser` |
@@ -147,7 +151,9 @@ other case nothing changes and an open link stays. The page keeps the name and s
 | the answer breaks one of 3 to 5 | `This passkey was not accepted. Press the button to try again` |
 | the document cannot be read or written, or it stays busy | `Passkeys are unavailable right now. Try again later` |
 
-Without an answer of the browser, nothing is submitted. The link is checked first, then the name, then the answer.
+The page checks the name before it asks the browser, so a name that breaks its rule leaves no passkey on
+the device. Without an answer of the browser, nothing is submitted. Core checks what it receives: the link
+first, then the name, then the answer.
 
 #### PKY-14 · Resetting
 
@@ -271,6 +277,7 @@ With it, `authentication.md` CJ1i (signing in with a passkey) can be walked for 
 
 **Blindspots & missed edge cases**
 - A device creates the passkey before core has stored it. When core refuses it, or cannot write, the device keeps one that signs nobody in. Trying again on the same device replaces it, because it belongs to the same user handle.
+- The form and core check a name with the same function. A browser that still runs the page of an older version gets the answer of core, after its device has made the passkey.
 - `genoa passkey-link` with the development config makes a link for the development instance. The address in the link shows which one it is.
 - The page answers anybody who asks, and each request with a token of the right form reads the document and the mark. A token of another form is refused before anything is read.
 
@@ -347,6 +354,14 @@ that it has not expired and that no passkey has the `id`. A failure is logged as
 
 - `+page.server.ts`: `load` answers 404 without `host.passkeys`, and so do the actions `open` (member `token`) and `add` (members `token`, `name`, `credential`, the last as JSON text). `open` answers 200 with the `SetupPage` as its data. `add` parses `credential`, and answers 303 to `/login?provider=passkey`, or `fail(400, { reason })`.
 - `+page.svelte` and its components show the cases of PKY-8 and PKY-9, laid out as the login page. The texts are in `messages.ts`. `Create passkey` is disabled while the browser asks and while the answer is submitted.
+- Without JavaScript the page shows only its message. `Checking the link…` therefore appears once the script runs, in an element with the role `status`.
+- `src/lib/script/passkeys/deviceName.ts`, new, holds the rule of a name for the form and for core. The form gives the problem `invalid-name` before it calls `createPasskey`, and submits nothing:
+
+```ts
+/** PKY-1. The name without the whitespace at its ends, or `undefined` when it breaks its rule. */
+const deviceNameOf = (name: unknown): string | undefined
+```
+
 - `src/lib/script/auth/webauthn.ts` gets:
 
 ```ts
@@ -403,6 +418,7 @@ async function createPasskey (options: PublicKeyCredentialCreationOptionsJSON): 
 | File | Change |
 | :-- | :-- |
 | `packages/core/src/lib/script/passkeys/relyingParty.server.ts`, `people.server.ts`, `links.ts`, `links.server.ts`, `attestation.server.ts`, `setup.server.ts`, `assertion.server.ts`, `provider.server.ts`, `store.server.ts` | The service |
+| `packages/core/src/lib/script/passkeys/deviceName.ts`, `creation.server.ts`, `packages/core/src/lib/components/passkey/PasskeyForm.svelte` | The amendment: the rule of a name, used by the form and by core |
 | `packages/core/src/lib/script/auth/webauthn.ts` | `createPasskey` |
 | `packages/core/src/routes/passkey/` | The page |
 | `packages/core/src/lib/script/signing/rootRotation.server.ts`, `packages/core/scripts/rotate-root.ts`, `packages/core/scripts/passkeys.ts` | Rotation, and what the CLI calls |
@@ -505,12 +521,15 @@ Memory storage and memory secrets, as `store.server.test.ts` uses them.
 | `PKY-8: another token in the address starts the page again` | The message of a link that is not valid | The part behind `#` changes | A second `open` with the new token, and the form |
 | `PKY-9: the button creates the passkey and submits it with its name` | An open link | A name, then the button | `create` got the options. `add` got the token, the name and the answer as JSON |
 | `PKY-9: without an answer nothing is submitted, and the page says why: $name` | A `create` that rejects with `NotAllowedError`, then one with `InvalidStateError` | The button | The message of PKY-9, no `add`, the name still there, the button works |
+| `PKY-8: the page says that it checks the link until core answers` | An `open` that has not answered | The page is shown, then `open` answers | `Checking the link…` in an element with the role `status`, then the form without that text |
+| `PKY-9: a name that breaks its rule never reaches the device: $name` | A name of spaces, one of 65 characters and one with a line separator | The button, then again with a right name | The message, no `create`, no `add`, and the name still there. Then the passkey is created and submitted |
 | `PKY-9: a refusal is shown and the person can try again: $name` | Each `SetupRefusal` | The button | Its message. The name stays. Only `invalid-link` takes the form away |
 
 ### `packages/core/src/routes/passkey/withoutJavaScript.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
+| `PKY-8: without JavaScript the page does not say that it checks the link` | The page rendered on the server | It is read | No `Checking the link…` |
 | `PKY-8: without JavaScript the page says that it needs it` | The page | It is rendered on the server | A `noscript` with `Setting up a passkey needs JavaScript` |
 
 ### `packages/cli/src/passkeyLink.test.js` (unit)
@@ -579,6 +598,8 @@ process of its own on the same instance. Chromium has a virtual authenticator.
 3. The documentation pages and the changesets.
 4. The Neon check, then the end-to-end run, which needs the user's word.
 5. Make the architecture documents current.
+
+**Amendment of 2026-12-24.** The tests of its rows, then `deviceName.ts`, the form and the page, then the documents.
 
 ## Verification
 

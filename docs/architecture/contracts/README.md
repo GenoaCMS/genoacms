@@ -170,6 +170,7 @@ Every `C` ID, where it lives, and its state.
 | CF73 | An unreadable account store reads as wrong details at sign-in | fixed, RFC-0081 (`2f6b9b22`) | [`authentication.md`](authentication.md) |
 | CF74 | A short storage outage signs people out for good | fixed, RFC-0082 (`1e76a5a0`) | [`authentication.md`](authentication.md) |
 | CF75 | Anyone can delete JSON files of the default bucket, without signing in | fixed, RFC-0083 (`806f54b6`) | [`authentication.md`](authentication.md) |
+| CF76 | Right details end in an error page, while sessions cannot be stored | open, RFC-0079 | [`authentication.md`](authentication.md) |
 | CS8 | Falsification audit of the database contract | current | [`database.md`](database.md) |
 | CS9 | The adapter model's Specification from the types | current | [`adapter-model.md`](adapter-model.md) |
 | CS10 | Falsification audit of RFC-0051's statements | run 2026-11-29 at `6626c366`; CF68 to CF70 and findings in five other documents | [`logging.md`](logging.md) |

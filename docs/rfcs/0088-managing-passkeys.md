@@ -21,6 +21,9 @@ People see their own passkeys in Configuration, add one and remove one. A manage
 setup link in `Roles and access`. It is the last of the passkey RFCs. With it, a lost phone no longer means a
 reset for everybody.
 
+**Amended 2026-12-24.** During an outage, whoever adds or removes a passkey or makes a link is told that passkeys
+are unavailable, and no longer reads an internal error or gets an error page (XF1).
+
 ```text
 Configuration › My passkeys                     Configuration › Roles and access
 
@@ -132,6 +135,8 @@ the person out and leads to the login page with `passkey` chosen.
 | Statement | Change |
 | :-- | :-- |
 | PKY-3 | While the document is damaged or cannot be read, `My passkeys` says that passkeys are unavailable |
+| PKY-3 | Then removing a passkey, and making a setup link in `Roles and access`, fail with `passkeys/damaged: <reason>` or `passkeys/unavailable`. The interface says it in words. The cause of the second is logged |
+| PKY-3 | A session record that cannot be read counts as storage that cannot be reached, for adding a passkey too |
 | PKY-4 | The provider `passkey` is offered when an account is added, after those of the config |
 | `authorization.md` ADM-3 | Creating or replacing an account of the provider `passkey` is refused with `user/subject-not-accepted` when the request brings its subject, after `user/invalid-principal-key` and before `user/declared-in-configuration` |
 | `authorization.md` TIR-4 | The lock refuses making a setup link for another person, and does not stop managing one's own passkeys |
@@ -168,6 +173,7 @@ This RFC builds the last scenarios of `passkeys.md`:
 **Blindspots & missed edge cases**
 - Removing a passkey does not stop an access token at once. It works until it expires, 15 minutes by default (XD4), but cannot change passkeys: PKY-13 refuses a session that has ended.
 - Somebody who took over a session in its first 10 minutes can remove the other passkeys, after adding their own. The way back is a new account (XJ3c), or for a declared person `genoa passkey-reset`.
+- `passkeyAnswer` lists the refusals it hands on. A refusal added later and forgotten there reads as an outage. The log shows its name.
 - Whoever signs in again within 10 seconds of a removal is asked to sign in once more, as PKY-6 says.
 - A manager with both permissions can make a link for their own stored account in `Roles and access`, without a recent sign-in. They can give any role to any account anyway.
 
@@ -229,6 +235,8 @@ async function createUserSetupLink (ctx: AuthContext, account: string): Promise<
 - `configuration/iam/+page.svelte` names the person of a link by the email of the card, or by the subject when it is empty.
 - `configuration/iam/CreateAccount.svelte` leaves the field for the subject out while `passkey` is chosen, and says that core makes it.
 - `configuration/SetupLink.svelte` shows a link once, in a modal like `IssuedToken.svelte`, for both pages. `My passkeys` adds `Open here`.
+- `passkeyAnswer(run, success)` in `configuration/passkeyAnswer.server.ts`, new, does what `answer` does, for `remove` and `createSetupLink`. An error that is no refusal in the list below is logged as `[genoacms:passkeys] the action failed: <message>` and becomes `passkeys/unavailable`. A `PermissionDeniedError` stays thrown.
+- `add` answers `fail(400, { reason: 'unavailable' })` when the session record cannot be read, and logs the cause as `load` does.
 - `answer` moves from `iam/+page.server.ts` to `configuration/answer.server.ts`, which both pages use.
 - The day of a passkey is its date in UTC, as `2026-12-24`.
 
@@ -245,8 +253,13 @@ async function createUserSetupLink (ctx: AuthContext, account: string): Promise<
 | `Somebody else changed the passkeys at the same time. Try again.` | `passkeys/busy` |
 | `That person is declared in genoa.config. Make the link with genoa passkey-link.` | `passkeys/declared` |
 | `The stored passkeys are damaged. An operator has to run genoa passkey-reset.` | `passkeys/damaged` |
+| `Passkeys are unavailable right now. Try again later.` | `passkeys/unavailable` |
+| `Passkeys are not switched on in genoa.config.` | `passkeys/not-configured` |
+| `That account no longer exists. Reload to see the current ones.` | `passkeys/unknown-person` |
 
-The last six are in `refusalMessage.ts`.
+The last nine are in `refusalMessage.ts`. `passkeyAnswer` hands on eight of them, all but
+`passkeys/unavailable`, and `administration/locked-by-configuration`, each alone or followed by `: <detail>`.
+Every other error becomes `passkeys/unavailable`, and so does `passkeys/unavailable: <reason>`.
 
 ## Files
 
@@ -258,7 +271,7 @@ The last six are in `refusalMessage.ts`.
 | `packages/core/src/lib/script/passkeys/links.server.ts`, `provider.server.ts`, `store.server.ts`, `own.server.ts` | The service. `store.server.ts` exports the 10 seconds of `endedAt` |
 | `packages/core/src/lib/script/configuration/user.server.ts`, `packages/core/src/lib/script/authorization/administration.server.ts`, `administration.ts` | Accounts and their links |
 | `packages/core/src/routes/(admin)/pages.ts`, `Navbar.svelte`, `MobileNav.svelte` | The navigation |
-| `packages/core/src/routes/(admin)/configuration/+page.svelte`, `answer.server.ts`, `refusalMessage.ts`, `SetupLink.svelte` | What both pages share |
+| `packages/core/src/routes/(admin)/configuration/+page.svelte`, `answer.server.ts`, `passkeyAnswer.server.ts`, `refusalMessage.ts`, `SetupLink.svelte` | What both pages share |
 | `packages/core/src/routes/(admin)/configuration/passkeys/` | `My passkeys` |
 | `packages/core/src/routes/(admin)/configuration/iam/+page.server.ts`, `+page.svelte`, `CreateAccount.svelte` | `Roles and access` |
 | `packages/core/e2e/passkeyAccounts.test.ts`, `passkeys.test.ts`, `passkey.ts` | The end-to-end run. `setUpPasskey` moves to `passkey.ts`, which both test files use |
@@ -320,6 +333,9 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-12, ENF-2: a person who is not known any more gets nothing` | A session of `passkey` without `locals.auth` | `load` and each action | 401 |
 | `PKY-12: the page needs no permission` | A person without grants | `load`, `add` | The passkeys, then a link |
 | `PKY-12, PKY-11: removing signs the person out here too` | A recent session, two passkeys | `remove` | 303 to `/login?provider=passkey`, the cookie cleared, the session record gone |
+| `PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name` | Storage that fails for the document, then for the session record | `remove` | 409 with exactly `passkeys/unavailable`, the cause logged, still signed in |
+| `PKY-3, PKY-11: a refused removal keeps its reason: $name` | A damaged document, the only passkey, one that is gone, an old session, and a document that stays busy | `remove` | 409 with `passkeys/damaged: <reason>`, `passkeys/last-passkey`, `passkeys/not-found`, `passkeys/sign-in-again` and `passkeys/busy` |
+| `PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read` | Storage that fails for the session record | `add` | 400 with `unavailable`, the cause logged, and nothing added |
 | `PKY-13: signing in again leaves the session` | An old session | `signInAgain` | The same, and the passkeys unchanged |
 | `PKY-12, PKY-3: while the passkeys cannot be read the page says so` | A damaged document | `load` | `{ unavailable: true }`, and a logged line |
 | `PKY-12, PKY-3: while the session record cannot be read the page says so` | Storage that fails for the session record | `load` | `{ unavailable: true }`, and a logged line |
@@ -340,6 +356,12 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | :-- | :-- | :-- | :-- |
 | `PKY-12: only a passkey session is offered My passkeys` | Every grant with a session of `primary`, then no grant with one of `passkey` | The page is shown | No card `My passkeys`, then this card alone |
 
+### `packages/core/src/routes/(admin)/configuration/refusalMessage.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `PKY-3, PKY-10: each refusal about passkeys is told in words: $reason` | Each reason of the table of texts, with a detail where it has one | `refusalMessage` | Its text, without the reason or the detail |
+
 ### `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts` (unit)
 
 | Title | Given | When | Then |
@@ -347,6 +369,9 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-10, ADM-3: the form adds a passkey account without a subject, and refuses one with it` | The provider `passkey` | `createAccount` without and with `subject` | An account `passkey:<UUID>`, then 409 with `user/subject-not-accepted` |
 | `PKY-10, ADM-3: a subject that is there but no text adds nothing: $name` | The provider `passkey`, and a `subject` that is empty or a file | `createAccount` | 400, no account |
 | `PKY-10: the form gives the link, or the reason why not` | A stored person, then a declared one | `createSetupLink` | `{ link }`, then 409 with `passkeys/declared` |
+| `PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name` | Storage that fails for the document, and accounts that cannot be read | `createSetupLink` | 409 with exactly `passkeys/unavailable`, and the cause logged |
+| `PKY-3, PKY-10: a refused link keeps its reason: $name` | The lock, a config without passkeys, an account that does not exist, a damaged document, and one that stays busy | `createSetupLink` | 409 with the reason that PKY-10, PKY-3 and PKY-2 name |
+| `PKY-10, ENF-3: a denied permission is no refusal of passkeys` | A person without `config:users:manage` | `createSetupLink` | The denial is thrown, and nothing says that passkeys are unavailable |
 | `PKY-4, PKY-10: passkey is offered as the last provider of an account` | A config with passkeys and one without | `load` | Last in `authProviders`, then absent |
 
 ### `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts` (unit)
@@ -384,6 +409,8 @@ After each removal the test waits until its 10 seconds are over (PKY-11) before 
 3. The documentation page and the changeset.
 4. The Neon check, then the end-to-end run, which needs the user's word.
 5. Make the architecture documents current.
+
+**Amendment of 2026-12-24.** The tests of its rows, then `passkeyAnswer.server.ts`, the two pages and the texts, then the documents.
 
 ## Verification
 

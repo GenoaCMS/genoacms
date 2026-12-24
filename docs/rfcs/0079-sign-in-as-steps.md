@@ -22,13 +22,17 @@ follows. The login page shows those steps, so a second factor, a code after a us
 an adapter and no change to core. With several providers the user chooses one, and only that one sees what
 they enter (CF3). A user with a second factor can sign in as soon as their adapter offers the step (CF30).
 
+**Amended 2026-12-24.** Somebody with the right details no longer gets an error page while sessions cannot be stored
+(CF76). The interface says `Sign in` everywhere, where it said `Login` in some places. `@genoacms/config` exports the
+type `AuthenticationProviderEntry`, which `authenticationProvider` returns and nobody could name.
+
 ```text
 Today, whatever is configured:         Two providers, one of them asking for a code:
 
   Username  [              ]             Company account
   Password  [              ]             Email     [              ]
             [    Login     ]             Password  [              ]
-                                                   [    Login     ]
+                                                   [   Sign in    ]
   The password goes to every             Other ways to sign in
   provider in key order until              Guest
   one accepts it.
@@ -219,6 +223,7 @@ one for it. For each submitted form, of the first screen or of a later step, cor
 | a `Rejection` for `expired` | `sign-in-expired` |
 | an error whose message starts with `authentication/throttled` | `too-many-attempts` |
 | any other error, or an answer that is none of the three | `sign-in-unavailable` |
+| an `Identity`, while core cannot ask the authorization data, or cannot store or sign the session | `sign-in-unavailable`, no session in the browser, no counter changed, and the cause logged |
 
 - An answer that is more than one of `Identity`, `Challenge` and `Rejection` is none of them. So is a `Challenge` that cannot be signed as JSON (ENV-2).
 - A provider that cannot be constructed fails as one that throws.
@@ -362,7 +367,9 @@ pending sign-in and the cookie and shows the first screen.
 #### AUTHN-17 · How a form is shown
 
 A form shows its fields in order, each with its label, and one button that submits it. Every field is
-required. A form without fields is the button alone, with the option's label.
+required. The button says `Sign in` on the first screen and `Continue` on a later step. A form without fields is
+the button alone, with the option's label. The rest of the interface uses the same words: `Sign in` on the start page,
+`Signed in` once it is done, and `Sign out` and `Signed out`.
 
 | Field type | Shown as | `autocomplete` |
 | :-- | :-- | :-- |
@@ -560,6 +567,8 @@ message.
 - Codes sent at the same moment are all checked before any of them is counted, as passwords are today (CD7). A burst can therefore try more codes than the limit.
 - The same step submitted twice at the same moment is answered twice, so a right code can open two sessions (CD23). A code that works only once is the service's part.
 - The account counter is new, so failures recorded before the upgrade do not count for it.
+- With a passkey, pressing the button is the first step. Anybody can leave signed objects in the bucket that way, without a limit (CD23).
+- A session can be stored before its access token cannot be signed. It stays until it expires, and nobody holds it.
 - After an upgrade, an adapter written for the old contract is left out of the login page and logged. The only sign for users is a missing way to sign in.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
@@ -693,7 +702,7 @@ How `submitSignIn` works:
 
 - Failures and rejections are logged as today: `[genoacms:auth] provider <key> failed: <message>` and `[genoacms:auth] provider <key> rejected the sign-in: <reason>`. A first screen that cannot be had counts as a failure.
 - The expiry is computed when the first submission arrives, before the provider is called.
-- `resolvePrincipal` decides admission, and a rejection of it still fails the request.
+- `resolvePrincipal` decides admission. When it or `openSession` rejects, `admit` logs `[genoacms:auth] the sign-in could not be completed: <message>` and answers `failStep` with `sign-in-unavailable`. A pending sign-in therefore stays (AUTHN-16).
 - Signed in: `openSession`, then `dropPending`, `clearFailures` and the activity entry `session.sign-in`, in this order.
 - A challenge that cannot be signed fails in `keepPending`. It gives `sign-in-unavailable`, logged with the provider's key.
 - `loginPage` constructs the providers in parallel and keeps their key order. One left out logs `[genoacms:auth] provider <key> is not offered: <message>`, where a `signIn` that breaks AUTHN-2 has the message `authentication/invalid-first-screen`.
@@ -734,8 +743,9 @@ export const actions = {
 - With more than one entry the open one's name stands above its form, and the list has the heading `Other ways to sign in`.
 - `StepForm` holds its values in `$state`, starting from `kept`. After a failure it calls `refreshAll()`, then `applyAction(result)`, and empties every field that is no `email` or `username`.
 - It is keyed on the entry's address, and on `pending` and the option for a later step.
-- The button says `Login` on a first screen and `Continue` on a later step. A form without fields has the option's label. The second button of a later step says `Start again`.
-- `alertPending('Logging in')` stays, and the failure toast goes. The toast `Logged in` appears only for a redirect to `/dashboard`, because a next step is a redirect too.
+- The button says `Sign in` on a first screen and `Continue` on a later step. A form without fields has the option's label. The second button of a later step says `Start again`.
+- `alertPending` says `Signing in`, and the failure toast goes. The toast `Signed in` appears only for a redirect to `/dashboard`, because a next step is a redirect too.
+- The link of `routes/+page.svelte` says `Sign in`. `Logout.svelte` has the label `Sign out` and the messages `Signing out`, `Signed out` and `Signing out failed`.
 
 | Field type | Attributes of the input |
 | :-- | :-- |
@@ -829,7 +839,9 @@ The fields are named `email`, `password`, `code` and `backup`. Its `state` is `c
 | `packages/core/src/routes/login/` | The page, its components, `messages.ts`, `lastSignIn.ts` and their tests |
 | `packages/core/genoa.config/e2e.ts`, `packages/core/package.json`, `pnpm-lock.yaml` | The provider `stepped`, labels, the role assignments of its users, the test adapter |
 | `packages/core/e2e/server.ts`, `client.ts`, `browser.ts`, `bucket.ts`, `signIn.test.ts` | Sign-in through the new page |
-| `packages/core/demo/demo.ts` | The placeholder `Email` |
+| `packages/core/demo/demo.ts` | The placeholder `Email` and the button `Sign in` |
+| `packages/core/src/routes/+page.svelte`, `packages/core/src/lib/components/Logout.svelte`, `packages/core/src/routes/signWords.browser.test.ts` | The amendment: the words of AUTHN-17 |
+| `packages/config/src/index.ts` | The amendment: it exports the type `AuthenticationProviderEntry`, which `authenticationProvider` returns |
 | `packages/core/src/lib/script/authorization/README.md` | The sign-in it draws |
 | `packages/docs/src/routes/reference/contracts/authentication/+page.md` | The contract, and how to write an adapter with a second step |
 | `packages/docs/src/routes/guide/sessions/+page.md`, `guide/config/services/+page.md`, `guide/config/providers/+page.md` | Choosing a provider, labels, the messages |
@@ -1033,6 +1045,9 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | `AUTHN-16: the cookie of a pending sign-in is protected as a session's is, and ends with it` | A provider with three steps, and a clock | The first step is submitted, and the second 4 minutes later | Both cookies are `httpOnly`, `sameSite: 'lax'` and for `/`. They last 600 and 360 seconds |
 | `AUTHN-16: a pending sign-in that cannot be read is unavailable and stays` | Storage that fails to read the object | The code is submitted | `sign-in-unavailable`, no provider called. The object and the cookie are unchanged |
 | `AUTHN-17: a failure gives back the email and nothing else` | A provider that refuses the password | The first screen is submitted | `kept` holds the email as typed, and no other member |
+| `AUTHN-5, AUTHN-9: a session that cannot be opened is unavailable: $name` | A session store that rejects, and an access token that cannot be signed, each after one recorded failure of the pair | Right details are submitted | `sign-in-unavailable`, no cookie, the failure still counted and none added, and one log line with the cause |
+| `AUTHN-5: authorization data that cannot be asked is unavailable` | `resolvePrincipal` rejects | Right details are submitted | `sign-in-unavailable`, no session started, and one log line with the cause |
+| `AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in` | A pending sign-in, and a session store that rejects once | The right code is submitted, then again | `sign-in-unavailable` with the object and the cookie unchanged, then signed in |
 | `AUTHN-16: starting again ends the pending sign-in` | A pending sign-in | `startAgain` runs | The object and the cookie are gone |
 | `AUTHN-5: nothing written holds a value, a state or a token` | Every branch of AUTHN-5 and AUTHN-16, with recognizable values | Each runs, with `console` and both output streams captured | None of the values, the states and the tokens |
 
@@ -1084,7 +1099,15 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | `AUTHN-16: a later step lists its other options and offers to start again` | A step with two options | The page is shown | The first open, the second a link to `/login?option=<id>`, and a button `Start again` |
 | `AUTHN-16: the form of a later step carries the pending sign-in it was shown for` | A step with a code | It is submitted | `pending` and the code are posted, and nothing is remembered as the way last used |
 | `AUTHN-16: after a retry the submitted option stays open` | A step with two options, the second one open | It is submitted and fails as `invalid-credentials` | The second is still open, with the message |
-| `AUTHN-16: a next step is not announced as signed in` | A first screen | Its submission redirects to `/login`, and another one to `/dashboard` | The toast `Logged in` for the second only |
+| `AUTHN-16: a next step is not announced as signed in` | A first screen | Its submission redirects to `/login`, and another one to `/dashboard` | The toast `Signed in` for the second only |
+| `AUTHN-17: the button says what it does: $name` | A first screen, a later step, and a form without fields | The page is shown | `Sign in`, `Continue`, and the option's label |
+
+### `packages/core/src/routes/signWords.browser.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `AUTHN-17: the start page offers to sign in` | The start page | It is shown | A link `Sign in` to `/login` |
+| `AUTHN-17: signing out is called so` | The component `Logout` | It is pressed, and core redirects | A button named `Sign out`, then the toast `Signed out` |
 
 ### `packages/core/e2e/signIn.test.ts` (e2e)
 
@@ -1125,6 +1148,8 @@ codes, the tokens of pending sign-ins and the test adapter's `state`. A client g
 8. Remove the `it.fails` markers. No assertion changes.
 9. The docs site, the READMEs and the changeset, in a commit of their own.
 10. Make the architecture documents current: drop the markers, put the History entry of the old call in the past, name the test files, set `verified`, and regenerate the map. The markers of RFC-0080 stay.
+
+**Amendment of 2026-12-24.** The tests of its rows, then `signIn.server.ts`, the words and the type export, then the documents.
 
 ## Verification
 

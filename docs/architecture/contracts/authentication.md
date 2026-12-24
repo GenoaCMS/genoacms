@@ -321,7 +321,10 @@ services may return more). On the server, it can also be ended at once. The obje
 trusts its `state`, which may name the account: whoever could write an unsigned one could sign in as
 anybody. This is the reason sessions are signed.
 *Cost:* each further step costs a few more calls to storage. An abandoned one leaves
-an object behind until the lifecycle rule of CD7 removes it. Whoever can read the bucket can read the
+an object behind until the lifecycle rule of CD7 removes it. For a passkey, pressing the button is the first step, so
+anybody can leave such objects without signing in, and no limit counts them (AUTHN-8). A counter per address
+would add a read and a write to every honest start, and would not stop somebody with many addresses. An instance
+under such an attack needs a limit in front of the CMS. Whoever can read the bucket can read the
 `state`, which is why it never holds a code (AUTHN-2). Ten minutes is a compromise between slow mail
 and an unattended browser. Core reads a pending sign-in and deletes it in two calls. The same step submitted twice
 at the same moment is therefore answered twice, and a right code can open two sessions. That takes the browser's
@@ -406,6 +409,7 @@ window until a successful sign-in deletes it, so they accumulate, one per failed
 | CF73 | *History.* **Somebody with the right password is told that their details are wrong, while the stored accounts cannot be read.** Core takes a stored account it cannot look up for an unknown one: resolution then knows only declared principals (`authorization.md` TIR-3), and core's sign-in ignores that. The reading that rejects a damaged manifest does the same. The attempt counts as a failure, so repeating it can end in `too-many-attempts`. AUTHN-5 does not tell the two apart either. Found 2026-12-23 while checking the design of passkeys. | fixed, RFC-0081 (`2f6b9b22`) |
 | CF74 | *History.* **A short storage outage signs people out for good.** `loadFamily` (`session.server.ts`) takes every error of reading a session for a session that does not exist. When an access token expires during the outage, core refuses the renewal as `unknown-session` and clears the cookie, though the session is still stored. The person has to sign in again. AUTHN-7 keeps the session when the provider fails and says nothing about storage failing. It predates RFC-0081. Found 2026-12-23 by its check. | fixed, RFC-0082 (`1e76a5a0`) |
 | CF75 | *History.* **Anyone can delete JSON files of the default bucket, without signing in.** A sign-out needs no session and deletes the one its cookie names. The cookie is not signed, and core put the identifier into the object's path as it came. `../roles` names the roles manifest, `../../../content/x` any object `content/x.json`. Shown 2026-12-23 against memory storage. In every release of `core` from 0.1.0 to 0.9.0. No statement said what a cookie may name. | fixed, RFC-0083 (`806f54b6`) |
+| CF76 | **Somebody with the right details gets an error page, while sessions cannot be stored.** Breaks AUTHN-5, which knows five outcomes of a failed sign-in. Nothing catches an error of `openSession` or of `resolvePrincipal` in `signIn.server.ts`, so `/login` answers 500. Nobody is signed in. Found 2026-12-24 by reading. It predates RFC-0079. | open, RFC-0079 |
 
 ### Open questions
 
@@ -749,6 +753,10 @@ The provider's answer decides what follows:
 | an error whose message starts with `authentication/throttled` | `too-many-attempts` |
 | any other error, or an answer that is none of the three | `sign-in-unavailable` |
 
+When core cannot ask the authorization data whether it knows an `Identity`, or cannot store or sign the session, the
+outcome is `sign-in-unavailable` too. The browser gets no session, no counter changes (AUTHN-9), and
+the cause is logged.
+
 The principal key is `<provider>:<subject>` (`authorization.md` RES-1). An `Identity` whose subject starts
 with `agent:` is never admitted (`agent-access.md` AGT-4), and fails as an unknown one does. An
 `Identity` is an object with a non-empty string `subject` and a string `email`. A `Challenge` that cannot be
@@ -983,7 +991,9 @@ sign-in and the cookie and shows the first screen.
 #### AUTHN-17 · How a form is shown
 
 A form shows its fields in order, each with its label, and one button that submits it. Every field is
-required. A form without fields is the button alone, with the option's label.
+required. The button says `Sign in` on the first screen and `Continue` on a later step. A form without fields is
+the button alone, with the option's label. The rest of the interface uses the same words: `Sign in` on the start page,
+`Signed in` once it is done, and `Sign out` and `Signed out`.
 
 | Field type | Shown as | Browser autofill (`autocomplete`) |
 | :-- | :-- | :-- |

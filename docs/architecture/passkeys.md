@@ -313,7 +313,11 @@ declared administrator who lost every device needs the CLI.
 
 ### Findings
 
-None.
+| # | Finding | State |
+| :-- | :-- | :-- |
+| XF1 | **During an outage, somebody who removes a passkey or makes a setup link reads an internal error.** PKY-3 said nothing about these two. `answer` hands on the message of any error, and `refusalMessage` shows a reason it does not know as it is. Adding a passkey says it properly while the document cannot be read, and ends in an error page while the session record cannot. Found 2026-12-24 by reading. | open, RFC-0088 |
+| XF2 | **A name that is refused leaves a passkey on the device that signs nobody in.** The page asks the browser first, and only core checks the name (PKY-9). A name of spaces or of more than 64 characters gets there. Found 2026-12-24 by reading. | open, RFC-0087 |
+| XF3 | **Whoever opens a setup link sees an empty card until core has answered**, for seconds after a cold start (PKY-8). Found 2026-12-24 by reading. | open, RFC-0087 |
 
 ### History
 
@@ -414,7 +418,10 @@ cannot be reached:
 | signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
 | renewing a session of a person | fails and keeps the session (AUTHN-7) |
 | the setup page | says that passkeys are unavailable right now (PKY-8, PKY-9) |
-| `My passkeys` | says so too |
+| `My passkeys`, and adding a passkey there | says so too |
+| removing a passkey, and making a setup link in `Roles and access` | fails with `passkeys/damaged: <reason>` when the document is damaged, else with `passkeys/unavailable`. The interface says it in words, and the cause of the second is logged |
+
+A session record that cannot be read (PKY-13) counts as storage that cannot be reached.
 
 - Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`
 - Level: unit, e2e
@@ -526,6 +533,7 @@ In every other case the page offers nothing to press, and says:
 
 | Case | It says |
 | :-- | :-- |
+| core has not answered yet | `Checking the link…` |
 | any other token, or none | `This link is no longer valid. Ask for a new one`, and not why |
 | the document cannot be read, or whether the person is known cannot be told | `Passkeys are unavailable right now. Try again later` |
 | a browser that lacks `parseCreationOptionsFromJSON()` or `credentials.create()` | `This browser cannot set up a passkey. Use another browser` |
@@ -559,7 +567,9 @@ other case nothing changes and an open link stays. The page keeps the name and s
 | the answer breaks one of 3 to 5 | `This passkey was not accepted. Press the button to try again` |
 | the document cannot be read or written, or it stays busy | `Passkeys are unavailable right now. Try again later` |
 
-Without an answer of the browser, nothing is submitted. The link is checked first, then the name, then the answer.
+The page checks the name before it asks the browser, so a name that breaks its rule leaves no passkey on
+the device. Without an answer of the browser, nothing is submitted. Core checks what it receives: the link
+first, then the name, then the answer.
 From the press until core has answered, the button cannot be pressed again, and while core works it
 says `Saving the passkey…`.
 
