@@ -1,0 +1,244 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { Cookies } from '@sveltejs/kit'
+import { memory, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
+import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
+import { captureConsole } from '#lib/script/testing/host.js'
+import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { toBase64 } from '#lib/script/signing/envelope.js'
+import { createAuthContext, withRequestIdentity } from '#lib/script/authorization/context.js'
+import type { JsonValue } from '#lib/script/signing/canonical.js'
+import type { Parsed } from '#lib/script/testing/requests.js'
+
+vi.setConfig({ testTimeout: 60_000 })
+
+const COOKIE_NAME = '__session'
+const ORIGIN = 'https://cms.example.com'
+const MINUTE_MS = 60_000
+
+const configured = vi.hoisted(() => ({ passkeys: undefined as undefined | { origin: string } }))
+
+const mockedStorage = vi.hoisted(() => ({ refuse: undefined as unknown as typeof RefuseStorage }))
+
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  const replaced: Record<PropertyKey, () => unknown> = {
+    passkeys: () => configured.passkeys,
+    authorization: () => ({ roles: {}, assignments: {} }),
+    logging: () => async () => undefined
+  }
+  return {
+    host: new Proxy(host, {
+      get: (target, key) => Object.hasOwn(replaced, key) ? replaced[key]() : Reflect.get(target, key)
+    })
+  }
+})
+vi.mock('#lib/script/storage/providers.server.js', async () => {
+  const { spyableProviders, refuseStorage } = await import('#lib/script/testing/memoryStorage.js')
+  mockedStorage.refuse = refuseStorage
+  return spyableProviders
+})
+vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+vi.mock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
+
+const PATH = '.genoacms/security/passkeys.json'
+const MARK = 'GENOACMS_PASSKEYS_SEQUENCE'
+const SESSIONS = '.genoacms/security/sessions/'
+const LOGIN = { status: 303, location: '/login?provider=passkey' }
+
+const passkey = (id: string, name: string) => ({ id, publicKey: 'cHVibGljLWtleQ', name, addedAt: 1_000 })
+const LAPTOP = passkey('YWRhLWxhcHRvcA', 'Laptop')
+const PHONE = passkey('YWRhLXBob25l', 'Phone')
+
+type Handler = (event: unknown) => Promise<unknown>
+
+interface Route { load: Handler, actions: Record<'add' | 'remove' | 'signInAgain', Handler> }
+
+const routeModulePath: string = './+page.server'
+const authModulePath: string = '#lib/script/auth/auth.server.js'
+
+async function route (): Promise<Route> {
+  return await import(/* @vite-ignore */ routeModulePath) as unknown as Route
+}
+
+async function storeState (): Promise<void> {
+  const payload = { sequence: 1, endedAt: 0, people: { ada: { passkeys: [LAPTOP, PHONE] } } }
+  memory.set(PATH, JSON.stringify(rootSigned('genoacms.passkeys.v1', payload as unknown as JsonValue)))
+  memorySecrets.set(MARK, '1')
+  const { writeUsersManifest } = await import('#lib/script/authorization/manifests.server.js')
+  await writeUsersManifest([{ subject: 'passkey:ada', email: 'ada@example.com', roles: [] }])
+}
+
+interface Signed { cookies: Cookies, jar: Map<string, string> }
+
+function cookieJar (): Signed {
+  const jar = new Map<string, string>()
+  const cookies = {
+    get: (name: string) => jar.get(name),
+    set: (name: string, value: string) => { jar.set(name, value) },
+    delete: (name: string) => { jar.delete(name) }
+  } as unknown as Cookies
+  return { cookies, jar }
+}
+
+async function sessionOfAda (provider = 'passkey', age = 0): Promise<Signed> {
+  const { openSession } = await import(/* @vite-ignore */ authModulePath)
+  const signed = cookieJar()
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - age })
+  await openSession(signed.cookies, { subject: 'ada', email: 'ada@example.com' }, provider)
+  vi.useRealTimers()
+  return signed
+}
+
+interface Visit { session: Signed, provider?: string, authorized?: boolean }
+
+function localsOf ({ provider = 'passkey', authorized = true }: Visit) {
+  const user = { sub: 'ada', email: 'ada@example.com', provider }
+  if (!authorized) return { user }
+  const auth = withRequestIdentity(createAuthContext(`${provider}:ada`, []), { email: user.email, address: '127.0.0.1' })
+  return { user, auth }
+}
+
+function eventOf (visit: Visit, action: string, members: Record<string, string> = {}) {
+  const body = new FormData()
+  for (const [name, value] of Object.entries(members)) body.set(name, value)
+  const url = new URL(`${ORIGIN}/configuration/passkeys?/${action}`)
+  return {
+    locals: localsOf(visit),
+    cookies: visit.session.cookies,
+    url,
+    params: {},
+    request: new Request(url, { method: 'POST', body }),
+    getClientAddress: () => '127.0.0.1'
+  }
+}
+
+async function load (visit: Visit): Promise<Parsed> {
+  const { load } = await route()
+  return await load(eventOf(visit, 'load'))
+}
+
+async function act (visit: Visit, action: 'add' | 'remove' | 'signInAgain', members: Record<string, string> = {}): Promise<Parsed> {
+  const { actions } = await route()
+  return await actions[action](eventOf(visit, action, members))
+}
+
+async function answerOf (run: () => Promise<unknown>): Promise<Parsed> {
+  try {
+    return await run()
+  } catch (thrown) {
+    return thrown
+  }
+}
+
+const families = (): string[] => memory.names().filter(name => name.startsWith(SESSIONS))
+
+async function everyAnswer (visit: Visit): Promise<Parsed[]> {
+  return [
+    await answerOf(() => load(visit)),
+    await answerOf(() => act(visit, 'add')),
+    await answerOf(() => act(visit, 'remove', { id: LAPTOP.id })),
+    await answerOf(() => act(visit, 'signInAgain'))
+  ]
+}
+
+let written: string[]
+
+beforeEach(async () => {
+  vi.resetModules()
+  memory.clear()
+  memorySecrets.clear()
+  memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
+  configured.passkeys = { origin: ORIGIN }
+  written = captureConsole()
+  await storeState()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('the route of My passkeys', () => {
+  const ABSENT: Array<{ name: string, provider: string, configured: boolean, authorized: boolean }> = [
+    { name: 'a session of another provider', provider: 'array', configured: true, authorized: true },
+    { name: 'a session of another provider whose person is not known', provider: 'array', configured: true, authorized: false },
+    { name: 'a config without passkeys', provider: 'passkey', configured: false, authorized: true }
+  ]
+
+  it.fails.each(ABSENT)('PKY-12: without a session of passkey the address does not exist: $name', async ({ provider, configured: present, authorized }) => {
+    const session = await sessionOfAda(provider)
+    if (!present) configured.passkeys = undefined
+    const before = memory.text(PATH)
+
+    const answers = await everyAnswer({ session, provider, authorized })
+
+    for (const answer of answers) expect(answer).toMatchObject({ status: 404 })
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  it.fails('PKY-12, ENF-2: a person who is not known any more gets nothing', async () => {
+    const session = await sessionOfAda()
+    const before = memory.text(PATH)
+
+    const answers = await everyAnswer({ session, authorized: false })
+
+    for (const answer of answers) expect(answer).toMatchObject({ status: 401 })
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  it.fails('PKY-12: the page needs no permission', async () => {
+    const session = await sessionOfAda()
+
+    const page = await load({ session })
+    const added = await act({ session }, 'add')
+
+    expect(page).toMatchObject({
+      passkeys: [LAPTOP, PHONE].map(({ id, name, addedAt }) => ({ id, name, addedAt })),
+      recent: true
+    })
+    expect(added).toEqual({ link: expect.stringMatching(new RegExp(`^${ORIGIN}/passkey#[A-Za-z0-9_-]{43}$`)) })
+  })
+
+  async function expectSignedOut (session: Signed, action: () => Promise<unknown>): Promise<void> {
+    expect(await answerOf(action)).toMatchObject(LOGIN)
+    expect(session.jar.has(COOKIE_NAME)).toBe(false)
+    expect(families()).toEqual([])
+  }
+
+  it.fails('PKY-12, PKY-11: removing signs the person out here too', async () => {
+    const session = await sessionOfAda()
+
+    await expectSignedOut(session, () => act({ session }, 'remove', { id: LAPTOP.id }))
+
+    expect(memory.json(PATH).payload.people.ada.passkeys).toEqual([PHONE])
+  })
+
+  it.fails('PKY-13: signing in again leaves the session', async () => {
+    const session = await sessionOfAda('passkey', 11 * MINUTE_MS)
+    expect(await load({ session })).toMatchObject({ recent: false })
+    const before = memory.text(PATH)
+
+    await expectSignedOut(session, () => act({ session }, 'signInAgain'))
+
+    expect(memory.text(PATH)).toBe(before)
+  })
+
+  it.fails('PKY-12, PKY-3: while the passkeys cannot be read the page says so', async () => {
+    const session = await sessionOfAda()
+    memory.set(PATH, 'not json {')
+
+    expect(await load({ session })).toEqual({ unavailable: true })
+
+    expect(written.join('\n')).toContain('passkeys/damaged')
+  })
+
+  it.fails('PKY-12, PKY-3: while the session record cannot be read the page says so', async () => {
+    const session = await sessionOfAda()
+    mockedStorage.refuse('getObject', SESSIONS, 'storage unreachable')
+
+    expect(await load({ session })).toEqual({ unavailable: true })
+
+    expect(written.join('\n')).toContain('storage unreachable')
+  })
+})

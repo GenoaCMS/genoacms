@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest'
-import type { Page } from 'playwright'
 import { startServer, type RunningServer } from './server'
 import { COOKIE_NAME, openLoginPage, withExpiredAccessToken, accessClaims } from './client'
 import { enabled, removeInstance, writeObject } from './bucket'
 import { launchBrowser, closeBrowser, freshSession, visit, type Session } from './browser'
 import { genoa, resetPasskeys } from './cli'
 import { addAuthenticator } from './authenticator'
+import { createButton, signInButton, setUpPasskey } from './passkey'
 
 const PERSON = 'e2e-ida'
+const LAPTOP = { person: PERSON, device: 'Laptop' }
 const PASSKEYS_PATH = '.genoacms/security/passkeys.json'
 
 const INVALID_LINK = 'This link is no longer valid. Ask for a new one'
@@ -22,21 +23,10 @@ let device: Session
 let firstLink: string
 let signedInCookie: string
 
-const createButton = (page: Page) => page.getByRole('button', { name: 'Create passkey', exact: true })
-const signInButton = (page: Page) => page.getByRole('button', { name: 'Sign in with a passkey', exact: true })
-
 async function newLink (): Promise<string> {
   const ran = await genoa('passkey-link', PERSON)
   expect(ran.code, ran.stderr).toBe(0)
   return ran.stdout.trim()
-}
-
-async function setUpPasskey (page: Page, link: string): Promise<void> {
-  await visit(page, link)
-  await page.getByText(`for ${PERSON}`, { exact: true }).waitFor()
-  await page.getByLabel('Name of this device').fill('Laptop')
-  await createButton(page).click()
-  await page.waitForURL(url => url.pathname === '/login' && url.search === '?provider=passkey')
 }
 
 async function pressSignIn (): Promise<void> {
@@ -95,7 +85,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
   })
 
   it('XJ2a, PKY-8, PKY-9: a person sets up a passkey from the link', async () => {
-    await setUpPasskey(device.page, firstLink)
+    await setUpPasskey(device.page, firstLink, LAPTOP)
 
     await signInButton(device.page).waitFor()
     expect((await device.context.cookies()).find(({ name }) => name === COOKIE_NAME)).toBeUndefined()
@@ -151,7 +141,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     await signInRefusal(NOT_ACCEPTED)
 
     await device.context.clearCookies()
-    await setUpPasskey(device.page, await newLink())
+    await setUpPasskey(device.page, await newLink(), LAPTOP)
     await signInButton(device.page).click()
     await device.page.waitForURL('**/dashboard')
 
