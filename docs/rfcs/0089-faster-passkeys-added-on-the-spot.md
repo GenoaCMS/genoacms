@@ -226,7 +226,7 @@ async function removeOwnPasskey (ctx: AuthContext, session: OwnSession | undefin
 
 - The name shown is `ctx.email`, or the subject when it is empty. Nothing looks the account up again: the request has done that.
 - `addOwnPasskey` first refuses a session that is missing or 10 minutes old, then checks the name, then the answer. Inside the change it decides PKY-13 again, now with the ends of the document, and the taken id. The document is read once.
-- It runs in `recordChange` as `passkey.add`, which records a failure only when the change throws. So a refusal is thrown inside, as `passkeys/<refusal>`, and caught outside. Anything else is recorded under its own code, logged and answered as `unavailable`.
+- All of it runs in `recordChange` as `passkey.add`, which records a failure only when something throws. So every refusal is thrown inside, as `passkeys/<refusal>`, and caught outside. Anything else is recorded under its own code, logged and answered as `unavailable`.
 - `createOwnSetupLink` and the parameter `permit` of `createSetupLink` go.
 
 ### Pages (`packages/core/src/`)
@@ -322,13 +322,14 @@ The tests of the own link go. The tests of PKY-13 that covered `createOwnSetupLi
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `PKY-12, PKY-8: a recent session gets the options of a new passkey: $name` | A person with an email and one without, two passkeys each | `readOwnPasskeys` | The options of PKY-8 with both in `excludeCredentials`, and the challenge computed by Node's `createHmac` and `hkdfSync` |
-| `PKY-12, PKY-13: a session that is not recent gets no options` | A session of 10 minutes | `readOwnPasskeys` | No `options`, `recent` is `false` |
+| `PKY-12, PKY-13: a session that is not recent gets no options` | A session of 10 minutes | `readOwnPasskeys` | No `options`, `recent` is `false`. So it is for every row of PKY-13's `a session that is not recent changes nothing` |
 | `PKY-12, ACT-1: a passkey is added on the spot` | A recent session, an open setup link, a valid answer | `addOwnPasskey` | One write: the passkey with its trimmed name is the last one, the link and other people stay. An entry `passkey.add`, `succeeded` |
 | `PKY-12, PKY-9, ACT-6: a name that breaks its rule adds nothing: $name` | An empty name, and one of 65 characters | `addOwnPasskey` | `invalid-name`, nothing written, an entry `failed` with `passkeys/invalid-name` |
 | `PKY-12, PKY-9, ACT-6: an answer that is not for this session adds nothing: $name` | The challenge of another session or of a setup link, another origin, a user who was not checked | `addOwnPasskey` | `not-accepted`, nothing written, an entry `failed` with `passkeys/not-accepted` |
-| `PKY-12, PKY-9: a passkey that is stored already is not added: $name` | An `id` of this person, and one of another | `addOwnPasskey` | `not-accepted`, nothing written |
-| `PKY-12: an answer still counts after the session was renewed` | Options read before the renewal, the session of the renewed cookie | `addOwnPasskey` | The passkey is added |
-| `PKY-12, PKY-3: while the document is damaged nothing is added` | A damaged document | `addOwnPasskey` | `unavailable`, nothing written, a logged line |
+| `PKY-12, PKY-9: a passkey that is stored already is not added: $name` | An `id` of this person, and one of another | `addOwnPasskey` | `not-accepted`, nothing written, an entry `failed` with `passkeys/not-accepted` |
+| `PKY-12, PKY-13, ACT-6: an old session is refused first, whatever it submits` | A session of 10 minutes, an empty name, an answer that is none | `addOwnPasskey` | `sign-in-again`, nothing written, an entry `failed` with `passkeys/sign-in-again` |
+| `PKY-12: an answer still counts after the session was renewed` | An access token of 1 minute, options read before the renewal, the session of the renewed cookie | `addOwnPasskey` | The passkey is added |
+| `PKY-12, PKY-3: while the document is damaged nothing is added` | A damaged document | `addOwnPasskey` | `unavailable`, nothing written, a logged line, an entry `failed` with `passkeys/damaged` |
 
 ### `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts` (unit)
 
@@ -370,7 +371,7 @@ The test of a browser that cannot create a passkey expects the new sentence.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PKY-10: while the link is made the button says so and cannot be pressed again` | Two accounts, and an answer of core that does not come yet | `Create setup link` of one, twice | One request. That button says `Creating the link…`, the other keeps its text, and both are disabled. Then the link |
+| `PKY-10: while the link is made the button says so and cannot be pressed again` | Two accounts, and an answer of core that does not come yet | `Create setup link` of one, twice | One request. That button says `Creating the link…`, the other keeps its text, and both are disabled. Then the link, and both buttons as before |
 
 ### `packages/core/e2e/passkeyAccounts.test.ts` (e2e)
 
