@@ -16,7 +16,12 @@ const explanations: Record<string, string> = {
   'user/invalid-principal-key':
     'An account is keyed <provider>:<subject>, with a provider of this instance and a subject that is not empty.',
   'manifest/conflict':
-    'Someone else changed this first. Reload to see the current state, then try again.'
+    'Someone else changed this first. Reload to see the current state, then try again.',
+  'passkeys/sign-in-again': 'Sign in again to change your passkeys.',
+  'passkeys/last-passkey': 'Your only passkey cannot be removed. Add another one first.',
+  'passkeys/not-found': 'That passkey is already gone. Reload to see the current ones.',
+  'passkeys/busy': 'Somebody else changed the passkeys at the same time. Try again.',
+  'passkeys/declared': 'That person is declared in genoa.config. Make the link with genoa passkey-link.'
 }
 
 /**
@@ -26,6 +31,7 @@ const explanations: Record<string, string> = {
  * them — so these carry their subject and are rewritten rather than looked up whole.
  */
 const prefixed: Array<[string, (detail: string) => string]> = [
+  ['passkeys/damaged', () => 'The stored passkeys are damaged. An operator has to run genoa passkey-reset.'],
   ['key/unknown', detail => `No key ${detail} is in the registry. Reload to see the current keys.`],
   ['key/already-revoked', detail => `Key ${detail} was already revoked.`],
   ['registry/unusable', () =>

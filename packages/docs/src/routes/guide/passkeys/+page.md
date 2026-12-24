@@ -66,13 +66,57 @@ shown again.
 
 The page needs JavaScript, and a browser that can create passkeys.
 
+## Adding a person
+
+A person can also be added while the instance runs, in **Configuration**, **Roles and access**.
+
+1. Press **Add account**, choose the provider `passkey`, and give an email and roles. There is no subject
+   to fill in: GenoaCMS makes it.
+2. On the card of the new account, press **Create setup link**.
+3. Send the link to the person. It is shown once, works once and for 24 hours.
+
+Making a link needs both `config:users:manage` and `config:roles:manage`, because whoever opens it becomes
+that person. When roles are locked, no accounts can be added and no links made there. For a person declared
+in the config, use `genoa passkey-link`.
+
+A wrong email is corrected by removing the account and adding it again.
+
+## My passkeys
+
+Somebody signed in with a passkey finds **My passkeys** in **Configuration**, whatever their roles. It
+lists their passkeys by name, with the day each was added.
+
+- **Add a device:** press **Add**. The page shows a setup link for their own account. Open it on the device
+  to add, or press **Open here**.
+- **Remove a device:** press **Remove** and confirm. They are signed out everywhere, this browser included,
+  and sign in again with a passkey that is left. The only passkey cannot be removed: add another one first.
+
+Both need a sign-in in the last 10 minutes. Later than that the page offers **Sign in again** instead. After
+removing a passkey, wait 10 seconds before you sign in again. A sign-in before that ends early, and has to
+be done once more.
+
+A removed passkey no longer signs anybody in. A session that is already open can still be used until its
+access token expires, at most 15 minutes by default, but it cannot change passkeys.
+
 ## When a device is lost, or the link expired
 
-Make a new link with `genoa passkey-link`. It replaces the person's open link, and adds a passkey when it
-is used. The person's other passkeys stay, the one on a lost device included: nobody can yet remove a
-single passkey. To end a lost one, reset all of them.
+**A device is lost, and the person has another.** They sign in on the other one and remove the lost one in
+**My passkeys**.
 
-To stop somebody from signing in at all, remove their roles and their user account.
+**The only device is lost.** A manager makes a new link with **Create setup link**, or an operator with
+`genoa passkey-link`. The person sets up a new passkey, signs in with it and removes the lost one.
+
+**A link expired.** Make a new one. It replaces the open link, and the person's passkeys stay.
+
+## When an account is compromised
+
+Nobody can remove the passkeys of somebody else. Take the account's roles away first: that stops what needs
+a permission quickly. Then remove the account. Nobody can sign in to it any more, and its sessions end at
+their next renewal. When a stranger may have added a passkey, add a new account for the person: it has none
+of the old passkeys.
+
+A person declared in the config is changed in the config and deployed. Give them a new subject there, or
+reset all passkeys.
 
 ## Starting again
 

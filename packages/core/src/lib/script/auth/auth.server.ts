@@ -6,7 +6,8 @@ import type { Identity } from '@genoacms/contracts/authentication'
 import { revalidate } from './providers.server'
 import { accessPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { getSessionKey } from '#lib/script/signing/rootKey.server.js'
-import { startSession, refreshSession, revokeSession } from './session.server'
+import { startSession, refreshSession, revokeSession, loadFamily } from './session.server'
+import { assessToken, type SessionFamily } from './session'
 import { packSessionCookie, unpackSessionCookie, type SessionCookie } from './sessionCookie'
 import { writeCookie, readCookie, clearCookie } from './cookie.server'
 import { recordActivity } from '#lib/script/activity/record.server.js'
@@ -119,6 +120,23 @@ async function authenticateRequest (cookies: Cookies): Promise<JWTPayload | unde
   return await verifiedPayload(cookies)
 }
 
+const isSessionOf = (family: SessionFamily, { sub, provider }: { sub: string, provider: string }): boolean =>
+  family.subject === sub && family.provider === provider
+
+function holdsTokenOf (family: SessionFamily, token: string): boolean {
+  const { outcome } = assessToken(family, token, Date.now())
+  return outcome === 'current' || outcome === 'concurrent'
+}
+
+/** PKY-13. When the session of the request began. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
+async function sessionBeganAt (cookies: Cookies, user: { sub: string, provider: string }): Promise<number | undefined> {
+  const { familyId, refreshToken } = readSessionCookie(cookies) ?? {}
+  if (familyId === undefined || refreshToken === undefined) return undefined
+  const family = (await loadFamily(familyId))?.family
+  if (family === undefined || !isSessionOf(family, user) || !holdsTokenOf(family, refreshToken)) return undefined
+  return family.createdAt
+}
+
 async function logout (cookies: Cookies, actor: Actor | undefined) {
   const familyId = readSessionCookie(cookies)?.familyId
   // Ends the family in storage, not merely in the browser: clearing a cookie leaves a usable
@@ -133,5 +151,6 @@ export {
   openSession,
   authenticateRequest,
   verifyAuthCookie,
+  sessionBeganAt,
   logout
 }

@@ -13,6 +13,10 @@
   const { available, providers }: Props = $props()
 
   let open = $state(false)
+  let provider = $state<string>()
+
+  // PKY-10
+  const subjectMadeByCore = $derived(provider === 'passkey')
 </script>
 
 <button aria-label="Add account" class="h-full flex items-center px-3 cursor-pointer" onclick={() => { open = true }}>
@@ -29,22 +33,26 @@
     >
       <Label class="text-sm font-medium">
         Provider:
-        <Select class="w-full mt-1" name="provider" required>
-          {#each providers as provider (provider)}
-            <option value={provider}>{provider}</option>
+        <Select class="w-full mt-1" name="provider" required bind:value={provider}>
+          {#each providers as key (key)}
+            <option value={key}>{key}</option>
           {/each}
         </Select>
       </Label>
 
-      <Label class="text-sm font-medium">
-        Subject:
-        <Input type="text" class="w-full mt-1" name="subject" required placeholder="a1b2c3d4-..." />
-      </Label>
-      <Helper>
-        The identifier the chosen provider issues — never an email address. Email addresses are
-        reassigned; a subject is not. The account is stored as <code>provider:subject</code>, so the
-        same subject at another provider is another account.
-      </Helper>
+      {#if subjectMadeByCore}
+        <Helper>GenoaCMS makes the subject of a passkey account.</Helper>
+      {:else}
+        <Label class="text-sm font-medium">
+          Subject:
+          <Input type="text" class="w-full mt-1" name="subject" required placeholder="a1b2c3d4-..." />
+        </Label>
+        <Helper>
+          The identifier the chosen provider issues — never an email address. Email addresses are
+          reassigned; a subject is not. The account is stored as <code>provider:subject</code>, so the
+          same subject at another provider is another account.
+        </Helper>
+      {/if}
 
       <Label class="text-sm font-medium">
         Email:

@@ -131,7 +131,7 @@ afterEach(() => {
 describe('adding a passkey account', () => {
   const UUID_ACCOUNT = /^passkey:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-  it.fails('PKY-10, ADM-3: core makes the subject of a passkey account', async () => {
+  it('PKY-10, ADM-3: core makes the subject of a passkey account', async () => {
     await storeAccounts([])
     const { createUserPasskeyAccount } = await configuration()
 
@@ -147,7 +147,7 @@ describe('adding a passkey account', () => {
       expect.objectContaining({ action: 'account.create', outcome: 'succeeded', target: { account: subject } })))
   })
 
-  it.fails('PKY-10, ENF-3: a passkey account with roles needs the right to give them', async () => {
+  it('PKY-10, ENF-3: a passkey account with roles needs the right to give them', async () => {
     await storeAccounts([], [{ name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] }])
     const before = writtenDocuments()
     const { createUserPasskeyAccount } = await configuration()
@@ -164,7 +164,7 @@ describe('adding a passkey account', () => {
     { name: 'a declared subject', subject: 'passkey:filip', arrange: () => { declare('passkey:filip') } }
   ]
 
-  it.fails.each(NAMED)('PKY-10, ADM-3: a request cannot name the subject of a passkey account: $name', async ({ subject, arrange }) => {
+  it.each(NAMED)('PKY-10, ADM-3: a request cannot name the subject of a passkey account: $name', async ({ subject, arrange }) => {
     await arrange()
     const before = writtenDocuments()
     const { upsertUserAccount } = await configuration()
@@ -183,7 +183,7 @@ describe('adding a passkey account', () => {
     expect(result).toMatchObject({ ok: false, reason: 'user/invalid-principal-key' })
   })
 
-  it.fails('PKY-10: without passkeys in the config neither an account nor a link is made', async () => {
+  it('PKY-10: without passkeys in the config neither an account nor a link is made', async () => {
     hooks.passkeys = undefined
     const before = writtenDocuments()
     const { createUserPasskeyAccount, createUserSetupLink } = await configuration()
@@ -202,7 +202,7 @@ describe('adding a passkey account', () => {
     { name: 'a lock', ctx: accountAdmin, locked: true, reason: 'administration/locked-by-configuration' }
   ]
 
-  it.fails.each(BARRED)('PKY-10, ENF-3, TIR-4: the permission and the lock are checked before the config: $name', async ({ ctx, locked, reason }) => {
+  it.each(BARRED)('PKY-10, ENF-3, TIR-4: the permission and the lock are checked before the config: $name', async ({ ctx, locked, reason }) => {
     hooks.passkeys = undefined
     hooks.locked = locked
     const { createUserPasskeyAccount, createUserSetupLink } = await configuration()
@@ -220,7 +220,7 @@ describe('adding a passkey account', () => {
 })
 
 describe('making a setup link for somebody', () => {
-  it.fails('PKY-10, ENF-3, ACT-1: a manager makes a setup link for a stored person', async () => {
+  it('PKY-10, ENF-3, ACT-1: a manager makes a setup link for a stored person', async () => {
     const { createUserSetupLink } = await configuration()
 
     const link = await createUserSetupLink(bothAdmin, 'passkey:ada')
@@ -247,7 +247,7 @@ describe('making a setup link for somebody', () => {
     { name: 'no config:roles:manage', ctx: accountAdmin, account: 'passkey:ada', locked: false, denied: 'config:roles:manage' }
   ]
 
-  it.fails.each(REFUSALS)('PKY-10, ENF-3, TIR-4: what a link needs is checked in order: $name', async ({ ctx, account, locked, reason, denied }) => {
+  it.each(REFUSALS)('PKY-10, ENF-3, TIR-4: what a link needs is checked in order: $name', async ({ ctx, account, locked, reason, denied }) => {
     declare('primary:ada', 'passkey:filip')
     hooks.locked = locked
     const before = writtenDocuments()
@@ -263,7 +263,7 @@ describe('making a setup link for somebody', () => {
     expect(writtenDocuments()).toEqual(before)
   })
 
-  it.fails('PKY-10: an account of another provider gets no link', async () => {
+  it('PKY-10: an account of another provider gets no link', async () => {
     await storeAccounts([STORED_PRIMARY])
     const before = writtenDocuments()
     const { createUserSetupLink } = await configuration()
@@ -291,7 +291,7 @@ describe('the lock', () => {
     memorySecrets.set(MARK, '1')
   }
 
-  it.fails('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
+  it('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
     hooks.locked = true
     storePasskeys()
     const { createOwnSetupLink, removeOwnPasskey } = await importModule('#lib/script/passkeys/own.server.js')

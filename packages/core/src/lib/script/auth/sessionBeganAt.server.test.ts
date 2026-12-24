@@ -101,7 +101,7 @@ afterEach(() => {
 })
 
 describe('when the session of a request began', () => {
-  it.fails('PKY-13, AUTHN-6: the session record says when the session began, also after a renewal', async () => {
+  it('PKY-13, AUTHN-6: the session record says when the session began, also after a renewal', async () => {
     const session = await signedIn()
     const first = await partsOf(session)
     vi.setSystemTime(SIGNED_IN_AT + PAST_THE_ACCESS_TOKEN_MS)
@@ -120,7 +120,7 @@ describe('when the session of a request began', () => {
     { name: 'a record of another provider', session: async () => await signedIn('ada', 'array') }
   ]
 
-  it.fails.each(NOT_THE_PERSONS)('PKY-13: a record that is not the person\'s says nothing: $name', async ({ session }) => {
+  it.each(NOT_THE_PERSONS)('PKY-13: a record that is not the person\'s says nothing: $name', async ({ session }) => {
     const request = await session()
 
     expect(await beganAt(request)).toBeUndefined()
@@ -132,7 +132,7 @@ describe('when the session of a request began', () => {
     { name: 'no refresh token', token: () => undefined }
   ]
 
-  it.fails.each(BORROWED)('PKY-13: the identifier of a recent session is not enough: $name', async ({ token }) => {
+  it.each(BORROWED)('PKY-13: the identifier of a recent session is not enough: $name', async ({ token }) => {
     const old = await partsOf(await signedIn())
     vi.setSystemTime(SIGNED_IN_AT + PAST_THE_ACCESS_TOKEN_MS)
     const recent = await signedIn()
@@ -145,7 +145,7 @@ describe('when the session of a request began', () => {
     expect(await renew(recent)).toMatchObject({ sub: 'ada' })
   })
 
-  it.fails('PKY-13: a request that raced a renewal still counts, for 10 seconds', async () => {
+  it('PKY-13: a request that raced a renewal still counts, for 10 seconds', async () => {
     const session = await signedIn()
     const replaced = await partsOf(session)
     const renewedAt = SIGNED_IN_AT + PAST_THE_ACCESS_TOKEN_MS
@@ -162,7 +162,7 @@ describe('when the session of a request began', () => {
     expect(await renew(session)).toMatchObject({ sub: 'ada' })
   })
 
-  it.fails('PKY-13, PKY-3: a session record that cannot be read is not taken for an old session', async () => {
+  it('PKY-13, PKY-3: a session record that cannot be read is not taken for an old session', async () => {
     const session = await signedIn()
     mockedStorage.refuse('getObject', SESSIONS, 'storage unreachable')
 

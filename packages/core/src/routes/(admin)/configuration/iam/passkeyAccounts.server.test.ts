@@ -66,7 +66,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('passkey accounts on the IAM screen', () => {
-  it.fails('PKY-10, ADM-3: the form adds a passkey account without a subject, and refuses one with it', async () => {
+  it('PKY-10, ADM-3: the form adds a passkey account without a subject, and refuses one with it', async () => {
     const added = await submit('createAccount', { provider: 'passkey', email: 'jo@example.com' })
 
     expect(added.status).toBe(200)
@@ -93,7 +93,7 @@ describe('passkey accounts on the IAM screen', () => {
     expect((await storedAccounts()).map(account => account.subject)).toEqual(['passkey:ada'])
   })
 
-  it.fails('PKY-10: the form gives the link, or the reason why not', async () => {
+  it('PKY-10: the form gives the link, or the reason why not', async () => {
     declared.roles.Declared = [{ permission: 'pages:read', resource: '*' }]
     declared.assignments['passkey:filip'] = ['Declared']
 
@@ -105,7 +105,7 @@ describe('passkey accounts on the IAM screen', () => {
     expect(refused).toMatchObject({ status: 409, data: { reason: 'passkeys/declared' } })
   })
 
-  it.fails('PKY-4, PKY-10: passkey is offered as the last provider of an account', async () => {
+  it('PKY-4, PKY-10: passkey is offered as the last provider of an account', async () => {
     expect(await authProviders()).toEqual(['array', 'passkey'])
 
     hooks.passkeys = undefined

@@ -202,11 +202,12 @@ const deleteRole = async (name: string): Promise<AdministrationResult<void>> =>
 // ENF-3
 const upsertAccount = async (
   record: UserRecord,
-  authorizeRoleChange: (changesRoles: boolean, existed: boolean) => void
+  authorizeRoleChange: (changesRoles: boolean, existed: boolean) => void,
+  reservedProvider?: string
 ): Promise<AdministrationResult<void>> =>
   await applyToUsers(state => {
     authorizeRoleChange(changesRoles(state.users, record), state.users.some(user => user.subject === record.subject))
-    return upsertUser(state.users, state.roles, record, declaredSubjects(state.declared))
+    return upsertUser(state.users, state.roles, record, declaredSubjects(state.declared), reservedProvider)
   })
 
 const assignAccountRoles = async (subject: string, names: string[]): Promise<AdministrationResult<void>> =>

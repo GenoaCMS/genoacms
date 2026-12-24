@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state'
   import TopPanel from '#lib/components/TopPanel.svelte'
   import CardLink from '#lib/components/CardLink.svelte'
   import HubGrid from '#lib/components/HubGrid.svelte'
@@ -18,6 +19,9 @@
     { href: '/configuration/security', icon: 'shield-lock', text: 'Security policy', permission: 'config:security:manage' },
     { href: '/configuration/webhooks', icon: 'broadcast', text: 'Webhooks', permission: 'config:webhooks:manage' }
   ] satisfies Array<{ href: string, icon: string, text: string, permission: PermissionDemand }>
+
+  // PKY-12
+  const hasOwnPasskeys = $derived(page.data.user?.provider === 'passkey')
 </script>
 
 <div class="h-full flex flex-col">
@@ -33,6 +37,9 @@
                 <CardLink href={section.href} icon={section.icon} text={section.text} />
             </PermissionGate>
         {/each}
+        {#if hasOwnPasskeys}
+            <CardLink href="/configuration/passkeys" icon="fingerprint" text="My passkeys" />
+        {/if}
     </HubGrid>
 
 </div>

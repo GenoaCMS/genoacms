@@ -149,7 +149,7 @@ describe('passkeys in Roles and access', () => {
     { name: 'a manager without config:roles:manage', accounts: [STORED], grants: USERS_ONLY, offered: 0 }
   ]
 
-  it.fails.each(OTHER_CARDS)('PKY-10: only a stored passkey account offers a setup link: $name', async ({ accounts, grants, offered }) => {
+  it.each(OTHER_CARDS)('PKY-10: only a stored passkey account offers a setup link: $name', async ({ accounts, grants, offered }) => {
     await show([STORED])
     expect(linkCards()).toHaveLength(1)
 
@@ -159,7 +159,7 @@ describe('passkeys in Roles and access', () => {
     for (const card of linkCards()) expect(card).toContain('jo@example.com')
   })
 
-  it.fails('PKY-10, PKY-4: adding a passkey account asks for no subject', async () => {
+  it('PKY-10, PKY-4: adding a passkey account asks for no subject', async () => {
     await show([])
     await press('Add account')
     await vi.waitFor(() => expect(document.querySelector('select[name="provider"]')).not.toBeNull())
@@ -180,7 +180,7 @@ describe('passkeys in Roles and access', () => {
     { name: 'an account without an email', account: entry('passkey:jo', ''), person: 'jo' }
   ]
 
-  it.fails.each(PEOPLE)('PKY-10: the link is shown once, with whom it is for: $name', async ({ account, person }) => {
+  it.each(PEOPLE)('PKY-10: the link is shown once, with whom it is for: $name', async ({ account, person }) => {
     await show([account])
     app.answers.push({ type: 'success', status: 200, data: { link: LINK } })
 

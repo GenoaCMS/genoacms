@@ -130,7 +130,7 @@ afterEach(() => {
 })
 
 describe('my passkeys', () => {
-  it.fails('PKY-12: a person sees their own passkeys and nobody else\'s', async () => {
+  it('PKY-12: a person sees their own passkeys and nobody else\'s', async () => {
     const { readOwnPasskeys } = await ownModule()
 
     const own = await readOwnPasskeys(ADA, justNow())
@@ -139,7 +139,7 @@ describe('my passkeys', () => {
     expect(own.recent).toBe(true)
   })
 
-  it.fails('PKY-12, ACT-1: adding makes a link for the person\'s own account', async () => {
+  it('PKY-12, ACT-1: adding makes a link for the person\'s own account', async () => {
     const { createOwnSetupLink } = await ownModule()
 
     const link = await createOwnSetupLink(ADA, justNow())
@@ -154,7 +154,7 @@ describe('my passkeys', () => {
 })
 
 describe('removing a passkey', () => {
-  it.fails('PKY-11, ACT-1: removing takes the passkey and the open link away, and ends the person\'s sessions', async () => {
+  it('PKY-11, ACT-1: removing takes the passkey and the open link away, and ends the person\'s sessions', async () => {
     const graces = { passkeys: [GRACES], link: openLink() }
     storePasskeys(peopleWith({ passkeys: [LAPTOP, PHONE], link: openLink() }, graces))
     countWrites()
@@ -175,7 +175,7 @@ describe('removing a passkey', () => {
     })])
   })
 
-  it.fails('PKY-11, PKY-6: after a removal no session of the person is renewed', async () => {
+  it('PKY-11, PKY-6: after a removal no session of the person is renewed', async () => {
     const older = Date.now() - 5 * MINUTE_MS
     const newer = justNow()
     const { removeOwnPasskey } = await ownModule()
@@ -188,7 +188,7 @@ describe('removing a passkey', () => {
     expect(await renewedIdentity('grace', older)).toEqual({ subject: 'grace', email: 'grace@example.com' })
   })
 
-  it.fails('PKY-11: the only passkey stays', async () => {
+  it('PKY-11: the only passkey stays', async () => {
     storePasskeys(peopleWith({ passkeys: [LAPTOP] }))
     const before = memory.text(PATH)
     const { removeOwnPasskey } = await ownModule()
@@ -201,7 +201,7 @@ describe('removing a passkey', () => {
     expect(entries[0].target).toStrictEqual({ account: 'passkey:ada' })
   })
 
-  it.fails('PKY-11: a passkey of somebody else is not found', async () => {
+  it('PKY-11: a passkey of somebody else is not found', async () => {
     storePasskeys(peopleWith({ passkeys: [LAPTOP] }))
     const before = memory.text(PATH)
     const { removeOwnPasskey } = await ownModule()
@@ -227,7 +227,7 @@ describe('removing a passkey', () => {
     })
   }
 
-  it.fails('PKY-11, PKY-2: of two removals at once one passkey stays', async () => {
+  it('PKY-11, PKY-2: of two removals at once one passkey stays', async () => {
     const sessions = [justNow() - MINUTE_MS, justNow()]
     const { removeOwnPasskey } = await ownModule()
     bothLookBeforeEitherWrites()
@@ -252,7 +252,7 @@ describe('a recent sign-in', () => {
     { name: 'began at the endedAt of the document', beganAt: LATELY, ofDocument: LATELY }
   ]
 
-  it.fails.each(NOT_RECENT)('PKY-13: a session that is not recent changes nothing: $name', async ({ beganAt, ofPerson, ofDocument }) => {
+  it.each(NOT_RECENT)('PKY-13: a session that is not recent changes nothing: $name', async ({ beganAt, ofPerson, ofDocument }) => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const ada = ofPerson === undefined ? { passkeys: [LAPTOP, PHONE] } : { passkeys: [LAPTOP, PHONE], endedAt: ofPerson }
     storePasskeys(peopleWith(ada), ofDocument)
@@ -268,7 +268,7 @@ describe('a recent sign-in', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it.fails('PKY-13: a session 1 ms younger than 10 minutes is recent', async () => {
+  it('PKY-13: a session 1 ms younger than 10 minutes is recent', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     storePasskeys()
     const beganAt = NOW - RECENT_MS + 1
@@ -293,7 +293,7 @@ describe('a recent sign-in', () => {
     })
   }
 
-  it.fails('PKY-13: a session that is ended during the change makes no link', async () => {
+  it('PKY-13: a session that is ended during the change makes no link', async () => {
     const { createOwnSetupLink, removeOwnPasskey } = await ownModule()
     removedBeforeTheWrite(async () => { await removeOwnPasskey(ADA, justNow(), PHONE.id) })
 
@@ -303,7 +303,7 @@ describe('a recent sign-in', () => {
     expect(storedAda()).not.toHaveProperty('link')
   })
 
-  it.fails('PKY-13, PKY-11: a session that is ended during the change removes nothing', async () => {
+  it('PKY-13, PKY-11: a session that is ended during the change removes nothing', async () => {
     const tablet = passkey('YWRhLXRhYmxldA', 'Tablet', 4_000)
     storePasskeys(peopleWith({ passkeys: [LAPTOP, PHONE, tablet] }))
     const { removeOwnPasskey } = await ownModule()

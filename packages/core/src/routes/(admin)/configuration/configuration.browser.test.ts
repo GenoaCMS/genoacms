@@ -32,7 +32,7 @@ const cardAddresses = (): string[] => [...document.querySelectorAll('a:has(.card
 afterEach(close)
 
 describe('the configuration index', () => {
-  it.fails('PKY-12: only a passkey session is offered My passkeys', async () => {
+  it('PKY-12: only a passkey session is offered My passkeys', async () => {
     const every = permissions.map(permission => ({ permission, resource: '*' }) as Grant)
 
     await show('primary', every)

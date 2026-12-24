@@ -210,4 +210,4 @@ async function resetPasskeysUnder (key: SigningKey): Promise<void> {
   await markReset(sequence)
 }
 
-export { readPasskeys, changePasskeys, resetPasskeys, resetPasskeysUnder, PasskeysDamagedError }
+export { ENDS_AHEAD_MS, readPasskeys, changePasskeys, resetPasskeys, resetPasskeysUnder, PasskeysDamagedError }

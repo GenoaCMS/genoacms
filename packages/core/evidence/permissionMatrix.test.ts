@@ -184,6 +184,27 @@ vi.mock('#lib/script/components/page/tree/index.js', () => ({
   pageEntryToReadableTree: async () => ({})
 }))
 
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  return {
+    host: new Proxy(host, {
+      get: (target, key) => key === 'passkeys' ? { origin: 'https://cms.example.com' } : Reflect.get(target, key)
+    })
+  }
+})
+
+vi.mock('#lib/script/passkeys/store.server.js', () => ({
+  readPasskeys: async () => ({ sequence: 1, endedAt: 0, people: {} })
+}))
+
+vi.mock('#lib/script/passkeys/people.server.js', () => ({
+  knownPerson: async (_document: unknown, subject: string) => ({ subject, email: '', declared: false })
+}))
+
+vi.mock('#lib/script/passkeys/links.server.js', () => ({
+  createSetupLink: async () => 'https://cms.example.com/passkey#token'
+}))
+
 vi.mock('#lib/script/authorization/declared.server.js', () => ({
   isAdministrationLocked: () => false
 }))
@@ -415,6 +436,8 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   updateUserRole: ctx => configuration.updateUserRole(ctx, roleRecord),
   deleteUserRole: ctx => configuration.deleteUserRole(ctx, 'Editor'),
   upsertUserAccount: ctx => configuration.upsertUserAccount(ctx, accountRecord),
+  createUserPasskeyAccount: ctx => configuration.createUserPasskeyAccount(ctx, { email: '', roles: [] }),
+  createUserSetupLink: ctx => configuration.createUserSetupLink(ctx, 'passkey:s-1'),
   assignUserAccountRoles: ctx => configuration.assignUserAccountRoles(ctx, 's-1', []),
   removeUserAccount: ctx => configuration.removeUserAccount(ctx, 's-1'),
 

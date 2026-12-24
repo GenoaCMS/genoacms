@@ -161,7 +161,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     await removeInstance()
   }, BUILD_TIMEOUT_MS)
 
-  it.fails('XJ3a, PKY-10, PKY-7: a manager adds a person, who sets up a passkey from the link', async () => {
+  it('XJ3a, PKY-10, PKY-7: a manager adds a person, who sets up a passkey from the link', async () => {
     await addAccount()
     const link = await createLink()
     laptop = await newDevice()
@@ -173,7 +173,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(claims.sub).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 
-  it.fails('XJ4a, PKY-12, PKY-13: a person adds another device', async () => {
+  it('XJ4a, PKY-12, PKY-13: a person adds another device', async () => {
     const { page } = laptop
     await visit(page, '/dashboard')
     await page.getByRole('link', { name: 'Configuration', exact: true }).click()
@@ -189,7 +189,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     await listed(phone.page, 'Phone').waitFor()
   })
 
-  it.fails('XJ4b, PKY-11, PKY-12, PKY-13: a person removes a device and is signed out everywhere', async () => {
+  it('XJ4b, PKY-11, PKY-12, PKY-13: a person removes a device and is signed out everywhere', async () => {
     const laptopCookie = await sessionCookie(laptop)
     await openOwnPasskeys(phone)
 
@@ -207,7 +207,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(await button(phone.page, 'Remove').count()).toBe(0)
   })
 
-  it.fails('XJ3b, PKY-10, PKY-11: a person who lost their only device gets in again and removes it', async () => {
+  it('XJ3b, PKY-10, PKY-11: a person who lost their only device gets in again and removes it', async () => {
     const link = await createLink()
     tablet = await newDevice()
     await setUpAndSignIn(tablet, link, 'Tablet')
@@ -221,7 +221,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(await listed(tablet.page, 'Phone').count()).toBe(0)
   })
 
-  it.fails('XJ3c, PKY-6, PKY-10: a removed account ends', async () => {
+  it('XJ3c, PKY-6, PKY-10: a removed account ends', async () => {
     const tabletCookie = await sessionCookie(tablet)
     const page = await openAccounts()
 

@@ -78,4 +78,4 @@ async function renewedIdentity (subject: string, beganAt: number): Promise<Ident
   return hasEnded(document, subject, beganAt) ? null : await identityWithPasskey(document, subject)
 }
 
-export { passkeyProvider, renewedIdentity }
+export { passkeyProvider, renewedIdentity, hasEnded }

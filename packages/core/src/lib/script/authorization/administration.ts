@@ -1,5 +1,5 @@
 import type { Role } from './roles'
-import { isValidHumanPrincipalKey } from './principals'
+import { isValidHumanPrincipalKey, parsePrincipalKey } from './principals'
 import type { UserRecord } from './manifests'
 import { ceilingMessage, exceedsAgentCeiling, isAgentSubject } from '#lib/script/agents/ceiling.js'
 
@@ -112,16 +112,23 @@ function refusedPrincipalKey (key: string): typeof AGENT_SUBJECT | typeof INVALI
   return isValidHumanPrincipalKey(key) ? undefined : INVALID_PRINCIPAL_KEY
 }
 
-/** Adds a user, or replaces the record for a subject already present. */
+const SUBJECT_NOT_ACCEPTED = { ok: false, reason: 'user/subject-not-accepted' } as const
+
+const isOfProvider = (key: string, provider: string | undefined): boolean =>
+  provider !== undefined && parsePrincipalKey(key)?.provider === provider
+
+/** Adds a user, or replaces the record for a subject already present. A key of `reservedProvider` is refused (ADM-3). */
 function upsertUser (
   users: UserRecord[],
   roles: Role[],
   record: UserRecord,
-  declared: Set<string>
+  declared: Set<string>,
+  reservedProvider?: string
 ): AdministrationResult<UserRecord[]> {
   if (record.subject.length === 0) return { ok: false, reason: 'user/subject-empty' }
   const refusedKey = refusedPrincipalKey(record.subject)
   if (refusedKey !== undefined) return refusedKey
+  if (isOfProvider(record.subject, reservedProvider)) return SUBJECT_NOT_ACCEPTED
   if (declared.has(record.subject)) return { ok: false, reason: 'user/declared-in-configuration' }
 
   const assignment = validateAssignment(roles, record.roles)
