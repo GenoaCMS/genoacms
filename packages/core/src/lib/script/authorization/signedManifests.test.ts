@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ObjectReference } from '@genoacms/contracts/storage'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { clearDeclarations } from '#lib/script/testing/host.js'
+import { clearDeclarations, captureConsole } from '#lib/script/testing/host.js'
 import { signingKey as testSigningKey } from '#lib/script/testing/signingKeys.js'
 import { getAlgorithm, SUBORDINATE_ALGORITHM } from '#lib/script/signing/algorithms.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
@@ -215,6 +215,57 @@ describe('a storage outage reading the manifests', () => {
     declared.roles.Broken = [{ permission: 'not-a-permission', resource: '*' }]
 
     await expect(resolvePrincipal(DECLARED_ADMINISTRATOR)).rejects.toThrow(/security\/invalid-declarations/)
+  })
+})
+
+describe('a manifest refused to an administrator', () => {
+  const ROLES_PATH = '.genoacms/security/roles.json'
+  const USERS_PATH = '.genoacms/security/users.json'
+  const signedUsers = (users: JsonValue): string => JSON.stringify(sign('genoacms.users.v1', { users }, testSigningKey))
+  let lines: string[]
+
+  const load = async () => {
+    const { loadAdministrationState } = await import('./administration.server')
+    return await loadAdministrationState()
+  }
+
+  beforeEach(() => {
+    memory.clear()
+    clearDeclarations()
+    unavailable.clear()
+    readOutages.clear()
+    memory.set(ROLES_PATH, JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey)))
+    memory.set(USERS_PATH, signedUsers({}))
+    lines = captureConsole()
+  })
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it.fails('ADM-1: a manifest that cannot be read is refused, and its cause logged', async () => {
+    const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+    const real = memoryProviders.getObject
+    vi.spyOn(memoryProviders, 'getObject').mockImplementation(async reference => {
+      if (reference.name === ROLES_PATH) throw new Error('storage unreachable')
+      return await real(reference)
+    })
+
+    expect(await load()).toEqual({ ok: false, reason: `manifest/unreadable: ${ROLES_PATH}` })
+    expect(lines).toEqual([`[genoacms:authorization] manifest/unreadable: ${ROLES_PATH}: storage unreachable`])
+  })
+
+  it.fails.each([
+    { name: 'no JSON', text: 'not json', reason: `manifest/not-json: ${USERS_PATH}` },
+    { name: 'not signed', text: JSON.stringify({ users: {} }), reason: `manifest/unverified: ${USERS_PATH}: ` },
+    { name: 'an invalid payload', text: signedUsers({ u1: { email: 'u1@example.com', roles: [] } }), reason: `manifest/invalid: ${USERS_PATH}: ` }
+  ])('ADM-1: a damaged manifest is refused, and the reason logged: $name', async ({ text, reason }) => {
+    memory.set(USERS_PATH, text)
+
+    const result = await load()
+
+    if (result.ok) throw new Error('expected a refusal')
+    expect(result.reason.startsWith(reason), result.reason).toBe(true)
+    expect(lines).toEqual([`[genoacms:authorization] ${result.reason}`])
+    expect(memory.text(USERS_PATH)).toBe(text)
   })
 })
 

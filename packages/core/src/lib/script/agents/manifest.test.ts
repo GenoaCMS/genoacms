@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { declared, declareAgent, clearDeclarations, captureConsole } from '#lib/script/testing/host.js'
 import { importModule, principal } from '#lib/script/testing/requests.js'
+import { sign } from '#lib/script/signing/envelope.js'
+import { signingKey } from '#lib/script/testing/signingKeys.js'
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
@@ -45,6 +47,35 @@ describe('the agents manifest', () => {
       await expect(readStoredAgentsForAdministration()).rejects.toThrow('network unreachable')
     } finally {
       outage.mockRestore()
+    }
+  })
+
+  const failReading = async (): Promise<void> => {
+    const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
+    vi.spyOn(memoryProviders, 'getObject').mockRejectedValue(new Error('storage unreachable'))
+  }
+
+  it.fails.each([
+    { name: 'cannot be read', text: '{}', reason: 'manifest/unreadable', arrange: failReading },
+    { name: 'no JSON', text: 'not json', reason: 'manifest/not-json', arrange: undefined },
+    { name: 'not signed', text: JSON.stringify({ agents: {} }), reason: 'manifest/unverified', arrange: undefined },
+    { name: 'an invalid payload', text: JSON.stringify(sign('genoacms.agents.v1', { agents: 'none' }, signingKey)), reason: 'manifest/invalid', arrange: undefined }
+  ])('ADM-1, AGT-2: stored agents that cannot be read are refused, and the reason logged: $name', async ({ text, reason, arrange }) => {
+    const { readStoredAgentsForAdministration } = await importModule('#lib/script/agents/manifest.server.js')
+    memory.set(AGENTS_PATH, text)
+    await arrange?.()
+    const lines = captureConsole()
+    try {
+      const refusal = await readStoredAgentsForAdministration().then(() => undefined, (error: Error) => error.message)
+
+      expect(refusal?.startsWith(`${reason}: ${AGENTS_PATH}`), refusal).toBe(true)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(`${reason}: ${AGENTS_PATH}`)
+      if (arrange === undefined) expect(lines[0]).toContain(refusal)
+      else expect(lines[0]).toContain('storage unreachable')
+      expect(memory.text(AGENTS_PATH)).toBe(text)
+    } finally {
+      vi.restoreAllMocks()
     }
   })
 

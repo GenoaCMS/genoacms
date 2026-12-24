@@ -21,3 +21,15 @@ describe('the words for a refusal about passkeys', () => {
     { reason: 'passkeys/unknown-person: passkey:ada', text: 'That account no longer exists. Reload to see the current ones.' }
   ])(NAME, expectTold)
 })
+
+const UNREADABLE = 'The stored roles and accounts cannot be read right now. Try again in a moment.'
+const DAMAGED = 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.'
+
+describe('the words for unreadable roles and accounts', () => {
+  it.fails.each([
+    { reason: 'manifest/unreadable: .genoacms/security/roles.json: storage unreachable', text: UNREADABLE },
+    { reason: 'manifest/not-json: .genoacms/security/roles.json', text: DAMAGED },
+    { reason: 'manifest/unverified: .genoacms/security/users.json: signature mismatch', text: DAMAGED },
+    { reason: 'manifest/invalid: .genoacms/security/agents.json: agents-manifest-invalid', text: DAMAGED }
+  ])('ADM-1: unreadable or damaged roles and accounts are told in words: $reason', expectTold)
+})

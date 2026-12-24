@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, refuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { clearDeclarations } from '#lib/script/testing/host.js'
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 
@@ -60,6 +60,21 @@ describe('opening the IAM screen', () => {
     memory.set(ROLES_PATH, 'not json')
     database.unavailable = true
     expect(await thrownBy(async () => await load({ locals: { auth: administrator } } as never)), 'resources').toMatchObject(unreadable)
+  })
+})
+
+describe('opening the IAM screen while the storage fails', () => {
+  it.fails('ADM-1: the page says that roles and accounts cannot be read', async () => {
+    refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const thrown = await thrownBy(async () => await load({ locals: { auth: administrator } } as never))
+
+      expect(thrown).toMatchObject({ status: 503 })
+      expect(thrown.body.message).toBe('The stored roles and accounts cannot be read right now. Try again in a moment.')
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })
 

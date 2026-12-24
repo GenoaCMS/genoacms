@@ -275,6 +275,40 @@ describe('My passkeys', () => {
     await vi.waitFor(() => expect(pageButtons()).toEqual(buttons([REMOVE, REMOVE, ADD], false)))
   })
 
+  const statusElements = (): HTMLElement[] => [...route.querySelectorAll<HTMLElement>('[role="status"]')]
+
+  const statusTexts = (elements: HTMLElement[]): string[] => elements.map(element => element.textContent?.trim() ?? '')
+
+  const ANNOUNCED = [
+    { ...WHILE_CORE_WORKS[0], button: () => buttonsNamed(ADD)[0], said: SAVING },
+    { ...WHILE_CORE_WORKS[1], button: () => buttonsNamed(REMOVE)[1], said: REMOVING }
+  ]
+
+  it.fails.each(ANNOUNCED)('PKY-12: a screen reader is told what core works on: $name', async ({ work, button, said, refusal }) => {
+    browserCreating(async () => credential())
+    const answer = held<unknown>()
+    app.answers.push(answer.promise)
+    await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })
+    await vi.waitFor(() => expect(buttonsNamed(ADD)).toHaveLength(1))
+    const before = statusElements()
+    expect(statusTexts(before)).toEqual(['', '', ''])
+    const status = button().closest('form')?.querySelector<HTMLElement>('[role="status"]') as HTMLElement
+    expect(before).toContain(status)
+    const whileWorking = before.map(element => element === status ? said : '')
+
+    await work()
+
+    await vi.waitFor(() => expect(statusTexts(before)).toEqual(whileWorking))
+    expect(app.sent).toHaveLength(1)
+    expect(statusElements()).toEqual(before)
+
+    answer.release(failure(refusal))
+
+    await vi.waitFor(() => expect(pageButtons()).toEqual(buttons([REMOVE, REMOVE, ADD], false)))
+    expect(statusTexts(before)).toEqual(['', '', ''])
+    expect(statusElements()).toEqual(before)
+  })
+
   it('PKY-12, PKY-9: while the browser asks, Add cannot be pressed again', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
