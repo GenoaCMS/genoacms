@@ -3,7 +3,8 @@ import type { Cookies } from '@sveltejs/kit'
 import { memory, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned, testAddChallengeOf } from '#lib/script/testing/keyManifests.js'
+import { softwarePasskey } from '#lib/script/testing/softwarePasskey.js'
 import { toBase64 } from '#lib/script/signing/envelope.js'
 import { createAuthContext, withRequestIdentity } from '#lib/script/authorization/context.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -56,6 +57,7 @@ interface Route { load: Handler, actions: Record<'add' | 'remove' | 'signInAgain
 
 const routeModulePath: string = './+page.server'
 const authModulePath: string = '#lib/script/auth/auth.server.js'
+const sessionCookieModulePath: string = '#lib/script/auth/sessionCookie.js'
 
 async function route (): Promise<Route> {
   return await import(/* @vite-ignore */ routeModulePath) as unknown as Route
@@ -63,7 +65,7 @@ async function route (): Promise<Route> {
 
 async function storeState (): Promise<void> {
   const payload = { sequence: 1, endedAt: 0, people: { ada: { passkeys: [LAPTOP, PHONE] } } }
-  memory.set(PATH, JSON.stringify(rootSigned('genoacms.passkeys.v1', payload as unknown as JsonValue)))
+  memory.set(PATH, JSON.stringify(passkeySigned(payload as unknown as JsonValue)))
   memorySecrets.set(MARK, '1')
   const { writeUsersManifest } = await import('#lib/script/authorization/manifests.server.js')
   await writeUsersManifest([{ subject: 'passkey:ada', email: 'ada@example.com', roles: [] }])
@@ -88,6 +90,19 @@ async function sessionOfAda (provider = 'passkey', age = 0): Promise<Signed> {
   await openSession(signed.cookies, { subject: 'ada', email: 'ada@example.com' }, provider)
   vi.useRealTimers()
   return signed
+}
+
+async function addChallengeOfSession ({ jar }: Signed): Promise<string> {
+  const { unpackSessionCookie } = await import(/* @vite-ignore */ sessionCookieModulePath)
+  return testAddChallengeOf(unpackSessionCookie(jar.get(COOKIE_NAME)).familyId)
+}
+
+const newDevice = softwarePasskey()
+
+async function newPasskeyFor (session: Signed): Promise<string> {
+  const challenge = await addChallengeOfSession(session)
+  const asked = { challenge, rpId: new URL(ORIGIN).hostname, origin: ORIGIN, subject: 'ada' }
+  return JSON.stringify(newDevice.created(asked))
 }
 
 interface Visit { session: Signed, provider?: string, authorized?: boolean }
@@ -187,17 +202,37 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-12: the page needs no permission', async () => {
+  it.fails('PKY-12: the page needs no permission', async () => {
     const session = await sessionOfAda()
 
     const page = await load({ session })
-    const added = await act({ session }, 'add')
+    const added = await act({ session }, 'add', { name: 'Tablet', credential: await newPasskeyFor(session) })
 
     expect(page).toMatchObject({
       passkeys: [LAPTOP, PHONE].map(({ id, name, addedAt }) => ({ id, name, addedAt })),
-      recent: true
+      recent: true,
+      options: { challenge: await addChallengeOfSession(session) }
     })
-    expect(added).toEqual({ link: expect.stringMatching(new RegExp(`^${ORIGIN}/passkey#[A-Za-z0-9_-]{43}$`)) })
+    expect(added).toBeUndefined()
+    expect(memory.json(PATH).payload.people.ada.passkeys)
+      .toEqual([LAPTOP, PHONE, expect.objectContaining({ id: newDevice.id, name: 'Tablet' })])
+  })
+
+  const REFUSED_ADDITIONS = [
+    { name: 'an empty name', age: 0, members: { name: '' }, reason: 'invalid-name' },
+    { name: 'an answer that is no JSON', age: 0, members: { credential: 'not json {' }, reason: 'not-accepted' },
+    { name: 'an old session', age: 11 * MINUTE_MS, members: {}, reason: 'sign-in-again' }
+  ]
+
+  it.fails.each(REFUSED_ADDITIONS)('PKY-12: the form gives the reason why a passkey was not added: $name', async ({ age, members, reason }) => {
+    const session = await sessionOfAda('passkey', age)
+    const submitted = { name: 'Tablet', credential: await newPasskeyFor(session), ...members }
+    const before = memory.text(PATH)
+
+    const answer = await act({ session }, 'add', submitted)
+
+    expect(answer).toMatchObject({ status: 400, data: { reason } })
+    expect(memory.text(PATH)).toBe(before)
   })
 
   async function expectSignedOut (session: Signed, action: () => Promise<unknown>): Promise<void> {

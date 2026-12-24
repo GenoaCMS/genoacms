@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRoot, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, rootSigned, passkeySigned, testPasskeyKey } from '#lib/script/testing/keyManifests.js'
 import { getAlgorithm, ROOT_ALGORITHM } from '#lib/script/signing/algorithms.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
 import { sign, toBase64, verify, type DocumentType } from '#lib/script/signing/envelope.js'
+import { signingKey } from '#lib/script/testing/signingKeys.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -25,6 +26,7 @@ async function heldOnce<T> (value: T): Promise<T> {
   return value
 }
 
+vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/storage/providers.server.js', async () => {
   const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
   type Reference = Parameters<typeof memoryProviders.getObject>[0]
@@ -84,7 +86,7 @@ const signedTexts = new Map<string, string>()
 
 function signedText (payload: unknown, type = TYPE): string {
   const key = JSON.stringify([type, payload])
-  const text = signedTexts.get(key) ?? JSON.stringify(rootSigned(type, payload as JsonValue))
+  const text = signedTexts.get(key) ?? JSON.stringify(type === TYPE ? passkeySigned(payload as JsonValue) : rootSigned(type, payload as JsonValue))
   signedTexts.set(key, text)
   return text
 }
@@ -109,11 +111,18 @@ const writes = (): string[] => recorded.log.filter(event => event.startsWith('wr
 const adding = (subject: string, added: unknown) => (document: Document): Document =>
   ({ ...document, people: { ...document.people, [subject]: added } })
 
-async function rootRefusalOf (text: string): Promise<string> {
-  const { readRootSignedDocument } = await import('#lib/script/signing/signedDocument.server.js')
-  const read = await readRootSignedDocument(JSON.parse(text), TYPE as DocumentType)
-  return read.ok ? 'the root accepted it' : read.reason
+const passkeyVerificationOf = (text: string) =>
+  verify(JSON.parse(text), TYPE as DocumentType, { alg: testPasskeyKey.alg, publicKey: testPasskeyKey.publicKey })
+
+function passkeyRefusalOf (text: string): string {
+  const verified = passkeyVerificationOf(text)
+  return verified.valid ? 'the passkey key accepted it' : `signature: ${verified.reason}`
 }
+
+const signedByRoot = (): string => JSON.stringify(rootSigned(TYPE, documentAt(1) as unknown as JsonValue))
+
+const signedBySubordinate = (): string =>
+  JSON.stringify(sign(TYPE as DocumentType, documentAt(1) as unknown as JsonValue, signingKey))
 
 async function payloadRefusalOf (payload: unknown): Promise<string> {
   const { parsePasskeyDocument } = await documentModule()
@@ -131,11 +140,10 @@ const REPEATED = documentAt(1, { ada: ADA, grace: ADA })
 
 const DAMAGE: Damage[] = [
   { name: 'not JSON', stored: () => 'not json {', reason: () => 'not JSON' },
-  { name: 'signed by another root', stored: signedByOtherRoot, reason: async () => await rootRefusalOf(signedByOtherRoot()) },
   {
     name: 'a document of another type',
     stored: () => signedText(documentAt(1), 'genoacms.securityPolicy.v2'),
-    reason: async () => await rootRefusalOf(signedText(documentAt(1), 'genoacms.securityPolicy.v2'))
+    reason: () => passkeyRefusalOf(signedText(documentAt(1), 'genoacms.securityPolicy.v2'))
   },
   { name: 'a payload that breaks PKY-1', stored: () => signedText(REPEATED), reason: async () => await payloadRefusalOf(REPEATED) },
   {
@@ -151,6 +159,12 @@ const DAMAGE: Damage[] = [
     mark: 'x',
     reason: () => `passkeys-sequence/unreadable: ${MARK} is 'x'`
   }
+]
+
+const NOT_BY_THE_PASSKEY_KEY: Damage[] = [
+  { name: 'signed by another root', stored: signedByOtherRoot, reason: () => passkeyRefusalOf(signedByOtherRoot()) },
+  { name: 'signed by the root', stored: signedByRoot, reason: () => passkeyRefusalOf(signedByRoot()) },
+  { name: 'signed by the current subordinate key', stored: signedBySubordinate, reason: () => passkeyRefusalOf(signedBySubordinate()) }
 ]
 
 const failingStorage = (failure: Error): void => { recorded.failObjectRead = failure }
@@ -187,14 +201,14 @@ describe('changes of the passkey document', () => {
     expect(writes()).toEqual([])
   })
 
-  it('PKY-2, PKY-1: the first change writes sequence 1, signed by the root, and then the mark', async () => {
+  it.fails('PKY-2, PKY-1: the first change writes sequence 1, signed by the passkey key, and then the mark', async () => {
     const { changePasskeys } = await storeModule()
 
     await changePasskeys(adding('ada', ADA))
 
     expect(memory.json(PATH).type).toBe(TYPE)
-    expect(verify(memory.json(PATH), TYPE as DocumentType, { alg: ROOT_ALGORITHM, publicKey: testRoot.publicKey }))
-      .toEqual({ valid: true, payload: documentAt(1) })
+    expect(memory.json(PATH).alg).toBe('ML-DSA-65')
+    expect(passkeyVerificationOf(memory.text(PATH) as string)).toEqual({ valid: true, payload: documentAt(1) })
     expect(writes()).toEqual([`write ${PATH}`, `secret ${MARK}=1`])
   })
 
@@ -303,7 +317,7 @@ describe('changes of the passkey document', () => {
 })
 
 describe('a damaged passkey document', () => {
-  it.each(DAMAGE)('PKY-3: a damaged document is never read as one without people: $name', async ({ stored, mark, reason }) => {
+  async function expectDamaged ({ stored, mark, reason }: Damage): Promise<void> {
     if (stored !== undefined) memory.set(PATH, stored())
     if (mark !== undefined) memorySecrets.set(MARK, mark)
     const before = memory.text(PATH)
@@ -311,8 +325,8 @@ describe('a damaged passkey document', () => {
     const { readPasskeys, changePasskeys, PasskeysDamagedError } = await storeModule()
     const message = `passkeys/damaged: ${await reason()}`
 
-    for (const refused of [readPasskeys(), changePasskeys(change)]) {
-      const error = await refused.then(() => undefined, (thrown: unknown) => thrown)
+    for (const refuse of [async () => await readPasskeys(), async () => await changePasskeys(change)]) {
+      const error = await refuse().then(() => undefined, (thrown: unknown) => thrown)
       expect(error).toBeInstanceOf(PasskeysDamagedError)
       expect(error).toHaveProperty('message', message)
     }
@@ -321,7 +335,11 @@ describe('a damaged passkey document', () => {
     expect(memory.text(PATH)).toBe(before)
     expect(memorySecrets.get(MARK)).toBe(mark)
     expect(writes()).toEqual([])
-  })
+  }
+
+  it.each(DAMAGE)('PKY-3: a damaged document is never read as one without people: $name', expectDamaged)
+
+  it.fails.each(NOT_BY_THE_PASSKEY_KEY)('PKY-3: a damaged document is never read as one without people: $name', expectDamaged)
 
   it.each([
     { name: 'storage fails', fail: failingStorage },

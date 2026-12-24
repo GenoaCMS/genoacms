@@ -7,7 +7,9 @@ import { COOKIE_NAME, openLoginPage, withExpiredAccessToken, accessClaims } from
 import { enabled, removeInstance } from './bucket'
 import { launchBrowser, closeBrowser, freshSession, hydrated, visit, type Session } from './browser'
 import { genoa } from './cli'
-import { addAuthenticator } from './authenticator'
+import {
+  addAuthenticator, plugInSecurityKey, setConfirming, copyCredentials, removeAuthenticator, type Authenticator
+} from './authenticator'
 import { signInButton, setUpPasskey } from './passkey'
 
 const IDA = 'e2e-ida'
@@ -21,16 +23,18 @@ const BUILD_TIMEOUT_MS = 300_000
 const REQUEST_TIMEOUT_MS = 120_000
 
 let server: RunningServer
-let ida: Session
-let laptop: Session
-let phone: Session
-let tablet: Session
-const devices: Session[] = []
+interface Device extends Session { authenticator: Authenticator }
 
-async function newDevice (): Promise<Session> {
-  const device = await freshSession(server)
+let ida: Device
+let laptop: Device
+let phone: Device
+let tablet: Device
+const devices: Device[] = []
+
+async function newDevice (): Promise<Device> {
+  const session = await freshSession(server)
+  const device = { ...session, authenticator: await addAuthenticator(session.page) }
   devices.push(device)
-  await addAuthenticator(device.page)
   return device
 }
 
@@ -125,9 +129,23 @@ const rowOf = (page: Page, name: string): Locator => page.locator('li, tr, div')
   .filter({ has: button(page, 'Remove') })
   .last()
 
-async function addedLink ({ page }: Session): Promise<string> {
+async function addOnTheSpot ({ page }: Session, name: string): Promise<void> {
+  await page.getByLabel('Name of this device').fill(name)
   await button(page, 'Add').click()
-  return await shownLink(page, 'Open this link on the device you want to add.')
+  await listed(page, name).waitFor()
+}
+
+/** Makes the passkey of `other` in the browser of `here`, as with a security key that is plugged in. */
+async function addThroughSecurityKey (here: Device, other: Device, name: string): Promise<void> {
+  await setConfirming(here.authenticator, false)
+  const securityKey = await plugInSecurityKey(here.authenticator)
+  try {
+    await addOnTheSpot(here, name)
+    await copyCredentials(securityKey, other.authenticator)
+  } finally {
+    await removeAuthenticator(securityKey)
+    await setConfirming(here.authenticator, true)
+  }
 }
 
 async function untilTheRemovalHasPassed (removedAt: number): Promise<void> {
@@ -179,11 +197,15 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     await page.getByRole('link', { name: 'Configuration', exact: true }).click()
     await page.getByText('My passkeys', { exact: true }).click()
     await page.waitForURL(url => url.pathname === '/configuration/passkeys')
-    const link = await addedLink(laptop)
     phone = await newDevice()
 
-    await setUpAndSignIn(phone, link, 'Phone')
+    await addThroughSecurityKey(laptop, phone, 'Phone')
 
+    expect(await hasSessionCookie(laptop)).toBe(true)
+    expect(new URL(page.url()).pathname).toBe('/configuration/passkeys')
+    await listed(page, 'Laptop').waitFor()
+    await listed(page, 'Phone').waitFor()
+    await signIn(phone)
     await openOwnPasskeys(phone)
     await listed(phone.page, 'Laptop').waitFor()
     await listed(phone.page, 'Phone').waitFor()

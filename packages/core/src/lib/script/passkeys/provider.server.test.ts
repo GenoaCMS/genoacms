@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned } from '#lib/script/testing/keyManifests.js'
 import { softwarePasskey, type SoftwarePasskey } from '#lib/script/testing/softwarePasskey.js'
 import { toBase64 } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -80,7 +80,7 @@ const signedTexts = new Map<string, string>()
 
 function signedText (payload: unknown): string {
   const key = JSON.stringify(payload)
-  const text = signedTexts.get(key) ?? JSON.stringify(rootSigned('genoacms.passkeys.v1', payload as JsonValue))
+  const text = signedTexts.get(key) ?? JSON.stringify(passkeySigned(payload as JsonValue))
   signedTexts.set(key, text)
   return text
 }

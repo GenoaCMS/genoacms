@@ -782,7 +782,7 @@ raw `subject`, its `email`, and `provider`, and the access token carries `sub` (
 
 The session family created at sign-in records the key of the provider whose `Identity` was admitted.
 
-- Test: `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/session.test.ts`, `packages/core/e2e/signIn.test.ts`, `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`
+- Test: `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/session.test.ts`, `packages/core/e2e/signIn.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`
 - Level: unit, e2e
 
 #### AUTHN-7 · A refresh revalidates the session

@@ -417,7 +417,7 @@ cannot be reached:
 | the setup page | says that passkeys are unavailable right now (PKY-8, PKY-9) |
 | `My passkeys` | says so too |
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/ownSession.server.test.ts`
 - Level: unit, e2e
 
 ### The provider
@@ -639,7 +639,7 @@ signed-in person. The identifier of a session is no secret, so it proves nothing
 In a session that is older or has ended, the page offers `Sign in again` in place of the actions. It signs
 the person out and leads to the login page with `passkey` chosen.
 
-- Test: `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
+- Test: `packages/core/src/lib/script/auth/ownSession.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
 
 ### Starting again

@@ -4,6 +4,7 @@ import { reactive } from '#lib/script/testing/reactive.svelte.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
 
 const CREATE_LINK = 'Create setup link'
+const CREATING = 'Creating the link…'
 const LINK = `https://cms.example.com/passkey#${'a'.repeat(43)}`
 const linkNote = (person: string): string =>
   `Send this link to ${person}. It works once and for 24 hours, and cannot be shown again.`
@@ -38,7 +39,7 @@ vi.mock('$app/forms', () => {
         const callback = await submit?.(input)
         if (cancelled) return
         app.sent.push({ action, members: Object.fromEntries(formData) as Record<string, string> })
-        const result = app.answers.shift()
+        const result = await app.answers.shift()
         if (typeof callback !== 'function') return await applyAction(result)
         await callback({ ...input, result, update: async () => { await applyAction(result) } })
       }
@@ -134,6 +135,19 @@ async function choose (provider: string): Promise<void> {
   await settle()
 }
 
+const linkButtons = (): Array<{ element: HTMLButtonElement, name: string, disabled: boolean }> =>
+  [...document.querySelectorAll('button')]
+    .filter(button => [CREATE_LINK, CREATING].includes(nameOf(button)))
+    .map(element => ({ element, name: nameOf(element), disabled: element.disabled }))
+
+const stateOfLinkButtons = () => linkButtons().map(({ name, disabled }) => ({ name, disabled }))
+
+function held<Value> (): { promise: Promise<Value>, release: (value: Value) => void } {
+  let release!: (value: Value) => void
+  const promise = new Promise<Value>(resolve => { release = resolve })
+  return { promise, release }
+}
+
 beforeEach(() => {
   app.sent.length = 0
   app.answers.length = 0
@@ -195,5 +209,25 @@ describe('passkeys in Roles and access', () => {
     await press('Close')
 
     await vi.waitFor(() => expect(pageText()).not.toContain(LINK))
+  })
+
+  it.fails('PKY-10: while the link is made the button says so and cannot be pressed again', async () => {
+    const answer = held<unknown>()
+    app.answers.push(answer.promise, answer.promise)
+    await show([STORED, entry('passkey:ann', 'ann@example.com')])
+    const [first] = linkButtons()
+
+    first.element.click()
+    await settle()
+    first.element.click()
+    await settle()
+
+    expect(app.sent).toHaveLength(1)
+    expect(stateOfLinkButtons()).toEqual([{ name: CREATING, disabled: true }, { name: CREATE_LINK, disabled: true }])
+
+    answer.release({ type: 'success', status: 200, data: { link: LINK } })
+
+    await vi.waitFor(() => expect(pageText()).toContain(LINK))
+    await vi.waitFor(() => expect(stateOfLinkButtons()).toEqual([{ name: CREATE_LINK, disabled: false }, { name: CREATE_LINK, disabled: false }]))
   })
 })

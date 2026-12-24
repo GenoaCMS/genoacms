@@ -4,13 +4,14 @@ import { reactive } from '#lib/script/testing/reactive.svelte.js'
 
 const INVALID_LINK = 'This link is no longer valid. Ask for a new one'
 const UNAVAILABLE = 'Passkeys are unavailable right now. Try again later'
-const UNSUPPORTED = 'This browser cannot set up a passkey. Open the link in another browser'
+const UNSUPPORTED = 'This browser cannot set up a passkey. Use another browser'
 const ALREADY_THERE = 'This device already has a passkey for this account. Sign in with it'
 const NOT_CREATED = 'No passkey was created. Press the button to try again'
 const INVALID_NAME = 'Give the device a name of 1 to 64 characters'
 const NOT_ACCEPTED = 'This passkey was not accepted. Press the button to try again'
 
 const CREATE = 'Create passkey'
+const SAVING = 'Saving the passkey…'
 const DEVICE_FIELD = 'Name of this device'
 
 const TOKEN = 'a'.repeat(43)
@@ -189,6 +190,10 @@ const inputs = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInput
 
 const createButton = (): HTMLButtonElement | undefined => buttons().find(button => textOf(button) === CREATE)
 
+const buttonNamed = (name: string): HTMLButtonElement | undefined => buttons().find(button => textOf(button) === name)
+
+const submitButton = (): HTMLButtonElement | null => document.querySelector('button[type="submit"]')
+
 const sentTo = (action: 'open' | 'add'): Array<Record<string, string>> =>
   app.sent.filter(sent => sent.action === action).map(sent => sent.members)
 
@@ -278,7 +283,7 @@ describe('the setup page', () => {
     await vi.waitFor(() => expectNothingToPress(message))
   })
 
-  it('PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it.fails('PKY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show(TOKEN)
@@ -323,20 +328,59 @@ describe('the setup page', () => {
     expect(toBase64Url(publicKey.challenge)).toBe(OPTIONS.challenge)
     expect(toBase64Url(publicKey.user.id)).toBe(OPTIONS.user.id)
     expect(publicKey.excludeCredentials?.map(each => toBase64Url(each.id))).toEqual([OPTIONS.excludeCredentials[0].id])
-    expect(createButton()?.disabled, 'while the browser asks').toBe(true)
+    expect(submitButton()?.disabled, 'while the browser asks').toBe(true)
     expect(sentTo('add')).toEqual([])
 
     asking.release(credential())
     await vi.waitFor(() => expect(sentTo('add')).toHaveLength(1))
     await settle()
 
-    expect(createButton()?.disabled, 'while the answer is submitted').toBe(true)
+    expect(submitButton()?.disabled, 'while the answer is submitted').toBe(true)
     const [members] = sentTo('add')
     expect(members).toMatchObject({ token: TOKEN, name: 'Laptop' })
     expect(JSON.parse(members.credential)).toStrictEqual(CREDENTIAL)
 
     adding.release(redirect)
     await vi.waitFor(() => expect(app.redirects).toEqual(['/login?provider=passkey']))
+  })
+
+  async function pressTwice (): Promise<void> {
+    await press()
+    submitButton()?.click()
+    await settle()
+  }
+
+  it.fails('PKY-9: while core saves the passkey the button says so and cannot be pressed again', async () => {
+    browserCreating(async () => credential())
+    const adding = held<Result>()
+    app.answers.add.push(adding.promise)
+    await show(TOKEN)
+    await vi.waitFor(expectForm)
+
+    typeName('Laptop')
+    await pressTwice()
+
+    await vi.waitFor(() => expect(buttonNamed(SAVING)?.disabled).toBe(true))
+    expect(sentTo('add')).toHaveLength(1)
+
+    adding.release({ type: 'failure', status: 400, data: { reason: 'unavailable' } })
+
+    await vi.waitFor(() => expect(createButton()?.disabled).toBe(false))
+    expect(buttonNamed(SAVING)).toBeUndefined()
+  })
+
+  it('PKY-9: while the browser asks, the button cannot be pressed again', async () => {
+    const asking = held<Credential>()
+    const create = browserCreating(async () => await asking.promise)
+    await show(TOKEN)
+    await vi.waitFor(expectForm)
+
+    typeName('Laptop')
+    await pressTwice()
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(createButton()?.disabled).toBe(true)
+    expect(sentTo('add')).toEqual([])
   })
 
   async function expectTryingAgain (create: ReturnType<typeof browserCreating>): Promise<void> {

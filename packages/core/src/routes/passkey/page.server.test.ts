@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned } from '#lib/script/testing/keyManifests.js'
 import { softwarePasskey } from '#lib/script/testing/softwarePasskey.js'
 import { toBase64 } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
@@ -51,7 +51,7 @@ async function storeOpenLink (): Promise<void> {
     expiresAt: Date.now() + 86_400_000
   }
   const payload = { sequence: 1, endedAt: 0, people: { ada: { passkeys: [], link } } }
-  memory.set(PATH, JSON.stringify(rootSigned('genoacms.passkeys.v1', payload as unknown as JsonValue)))
+  memory.set(PATH, JSON.stringify(passkeySigned(payload as unknown as JsonValue)))
   memorySecrets.set('GENOACMS_PASSKEYS_SEQUENCE', '1')
   const { writeUsersManifest } = await import('#lib/script/authorization/manifests.server.js')
   await writeUsersManifest([{ subject: 'passkey:ada', email: 'ada@example.com', roles: [] }])

@@ -268,15 +268,32 @@ describe('rotating the root with passkeys', () => {
   const passkeysMark = 'GENOACMS_PASSKEYS_SEQUENCE'
 
   const storeOldPasskeys = async (): Promise<void> => {
-    const { rootSigned } = await import('./testing/keyManifests')
+    const { passkeySigned } = await import('./testing/keyManifests')
     const people = { ada: { passkeys: [] } }
-    objects.set(passkeysPath, JSON.stringify(rootSigned('genoacms.passkeys.v1', { sequence: 9, endedAt: 0, people })))
+    objects.set(passkeysPath, JSON.stringify(passkeySigned({ sequence: 9, endedAt: 0, people })))
     secrets.set(passkeysMark, '3')
   }
 
   const rotate = async () => {
     const { rotateRootKey } = await import('./signing/rootRotation.server')
     return await rotateRootKey()
+  }
+
+  const useThePasskeyKey = async (): Promise<void> => {
+    const { changePasskeys } = await import('./passkeys/store.server')
+    await changePasskeys(document => document)
+  }
+
+  const storedSeed = async (): Promise<string> => {
+    const { ROOT_SEED_SECRET } = await import('./testing/keyManifests')
+    return secrets.get(ROOT_SEED_SECRET) as string
+  }
+
+  const verifiedUnder = async (encodedSeed: string, envelope: unknown) => {
+    const { passkeyKeypairOf } = await import('./testing/keyManifests')
+    const { verify } = await import('./signing/envelope')
+    const { publicKey } = passkeyKeypairOf(new Uint8Array(Buffer.from(encodedSeed, 'base64')))
+    return verify(envelope, 'genoacms.passkeys.v1' as never, { alg: 'ML-DSA-65', publicKey })
   }
 
   beforeEach(async () => {
@@ -287,7 +304,9 @@ describe('rotating the root with passkeys', () => {
 
   afterAll(() => { declaredPasskeys.value = undefined })
 
-  it('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the new root', async () => {
+  it.fails('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
+    await useThePasskeyKey()
+    const oldSeed = await storedSeed()
     await storeOldPasskeys()
     const storage = await import('#lib/script/storage/storage.server.js')
     const uploaded = vi.spyOn(storage, 'uploadInternalObjectJSON')
@@ -296,12 +315,10 @@ describe('rotating the root with passkeys', () => {
     const result = await rotate()
 
     const after = Date.now()
-    const { verify, fromBase64 } = await import('./signing/envelope')
-    const { ROOT_ALGORITHM } = await import('./signing/algorithms')
     const stored = JSON.parse(objects.get(passkeysPath) as string)
-    expect(verify(stored, 'genoacms.passkeys.v1' as never, { alg: ROOT_ALGORITHM, publicKey: fromBase64(result.publicKey) as Uint8Array }))
+    expect(await verifiedUnder(await storedSeed(), stored))
       .toEqual({ valid: true, payload: { sequence: 4, endedAt: expect.any(Number), people: {} } })
-    expect(stored.keyId).toBe(result.keyId)
+    expect(await verifiedUnder(oldSeed, stored)).toMatchObject({ valid: false })
     expect(secrets.get(passkeysMark)).toBe('4')
     expect(result.passkeys).toBe('reset')
     expect(stored.payload.endedAt).toBeGreaterThanOrEqual(before + 10_000)

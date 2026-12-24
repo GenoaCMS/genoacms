@@ -5,7 +5,7 @@ import type { LogRecord } from '@genoacms/contracts/logging'
 import { memory, memoryProviders, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned } from '#lib/script/testing/keyManifests.js'
 import {
   softwarePasskey, userHandleOf, USER_PRESENT, USER_VERIFIED,
   type AskedAnswer, type ChangedAnswer, type CreatedResponse, type SoftwarePasskey, type Algorithm
@@ -92,7 +92,7 @@ const signedTexts = new Map<string, string>()
 
 function signedText (payload: unknown): string {
   const key = JSON.stringify(payload)
-  const text = signedTexts.get(key) ?? JSON.stringify(rootSigned('genoacms.passkeys.v1', payload as JsonValue))
+  const text = signedTexts.get(key) ?? JSON.stringify(passkeySigned(payload as JsonValue))
   signedTexts.set(key, text)
   return text
 }

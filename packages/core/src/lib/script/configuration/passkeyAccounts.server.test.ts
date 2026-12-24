@@ -3,7 +3,8 @@ import type { LogRecord } from '@genoacms/contracts/logging'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole, clearDeclarations, declared, setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned, testAddChallengeOf } from '#lib/script/testing/keyManifests.js'
+import { softwarePasskey } from '#lib/script/testing/softwarePasskey.js'
 import { testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { toBase64, verify } from '#lib/script/signing/envelope.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
@@ -283,7 +284,7 @@ describe('the lock', () => {
 
   function storePasskeys (): void {
     const people = { ada: { passkeys: [passkey('YWRhLW9uZQ'), passkey('YWRhLXR3bw')] } }
-    memory.set(PATH, JSON.stringify(rootSigned('genoacms.passkeys.v1', {
+    memory.set(PATH, JSON.stringify(passkeySigned({
       sequence: 1,
       endedAt: 0,
       people
@@ -291,15 +292,21 @@ describe('the lock', () => {
     memorySecrets.set(MARK, '1')
   }
 
-  it('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
+  it.fails('PKY-12, TIR-4: the lock does not stop people managing their own passkeys', async () => {
     hooks.locked = true
     storePasskeys()
-    const { createOwnSetupLink, removeOwnPasskey } = await importModule('#lib/script/passkeys/own.server.js')
+    const { addOwnPasskey, removeOwnPasskey } = await importModule('#lib/script/passkeys/own.server.js')
     const ada = contextWith([], 'passkey:ada')
+    const session = { id: 'the-session-of-ada', beganAt: Date.now() }
+    const device = softwarePasskey()
+    const credential = device.created({
+      challenge: testAddChallengeOf(session.id), rpId: 'cms.example.com', origin: ORIGIN, subject: 'ada'
+    })
 
-    await expect(createOwnSetupLink(ada, Date.now())).resolves.toContain(`${ORIGIN}/passkey#`)
-    await removeOwnPasskey(ada, Date.now(), 'YWRhLW9uZQ')
+    await expect(addOwnPasskey(ada, session, { name: 'Phone', credential })).resolves.toBeUndefined()
+    await removeOwnPasskey(ada, session, 'YWRhLW9uZQ')
 
-    expect(memory.json(PATH).payload.people.ada.passkeys).toEqual([passkey('YWRhLXR3bw')])
+    expect(memory.json(PATH).payload.people.ada.passkeys)
+      .toEqual([passkey('YWRhLXR3bw'), expect.objectContaining({ id: device.id })])
   })
 })

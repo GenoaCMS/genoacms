@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { memory, type refuseStorage as RefuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
 import { captureConsole } from '#lib/script/testing/host.js'
-import { ROOT_SEED_SECRET, testRootSeed, rootSigned } from '#lib/script/testing/keyManifests.js'
+import { ROOT_SEED_SECRET, testRootSeed, passkeySigned } from '#lib/script/testing/keyManifests.js'
 import { toBase64 } from '#lib/script/signing/envelope.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
@@ -48,7 +48,7 @@ const MARK = 'GENOACMS_PASSKEYS_SEQUENCE'
 const passkey = (id: string) => ({ id, publicKey: 'cHVibGljLWtleQ', name: 'Laptop', addedAt: 1_000 })
 
 function storePasskeys (people: Record<string, unknown>): void {
-  memory.set(PATH, JSON.stringify(rootSigned('genoacms.passkeys.v1', { sequence: 1, endedAt: 0, people } as unknown as JsonValue)))
+  memory.set(PATH, JSON.stringify(passkeySigned({ sequence: 1, endedAt: 0, people } as unknown as JsonValue)))
   memorySecrets.set(MARK, '1')
 }
 
