@@ -117,7 +117,7 @@ While core works on either, neither can be pressed again. `Add` says `Saving the
 | `signing.md` ENV-3 | The root signs the key manifest and the policy alone. The passkey document has a key of its own |
 | `signing.md` ENV-6 | The key of the passkey document counts as registered with ML-DSA-65 |
 | `activity.md` ACT-1 | `passkey.add` also for one's own passkey. `passkey.link` only for PKY-10 |
-| `activity.md` ACT-6 | A failed `passkey.add` from `My passkeys` is recorded too |
+| `activity.md` ACT-6 | A failed `passkey.add` from `My passkeys` is recorded too, whenever the record of its session could be read |
 
 ### Scenarios
 
@@ -270,6 +270,7 @@ interface Props {
 | :-- | :-- |
 | `packages/core/src/lib/script/signing/derivedKeys.ts`, `rootKey.server.ts`, `rootRotation.server.ts`, `README.md` | The two derived keys, and the third way a document is verified |
 | `packages/core/src/lib/script/passkeys/key.server.ts`, `creation.server.ts`, `store.server.ts`, `setup.server.ts`, `links.server.ts`, `own.server.ts` | The service |
+| `packages/core/src/lib/script/passkeys/credentialOf.ts` | Reads the browser's answer from either form. It stands alone, so that a page does not load the library of XD7 with it |
 | `packages/core/src/lib/script/auth/auth.server.ts` | `ownSession` |
 | `packages/core/src/lib/components/passkey/`, `packages/core/src/routes/passkey/` | The shared form |
 | `packages/core/src/routes/(admin)/configuration/passkeys/`, `SetupLink.svelte`, `iam/+page.svelte` | The pages |

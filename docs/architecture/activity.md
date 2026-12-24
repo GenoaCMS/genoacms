@@ -423,7 +423,8 @@ type Actor =
 (AD4). A person's `subject` is their provider-scoped principal key `<provider>:<sub>`
 (`authorization.md` RES-1) and their `email` is that of the session's access token. An agent's
 subject starts with `agent:` (`agent-access.md` AGT-4). The actor of
-`passkey.add` is the person the passkey is for. A failed `passkey.add` from the setup page is recorded only for a valid link. **New** (RFC-0089): one from `My passkeys` always is. `anonymous` is the actor of the entries of
+`passkey.add` is the person the passkey is for. A failed `passkey.add` from the setup page is recorded only for a valid link. **New** (RFC-0089): one from `My passkeys` is
+recorded whenever the record of its session could be read. `anonymous` is the actor of the entries of
 ACT-7, which says when it carries `email`. `address` is the client address as
 `contracts/authentication.md` AUTHN-10 takes it, `unknown` when the hosting layer reports none.
 
