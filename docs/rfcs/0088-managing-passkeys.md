@@ -2,8 +2,8 @@
 type: rfc
 number: 88
 title: Managing passkeys
-status: draft
-commits: []
+status: auditing
+commits: [5d8bba18, 7bbf9439]
 audit: []
 depends: [87]
 architecture: [architecture/passkeys.md, architecture/authorization.md, architecture/activity.md]

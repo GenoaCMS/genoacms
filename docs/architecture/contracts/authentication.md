@@ -21,7 +21,7 @@ service's work (CU26). This document also specifies what core does with the answ
 through the provider they choose, and revalidates each session when it refreshes.
 
 Passkeys (CU27) come from an adapter that asks for one with the step AUTHN-18, or from core's own provider
-([`passkeys.md`](../passkeys.md)), where only managing them is still **New**.
+([`passkeys.md`](../passkeys.md)).
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -782,7 +782,7 @@ raw `subject`, its `email`, and `provider`, and the access token carries `sub` (
 
 The session family created at sign-in records the key of the provider whose `Identity` was admitted.
 
-- Test: `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/session.test.ts`, `packages/core/e2e/signIn.test.ts`
+- Test: `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/session.server.test.ts`, `packages/core/src/lib/script/auth/session.test.ts`, `packages/core/e2e/signIn.test.ts`, `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`
 - Level: unit, e2e
 
 #### AUTHN-7 · A refresh revalidates the session

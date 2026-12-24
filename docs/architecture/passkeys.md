@@ -8,9 +8,6 @@ verified: bcf441dd
 
 # Passkeys
 
-The document, signing in, setting up and starting again are built: PKY-1 to PKY-9, PKY-14 and PKY-15
-(RFC-0086, RFC-0087). Managing is **New** (RFC-0088).
-
 ## Design
 
 ### Role
@@ -293,6 +290,7 @@ None.
 
 - 2026-12-23: PKY-1 to PKY-6, RFC-0086.
 - 2026-12-24: PKY-7 to PKY-9, PKY-14 and PKY-15, RFC-0087.
+- 2026-12-24: PKY-10 to PKY-13, RFC-0088.
 
 ### Verification
 
@@ -304,8 +302,6 @@ The `e2e` tests use Chromium's virtual authenticator, a device in software that 
 level uses a real device.
 
 ## Specification
-
-PKY-10 to PKY-13 are **New** (RFC-0088).
 
 Every rule applies only when the config has `authentication.passkeys` (`configuration.md` LDR-25). Without
 it, core reads nothing here, offers no provider `passkey`, and answers `/passkey` with 404, as it does
@@ -364,7 +360,7 @@ the operation succeeds. The mark is read before the document, so a change made i
 damage. Reading a document with a higher sequence raises the mark. When nothing is stored and the mark is
 absent or 0, the document reads as one with no people, and nothing is written until the first change.
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`
 - Level: unit
 
 #### PKY-3 · A damaged document
@@ -385,9 +381,9 @@ cannot be reached:
 | signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
 | renewing a session of a person | fails and keeps the session (AUTHN-7) |
 | the setup page | says that passkeys are unavailable right now (PKY-8, PKY-9) |
-| `My passkeys`. **New** (RFC-0088) | says so too |
+| `My passkeys` | says so too |
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`
 - Level: unit, e2e
 
 ### The provider
@@ -395,7 +391,7 @@ cannot be reached:
 #### PKY-4 · The provider passkey
 
 Core offers a provider with the key `passkey` after those of `authentication.providers`, on the login page
-(AUTHN-15). **New** (RFC-0088): also when an account is added (PKY-10). Its label is `authentication.passkeys.label`, or `Passkey`. Its first screen is one option:
+(AUTHN-15) and when an account is added (PKY-10). Its label is `authentication.passkeys.label`, or `Passkey`. Its first screen is one option:
 
 ```ts
 { id: 'passkey', label: 'Sign in with a passkey', step: { kind: 'form', fields: [] } }
@@ -410,7 +406,7 @@ unavailable, never that a person is unknown or a link invalid. Making a link fai
 `passkeys/unavailable: <reason>` (PKY-7). Their email is that of the
 stored account. For a declared person it is the one in the document, or `''`.
 
-- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`
 - Level: unit, e2e
 
 #### PKY-5 · Signing in with a passkey
@@ -455,7 +451,7 @@ passkey and whether they are known cannot be told.
 A session of the provider `passkey` that began at or before `endedAt`, of the document or of its person, is
 not renewed. It ends as one whose `getIdentity` answers `null` (AUTHN-7).
 
-- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
 
 ### Setting up
@@ -467,7 +463,7 @@ stores the token's hash and the moment 24 hours later at which it expires, and r
 stay. For somebody who is not known, it fails with `passkeys/unknown-person: <subject>`. The token is shown to whoever made the link, once, and is
 neither stored nor logged.
 
-- Test: `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
 
 #### PKY-8 · The setup page
@@ -552,9 +548,8 @@ random UUID. A request that brings one is refused with `user/subject-not-accepte
 never replaced either. The other rules of `authorization.md` ADM-3 stay. Without `authentication.passkeys`, adding one
 and making a link fail with `passkeys/not-configured`, right after the lock is checked.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0088)
 
 #### PKY-11 · Removing a passkey
 
@@ -562,9 +557,8 @@ A person removes only their own passkeys (PKY-12). Removing one takes it from th
 sets their `endedAt` to 10 seconds after the current time, in one change. A passkey they do not have fails
 with `passkeys/not-found`, and their only one with `passkeys/last-passkey`.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0088)
 
 #### PKY-12 · My passkeys
 
@@ -581,9 +575,8 @@ session, the entry depends on permissions as before, the card is absent and the 
 Both need PKY-13, and neither is stopped by the lock. Before removing, the page says that the person will be
 signed out everywhere.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/routes/(admin)/configuration/configuration.browser.test.ts`, `packages/core/src/routes/(admin)/pages.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0088)
 
 #### PKY-13 · A recent sign-in
 
@@ -596,9 +589,8 @@ signed-in person. The identifier of a session is no secret, so it proves nothing
 In a session that is older or has ended, the page offers `Sign in again` in place of the actions. It signs
 the person out and leads to the login page with `passkey` chosen.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/auth/sessionBeganAt.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0088)
 
 ### Starting again
 

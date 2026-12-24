@@ -637,10 +637,10 @@ existing valid sessions continue on Tier-1 declarations.
 When `authorization.lockRoles` is `true`, every operation that changes roles, accounts or agents
 (ENF-3, `agent-access.md` AGT-3) refuses with `administration/locked-by-configuration` after its
 first permission check and changes nothing, and the IAM listing marks every role, account and agent
-not editable. **New** (RFC-0088): it also refuses making a setup link for another person, and does not stop
+not editable. It also refuses making a setup link for another person, and does not stop
 managing one's own passkeys (`passkeys.md` PKY-10, PKY-12).
 
-- Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`
+- Test: `packages/core/src/lib/script/agents/administration.server.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
 - Level: unit
 
 ### Resolution
@@ -734,11 +734,11 @@ declarations, and is refused, changing nothing, with the first reason that appli
 | removing an account | `user/declared-in-configuration`; `user/not-found` |
 
 Nothing refuses removing the last account that can administer, nor removing a stored account with an
-`agent:` subject. **New** (RFC-0088): creating or replacing an account of the provider `passkey` is refused with
+`agent:` subject. Creating or replacing an account of the provider `passkey` is refused with
 `user/subject-not-accepted` when the request brings its subject, which core makes (`passkeys.md` PKY-10). This
 is decided after `user/invalid-principal-key` and before `user/declared-in-configuration`.
 
-- Test: `packages/core/src/lib/script/authorization/administration.test.ts`
+- Test: `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`
 - Level: unit
 
 ### Enforcement
@@ -763,7 +763,7 @@ page of the admin area and every gated operation is then answered 503 for it, wi
 admin area requested without a session redirects before that (`contracts/authentication.md`
 AUTHN-12).
 
-- Test: `packages/core/src/lib/script/authorization/request.server.test.ts`, `packages/core/src/lib/script/authorization/grants.server.test.ts`, `packages/core/src/hooks.server.test.ts`, `packages/core/src/routes/(admin)/layout.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/shownMessage.test.ts`
+- Test: `packages/core/src/lib/script/authorization/request.server.test.ts`, `packages/core/src/lib/script/authorization/grants.server.test.ts`, `packages/core/src/hooks.server.test.ts`, `packages/core/src/routes/(admin)/layout.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/shownMessage.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`
 - Level: unit (wanted integration: no test runs a gated operation through SvelteKit without a principal yet)
 
 #### ENF-3 · Configuration permissions
@@ -775,8 +775,8 @@ AUTHN-12).
 | creating, replacing or deleting a role | `config:roles:manage` |
 | creating an account with no roles, replacing one with the same roles, or removing one | `config:users:manage` |
 | creating an account with roles, replacing one with different roles, or changing roles | `config:users:manage` and `config:roles:manage` |
-| making a setup link for another person. **New** (RFC-0088) | `config:users:manage` and `config:roles:manage`, PKY-10 |
-| managing one's own passkeys. **New** (RFC-0088) | none, PKY-12 |
+| making a setup link for another person | `config:users:manage` and `config:roles:manage`, PKY-10 |
+| managing one's own passkeys | none, PKY-12 |
 | reading or changing the security policy | `config:security:manage` |
 | reading or changing webhook delivery settings: HKS-4 (the screen), HKS-5 (saving the settings) | `config:webhooks:manage` |
 | listing, resending, or deleting failed deliveries: HKS-6 (failed deliveries), DLV-3 (resending), DLV-4 (deleting) | `config:webhooks:manage` |
@@ -794,7 +794,7 @@ A write whose decision no longer matches when it lands fails with `manifest/conf
 
 The catalog of grantable resources gives names only. It lists every configured bucket and every collection with its field names, or none for a collection whose definition cannot be read.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/user.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/authorization/administration.test.ts`, `packages/core/src/lib/script/configuration/accounts.server.test.ts`, `packages/core/src/lib/script/configuration/user.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/page.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
 - Level: unit
 
 #### ENF-4 · Interface gates
@@ -805,5 +805,5 @@ nothing when the list is empty. A gate on a resource-scoped permission names the
 service would check. A gate that cannot be decided (GRT-4) hides its element. A hidden element is a
 courtesy only: the service behind it refuses on its own (ENF-1).
 
-- Test: unverified (no test carries the ID yet)
+- Test: `packages/core/src/routes/(admin)/pages.test.ts`
 - Level: unit

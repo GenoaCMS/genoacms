@@ -316,9 +316,9 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `role.create`, `role.update`, `role.delete` | `{ role }` | ROL-5 (managing roles), ADM-2 (changing roles) |
 | `account.create`, `account.update`, `account.delete` | `{ account }` | ADM-3 (changing accounts), ENF-3 (configuration permissions) |
 | `agent.create`, `agent.update`, `agent.token`, `agent.revoke` | `{ agent }` | AGT-3 (administering agents) |
-| `passkey.link`, **New** (RFC-0088) | `{ account }` | PKY-10 and PKY-12 (making a setup link) |
+| `passkey.link` | `{ account }` | PKY-10 and PKY-12 (making a setup link) |
 | `passkey.add` | `{ account }` | PKY-9 (adding the passkey) |
-| `passkey.remove`, **New** (RFC-0088) | `{ account, passkey }` on `succeeded`; `{ account }` on `failed` | PKY-11 (removing one's own passkey) |
+| `passkey.remove` | `{ account, passkey }` on `succeeded`; `{ account }` on `failed` | PKY-11 (removing one's own passkey) |
 | `policy.update` | `{}` | POL-2 (sequence and mark), written from the security screen |
 | `key.rotate` | `{}` | KEY-3 (rotating) |
 | `key.revoke` | `{ key }` | KEY-4 (revoking) |
@@ -340,7 +340,7 @@ Nothing else writes an entry:
 
 Without a logging provider, no operation writes anything and every operation behaves as it would without this document.
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
 - Level: unit, e2e
 
 #### ACT-2 · Post-write recording in the service layer

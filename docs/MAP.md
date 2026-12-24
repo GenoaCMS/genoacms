@@ -725,10 +725,10 @@ flowchart LR
 | PKY-7 · A setup link | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-8 · The setup page | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-9 · Adding the passkey | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-10 · Passkeys in Roles and access (new) | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-11 · Removing a passkey (new) | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-12 · My passkeys (new) | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-13 · A recent sign-in (new) | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-10 · Passkeys in Roles and access | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-11 · Removing a passkey | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-12 · My passkeys | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-13 · A recent sign-in | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-14 · Resetting | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
@@ -906,7 +906,6 @@ flowchart LR
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | ENF-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | ENF-2 · No principal, no operation | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-4 · Interface gates | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | GRT-4 · A demand names its resource exactly when it must | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
