@@ -21,7 +21,9 @@ const explanations: Record<string, string> = {
   'passkeys/last-passkey': 'Your only passkey cannot be removed. Add another one first.',
   'passkeys/not-found': 'That passkey is already gone. Reload to see the current ones.',
   'passkeys/busy': 'Somebody else changed the passkeys at the same time. Try again.',
-  'passkeys/declared': 'That person is declared in genoa.config. Make the link with genoa passkey-link.'
+  'passkeys/declared': 'That person is declared in genoa.config. Make the link with genoa passkey-link.',
+  'passkeys/unavailable': 'Passkeys are unavailable right now. Try again later.',
+  'passkeys/not-configured': 'Passkeys are not switched on in genoa.config.'
 }
 
 /**
@@ -32,6 +34,7 @@ const explanations: Record<string, string> = {
  */
 const prefixed: Array<[string, (detail: string) => string]> = [
   ['passkeys/damaged', () => 'The stored passkeys are damaged. An operator has to run genoa passkey-reset.'],
+  ['passkeys/unknown-person', () => 'That account no longer exists. Reload to see the current ones.'],
   ['key/unknown', detail => `No key ${detail} is in the registry. Reload to see the current keys.`],
   ['key/already-revoked', detail => `Key ${detail} was already revoked.`],
   ['registry/unusable', () =>

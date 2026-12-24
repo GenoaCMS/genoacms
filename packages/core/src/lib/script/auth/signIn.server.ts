@@ -76,8 +76,7 @@ async function failStep (offered: OfferedSubmission, failure: SignInFailure, ret
 }
 
 // ACT-3, AUTHN-9
-async function completeSignIn (identity: Identity, principal: string, { attempt, pending }: OfferedSubmission, cookies: Cookies): Promise<void> {
-  await openSession(cookies, identity, attempt.provider)
+async function completeSignIn (identity: Identity, principal: string, { attempt, pending }: OfferedSubmission): Promise<void> {
   if (pending !== undefined) await dropPending(pending)
   await clearFailures(attempt)
   const actor: Actor = { kind: 'person', subject: principal, email: identity.email, address: attempt.address }
@@ -90,6 +89,29 @@ function admissionFailure ({ known, context }: Resolution): SignInFailure | unde
   return context.fromDeclarationsOnly ? 'sign-in-unavailable' : 'invalid-credentials'
 }
 
+// AUTHN-5
+function incompleteSignIn (error: unknown): SignInFailure {
+  console.error(`[genoacms:auth] the sign-in could not be completed: ${messageOf(error)}`)
+  return 'sign-in-unavailable'
+}
+
+async function principalFailure (principal: string): Promise<SignInFailure | undefined> {
+  try {
+    return admissionFailure(await resolvePrincipal(principal))
+  } catch (error) {
+    return incompleteSignIn(error)
+  }
+}
+
+async function failureToOpenSession (identity: Identity, provider: string, cookies: Cookies): Promise<SignInFailure | undefined> {
+  try {
+    await openSession(cookies, identity, provider)
+    return undefined
+  } catch (error) {
+    return incompleteSignIn(error)
+  }
+}
+
 /**
  * Valid credentials are not admission: the provider-scoped principal must also be known to the
  * authorization data. A known user holding no roles may sign in and will simply be denied every
@@ -97,9 +119,9 @@ function admissionFailure ({ known, context }: Resolution): SignInFailure | unde
  */
 async function admit (identity: Identity, offered: OfferedSubmission, cookies: Cookies): Promise<SignInOutcome> {
   const principal = formatHumanPrincipal(offered.attempt.provider, identity.subject)
-  const failure = admissionFailure(await resolvePrincipal(principal))
+  const failure = await principalFailure(principal) ?? await failureToOpenSession(identity, offered.attempt.provider, cookies)
   if (failure !== undefined) return await failStep(offered, failure, false, cookies)
-  await completeSignIn(identity, principal, offered, cookies)
+  await completeSignIn(identity, principal, offered)
   return { outcome: 'signed-in' }
 }
 

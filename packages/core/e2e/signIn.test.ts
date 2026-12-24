@@ -75,7 +75,7 @@ const message = (page: Page): Locator => page.getByRole('alert')
 async function submitPassword (form: Locator, user: User): Promise<void> {
   await form.getByLabel('Email', { exact: true }).fill(user.email)
   await form.getByLabel('Password', { exact: true }).fill(user.password)
-  await form.getByRole('button', { name: 'Login', exact: true }).click()
+  await form.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 async function submitCodeIn (page: Page, value: string): Promise<void> {

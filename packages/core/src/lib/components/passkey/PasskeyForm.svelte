@@ -4,6 +4,7 @@
   import Button from '#lib/components/ui/Button.svelte'
   import Input from '#lib/components/ui/Input.svelte'
   import { createPasskey } from '#lib/script/auth/webauthn.js'
+  import { deviceNameOf } from '#lib/script/passkeys/deviceName.js'
   import type { SetupProblem } from './messages'
   import Problem from './Problem.svelte'
 
@@ -33,6 +34,13 @@
     onbusy?.(next)
   }
 
+  // PKY-1, PKY-9
+  function namesDevice (formData: FormData): boolean {
+    const named = deviceNameOf(formData.get('name')) !== undefined
+    if (!named) problem = 'invalid-name'
+    return named
+  }
+
   async function answeredBy (formData: FormData): Promise<boolean> {
     const answer = await createPasskey(options)
     if (answer.outcome === 'answered') formData.set('credential', JSON.stringify(answer.credential))
@@ -52,8 +60,12 @@
 
   // PKY-9
   const createThenSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
-    setBusy(true)
     problem = null
+    if (!namesDevice(formData)) {
+      cancel()
+      return
+    }
+    setBusy(true)
     if (!await answeredBy(formData)) {
       setBusy(false)
       cancel()

@@ -18,7 +18,7 @@
         Read documentation
       </Button>
       <Button preset="filled" class="mt-3" href="/login">
-        Login
+        Sign in
       </Button>
     </div>
   </Card>

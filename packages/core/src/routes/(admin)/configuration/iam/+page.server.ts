@@ -13,6 +13,7 @@ import {
 import { createAgent, listAgents, reissueAgentToken, revokeAgent, updateAgent } from '#lib/script/agents/administration.server.js'
 import { providerKeys, PASSKEY_PROVIDER } from '#lib/script/auth/configuredProviders.server.js'
 import { answer } from '../answer.server'
+import { passkeyAnswer } from '../passkeyAnswer.server'
 import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import type { GrantableResources } from '#lib/script/configuration/resources.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
@@ -181,7 +182,7 @@ export const actions = withPermissionActions({
     const subject = (await request.formData()).get('subject')
     if (!isString(subject)) return fail(400, { reason: 'user/subject-required' })
 
-    return await answer(() => createUserSetupLink(ctx, subject), link => ({ link }))
+    return await passkeyAnswer(() => createUserSetupLink(ctx, subject), link => ({ link }))
   },
 
   assignRoles: async ({ request, locals }) => {

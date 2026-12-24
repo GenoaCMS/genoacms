@@ -46,7 +46,7 @@
     <StepForm
       step={open.step}
       action={actionOf(open)}
-      submitLabel="Login"
+      submitLabel="Sign in"
       optionLabel={open.label}
       {kept}
       onsubmit={() => rememberSignIn(open.address)}

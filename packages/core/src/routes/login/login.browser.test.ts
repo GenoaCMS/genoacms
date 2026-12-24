@@ -45,6 +45,7 @@ const app = vi.hoisted(() => ({
   results: [] as unknown[],
   redirects: [] as string[],
   toasts: [] as string[],
+  waits: [] as Array<{ message: string, open: boolean }>,
   apply: (_result: unknown): void => {},
   reload: (): void => {}
 }))
@@ -100,7 +101,12 @@ vi.mock('$app/navigation', () => ({
   goto: async (location: string) => { app.redirects.push(location) }
 }))
 vi.mock('#lib/script/alert.svelte.js', () => ({
-  alertPending: () => ({ close: () => {}, cancel: () => {} }),
+  alertPending: (message: string) => {
+    const wait = { message, open: true }
+    const close = () => { wait.open = false }
+    app.waits.push(wait)
+    return { close, cancel: close }
+  },
   toastSuccess: (message: string) => { app.toasts.push(message) },
   toastError: (message: string) => { app.toasts.push(message) },
   toastWarning: (message: string) => { app.toasts.push(message) }
@@ -223,7 +229,7 @@ function submitOpenForm (): void {
   inputs()[0].form?.querySelector('button')?.click()
 }
 
-async function submitAndAwait (result: Result): Promise<void> {
+async function submitAndAwait (result: Result | Promise<Result>): Promise<void> {
   const sent = app.posted.length
   app.results.push(result)
   fill()
@@ -246,6 +252,7 @@ beforeEach(() => {
   app.results.length = 0
   app.redirects.length = 0
   app.toasts.length = 0
+  app.waits.length = 0
   localStorage.clear()
 })
 
@@ -335,11 +342,8 @@ describe('what the button says', () => {
     expect(buttonTexts()).toEqual(texts)
   }
 
-  it.fails.each([
-    { name: 'a first screen', screen: firstScreen([STAFF]), texts: ['Sign in'] }
-  ])(NAME, expectButtons)
-
   it.each([
+    { name: 'a first screen', screen: firstScreen([STAFF]), texts: ['Sign in'] },
     { name: 'a later step', screen: nextStep([CODE_OPTION]), texts: ['Continue', 'Start again'] },
     { name: 'a form without fields', screen: firstScreen([SSO]), texts: ['Continue with Acme'] }
   ])(NAME, expectButtons)
@@ -350,7 +354,7 @@ describe('the entries of the first screen', () => {
     await show(firstScreen([STAFF]))
 
     expect(shownLabels()).toEqual(['Staff email', 'Staff password'])
-    expect(buttonTexts()).toEqual(['Login'])
+    expect(buttonTexts()).toEqual(['Sign in'])
     expect(pageText()).not.toContain(STAFF.name)
     expect(pageText()).not.toContain('Other ways to sign in')
     expect(linkedAddresses()).toEqual([])
@@ -495,14 +499,20 @@ describe('a later step', () => {
     const answeredWith = async (location: string) => {
       app.toasts.length = 0
       app.redirects.length = 0
+      app.waits.length = 0
       await show(firstScreen([STAFF]))
-      await submitAndAwait(redirectTo(location))
+      let answer!: (result: Result) => void
+      await submitAndAwait(new Promise<Result>(resolve => { answer = resolve }))
+      expect(app.waits).toEqual([{ message: 'Signing in', open: true }])
+      expect(app.toasts).toEqual([])
+      answer(redirectTo(location))
       await vi.waitFor(() => expect(app.redirects).toEqual([location]))
+      expect(app.waits).toEqual([{ message: 'Signing in', open: false }])
       return [...app.toasts]
     }
 
     expect(await answeredWith('/login')).toEqual([])
-    expect(await answeredWith('/dashboard')).toEqual(['Logged in'])
+    expect(await answeredWith('/dashboard')).toEqual(['Signed in'])
   })
 })
 
@@ -605,7 +615,7 @@ describe('a step that asks for a passkey', () => {
     await awaitPosted(1)
     expectCredentialPosted()
     expect(app.redirects).toEqual(['/dashboard'])
-    expect(app.toasts).toEqual(['Logged in'])
+    expect(app.toasts).toEqual(['Signed in'])
     expect(asked).toHaveLength(1)
   })
 

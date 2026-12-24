@@ -13,4 +13,6 @@ An authentication adapter declares how its users sign in: its first screen, and 
 
 **Breaking for adapter tests:** `runAuthenticationConformance` takes identities as `{ subject, email, steps }`, and `secondFactor` is replaced by `severalSteps`.
 
-`authenticationProvider` takes an optional `{ label }`, which the login page lists the provider by. Failed sign-ins are also counted for an account on the steps after its password.
+`authenticationProvider` takes an optional `{ label }`, which the login page lists the provider by. Its return type, `AuthenticationProviderEntry`, is exported. Failed sign-ins are also counted for an account on the steps after its password.
+
+The interface says `Sign in` and `Sign out` everywhere. When a session cannot be stored, the login page says that signing in is unavailable, where it showed an error page.

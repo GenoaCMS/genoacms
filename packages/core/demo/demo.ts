@@ -40,7 +40,7 @@ async function signIn (page: Page): Promise<void> {
   await visit(page, '/login')
   await page.getByPlaceholder('Email').fill(required('GENOACMS_DEMO_EMAIL'))
   await page.getByPlaceholder('Password').fill(required('GENOACMS_DEMO_PASSWORD'))
-  await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Login' }).click()])
+  await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Sign in', exact: true }).click()])
 }
 
 const nestedCard = (page: Page, component: string): Locator => page.locator('.card')

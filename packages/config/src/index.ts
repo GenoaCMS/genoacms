@@ -1,7 +1,7 @@
 export { defineConfig } from './config.js'
 export { storageProvider, databaseProvider, authenticationProvider, secretsProvider, loggingProvider, languageProvider, deploymentTarget } from './providers.js'
 export { secret, env, inline, isSecretRef, isEnvRef, isInlineRef, isReference } from './references.js'
-export type { Config, SerializedConfig, ProviderEntry, Providers, AuthorizationConfig, PasskeysConfig, SecurityConfig, WebhooksConfig } from './config.js'
+export type { Config, SerializedConfig, ProviderEntry, AuthenticationProviderEntry, Providers, AuthorizationConfig, PasskeysConfig, SecurityConfig, WebhooksConfig } from './config.js'
 export { isLabel } from './label.js'
 export { WEBHOOK_SETTINGS, WEBHOOK_SETTING_BOUNDS, WEBHOOK_SETTING_DEFAULTS, isWebhookSetting, webhookSettingRefusal } from './webhooks.js'
 export type { WebhookSetting, WebhookSettings } from './webhooks.js'

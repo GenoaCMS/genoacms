@@ -42,7 +42,18 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
   mockedStorage.providers = memoryProviders
   return spyableProviders
 })
-vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
+const secrets = vi.hoisted(() => ({ unreadable: undefined as string | undefined }))
+
+vi.mock('#lib/script/secrets/providers.server.js', async () => {
+  const { memorySecretsProviders } = await import('#lib/script/testing/memorySecrets.js')
+  return {
+    ...memorySecretsProviders,
+    getSecret: async (key: string) => {
+      if (key === secrets.unreadable) throw new Error('secrets unreachable')
+      return await memorySecretsProviders.getSecret(key)
+    }
+  }
+})
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
 
@@ -167,6 +178,7 @@ beforeEach(async () => {
   vi.resetModules()
   memory.clear()
   memorySecrets.clear()
+  secrets.unreadable = undefined
   memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
   configured.passkeys = { origin: ORIGIN }
   written = captureConsole()
@@ -258,19 +270,23 @@ describe('the route of My passkeys', () => {
     expect(families()).toHaveLength(1)
   }
 
-  it.fails.each([
-    { name: 'the document', prefix: PATH },
-    { name: 'the session record', prefix: SESSIONS }
-  ])('PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name', async ({ prefix }) => {
+  const OUTAGES = [
+    { name: 'the document cannot be read', fail: () => { mockedStorage.refuse('getObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' },
+    { name: 'the mark cannot be read', fail: () => { secrets.unreadable = MARK }, cause: 'secrets unreachable' },
+    { name: 'the session record cannot be read', fail: () => { mockedStorage.refuse('getObject', SESSIONS, 'storage unreachable') }, cause: 'storage unreachable' },
+    { name: 'the document cannot be written', fail: () => { mockedStorage.refuse('uploadObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' }
+  ]
+
+  it.each(OUTAGES)('PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name', async ({ fail, cause }) => {
     const session = await sessionOfAda()
     const before = memory.text(PATH)
-    mockedStorage.refuse('getObject', prefix, 'storage unreachable')
+    fail()
 
     const answer = await answerOf(() => act({ session }, 'remove', { id: LAPTOP.id }))
 
     expect(answer.status).toBe(409)
     expect(answer.data).toStrictEqual({ reason: 'passkeys/unavailable' })
-    expect(written).toContainEqual(expect.stringMatching(/^\[genoacms:passkeys\] the action failed: .*storage unreachable/))
+    expect(written).toContainEqual(expect.stringMatching(new RegExp(`^\\[genoacms:passkeys\\] the action failed: .*${cause}`)))
     expectStillSignedIn(session)
     expect(memory.text(PATH)).toBe(before)
   })
@@ -309,7 +325,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it.fails('PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read', async () => {
+  it('PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read', async () => {
     const session = await sessionOfAda()
     const submitted = { name: 'Tablet', credential: await newPasskeyFor(session) }
     const before = memory.text(PATH)

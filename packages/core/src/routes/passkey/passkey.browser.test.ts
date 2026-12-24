@@ -347,7 +347,7 @@ describe('the setup page', () => {
   const CHECKING = 'Checking the link…'
   const statusTexts = (): string[] => [...document.querySelectorAll('[role="status"]')].map(textOf)
 
-  it.fails('PKY-8: the page says that it checks the link until core answers', async () => {
+  it('PKY-8: the page says that it checks the link until core answers', async () => {
     const opening = held<unknown>()
     app.answers.open = () => opening.promise
 
@@ -363,7 +363,7 @@ describe('the setup page', () => {
     expect(pageText()).not.toContain(CHECKING)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'spaces alone', wrong: '   ' },
     { name: '65 characters', wrong: 'a'.repeat(65) },
     { name: 'a line separator', wrong: 'Lap\u2028top' }
@@ -381,12 +381,13 @@ describe('the setup page', () => {
     expect(sentTo('add')).toEqual([])
     expect(inputs()[0].value).toBe(wrong)
 
-    typeName('Laptop')
+    const longest = 'a'.repeat(64)
+    typeName(`  ${longest}  `)
     await press()
 
     await vi.waitFor(() => expect(app.redirects).toEqual(['/login?provider=passkey']))
     expect(create).toHaveBeenCalledTimes(1)
-    expect(sentTo('add').map(members => members.name)).toEqual(['Laptop'])
+    expect(sentTo('add').map(members => members.name.trim())).toEqual([longest])
   })
 
   async function pressTwice (): Promise<void> {

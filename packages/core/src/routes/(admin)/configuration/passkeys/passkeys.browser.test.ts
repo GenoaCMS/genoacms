@@ -34,6 +34,7 @@ const CREDENTIAL = { id: 'Y3JlZGVudGlhbA', type: 'public-key', response: { attes
 const app = vi.hoisted(() => ({
   sent: [] as Array<{ action: string, members: Record<string, string> }>,
   answers: [] as unknown[],
+  toasts: [] as string[],
   apply: (_result: unknown): void => {},
   reload: (): void => {},
   data: {} as Record<string, unknown>
@@ -81,6 +82,11 @@ vi.mock('$app/navigation', () => ({
   invalidate: async () => {},
   goto: async () => {},
   afterNavigate: () => {}
+}))
+
+vi.mock('#lib/script/alert.svelte.js', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  toastError: (message: string) => { app.toasts.push(message) }
 }))
 
 const routeModule: string = './+page.svelte'
@@ -173,6 +179,7 @@ beforeEach(() => {
   reloaded = undefined
   app.sent.length = 0
   app.answers.length = 0
+  app.toasts.length = 0
   confirmAlertState.isOpen = false
   confirmAlertState.message = ''
 })
@@ -335,6 +342,30 @@ describe('My passkeys', () => {
     await press(SIGN_IN_AGAIN)
 
     await vi.waitFor(() => expect(app.sent.map(({ action }) => action)).toEqual([expect.stringContaining('?/signInAgain')]))
+  })
+
+  it('PKY-9, PKY-12: a name that breaks its rule never reaches the device', async () => {
+    const create = browserCreating(async () => credential())
+    await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
+
+    await typeName('   ')
+    await press(ADD)
+
+    await vi.waitFor(() => expect(pageText()).toContain('Give the device a name of 1 to 64 characters'))
+    expect(create).not.toHaveBeenCalled()
+    expect(app.sent).toEqual([])
+    expect(nameField()?.value).toBe('   ')
+    expect(pageButtons()).toEqual(buttons([ADD], false))
+  })
+
+  it('PKY-3, PKY-11: a removal during an outage says that passkeys are unavailable', async () => {
+    app.answers.push({ type: 'failure', status: 409, data: { reason: 'passkeys/unavailable' } })
+    await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })
+
+    await press(REMOVE, 1)
+    await press('Yes')
+
+    await vi.waitFor(() => expect(app.toasts).toEqual([UNAVAILABLE]))
   })
 
   it('PKY-3: unavailable passkeys are not shown as none', async () => {

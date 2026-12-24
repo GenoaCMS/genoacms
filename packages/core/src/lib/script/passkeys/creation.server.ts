@@ -1,5 +1,5 @@
-import { isLabel } from '@genoacms/config'
 import { createdPasskey, OFFERED_ALGORITHMS } from './attestation.server'
+import { deviceNameOf } from './deviceName'
 import { personOf, type Passkey, type PasskeyDocument } from './document'
 import { relyingParty, userHandleOf } from './relyingParty.server'
 
@@ -31,15 +31,15 @@ function creationOptions ({ subject, shownName, held, challenge }: Creation): Pu
 }
 
 // PKY-1
-function deviceName (name: unknown): string {
-  const trimmed = typeof name === 'string' ? name.trim() : undefined
-  if (!isLabel(trimmed)) throw new Refused('invalid-name')
-  return trimmed
+function acceptedName (name: unknown): string {
+  const accepted = deviceNameOf(name)
+  if (accepted === undefined) throw new Refused('invalid-name')
+  return accepted
 }
 
 // PKY-9, 2 to 4
 async function submittedPasskey ({ name, credential }: { name: unknown, credential: unknown }, challenge: string): Promise<Passkey> {
-  const label = deviceName(name)
+  const label = acceptedName(name)
   const created = await createdPasskey(credential, challenge)
   if (created === undefined) throw new Refused('not-accepted')
   return { ...created, name: label, addedAt: Date.now() }

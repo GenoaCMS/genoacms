@@ -11,11 +11,12 @@
   type OpenPage = Extract<SetupPage, { kind: 'open' }>
 
   type View =
+    | { kind: 'unstarted' }
     | { kind: 'loading' }
     | { kind: 'problem', problem: SetupProblem }
     | (OpenPage & { token: string })
 
-  let view = $state.raw<View>({ kind: 'loading' })
+  let view = $state.raw<View>({ kind: 'unstarted' })
   let current = ''
 
   // PKY-8
@@ -44,7 +45,9 @@
 
 <SignInCard title="Set up a passkey">
   <noscript><p>{NEEDS_JAVASCRIPT}</p></noscript>
-  {#if view.kind === 'problem'}
+  {#if view.kind === 'loading'}
+    <p class="text-sm text-center text-surface-600-400" role="status">Checking the link…</p>
+  {:else if view.kind === 'problem'}
     <Problem problem={view.problem} />
   {:else if view.kind === 'open'}
     {#key view.token}

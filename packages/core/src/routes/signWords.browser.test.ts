@@ -6,7 +6,9 @@ import Logout from '#lib/components/Logout.svelte'
 const app = vi.hoisted(() => ({
   submitted: [] as string[],
   applied: [] as unknown[],
-  toasts: [] as string[]
+  toasts: [] as string[],
+  waits: [] as Array<{ message: string, open: boolean }>,
+  answer: undefined as unknown
 }))
 
 vi.mock('$app/forms', () => {
@@ -20,7 +22,7 @@ vi.mock('$app/forms', () => {
         const action = formElement.getAttribute('action') ?? ''
         const callback = await submit?.({ formElement, formData: new FormData(formElement), cancel: () => {} })
         app.submitted.push(action)
-        const result = { type: 'redirect', status: 303, location: '/login' }
+        const result = await app.answer
         if (typeof callback !== 'function') return await applyAction(result)
         await callback({ result, formElement, update: async () => { await applyAction(result) } })
       }
@@ -36,7 +38,12 @@ vi.mock('$app/navigation', () => ({
   goto: async () => {}
 }))
 vi.mock('#lib/script/alert.svelte.js', () => ({
-  alertPending: () => ({ close: () => {}, cancel: () => {} }),
+  alertPending: (message: string) => {
+    const wait = { message, open: true }
+    const close = () => { wait.open = false }
+    app.waits.push(wait)
+    return { close, cancel: close }
+  },
   toastSuccess: (message: string) => { app.toasts.push(message) },
   toastError: (message: string) => { app.toasts.push(message) },
   toastWarning: (message: string) => { app.toasts.push(message) }
@@ -58,7 +65,15 @@ beforeEach(() => {
   app.submitted.length = 0
   app.applied.length = 0
   app.toasts.length = 0
+  app.waits.length = 0
+  app.answer = { type: 'redirect', status: 303, location: '/login' }
 })
+
+async function pressSignOut (): Promise<void> {
+  await show(Logout as Component)
+  document.querySelector('button')?.click()
+  await vi.waitFor(() => expect(app.submitted).toEqual(['/?/logout']))
+}
 
 afterEach(() => {
   if (mounted !== undefined) unmount(mounted)
@@ -67,22 +82,39 @@ afterEach(() => {
 })
 
 describe('the words of signing in and out', () => {
-  it.fails('AUTHN-17: the start page offers to sign in', async () => {
+  it('AUTHN-17: the start page offers to sign in', async () => {
     await show(StartPage as Component)
 
     expect(linksTo('/login')).toEqual(['Sign in'])
     expect(document.body.textContent).not.toContain('Login')
   })
 
-  it.fails('AUTHN-17: signing out is called so', async () => {
+  it('AUTHN-17: signing out is called so', async () => {
+    let answer!: (result: unknown) => void
+    app.answer = new Promise(resolve => { answer = resolve })
     await show(Logout as Component)
-
     const [button] = document.querySelectorAll('button')
     expect(nameOf(button)).toBe('Sign out')
 
     button.click()
 
     await vi.waitFor(() => expect(app.submitted).toEqual(['/?/logout']))
+    expect(app.waits).toEqual([{ message: 'Signing out', open: true }])
+    expect(app.toasts).toEqual([])
+
+    answer({ type: 'redirect', status: 303, location: '/login' })
+
     await vi.waitFor(() => expect(app.toasts).toEqual(['Signed out']))
+    expect(app.waits).toEqual([{ message: 'Signing out', open: false }])
+  })
+
+  it('AUTHN-17: a sign-out that fails is called so', async () => {
+    app.answer = { type: 'error', status: 500, error: {} }
+
+    await pressSignOut()
+
+    await vi.waitFor(() => expect(app.toasts).toEqual(['Signing out failed']))
+    expect(app.toasts).not.toContain('Signed out')
+    expect(app.applied).toEqual([])
   })
 })

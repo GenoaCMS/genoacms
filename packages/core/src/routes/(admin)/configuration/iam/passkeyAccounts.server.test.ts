@@ -36,7 +36,18 @@ vi.mock('#lib/script/storage/providers.server.js', async () => {
   mockedStorage.providers = memoryProviders
   return spyableProviders
 })
-vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
+const secrets = vi.hoisted(() => ({ unreadable: undefined as string | undefined }))
+
+vi.mock('#lib/script/secrets/providers.server.js', async () => {
+  const { memorySecretsProviders } = await import('#lib/script/testing/memorySecrets.js')
+  return {
+    ...memorySecretsProviders,
+    getSecret: async (key: string) => {
+      if (key === secrets.unreadable) throw new Error('secrets unreachable')
+      return await memorySecretsProviders.getSecret(key)
+    }
+  }
+})
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 vi.mock('#lib/script/securityPolicy/policy.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testPolicyReaders)
 vi.mock('#lib/script/database/database.server.js', () => ({
@@ -48,6 +59,7 @@ const { load, actions } = await import('./+page.server')
 
 const PATH = '.genoacms/security/passkeys.json'
 const USERS = '.genoacms/security/users.json'
+const MARK = 'GENOACMS_PASSKEYS_SEQUENCE'
 
 const administrator = principal(['config:users:manage', 'config:roles:manage'], 'primary:owner')
 
@@ -76,6 +88,7 @@ beforeEach(async () => {
   hooks.locked = false
   memory.clear()
   memorySecrets.clear()
+  secrets.unreadable = undefined
   memorySecrets.set(ROOT_SEED_SECRET, toBase64(testRootSeed))
   clearDeclarations()
   hooks.passkeys = { origin: ORIGIN }
@@ -125,17 +138,21 @@ describe('passkey accounts on the IAM screen', () => {
     expect(refused).toMatchObject({ status: 409, data: { reason: 'passkeys/declared' } })
   })
 
-  it.fails.each([
-    { name: 'the document', prefix: PATH },
-    { name: 'the accounts', prefix: USERS }
-  ])('PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name', async ({ prefix }) => {
-    mockedStorage.refuse('getObject', prefix, 'storage unreachable')
+  const OUTAGES = [
+    { name: 'the document cannot be read', fail: () => { mockedStorage.refuse('getObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' },
+    { name: 'the mark cannot be read', fail: () => { secrets.unreadable = MARK }, cause: 'secrets unreachable' },
+    { name: 'the accounts cannot be read', fail: () => { mockedStorage.refuse('getObject', USERS, 'storage unreachable') }, cause: 'storage unreachable' },
+    { name: 'the document cannot be written', fail: () => { mockedStorage.refuse('uploadObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' }
+  ]
+
+  it.each(OUTAGES)('PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name', async ({ fail, cause }) => {
+    fail()
 
     const answer = await submit('createSetupLink', { subject: 'passkey:ada' })
 
     expect(answer.status).toBe(409)
     expect(answer.data).toStrictEqual({ reason: 'passkeys/unavailable' })
-    expect(written).toContainEqual(expect.stringMatching(/^\[genoacms:passkeys\] .*storage unreachable/))
+    expect(written).toContainEqual(expect.stringMatching(new RegExp(`^\\[genoacms:passkeys\\] .*${cause}`)))
     expect(memory.has(PATH)).toBe(false)
   })
 

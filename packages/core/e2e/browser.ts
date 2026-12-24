@@ -52,7 +52,7 @@ export async function signedInSession (server: RunningServer, user: User): Promi
   await page.getByPlaceholder('Password', { exact: true }).fill(user.password)
   await Promise.all([
     page.waitForURL('**/dashboard'),
-    page.getByRole('button', { name: 'Login' }).click()
+    page.getByRole('button', { name: 'Sign in', exact: true }).click()
   ])
   return { context, page }
 }

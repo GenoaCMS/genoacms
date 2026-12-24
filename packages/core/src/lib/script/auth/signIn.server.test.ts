@@ -510,7 +510,7 @@ describe('a sign-in core cannot complete', () => {
   }
 
   function expectRefused ({ outcome, jar, lines }: Awaited<ReturnType<typeof submitted>>): void {
-    expect(outcome).toMatchObject(unavailable)
+    expect(outcome).toStrictEqual({ ...unavailable, kept: { email: identity.email } })
     expect(jar.size).toBe(0)
     expect(counted()).toEqual([])
     expect(activity).toEqual([])
@@ -519,7 +519,7 @@ describe('a sign-in core cannot complete', () => {
     expect(lines.join()).not.toContain(PASSWORD)
   }
 
-  it.fails.each([
+  it.each([
     { name: 'the session store rejects', arrange: () => { sessionStore.failure = new Error(CAUSE) } },
     { name: 'the access token cannot be signed', arrange: () => { sessionKey.failure = new Error(CAUSE) } }
   ])('AUTHN-5, AUTHN-9: a session that cannot be opened is unavailable: $name', async ({ arrange }) => {
@@ -528,21 +528,23 @@ describe('a sign-in core cannot complete', () => {
     expectRefused(await submitted())
   })
 
-  it.fails('AUTHN-5: authorization data that cannot be asked is unavailable', async () => {
+  it('AUTHN-5: authorization data that cannot be asked is unavailable', async () => {
     principal.failure = new Error(CAUSE)
 
     expectRefused(await submitted())
     expect(startedWith).toEqual([])
   })
 
-  it.fails('AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in', async () => {
+  it('AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in', async () => {
     configured.adapters.b = codeProvider()
     const { cookies, jar, token, hash } = await startPending()
     const objects = memory.snapshot()
     sessionStore.failure = new Error(CAUSE)
-    captureConsole()
+    const lines = captureConsole()
 
     expect(await submit(cookies, codeForm(hash))).toMatchObject(unavailable)
+    expect(lines).toEqual([LOGGED])
+    for (const secret of ['123456', token, CODE_CHALLENGE.state]) expect(lines.join()).not.toContain(secret)
     expect(memory.snapshot()).toEqual(objects)
     expect(jar.get(COOKIE_NAME)).toBe(token)
     expect(counted()).toEqual([])
@@ -1031,6 +1033,7 @@ describe('what a sign-in writes to the log', () => {
       principal.known = true
       principal.failure = undefined
       sessionStore.failure = undefined
+      sessionKey.failure = undefined
       limited.verdict = 'allowed'
       limited.unreadable = undefined
     }
@@ -1048,6 +1051,7 @@ describe('what a sign-in writes to the log', () => {
       () => { principal.known = false },
       () => { principal.failure = new Error('storage/unavailable') },
       () => { sessionStore.failure = new Error('storage/unavailable') },
+      () => { sessionKey.failure = new Error('storage/unavailable') },
       () => { limited.verdict = 'too-many-attempts' },
       () => { limited.unreadable = new Error('storage/unavailable') }
     ]) {

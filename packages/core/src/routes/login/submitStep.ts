@@ -12,13 +12,13 @@ async function showFailure (result: ActionResult, afterFailure?: () => void) {
 }
 
 async function follow (result: ActionResult) {
-  if (result.type === 'redirect' && result.location === '/dashboard') toastSuccess('Logged in')
+  if (result.type === 'redirect' && result.location === '/dashboard') toastSuccess('Signed in')
   await applyAction(result)
 }
 
 /** Sends a step and follows its result (AUTHN-16). `afterFailure` runs once a failure is shown. */
 const submitStep = (afterFailure?: () => void): ReturnType<SubmitFunction> => {
-  const waiting = alertPending('Logging in')
+  const waiting = alertPending('Signing in')
   return async ({ result }) => {
     waiting.close()
     if (result.type === 'failure') await showFailure(result, afterFailure)

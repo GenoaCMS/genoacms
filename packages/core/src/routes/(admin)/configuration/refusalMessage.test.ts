@@ -15,10 +15,7 @@ describe('the words for a refusal about passkeys', () => {
     { reason: 'passkeys/not-found', text: 'That passkey is already gone. Reload to see the current ones.' },
     { reason: 'passkeys/busy', text: 'Somebody else changed the passkeys at the same time. Try again.' },
     { reason: 'passkeys/declared', text: 'That person is declared in genoa.config. Make the link with genoa passkey-link.' },
-    { reason: 'passkeys/damaged: not JSON', text: 'The stored passkeys are damaged. An operator has to run genoa passkey-reset.' }
-  ])(NAME, expectTold)
-
-  it.fails.each([
+    { reason: 'passkeys/damaged: not JSON', text: 'The stored passkeys are damaged. An operator has to run genoa passkey-reset.' },
     { reason: 'passkeys/unavailable', text: 'Passkeys are unavailable right now. Try again later.' },
     { reason: 'passkeys/not-configured', text: 'Passkeys are not switched on in genoa.config.' },
     { reason: 'passkeys/unknown-person: passkey:ada', text: 'That account no longer exists. Reload to see the current ones.' }

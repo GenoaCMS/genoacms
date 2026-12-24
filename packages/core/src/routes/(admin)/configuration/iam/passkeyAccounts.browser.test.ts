@@ -12,6 +12,7 @@ const linkNote = (person: string): string =>
 const app = vi.hoisted(() => ({
   sent: [] as Array<{ action: string, members: Record<string, string> }>,
   answers: [] as unknown[],
+  toasts: [] as string[],
   apply: (_result: unknown): void => {},
   data: {} as Record<string, unknown>
 }))
@@ -58,6 +59,11 @@ vi.mock('$app/navigation', () => ({
   invalidate: async () => {},
   goto: async () => {},
   afterNavigate: () => {}
+}))
+
+vi.mock('#lib/script/alert.svelte.js', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  toastError: (message: string) => { app.toasts.push(message) }
 }))
 
 const routeModule: string = './+page.svelte'
@@ -151,6 +157,7 @@ function held<Value> (): { promise: Promise<Value>, release: (value: Value) => v
 beforeEach(() => {
   app.sent.length = 0
   app.answers.length = 0
+  app.toasts.length = 0
 })
 
 afterEach(close)
@@ -187,6 +194,18 @@ describe('passkeys in Roles and access', () => {
 
     await choose('primary')
     expect(subjectField()).not.toBeNull()
+  })
+
+  it('PKY-3, PKY-10: a link during an outage says that passkeys are unavailable', async () => {
+    app.answers.push({ type: 'failure', status: 409, data: { reason: 'passkeys/unavailable' } })
+    await show([STORED])
+
+    await press(CREATE_LINK)
+
+    await vi.waitFor(() => expect(app.toasts).toEqual(['Passkeys are unavailable right now. Try again later.']))
+    expect(pageText()).not.toContain('Send this link to')
+    expect(pageText()).not.toContain('/passkey#')
+    expect(stateOfLinkButtons()).toEqual([{ name: CREATE_LINK, disabled: false }])
   })
 
   const PEOPLE = [
