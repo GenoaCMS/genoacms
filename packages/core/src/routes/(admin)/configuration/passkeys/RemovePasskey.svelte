@@ -15,6 +15,8 @@
   }
   const { id, name, describedBy, disabled, removing, onremoving }: Props = $props()
 
+  const progress = $derived(removing ? 'Removing…' : '')
+
   // PKY-12
   const askFirst: SubmitFunction = async ({ cancel }) => {
     const { isConfirmed } = await confirmationModal(`Remove ${name}. You are signed out everywhere, here too.`)
@@ -42,6 +44,7 @@
     {disabled}
     class="text-sm cursor-pointer text-error-700-300 hover:text-error-900-100 disabled:opacity-50 disabled:cursor-default"
   >
-    {removing ? 'Removing…' : 'Remove'}
+    {progress || 'Remove'}
   </button>
+  <span class="sr-only" role="status">{progress}</span>
 </form>

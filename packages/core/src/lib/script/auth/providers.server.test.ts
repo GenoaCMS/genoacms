@@ -87,25 +87,10 @@ describe('revalidating a session', () => {
     expect(calls).toEqual([])
   })
 
-  it('AUTHN-7: revalidates a family without a provider against every provider in order', async () => {
-    configured.providers = { a: knowing(null), b: knowing(ada) }
-    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
-    expect(calls).toEqual(['a.getIdentity', 'b.getIdentity'])
-
-    configured.providers = { a: knowing(null), b: knowing(null) }
-    expect(await revalidate(ada.subject, undefined)).toBeNull()
-  })
-
   it('AUTHN-7: a provider failure fails the revalidation', async () => {
     configured.providers = { a: knowing(ada), b: throwing('authentication/provider-failed: 503 down') }
 
     await expect(revalidate(ada.subject, 'b')).rejects.toThrow(/^session\/revalidation-failed: b:/)
-  })
-
-  it('AUTHN-7: a failure during the lookup in order fails the revalidation', async () => {
-    configured.providers = { a: throwing('authentication/provider-failed: 503 down'), b: knowing(null) }
-
-    await expect(revalidate(ada.subject, undefined)).rejects.toThrow(/^session\/revalidation-failed: a:/)
   })
 
   it('AUTHN-7: a gone identity at the recorded provider is not looked up elsewhere', async () => {
@@ -113,22 +98,6 @@ describe('revalidating a session', () => {
 
     expect(await revalidate(ada.subject, 'b')).toBeNull()
     expect(calls).toEqual(['b.getIdentity'])
-  })
-
-  it('AUTHN-7: the lookup in order follows config order and stops at the first identity', async () => {
-    const atB = { subject: ada.subject, email: 'ada@b.example.com' }
-    configured.providers = { b: knowing(atB), a: knowing(ada) }
-    expect(await revalidate(ada.subject, undefined)).toEqual(atB)
-    expect(calls).toEqual(['b.getIdentity'])
-
-    configured.providers = { a: knowing(ada), b: throwing('authentication/provider-failed: 503 down') }
-    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
-  })
-
-  it('AUTHN-7: a failure in the lookup in order moves on to the next provider', async () => {
-    configured.providers = { a: throwing('authentication/provider-failed: 503 down'), b: knowing(ada) }
-
-    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
   })
 
   it('AUTHN-7: a throttled provider fails the revalidation', async () => {
@@ -150,16 +119,11 @@ describe('revalidating a session', () => {
     await expect(revalidate(ada.subject, 'b')).rejects.toThrow('session/revalidation-failed: b: authentication/invalid-answer')
   })
 
-  it('AUTHN-7: with no provider configured, a family without one revalidates as null', async () => {
-    configured.providers = {}
+  it('AUTHN-7: a family without a provider asks none', async () => {
+    configured.providers = { a: knowing(ada), b: knowing(ada) }
 
     expect(await revalidate(ada.subject, undefined)).toBeNull()
-  })
-
-  it('AUTHN-7: the lookup in order takes the first identity', async () => {
-    configured.providers = { a: knowing(ada), b: knowing({ subject: ada.subject, email: 'ada@other.example.com' }) }
-
-    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
+    expect(calls).toEqual([])
   })
 })
 
@@ -209,26 +173,11 @@ describe('the cases CS4 found untested', () => {
     }
   })
 
-  it('AUTHN-7: an invalid answer in the lookup in order is a failure that moves on to the next provider', async () => {
-    const invalid = answering({ subject: '', email: EMAIL })
-
-    configured.providers = { a: invalid, b: knowing(ada) }
-    expect(await revalidate(ada.subject, undefined)).toEqual(ada)
-    expect(calls).toEqual(['a.getIdentity', 'b.getIdentity'])
-
-    configured.providers = { a: invalid, b: knowing(null) }
-    await expect(revalidate(ada.subject, undefined)).rejects.toThrow('session/revalidation-failed: a: authentication/invalid-answer')
-
-    configured.providers = { a: knowing(null), b: invalid }
-    await expect(revalidate(ada.subject, undefined)).rejects.toThrow('session/revalidation-failed: b: authentication/invalid-answer')
-  })
-
   it('AUTHN-5, AUTHN-7: an identity is passed on exactly as the provider returned it', async () => {
     configured.providers = { a: returning(UNNORMALIZED) }
 
     expect(await respond('a', SUBMISSION)).toStrictEqual({ kind: 'identity', identity: UNNORMALIZED })
     expect(await revalidate(UNNORMALIZED.subject, 'a')).toStrictEqual(UNNORMALIZED)
-    expect(await revalidate(UNNORMALIZED.subject, undefined)).toStrictEqual(UNNORMALIZED)
   })
 
   it('AUTHN-7: the subject reaches getIdentity verbatim', async () => {
@@ -236,9 +185,8 @@ describe('the cases CS4 found untested', () => {
     configured.providers = { a: { getIdentity: async subject => { asked.push(subject); return null } } }
 
     await revalidate(UNNORMALIZED.subject, 'a')
-    await revalidate(UNNORMALIZED.subject, undefined)
 
-    expect(asked).toStrictEqual([UNNORMALIZED.subject, UNNORMALIZED.subject])
+    expect(asked).toStrictEqual([UNNORMALIZED.subject])
   })
 })
 

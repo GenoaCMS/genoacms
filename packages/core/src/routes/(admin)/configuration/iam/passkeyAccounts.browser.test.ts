@@ -249,4 +249,39 @@ describe('passkeys in Roles and access', () => {
     await vi.waitFor(() => expect(pageText()).toContain(LINK))
     await vi.waitFor(() => expect(stateOfLinkButtons()).toEqual([{ name: CREATE_LINK, disabled: false }, { name: CREATE_LINK, disabled: false }]))
   })
+
+  const statusElements = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="status"]')]
+
+  const statusTexts = (elements: HTMLElement[]): string[] => elements.map(element => element.textContent?.trim() ?? '')
+
+  const expectHeard = (element: HTMLElement): void => {
+    expect(element.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+    expect(getComputedStyle(element).display).not.toBe('none')
+    expect(getComputedStyle(element).visibility).toBe('visible')
+  }
+
+  it('PKY-10: a screen reader is told that the link is being made', async () => {
+    const answer = held<unknown>()
+    app.answers.push(answer.promise)
+    await show([STORED, entry('passkey:ann', 'ann@example.com')])
+    const before = statusElements()
+    expect(statusTexts(before)).toEqual(['', ''])
+    const [, second] = linkButtons()
+    const status = second.element.closest('form')?.querySelector<HTMLElement>('[role="status"]') as HTMLElement
+    expect(before[1]).toBe(status)
+
+    second.element.click()
+    await settle()
+
+    expect(app.sent[0].members.subject).toBe('passkey:ann')
+    expect(statusTexts(before)).toEqual(['', CREATING])
+    expectHeard(status)
+    expect(before.every(element => element.isConnected)).toBe(true)
+
+    answer.release({ type: 'success', status: 200, data: { link: LINK } })
+
+    await vi.waitFor(() => expect(pageText()).toContain(LINK))
+    await vi.waitFor(() => expect(statusTexts(before)).toEqual(['', '']))
+    expect(before.every(element => element.isConnected)).toBe(true)
+  })
 })

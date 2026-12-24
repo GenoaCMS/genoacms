@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, refuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { clearDeclarations } from '#lib/script/testing/host.js'
-import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
+import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
 
 const database = vi.hoisted(() => ({ unavailable: false, locked: false }))
 
@@ -25,7 +25,7 @@ vi.mock('#lib/script/database/database.server.js', () => ({
   getCollectionReference: async () => { throw new Error('collection/not-found') }
 }))
 
-const { load } = await import('./+page.server')
+const { load, actions } = await import('./+page.server')
 
 const ROLES_PATH = '.genoacms/security/roles.json'
 const AGENTS_PATH = '.genoacms/security/agents.json'
@@ -51,7 +51,7 @@ beforeEach(() => {
 
 describe('opening the IAM screen', () => {
   it('ENF-3, ADM-1: /configuration/iam answers 503 for unreadable manifests even when agents or resources fail', async () => {
-    const unreadable = { status: 503, body: { message: `manifest/not-json: ${ROLES_PATH}` } }
+    const unreadable = { status: 503, body: { message: 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.' } }
 
     memory.set(AGENTS_PATH, 'not json')
     expect(await thrownBy(async () => await load({ locals: { auth: administrator } } as never)), 'agents').toMatchObject(unreadable)
@@ -60,6 +60,38 @@ describe('opening the IAM screen', () => {
     memory.set(ROLES_PATH, 'not json')
     database.unavailable = true
     expect(await thrownBy(async () => await load({ locals: { auth: administrator } } as never)), 'resources').toMatchObject(unreadable)
+  })
+})
+
+describe('opening the IAM screen while the storage fails', () => {
+  it('ADM-1: the page says that roles and accounts cannot be read', async () => {
+    refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const thrown = await thrownBy(async () => await load({ locals: { auth: administrator } } as never))
+
+      expect(thrown).toMatchObject({ status: 503 })
+      expect(thrown.body.message).toBe('The stored roles and accounts cannot be read right now. Try again in a moment.')
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+})
+
+describe('a form for an agent while the stored agents are damaged', () => {
+  it.each([
+    { name: 'updateAgent', fields: { subject: 'agent:writer' } },
+    { name: 'reissueAgentToken', fields: { subject: 'agent:writer' } },
+    { name: 'revokeAgent', fields: { subject: 'agent:writer' } }
+  ])('ADM-1: a form for an agent answers the reason: $name', async ({ name, fields }) => {
+    memory.set(AGENTS_PATH, 'not json')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await runAction(actions, name, fields, { auth: administrator })).toEqual({ status: 409, data: { reason: `manifest/not-json: ${AGENTS_PATH}` } })
+      expect(memory.text(AGENTS_PATH)).toBe('not json')
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })
 

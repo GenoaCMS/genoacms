@@ -390,6 +390,46 @@ describe('the setup page', () => {
     expect(sentTo('add').map(members => members.name.trim())).toEqual([longest])
   })
 
+  const statusElements = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="status"]')]
+
+  const expectHeardBy = (element: HTMLElement, text: string): void => {
+    expect(element.isConnected).toBe(true)
+    expect(element.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull()
+    expect(getComputedStyle(element).display).not.toBe('none')
+    expect(getComputedStyle(element).visibility).toBe('visible')
+    expect(textOf(element)).toBe(text)
+  }
+
+  it('PKY-9: a screen reader is told that the passkey is being saved', async () => {
+    const asking = held<Credential>()
+    browserCreating(async () => await asking.promise)
+    const adding = held<Result>()
+    app.answers.add.push(adding.promise)
+    await show(TOKEN)
+    await vi.waitFor(expectForm)
+    expect(statusElements()).toHaveLength(1)
+    const [status] = statusElements()
+    expectHeardBy(status, '')
+
+    typeName('Laptop')
+    await press()
+
+    expect(sentTo('add')).toEqual([])
+    expectHeardBy(status, '')
+
+    asking.release(credential())
+
+    await vi.waitFor(() => expect(textOf(status)).toBe(SAVING))
+    expectHeardBy(status, SAVING)
+
+    adding.release({ type: 'failure', status: 400, data: { reason: 'unavailable' } })
+
+    await vi.waitFor(() => expect(pageText()).toContain(UNAVAILABLE))
+    await vi.waitFor(() => expect(textOf(status)).toBe(''))
+    expectHeardBy(status, '')
+    expect(statusElements()).toEqual([status])
+  })
+
   async function pressTwice (): Promise<void> {
     await press()
     submitButton()?.click()

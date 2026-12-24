@@ -2,7 +2,14 @@ import { join } from 'path'
 import { isNotFound, isPreconditionFailed } from '@genoacms/contracts/storage'
 import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js'
 import { ConflictError } from '#lib/script/components/conflict.js'
-import { readRawManifest, securityDirectory, writeSignedManifest } from '#lib/script/authorization/manifests.server.js'
+import {
+  logRefusedManifest,
+  readRawManifest,
+  securityDirectory,
+  writeSignedManifest,
+  type RawManifest
+} from '#lib/script/authorization/manifests.server.js'
+import { messageOf } from '#lib/script/utils.js'
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 import type { DocumentType } from '#lib/script/signing/envelope.js'
 import { parseAgentsManifest, serializeAgentsManifest, type AgentRecord } from './manifest'
@@ -16,23 +23,46 @@ interface StoredAgents {
   version?: string
 }
 
+// ADM-1
+function refusalOf (reason: string, cause?: unknown): Error {
+  logRefusedManifest(reason, cause)
+  if (cause === undefined) return new Error(reason)
+  return new Error(`${reason}: ${messageOf(cause)}`, { cause })
+}
+
+async function readRawAgents (): Promise<RawManifest | undefined> {
+  try {
+    return await readRawManifest(agentsManifestPath)
+  } catch (error) {
+    if (isNotFound(error)) return undefined
+    throw refusalOf(`manifest/unreadable: ${agentsManifestPath}`, error)
+  }
+}
+
+function parsedAgentsJson (text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw refusalOf(`manifest/not-json: ${agentsManifestPath}`)
+  }
+}
+
+async function verifiedAgents (text: string): Promise<AgentRecord[]> {
+  const read = await readSignedDocument(parsedAgentsJson(text), AGENTS_DOCUMENT)
+  if (!read.ok) throw refusalOf(`manifest/unverified: ${agentsManifestPath}: ${read.reason}`)
+  const parsed = parseAgentsManifest(read.payload)
+  if (!parsed.ok) throw refusalOf(`manifest/invalid: ${agentsManifestPath}: ${parsed.reason}`)
+  return parsed.value
+}
+
 /**
- * AGT-2, MAN-2: the stored agents, for an administrator. An absent manifest is empty and any other
- * failure to read it propagates; one that does not verify is refused, never replaced, as `authorization/administration.server.ts` does for users.
+ * AGT-2, MAN-2, ADM-1: the stored agents, for an administrator. An absent manifest is empty. One that
+ * cannot be read or does not verify is refused, never replaced, as `authorization/administration.server.ts` does for users.
  */
 async function readStoredAgentsForAdministration (): Promise<StoredAgents> {
-  let raw
-  try {
-    raw = await readRawManifest(agentsManifestPath)
-  } catch (error) {
-    if (isNotFound(error)) return { agents: [] }
-    throw error
-  }
-  const read = await readSignedDocument(JSON.parse(raw.text), AGENTS_DOCUMENT)
-  if (!read.ok) throw new Error(`manifest/unverified: ${agentsManifestPath}: ${read.reason}`)
-  const parsed = parseAgentsManifest(read.payload)
-  if (!parsed.ok) throw new Error(`manifest/invalid: ${agentsManifestPath}: ${parsed.reason}`)
-  return { agents: parsed.value, version: raw.version }
+  const raw = await readRawAgents()
+  if (raw === undefined) return { agents: [] }
+  return { agents: await verifiedAgents(raw.text), version: raw.version }
 }
 
 /** AGT-2, HIS-2: written on condition that the manifest still has `version`, or is still absent. */

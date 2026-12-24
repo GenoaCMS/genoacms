@@ -3,6 +3,7 @@ import { readSignedDocument } from '#lib/script/signing/signedDocument.server.js
 import {
   readRawManifest,
   writeSignedManifest,
+  logRefusedManifest,
   rolesManifestPath,
   usersManifestPath,
   ROLES_DOCUMENT,
@@ -51,6 +52,12 @@ interface Loaded<T> {
   version?: string
 }
 
+// ADM-1
+function refuse (reason: string, cause?: unknown): { ok: false, reason: string } {
+  logRefusedManifest(reason, cause)
+  return { ok: false, reason }
+}
+
 async function loadManifest<T> (
   path: string,
   type: typeof ROLES_DOCUMENT | typeof USERS_DOCUMENT,
@@ -59,22 +66,22 @@ async function loadManifest<T> (
   let raw
   try {
     raw = await readRawManifest(path)
-  } catch {
-    return { ok: false, reason: `manifest/unreadable: ${path}` }
+  } catch (error) {
+    return refuse(`manifest/unreadable: ${path}`, error)
   }
 
   let candidate: unknown
   try {
     candidate = JSON.parse(raw.text)
   } catch {
-    return { ok: false, reason: `manifest/not-json: ${path}` }
+    return refuse(`manifest/not-json: ${path}`)
   }
 
   const read = await readSignedDocument(candidate, type)
-  if (!read.ok) return { ok: false, reason: `manifest/unverified: ${path}: ${read.reason}` }
+  if (!read.ok) return refuse(`manifest/unverified: ${path}: ${read.reason}`)
 
   const parsed = parse(read.payload)
-  if (!parsed.ok) return { ok: false, reason: `manifest/invalid: ${path}: ${parsed.reason}` }
+  if (!parsed.ok) return refuse(`manifest/invalid: ${path}: ${parsed.reason}`)
 
   return { ok: true, value: { value: parsed.value, version: raw.version } }
 }

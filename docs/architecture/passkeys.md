@@ -318,6 +318,7 @@ declared administrator who lost every device needs the CLI.
 | XF1 | *History.* **During an outage, somebody who removes a passkey or makes a setup link reads an internal error.** PKY-3 said nothing about these two. `answer` hands on the message of any error, and `refusalMessage` shows a reason it does not know as it is. Adding a passkey says it properly while the document cannot be read, and ends in an error page while the session record cannot. Found 2026-12-24 by reading. | fixed, RFC-0088 (`eb06e2c1`) |
 | XF2 | *History.* **A name that is refused leaves a passkey on the device that signs nobody in.** The page asks the browser first, and only core checks the name (PKY-9). A name of spaces or of more than 64 characters gets there. Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
 | XF3 | *History.* **Whoever opens a setup link sees an empty card until core has answered**, for seconds after a cold start (PKY-8). Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
+| XF4 | *History.* **Somebody who uses a screen reader does not hear that core is working** when a passkey is saved or removed or a link is made. The button changes its text and cannot be pressed at that moment, which screen readers do not reliably tell. Found 2026-12-24 by reading. | fixed, RFC-0090 (`f3570f10`) |
 
 ### History
 
@@ -571,7 +572,8 @@ The page checks the name before it asks the browser, so a name that breaks its r
 the device. Without an answer of the browser, nothing is submitted. Core checks what it receives: the link
 first, then the name, then the answer.
 From the press until core has answered, the button cannot be pressed again, and while core works it
-says `Saving the passkey…`.
+says `Saving the passkey…`. A screen reader is told the same: the text is also in an element with the role `status`,
+which is there before and empty at any other time.
 
 - Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`
 - Level: unit, e2e
@@ -592,7 +594,7 @@ Adding an account of this provider asks for an email and roles, and for no subje
 random UUID. A request that brings one is refused with `user/subject-not-accepted`, so such an account is
 never replaced either. The other rules of `authorization.md` ADM-3 stay. Without `authentication.passkeys`, adding one
 and making a link fail with `passkeys/not-configured`, right after the lock is checked. While the link
-is made, the button cannot be pressed again and says `Creating the link…`.
+is made, the button cannot be pressed again and says `Creating the link…`, and a screen reader is told so as in PKY-9.
 
 - Test: `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/iam/passkeyAccounts.browser.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`, `packages/core/src/routes/(admin)/configuration/refusalMessage.test.ts`
 - Level: unit, e2e
@@ -632,7 +634,8 @@ open setup link stays, and the list shows the new passkey. In every other case n
 says what PKY-9 says of it, or offers `Sign in again` (PKY-13). In a browser that cannot create a passkey, it says so (PKY-8) in place of
 `Add`.
 
-While core works on either, neither can be pressed again. `Add` says `Saving the passkey…` and `Remove` says `Removing…`.
+While core works on either, neither can be pressed again. `Add` says `Saving the passkey…` and `Remove` says `Removing…`,
+and a screen reader is told so as in PKY-9.
 
 - Test: `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/page.server.test.ts`, `packages/core/src/routes/(admin)/configuration/passkeys/passkeys.browser.test.ts`, `packages/core/src/routes/(admin)/configuration/configuration.browser.test.ts`, `packages/core/src/routes/(admin)/pages.test.ts`, `packages/core/e2e/passkeyAccounts.test.ts`, `packages/core/src/lib/script/signing/derivedKeys.test.ts`
 - Level: unit, e2e
