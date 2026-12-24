@@ -318,7 +318,7 @@ declared administrator who lost every device needs the CLI.
 | XF1 | *History.* **During an outage, somebody who removes a passkey or makes a setup link reads an internal error.** PKY-3 said nothing about these two. `answer` hands on the message of any error, and `refusalMessage` shows a reason it does not know as it is. Adding a passkey says it properly while the document cannot be read, and ends in an error page while the session record cannot. Found 2026-12-24 by reading. | fixed, RFC-0088 (`eb06e2c1`) |
 | XF2 | *History.* **A name that is refused leaves a passkey on the device that signs nobody in.** The page asks the browser first, and only core checks the name (PKY-9). A name of spaces or of more than 64 characters gets there. Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
 | XF3 | *History.* **Whoever opens a setup link sees an empty card until core has answered**, for seconds after a cold start (PKY-8). Found 2026-12-24 by reading. | fixed, RFC-0087 (`eb06e2c1`) |
-| XF4 | **Somebody who uses a screen reader does not hear that core is working** when a passkey is saved or removed or a link is made. The button changes its text and cannot be pressed at that moment, which screen readers do not reliably tell. Found 2026-12-24 by reading. | open, RFC-0090 |
+| XF4 | *History.* **Somebody who uses a screen reader does not hear that core is working** when a passkey is saved or removed or a link is made. The button changes its text and cannot be pressed at that moment, which screen readers do not reliably tell. Found 2026-12-24 by reading. | fixed, RFC-0090 (`f3570f10`) |
 
 ### History
 
