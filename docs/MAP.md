@@ -362,7 +362,7 @@ flowchart LR
 | AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-18 · The webauthn step | unit | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| AUTHN-18 · The webauthn step | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AUTHN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
 | AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
@@ -417,8 +417,8 @@ flowchart LR
 | CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
 | CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
 | CLI-22 · `init` refuses build scripts for pnpm | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
-| CLI-23 · passkey-link (new) | unit, integration | LJ7, XJ1a | [architecture/cli.md](architecture/cli.md) |
-| CLI-24 · passkey-reset (new) | unit | LJ7, XJ5a | [architecture/cli.md](architecture/cli.md) |
+| CLI-23 · passkey-link | unit, e2e | LJ7, XJ1a | [architecture/cli.md](architecture/cli.md) |
+| CLI-24 · passkey-reset | unit | LJ7, XJ5a | [architecture/cli.md](architecture/cli.md) |
 | CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
 | CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
 | CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
@@ -718,19 +718,19 @@ flowchart LR
 | PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | PKY-1 · The passkey document | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-2 · Changes, sequence and mark | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-3 · A damaged document | unit | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-4 · The provider passkey | unit | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-5 · Signing in with a passkey | unit | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-6 · Renewing a session | unit | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-7 · A setup link (new) | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-8 · The setup page (new) | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-9 · Adding the passkey (new) | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-3 · A damaged document | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-4 · The provider passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-5 · Signing in with a passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-6 · Renewing a session | unit, e2e | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-7 · A setup link | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-8 · The setup page | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-9 · Adding the passkey | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-10 · Passkeys in Roles and access (new) | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-11 · Removing a passkey (new) | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-12 · My passkeys (new) | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
 | PKY-13 · Confirming with a passkey (new) | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-14 · Resetting (new) | unit | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-15 · Root rotation (new) | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-14 · Resetting | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PKY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
 | POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
@@ -901,7 +901,6 @@ flowchart LR
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-18 · The webauthn step | required |  | wanted |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
@@ -916,10 +915,6 @@ flowchart LR
 | MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| PKY-3 · A damaged document | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-4 · The provider passkey | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-5 · Signing in with a passkey | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-6 · Renewing a session | required |  | wanted |  |  | [architecture/passkeys.md](architecture/passkeys.md) |
 | PRV-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |

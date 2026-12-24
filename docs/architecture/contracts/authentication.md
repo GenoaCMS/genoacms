@@ -20,8 +20,8 @@ people in: its first screen, and each step after it. Core shows the steps and do
 service's work (CU26). This document also specifies what core does with the answers: it signs users in
 through the provider they choose, and revalidates each session when it refreshes.
 
-Passkeys (CU27) are the one part of signing in that is not complete: an adapter can ask for one with the step
-AUTHN-18, and core's own provider signs in with them, but setting one up is **New** ([`passkeys.md`](../passkeys.md)).
+Passkeys (CU27) come from an adapter that asks for one with the step AUTHN-18, or from core's own provider
+([`passkeys.md`](../passkeys.md)), where only managing them is still **New**.
 
 Users and their passwords belong to the providers. Core holds the sessions, and the authorization
 data decides what a subject may do: a subject that signs in is admitted only if the authorization
@@ -212,7 +212,7 @@ area answers 303 to `/` and renders nothing; `/` and `/login` answer 200.
 | CU24 | 2026-12-22: signing in is a series of steps that the adapter declares, the first screen included. The contract names what the user does, never a factor or a vendor: a service nobody has thought of yet needs an adapter, not a change to core. It replaces `authenticate(email, password)`. RFC-0079. | CD21; AUTHN-2, AUTHN-14, AUTHN-16 |
 | CU25 | 2026-12-23: the user chooses the provider. Trying the providers in key order (CU4) ends, also for providers that all take an email and a password. RFC-0079. | CD22; AUTHN-5, AUTHN-15 |
 | CU26 | 2026-12-22: a second factor is the service's concern. The service decides who has one and checks it, the adapter passes it on, and core only runs the step. Users enrol outside the CMS. The CMS never does the work of a service: for a code sent by email, the service sends the mail. RFC-0079. | CD21; AUTHN-16; `adapter-gcp/authentication-identity-platform.md` GD17 |
-| CU27 | 2026-12-23: passkeys follow, after the steps and the second factor. Core keeps the keys, and a person sets up a passkey through a setup link, not by trust on first use and not with an initial password. For any other adapter, a passkey can be a second factor that its service checks (CU26). **New** (no RFC yet). | CD25; AUTHN-18; `passkeys.md` XU1 to XU7 |
+| CU27 | 2026-12-23: passkeys follow, after the steps and the second factor. Core keeps the keys, and a person sets up a passkey through a setup link, not by trust on first use and not with an initial password. For any other adapter, a passkey can be a second factor that its service checks (CU26). | CD25; AUTHN-18; `passkeys.md` XU1 to XU7 |
 | CU22 | 2026-12-12: close remaining contracts, conformance and authentication hygiene findings (`CF67`, `CF34`, `CF27`, `CF28`, `CF35`, `CF36`, `CF38`, `CF39`, `CF41`, `CF43`, `GF34`): move adapter-model type tests into Vitest `.test-d.ts`, specify and tighten `isRejection` to the three valid reasons, validate array-adapter entries strictly (string subject/email, no duplicate emails/subjects), strengthen the authentication conformance suite (deterministic email/newline variants, optional `secondFactor` fixture, non-constant throttling requirement, allow alternating `disabled`/`credentials`, rename mutant test to `CONF-6`, update README), and close the remaining core and GCP auth test gaps (RFC-0062). | AUTHN-2, AUTHN-3, AUTHN-4, AUTHN-5, AUTHN-7, CONF-1, CONF-4, CONF-6, MOD-1 to MOD-4, MOD-6, AUTH-8 |
 
 **CD2. Core revalidates a session with `getIdentity` at each refresh (CF5).** AUTHN-4, AUTHN-6,
@@ -715,8 +715,8 @@ and starting again work without it.
 provider's to decide. A submission of this step whose `credential` is missing or is not a JSON object is refused as one
 that lacks a field (AUTHN-5). The submission of a form never carries a `credential`.
 
-- Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/core/src/lib/script/auth/submission.test.ts`, `packages/core/src/lib/script/auth/pendingSignIn.test.ts`, `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/src/routes/login/withoutJavaScript.test.ts`
-- Level: unit (wanted e2e: no provider offers the step yet, and `passkeys.md` PKY-4 is the first)
+- Test: `packages/contracts/src/authentication.test.js`, `packages/contracts/src/authentication/types.test-d.ts`, `packages/core/src/lib/script/auth/submission.test.ts`, `packages/core/src/lib/script/auth/pendingSignIn.test.ts`, `packages/core/src/lib/script/auth/providers.server.test.ts`, `packages/core/src/lib/script/auth/signIn.server.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/src/routes/login/login.browser.test.ts`, `packages/core/src/routes/login/withoutJavaScript.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Level: unit, e2e
 
 ### Core
 
@@ -884,9 +884,9 @@ password during recovery.
 A page of the admin area, `/dashboard`, `/collections`, `/components`, `/configuration` and
 `/storage` and every page under them, requested without a signed-in user, is answered with a 303
 redirect to `/`, and renders nothing of the page. `/` and `/login` are served without a session.
-**New** (RFC-0087): so is `/passkey` (`passkeys.md` PKY-8).
+So is `/passkey` (`passkeys.md` PKY-8).
 
-- Test: `packages/core/e2e/signIn.test.ts`
+- Test: `packages/core/e2e/signIn.test.ts`, `packages/core/e2e/passkeys.test.ts`
 - Level: e2e
 
 #### AUTHN-15 · The login page

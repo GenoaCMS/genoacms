@@ -8,8 +8,8 @@ verified: bcf441dd
 
 # Passkeys
 
-The document and signing in with it are built, PKY-1 to PKY-6 (RFC-0086). Setting up and starting again are
-**New** (RFC-0087: PKY-7 to PKY-9, PKY-14, PKY-15). Managing is **New** (no RFC yet).
+The document, signing in, setting up and starting again are built: PKY-1 to PKY-9, PKY-14 and PKY-15
+(RFC-0086, RFC-0087). Managing is **New** (no RFC yet).
 
 ## Design
 
@@ -287,6 +287,7 @@ None.
 ### History
 
 - 2026-12-23: PKY-1 to PKY-6, RFC-0086.
+- 2026-12-24: PKY-7 to PKY-9, PKY-14 and PKY-15, RFC-0087.
 
 ### Verification
 
@@ -299,7 +300,7 @@ level uses a real device.
 
 ## Specification
 
-PKY-7 to PKY-9, PKY-14 and PKY-15 are **New** (RFC-0087). PKY-10 to PKY-13 are **New** (no RFC yet).
+PKY-10 to PKY-13 are **New** (no RFC yet).
 
 Every rule applies only when the config has `authentication.passkeys` (`configuration.md` LDR-25). Without
 it, core reads nothing here, offers no provider `passkey`, and answers `/passkey` with 404, as it does
@@ -358,7 +359,7 @@ the operation succeeds. The mark is read before the document, so a change made i
 damage. Reading a document with a higher sequence raises the mark. When nothing is stored and the mark is
 absent or 0, the document reads as one with no people, and nothing is written until the first change.
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`
 - Level: unit
 
 #### PKY-3 · A damaged document
@@ -378,12 +379,12 @@ cannot be reached:
 | :-- | :-- |
 | signing in with a passkey | `sign-in-unavailable` (AUTHN-5) |
 | renewing a session of a person | fails and keeps the session (AUTHN-7) |
-| the setup page. **New** (RFC-0087) | says that passkeys are unavailable right now (PKY-8, PKY-9) |
+| the setup page | says that passkeys are unavailable right now (PKY-8, PKY-9) |
 | `My passkeys`. **New** (no RFC yet) | says so too |
 | `/configuration/iam`. **New** (no RFC yet) | works for everything else. In place of the number of passkeys it shows the reason and, for damage, `genoa passkey-reset` |
 
-- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
-- Level: unit (wanted e2e: nobody can set up a passkey yet, PKY-9)
+- Test: `packages/core/src/lib/script/passkeys/store.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`
+- Level: unit, e2e
 
 ### The provider
 
@@ -405,8 +406,8 @@ unavailable, never that a person is unknown or a link invalid. Making a link fai
 `passkeys/unavailable: <reason>` (PKY-7). Their email is that of the
 stored account. For a declared person it is the one in the document, or `''`.
 
-- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
-- Level: unit (wanted e2e: nobody can set up a passkey yet, PKY-9)
+- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/links.server.test.ts`
+- Level: unit, e2e
 
 #### PKY-5 · Signing in with a passkey
 
@@ -438,8 +439,8 @@ the credential holds, it is `{ rejected: 'credentials' }`. The signature counter
 `authentication/passkeys-unavailable: <reason>` when the document cannot be read, or when 1 to 5 hold and
 whether the person is known cannot be told (PKY-4).
 
-- Test: `packages/core/src/lib/script/passkeys/assertion.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
-- Level: unit (wanted e2e: nobody can set up a passkey yet, PKY-9)
+- Test: `packages/core/src/lib/script/passkeys/assertion.server.test.ts`, `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`
+- Level: unit, e2e
 
 #### PKY-6 · Renewing a session
 
@@ -450,8 +451,8 @@ passkey and whether they are known cannot be told.
 A session of the provider `passkey` that began at or before `endedAt`, of the document or of its person, is
 not renewed. It ends as one whose `getIdentity` answers `null` (AUTHN-7).
 
-- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`
-- Level: unit (wanted e2e: nobody can set up a passkey yet, PKY-9)
+- Test: `packages/core/src/lib/script/passkeys/provider.server.test.ts`, `packages/core/src/lib/script/auth/passkeySignIn.server.test.ts`, `packages/core/e2e/passkeys.test.ts`, `packages/core/src/lib/script/passkeys/reset.server.test.ts`
+- Level: unit, e2e
 
 ### Setting up
 
@@ -462,9 +463,8 @@ stores the token's hash and the moment 24 hours later at which it expires, and r
 stay. For somebody who is not known, it fails with `passkeys/unknown-person: <subject>`. The token is shown to whoever made the link, once, and is
 neither stored nor logged.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/passkeys/links.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/e2e/passkeys.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0087)
 
 #### PKY-8 · The setup page
 
@@ -500,9 +500,8 @@ In every other case the page offers nothing to press, and says:
 
 When the address gets another token while the page is open, the page starts again with that one.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/routes/passkey/withoutJavaScript.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0087)
 
 #### PKY-9 · Adding the passkey
 
@@ -529,9 +528,8 @@ other case nothing changes and an open link stays. The page keeps the name and s
 
 Without an answer of the browser, nothing is submitted. The link is checked first, then the name, then the answer.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/routes/passkey/page.server.test.ts`, `packages/core/src/routes/passkey/passkey.browser.test.ts`, `packages/core/src/lib/script/auth/webauthn.browser.test.ts`, `packages/core/e2e/passkeys.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0087)
 
 ### Managing
 
@@ -631,9 +629,8 @@ It is conditional and tried again as PKY-2 says. The mark is written after it, a
 form, and the reset fails when that fails: running it again repairs it. Every passkey, link and session of
 the provider `passkey` has then ended.
 
-- Test: none yet
-- Level: unit
-- State: new (RFC-0087)
+- Test: `packages/core/src/lib/script/passkeys/reset.server.test.ts`, `packages/core/e2e/passkeys.test.ts`
+- Level: unit, e2e
 
 #### PKY-15 · Root rotation
 
@@ -642,6 +639,5 @@ Rotating the root replaces the document as PKY-14 does, signed by the new root, 
 signed by the old root is believed. Its failure does not fail the rotation: the command says so, and to run
 `genoa passkey-reset`. The old document is damaged under the new root until then.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/bootstrap.test.ts`
 - Level: unit
-- State: new (RFC-0087)

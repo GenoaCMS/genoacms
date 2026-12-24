@@ -714,7 +714,7 @@ without locking an administrator out on a single mistyped password during recove
 #### POL-4 · What root rotation writes to the policy
 
 Rotating the root writes, unconditionally, the policy of the `security` stanza signed by the
-new root, with the mark plus 1 as its sequence, then the mark. **New** (RFC-0087): with
+new root, with the mark plus 1 as its sequence, then the mark. With
 `authentication.passkeys` in the config, it also resets the passkey document (`passkeys.md` PKY-15).
 
 - Test: `packages/core/src/lib/script/bootstrap.test.ts`

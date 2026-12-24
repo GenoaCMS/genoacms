@@ -2,8 +2,8 @@
 type: rfc
 number: 87
 title: Setting up a passkey
-status: draft
-commits: []
+status: auditing
+commits: [1bd50cef, da5e755d]
 audit: []
 depends: [86]
 architecture: [architecture/passkeys.md, architecture/cli.md, architecture/activity.md, architecture/signing.md, architecture/contracts/authentication.md]

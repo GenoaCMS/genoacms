@@ -144,4 +144,4 @@ deleted in RFC-0014.
 | host | The per-process object that constructs providers (`@genoacms/config/host`). |
 | project root | Absolute directory holding `genoa.config.ts` or the `genoa.config/` directory. In the monorepo: `packages/core`. |
 | [0086](0086-signing-in-with-a-stored-passkey.md) | Signing in with a stored passkey (`passkeys.md` PKY-1 to PKY-6, `configuration.md` LDR-25): the signed document of public keys, and core's own provider over it. Nobody can add a passkey yet. Auditing. | `packages/config`, `core` |
-| [0087](0087-setting-up-a-passkey.md) | Setting up a passkey (`passkeys.md` PKY-7 to PKY-9, PKY-14, PKY-15, `cli.md` CLI-23, CLI-24): setup links from the CLI, the setup page, and starting again after damage or a root rotation. Draft. | `packages/core`, `cli`, `docs` |
+| [0087](0087-setting-up-a-passkey.md) | Setting up a passkey (`passkeys.md` PKY-7 to PKY-9, PKY-14, PKY-15, `cli.md` CLI-23, CLI-24): setup links from the CLI, the setup page, and starting again after damage or a root rotation. Auditing. | `packages/core`, `cli`, `docs` |
