@@ -333,7 +333,7 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-12, ENF-2: a person who is not known any more gets nothing` | A session of `passkey` without `locals.auth` | `load` and each action | 401 |
 | `PKY-12: the page needs no permission` | A person without grants | `load`, `add` | The passkeys, then a link |
 | `PKY-12, PKY-11: removing signs the person out here too` | A recent session, two passkeys | `remove` | 303 to `/login?provider=passkey`, the cookie cleared, the session record gone |
-| `PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name` | Storage that fails for the document, then for the session record | `remove` | 409 with exactly `passkeys/unavailable`, the cause logged, still signed in |
+| `PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name` | A read of the document, of the mark in the secrets store, of the session record, and a write of the document that fail | `remove` | 409 with exactly `passkeys/unavailable`, the cause logged, still signed in |
 | `PKY-3, PKY-11: a refused removal keeps its reason: $name` | A damaged document, the only passkey, one that is gone, an old session, and a document that stays busy | `remove` | 409 with `passkeys/damaged: <reason>`, `passkeys/last-passkey`, `passkeys/not-found`, `passkeys/sign-in-again` and `passkeys/busy` |
 | `PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read` | Storage that fails for the session record | `add` | 400 with `unavailable`, the cause logged, and nothing added |
 | `PKY-13: signing in again leaves the session` | An old session | `signInAgain` | The same, and the passkeys unchanged |
@@ -348,6 +348,8 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-12: the only passkey has no Remove` | One passkey | The page is shown | `Add`, and no `Remove` |
 | `PKY-12: a new link is shown once, with Open here` | A recent session | `Add` | The link and `Open here` to it. Closed, it is gone |
 | `PKY-13: an old session is offered to sign in again and nothing else` | `recent: false` | The page is shown | The passkeys, the text and `Sign in again`, no `Add`, no `Remove` |
+| `PKY-9, PKY-12: a name that breaks its rule never reaches the device` | A recent session | `Add` with a name of spaces | The message of PKY-9, no `create`, and nothing sent |
+| `PKY-3, PKY-11: a removal during an outage says that passkeys are unavailable` | `remove` answers 409 with `passkeys/unavailable` | `Remove`, confirmed | The toast `Passkeys are unavailable right now. Try again later.` |
 | `PKY-3: unavailable passkeys are not shown as none` | `unavailable: true` | The page is shown | The message, no list, no button |
 
 ### `packages/core/src/routes/(admin)/configuration/configuration.browser.test.ts` (unit)
@@ -369,7 +371,7 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | `PKY-10, ADM-3: the form adds a passkey account without a subject, and refuses one with it` | The provider `passkey` | `createAccount` without and with `subject` | An account `passkey:<UUID>`, then 409 with `user/subject-not-accepted` |
 | `PKY-10, ADM-3: a subject that is there but no text adds nothing: $name` | The provider `passkey`, and a `subject` that is empty or a file | `createAccount` | 400, no account |
 | `PKY-10: the form gives the link, or the reason why not` | A stored person, then a declared one | `createSetupLink` | `{ link }`, then 409 with `passkeys/declared` |
-| `PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name` | Storage that fails for the document, and accounts that cannot be read | `createSetupLink` | 409 with exactly `passkeys/unavailable`, and the cause logged |
+| `PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name` | A read of the document, of the mark in the secrets store, of the accounts, and a write of the document that fail | `createSetupLink` | 409 with exactly `passkeys/unavailable`, and the cause logged |
 | `PKY-3, PKY-10: a refused link keeps its reason: $name` | The lock, a config without passkeys, an account that does not exist, a damaged document, and one that stays busy | `createSetupLink` | 409 with the reason that PKY-10, PKY-3 and PKY-2 name |
 | `PKY-10, ENF-3: a denied permission is no refusal of passkeys` | A person without `config:users:manage` | `createSetupLink` | 403 with `permission-denied`, and nothing says that passkeys are unavailable |
 | `PKY-4, PKY-10: passkey is offered as the last provider of an account` | A config with passkeys and one without | `load` | Last in `authProviders`, then absent |
@@ -380,6 +382,7 @@ Memory storage and memory secrets, as `links.server.test.ts` uses them.
 | :-- | :-- | :-- | :-- |
 | `PKY-10: only a stored passkey account offers a setup link: $name` | A stored one, a declared one, one of another provider, a manager without `config:roles:manage` | The page is shown | The button for the first alone |
 | `PKY-10, PKY-4: adding a passkey account asks for no subject` | The providers `primary` and `passkey` | Each is chosen | The field for the first, none for the second |
+| `PKY-3, PKY-10: a link during an outage says that passkeys are unavailable` | `createSetupLink` answers 409 with `passkeys/unavailable` | The button | The toast `Passkeys are unavailable right now. Try again later.`, and no link |
 | `PKY-10: the link is shown once, with whom it is for: $name` | The answer of `createSetupLink`, for an account with an email and one without | The button | The link, and the email or the subject. Closed, it is gone |
 
 ### `packages/core/src/routes/(admin)/pages.test.ts` (unit)

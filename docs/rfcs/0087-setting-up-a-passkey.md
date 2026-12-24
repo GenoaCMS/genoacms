@@ -522,7 +522,7 @@ Memory storage and memory secrets, as `store.server.test.ts` uses them.
 | `PKY-9: the button creates the passkey and submits it with its name` | An open link | A name, then the button | `create` got the options. `add` got the token, the name and the answer as JSON |
 | `PKY-9: without an answer nothing is submitted, and the page says why: $name` | A `create` that rejects with `NotAllowedError`, then one with `InvalidStateError` | The button | The message of PKY-9, no `add`, the name still there, the button works |
 | `PKY-8: the page says that it checks the link until core answers` | An `open` that has not answered | The page is shown, then `open` answers | `Checking the link…` in an element with the role `status`, then the form without that text |
-| `PKY-9: a name that breaks its rule never reaches the device: $name` | A name of spaces, one of 65 characters and one with a line separator | The button, then again with a right name | The message, no `create`, no `add`, and the name still there. Then the passkey is created and submitted |
+| `PKY-9: a name that breaks its rule never reaches the device: $name` | A name of spaces, one of 65 characters and one with a line separator | The button, then again with 64 characters between spaces | The message, no `create`, no `add`, and the name still there. Then the passkey is created and submitted |
 | `PKY-9: a refusal is shown and the person can try again: $name` | Each `SetupRefusal` | The button | Its message. The name stays. Only `invalid-link` takes the form away |
 
 ### `packages/core/src/routes/passkey/withoutJavaScript.test.ts` (unit)

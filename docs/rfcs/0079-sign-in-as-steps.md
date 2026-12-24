@@ -1045,9 +1045,9 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | `AUTHN-16: the cookie of a pending sign-in is protected as a session's is, and ends with it` | A provider with three steps, and a clock | The first step is submitted, and the second 4 minutes later | Both cookies are `httpOnly`, `sameSite: 'lax'` and for `/`. They last 600 and 360 seconds |
 | `AUTHN-16: a pending sign-in that cannot be read is unavailable and stays` | Storage that fails to read the object | The code is submitted | `sign-in-unavailable`, no provider called. The object and the cookie are unchanged |
 | `AUTHN-17: a failure gives back the email and nothing else` | A provider that refuses the password | The first screen is submitted | `kept` holds the email as typed, and no other member |
-| `AUTHN-5, AUTHN-9: a session that cannot be opened is unavailable: $name` | A session store that rejects, and an access token that cannot be signed, each after one recorded failure of the pair | Right details are submitted | `sign-in-unavailable`, no cookie, the failure still counted and none added, and one log line with the cause |
+| `AUTHN-5, AUTHN-9: a session that cannot be opened is unavailable: $name` | A session store that rejects, and an access token that cannot be signed, with the limits watched | Right details are submitted | `sign-in-unavailable` with the email alone in `kept`, no cookie, no counter recorded or cleared, and one log line with the cause |
 | `AUTHN-5: authorization data that cannot be asked is unavailable` | `resolvePrincipal` rejects | Right details are submitted | `sign-in-unavailable`, no session started, and one log line with the cause |
-| `AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in` | A pending sign-in, and a session store that rejects once | The right code is submitted, then again | `sign-in-unavailable` with the object and the cookie unchanged, then signed in |
+| `AUTHN-5, AUTHN-16: a later step whose session cannot be stored keeps the pending sign-in` | A pending sign-in, and a session store that rejects once | The right code is submitted, then again | `sign-in-unavailable` with the object and the cookie unchanged, and a log line with the cause and without the code, the token or the `state`. Then signed in |
 | `AUTHN-16: starting again ends the pending sign-in` | A pending sign-in | `startAgain` runs | The object and the cookie are gone |
 | `AUTHN-5: nothing written holds a value, a state or a token` | Every branch of AUTHN-5 and AUTHN-16, with recognizable values | Each runs, with `console` and both output streams captured | None of the values, the states and the tokens |
 
@@ -1099,7 +1099,7 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | `AUTHN-16: a later step lists its other options and offers to start again` | A step with two options | The page is shown | The first open, the second a link to `/login?option=<id>`, and a button `Start again` |
 | `AUTHN-16: the form of a later step carries the pending sign-in it was shown for` | A step with a code | It is submitted | `pending` and the code are posted, and nothing is remembered as the way last used |
 | `AUTHN-16: after a retry the submitted option stays open` | A step with two options, the second one open | It is submitted and fails as `invalid-credentials` | The second is still open, with the message |
-| `AUTHN-16: a next step is not announced as signed in` | A first screen | Its submission redirects to `/login`, and another one to `/dashboard` | The toast `Signed in` for the second only |
+| `AUTHN-16: a next step is not announced as signed in` | A first screen | Its submission redirects to `/login`, and another one to `/dashboard` | `Signing in` while each waits. The toast `Signed in` for the second only |
 | `AUTHN-17: the button says what it does: $name` | A first screen, a later step, and a form without fields | The page is shown | `Sign in`, `Continue`, and the option's label |
 
 ### `packages/core/src/routes/signWords.browser.test.ts` (unit)
@@ -1107,7 +1107,8 @@ sign-in` move here from `auth.server.test.ts`, with their titles and assertions.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `AUTHN-17: the start page offers to sign in` | The start page | It is shown | A link `Sign in` to `/login` |
-| `AUTHN-17: signing out is called so` | The component `Logout` | It is pressed, and core redirects | A button named `Sign out`, then the toast `Signed out` |
+| `AUTHN-17: signing out is called so` | The component `Logout` | It is pressed, and core redirects | A button named `Sign out`, `Signing out` while it waits, then the toast `Signed out` |
+| `AUTHN-17: a sign-out that fails is called so` | The component `Logout` | It is pressed, and core answers an error | The toast `Signing out failed`, and no `Signed out` |
 
 ### `packages/core/e2e/signIn.test.ts` (e2e)
 
