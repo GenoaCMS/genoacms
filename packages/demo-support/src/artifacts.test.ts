@@ -14,15 +14,15 @@ import { isPublishedDocument, REGISTRY } from './artifacts.js'
  */
 
 describe('what a consumer may read', () => {
-  it('serves the key registry', () => {
+  it('DEMOS.ARTIFACT-1: serves the key registry', () => {
     expect(isPublishedDocument(REGISTRY)).toBe(true)
   })
 
-  it('serves a published page tree', () => {
+  it('DEMOS.ARTIFACT-1: serves a published page tree', () => {
     expect(isPublishedDocument('.genoacms/pages/readables/home')).toBe(true)
   })
 
-  it('serves a publication', () => {
+  it('DEMOS.ARTIFACT-1: serves a publication', () => {
     expect(isPublishedDocument(
       '.genoacms/components/public/0198f2c1-4a3d-7000-8000-000000000001/0198f2c1-4a3d-7000-8000-0000000000a2.json'
     )).toBe(true)
@@ -35,63 +35,63 @@ describe('what it refuses', () => {
    * every path here begins with `.genoacms/`.
    */
 
-  it('refuses a draft page', () => {
+  it('DEMOS.ARTIFACT-1: refuses a draft page', () => {
     expect(isPublishedDocument('.genoacms/pages/entries/home')).toBe(false)
   })
 
-  it('refuses a component header, which is a draft', () => {
+  it('DEMOS.ARTIFACT-1: refuses a component header, which is a draft', () => {
     // The published description is inside the publication. This is the one being edited.
     expect(isPublishedDocument('.genoacms/components/headers/component-1.json')).toBe(false)
   })
 
-  it('refuses a component\'s editing history', () => {
+  it('DEMOS.ARTIFACT-1: refuses a component\'s editing history', () => {
     expect(isPublishedDocument('.genoacms/components/headers/component-1.history')).toBe(false)
   })
 
-  it('refuses the authorization manifests', () => {
+  it('DEMOS.ARTIFACT-1: refuses the authorization manifests', () => {
     expect(isPublishedDocument('.genoacms/authorization/roles.json')).toBe(false)
     expect(isPublishedDocument('.genoacms/authorization/assignments.json')).toBe(false)
   })
 
-  it('refuses a directory listing dressed as a path', () => {
+  it('DEMOS.ARTIFACT-1: refuses a directory listing dressed as a path', () => {
     expect(isPublishedDocument('.genoacms/components/public/')).toBe(false)
     expect(isPublishedDocument('.genoacms/pages/readables/')).toBe(false)
   })
 
-  it('refuses anything outside .genoacms', () => {
+  it('DEMOS.ARTIFACT-1: refuses anything outside .genoacms', () => {
     expect(isPublishedDocument('uploads/invoice.pdf')).toBe(false)
     expect(isPublishedDocument('')).toBe(false)
   })
 })
 
 describe('traversal, in the forms it actually arrives in', () => {
-  it('refuses a parent reference', () => {
+  it('DEMOS.ARTIFACT-1: refuses a parent reference', () => {
     expect(isPublishedDocument('.genoacms/pages/readables/../entries/home')).toBe(false)
     expect(isPublishedDocument('.genoacms/pages/readables/..')).toBe(false)
   })
 
-  it('refuses a nested path where one segment belongs', () => {
+  it('DEMOS.ARTIFACT-1: refuses a nested path where one segment belongs', () => {
     // A page name is one segment. Accepting a slash inside it would make the pattern's shape
     // decorative, since anything under the prefix would then match.
     expect(isPublishedDocument('.genoacms/pages/readables/a/b')).toBe(false)
   })
 
-  it('refuses an absolute path', () => {
+  it('DEMOS.ARTIFACT-1: refuses an absolute path', () => {
     expect(isPublishedDocument('/.genoacms/keys/public.json')).toBe(false)
   })
 
-  it('refuses a doubled separator', () => {
+  it('DEMOS.ARTIFACT-1: refuses a doubled separator', () => {
     expect(isPublishedDocument('.genoacms/pages/readables//home')).toBe(false)
   })
 
-  it('refuses surrounding whitespace', () => {
+  it('DEMOS.ARTIFACT-1: refuses surrounding whitespace', () => {
     // A trailing newline or space would be a different object name, and accepting it here would mean
     // two spellings of one path where only one was ever considered.
     expect(isPublishedDocument(' .genoacms/keys/public.json')).toBe(false)
     expect(isPublishedDocument('.genoacms/keys/public.json\n')).toBe(false)
   })
 
-  it('refuses a trailing newline on a pattern-matched path', () => {
+  it('DEMOS.ARTIFACT-1: refuses a trailing newline on a pattern-matched path', () => {
     /*
      * **Pinning a language detail the patterns rest on.** The registry is compared by equality, so a
      * trailing newline there proves nothing about the patterns. These go through `$`.
@@ -108,18 +108,18 @@ describe('traversal, in the forms it actually arrives in', () => {
     )).toBe(false)
   })
 
-  it('refuses a hidden segment', () => {
+  it('DEMOS.ARTIFACT-1: refuses a hidden segment', () => {
     // A segment must begin with a letter or digit, so nothing starting with a dot gets through —
     // which is what makes `..` unmatchable rather than merely searched for.
     expect(isPublishedDocument('.genoacms/pages/readables/.secret')).toBe(false)
   })
 
-  it('refuses a publication path that is not a publication', () => {
+  it('DEMOS.ARTIFACT-1: refuses a publication path that is not a publication', () => {
     expect(isPublishedDocument('.genoacms/components/public/component-1/notes.txt')).toBe(false)
     expect(isPublishedDocument('.genoacms/components/public/component-1')).toBe(false)
   })
 
-  it('refuses a path that merely starts like the registry', () => {
+  it('DEMOS.ARTIFACT-1: refuses a path that merely starts like the registry', () => {
     expect(isPublishedDocument('.genoacms/keys/public.json.bak')).toBe(false)
     expect(isPublishedDocument('.genoacms/keys/private.json')).toBe(false)
     expect(isPublishedDocument('.genoacms/keys/')).toBe(false)
@@ -127,15 +127,15 @@ describe('traversal, in the forms it actually arrives in', () => {
 })
 
 describe('the key files', () => {
-  it('serves the key file of a key', () => {
+  it('DEMOS.ARTIFACT-1: serves the key file of a key', () => {
     expect(isPublishedDocument('.genoacms/keys/public/0123456789abcdef.json')).toBe(true)
   })
 
-  it('refuses a traversal out of the key files', () => {
+  it('DEMOS.ARTIFACT-1: refuses a traversal out of the key files', () => {
     expect(isPublishedDocument('.genoacms/keys/public/../secrets.json')).toBe(false)
   })
 
-  it('refuses a key id of 15 or 17 characters', () => {
+  it('DEMOS.ARTIFACT-1: refuses a key id of 15 or 17 characters', () => {
     expect(isPublishedDocument('.genoacms/keys/public/0123456789abcde.json')).toBe(false)
     expect(isPublishedDocument('.genoacms/keys/public/0123456789abcdef0.json')).toBe(false)
   })

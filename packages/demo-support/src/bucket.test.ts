@@ -4,19 +4,19 @@ import type { Socket } from 'node:net'
 import { isImmutable, type Served } from './bucket.js'
 
 describe('what may be cached without bound', () => {
-  it('caches a publication forever', () => {
+  it('DEMOS.ARTIFACT-2: caches a publication forever', () => {
     expect(isImmutable('.genoacms/components/public/component-1/publication-1.json')).toBe(true)
   })
 
-  it('caches a key file forever', () => {
+  it('DEMOS.ARTIFACT-2: caches a key file forever', () => {
     expect(isImmutable('.genoacms/keys/public/0123456789abcdef.json')).toBe(true)
   })
 
-  it('never caches the key manifest', () => {
+  it('DEMOS.ARTIFACT-2: never caches the key manifest', () => {
     expect(isImmutable('.genoacms/keys/public.json')).toBe(false)
   })
 
-  it('does not cache a traversal out of the key files, or a key id of 15 or 17 characters', () => {
+  it('DEMOS.ARTIFACT-2: does not cache a traversal out of the key files, or a key id of 15 or 17 characters', () => {
     expect(isImmutable('.genoacms/keys/public/../secrets.json')).toBe(false)
     expect(isImmutable('.genoacms/keys/public/0123456789abcde.json')).toBe(false)
     expect(isImmutable('.genoacms/keys/public/0123456789abcdef0.json')).toBe(false)
@@ -65,7 +65,7 @@ describe('a storage outage', () => {
     else process.env.STORAGE_EMULATOR_HOST = savedEmulatorHost
   })
 
-  it('answers a 503 from storage with 502 demo/unreachable, without crashing', async () => {
+  it('DEMOS.ARTIFACT-2: answers a 503 from storage with 502 demo/unreachable, without crashing', async () => {
     await answeringEveryRequestWith503()
     const { serveArtifact } = await import('./bucket.js')
 
