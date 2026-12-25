@@ -27,11 +27,12 @@
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only",
     "release": "pnpm --filter=!@genoacms/core --filter=!@genoacms/docs --filter=!./packages/demo-* run build && npm_config_ignore_scripts=true changeset publish",
-    "docs:check": "node docs/tools/check-docs.mjs docs"
+    "docs:check": "node docs/tools/check-docs.mjs docs && node docs/tools/check-diagrams.mjs docs"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.1",
-    "@changesets/cli": "^2.29.0"
+    "@changesets/cli": "^2.29.0",
+    "mermaid": "13.0.0"
   },
   "pnpm": {
     "patchedDependencies": {

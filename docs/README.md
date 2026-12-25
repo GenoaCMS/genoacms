@@ -16,7 +16,7 @@ The architecture documents and RFCs of GenoaCMS, maintained under the Spec Workf
 two. The user-facing documentation site is a separate package, `packages/docs`.
 
 Check the documents from the repository root with `pnpm run docs:check`
-(`node docs/tools/check-docs.mjs docs`). It runs in CI.
+(`check-docs.mjs` and `check-diagrams.mjs` in `docs/tools/`). Both run in CI.
 
 ## System
 
@@ -209,7 +209,7 @@ What the Specifications cover, measured against the reproducibility principle
 
 ```mermaid
 flowchart LR
-  trigger[Push to main, or a pull request into it] --> plan[plan: reports of the same code?] & build[check-docs and build]
+  trigger[Push to main, or a pull request into it] --> plan[plan: reports of the same code?] & build[check-docs, check-diagrams and build]
   plan -->|not reused| unit[unit] & integration[integration and conformance, with Postgres and RustFS] & e2e[e2e, one job per file, each in a bucket of its own]
   trigger --> contract[contract, against GCP and AWS: on main only, never reused]
   plan -->|reused| record

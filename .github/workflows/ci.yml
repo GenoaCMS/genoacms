@@ -70,6 +70,9 @@ jobs:
         id: setup
         uses: ./.github/actions/setup
 
+      - name: Check the diagrams
+        run: node docs/tools/check-diagrams.mjs docs
+
       - name: Fail when the build failed
         if: steps.setup.outputs.build != 'success'
         run: exit 1
