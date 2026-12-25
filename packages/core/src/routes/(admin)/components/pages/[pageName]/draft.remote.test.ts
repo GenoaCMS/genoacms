@@ -61,6 +61,13 @@ describe('the preview grant commands', () => {
     expect(await remote('resolvePreviewStorageURL', { bucket: memory.bucket, name: 'a.png' })).toMatch(/^https:\/\/storage\.test\//)
   })
 
+  it.fails('DRF-1: looking up a page that does not exist answers 404 and names it', async () => {
+    const refusal = { status: 404, body: { message: 'No page named "ghost"' } }
+
+    await expect(remote('resolvePreviewLinkURL', 'ghost')).rejects.toMatchObject(refusal)
+    await expect(remote('issuePreviewGrant', { page: 'ghost', publicKey })).rejects.toMatchObject(refusal)
+  })
+
   it('DRF-1, PGE-10: a denial propagates', async () => {
     request.locals = { auth: principal(['components:read']) }
 

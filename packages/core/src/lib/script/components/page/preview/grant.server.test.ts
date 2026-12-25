@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ml_dsa65 as scheme } from '@noble/post-quantum/ml-dsa.js'
-import { memory } from '#lib/script/testing/memoryStorage.js'
+import { memory, refuseStorage } from '#lib/script/testing/memoryStorage.js'
 import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
 import { storePublishedComponent, storePage, publicationIdOf } from '#lib/script/testing/componentStorage.js'
 import { signingKey, testKeyResolution } from '#lib/script/testing/signingKeys.js'
@@ -51,6 +51,12 @@ beforeEach(() => {
   storePage({ ...pageEntry('about', 'root', [node('root', card)]), previewURL: 'https://site.example/about' })
 })
 
+afterEach(() => { vi.restoreAllMocks() })
+
+const linkingTo = (...names: string[]) => pageEntry('home', 'root', [
+  node('root', card, { 'links-uid': names.map(pageName => ({ isExternal: false, pageName })) })
+])
+
 describe('signing a preview grant', () => {
   it('DRF-1, PGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages', async () => {
     const { signPreviewGrant } = await grantService()
@@ -86,5 +92,41 @@ describe('signing a preview grant', () => {
     await expect(issueUserPreviewGrant(principal(['components:read']), 'home', publicKey)).rejects.toBeInstanceOf(PermissionDeniedError)
     expect((await issueUserPreviewGrant(principal(['pages:read']), 'home', publicKey)).grant.type).toBe(GRANT_TYPE)
     expect(memory.names().sort()).toEqual(names)
+  })
+
+  it.fails('DRF-1: a linked page that does not exist is left out of the lookups', async () => {
+    const { signPreviewGrant } = await grantService()
+    const { getUserPageEntry } = await userService()
+    storePage(linkingTo('about', 'ghost'))
+    const page = await getUserPageEntry(principal(['*']), 'home')
+
+    const context = await signPreviewGrant(page, publicKey, undefined, () => ISSUED_AT)
+
+    expect(context.pageURLs).toEqual({ about: 'https://site.example/about' })
+  })
+
+  it('DRF-1: a linked page without a preview URL is in the lookups, with an empty one', async () => {
+    const { issueUserPreviewGrant } = await userService()
+    storePage({ ...pageEntry('plain', 'root', [node('root', card)]), previewURL: '' })
+    storePage(linkingTo('plain'))
+
+    expect((await issueUserPreviewGrant(principal(['*']), 'home', publicKey)).pageURLs).toEqual({ plain: '' })
+  })
+
+  it.fails('DRF-1: a linked page that cannot be read fails the grant', async () => {
+    const { issueUserPreviewGrant } = await userService()
+    refuseStorage('getObject', '.genoacms/pages/entries/about', 'storage is down')
+
+    await expect(issueUserPreviewGrant(principal(['*']), 'home', publicKey)).rejects.toThrow('storage')
+  })
+
+  it('DRF-1: a key in another spelling of the same bytes is refused', async () => {
+    const { issueUserPreviewGrant } = await userService()
+    const issue = async (key: string): Promise<unknown> => await issueUserPreviewGrant(principal(['*']), 'home', key)
+
+    for (const spelling of [`${publicKey}\n`, ` ${publicKey}`, publicKey.replace(/=+$/, ''), publicKey.replaceAll('+', '-').replaceAll('/', '_')]) {
+      expect(spelling).not.toBe(publicKey)
+      await expect(issue(spelling)).rejects.toMatchObject({ code: 'pages/invalid-preview-key' })
+    }
   })
 })

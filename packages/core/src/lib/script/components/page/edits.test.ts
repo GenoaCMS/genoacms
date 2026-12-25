@@ -333,6 +333,18 @@ describe('submitting whole page contents', () => {
     }
   })
 
+  it.fails('PGE-4, CMP-16: a new node may name a component whose identifier is not a UUID, and no other text', async () => {
+    const { precheckSubmittedContents } = await edits()
+    const naming = (entryReference: string): Parsed => precheckSubmittedContents('root', contents().nodes, withNode(contents(), 'root', { ...node(NEW_CARD, card), entryReference }))
+
+    expect(naming('Hero_card-2')).toMatchObject({ ok: true, addedComponentUids: ['Hero_card-2'] })
+    for (const other of ['../hero', '', 'a'.repeat(129), ...'@$:?\\é.% \n'].map(text => text.length === 1 ? `hero${text}` : text)) {
+      const refused = naming(other)
+      expect(refused, other).toMatchObject({ ok: false, code: 'pages/invalid-contents' })
+      expect(refused.message, other).toContain('component identifier')
+    }
+  })
+
   it('PGE-4, PGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content', async () => {
     const { applyPageContentsEdit, precheckSubmittedContents, hydrateNode } = await edits()
     const legacy = contents()
@@ -368,6 +380,20 @@ describe('submitting whole page contents', () => {
 
     const unchanged = apply(structuredClone(legacy))
     expect(unchanged).toMatchObject({ ok: true, structure: false, content: false, changedNodeUids: [] })
+  })
+
+  it.fails('ACT-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not', async () => {
+    const { applyPageContentsEdit, precheckSubmittedContents } = await edits()
+    const columns = header('columns', 'Columns', [attribute.components('left', 'left'), attribute.components('right', 'right')])
+    const page = (left: string[], right: string[]): Parsed => ({
+      nodes: Object.fromEntries([node('root', columns, { left, right }), node('c1', card, { heading: 'first' }), node('c2', card, { heading: 'second' })].map(item => [item.uid, item])),
+      rootNodeUid: 'root'
+    })
+    const stored = page(['c1', 'c2'], [])
+
+    const moved = applyPageContentsEdit(stored, precheckSubmittedContents('root', stored.nodes, page(['c2'], ['c1'])), new Map([...headers, [columns.uid, columns]]), published)
+
+    expect(moved).toMatchObject({ ok: true, structure: true, content: false, changedNodeUids: ['c1', 'root'] })
   })
 
   it('PGE-4, PGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes', async () => {

@@ -93,7 +93,7 @@ async function open (opening: Opening): Promise<{ sent: () => Reference[][] }> {
   const data = reactive(attributeData(opening))
   mounted = mount(DocumentReference as unknown as Component<Record<string, unknown>>, {
     target: document.body,
-    context: new Map([[STORED_REFERENCES, async () => await (opening.documents ?? Promise.resolve([]))]]),
+    context: new Map([[STORED_REFERENCES, async () => await (opening.documents ?? opening.value.map(stored => ({ ...stored, state: 'absent' })))]]),
     props: {
       data,
       onvalue: (next: Reference[]) => {
@@ -236,6 +236,19 @@ describe('the referenced documents', () => {
     await expect.element(page.getByText('Collection c no longer exists')).toBeInTheDocument()
     await expect.element(page.getByText('Could not load a/4: boom')).toBeInTheDocument()
     expect(page.getByText('Loading a/1…').elements()).toHaveLength(0)
+  })
+
+  it.fails('PGE-17: a reference picked before the node was shown again shows its document, though it is not saved', async () => {
+    pickedDocument.mockImplementation(async picked => ({ ...picked, state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Picked' }] }))
+
+    await open({
+      value: [reference('a', '1'), reference('a', '2')],
+      documents: Promise.resolve([{ collection: 'a', id: '1', state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Saved' }] }])
+    })
+
+    await expect.element(page.getByText('Picked', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Saved', { exact: true })).toBeInTheDocument()
+    expect(pickedDocument.mock.calls).toEqual([[{ collection: 'a', id: '2' }]])
   })
 
   it('PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked', async () => {
