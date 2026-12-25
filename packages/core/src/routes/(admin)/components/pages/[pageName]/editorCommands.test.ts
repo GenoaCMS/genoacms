@@ -16,7 +16,7 @@ const editor = (): Parsed => ({ version: 'v1', isBusy: false, applyPreviewURL: v
 beforeEach(() => { for (const mock of [setPreviewURL, setWebhookURLs, toastError, close]) mock.mockReset() })
 
 describe('the commands of the page dialogs', () => {
-  it.fails('PGE-6, PGE-18, PGE-19: a command that throws is shown, and the unsaved edits stay', async () => {
+  it('PGE-6, PGE-18, PGE-19: a command that throws is shown, and the unsaved edits stay', async () => {
     const { savePreviewURL, saveWebhookURLs } = await import('./editorCommands.js')
     const shown = editor()
     for (const command of [setPreviewURL, setWebhookURLs]) command.mockRejectedValue(new Error('the server is gone'))

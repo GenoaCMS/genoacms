@@ -280,7 +280,7 @@ describe('the live delegated preview', () => {
     expect(issuePreviewGrant).toHaveBeenCalledTimes(issued)
   })
 
-  it.fails('DRF-3, DRF-4: a browser clock ahead of the server does not loop over fresh grants', async () => {
+  it('DRF-3, DRF-4: a browser clock ahead of the server does not loop over fresh grants', async () => {
     const issuedAt = Date.now() - 11 * 60_000
     issuePreviewGrant.mockImplementation(async () => grantContext({ issuedAt, expiresAt: issuedAt + 600_000 }))
     const { site } = await live()
@@ -294,7 +294,7 @@ describe('the live delegated preview', () => {
     expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('DRF-3: a grant is refreshed by the time since it was received', async () => {
+  it('DRF-3: a grant is refreshed by the time since it was received', async () => {
     const issuedAt = Date.now() - 3_600_000
     let receive = (_context: unknown): void => undefined
     issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
@@ -414,7 +414,7 @@ describe('the lifetime of a preview grant', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it.fails('DRF-3: an old grant is renewed also when the wall clock was set back', async () => {
+  it('DRF-3: an old grant is renewed also when the wall clock was set back', async () => {
     const clocks = movableClocks()
     const { site } = await opened()
 
@@ -457,7 +457,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it.fails('DRF-2, DRF-3: a reloaded frame keeps the grant, and its renewal', async () => {
+  it('DRF-2, DRF-3: a reloaded frame keeps the grant, and its renewal', async () => {
     await withFakeTimers(async () => {
       await live()
       await vi.advanceTimersByTimeAsync(1_000)
@@ -474,7 +474,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it.fails('DRF-3: a draft refused while a new grant is on its way does not stop the preview', async () => {
+  it('DRF-3: a draft refused while a new grant is on its way does not stop the preview', async () => {
     const clocks = movableClocks()
     let receive = (_context: unknown): void => undefined
     await withFakeTimers(async () => {
@@ -499,7 +499,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it.fails('DRF-3, DRF-4: a stopped preview posts nothing more, until Reload starts it with a new grant', async () => {
+  it('DRF-3, DRF-4: a stopped preview posts nothing more, until Reload starts it with a new grant', async () => {
     const { props, site } = await opened()
     refuseLatest(site)
     await expect.element(page.getByText(`Preview unavailable: ${EXPIRED}`)).toBeVisible()
@@ -520,7 +520,7 @@ describe('the lifetime of a preview grant', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it.fails('DRF-3: an editor closed while its grant is on the way asks for no other', async () => {
+  it('DRF-3: an editor closed while its grant is on the way asks for no other', async () => {
     let receive = (_context: unknown): void => undefined
     issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
     await withFakeTimers(async () => {
@@ -601,7 +601,7 @@ describe('the drafts of the live preview', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it.fails('DRF-1, DRF-3: a link typed while an older draft waits is never posted without its URL', async () => {
+  it('DRF-1, DRF-3: a link typed while an older draft waits is never posted without its URL', async () => {
     let resolveSlow = (_url: string): void => undefined
     resolvePreviewLinkURL.mockImplementationOnce(async () => await new Promise(resolve => { resolveSlow = resolve }))
     resolvePreviewLinkURL.mockRejectedValue(new Error('No page named "ghost"'))
@@ -617,7 +617,7 @@ describe('the drafts of the live preview', () => {
     expect(drafts(site).map(message => message.draft.payload.root.data.links)).not.toContainEqual([''])
   })
 
-  it.fails('DRF-3: an editor opened without a preview URL highlights the shown node once it has one', async () => {
+  it('DRF-3: an editor opened without a preview URL highlights the shown node once it has one', async () => {
     const props = await show('')
     props.previewURL = SITE_URL
     flushSync()

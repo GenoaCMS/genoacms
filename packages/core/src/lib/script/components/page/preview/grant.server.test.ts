@@ -94,7 +94,7 @@ describe('signing a preview grant', () => {
     expect(memory.names().sort()).toEqual(names)
   })
 
-  it.fails('DRF-1: a linked page that does not exist is left out of the lookups', async () => {
+  it('DRF-1: a linked page that does not exist is left out of the lookups', async () => {
     const { signPreviewGrant } = await grantService()
     const { getUserPageEntry } = await userService()
     storePage(linkingTo('about', 'ghost'))
@@ -113,7 +113,7 @@ describe('signing a preview grant', () => {
     expect((await issueUserPreviewGrant(principal(['*']), 'home', publicKey)).pageURLs).toEqual({ plain: '' })
   })
 
-  it.fails('DRF-1: a linked page that cannot be read fails the grant', async () => {
+  it('DRF-1: a linked page that cannot be read fails the grant', async () => {
     const { issueUserPreviewGrant } = await userService()
     refuseStorage('getObject', '.genoacms/pages/entries/about', 'storage is down')
 

@@ -93,7 +93,7 @@ const contents = (): Parsed => ({
 })
 
 describe('the live draft of the browser', () => {
-  it.fails('DRF-1: a page or component named like an object member is looked up, not taken from the record', async () => {
+  it('DRF-1: a page or component named like an object member is looked up, not taken from the record', async () => {
     const { unresolvedReferences, buildClientReadableTree } = await clientDraft()
     const linking = { rootNodeUid: 'c1', nodes: { c1: node('c1', { ...card, uid: 'constructor' }, { 'links-uid': [{ isExternal: false, pageName: 'constructor' }] }) } }
     const known = new Map([['constructor', { ...card, uid: 'constructor' }]])

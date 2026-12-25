@@ -333,7 +333,7 @@ describe('submitting whole page contents', () => {
     }
   })
 
-  it.fails('PGE-4, CMP-16: a new node may name a component whose identifier is not a UUID, and no other text', async () => {
+  it('PGE-4, CMP-16: a new node may name a component whose identifier is not a UUID, and no other text', async () => {
     const { precheckSubmittedContents } = await edits()
     const naming = (entryReference: string): Parsed => precheckSubmittedContents('root', contents().nodes, withNode(contents(), 'root', { ...node(NEW_CARD, card), entryReference }))
 
@@ -382,7 +382,7 @@ describe('submitting whole page contents', () => {
     expect(unchanged).toMatchObject({ ok: true, structure: false, content: false, changedNodeUids: [] })
   })
 
-  it.fails('ACT-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not', async () => {
+  it('ACT-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not', async () => {
     const { applyPageContentsEdit, precheckSubmittedContents } = await edits()
     const columns = header('columns', 'Columns', [attribute.components('left', 'left'), attribute.components('right', 'right')])
     const page = (left: string[], right: string[]): Parsed => ({

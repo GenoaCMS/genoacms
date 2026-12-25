@@ -238,7 +238,7 @@ describe('the referenced documents', () => {
     expect(page.getByText('Loading a/1…').elements()).toHaveLength(0)
   })
 
-  it.fails('PGE-17: a reference picked before the node was shown again shows its document, though it is not saved', async () => {
+  it('PGE-17: a reference picked before the node was shown again shows its document, though it is not saved', async () => {
     pickedDocument.mockImplementation(async picked => ({ ...picked, state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Picked' }] }))
 
     await open({

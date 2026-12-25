@@ -250,7 +250,7 @@ describe('what the channel says about the preview', () => {
     expect(onstatus).not.toHaveBeenCalled()
   })
 
-  it.fails('DRF-3, DRF-4: a halted channel says why and answers no ready', async () => {
+  it('DRF-3, DRF-4: a halted channel says why and answers no ready', async () => {
     const channel = await open()
     channel.saved(draftSignedAt(1))
     frame.postMessage.mockClear()
