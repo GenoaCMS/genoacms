@@ -2,7 +2,7 @@
   import { Modal, Button } from '#lib/components/ui/index.js'
 
   /**
-   * PKY-7: the one time a setup link is shown.
+   * PASSKEYS.KEY-7: the one time a setup link is shown.
    */
   interface Props {
     person: string

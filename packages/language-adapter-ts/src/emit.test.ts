@@ -134,7 +134,7 @@ describe('the runtime type an author receives', () => {
     expect(runtimeType('components')).toBe('readonly Node[]')
   })
 
-  it('SRC-3: a document reference parameter is a read-only list of documents', async () => {
+  it('COMPONENTS.CODE-3: a document reference parameter is a read-only list of documents', async () => {
     const { text } = signatureOf(shapeOf(attribute('a', 'authors', 'documentReference' as Attribute['type'])))
 
     expect(text).toContain('authors: readonly unknown[]')
@@ -219,21 +219,21 @@ const signatureNamed = (name: string, title = 'Hero heading') =>
   signatureOf(shapeOf(propAttribute('a', name, title)))
 
 describe('a parameter is its prop name', () => {
-  it('SRC-3: a parameter is named by the prop name, not the label or the uid', () => {
+  it('COMPONENTS.CODE-3: a parameter is named by the prop name, not the label or the uid', () => {
     const { text, diagnostics } = signatureOf(shapeOf(propAttribute('u-1', 'heading', 'Hero heading')))
 
     expect(diagnostics).toEqual([])
     expect(attributeParameters(text)).toEqual(['heading: string'])
   })
 
-  it('SRC-3: an empty prop name is refused as unnameable and declares no parameter', () => {
+  it('COMPONENTS.CODE-3: an empty prop name is refused as unnameable and declares no parameter', () => {
     const { text, diagnostics } = signatureNamed('')
 
     expect(diagnostics).toEqual([refusal('unnameable-attribute', EMPTY_PROP_NAME)])
     expect(attributeParameters(text)).toEqual([])
   })
 
-  it('SRC-3: a prop name of invalid syntax is refused, not converted', () => {
+  it('COMPONENTS.CODE-3: a prop name of invalid syntax is refused, not converted', () => {
     for (const name of ['Heading text', 'heading-text', '1st', '_a', 'název']) {
       const { text, diagnostics } = signatureNamed(name)
 
@@ -242,7 +242,7 @@ describe('a parameter is its prop name', () => {
     }
   })
 
-  it('SRC-3: a prop name reserved by CMP-15 or by the adapter is refused', () => {
+  it('COMPONENTS.CODE-3: a prop name reserved by COMPONENTS.CATALOG-15 or by the adapter is refused', () => {
     const reserved = [
       'key', 'ref', 'is', 'passthrough', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
       'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf', 'bridge', 'dom'
@@ -261,7 +261,7 @@ describe('a parameter is its prop name', () => {
     ])
   })
 
-  it('SRC-3: a prop name that TypeScript reserves is refused, not suffixed', () => {
+  it('COMPONENTS.CODE-3: a prop name that TypeScript reserves is refused, not suffixed', () => {
     for (const name of ['class', 'default', 'await', 'arguments']) {
       const { text, diagnostics } = signatureNamed(name)
 
@@ -270,7 +270,7 @@ describe('a parameter is its prop name', () => {
     }
   })
 
-  it('SRC-3: a prop name two attributes carry declares one parameter and refuses the second', () => {
+  it('COMPONENTS.CODE-3: a prop name two attributes carry declares one parameter and refuses the second', () => {
     const { text, diagnostics } = signatureOf(shapeOf(
       propAttribute('a', 'heading', 'First'),
       propAttribute('b', 'heading', 'Second', 'number')
@@ -280,7 +280,7 @@ describe('a parameter is its prop name', () => {
     expect(attributeParameters(text)).toEqual(['heading: string'])
   })
 
-  it('SRC-3: prop names differing only in case are different parameters', () => {
+  it('COMPONENTS.CODE-3: prop names differing only in case are different parameters', () => {
     const { text, diagnostics } = signatureOf(shapeOf(
       propAttribute('a', 'heading', 'First'),
       propAttribute('b', 'Heading', 'Second')
@@ -290,7 +290,7 @@ describe('a parameter is its prop name', () => {
     expect(attributeParameters(text)).toEqual(['heading: string', 'Heading: string'])
   })
 
-  it('SRC-3: the preview names every parameter by its prop name, in attributeOrder', () => {
+  it('COMPONENTS.CODE-3: the preview names every parameter by its prop name, in attributeOrder', () => {
     const shape = shapeOf(
       propAttribute('a', 'heading', 'Heading text'),
       propAttribute('b', 'bordered', 'Show border', 'boolean')

@@ -8,7 +8,7 @@ import {
   delegatedDraft, signedGrant, ephemeral, NOW, bucket
 } from '../../test/drafts.js'
 
-/** PRV-1: the format of a page draft signed by a delegated key under a grant (PRV-4), against real signatures. */
+/** SDK.PREVIEW-1: the format of a page draft signed by a delegated key under a grant (SDK.PREVIEW-4), against real signatures. */
 
 const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) => delegatedDraft(tree, over)
 
@@ -62,7 +62,7 @@ const MALFORMED: ReadonlyArray<[unknown, string]> = [
 ]
 
 describe('reading a page draft', () => {
-  it('PRV-1, TRD-2: a draft carries nodeUid on its nodes, and the grant is required', async () => {
+  it('SDK.PREVIEW-1, SDK.READ-2: a draft carries nodeUid on its nodes, and the grant is required', async () => {
     const tree = { ...heroTree('Drafted'), nodeUid: 'node-1' }
 
     expect(await readDraft(signedDraft(tree))).toMatchObject({ valid: true, value: { root: { nodeUid: 'node-1' } } })
@@ -72,20 +72,20 @@ describe('reading a page draft', () => {
 })
 
 describe('reading a signed page draft', () => {
-  it('PRV-1: a signed draft is accepted with its name, time and tree', async () => {
+  it('SDK.PREVIEW-1: a signed draft is accepted with its name, time and tree', async () => {
     expect(await readDraft(signedDraft(TREE))).toEqual({
       valid: true,
       value: { draft: true, name: 'home', signedAt: SIGNED_AT, root: TREE }
     })
   }, SIGNING_MS)
 
-  it('PRV-1: a draft is never read as a published page', async () => {
+  it('SDK.PREVIEW-1: a draft is never read as a published page', async () => {
     const verifier = verifierOf(publishedAtHome(signedDraft(TREE)))
 
     expect(await verifier.pageTree('home')).toEqual({ valid: false, reason: WRONG_TYPE })
   }, SIGNING_MS)
 
-  it('PRV-1: genoa.page refuses a draft stored at a page\'s path', async () => {
+  it('SDK.PREVIEW-1: genoa.page refuses a draft stored at a page\'s path', async () => {
     const { source } = keys.recordingSource(publishedAtHome(signedDraft(TREE)))
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source } as never) as any
@@ -93,14 +93,14 @@ describe('reading a signed page draft', () => {
     expect(await genoa.page('home')).toEqual({ ok: false, name: 'home', kind: 'refused', reason: WRONG_TYPE })
   }, SIGNING_MS)
 
-  it('PRV-1: a published tree is not a draft', async () => {
+  it('SDK.PREVIEW-1: a published tree is not a draft', async () => {
     expect(await readDraft(signed(TREE_DOCUMENT, TREE))).toEqual({
       valid: false,
       reason: 'envelope-wrong-type: expected genoacms.pageDraft.v1, found genoacms.pageTree.v1'
     })
   }, SIGNING_MS)
 
-  it('PRV-1: a changed payload is refused', async () => {
+  it('SDK.PREVIEW-1: a changed payload is refused', async () => {
     const envelope = signedDraft(TREE)
     const changed = (over: Record<string, unknown>) =>
       ({ ...envelope, payload: draftPayload(TREE, over) as unknown as JsonValue })
@@ -111,7 +111,7 @@ describe('reading a signed page draft', () => {
     expect(await readDraft(changed({ draft: false }))).toEqual(refused)
   }, SIGNING_MS)
 
-  it('PRV-1: a draft under a grant of a revoked issuer is refused', async () => {
+  it('SDK.PREVIEW-1: a draft under a grant of a revoked issuer is refused', async () => {
     const next = keys.subordinateKeypair(3)
     const revoked = {
       ...bucket(),
@@ -126,7 +126,7 @@ describe('reading a signed page draft', () => {
       .toEqual({ valid: false, reason: `key-unresolvable: ${currentId} is unknown or revoked` })
   }, SIGNING_MS)
 
-  it('PRV-1: a malformed payload is refused member by member', async () => {
+  it('SDK.PREVIEW-1: a malformed payload is refused member by member', async () => {
     const verifier = verifierOf() as any
 
     for (const [payload, what] of MALFORMED) {
@@ -136,11 +136,11 @@ describe('reading a signed page draft', () => {
     }
   }, SIGNING_MS)
 
-  it('PRV-1: a signedAt beyond the safe integers is malformed', async () => {
+  it('SDK.PREVIEW-1: a signedAt beyond the safe integers is malformed', async () => {
     expect(await readDraft(signedDraft(TREE, { signedAt: 2 ** 53 }))).toEqual(malformed('signedAt'))
   }, SIGNING_MS)
 
-  it('PRV-1: the age of a draft is not judged', async () => {
+  it('SDK.PREVIEW-1: the age of a draft is not judged', async () => {
     for (const signedAt of [0, 4_102_444_800_000]) {
       expect(await readDraft(signedDraft(TREE, { signedAt })))
         .toMatchObject({ valid: true, value: { signedAt } })

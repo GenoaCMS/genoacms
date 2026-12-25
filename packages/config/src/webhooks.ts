@@ -1,4 +1,4 @@
-/** One of the webhook delivery settings (HKS-1). */
+/** One of the webhook delivery settings (WEBHOOKS.SETTINGS-1). */
 type WebhookSetting = 'attempts' | 'attemptTimeoutSeconds' | 'backoffMilliseconds' | 'budgetSeconds'
 
 type WebhookSettings = Record<WebhookSetting, number>
@@ -6,7 +6,7 @@ type WebhookSettings = Record<WebhookSetting, number>
 /** Every setting, in the order faults are reported. */
 const WEBHOOK_SETTINGS: readonly WebhookSetting[] = ['attempts', 'attemptTimeoutSeconds', 'backoffMilliseconds', 'budgetSeconds']
 
-// HKS-1
+// WEBHOOKS.SETTINGS-1
 const WEBHOOK_SETTING_BOUNDS: Readonly<Record<WebhookSetting, { min: number, max: number }>> = {
   attempts: { min: 1, max: 5 },
   attemptTimeoutSeconds: { min: 1, max: 30 },
@@ -14,7 +14,7 @@ const WEBHOOK_SETTING_BOUNDS: Readonly<Record<WebhookSetting, { min: number, max
   budgetSeconds: { min: 1, max: 120 }
 }
 
-// HKS-1
+// WEBHOOKS.SETTINGS-1
 const WEBHOOK_SETTING_DEFAULTS: Readonly<WebhookSettings> = { attempts: 3, attemptTimeoutSeconds: 5, backoffMilliseconds: 1_000, budgetSeconds: 10 }
 
 /** Whether `name` is a webhook delivery setting. */

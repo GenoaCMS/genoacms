@@ -23,18 +23,18 @@ const suitesUnder = (tests, ancestors) => SUITES.filter(suite =>
   tests.some(test => JSON.stringify(test.ancestorTitles) === JSON.stringify([...ancestors, suite])))
 
 describe('the package', () => {
-  it('CONF-1: exports one function per suite', () => {
+  it('CONTRACT.CONFORMANCE-1: exports one function per suite', () => {
     expect(Object.keys(conformance).sort()).toEqual(['runAuthenticationConformance', 'runDatabaseConformance', 'runLoggingConformance', 'runStorageConformance'])
     for (const run of Object.values(conformance)) expect(run).toBeTypeOf('function')
   })
 
-  it('CONF-1: each function registers its suite when called, at the top level and inside a describe', () => {
+  it('CONTRACT.CONFORMANCE-1: each function registers its suite when called, at the top level and inside a describe', () => {
     const tests = registeredTests()
     expect(suitesUnder(tests, [])).toEqual(SUITES)
     expect(suitesUnder(tests, ['inside a describe'])).toEqual(SUITES)
   }, 300_000)
 
-  it('CONF-1: vitest is a peer dependency, ^3.0.0 or ^4.0.0', () => {
+  it('CONTRACT.CONFORMANCE-1: vitest is a peer dependency, ^3.0.0 or ^4.0.0', () => {
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     expect(manifest.peerDependencies.vitest).toBe('^3.0.0 || ^4.0.0')
   })

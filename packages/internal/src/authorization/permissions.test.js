@@ -70,12 +70,12 @@ describe('the permission table', () => {
 })
 
 describe('isPermission', () => {
-  it('GRT-1: config:webhooks:manage is the twentieth permission, configuration-scoped to the instance', () => {
+  it('ACCESS.GRANT-1: config:webhooks:manage is the twentieth permission, configuration-scoped to the instance', () => {
     expect(permissions).toHaveLength(20)
     expect(permissionDefinitions['config:webhooks:manage']).toEqual({ domain: 'configuration', scope: 'instance' })
   })
 
-  it('GRT-1: config:adapters:manage is not a valid permission', () => {
+  it('ACCESS.GRANT-1: config:adapters:manage is not a valid permission', () => {
     expect(isPermission('config:adapters:manage')).toBe(false)
     expect(permissions).toHaveLength(20)
   })

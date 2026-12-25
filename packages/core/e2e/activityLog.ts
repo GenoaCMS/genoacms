@@ -42,7 +42,7 @@ async function readEntries (action: string, since: number): Promise<StoredEntry[
   return entries.map(entry => ({ data: entry.data as unknown, labels: entry.metadata.labels ?? {}, severity: String(entry.metadata.severity) }))
 }
 
-/** REG-1: the key manifest the instance published, verified with its root key. */
+/** SIGNING.REGISTRY-1: the key manifest the instance published, verified with its root key. */
 async function verifiedManifest (): Promise<KeyManifest> {
   const stored = await readStoredJSON('.genoacms/keys/public.json')
   const signed = verify(stored, 'genoacms.keyRegistry.v2', await readRootVerificationKey())
@@ -52,7 +52,7 @@ async function verifiedManifest (): Promise<KeyManifest> {
   return manifest.manifest
 }
 
-/** VFY-1: the payload of an activity entry, verified against the key manifest and the key file the instance published. */
+/** SIGNING.VERIFY-1: the payload of an activity entry, verified against the key manifest and the key file the instance published. */
 async function verifiedPayload (candidate: unknown): Promise<ActivityPayload> {
   const keyId = peekUnverifiedHeader(candidate)?.keyId ?? ''
   const entry = findKey(await verifiedManifest(), keyId)

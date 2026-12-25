@@ -120,7 +120,7 @@ async function moves (count: number): Promise<void> {
 }
 
 describe('the search form', () => {
-  it('LST-7: the box, the choices and More hold every input in order', async () => {
+  it('COLLECTIONS.LIST-7: the box, the choices and More hold every input in order', async () => {
     await open(
       [numeric('count'), choice('status', 'draft', 'live'), text('title'), text('body', 'contains', true), choice('done', true, false), equalValue('author')],
       [typed('count', '1.5'), typed('status', 'live'), typed('title', 'Hel'), typed('body', 'lo'), typed('done', 'false'), typed('author', 'a1'), typed('id', 'd1')]
@@ -141,7 +141,7 @@ describe('the search form', () => {
     await expect.element(searchInPanel()).toBeVisible()
   })
 
-  it('LST-7: Enter and Search submit every input filled in', async () => {
+  it('COLLECTIONS.LIST-7: Enter and Search submit every input filled in', async () => {
     await open([text('title'), text('body')])
     await textbox(TITLE).fill('Hel')
     await openPanel()
@@ -162,7 +162,7 @@ describe('the search form', () => {
     expect(movedTo(1)).toEqual(expected)
   })
 
-  it('LST-7: picking an option searches at once, with what is typed', async () => {
+  it('COLLECTIONS.LIST-7: picking an option searches at once, with what is typed', async () => {
     const props = await open([text('title'), choice('color', ' a', 'b')])
     await textbox(TITLE).fill('Hel')
 
@@ -178,7 +178,7 @@ describe('the search form', () => {
     expect(movedTo(1)).toEqual(addressWithSearch(['search.title', 'Hel']))
   })
 
-  it('LST-7: a choice shows its option, and the menu checks it', async () => {
+  it('COLLECTIONS.LIST-7: a choice shows its option, and the menu checks it', async () => {
     await open([choice('color', 'Any', 'b')], [typed('color', 'Any')])
     await expect.element(button('color: Any')).toBeVisible()
 
@@ -191,7 +191,7 @@ describe('the search form', () => {
     expect(items.map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
   })
 
-  it('LST-7: the document id stands under the name of the key field', async () => {
+  it('COLLECTIONS.LIST-7: the document id stands under the name of the key field', async () => {
     await open([text('title')], [], 'slug')
     await openPanel()
     await textbox('Document id').fill('d1')
@@ -211,7 +211,7 @@ describe('the search form', () => {
     expect(movedTo(1)).toEqual(addressWithSearch(['search.slug', 'd2']))
   })
 
-  it('LST-7: the number input takes fractions', async () => {
+  it('COLLECTIONS.LIST-7: the number input takes fractions', async () => {
     await open([numeric('count')])
     await openPanel()
     await numberBox('count is').fill('1.5')
@@ -222,7 +222,7 @@ describe('the search form', () => {
     expect(movedTo(0)).toEqual(addressWithSearch(['search.count', '1.5']))
   })
 
-  it('LST-7: the same search is read again without a new history entry', async () => {
+  it('COLLECTIONS.LIST-7: the same search is read again without a new history entry', async () => {
     await open([text('title')], [typed('title', 'Hel')])
 
     await pressEnterIn(textbox(TITLE).element())
@@ -239,7 +239,7 @@ describe('the search form', () => {
     expect(changed.replace).toBeFalsy()
   })
 
-  it('LST-7: Clear empties the box, and searches when its field was searched', async () => {
+  it('COLLECTIONS.LIST-7: Clear empties the box, and searches when its field was searched', async () => {
     const clear = button(`Clear ${TITLE}`)
     await open([text('title'), choice('status', 'draft')])
     expect(clear.elements()).toHaveLength(0)
@@ -262,7 +262,7 @@ describe('the search form', () => {
     expect(movedTo(0)).toEqual(addressWithSearch(['search.status', 'draft']))
   })
 
-  it('LST-7: Clear search is shown during a search only', async () => {
+  it('COLLECTIONS.LIST-7: Clear search is shown during a search only', async () => {
     await open([text('title'), choice('status', 'draft')], [typed('status', 'draft'), typed('id', 'd1')])
 
     await button('Clear search').click()
@@ -276,7 +276,7 @@ describe('the search form', () => {
     expect(button('Clear search').elements()).toHaveLength(0)
   })
 
-  it('LST-7: the inputs follow the address', async () => {
+  it('COLLECTIONS.LIST-7: the inputs follow the address', async () => {
     const searchable = [text('title'), choice('status', 'draft', 'live'), text('body'), numeric('count'), equalValue('author')]
     const props = await open(searchable, [typed('title', 'Hel'), typed('status', 'draft'), typed('body', 'lo'), typed('id', 'd1')])
     await textbox(TITLE).fill('typed only')
@@ -301,7 +301,7 @@ describe('the search form', () => {
     expect(panelValues()).toEqual(['', '', '', ''])
   })
 
-  it('LST-7: the empty box shows what it searches', async () => {
+  it('COLLECTIONS.LIST-7: the empty box shows what it searches', async () => {
     await open([text('title')])
     await expect.element(textbox(TITLE)).toHaveAttribute('placeholder', 'title starts with…')
 
@@ -310,7 +310,7 @@ describe('the search form', () => {
     await expect.element(textbox('Document id')).toHaveAttribute('placeholder', 'Document id…')
   })
 
-  it('LST-7: the hint is shown while the box has the focus', async () => {
+  it('COLLECTIONS.LIST-7: the hint is shown while the box has the focus', async () => {
     const hint = 'Finds a title that starts with this text. Capital letters matter. Press Enter to search.'
     await open([text('title')])
     const box = (): HTMLElement => textbox(TITLE).element() as HTMLElement

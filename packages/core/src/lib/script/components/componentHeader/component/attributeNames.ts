@@ -152,7 +152,7 @@ const describeAttribute = (attribute: Attribute, uid: string): string => {
   return title === '' ? uid : `"${title}" (${uid})`
 }
 
-// PUB-4, CMP-15
+// COMPONENTS.PUBLICATION-4, COMPONENTS.CATALOG-15
 const PROP_NAME_MESSAGES: Record<PropNameProblemKind, (attribute: Attribute, uid: string) => string> = {
   missing: (attribute, uid) =>
     `components/missing-prop-name: attribute ${describeAttribute(attribute, uid)} has no prop name. ` +
@@ -186,7 +186,7 @@ const orderedAttributes = (header: ComponentHeader): Array<[string, Attribute]> 
 const propNameProblem = (name: string, taken: Set<string>): PropNameProblemKind | undefined =>
   propNameIssue(name) ?? (taken.has(name) ? 'duplicate' : undefined)
 
-// CMP-15
+// COMPONENTS.CATALOG-15
 const propNameViolation = (
   header: ComponentHeader,
   { allowEmpty = false }: PropNameOptions = {}

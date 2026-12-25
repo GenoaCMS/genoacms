@@ -14,10 +14,10 @@ type: map
 flowchart LR
   actor["Account manager"]
   subgraph doc1 ["Passkeys"]
-    XJ3(["Manage who gets in with a passkey"])
+    PASSKEYS.J-3(["Manage who gets in with a passkey"])
   end
-  actor --- XJ3
-  click XJ3 "architecture/passkeys.md"
+  actor --- PASSKEYS.J-3
+  click PASSKEYS.J-3 "architecture/passkeys.md"
 ```
 
 ### Administrator
@@ -26,26 +26,26 @@ flowchart LR
 flowchart LR
   actor["Administrator"]
   subgraph doc1 ["Authorization in core"]
-    ZJ1(["Manage roles"])
+    ACCESS.J-1(["Manage roles"])
   end
   subgraph doc2 ["Signing in core"]
-    YJ1(["See the signing keys"])
-    YJ2(["Rotate the current key"])
-    YJ3(["Revoke a key"])
-    YJ4(["Repair a damaged security policy"])
+    SIGNING.J-1(["See the signing keys"])
+    SIGNING.J-2(["Rotate the current key"])
+    SIGNING.J-3(["Revoke a key"])
+    SIGNING.J-4(["Repair a damaged security policy"])
   end
   subgraph doc3 ["Page webhooks"]
-    WHJ1(["Configure webhook delivery"])
-    WHJ2(["Resend or delete a failed delivery"])
+    WEBHOOKS.J-1(["Configure webhook delivery"])
+    WEBHOOKS.J-2(["Resend or delete a failed delivery"])
   end
-  actor --- ZJ1 & YJ1 & YJ2 & YJ3 & YJ4 & WHJ1 & WHJ2
-  click ZJ1 "architecture/authorization.md"
-  click YJ1 "architecture/signing.md"
-  click YJ2 "architecture/signing.md"
-  click YJ3 "architecture/signing.md"
-  click YJ4 "architecture/signing.md"
-  click WHJ1 "architecture/webhooks.md"
-  click WHJ2 "architecture/webhooks.md"
+  actor --- ACCESS.J-1 & SIGNING.J-1 & SIGNING.J-2 & SIGNING.J-3 & SIGNING.J-4 & WEBHOOKS.J-1 & WEBHOOKS.J-2
+  click ACCESS.J-1 "architecture/authorization.md"
+  click SIGNING.J-1 "architecture/signing.md"
+  click SIGNING.J-2 "architecture/signing.md"
+  click SIGNING.J-3 "architecture/signing.md"
+  click SIGNING.J-4 "architecture/signing.md"
+  click WEBHOOKS.J-1 "architecture/webhooks.md"
+  click WEBHOOKS.J-2 "architecture/webhooks.md"
 ```
 
 ### AI agent
@@ -54,18 +54,18 @@ flowchart LR
 flowchart LR
   actor["AI agent"]
   subgraph doc1 ["The activity record"]
-    AJ1(["Make a change, which the record holds"])
+    ACTIVITY.J-1(["Make a change, which the record holds"])
   end
   subgraph doc2 ["Agent access"]
-    TJ1(["Connect to the MCP endpoint"])
-    TJ2(["Build a component"])
-    TJ3(["Compose a page"])
+    AGENT.J-1(["Connect to the MCP endpoint"])
+    AGENT.J-2(["Build a component"])
+    AGENT.J-3(["Compose a page"])
   end
-  actor --- AJ1 & TJ1 & TJ2 & TJ3
-  click AJ1 "architecture/activity.md"
-  click TJ1 "architecture/agent-access.md"
-  click TJ2 "architecture/agent-access.md"
-  click TJ3 "architecture/agent-access.md"
+  actor --- ACTIVITY.J-1 & AGENT.J-1 & AGENT.J-2 & AGENT.J-3
+  click ACTIVITY.J-1 "architecture/activity.md"
+  click AGENT.J-1 "architecture/agent-access.md"
+  click AGENT.J-2 "architecture/agent-access.md"
+  click AGENT.J-3 "architecture/agent-access.md"
 ```
 
 ### Authentication provider
@@ -74,12 +74,12 @@ flowchart LR
 flowchart LR
   actor["Authentication provider"]
   subgraph doc1 ["Authentication contract"]
-    CJ1(["Sign in"])
-    CJ2(["Stay signed in"])
+    CONTRACT.J-1(["Sign in"])
+    CONTRACT.J-2(["Stay signed in"])
   end
-  actor --- CJ1 & CJ2
-  click CJ1 "architecture/contracts/authentication.md"
-  click CJ2 "architecture/contracts/authentication.md"
+  actor --- CONTRACT.J-1 & CONTRACT.J-2
+  click CONTRACT.J-1 "architecture/contracts/authentication.md"
+  click CONTRACT.J-2 "architecture/contracts/authentication.md"
 ```
 
 ### Author
@@ -88,10 +88,10 @@ flowchart LR
 flowchart LR
   actor["Author"]
   subgraph doc1 ["Consumer SDK"]
-    FJ2(["Preview a saved page"])
+    SDK.J-2(["Preview a saved page"])
   end
-  actor --- FJ2
-  click FJ2 "architecture/sdk.md"
+  actor --- SDK.J-2
+  click SDK.J-2 "architecture/sdk.md"
 ```
 
 ### Browser automation
@@ -100,10 +100,10 @@ flowchart LR
 flowchart LR
   actor["Browser automation"]
   subgraph doc1 ["The page shell in core"]
-    VJ1(["Act on a page once it is interactive"])
+    SHELL.J-1(["Act on a page once it is interactive"])
   end
-  actor --- VJ1
-  click VJ1 "architecture/shell.md"
+  actor --- SHELL.J-1
+  click SHELL.J-1 "architecture/shell.md"
 ```
 
 ### Consuming site
@@ -112,26 +112,26 @@ flowchart LR
 flowchart LR
   actor["Consuming site"]
   subgraph doc1 ["Components and pages"]
-    NJ3(["Publish a component"])
-    NJ6(["Build a page"])
-    NJ9(["Preview a saved page"])
+    COMPONENTS.J-3(["Publish a component"])
+    COMPONENTS.J-6(["Build a page"])
+    COMPONENTS.J-9(["Preview a saved page"])
   end
   subgraph doc2 ["Consumer SDK"]
-    FJ1(["Render a page"])
-    FJ2(["Preview a saved page"])
+    SDK.J-1(["Render a page"])
+    SDK.J-2(["Preview a saved page"])
   end
   subgraph doc3 ["Page webhooks"]
-    WHJ2(["Resend or delete a failed delivery"])
-    WHJ3(["Receive a page event"])
+    WEBHOOKS.J-2(["Resend or delete a failed delivery"])
+    WEBHOOKS.J-3(["Receive a page event"])
   end
-  actor --- NJ3 & NJ6 & NJ9 & FJ1 & FJ2 & WHJ2 & WHJ3
-  click NJ3 "architecture/components.md"
-  click NJ6 "architecture/components.md"
-  click NJ9 "architecture/components.md"
-  click FJ1 "architecture/sdk.md"
-  click FJ2 "architecture/sdk.md"
-  click WHJ2 "architecture/webhooks.md"
-  click WHJ3 "architecture/webhooks.md"
+  actor --- COMPONENTS.J-3 & COMPONENTS.J-6 & COMPONENTS.J-9 & SDK.J-1 & SDK.J-2 & WEBHOOKS.J-2 & WEBHOOKS.J-3
+  click COMPONENTS.J-3 "architecture/components/README.md"
+  click COMPONENTS.J-6 "architecture/components/README.md"
+  click COMPONENTS.J-9 "architecture/components/README.md"
+  click SDK.J-1 "architecture/sdk.md"
+  click SDK.J-2 "architecture/sdk.md"
+  click WEBHOOKS.J-2 "architecture/webhooks.md"
+  click WEBHOOKS.J-3 "architecture/webhooks.md"
 ```
 
 ### Document editor
@@ -140,10 +140,10 @@ flowchart LR
 flowchart LR
   actor["Document editor"]
   subgraph doc1 ["Storage in core"]
-    BJ3(["Pick files for a field"])
+    STORAGE.J-3(["Pick files for a field"])
   end
-  actor --- BJ3
-  click BJ3 "architecture/storage.md"
+  actor --- STORAGE.J-3
+  click STORAGE.J-3 "architecture/storage.md"
 ```
 
 ### Google Cloud
@@ -152,10 +152,10 @@ flowchart LR
 flowchart LR
   actor["Google Cloud"]
   subgraph doc1 ["GCP deployment: Cloud Run functions"]
-    GJ2(["Deploy the function"])
+    GCP.J-2(["Deploy the function"])
   end
-  actor --- GJ2
-  click GJ2 "architecture/adapter-gcp/deployment.md"
+  actor --- GCP.J-2
+  click GCP.J-2 "architecture/adapter-gcp/deployment.md"
 ```
 
 ### Operator
@@ -164,38 +164,38 @@ flowchart LR
 flowchart LR
   actor["Operator"]
   subgraph doc1 ["GCP deployment: Cloud Run functions"]
-    GJ1(["Build the function"])
-    GJ2(["Deploy the function"])
+    GCP.J-1(["Build the function"])
+    GCP.J-2(["Deploy the function"])
   end
   subgraph doc2 ["Command-line interface"]
-    LJ1(["Start a project"])
-    LJ2(["Run it locally"])
-    LJ3(["Build and deploy"])
-    LJ4(["Rotate the root key"])
-    LJ5(["Compose a role"])
-    LJ6(["Delete a dynamic collection"])
-    LJ7(["Let people in with passkeys (`passkeys.md` XJ1, XJ5)"])
+    CLI.J-1(["Start a project"])
+    CLI.J-2(["Run it locally"])
+    CLI.J-3(["Build and deploy"])
+    CLI.J-4(["Rotate the root key"])
+    CLI.J-5(["Compose a role"])
+    CLI.J-6(["Delete a dynamic collection"])
+    CLI.J-7(["Let people in with passkeys (`passkeys.md` PASSKEYS.J-1, PASSKEYS.J-5)"])
   end
   subgraph doc3 ["Passkeys"]
-    XJ1(["Let the first administrator in"])
-    XJ5(["Start again after damage"])
+    PASSKEYS.J-1(["Let the first administrator in"])
+    PASSKEYS.J-5(["Start again after damage"])
   end
   subgraph doc4 ["Secret references and the secrets provider"]
-    SJ1(["Run several instances on one store"])
+    SECRETS.J-1(["Run several instances on one store"])
   end
-  actor --- GJ1 & GJ2 & LJ1 & LJ2 & LJ3 & LJ4 & LJ5 & LJ6 & LJ7 & XJ1 & XJ5 & SJ1
-  click GJ1 "architecture/adapter-gcp/deployment.md"
-  click GJ2 "architecture/adapter-gcp/deployment.md"
-  click LJ1 "architecture/cli.md"
-  click LJ2 "architecture/cli.md"
-  click LJ3 "architecture/cli.md"
-  click LJ4 "architecture/cli.md"
-  click LJ5 "architecture/cli.md"
-  click LJ6 "architecture/cli.md"
-  click LJ7 "architecture/cli.md"
-  click XJ1 "architecture/passkeys.md"
-  click XJ5 "architecture/passkeys.md"
-  click SJ1 "architecture/secrets.md"
+  actor --- GCP.J-1 & GCP.J-2 & CLI.J-1 & CLI.J-2 & CLI.J-3 & CLI.J-4 & CLI.J-5 & CLI.J-6 & CLI.J-7 & PASSKEYS.J-1 & PASSKEYS.J-5 & SECRETS.J-1
+  click GCP.J-1 "architecture/adapter-gcp/deployment.md"
+  click GCP.J-2 "architecture/adapter-gcp/deployment.md"
+  click CLI.J-1 "architecture/cli.md"
+  click CLI.J-2 "architecture/cli.md"
+  click CLI.J-3 "architecture/cli.md"
+  click CLI.J-4 "architecture/cli.md"
+  click CLI.J-5 "architecture/cli.md"
+  click CLI.J-6 "architecture/cli.md"
+  click CLI.J-7 "architecture/cli.md"
+  click PASSKEYS.J-1 "architecture/passkeys.md"
+  click PASSKEYS.J-5 "architecture/passkeys.md"
+  click SECRETS.J-1 "architecture/secrets.md"
 ```
 
 ### Storage browser
@@ -204,10 +204,10 @@ flowchart LR
 flowchart LR
   actor["Storage browser"]
   subgraph doc1 ["Collections"]
-    OJ5(["Reference documents or files"])
+    COLLECTIONS.J-5(["Reference documents or files"])
   end
-  actor --- OJ5
-  click OJ5 "architecture/collections.md"
+  actor --- COLLECTIONS.J-5
+  click COLLECTIONS.J-5 "architecture/collections.md"
 ```
 
 ### User
@@ -216,72 +216,72 @@ flowchart LR
 flowchart LR
   actor["User"]
   subgraph doc1 ["The activity record"]
-    AJ1(["Make a change, which the record holds"])
-    AJ2(["Sign in and out, which the record holds"])
+    ACTIVITY.J-1(["Make a change, which the record holds"])
+    ACTIVITY.J-2(["Sign in and out, which the record holds"])
   end
   subgraph doc2 ["Authorization in core"]
-    ZJ2(["Act with the grants held now"])
+    ACCESS.J-2(["Act with the grants held now"])
   end
   subgraph doc3 ["Collections"]
-    OJ1(["Find a document"])
-    OJ2(["Create a document"])
-    OJ3(["Edit a document"])
-    OJ4(["Delete documents"])
-    OJ5(["Reference documents or files"])
+    COLLECTIONS.J-1(["Find a document"])
+    COLLECTIONS.J-2(["Create a document"])
+    COLLECTIONS.J-3(["Edit a document"])
+    COLLECTIONS.J-4(["Delete documents"])
+    COLLECTIONS.J-5(["Reference documents or files"])
   end
   subgraph doc4 ["Components and pages"]
-    NJ1(["Describe a component"])
-    NJ2(["Code a dynamic component"])
-    NJ3(["Publish a component"])
-    NJ4(["Delete a component"])
-    NJ5(["Compose a page"])
-    NJ6(["Build a page"])
-    NJ7(["Delete pages"])
-    NJ8(["Set a page's webhooks"])
-    NJ9(["Preview a saved page"])
-    NJ10(["Organize a page's node tree"])
+    COMPONENTS.J-1(["Describe a component"])
+    COMPONENTS.J-2(["Code a dynamic component"])
+    COMPONENTS.J-3(["Publish a component"])
+    COMPONENTS.J-4(["Delete a component"])
+    COMPONENTS.J-5(["Compose a page"])
+    COMPONENTS.J-6(["Build a page"])
+    COMPONENTS.J-7(["Delete pages"])
+    COMPONENTS.J-8(["Set a page's webhooks"])
+    COMPONENTS.J-9(["Preview a saved page"])
+    COMPONENTS.J-10(["Organize a page's node tree"])
   end
   subgraph doc5 ["Authentication contract"]
-    CJ1(["Sign in"])
-    CJ2(["Stay signed in"])
-    CJ3(["Reach the admin area"])
+    CONTRACT.J-1(["Sign in"])
+    CONTRACT.J-2(["Stay signed in"])
+    CONTRACT.J-3(["Reach the admin area"])
   end
   subgraph doc6 ["Passkeys"]
-    XJ2(["Set up a passkey"])
-    XJ4(["Manage my passkeys"])
+    PASSKEYS.J-2(["Set up a passkey"])
+    PASSKEYS.J-4(["Manage my passkeys"])
   end
   subgraph doc7 ["Storage in core"]
-    BJ1(["Browse a bucket"])
-    BJ2(["Manage files and directories"])
-    BJ3(["Pick files for a field"])
+    STORAGE.J-1(["Browse a bucket"])
+    STORAGE.J-2(["Manage files and directories"])
+    STORAGE.J-3(["Pick files for a field"])
   end
-  actor --- AJ1 & AJ2 & ZJ2 & OJ1 & OJ2 & OJ3 & OJ4 & OJ5 & NJ1 & NJ2 & NJ3 & NJ4 & NJ5 & NJ6 & NJ7 & NJ8 & NJ9 & NJ10 & CJ1 & CJ2 & CJ3 & XJ2 & XJ4 & BJ1 & BJ2 & BJ3
-  click AJ1 "architecture/activity.md"
-  click AJ2 "architecture/activity.md"
-  click ZJ2 "architecture/authorization.md"
-  click OJ1 "architecture/collections.md"
-  click OJ2 "architecture/collections.md"
-  click OJ3 "architecture/collections.md"
-  click OJ4 "architecture/collections.md"
-  click OJ5 "architecture/collections.md"
-  click NJ1 "architecture/components.md"
-  click NJ2 "architecture/components.md"
-  click NJ3 "architecture/components.md"
-  click NJ4 "architecture/components.md"
-  click NJ5 "architecture/components.md"
-  click NJ6 "architecture/components.md"
-  click NJ7 "architecture/components.md"
-  click NJ8 "architecture/components.md"
-  click NJ9 "architecture/components.md"
-  click NJ10 "architecture/components.md"
-  click CJ1 "architecture/contracts/authentication.md"
-  click CJ2 "architecture/contracts/authentication.md"
-  click CJ3 "architecture/contracts/authentication.md"
-  click XJ2 "architecture/passkeys.md"
-  click XJ4 "architecture/passkeys.md"
-  click BJ1 "architecture/storage.md"
-  click BJ2 "architecture/storage.md"
-  click BJ3 "architecture/storage.md"
+  actor --- ACTIVITY.J-1 & ACTIVITY.J-2 & ACCESS.J-2 & COLLECTIONS.J-1 & COLLECTIONS.J-2 & COLLECTIONS.J-3 & COLLECTIONS.J-4 & COLLECTIONS.J-5 & COMPONENTS.J-1 & COMPONENTS.J-2 & COMPONENTS.J-3 & COMPONENTS.J-4 & COMPONENTS.J-5 & COMPONENTS.J-6 & COMPONENTS.J-7 & COMPONENTS.J-8 & COMPONENTS.J-9 & COMPONENTS.J-10 & CONTRACT.J-1 & CONTRACT.J-2 & CONTRACT.J-3 & PASSKEYS.J-2 & PASSKEYS.J-4 & STORAGE.J-1 & STORAGE.J-2 & STORAGE.J-3
+  click ACTIVITY.J-1 "architecture/activity.md"
+  click ACTIVITY.J-2 "architecture/activity.md"
+  click ACCESS.J-2 "architecture/authorization.md"
+  click COLLECTIONS.J-1 "architecture/collections.md"
+  click COLLECTIONS.J-2 "architecture/collections.md"
+  click COLLECTIONS.J-3 "architecture/collections.md"
+  click COLLECTIONS.J-4 "architecture/collections.md"
+  click COLLECTIONS.J-5 "architecture/collections.md"
+  click COMPONENTS.J-1 "architecture/components/README.md"
+  click COMPONENTS.J-2 "architecture/components/README.md"
+  click COMPONENTS.J-3 "architecture/components/README.md"
+  click COMPONENTS.J-4 "architecture/components/README.md"
+  click COMPONENTS.J-5 "architecture/components/README.md"
+  click COMPONENTS.J-6 "architecture/components/README.md"
+  click COMPONENTS.J-7 "architecture/components/README.md"
+  click COMPONENTS.J-8 "architecture/components/README.md"
+  click COMPONENTS.J-9 "architecture/components/README.md"
+  click COMPONENTS.J-10 "architecture/components/README.md"
+  click CONTRACT.J-1 "architecture/contracts/authentication.md"
+  click CONTRACT.J-2 "architecture/contracts/authentication.md"
+  click CONTRACT.J-3 "architecture/contracts/authentication.md"
+  click PASSKEYS.J-2 "architecture/passkeys.md"
+  click PASSKEYS.J-4 "architecture/passkeys.md"
+  click STORAGE.J-1 "architecture/storage.md"
+  click STORAGE.J-2 "architecture/storage.md"
+  click STORAGE.J-3 "architecture/storage.md"
 ```
 
 ### Visitor
@@ -290,636 +290,636 @@ flowchart LR
 flowchart LR
   actor["Visitor"]
   subgraph doc1 ["GCP deployment: Cloud Run functions"]
-    GJ3(["Serve a request"])
+    GCP.J-3(["Serve a request"])
   end
-  actor --- GJ3
-  click GJ3 "architecture/adapter-gcp/deployment.md"
+  actor --- GCP.J-3
+  click GCP.J-3 "architecture/adapter-gcp/deployment.md"
 ```
 
 ## Statements
 
 | Statement | Levels | Named by | Document |
 | :-- | :-- | :-- | :-- |
-| ACT-1 · What is recorded | unit, e2e | AJ1a | [architecture/activity.md](architecture/activity.md) |
-| ACT-2 · Post-write recording in the service layer | unit, e2e | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
-| ACT-3 · Sessions and MCP authentication | unit, e2e | AJ2a, AJ2c | [architecture/activity.md](architecture/activity.md) |
-| ACT-4 · Denials | unit, e2e | AJ1d | [architecture/activity.md](architecture/activity.md) |
-| ACT-5 · When the entry cannot be stored | unit, e2e | AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
-| ACT-6 · The actor | unit, e2e | AJ1a, AJ2b | [architecture/activity.md](architecture/activity.md) |
-| ACT-7 · Failed sign-ins and refused MCP tokens (new) | unit, e2e | AJ2b | [architecture/activity.md](architecture/activity.md) |
-| ADM-1 · Administration reads strictly and writes conditionally | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ADM-2 · Changing roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ADM-3 · Changing accounts | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ADP-1 · Options | e2e | GJ1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-2 · Assets | e2e | GJ1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-3 · Server bundle | e2e | GJ1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-4 · Entry and initialization | e2e | GJ1a, GJ3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-5 · Middleware chain and request URL | unit, e2e | GJ3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-6 · Client address | unit, e2e | GJ3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-7 · Startup environment | unit, e2e | GJ3b | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ADP-8 · A runtime origin is refused | unit, e2e | GJ3b | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| AGT-1 · Declaring agents in Tier 1 | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGT-2 · Agents stored in Tier 2 | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGT-3 · Administering agents | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGT-4 · Agents and people stay apart | unit, e2e | TJ1b | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGT-5 · The ceiling | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGT-6 · An agent's authority | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| ART-1 · Where the artifact is | unit | — | [architecture/build.md](architecture/build.md) |
-| ART-2 · Its dependencies | unit | — | [architecture/build.md](architecture/build.md) |
-| ART-3 · Imports the scan cannot see | unit | — | [architecture/build.md](architecture/build.md) |
-| ART-4 · Installed versions | unit | — | [architecture/build.md](architecture/build.md) |
-| ASM-1 · Descriptor | unit | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| ASM-2 · Keys are secret names | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| ASM-3 · Reading | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| ASM-4 · Overwriting | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| ASM-5 · Atomic claim | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| ASM-6 · Deleting | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
-| AUTH-1 · Descriptor | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-2 · One sign-in call | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-3 · Success | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-4 · Second factor required | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-5 · Rejected credentials | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-6 · Throttled | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-7 · Provider failure | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-8 · Tokens are discarded | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-9 · No management capability | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-10 · getIdentity | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTH-11 · The code from an app | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
-| AUTHN-1 · Identity | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-2 · Signing in, step by step | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-5 · Sign-in | unit, e2e | CJ1a, CJ1b, CJ1c, CJ1d, CJ1e, CJ1f, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-6 · A session records its provider | unit, e2e | CJ1a, CJ1f, CJ2a, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-7 · A refresh revalidates the session | unit, e2e | CJ2a, CJ2b, CJ2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-8 · Limits before any provider | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-9 · Recording failures | unit, e2e | CJ1d, CJ1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-12 · The admin area needs a session | e2e | CJ3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-14 · passwordSignIn | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-15 · The login page | unit, e2e | CJ1a, CJ1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-16 · A sign-in of several steps | unit, e2e | CJ1f, CJ1h, CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-17 · How a form is shown | unit, e2e | CJ1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-18 · The webauthn step | unit, e2e | CJ1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AUTHN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| AWS-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
-| AWS-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
-| AWS-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
-| AWS-4 · One client per provider, the default chain by default | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
-| BLD-1 · The facts Vite receives | unit | — | [architecture/build.md](architecture/build.md) |
-| BLD-2 · The SvelteKit adapter and origin | unit | — | [architecture/build.md](architecture/build.md) |
-| BLD-3 · No provider while SvelteKit analyses the build | unit | — | [architecture/build.md](architecture/build.md) |
-| BRW-1 · Pages | e2e | BJ1a | [architecture/storage.md](architecture/storage.md) |
-| BRW-2 · A directory in the path | e2e | BJ1a | [architecture/storage.md](architecture/storage.md) |
-| BRW-3 · A directory | e2e | BJ1a | [architecture/storage.md](architecture/storage.md) |
-| BRW-4 · The toolbar | e2e | BJ2a | [architecture/storage.md](architecture/storage.md) |
-| BRW-5 · Selecting | unit, e2e | BJ2d | [architecture/storage.md](architecture/storage.md) |
-| BRW-6 · Uploading | e2e | BJ2a | [architecture/storage.md](architecture/storage.md) |
-| BRW-7 · Creating a directory | e2e | BJ2b | [architecture/storage.md](architecture/storage.md) |
-| BRW-8 · Renaming | e2e | BJ2c | [architecture/storage.md](architecture/storage.md) |
-| BRW-9 · Moving here | unit, e2e | BJ2d | [architecture/storage.md](architecture/storage.md) |
-| BRW-10 · Deleting | e2e | BJ2e | [architecture/storage.md](architecture/storage.md) |
-| BRW-11 · Malformed submissions | unit | — | [architecture/storage.md](architecture/storage.md) |
-| BRW-12 · The browser as a picker | e2e | BJ3a | [architecture/storage.md](architecture/storage.md) |
-| BRW-13 · Names a user types | unit, e2e | BJ2a, BJ2b | [architecture/storage.md](architecture/storage.md) |
-| BRW-14 · Acting on several items | unit, e2e | BJ2a, BJ2f | [architecture/storage.md](architecture/storage.md) |
-| BRW-15 · Showing more | e2e | BJ1b | [architecture/storage.md](architecture/storage.md) |
-| BRW-16 · Denials | unit, e2e | BJ2g, BJ2h | [architecture/storage.md](architecture/storage.md) |
-| CFG-1 · Where the config is | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| CFG-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| CFG-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| CFG-4 · Authoring helpers | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| CLG-1 · Descriptor | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
-| CLG-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
-| CLG-3 · The log entry | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
-| CLG-4 · Writing | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
-| CLI-1 · Arguments | unit | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-2 · Commands and default modes | unit | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-3 · Project | unit | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-4 · Failure | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-5 · Environment for Vite | unit | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-6 · dev | unit | LJ2 | [architecture/cli.md](architecture/cli.md) |
-| CLI-7 · build | unit | LJ3a | [architecture/cli.md](architecture/cli.md) |
-| CLI-8 · deploy | unit | LJ3a | [architecture/cli.md](architecture/cli.md) |
-| CLI-9 · rotate-root | unit | LJ4 | [architecture/cli.md](architecture/cli.md) |
-| CLI-10 · database | unit | LJ6 | [architecture/cli.md](architecture/cli.md) |
-| CLI-11 · roles | unit | LJ5 | [architecture/cli.md](architecture/cli.md) |
-| CLI-12 · init | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
-| CLI-13 · init's templates | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
-| CLI-14 · Usage | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-15 · A command's usage | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-16 · Version | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-17 · Unknown command | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-18 · No command | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-19 · Naming the production config | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
-| CLI-21 · Building from the published packages | e2e | LJ3a | [architecture/cli.md](architecture/cli.md) |
-| CLI-22 · `init` refuses build scripts for pnpm | unit | LJ1 | [architecture/cli.md](architecture/cli.md) |
-| CLI-23 · passkey-link | unit, e2e | LJ7, XJ1a | [architecture/cli.md](architecture/cli.md) |
-| CLI-24 · passkey-reset | unit | LJ7, XJ5a | [architecture/cli.md](architecture/cli.md) |
-| CMP-1 · What is stored, and where | unit | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-2 · A component header | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-3 · Attributes | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-4 · A valid header | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-5 · Attribute names | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-6 · Registering a component | unit, e2e | NJ1a, TJ2a | [architecture/components.md](architecture/components.md) |
-| CMP-7 · Reading the catalog | unit, e2e | NJ1a | [architecture/components.md](architecture/components.md) |
-| CMP-8 · Saving a header | unit, e2e | NJ1a, NJ1b, NJ1c, NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
-| CMP-9 · Deleting a component | unit, e2e | NJ4a, NJ4b, NJ4c | [architecture/components.md](architecture/components.md) |
-| CMP-10 · The pages that pin a component | unit, e2e | NJ4b | [architecture/components.md](architecture/components.md) |
-| CMP-11 · Component permissions | unit | — | [architecture/components.md](architecture/components.md) |
-| CMP-13 · Document reference attributes | unit | NJ1c, NJ5d | [architecture/components.md](architecture/components.md) |
-| CMP-14 · Choosing the accepted collections | unit, e2e | NJ1c | [architecture/components.md](architecture/components.md) |
-| CMP-15 · Prop names | unit, e2e | NJ1d, NJ3d | [architecture/components.md](architecture/components.md) |
-| CMP-16 · A component identifier is one name | unit | — | [architecture/components.md](architecture/components.md) |
-| COL-1 · Where collections come from | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
-| COL-2 · Resolving a definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
-| COL-3 · The catalog a principal sees | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
-| COL-4 · A collection definition | unit | — | [architecture/collections.md](architecture/collections.md) |
-| COL-5 · Schema helpers for references and files | unit | — | [architecture/collections.md](architecture/collections.md) |
-| COL-6 · The database of a collection | unit, e2e | OJ1a, OJ1c | [architecture/collections.md](architecture/collections.md) |
-| COL-7 · A signed dynamic definition | unit, e2e | OJ1c, OJ1d | [architecture/collections.md](architecture/collections.md) |
-| COM-1 · Service-account shape | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
-| COM-2 · Unknown options are refused | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
-| COM-3 · Required string options | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
-| COM-4 · One client per provider, ADC by default | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
-| CONF-1 · Calling a suite registers it | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-2 · The storage suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-3 · The database suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-4 · The authentication suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-5 · The identity-store suite (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CONF-6 · Each assertion fails against a mutant | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
-| CWL-1 · Descriptor | unit | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
-| CWL-2 · The log event | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
-| CWL-3 · The stream | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
-| CWL-4 · Retention | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
-| CWL-5 · Writing | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
-| DATA-1 · Collections, references and snapshots | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-2 · Values | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-3 · The key | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-4 · Creating a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-5 · Reading a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-6 · Updating a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-7 · Deleting a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-8 · Query parameters | unit, conformance | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-9 · Which documents match | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-10 · Pages | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DATA-13 · Searching text | unit, conformance, contract | OJ1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| DB-1 · Descriptor | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-2 · One client per provider | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-3 · Collections by name | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-4 · Creating a document | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-5 · Reading a collection | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-6 · Reading a document | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DB-7 · Updating and deleting | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
-| DDB-1 · Descriptor | unit | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-2 · Collections are tables | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-3 · Values | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-4 · Creating a document | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-5 · Reading a collection | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-6 · Reading a document | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DDB-7 · Updating and deleting | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
-| DEP-1 · Descriptor | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-2 · Options | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-3 · Function settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-4 · Setting validation | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-5 · No working directory | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-6 · Staging | integration | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-7 · Archive | integration | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-8 · Upload | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-9 · Lookup | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-10 · Create or update | unit, contract | GJ2a, GJ3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-11 · Completion | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-12 · Function URL | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DEP-15 · Public access by default | unit, contract | GJ2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| DLV-1 · Delivering an event | unit, e2e | NJ6b, NJ6c, WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DLV-2 · The delivery record | unit | NJ6b, NJ6c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DLV-3 · Resending | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DLV-4 · Deleting a failed delivery | unit, e2e | WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| DOC-1 · Permission per operation | unit | OJ1a, OJ1e | [architecture/collections.md](architecture/collections.md) |
-| DOC-2 · Reads return only readable fields | unit | OJ1a, OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
-| DOC-3 · Updates keep what the writer may not write | unit | OJ3a | [architecture/collections.md](architecture/collections.md) |
-| DOC-4 · Creation drops what the writer may not write | unit | OJ2a | [architecture/collections.md](architecture/collections.md) |
-| DOC-5 · Creating and updating from the editor | unit, e2e | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
-| DOC-6 · Deleting one document | e2e | OJ4b | [architecture/collections.md](architecture/collections.md) |
-| DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
-| DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
-| DOC-9 · Queries name readable fields only | unit | OJ1b | [architecture/collections.md](architecture/collections.md) |
-| DRF-1 · The preview grant | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-2 · The preview frame | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
-| DRF-3 · Sending drafts | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-4 · What the editor says about the preview | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-5 · The build record | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
-| DST-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-4 · What a read sees | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-5 · Writes and deletions | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-6 · Claims across processes | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-7 · The file's format | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| DST-8 · Keys in every method | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| EDT-1 · The document page | e2e | OJ3a, OJ4b, OJ4c | [architecture/collections.md](architecture/collections.md) |
-| EDT-2 · Saving | e2e | OJ3a, OJ3d | [architecture/collections.md](architecture/collections.md) |
-| EDT-3 · Leaving with unsaved changes | e2e | OJ3b, OJ4b | [architecture/collections.md](architecture/collections.md) |
-| EDT-4 · The control for each field | unit, e2e | OJ3a | [architecture/collections.md](architecture/collections.md) |
-| EDT-5 · Defaults on mount | unit | — | [architecture/collections.md](architecture/collections.md) |
-| EDT-6 · Labels and hints | e2e | OJ3a | [architecture/collections.md](architecture/collections.md) |
-| EDT-7 · Numbers | unit | — | [architecture/collections.md](architecture/collections.md) |
-| EDT-8 · Choices | unit | — | [architecture/collections.md](architecture/collections.md) |
-| EDT-9 · The editor's document | unit | — | [architecture/collections.md](architecture/collections.md) |
-| EDT-10 · Markdown | e2e | OJ3a | [architecture/collections.md](architecture/collections.md) |
-| EDT-11 · Lists | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
-| EDT-12 · Objects and variants | unit, e2e | OJ3c | [architecture/collections.md](architecture/collections.md) |
-| ENF-1 · Every operation is checked first | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-3 · Configuration permissions | unit | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-4 · Interface gates | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| ENV-1 · The envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
-| ENV-2 · What the signature covers | unit | — | [architecture/signing.md](architecture/signing.md) |
-| ENV-3 · The algorithms | unit | — | [architecture/signing.md](architecture/signing.md) |
-| ENV-4 · Key ids | unit | — | [architecture/signing.md](architecture/signing.md) |
-| ENV-5 · Verifying an envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
-| ENV-6 · The registered algorithm | unit | — | [architecture/signing.md](architecture/signing.md) |
-| EVT-1 · A page event | unit, e2e | NJ6b, WHJ2a | [architecture/webhooks.md](architecture/webhooks.md) |
-| EVT-2 · The tree digest | unit | WHJ3a | [architecture/webhooks.md](architecture/webhooks.md) |
-| EVT-3 · The request | unit, e2e | NJ6b | [architecture/webhooks.md](architecture/webhooks.md) |
-| FAUTH-1 · Descriptor (new) | unit | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
-| FAUTH-2 · Layout (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
-| FAUTH-3 · Sign-in and lookup (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
-| FAUTH-4 · Failures (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
-| FWK-1 · Registering a framework's components | unit | FJ1d | [architecture/sdk.md](architecture/sdk.md) |
-| FWK-2 · `<GenoaPage>` and `<Children>` | unit | FJ1d, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
-| GRT-1 · The vocabulary | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-2 · A grant | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-3 · A grant meets a demand | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-4 · A demand names its resource exactly when it must | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-5 · A denial | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-6 · Permitted fields | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-7 · Roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| HIS-1 · Undo and redo | unit, e2e | NJ1b, NJ2a, NJ5b, NJ5c | [architecture/components.md](architecture/components.md) |
-| HIS-2 · Saves are conditional | unit, e2e | NJ1a, NJ1d, NJ2a, NJ2c, NJ5b, NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
-| HKS-1 · The delivery settings | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
-| HKS-2 · Where a setting comes from | unit | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
-| HKS-3 · The stored settings | unit | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
-| HKS-4 · The screen | unit, e2e | WHJ1a, WHJ1b | [architecture/webhooks.md](architecture/webhooks.md) |
-| HKS-5 · Saving the settings | unit, e2e | WHJ1a | [architecture/webhooks.md](architecture/webhooks.md) |
-| HKS-6 · Failed deliveries | unit, e2e | WHJ2a, WHJ2b, WHJ2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| HST-1 · A host does no I/O when created | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-2 · One construction per provider | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-3 · What a construction does | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-4 · Routing | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-5 · Languages | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-6 · The config's data | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-7 · Closing | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-8 · The host ships inside the server bundle | unit | — | [architecture/host.md](architecture/host.md) |
-| HST-9 · The logging provider | unit | — | [architecture/host.md](architecture/host.md) |
-| IDS-1 · Email normalization (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| IDS-2 · The identity record (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| IDS-3 · New subjects (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| IDS-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| IDS-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| IDS-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| INI-1 · Hoisting the SDK | unit | FJ1a, FJ1b, FJ1c, FJ2a, FJ2d | [architecture/sdk.md](architecture/sdk.md) |
-| INI-2 · Grants to components written in the CMS | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
-| KEY-1 · The screen | e2e | YJ1a, YJ1b | [architecture/signing.md](architecture/signing.md) |
-| KEY-2 · What it shows | unit, e2e | YJ1a | [architecture/signing.md](architecture/signing.md) |
-| KEY-3 · Rotating | e2e | YJ2a, YJ3b | [architecture/signing.md](architecture/signing.md) |
-| KEY-4 · Revoking | e2e | YJ3a, YJ3b | [architecture/signing.md](architecture/signing.md) |
-| LDR-1 · Stanzas and provider entries | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-2 · Data only | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-3 · Each adapter under its own service | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-4 · The descriptor's validation | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-5 · Credential fields hold references | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-6 · References only in credential fields | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-7 · The bootstrap rule | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-8 · Secret keys | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-9 · One secrets store | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-10 · Names that must exist | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-11 · The default bucket | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-12 · No integer-like keys | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-13 · Development-only adapters | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-14 · Inline values in production | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-15 · Every issue at once | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-16 · Descriptors load from the project | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-17 · The manifest | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-18 · One load per file, mode and inline rule | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-19 · The runtime manifest | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-20 · The manifest in Vite | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LDR-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
-| LMB-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-4 · Staging | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-5 · Installing dependencies | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-6 · Archive | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-7 · Upload | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-8 · Lookup | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-9 · Creating | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-10 · Environment | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-11 · Updating | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-12 · Completion | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-13 · Function URL | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-14 · Operator credentials | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LMB-15 · Entry and client address | integration, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
-| LOG-1 · An entry | unit, e2e | AJ1a, AJ1b | [architecture/activity.md](architecture/activity.md) |
-| LOG-2 · The record the logging adapter receives | unit, e2e | AJ1a | [architecture/activity.md](architecture/activity.md) |
-| LOG-3 · Writing and timeout | unit, e2e | AJ1a, AJ1b, AJ1c, AJ2a | [architecture/activity.md](architecture/activity.md) |
-| LOG-4 · The config | unit | — | [architecture/activity.md](architecture/activity.md) |
-| LOGS-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LOGS-2 · Writing a record | unit, contract, conformance | AJ1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LOGS-3 · A failed write | unit | AJ1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LOGS-4 · Retention | unit, contract | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
-| LST-1 · The listing | unit, e2e | OJ1a, OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
-| LST-2 · The toolbar | e2e | OJ2a, OJ4a | [architecture/collections.md](architecture/collections.md) |
-| LST-3 · Selecting documents | e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
-| LST-4 · Deleting the selection | e2e | OJ4a, OJ4c | [architecture/collections.md](architecture/collections.md) |
-| LST-5 · The listing as a picker | e2e | OJ5a | [architecture/collections.md](architecture/collections.md) |
-| LST-6 · Creating a document | e2e | OJ2a, OJ2b | [architecture/collections.md](architecture/collections.md) |
-| LST-7 · Searching the listing | unit, e2e | OJ1b, OJ1f | [architecture/collections.md](architecture/collections.md) |
-| LST-8 · What a cell shows | unit, e2e | OJ1a | [architecture/collections.md](architecture/collections.md) |
-| LST-9 · Showing more | unit, e2e | OJ1b, OJ1e | [architecture/collections.md](architecture/collections.md) |
-| MAN-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-4 · The manifests exist before the instance serves | integration | — | [architecture/authorization.md](architecture/authorization.md) |
-| MCP-1 · The MCP endpoint | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
-| MCP-2 · Authenticating a request | unit, e2e | TJ1a | [architecture/agent-access.md](architecture/agent-access.md) |
-| MCP-3 · Failed tokens are limited per address (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| MCP-4 · Tool results | unit, e2e | TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
-| MIO-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-4 · Reading an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-5 · Public URL | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-6 · Signed URL | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-7 · Writing an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-8 · Moving and deleting an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-9 · Listing one level | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-10 · Creating a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-11 · Deleting a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-12 · Moving a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MIO-13 · Failures propagate | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
-| MOD-1 · A service adapter | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-2 · A deployment target | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-3 · References and resolved options | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-4 · Registries | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-5 · Stamping the kind | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| MOD-6 · The bootstrap rule in the types | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
-| OBJ-1 · Descriptor | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-2 · Only registered buckets | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-3 · Reading an object | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-4 · Public URL | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-5 · Signed URL | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-6 · Conditional writes | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-7 · Moving and deleting an object | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-8 · Listing one level | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-9 · Creating a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-10 · Deleting a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| OBJ-12 · Access denied | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
-| PBL-1 · Reading a publication | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
-| PBL-2 · A publication's parameters | unit | FJ1a | [architecture/sdk.md](architecture/sdk.md) |
-| PCK-1 · Opening a picker | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
-| PCK-2 · The picker protocol | unit, e2e | BJ3a, OJ5a, OJ5b, OJ5c | [architecture/collections.md](architecture/collections.md) |
-| PCK-3 · Applying a selection | unit | OJ5a | [architecture/collections.md](architecture/collections.md) |
-| PCK-4 · Picked values | e2e | OJ5a, OJ5b | [architecture/collections.md](architecture/collections.md) |
-| PGE-1 · A page entry | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-2 · Creating a page | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
-| PGE-3 · Opening a page | unit, e2e | NJ5a, NJ5b, NJ5e, NJ9a | [architecture/components.md](architecture/components.md) |
-| PGE-4 · Editing a node | unit, e2e | NJ5b, NJ5d, NJ5e | [architecture/components.md](architecture/components.md) |
-| PGE-5 · Adding a child node | unit, e2e | NJ5b | [architecture/components.md](architecture/components.md) |
-| PGE-6 · The preview URL and files | unit, e2e | NJ5b, NJ9c | [architecture/components.md](architecture/components.md) |
-| PGE-7 · Undoing and redoing a page | unit, e2e | NJ5c | [architecture/components.md](architecture/components.md) |
-| PGE-8 · Deleting pages | unit, e2e | NJ7a | [architecture/components.md](architecture/components.md) |
-| PGE-9 · Pages and the components they use | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
-| PGE-10 · Page permissions | unit | NJ9a | [architecture/components.md](architecture/components.md) |
-| PGE-11 · Page names | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-12 · Editing a link | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-13 · Opening a page reads each object once | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-14 · Saving document references | unit, e2e | NJ5d, NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-15 · Reading the referenced documents | unit | NJ5d | [architecture/components.md](architecture/components.md) |
-| PGE-16 · Picking documents | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
-| PGE-17 · The referenced documents in the node editor | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
-| PGE-18 · A page's webhook URLs | unit, e2e | NJ8a, NJ8b | [architecture/components.md](architecture/components.md) |
-| PGE-19 · Page editor remote commands and unified working draft | unit, e2e | NJ5b, NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
-| PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
-| PGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
-| PKY-1 · The passkey document | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-2 · Changes, sequence and mark | unit | XJ1a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-3 · A damaged document | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-4 · The provider passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-5 · Signing in with a passkey | unit, e2e | CJ1i | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-6 · Renewing a session | unit, e2e | XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-7 · A setup link | unit, e2e | XJ1a, XJ3a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-8 · The setup page | unit, e2e | XJ2a, XJ2b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-9 · Adding the passkey | unit, e2e | XJ2a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-10 · Passkeys in Roles and access | unit, e2e | XJ3a, XJ3b, XJ3c | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-11 · Removing a passkey | unit, e2e | XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-12 · My passkeys | unit, e2e | XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-13 · A recent sign-in | unit, e2e | XJ3b, XJ4a, XJ4b | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-14 · Resetting | unit, e2e | XJ5a | [architecture/passkeys.md](architecture/passkeys.md) |
-| PKY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
-| POL-1 · The policy document | unit, e2e | NJ8b | [architecture/signing.md](architecture/signing.md) |
-| POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
-| POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
-| POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
-| PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, FJ2d, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-4 · Delegated preview grant | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-6 · Observing the editor's selection | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
-| PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |
-| PUB-2 · No change, no publication | unit | NJ3a, NJ3d | [architecture/components.md](architecture/components.md) |
-| PUB-3 · Analysis and compilation | unit, e2e | NJ3a, NJ3b | [architecture/components.md](architecture/components.md) |
-| PUB-4 · The publication | unit, e2e | NJ3a, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
-| PUB-5 · Writing a publication | unit, e2e | NJ3a, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
-| PUB-6 · What publishing answers | unit, e2e | NJ3a, NJ3b, NJ3c, NJ3d | [architecture/components.md](architecture/components.md) |
-| PUB-7 · Composable components | unit, e2e | NJ5a | [architecture/components.md](architecture/components.md) |
-| PWH-1 · Password bytes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| PWH-2 · Hash string (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| PWH-3 · New hashes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| PWH-4 · Verification (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| PWH-5 · Rehash on sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| PWH-6 · Test vectors (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| REF-1 · The three references | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-2 · Resolving a provider's options | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-3 · JSON credentials | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-4 · A bounded wait for the store | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-5 · One read per secret | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-6 · No value in an error | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-7 · The store is constructed from env() and inline() only | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-8 · The portable secret key | unit | — | [architecture/secrets.md](architecture/secrets.md) |
-| REF-9 · An instance prefix | unit, e2e | SJ1a | [architecture/secrets.md](architecture/secrets.md) |
-| REG-1 · The key manifest | unit | — | [architecture/signing.md](architecture/signing.md) |
-| REG-2 · The key files | unit | — | [architecture/signing.md](architecture/signing.md) |
-| REG-3 · Rotating and revoking | unit, e2e | YJ2a, YJ3b | [architecture/signing.md](architecture/signing.md) |
-| REG-4 · The sequence and its mark | unit | — | [architecture/signing.md](architecture/signing.md) |
-| REG-5 · What root rotation writes | unit | — | [architecture/signing.md](architecture/signing.md) |
-| REG-6 · A manifest of the earlier type | unit | — | [architecture/signing.md](architecture/signing.md) |
-| REG-7 · Signing with the current key | unit | — | [architecture/signing.md](architecture/signing.md) |
-| RES-1 · Resolving a subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| RES-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| RES-3 · Every request is resolved | unit | ZJ2a | [architecture/authorization.md](architecture/authorization.md) |
-| RES-4 · Resolutions are cached per subject | unit | XJ3c | [architecture/authorization.md](architecture/authorization.md) |
-| RND-1 · Rendering a page | unit | FJ1a, FJ1b, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
-| RND-2 · Running a dynamic component | unit | FJ1a, FJ1c | [architecture/sdk.md](architecture/sdk.md) |
-| RND-3 · The renderer contract | unit | FJ1d | [architecture/sdk.md](architecture/sdk.md) |
-| ROL-1 · The roles screen | e2e | ZJ1a, ZJ1e | [architecture/authorization.md](architecture/authorization.md) |
-| ROL-2 · A grant row | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
-| ROL-3 · From rows to grants | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
-| ROL-4 · Adding and removing rows | e2e | ZJ1a | [architecture/authorization.md](architecture/authorization.md) |
-| ROL-5 · Creating, editing and deleting a role | e2e | ZJ1a, ZJ1b, ZJ1c, ZJ1d | [architecture/authorization.md](architecture/authorization.md) |
-| RSL-1 · Resolving a page | unit | FJ1a, FJ1b, FJ1c, FJ2a | [architecture/sdk.md](architecture/sdk.md) |
-| RSL-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
-| RSL-3 · Resolving documents | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
-| RSL-4 · Reading a page by name | unit | FJ1a, FJ1b, FJ1c, FJ1e, FJ1f | [architecture/sdk.md](architecture/sdk.md) |
-| SEC-1 · Descriptor | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-3 · Reading the latest version | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-4 · Absence is only NOT_FOUND | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-5 · Overwriting | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-6 · Atomic claim | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-7 · Recovery window on create | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-8 · Destroying superseded versions | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-9 · Cleanup is best effort | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-10 · Claims do not clean up | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SEC-11 · Deleting a secret | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
-| SHL-1 · The page marks when it is interactive | e2e | VJ1a | [architecture/shell.md](architecture/shell.md) |
-| SHL-2 · Error page and correlation ID | unit | — | [architecture/shell.md](architecture/shell.md) |
-| SRC-1 · A source definition | unit | — | [architecture/components.md](architecture/components.md) |
-| SRC-2 · Opening a component's source | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
-| SRC-3 · The signature preview | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
-| SRC-4 · Saving a body | unit, e2e | NJ2a | [architecture/components.md](architecture/components.md) |
-| SRC-5 · Leaving with unsaved changes | e2e | NJ2b | [architecture/components.md](architecture/components.md) |
-| STO-1 · Descriptor | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-3 · Only registered buckets | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-4 · Reads return the generation | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-5 · Public URL | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-6 · Conditional writes | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-7 · Moving and deleting an object | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-8 · Signed URL | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-9 · Listing one level | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-10 · Creating a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-13 · Access denied | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STO-14 · Reading an object's bytes | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
-| STOR-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-4 · Only the provider's buckets | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-5 · Reading an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-6 · Versions | conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-7 · Writing an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-8 · The precondition error | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-9 · URLs | unit, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-10 · Moving and deleting an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-11 · Listing one level | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-12 · Creating a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-13 · Deleting a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-14 · Moving a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-15 · Failures propagate | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-16 · A missing object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STOR-17 · Access denied by the storage service | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
-| STS-1 · The buckets a principal sees | unit | BJ1a | [architecture/storage.md](architecture/storage.md) |
-| STS-2 · A permission per operation | unit, e2e | BJ1a, BJ2a, BJ2e, BJ2g | [architecture/storage.md](architecture/storage.md) |
-| STS-3 · Grants do not carry | unit | — | [architecture/storage.md](architecture/storage.md) |
-| STS-4 · A listing carries signed URLs | unit | BJ1a | [architecture/storage.md](architecture/storage.md) |
-| STS-5 · The CMS's state is read-only for users | unit, e2e | BJ2h | [architecture/storage.md](architecture/storage.md) |
-| STS-6 · Objects read as text are decoded whole | unit | — | [architecture/storage.md](architecture/storage.md) |
-| STS-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
-| TGT-1 · Its descriptor | unit | — | [architecture/build.md](architecture/build.md) |
-| TGT-2 · Its procedure | unit | — | [architecture/build.md](architecture/build.md) |
-| TIR-1 · Declared roles and assignments | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-2 · Declarations are merged when authorization is read | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected or unreachable | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-4 · The lock | unit | — | [architecture/authorization.md](architecture/authorization.md) |
-| TOL-1 · Versions | e2e | TJ2b | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-2 · Reading components | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-3 · Creating a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-4 · Describing a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-5 · A component's source | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-6 · Publishing a component | unit, e2e | TJ2a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-7 · Deleting a component | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-8 · Reading pages | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-9 · Creating a page | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-10 · Adding a node | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-11 · Setting values | unit, e2e | TJ3a, TJ3b | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-12 · Moving a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-13 · Removing a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-14 · The preview URL | unit | NJ9c | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-15 · Building and deleting a page | unit, e2e | TJ3a | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-16 · Edits are undoable | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-17 · Tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-18 · Reading collections | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-19 · Listing documents | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-20 · Reading a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-21 · Creating a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-22 · Updating a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-23 · Deleting a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-24 · Reading buckets and directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-25 · Reading an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-26 · Uploading an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-27 · Moving and deleting an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TOL-30 · The webhook URLs | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| TRD-1 · Reading documents | unit | FJ1e | [architecture/sdk.md](architecture/sdk.md) |
-| TRD-2 · Reading a page tree | unit | FJ1a, FJ1e, FJ1f | [architecture/sdk.md](architecture/sdk.md) |
-| TRD-3 · References in a tree | unit | FJ1b | [architecture/sdk.md](architecture/sdk.md) |
-| TRD-4 · A long-lived verifier re-reads the key manifest | unit | FJ1f | [architecture/sdk.md](architecture/sdk.md) |
-| TRE-1 · Building a page | unit, e2e | NJ6a, NJ6b, NJ6c, TJ3a | [architecture/components.md](architecture/components.md) |
-| TRE-2 · A node of the tree | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
-| TRE-3 · Values in the tree | unit | — | [architecture/components.md](architecture/components.md) |
-| TRE-5 · Document references in the tree | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
-| TRE-6 · Building tells the page's webhooks | unit, e2e | NJ6b, NJ6c | [architecture/components.md](architecture/components.md) |
-| VFY-1 · Resolving a key | unit | — | [architecture/signing.md](architecture/signing.md) |
-| VFY-2 · The consumer's mark | unit | — | [architecture/signing.md](architecture/signing.md) |
-| VFY-3 · The SDK reads the manifest by REG-1 | unit | — | [architecture/signing.md](architecture/signing.md) |
-| VFY-4 · Verifying a page event | unit | WHJ3a, WHJ3b | [architecture/signing.md](architecture/signing.md) |
-| VND-1 · What is packed | unit | — | [architecture/build.md](architecture/build.md) |
-| VND-2 · How it is packed | unit | — | [architecture/build.md](architecture/build.md) |
-| VND-3 · What is refused | unit | — | [architecture/build.md](architecture/build.md) |
+| ACCESS.CHANGE-1 · Administration reads strictly and writes conditionally | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHANGE-2 · Changing roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHANGE-3 · Changing accounts | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-1 · Every operation is checked first | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-2 · No principal, no operation | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-3 · Configuration permissions | unit | ACCESS.J-1a | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-4 · Interface gates | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-1 · Declared roles and assignments | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-2 · Declarations are merged when authorization is read | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-3 · Declarations alone when the stored data is rejected or unreachable | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-4 · The lock | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-1 · The vocabulary | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-2 · A grant | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-3 · A grant meets a demand | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-4 · A demand names its resource exactly when it must | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-5 · A denial | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-6 · Permitted fields | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-7 · Roles | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-1 · Two signed manifests | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-2 · An absent manifest is created signed | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-3 · A rejected manifest is quarantined and replaced | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-4 · The manifests exist before the instance serves | integration | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.RESOLUTION-1 · Resolving a subject | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.RESOLUTION-2 · Resolution reports what it worked around | unit | — | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.RESOLUTION-3 · Every request is resolved | unit | ACCESS.J-2a | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.RESOLUTION-4 · Resolutions are cached per subject | unit | PASSKEYS.J-3c | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.SCREEN-1 · The roles screen | e2e | ACCESS.J-1a, ACCESS.J-1e | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.SCREEN-2 · A grant row | e2e | ACCESS.J-1a | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.SCREEN-3 · From rows to grants | e2e | ACCESS.J-1a | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.SCREEN-4 · Adding and removing rows | e2e | ACCESS.J-1a | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.SCREEN-5 · Creating, editing and deleting a role | e2e | ACCESS.J-1a, ACCESS.J-1b, ACCESS.J-1c, ACCESS.J-1d | [architecture/authorization.md](architecture/authorization.md) |
+| ACTIVITY.LOG-1 · An entry | unit, e2e | ACTIVITY.J-1a, ACTIVITY.J-1b | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.LOG-2 · The record the logging adapter receives | unit, e2e | ACTIVITY.J-1a | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.LOG-3 · Writing and timeout | unit, e2e | ACTIVITY.J-1a, ACTIVITY.J-1b, ACTIVITY.J-1c, ACTIVITY.J-2a | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.LOG-4 · The config | unit | — | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-1 · What is recorded | unit, e2e | ACTIVITY.J-1a | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-2 · Post-write recording in the service layer | unit, e2e | ACTIVITY.J-1a, ACTIVITY.J-1b | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-3 · Sessions and MCP authentication | unit, e2e | ACTIVITY.J-2a, ACTIVITY.J-2c | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-4 · Denials | unit, e2e | ACTIVITY.J-1d | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-5 · When the entry cannot be stored | unit, e2e | ACTIVITY.J-1c, ACTIVITY.J-2a | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-6 · The actor | unit, e2e | ACTIVITY.J-1a, ACTIVITY.J-2b | [architecture/activity.md](architecture/activity.md) |
+| ACTIVITY.RECORD-7 · Failed sign-ins and refused MCP tokens (new) | unit, e2e | ACTIVITY.J-2b | [architecture/activity.md](architecture/activity.md) |
+| AGENT.ACCOUNT-1 · Declaring agents in Tier 1 | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ACCOUNT-2 · Agents stored in Tier 2 | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ACCOUNT-3 · Administering agents | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ACCOUNT-4 · Agents and people stay apart | unit, e2e | AGENT.J-1b | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ACCOUNT-5 · The ceiling | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ACCOUNT-6 · An agent's authority | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ENDPOINT-1 · The MCP endpoint | unit, e2e | AGENT.J-1a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ENDPOINT-2 · Authenticating a request | unit, e2e | AGENT.J-1a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ENDPOINT-3 · Failed tokens are limited per address (new) | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.ENDPOINT-4 · Tool results | unit, e2e | AGENT.J-3b | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-1 · Versions | e2e | AGENT.J-2b | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-2 · Reading components | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-3 · Creating a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-4 · Describing a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-5 · A component's source | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-6 · Publishing a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-7 · Deleting a component | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-8 · Reading pages | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-9 · Creating a page | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-10 · Adding a node | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-11 · Setting values | unit, e2e | AGENT.J-3a, AGENT.J-3b | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-12 · Moving a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-13 · Removing a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-14 · The preview URL | unit | COMPONENTS.J-9c | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-15 · Building and deleting a page | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-16 · Edits are undoable | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-17 · Tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-18 · Reading collections | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-19 · Listing documents | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-20 · Reading a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-21 · Creating a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-22 · Updating a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-23 · Deleting a document | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-24 · Reading buckets and directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-25 · Reading an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-26 · Uploading an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-27 · Moving and deleting an object | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-30 · The webhook URLs | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AWS.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-2 · Collections are tables | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-3 · Values | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-4 · Creating a document | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-5 · Reading a collection | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-6 · Reading a document | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DATABASE-7 · Updating and deleting | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
+| AWS.DEPLOYMENT-1 · Descriptor | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-2 · Options | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-3 · Option validation | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-4 · Staging | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-5 · Installing dependencies | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-6 · Archive | integration | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-7 · Upload | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-8 · Lookup | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-9 · Creating | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-10 · Environment | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-11 · Updating | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-12 · Completion | unit | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-13 · Function URL | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-14 · Operator credentials | unit, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.DEPLOYMENT-15 · Entry and client address | integration, contract | — | [architecture/adapter-aws/deployment.md](architecture/adapter-aws/deployment.md) |
+| AWS.LOGGING-1 · Descriptor | unit | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| AWS.LOGGING-2 · The log event | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| AWS.LOGGING-3 · The stream | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| AWS.LOGGING-4 · Retention | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| AWS.LOGGING-5 · Writing | unit, contract | — | [architecture/adapter-aws/logging.md](architecture/adapter-aws/logging.md) |
+| AWS.SECRETS-1 · Descriptor | unit | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SECRETS-2 · Keys are secret names | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SECRETS-3 · Reading | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SECRETS-4 · Overwriting | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SECRETS-5 · Atomic claim | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SECRETS-6 · Deleting | unit, contract | — | [architecture/adapter-aws/secrets.md](architecture/adapter-aws/secrets.md) |
+| AWS.SHARED-1 · Credentials shape | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
+| AWS.SHARED-2 · Unknown options are refused | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
+| AWS.SHARED-3 · Required string options | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
+| AWS.SHARED-4 · One client per provider, the default chain by default | unit | — | [architecture/adapter-aws/README.md](architecture/adapter-aws/README.md) |
+| AWS.STORAGE-1 · Descriptor | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-2 · Only registered buckets | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-3 · Reading an object | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-4 · Public URL | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-5 · Signed URL | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-6 · Conditional writes | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-7 · Moving and deleting an object | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-8 · Listing one level | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-9 · Creating a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-10 · Deleting a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-11 · Moving a directory | unit, contract | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| AWS.STORAGE-12 · Access denied | unit | — | [architecture/adapter-aws/storage.md](architecture/adapter-aws/storage.md) |
+| BUILD.ARTIFACT-1 · Where the artifact is | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.ARTIFACT-2 · Its dependencies | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.ARTIFACT-3 · Imports the scan cannot see | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.ARTIFACT-4 · Installed versions | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.NODE-1 · Its descriptor | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.NODE-2 · Its procedure | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.RUN-1 · The facts Vite receives | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.RUN-2 · The SvelteKit adapter and origin | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.RUN-3 · No provider while SvelteKit analyses the build | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.VENDOR-1 · What is packed | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.VENDOR-2 · How it is packed | unit | — | [architecture/build.md](architecture/build.md) |
+| BUILD.VENDOR-3 · What is refused | unit | — | [architecture/build.md](architecture/build.md) |
+| CLI.COMMAND-1 · Arguments | unit | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-2 · Commands and default modes | unit | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-3 · Project | unit | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-4 · Failure | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-5 · Environment for Vite | unit | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-6 · dev | unit | CLI.J-2 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-7 · build | unit | CLI.J-3a | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-8 · deploy | unit | CLI.J-3a | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-9 · rotate-root | unit | CLI.J-4 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-10 · database | unit | CLI.J-6 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-11 · roles | unit | CLI.J-5 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-12 · init | unit | CLI.J-1 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-13 · init's templates | unit | CLI.J-1 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-14 · Usage | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-15 · A command's usage | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-16 · Version | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-17 · Unknown command | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-18 · No command | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-19 · Naming the production config | unit, integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-20 · The `genoa` command | integration | — | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-21 · Building from the published packages | e2e | CLI.J-3a | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-22 · `init` refuses build scripts for pnpm | unit | CLI.J-1 | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-23 · passkey-link | unit, e2e | CLI.J-7, PASSKEYS.J-1a | [architecture/cli.md](architecture/cli.md) |
+| CLI.COMMAND-24 · passkey-reset | unit | CLI.J-7, PASSKEYS.J-5a | [architecture/cli.md](architecture/cli.md) |
+| COLLECTIONS.CATALOG-1 · Where collections come from | unit, e2e | COLLECTIONS.J-1a, COLLECTIONS.J-1c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-2 · Resolving a definition | unit, e2e | COLLECTIONS.J-1c, COLLECTIONS.J-1d | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-3 · The catalog a principal sees | unit, e2e | COLLECTIONS.J-1a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-4 · A collection definition | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-5 · Schema helpers for references and files | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-6 · The database of a collection | unit, e2e | COLLECTIONS.J-1a, COLLECTIONS.J-1c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.CATALOG-7 · A signed dynamic definition | unit, e2e | COLLECTIONS.J-1c, COLLECTIONS.J-1d | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-1 · Permission per operation | unit | COLLECTIONS.J-1a, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-2 · Reads return only readable fields | unit | COLLECTIONS.J-1a, COLLECTIONS.J-1b, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-3 · Updates keep what the writer may not write | unit | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-4 · Creation drops what the writer may not write | unit | COLLECTIONS.J-2a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-5 · Creating and updating from the editor | unit, e2e | COLLECTIONS.J-2a, COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-6 · Deleting one document | e2e | COLLECTIONS.J-4b | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-7 · Deleting several documents | unit, e2e | COLLECTIONS.J-4a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-8 · Documents are validated against the schema | unit | COLLECTIONS.J-2a, COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.DOCUMENT-9 · Queries name readable fields only | unit | COLLECTIONS.J-1b | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-1 · The document page | e2e | COLLECTIONS.J-3a, COLLECTIONS.J-4b, COLLECTIONS.J-4c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-2 · Saving | e2e | COLLECTIONS.J-3a, COLLECTIONS.J-3d | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-3 · Leaving with unsaved changes | e2e | COLLECTIONS.J-3b, COLLECTIONS.J-4b | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-4 · The control for each field | unit, e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-5 · Defaults on mount | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-6 · Labels and hints | e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-7 · Numbers | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-8 · Choices | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-9 · The editor's document | unit | — | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-10 · Markdown | e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-11 · Lists | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-12 · Objects and variants | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-1 · The listing | unit, e2e | COLLECTIONS.J-1a, COLLECTIONS.J-1b, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-2 · The toolbar | e2e | COLLECTIONS.J-2a, COLLECTIONS.J-4a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-3 · Selecting documents | e2e | COLLECTIONS.J-4a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-4 · Deleting the selection | e2e | COLLECTIONS.J-4a, COLLECTIONS.J-4c | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-5 · The listing as a picker | e2e | COLLECTIONS.J-5a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-6 · Creating a document | e2e | COLLECTIONS.J-2a, COLLECTIONS.J-2b | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-7 · Searching the listing | unit, e2e | COLLECTIONS.J-1b, COLLECTIONS.J-1f | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-8 · What a cell shows | unit, e2e | COLLECTIONS.J-1a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.LIST-9 · Showing more | unit, e2e | COLLECTIONS.J-1b, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.PICKER-1 · Opening a picker | e2e | COLLECTIONS.J-5a, COLLECTIONS.J-5b | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.PICKER-2 · The picker protocol | unit, e2e | COLLECTIONS.J-5a, COLLECTIONS.J-5b, COLLECTIONS.J-5c, STORAGE.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.PICKER-3 · Applying a selection | unit | COLLECTIONS.J-5a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.PICKER-4 · Picked values | e2e | COLLECTIONS.J-5a, COLLECTIONS.J-5b | [architecture/collections.md](architecture/collections.md) |
+| COMPONENTS.CATALOG-1 · What is stored, and where | unit | COMPONENTS.J-1a | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-2 · A component header | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-3 · Attributes | unit, e2e | COMPONENTS.J-1a | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-4 · A valid header | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-5 · Attribute names | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-6 · Registering a component | unit, e2e | AGENT.J-2a, COMPONENTS.J-1a | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-7 · Reading the catalog | unit, e2e | COMPONENTS.J-1a | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-8 · Saving a header | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1c, COMPONENTS.J-1d, COMPONENTS.J-3d | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-9 · Deleting a component | unit, e2e | COMPONENTS.J-4a, COMPONENTS.J-4b, COMPONENTS.J-4c | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-10 · The pages that pin a component | unit, e2e | COMPONENTS.J-4b | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-11 · Component permissions | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-13 · Document reference attributes | unit | COMPONENTS.J-1c, COMPONENTS.J-5d | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-14 · Choosing the accepted collections | unit, e2e | COMPONENTS.J-1c | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-15 · Prop names | unit, e2e | COMPONENTS.J-1d, COMPONENTS.J-3d | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-16 · A component identifier is one name | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CODE-1 · A source definition | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-2 · Opening a component's source | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-2 · Creating a page | unit, e2e | COMPONENTS.J-5a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-3 · Opening a page | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-4 · Editing a node | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5d, COMPONENTS.J-5e | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-5 · Adding a child node | unit, e2e | COMPONENTS.J-5b | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-6 · The preview URL and files | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-9c | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-7 · Undoing and redoing a page | unit, e2e | COMPONENTS.J-5c | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-8 · Deleting pages | unit, e2e | COMPONENTS.J-7a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-9 · Pages and the components they use | unit, e2e | COMPONENTS.J-6a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-10 · Page permissions | unit | COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-11 · Page names | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-12 · Editing a link | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-13 · Opening a page reads each object once | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-14 · Saving document references | unit, e2e | COMPONENTS.J-5d, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-15 · Reading the referenced documents | unit | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-16 · Picking documents | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-17 · The referenced documents in the node editor | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-18 · A page's webhook URLs | unit, e2e | COMPONENTS.J-8a, COMPONENTS.J-8b | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PREVIEW-4 · What the editor says about the preview | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PREVIEW-5 · The build record | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PUBLICATION-1 · Publishing | unit, e2e | AGENT.J-2a, COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-2 · No change, no publication | unit | COMPONENTS.J-3a, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-3 · Analysis and compilation | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-4 · The publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-5 · Writing a publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-6 · What publishing answers | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-7 · Composable components | unit, e2e | COMPONENTS.J-5a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.TREE-1 · Building a page | unit, e2e | AGENT.J-3a, COMPONENTS.J-6a, COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-2 · A node of the tree | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-3 · Values in the tree | unit | — | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-5 · Document references in the tree | unit, e2e | COMPONENTS.J-5d | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-6 · Building tells the page's webhooks | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| CONFIG.FILE-1 · Where the config is | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.FILE-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.FILE-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.FILE-4 · Authoring helpers | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-1 · Stanzas and provider entries | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-2 · Data only | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-3 · Each adapter under its own service | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-4 · The descriptor's validation | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-5 · Credential fields hold references | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-6 · References only in credential fields | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-7 · The bootstrap rule | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-8 · Secret keys | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-9 · One secrets store | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-10 · Names that must exist | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-11 · The default bucket | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-12 · No integer-like keys | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-13 · Development-only adapters | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-14 · Inline values in production | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-15 · Every issue at once | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-16 · Descriptors load from the project | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-17 · The manifest | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-18 · One load per file, mode and inline rule | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-19 · The runtime manifest | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-20 · The manifest in Vite | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-21 · Config edits restart the dev server | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-22 · The secrets prefix | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONTRACT.ADAPTER-1 · A service adapter | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.ADAPTER-2 · A deployment target | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.ADAPTER-3 · References and resolved options | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.ADAPTER-4 · Registries | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.ADAPTER-5 · Stamping the kind | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.ADAPTER-6 · The bootstrap rule in the types | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
+| CONTRACT.CONFORMANCE-1 · Calling a suite registers it | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.CONFORMANCE-2 · The storage suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.CONFORMANCE-3 · The database suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.CONFORMANCE-4 · The authentication suite | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.CONFORMANCE-5 · The identity-store suite (new) | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.CONFORMANCE-6 · Each assertion fails against a mutant | conformance | — | [architecture/contracts/conformance.md](architecture/contracts/conformance.md) |
+| CONTRACT.DATABASE-1 · Collections, references and snapshots | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-2 · Values | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-3 · The key | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-4 · Creating a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-5 · Reading a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-6 · Updating a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-7 · Deleting a document | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-8 · Query parameters | unit, conformance | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-9 · Which documents match | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-10 · Pages | unit, conformance, contract | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.DATABASE-13 · Searching text | unit, conformance, contract | COLLECTIONS.J-1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.LOGGING-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| CONTRACT.LOGGING-2 · Writing a record | unit, contract, conformance | ACTIVITY.J-1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| CONTRACT.LOGGING-3 · A failed write | unit | ACTIVITY.J-1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| CONTRACT.LOGGING-4 · Retention | unit, contract | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
+| CONTRACT.SIGNIN-1 · Identity | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-2 · Signing in, step by step | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-3 · Failures throw | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-4 · getIdentity | unit, conformance | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-5 · Sign-in | unit, e2e | CONTRACT.J-1a, CONTRACT.J-1b, CONTRACT.J-1c, CONTRACT.J-1d, CONTRACT.J-1e, CONTRACT.J-1f, CONTRACT.J-1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-6 · A session records its provider | unit, e2e | CONTRACT.J-1a, CONTRACT.J-1f, CONTRACT.J-2a, CONTRACT.J-2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-7 · A refresh revalidates the session | unit, e2e | CONTRACT.J-2a, CONTRACT.J-2b, CONTRACT.J-2c | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-8 · Limits before any provider | unit, e2e | CONTRACT.J-1d, CONTRACT.J-1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-9 · Recording failures | unit, e2e | CONTRACT.J-1d, CONTRACT.J-1g | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-10 · The counter objects | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-11 · The limits are security policy | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-12 · The admin area needs a session | e2e | CONTRACT.J-3a | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-13 · The array adapter | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-14 · passwordSignIn | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-15 · The login page | unit, e2e | CONTRACT.J-1a, CONTRACT.J-1e | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-16 · A sign-in of several steps | unit, e2e | CONTRACT.J-1f, CONTRACT.J-1h, CONTRACT.J-1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-17 · How a form is shown | unit, e2e | CONTRACT.J-1f | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-18 · The webauthn step | unit, e2e | CONTRACT.J-1i | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.SIGNIN-19 · The session a cookie may name | unit | — | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| CONTRACT.STORAGE-1 · The types that cross the contract | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-2 · The adapter | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-3 · Names are used as given | unit, conformance | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-4 · Only the provider's buckets | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-5 · Reading an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-6 · Versions | conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-7 · Writing an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-8 · The precondition error | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-9 · URLs | unit, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-10 · Moving and deleting an object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-11 · Listing one level | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-12 · Creating a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-13 · Deleting a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-14 · Moving a directory | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-15 · Failures propagate | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-16 · A missing object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| CONTRACT.STORAGE-17 · Access denied by the storage service | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| GCP.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-2 · One client per provider | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-3 · Collections by name | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-4 · Creating a document | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-5 · Reading a collection | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-6 · Reading a document | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DATABASE-7 · Updating and deleting | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
+| GCP.DEPLOYMENT-1 · Descriptor | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-2 · Options | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-3 · Function settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-4 · Setting validation | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-5 · No working directory | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-6 · Staging | integration | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-7 · Archive | integration | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-8 · Upload | unit, contract | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-9 · Lookup | unit, contract | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-10 · Create or update | unit, contract | GCP.J-2a, GCP.J-3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-11 · Completion | unit, contract | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-12 · Function URL | unit, contract | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-13 · Operator credentials | unit, contract | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-14 · Origin and client-address settings | unit | — | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.DEPLOYMENT-15 · Public access by default | unit, contract | GCP.J-2a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.FIRESTORE-1 · Descriptor (new) | unit | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
+| GCP.FIRESTORE-2 · Layout (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
+| GCP.FIRESTORE-3 · Sign-in and lookup (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
+| GCP.FIRESTORE-4 · Failures (new) | unit, contract | — | [architecture/adapter-gcp/authentication-firestore.md](architecture/adapter-gcp/authentication-firestore.md) |
+| GCP.LOGGING-1 · Descriptor | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| GCP.LOGGING-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| GCP.LOGGING-3 · The log entry | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| GCP.LOGGING-4 · Writing | unit, contract | — | [architecture/adapter-gcp/logging.md](architecture/adapter-gcp/logging.md) |
+| GCP.SECRETS-1 · Descriptor | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-3 · Reading the latest version | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-4 · Absence is only NOT_FOUND | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-5 · Overwriting | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-6 · Atomic claim | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-7 · Recovery window on create | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-8 · Destroying superseded versions | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-9 · Cleanup is best effort | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-10 · Claims do not clean up | unit | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SECRETS-11 · Deleting a secret | unit, contract | — | [architecture/adapter-gcp/secrets.md](architecture/adapter-gcp/secrets.md) |
+| GCP.SHARED-1 · Service-account shape | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
+| GCP.SHARED-2 · Unknown options are refused | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
+| GCP.SHARED-3 · Required string options | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
+| GCP.SHARED-4 · One client per provider, ADC by default | unit | — | [architecture/adapter-gcp/README.md](architecture/adapter-gcp/README.md) |
+| GCP.SIGNIN-1 · Descriptor | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-2 · One sign-in call | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-3 · Success | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-4 · Second factor required | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-5 · Rejected credentials | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-6 · Throttled | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-7 · Provider failure | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-8 · Tokens are discarded | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-9 · No management capability | unit | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-10 · getIdentity | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.SIGNIN-11 · The code from an app | unit, contract | — | [architecture/adapter-gcp/authentication-identity-platform.md](architecture/adapter-gcp/authentication-identity-platform.md) |
+| GCP.STORAGE-1 · Descriptor | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-2 · ADC without credentials | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-3 · Only registered buckets | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-4 · Reads return the generation | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-5 · Public URL | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-6 · Conditional writes | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-7 · Moving and deleting an object | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-8 · Signed URL | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-9 · Listing one level | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-10 · Creating a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-11 · Deleting a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-12 · Moving a directory | unit, contract | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-13 · Access denied | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.STORAGE-14 · Reading an object's bytes | unit | — | [architecture/adapter-gcp/storage.md](architecture/adapter-gcp/storage.md) |
+| GCP.SVELTEKIT-1 · Options | e2e | GCP.J-1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-2 · Assets | e2e | GCP.J-1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-3 · Server bundle | e2e | GCP.J-1a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-4 · Entry and initialization | e2e | GCP.J-1a, GCP.J-3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-5 · Middleware chain and request URL | unit, e2e | GCP.J-3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-6 · Client address | unit, e2e | GCP.J-3a | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-7 · Startup environment | unit, e2e | GCP.J-3b | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| GCP.SVELTEKIT-8 · A runtime origin is refused | unit, e2e | GCP.J-3b | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| HOST.SERVICE-1 · A host does no I/O when created | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-2 · One construction per provider | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-3 · What a construction does | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-4 · Routing | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-5 · Languages | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-6 · The config's data | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-7 · Closing | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-8 · The host ships inside the server bundle | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-9 · The logging provider | unit | — | [architecture/host.md](architecture/host.md) |
+| IDENTITY.PASSWORD-1 · Password bytes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.PASSWORD-2 · Hash string (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.PASSWORD-3 · New hashes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.PASSWORD-4 · Verification (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.PASSWORD-5 · Rehash on sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.PASSWORD-6 · Test vectors (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-1 · Email normalization (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-2 · The identity record (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-3 · New subjects (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| IDENTITY.STORE-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| MINIO.STORAGE-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-4 · Reading an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-5 · Public URL | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-6 · Signed URL | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-7 · Writing an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-8 · Moving and deleting an object | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-9 · Listing one level | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-10 · Creating a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-11 · Deleting a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-12 · Moving a directory | unit, conformance | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| MINIO.STORAGE-13 · Failures propagate | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
+| PASSKEYS.KEY-1 · The passkey document | unit | PASSKEYS.J-1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-2 · Changes, sequence and mark | unit | PASSKEYS.J-1a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-3 · A damaged document | unit, e2e | PASSKEYS.J-5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-4 · The provider passkey | unit, e2e | CONTRACT.J-1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-5 · Signing in with a passkey | unit, e2e | CONTRACT.J-1i | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-6 · Renewing a session | unit, e2e | PASSKEYS.J-3b, PASSKEYS.J-3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-7 · A setup link | unit, e2e | PASSKEYS.J-1a, PASSKEYS.J-3a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-8 · The setup page | unit, e2e | PASSKEYS.J-2a, PASSKEYS.J-2b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-9 · Adding the passkey | unit, e2e | PASSKEYS.J-2a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-10 · Passkeys in Roles and access | unit, e2e | PASSKEYS.J-3a, PASSKEYS.J-3b, PASSKEYS.J-3c | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-11 · Removing a passkey | unit, e2e | PASSKEYS.J-4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-12 · My passkeys | unit, e2e | PASSKEYS.J-4a, PASSKEYS.J-4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-13 · A recent sign-in | unit, e2e | PASSKEYS.J-3b, PASSKEYS.J-4a, PASSKEYS.J-4b | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-14 · Resetting | unit, e2e | PASSKEYS.J-5a | [architecture/passkeys.md](architecture/passkeys.md) |
+| PASSKEYS.KEY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
+| SDK.FRAMEWORK-1 · Registering a framework's components | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.FRAMEWORK-2 · `<GenoaPage>` and `<Children>` | unit | SDK.J-1d, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.INIT-1 · Hoisting the SDK | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a, SDK.J-2d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.INIT-2 · Grants to components written in the CMS | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-1 · A signed page draft | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-2 · The preview channel | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c, SDK.J-2d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-3 · Showing a draft | unit | COMPONENTS.J-9a, COMPONENTS.J-9b, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-4 · Delegated preview grant | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-5 · Interactive node selection and highlight | unit | SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-6 · Observing the editor's selection | unit | SDK.J-2d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PUBLICATION-1 · Reading a publication | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PUBLICATION-2 · A publication's parameters | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.READ-1 · Reading documents | unit | SDK.J-1e | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.READ-2 · Reading a page tree | unit | SDK.J-1a, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.READ-3 · References in a tree | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.READ-4 · A long-lived verifier re-reads the key manifest | unit | SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-1 · Rendering a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-2 · Running a dynamic component | unit | SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-1 · Resolving a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-3 · Resolving documents | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-4 · Reading a page by name | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SECRETS.DEVSTORE-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-4 · What a read sees | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-5 · Writes and deletions | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-6 · Claims across processes | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-7 · The file's format | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.DEVSTORE-8 · Keys in every method | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-1 · The three references | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-2 · Resolving a provider's options | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-3 · JSON credentials | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-4 · A bounded wait for the store | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-5 · One read per secret | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-6 · No value in an error | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-7 · The store is constructed from env() and inline() only | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-8 · The portable secret key | unit | — | [architecture/secrets.md](architecture/secrets.md) |
+| SECRETS.REFERENCE-9 · An instance prefix | unit, e2e | SECRETS.J-1a | [architecture/secrets.md](architecture/secrets.md) |
+| SHELL.PAGE-1 · The page marks when it is interactive | e2e | SHELL.J-1a | [architecture/shell.md](architecture/shell.md) |
+| SHELL.PAGE-2 · Error page and correlation ID | unit | — | [architecture/shell.md](architecture/shell.md) |
+| SIGNING.ENVELOPE-1 · The envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.ENVELOPE-2 · What the signature covers | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.ENVELOPE-3 · The algorithms | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.ENVELOPE-4 · Key ids | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.ENVELOPE-5 · Verifying an envelope | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.ENVELOPE-6 · The registered algorithm | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.POLICY-1 · The policy document | unit, e2e | COMPONENTS.J-8b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.POLICY-2 · The policy's sequence and mark | unit | SIGNING.J-4, SIGNING.J-4a, SIGNING.J-4b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.POLICY-3 · A damaged policy | unit, e2e | SIGNING.J-4, SIGNING.J-4a, SIGNING.J-4b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.POLICY-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-1 · The key manifest | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-2 · The key files | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-3 · Rotating and revoking | unit, e2e | SIGNING.J-2a, SIGNING.J-3b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-4 · The sequence and its mark | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-5 · What root rotation writes | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-6 · A manifest of the earlier type | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.REGISTRY-7 · Signing with the current key | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.SCREEN-1 · The screen | e2e | SIGNING.J-1a, SIGNING.J-1b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.SCREEN-2 · What it shows | unit, e2e | SIGNING.J-1a | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.SCREEN-3 · Rotating | e2e | SIGNING.J-2a, SIGNING.J-3b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.SCREEN-4 · Revoking | e2e | SIGNING.J-3a, SIGNING.J-3b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.VERIFY-1 · Resolving a key | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.VERIFY-2 · The consumer's mark | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.VERIFY-3 · The SDK reads the manifest by SIGNING.REGISTRY-1 | unit | — | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.VERIFY-4 · Verifying a page event | unit | WEBHOOKS.J-3a, WEBHOOKS.J-3b | [architecture/signing.md](architecture/signing.md) |
+| STORAGE.BROWSER-1 · Pages | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-2 · A directory in the path | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-3 · A directory | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-4 · The toolbar | e2e | STORAGE.J-2a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-5 · Selecting | unit, e2e | STORAGE.J-2d | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-6 · Uploading | e2e | STORAGE.J-2a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-7 · Creating a directory | e2e | STORAGE.J-2b | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-8 · Renaming | e2e | STORAGE.J-2c | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-9 · Moving here | unit, e2e | STORAGE.J-2d | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-10 · Deleting | e2e | STORAGE.J-2e | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-11 · Malformed submissions | unit | — | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-12 · The browser as a picker | e2e | STORAGE.J-3a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-13 · Names a user types | unit, e2e | STORAGE.J-2a, STORAGE.J-2b | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-14 · Acting on several items | unit, e2e | STORAGE.J-2a, STORAGE.J-2f | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-15 · Showing more | e2e | STORAGE.J-1b | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BROWSER-16 · Denials | unit, e2e | STORAGE.J-2g, STORAGE.J-2h | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-1 · The buckets a principal sees | unit | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-2 · A permission per operation | unit, e2e | STORAGE.J-1a, STORAGE.J-2a, STORAGE.J-2e, STORAGE.J-2g | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-3 · Grants do not carry | unit | — | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-4 · A listing carries signed URLs | unit | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-5 · The CMS's state is read-only for users | unit, e2e | STORAGE.J-2h | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-6 · Objects read as text are decoded whole | unit | — | [architecture/storage.md](architecture/storage.md) |
+| STORAGE.BUCKET-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
+| WEBHOOKS.DELIVERY-1 · Delivering an event | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.DELIVERY-2 · The delivery record | unit | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.DELIVERY-3 · Resending | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.DELIVERY-4 · Deleting a failed delivery | unit, e2e | WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.EVENT-1 · A page event | unit, e2e | COMPONENTS.J-6b, WEBHOOKS.J-2a | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.EVENT-2 · The tree digest | unit | WEBHOOKS.J-3a | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.EVENT-3 · The request | unit, e2e | COMPONENTS.J-6b | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-1 · The delivery settings | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-2 · Where a setting comes from | unit | WEBHOOKS.J-1a, WEBHOOKS.J-1b | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-3 · The stored settings | unit | WEBHOOKS.J-1a | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-4 · The screen | unit, e2e | WEBHOOKS.J-1a, WEBHOOKS.J-1b | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-5 · Saving the settings | unit, e2e | WEBHOOKS.J-1a | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.SETTINGS-6 · Failed deliveries | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 
 ## Levels
 
 | Statement | unit | integration | e2e | contract | conformance | Document |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| ADM-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| AUTHN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
-| BLD-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
-| CFG-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
-| DEP-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| ENF-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| ENF-2 · No principal, no operation | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-4 · A demand names its resource exactly when it must | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-6 · Permitted fields | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| GRT-7 · Roles | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| MAN-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| PRV-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-3 · Showing a draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
-| RES-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
-| TIR-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHANGE-1 · Administration reads strictly and writes conditionally | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-1 · Every operation is checked first | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.CHECK-2 · No principal, no operation | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-2 · Declarations are merged when authorization is read | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.DECLARATION-3 · Declarations alone when the stored data is rejected or unreachable | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-2 · A grant | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-3 · A grant meets a demand | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-4 · A demand names its resource exactly when it must | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-6 · Permitted fields | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.GRANT-7 · Roles | unverified |  |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-2 · An absent manifest is created signed | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-3 · A rejected manifest is quarantined and replaced | required | wanted |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.MANIFEST-4 · The manifests exist before the instance serves |  | unverified |  |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| ACCESS.RESOLUTION-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
+| BUILD.RUN-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
+| CONFIG.FILE-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
+| CONTRACT.SIGNIN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| GCP.DEPLOYMENT-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
+| SDK.PREVIEW-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-3 · Showing a draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 
 ## Collaboration
 
@@ -930,38 +930,53 @@ flowchart LR
   doc3["Authorization in core"]
   doc4["Command-line interface"]
   doc5["Collections"]
-  doc6["Components and pages"]
-  doc7["Authentication contract"]
-  doc8["Database contract"]
-  doc9["Logging contract"]
-  doc10["Passkeys"]
-  doc11["Consumer SDK"]
-  doc12["Signing in core"]
-  doc13["Storage in core"]
-  doc14["Page webhooks"]
-  doc1 ---|AJ1a, AJ1c| doc9
-  doc2 ---|NJ9c, TJ2a, TJ3a| doc6
-  doc3 ---|XJ3c| doc10
-  doc4 ---|XJ1a, XJ5a| doc10
-  doc5 ---|OJ1b| doc8
-  doc5 ---|BJ3a| doc13
-  doc6 ---|NJ9a, NJ9b| doc11
-  doc6 ---|NJ8b| doc12
-  doc6 ---|NJ6b, NJ6c| doc14
-  doc7 ---|CJ1i| doc10
-  doc12 ---|WHJ3a, WHJ3b| doc14
+  doc6["Building and previewing a page"]
+  doc7["Component catalog"]
+  doc8["Pages and the page editor"]
+  doc9["Component code and publication"]
+  doc10["Authentication contract"]
+  doc11["Database contract"]
+  doc12["Logging contract"]
+  doc13["Passkeys"]
+  doc14["Consumer SDK"]
+  doc15["Signing in core"]
+  doc16["Storage in core"]
+  doc17["Page webhooks"]
+  doc1 ---|ACTIVITY.J-1a, ACTIVITY.J-1c| doc12
+  doc2 ---|AGENT.J-3a, COMPONENTS.J-9c| doc6
+  doc2 ---|AGENT.J-2a| doc7
+  doc2 ---|COMPONENTS.J-9c| doc8
+  doc2 ---|AGENT.J-2a| doc9
+  doc3 ---|PASSKEYS.J-3c| doc13
+  doc4 ---|PASSKEYS.J-1a, PASSKEYS.J-5a| doc13
+  doc5 ---|COLLECTIONS.J-1b| doc11
+  doc5 ---|STORAGE.J-3a| doc16
+  doc6 ---|COMPONENTS.J-5d| doc7
+  doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
+  doc6 ---|COMPONENTS.J-9a, COMPONENTS.J-9b| doc14
+  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc17
+  doc7 ---|COMPONENTS.J-5d| doc8
+  doc7 ---|AGENT.J-2a, COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1d, COMPONENTS.J-3d| doc9
+  doc8 ---|COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5c, COMPONENTS.J-5e, COMPONENTS.J-10a| doc9
+  doc8 ---|COMPONENTS.J-9a| doc14
+  doc8 ---|COMPONENTS.J-8b| doc15
+  doc10 ---|CONTRACT.J-1i| doc13
+  doc15 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc17
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/authorization.md"
   click doc4 "architecture/cli.md"
   click doc5 "architecture/collections.md"
-  click doc6 "architecture/components.md"
-  click doc7 "architecture/contracts/authentication.md"
-  click doc8 "architecture/contracts/database.md"
-  click doc9 "architecture/contracts/logging.md"
-  click doc10 "architecture/passkeys.md"
-  click doc11 "architecture/sdk.md"
-  click doc12 "architecture/signing.md"
-  click doc13 "architecture/storage.md"
-  click doc14 "architecture/webhooks.md"
+  click doc6 "architecture/components/build-and-preview.md"
+  click doc7 "architecture/components/catalog.md"
+  click doc8 "architecture/components/pages.md"
+  click doc9 "architecture/components/publication.md"
+  click doc10 "architecture/contracts/authentication.md"
+  click doc11 "architecture/contracts/database.md"
+  click doc12 "architecture/contracts/logging.md"
+  click doc13 "architecture/passkeys.md"
+  click doc14 "architecture/sdk.md"
+  click doc15 "architecture/signing.md"
+  click doc16 "architecture/storage.md"
+  click doc17 "architecture/webhooks.md"
 ```

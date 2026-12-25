@@ -18,7 +18,7 @@ beforeEach(() => {
 })
 
 describe('core vite.config.ts', () => {
-  it('BLD-2, LDR-14: forwards forbidInline and silentInline from readGenoaEnvironment to resolveKitTarget', async () => {
+  it('BUILD.RUN-2, CONFIG.LOADER-14: forwards forbidInline and silentInline from readGenoaEnvironment to resolveKitTarget', async () => {
     readGenoaEnvironment.mockReturnValue({
       root: '/project',
       file: '/project/genoa.config/production.ts',

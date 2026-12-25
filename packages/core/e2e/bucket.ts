@@ -27,7 +27,7 @@ export async function whileHeld<T> (name: string, action: () => Promise<T>): Pro
   }
 }
 
-/** The object of the pending sign-in that the token names (AUTHN-16). */
+/** The object of the pending sign-in that the token names (CONTRACT.SIGNIN-16). */
 export function pendingSignInName (token: string): string {
   return `.genoacms/security/sign-in/pending-${createHash('sha256').update(token, 'utf8').digest('hex')}.json`
 }

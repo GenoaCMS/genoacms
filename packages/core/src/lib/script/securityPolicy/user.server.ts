@@ -43,7 +43,7 @@ interface PolicyAdministrationView {
   degraded?: string
 }
 
-/** POL-3: a damaged policy is shown as the configured defaults, with why. */
+/** SIGNING.POLICY-3: a damaged policy is shown as the configured defaults, with why. */
 const policyShown = (stored: StoredPolicy): Pick<PolicyAdministrationView, 'policy' | 'degraded'> => {
   if (stored.state === 'damaged') return { policy: defaultPolicy(), degraded: stored.reason }
   const { sequence: _sequence, ...policy } = stored.policy
@@ -87,12 +87,12 @@ const writeUserSecurityPolicy = async (
   if (!parsed.ok) return { ok: false, reason: parsed.reason }
 
   try {
-    // POL-2
+    // SIGNING.POLICY-2
     const stored = await readStoredPolicy()
     await writePolicy(parsed.policy, { ...stored, version: expectedVersion })
-    // REG-7
+    // SIGNING.REGISTRY-7
     markSigningStateStale()
-    invalidateAccessPolicyCache() // RES-4
+    invalidateAccessPolicyCache() // ACCESS.RESOLUTION-4
   } catch (error) {
     // Someone else wrote between the read and this. Reporting it as a conflict is what lets the
     // screen reload rather than silently discarding whatever they changed.

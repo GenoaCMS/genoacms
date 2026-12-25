@@ -2,7 +2,7 @@ import { describe, it, expectTypeOf } from 'vitest'
 import type { ServiceAccount } from './serviceAccount.js'
 
 describe('ServiceAccount', () => {
-  it('COM-1: has the fields of a Google key file the client libraries read', () => {
+  it('GCP.SHARED-1: has the fields of a Google key file the client libraries read', () => {
     expectTypeOf<ServiceAccount>().toEqualTypeOf<{
       type: string
       project_id: string

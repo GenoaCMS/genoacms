@@ -20,7 +20,7 @@ function roundTrip (value: unknown): Json {
 
 describe('attribute inits', () => {
   it.each(attributeTypeInits)(
-    'CMP-3, CMP-4: a new $name attribute validates against its schema after a JSON round-trip',
+    'COMPONENTS.CATALOG-3, COMPONENTS.CATALOG-4: a new $name attribute validates against its schema after a JSON round-trip',
     ({ name, schema }) => {
       const validate = validator(attributeSchemaOf(name))
       expect(validate(roundTrip(buildAttribute(name, schema)))).toBe(true)
@@ -31,14 +31,14 @@ describe('attribute inits', () => {
   // JCS({"minimum": null}) and JCS({}) are different byte streams, so admitting
   // both shapes would mean two entries meaning the same thing sign differently.
   it.each(attributeTypeInits)(
-    'CMP-3: a new $name attribute names no unset constraint at all',
+    'COMPONENTS.CATALOG-3: a new $name attribute names no unset constraint at all',
     ({ schema }) => {
       const unset = ['minimum', 'maximum', 'multipleOf', 'minLength', 'maxLength', 'minItems', 'maxItems']
       expect(Object.keys(roundTrip(schema) as object).filter(key => unset.includes(key))).toEqual([])
     }
   )
 
-  it('CMP-3, CMP-4: rejects a number attribute whose unset fields are null', () => {
+  it('COMPONENTS.CATALOG-3, COMPONENTS.CATALOG-4: rejects a number attribute whose unset fields are null', () => {
     const validate = validator(schemas.numberAttributeSchema)
     const withNulls = buildAttribute('number', {
       type: 'number',
@@ -55,7 +55,7 @@ describe('attribute inits', () => {
     expect(validate(roundTrip(withNulls))).toBe(false)
   })
 
-  it('CMP-13: a document reference attribute starts with the fixed items, uniqueItems and no default', () => {
+  it('COMPONENTS.CATALOG-13: a document reference attribute starts with the fixed items, uniqueItems and no default', () => {
     const init = attributeTypeInits.find(({ name }) => name === ('documentReference' as AttributeType))
 
     expect(roundTrip(init?.schema)).toEqual({
@@ -76,7 +76,7 @@ describe('attribute inits', () => {
     })
   })
 
-  it('CMP-4: rejects an attribute carrying a flat sibling the schema already expresses', () => {
+  it('COMPONENTS.CATALOG-4: rejects an attribute carrying a flat sibling the schema already expresses', () => {
     // The other half of the rule: one place per fact. additionalProperties: false is
     // what stops a producer quietly reintroducing the duplication.
     const validate = validator(schemas.componentsAttributeSchema)
@@ -91,7 +91,7 @@ describe('attribute inits', () => {
 })
 
 describe('component entry', () => {
-  it('CMP-2, CMP-4: validates an entry containing one of every attribute type', () => {
+  it('COMPONENTS.CATALOG-2, COMPONENTS.CATALOG-4: validates an entry containing one of every attribute type', () => {
     const validate = validator(schemas.componentHeaderSchema)
     const attributes = Object.fromEntries(
       attributeTypeInits.map(({ name, schema }) => [name, buildAttribute(name, schema)])
@@ -106,7 +106,7 @@ describe('component entry', () => {
     expect(validate(roundTrip(entry))).toBe(true)
   })
 
-  it('CMP-4: rejects an entry still carrying an editing history', () => {
+  it('COMPONENTS.CATALOG-4: rejects an entry still carrying an editing history', () => {
     // Editing history moved into UndoRedoEnvelope, and an entry is now only what describes a
     // component — which is what makes it publishable and signable. Asserted rather than assumed,
     // because additionalProperties: false is the only thing enforcing it and a schema is easy to

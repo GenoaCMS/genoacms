@@ -7,7 +7,7 @@ import { Selection } from '#lib/script/selection/Selection.svelte.js'
  * A document reference is an array of path segments, so its JSON is its identity — the key this
  * selection has always used, now supplied by the shared `Selection` rather than restated.
  *
- * One instance per open collection (LST-3), never shared across collections.
+ * One instance per open collection (COLLECTIONS.LIST-3), never shared across collections.
  *
  * Nothing is added beyond the cap: unlike storage there is no second kind of thing to exclude, which
  * is why this is a facade rather than a subclass with behavior of its own.
@@ -64,7 +64,7 @@ class DocumentSelection {
 
 const SELECTION_CONTEXT = Symbol('document-selection')
 
-/** OF1: each open collection owns its selection, provided to the components beneath it. */
+/** COLLECTIONS.F-1: each open collection owns its selection, provided to the components beneath it. */
 function provideDocumentSelection (selection: DocumentSelection): void {
   setContext(SELECTION_CONTEXT, selection)
 }

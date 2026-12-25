@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
 describe('the marks', () => {
-  it('REG-4, POL-2: each mark is its own secret', async () => {
+  it('SIGNING.REGISTRY-4, SIGNING.POLICY-2: each mark is its own secret', async () => {
     const { readMark, checkAndAdvanceMark, recordMark } = await marks()
 
     await recordMark(POLICY_SEQUENCE_SECRET, 3, policyUnreadable)
@@ -35,7 +35,7 @@ describe('the marks', () => {
     expect(await checkAndAdvanceMark(POLICY_SEQUENCE_SECRET, 2, policyUnreadable)).toEqual({ ok: false, seen: 2, mark: 3 })
   })
 
-  it('REG-4, POL-2: a mark of another form names its own secret', async () => {
+  it('SIGNING.REGISTRY-4, SIGNING.POLICY-2: a mark of another form names its own secret', async () => {
     memorySecrets.set(REGISTRY_MARK, 'x')
     memorySecrets.set(POLICY_MARK, '05')
     const { readMark, checkAndAdvanceMark, recordMark } = await marks()

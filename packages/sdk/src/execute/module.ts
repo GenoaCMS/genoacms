@@ -1,4 +1,4 @@
-// RND-2, FD1
+// SDK.RENDER-2, SDK.D-1
 
 /** A module's exports, as `import()` yields them. */
 type ModuleNamespace = Record<string, unknown>
@@ -17,7 +17,7 @@ type Loaded<T> =
   | { ok: true, value: T }
   | { ok: false, reason: string }
 
-// RND-2, FD20
+// SDK.RENDER-2, SDK.D-20
 const importsBlobURLs = (): boolean =>
   typeof globalThis.window !== 'undefined' && typeof URL.createObjectURL === 'function'
 
@@ -26,7 +26,7 @@ const fromBlobURL: ModuleLoader = async (code) => {
   try {
     return await import(/* @vite-ignore */ url) as ModuleNamespace
   } finally {
-    // FD20
+    // SDK.D-20
     URL.revokeObjectURL(url)
   }
 }

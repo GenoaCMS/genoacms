@@ -9,7 +9,7 @@
   const { delivery }: Props = $props()
 </script>
 
-<!-- HKS-6 -->
+<!-- WEBHOOKS.SETTINGS-6 -->
 <Card class="space-y-3">
   {#if delivery.ok}
     {@const record = delivery.record}

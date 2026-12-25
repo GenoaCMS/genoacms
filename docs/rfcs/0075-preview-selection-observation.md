@@ -7,7 +7,7 @@ commits: [a04594ce, 40fa3c9f]
 audit: []
 depends: [72]
 architecture: [architecture/sdk.md]
-changes: [INI-1 breaking, PRV-5 editorial, PRV-6 added]
+changes: [SDK.INIT-1 breaking, SDK.PREVIEW-5 editorial, SDK.PREVIEW-6 added]
 commit-subject: "feat(sdk): expose selectedNode and onselection for preview highlight state (RFC-0075)"
 ---
 
@@ -19,7 +19,7 @@ commit-subject: "feat(sdk): expose selectedNode and onselection for preview high
 
 Consuming sites with non-DOM renderers (such as 3D canvases) can now read and subscribe to the node selected in the page editor through `genoa.selectedNode(page)` and `genoa.onselection(page, listener)`. The SDK feeds this state from the existing `highlight` preview message with zero wire protocol or editor changes.
 
-Implements `sdk.md` FU11 (observing editor selection) and FD29 (selection state beside the draft board) for issue #61.
+Implements `sdk.md` SDK.U-11 (observing editor selection) and SDK.D-29 (selection state beside the draft board) for issue #61.
 
 ```ts
 const focus = (nodeUid?: string) => { const mesh = artworks.get(nodeUid ?? ''); if (mesh) moveCameraTo(mesh.position) }
@@ -29,11 +29,11 @@ genoa.onselection('sala-3d', focus)
 
 ## Specification
 
-Adds PRV-6 (observing the editor's selection) and scenario FJ2d to `sdk.md`. Amends INI-1 (hoisting the SDK) as `breaking` because `Genoa` gains two required members, which breaks TypeScript consumers who implement `Genoa` by hand. Amends PRV-5 (interactive node selection and highlight) editorially to cross-reference PRV-6.
+Adds SDK.PREVIEW-6 (observing the editor's selection) and scenario SDK.J-2d to `sdk.md`. Amends SDK.INIT-1 (hoisting the SDK) as `breaking` because `Genoa` gains two required members, which breaks TypeScript consumers who implement `Genoa` by hand. Amends SDK.PREVIEW-5 (interactive node selection and highlight) editorially to cross-reference SDK.PREVIEW-6.
 
 ### Amended statements
 
-#### INI-1 · Hoisting the SDK
+#### SDK.INIT-1 · Hoisting the SDK
 
 `Genoa` gains two required members (`selectedNode` and `onselection`). Existing callers of `hoistGenoa` keep working unchanged, while consumers who implement `Genoa` by hand must provide both methods:
 
@@ -46,15 +46,15 @@ interface Genoa {
 }
 ```
 
-#### PRV-5 · Interactive node selection and highlight
+#### SDK.PREVIEW-5 · Interactive node selection and highlight
 
-Editorial: notes that the `highlight` message also updates the selection state in PRV-6 (observing the editor's selection). Hover, selection overlay, and click-to-select behaviors do not change.
+Editorial: notes that the `highlight` message also updates the selection state in SDK.PREVIEW-6 (observing the editor's selection). Hover, selection overlay, and click-to-select behaviors do not change.
 
 ### New statements
 
-#### PRV-6 · Observing the editor's selection
+#### SDK.PREVIEW-6 · Observing the editor's selection
 
-`Genoa` exposes `selectedNode(page)` and `onselection(page, listener)` from INI-1 (hoisting the SDK), fed by the existing `highlight` message in PRV-2 (the preview channel). The hoisted SDK holds at most one selection, `{ page, nodeUid }`, beside the draft board. Listeners may be added before `preview` is called and survive a reopened channel. The SDK does not check that `nodeUid` exists in any tree.
+`Genoa` exposes `selectedNode(page)` and `onselection(page, listener)` from SDK.INIT-1 (hoisting the SDK), fed by the existing `highlight` message in SDK.PREVIEW-2 (the preview channel). The hoisted SDK holds at most one selection, `{ page, nodeUid }`, beside the draft board. Listeners may be added before `preview` is called and survive a reopened channel. The SDK does not check that `nodeUid` exists in any tree.
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
@@ -66,14 +66,14 @@ Editorial: notes that the `highlight` message also updates the selection state i
 | Channel closed | `preview` close function runs or channel is replaced | Held selection is cleared and listeners of the held page receive `undefined`; listeners remain registered |
 | Subscribe while selected | `onselection(page, listener)` is called while `page` holds `nodeUid` | `listener(nodeUid)` runs synchronously during `onselection` |
 | Subscribe while unselected | `onselection(page, listener)` is called while `page` has no selection | `listener` is not called |
-| Local `selectNode` | Site calls `genoa.selectNode(page, nodeUid)` from PRV-5 (interactive node selection) | Does not change `selectedNode`; the editor's `highlight` remains the source of truth |
+| Local `selectNode` | Site calls `genoa.selectNode(page, nodeUid)` from SDK.PREVIEW-5 (interactive node selection) | Does not change `selectedNode`; the editor's `highlight` remains the source of truth |
 | Outside preview | Rendering-only hoist, production, or server | `selectedNode(page)` returns `undefined` and `onselection` never calls `listener` |
 
 Multiple listeners for one page are independent, and each stop function is idempotent. A listener stopped during delivery is not called. A listener that throws is reported with `console.error` while the others still run. If a newer selection replaces or clears the held value during delivery, remaining listeners are not given the stale value.
 
 ### Scenario
 
-**FJ2d. A non-DOM renderer follows the editor's selection.** INI-1, PRV-2, PRV-6.
+**SDK.J-2d. A non-DOM renderer follows the editor's selection.** SDK.INIT-1, SDK.PREVIEW-2, SDK.PREVIEW-6.
 
 ```mermaid
 sequenceDiagram
@@ -82,30 +82,30 @@ sequenceDiagram
   participant C as Consuming site
   participant E as SDK
   rect rgba(26,127,55,0.15)
-    C->>E: genoa.ondraft(page, show) and genoa.onselection(page, focus) (INI-1, PRV-6)
+    C->>E: genoa.ondraft(page, show) and genoa.onselection(page, focus) (SDK.INIT-1, SDK.PREVIEW-6)
   end
-  C->>E: genoa.preview({ origin }) (PRV-2)
+  C->>E: genoa.preview({ origin }) (SDK.PREVIEW-2)
   A->>P: select a node in the editor
-  P->>E: postMessage({ kind: 'highlight', page, nodeUid }) (PRV-2)
+  P->>E: postMessage({ kind: 'highlight', page, nodeUid }) (SDK.PREVIEW-2)
   rect rgba(26,127,55,0.15)
-    E->>C: focus(nodeUid) (PRV-6)
+    E->>C: focus(nodeUid) (SDK.PREVIEW-6)
   end
-  P->>E: postMessage({ kind: 'draft', id, draft, grant }) (PRV-2)
+  P->>E: postMessage({ kind: 'draft', id, draft, grant }) (SDK.PREVIEW-2)
   E->>C: show(draft)
   rect rgba(26,127,55,0.15)
-    C->>E: genoa.selectedNode(page) (PRV-6)
-    E-->>C: nodeUid (PRV-6)
+    C->>E: genoa.selectedNode(page) (SDK.PREVIEW-6)
+    E-->>C: nodeUid (SDK.PREVIEW-6)
   end
-  C->>E: close preview channel (PRV-2)
+  C->>E: close preview channel (SDK.PREVIEW-2)
   rect rgba(26,127,55,0.15)
-    E->>C: focus(undefined) (PRV-6)
+    E->>C: focus(undefined) (SDK.PREVIEW-6)
   end
 ```
 
 ## Non-goals
 
 - Changing the `genoacms.preview.v1` wire protocol or the page editor.
-- Changing PRV-5 (interactive node selection and highlight) DOM overlay or scroll behavior.
+- Changing SDK.PREVIEW-5 (interactive node selection and highlight) DOM overlay or scroll behavior.
 - Verifying that a highlighted `nodeUid` exists in the current page tree.
 - Adding framework-specific selection helpers in the Svelte, React, or Vue packages.
 - Putting selection subscriptions on `PageView` (which is recreated on every draft).
@@ -137,7 +137,7 @@ sequenceDiagram
 Create `packages/sdk/src/preview/selection.ts` mirroring `packages/sdk/src/preview/board.ts`:
 
 ```ts
-// PRV-6
+// SDK.PREVIEW-6
 type SelectionListener = (nodeUid?: string) => void
 
 interface SelectionBoard {
@@ -169,7 +169,7 @@ Internal rules for `createSelectionBoard()`:
   - In `highlight`: call both `inspector.highlight(page, nodeUid)` and `accepting.selection.highlight(page, nodeUid)`.
   - In `close`: call `accepting.selection.clear()` alongside `accepting.board.discard()`.
 - In `packages/sdk/src/hoist.ts`:
-  - Add `selectedNode` and `onselection` to `interface Genoa` with the exact JSDoc comments from `INI-1`.
+  - Add `selectedNode` and `onselection` to `interface Genoa` with the exact JSDoc comments from `SDK.INIT-1`.
   - Pass `selection: SelectionBoard = createSelectionBoard()` into `renderingGenoa` and expose `selectedNode: selection.selected` and `onselection: selection.follow`.
   - In `readingGenoa`: create one `selection = createSelectionBoard()`, pass it to `renderingGenoa` and `previewing`.
 - Framework packages (`packages/svelte`, `packages/react`, `packages/vue`) do not construct `Genoa` by hand (tests spread `{ ...genoa, ondraft }` from `hoistGenoa`), so no framework files need edits.
@@ -181,8 +181,8 @@ Internal rules for `createSelectionBoard()`:
 
 | File | Change |
 | :-- | :-- |
-| `packages/sdk/src/preview/selection.ts` | Create `createSelectionBoard()`, `SelectionBoard`, and `SelectionListener` for `PRV-6`. |
-| `packages/sdk/src/preview/selection.test.ts` | Add unit tests covering `PRV-6` selection board state, delivery, and re-entrancy. |
+| `packages/sdk/src/preview/selection.ts` | Create `createSelectionBoard()`, `SelectionBoard`, and `SelectionListener` for `SDK.PREVIEW-6`. |
+| `packages/sdk/src/preview/selection.test.ts` | Add unit tests covering `SDK.PREVIEW-6` selection board state, delivery, and re-entrancy. |
 | `packages/sdk/src/preview/channel.ts` | Forward `highlight` messages to `selection.highlight` and call `selection.clear()` on channel close. |
 | `packages/sdk/src/preview/channel.test.ts` | Add unit tests wiring `highlight`, `selectNode`, and channel close/reopen to `selectedNode` and `onselection`. |
 | `packages/sdk/src/hoist.ts` | Add `selectedNode` and `onselection` to `Genoa` and wire `createSelectionBoard()`. |
@@ -195,27 +195,27 @@ Internal rules for `createSelectionBoard()`:
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PRV-6: highlight sets, replaces across pages, and deduplicates the same selection` | Listeners on `home` and `about` | Highlight `home/a`, repeat `home/a`, highlight `about/b`, then `about/c` | `home` gets `['a', undefined]`, `about` gets `['b', 'c']`, and `selected` matches each step |
-| `PRV-6: null highlight clears only the held page and ignores other pages` | Held selection `home/a` with listeners on `home` and `about` | Highlight `about/null`, then `home/null`, then `home/null` again | `about` is never called; `home` gets `undefined` once and `selected('home')` is `undefined` |
-| `PRV-6: selection is held without listeners and delivered synchronously on subscribe` | Empty board with no listeners | Highlight `home/a`, then subscribe to `home` and `about` | `home` listener receives `'a'` during `follow`; `about` listener is not called |
-| `PRV-6: clear notifies the held page and keeps listeners registered` | Held selection `home/a` with listener on `home` | Call `clear()`, then highlight `home/b` | Listener receives `undefined` then `'b'`; `selected('home')` becomes `undefined` then `'b'` |
-| `PRV-6: duplicate listeners are independent and stop is idempotent` | Same callback registered twice on `home` | Stop the first twice, then highlight `home/a` | Callback runs once for `'a'` |
-| `PRV-6: stopped, throwing, and superseded listeners follow delivery guarantees` | Three listeners on `home`: first stops second or throws or highlights `home/new` | Highlight `home/old` | Stopped listener is skipped, throwing listener logs to `console.error` while others run, and superseded listeners never receive `'old'` |
+| `SDK.PREVIEW-6: highlight sets, replaces across pages, and deduplicates the same selection` | Listeners on `home` and `about` | Highlight `home/a`, repeat `home/a`, highlight `about/b`, then `about/c` | `home` gets `['a', undefined]`, `about` gets `['b', 'c']`, and `selected` matches each step |
+| `SDK.PREVIEW-6: null highlight clears only the held page and ignores other pages` | Held selection `home/a` with listeners on `home` and `about` | Highlight `about/null`, then `home/null`, then `home/null` again | `about` is never called; `home` gets `undefined` once and `selected('home')` is `undefined` |
+| `SDK.PREVIEW-6: selection is held without listeners and delivered synchronously on subscribe` | Empty board with no listeners | Highlight `home/a`, then subscribe to `home` and `about` | `home` listener receives `'a'` during `follow`; `about` listener is not called |
+| `SDK.PREVIEW-6: clear notifies the held page and keeps listeners registered` | Held selection `home/a` with listener on `home` | Call `clear()`, then highlight `home/b` | Listener receives `undefined` then `'b'`; `selected('home')` becomes `undefined` then `'b'` |
+| `SDK.PREVIEW-6: duplicate listeners are independent and stop is idempotent` | Same callback registered twice on `home` | Stop the first twice, then highlight `home/a` | Callback runs once for `'a'` |
+| `SDK.PREVIEW-6: stopped, throwing, and superseded listeners follow delivery guarantees` | Three listeners on `home`: first stops second or throws or highlights `home/new` | Highlight `home/old` | Stopped listener is skipped, throwing listener logs to `console.error` while others run, and superseded listeners never receive `'old'` |
 
 ### `packages/sdk/src/preview/channel.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PRV-6, PRV-2, FJ2d: highlight messages update selectedNode and onselection before and after drafts` | Framed hoist with `onselection('home', fn)` and open `preview` | Parent posts `highlight` for `home/n1` (before any draft), repeats `home/n1`, then posts `home/null` | `selectedNode('home')` tracks `'n1'` then `undefined`, and `fn` receives `['n1', undefined]` |
-| `PRV-6, PRV-5: selectNode does not change selectedNode without a highlight reply` | Open preview channel with `onselection('home', fn)` | Site calls `genoa.selectNode('home', 'n1')` | `selectedNode('home')` remains `undefined` and `fn` is not called |
-| `PRV-6, PRV-2: closing or replacing the preview channel clears selection and keeps listeners` | Open channel with held `home/n1` and listener on `home` | Close channel, reopen `preview`, then parent posts `highlight` `home/n2` | Listener receives `undefined` on close and `'n2'` after reopen |
+| `SDK.PREVIEW-6, SDK.PREVIEW-2, SDK.J-2d: highlight messages update selectedNode and onselection before and after drafts` | Framed hoist with `onselection('home', fn)` and open `preview` | Parent posts `highlight` for `home/n1` (before any draft), repeats `home/n1`, then posts `home/null` | `selectedNode('home')` tracks `'n1'` then `undefined`, and `fn` receives `['n1', undefined]` |
+| `SDK.PREVIEW-6, SDK.PREVIEW-5: selectNode does not change selectedNode without a highlight reply` | Open preview channel with `onselection('home', fn)` | Site calls `genoa.selectNode('home', 'n1')` | `selectedNode('home')` remains `undefined` and `fn` is not called |
+| `SDK.PREVIEW-6, SDK.PREVIEW-2: closing or replacing the preview channel clears selection and keeps listeners` | Open channel with held `home/n1` and listener on `home` | Close channel, reopen `preview`, then parent posts `highlight` `home/n2` | Listener receives `undefined` on close and `'n2'` after reopen |
 
 ### `packages/sdk/src/hoist.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `INI-1, PRV-6: rendering hoist returns undefined from selectedNode and never calls onselection` | Rendering-only `hoistGenoa({})` | Call `selectedNode('home')` and `onselection('home', fn)` then stop twice | `selectedNode` is `undefined`, `fn` is never called, and stopping does not throw |
-| `INI-1, PRV-6: onselection registered before preview receives highlights once opened` | Reading hoist in a framed window with `onselection('home', fn)` called before `preview` | Open `preview` and parent posts `highlight` `home/n1` | `fn` receives `'n1'` and `selectedNode('home')` returns `'n1'` |
+| `SDK.INIT-1, SDK.PREVIEW-6: rendering hoist returns undefined from selectedNode and never calls onselection` | Rendering-only `hoistGenoa({})` | Call `selectedNode('home')` and `onselection('home', fn)` then stop twice | `selectedNode` is `undefined`, `fn` is never called, and stopping does not throw |
+| `SDK.INIT-1, SDK.PREVIEW-6: onselection registered before preview receives highlights once opened` | Reading hoist in a framed window with `onselection('home', fn)` called before `preview` | Open `preview` and parent posts `highlight` `home/n1` | `fn` receives `'n1'` and `selectedNode('home')` returns `'n1'` |
 
 ## Steps
 
@@ -223,7 +223,7 @@ Internal rules for `createSelectionBoard()`:
 2. Tests: add the unit tests in `packages/sdk/src/preview/selection.test.ts`, `packages/sdk/src/preview/channel.test.ts`, and `packages/sdk/src/hoist.test.ts` as expected failures.
 3. Implementation: create `packages/sdk/src/preview/selection.ts`, wire it into `packages/sdk/src/preview/channel.ts` and `packages/sdk/src/hoist.ts`, update `packages/sdk/README.md`, and remove expected-failure markers without changing assertions.
 4. Run §Verification across `@genoacms/sdk` and the three framework packages to confirm type compatibility.
-5. Update `docs/architecture/sdk.md` to current (remove `**New**` markers and `State: new (RFC-0075)`, list the test files on `PRV-6`, and update `verified`), and set this RFC to `status: auditing` with `commits`. The falsification audit is skipped by the author's decision, so this RFC ends `auditing`.
+5. Update `docs/architecture/sdk.md` to current (remove `**New**` markers and `State: new (RFC-0075)`, list the test files on `SDK.PREVIEW-6`, and update `verified`), and set this RFC to `status: auditing` with `commits`. The falsification audit is skipped by the author's decision, so this RFC ends `auditing`.
 
 ## Verification
 
@@ -232,7 +232,7 @@ pnpm --filter @genoacms/sdk run build
 # expected: 0 errors
 
 pnpm --filter @genoacms/sdk run test
-# expected: all tests pass, including PRV-6, INI-1, and FJ2d
+# expected: all tests pass, including SDK.PREVIEW-6, SDK.INIT-1, and SDK.J-2d
 
 pnpm --filter @genoacms/svelte --filter @genoacms/react --filter @genoacms/vue run build
 # expected: 0 errors

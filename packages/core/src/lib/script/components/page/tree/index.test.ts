@@ -108,7 +108,7 @@ describe('pinning a publication', () => {
     expect(tree.uid).toBe('entry-dynamic')
   })
 
-  it('TRE-2: a node whose header is gone is prebuilt and unpinned even when its pointer is corrupt', async () => {
+  it('COMPONENTS.TREE-2: a node whose header is gone is prebuilt and unpinned even when its pointer is corrupt', async () => {
     const tree = await pageEntryToReadableTree(pageWith(HEADERLESS_CORRUPT))
 
     expect(tree.type).toBe('prebuilt')
@@ -116,7 +116,7 @@ describe('pinning a publication', () => {
     expect(tree).not.toHaveProperty('publicationId')
   })
 
-  it('TRE-2: carries uid and publicationId together or not at all', async () => {
+  it('COMPONENTS.TREE-2: carries uid and publicationId together or not at all', async () => {
     const dynamic = await pageEntryToReadableTree(pageWith('entry-dynamic'))
     const unpublished = await pageEntryToReadableTree(pageWith('entry-unpublished'))
 
@@ -124,7 +124,7 @@ describe('pinning a publication', () => {
     expect([unpublished.uid !== undefined, unpublished.publicationId !== undefined]).toEqual([false, false])
   })
 
-  it('TRE-2: keeps the pin the page was built with, even after a newer publication exists', async () => {
+  it('COMPONENTS.TREE-2: keeps the pin the page was built with, even after a newer publication exists', async () => {
     const before = await pageEntryToReadableTree(pageWith('entry-dynamic'))
     published['entry-dynamic'] = 'publication-newer'
 
@@ -134,7 +134,7 @@ describe('pinning a publication', () => {
     expect((await pageEntryToReadableTree(pageWith('entry-dynamic'))).publicationId).toBe('publication-newer')
   })
 
-  it('TRE-2: pins a prebuilt node too', async () => {
+  it('COMPONENTS.TREE-2: pins a prebuilt node too', async () => {
     // A prebuilt component's *code* is in the consuming
     // application, but its description is published and signed like any other — so it has a
     // publication, and a builder that still skipped it would leave the consumer calling the
@@ -145,7 +145,7 @@ describe('pinning a publication', () => {
     expect(tree.uid).toBe('entry-prebuilt')
   })
 
-  it('TRE-2: states the kind rather than leaving it to be inferred', async () => {
+  it('COMPONENTS.TREE-2: states the kind rather than leaving it to be inferred', async () => {
     // Both kinds are pinned now, so absence distinguishes nothing and the node has to say which it
     // is. It is what tells a consumer whether to expect code at the publication.
     const dynamic = await pageEntryToReadableTree(pageWith('entry-dynamic'))
@@ -155,7 +155,7 @@ describe('pinning a publication', () => {
     expect(prebuilt.type).toBe('prebuilt')
   })
 
-  it('TRE-2: leaves a component that was never published unpinned, but still typed', async () => {
+  it('COMPONENTS.TREE-2: leaves a component that was never published unpinned, but still typed', async () => {
     const tree = await pageEntryToReadableTree(pageWith('entry-unpublished'))
 
     expect(tree.type).toBe('dynamic')
@@ -163,7 +163,7 @@ describe('pinning a publication', () => {
     expect('uid' in tree).toBe(false)
   })
 
-  it('TRE-2: omits the key rather than writing undefined', async () => {
+  it('COMPONENTS.TREE-2: omits the key rather than writing undefined', async () => {
     // The tree is signed. Canonicalization drops an undefined member silently, so an explicit
     // `publicationId: undefined` would sign as though the key had never been written.
     const tree = await pageEntryToReadableTree(pageWith('entry-unpublished'))
@@ -179,7 +179,7 @@ describe('pinning a publication', () => {
 })
 
 describe('resolving list-valued attributes', () => {
-  it('TRE-3: resolves every link, in the order the author arranged them', async () => {
+  it('COMPONENTS.TREE-3: resolves every link, in the order the author arranged them', async () => {
     const tree = await pageEntryToReadableTree(pageWith('entry-dynamic', {
       a1: attribute('link', [
         { isExternal: true, url: 'https://example.com' },
@@ -190,7 +190,7 @@ describe('resolving list-valued attributes', () => {
     expect(tree.data.field).toEqual(['https://example.com', 'https://site.example/about'])
   })
 
-  it('TRE-3: resolves an empty link list to an empty list', async () => {
+  it('COMPONENTS.TREE-3: resolves an empty link list to an empty list', async () => {
     // What an author who filled nothing in leaves behind. It used to be a single blank link, which
     // resolved to a published link pointing at ''.
     const tree = await pageEntryToReadableTree(pageWith('entry-dynamic', {
@@ -200,7 +200,7 @@ describe('resolving list-valued attributes', () => {
     expect(tree.data.field).toEqual([])
   })
 
-  it('TRE-5, TRE-3: references are in the tree as stored, and no document is read', async () => {
+  it('COMPONENTS.TREE-5, COMPONENTS.TREE-3: references are in the tree as stored, and no document is read', async () => {
     const references = [{ collection: 'authors', id: 'a1' }, { collection: 'articles', id: 'b2' }]
     databaseReads.length = 0
 
@@ -212,7 +212,7 @@ describe('resolving list-valued attributes', () => {
     expect(databaseReads).toEqual([])
   })
 
-  it('TRE-3: resolves every storage resource', async () => {
+  it('COMPONENTS.TREE-3: resolves every storage resource', async () => {
     const tree = await pageEntryToReadableTree(pageWith('entry-dynamic', {
       a1: attribute('storageResource', [
         { bucket: 'b', name: 'one.png' },
@@ -243,7 +243,7 @@ describe('building a page', () => {
     lastModified: ''
   } as unknown as PageEntry)
 
-  it('TRE-1: building a page fails when a slot has fewer children than minItems', async () => {
+  it('COMPONENTS.TREE-1: building a page fails when a slot has fewer children than minItems', async () => {
     const raised = await pageEntryToReadableTree(slottedPage(['a'])).catch(error => error)
 
     expect(raised.code).toBe('pages/slot-under-minimum')
@@ -251,7 +251,7 @@ describe('building a page', () => {
     expect((await pageEntryToReadableTree(slottedPage(['a', 'b']))).data.slot).toHaveLength(2)
   })
 
-  it('TRE-1: building a page checks minItems on nested child nodes as well as the root', async () => {
+  it('COMPONENTS.TREE-1: building a page checks minItems on nested child nodes as well as the root', async () => {
     const nested = slottedPage(['child', 'b'])
     nested.contents.nodes.a = { uid: 'a', entryReference: 'entry-prebuilt', name: 'Leaf', data: {} } as never
     nested.contents.nodes.child = {

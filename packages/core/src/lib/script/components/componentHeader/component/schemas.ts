@@ -202,7 +202,7 @@ const documentReferenceItemsMetaSchema: Schema = {
   required: ['type', 'properties', 'required', 'additionalProperties']
 }
 
-// CMP-13
+// COMPONENTS.CATALOG-13
 const documentReferenceMetaSchema: Schema = {
   type: 'object',
   additionalProperties: false,
@@ -404,7 +404,7 @@ const listsEveryAttributeOnce = (header: ComponentHeader): boolean => {
     order.every(uid => Object.hasOwn(header.attributes, uid))
 }
 
-// CMP-4
+// COMPONENTS.CATALOG-4
 const isHeaderConsistent = (header: ComponentHeader): boolean =>
   hasKeyedUid(header) && listsEveryAttributeOnce(header)
 

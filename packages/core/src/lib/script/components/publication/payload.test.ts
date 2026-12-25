@@ -60,7 +60,7 @@ const build = (
 ) => buildComponentPublication(subject, header(headerOver), executables)
 
 describe('building a publication', () => {
-  it('PUB-4: carries everything a consumer needs to call the component', () => {
+  it('COMPONENTS.PUBLICATION-4: carries everything a consumer needs to call the component', () => {
     expect(build({}, [bundle()])).toMatchObject({
       uid: 'component-1',
       publicationId: 'publication-2',
@@ -73,7 +73,7 @@ describe('building a publication', () => {
     })
   })
 
-  it('PUB-4: carries the bundles as a list', () => {
+  it('COMPONENTS.PUBLICATION-4: carries the bundles as a list', () => {
     // A list rather than one bundle, so a second target is an extra element rather than a second
     // signed format — and so a page never has to pin a platform.
     const publication = build({}, [bundle()])
@@ -82,7 +82,7 @@ describe('building a publication', () => {
     expect(publication.executables?.[0]).toMatchObject({ platform: 'web-esmodule' })
   })
 
-  it('PUB-4: accepts several targets in one release', () => {
+  it('COMPONENTS.PUBLICATION-4: accepts several targets in one release', () => {
     const publication = build({}, [bundle(), bundle({ platform: 'android-dex' })])
 
     expect(publication.executables?.map(e => e.platform)).toEqual(['web-esmodule', 'android-dex'])
@@ -97,14 +97,14 @@ describe('a prebuilt component', () => {
     expect(publication.name).toBe('Hero')
   })
 
-  it('PUB-4: omits the key rather than writing an empty list', () => {
+  it('COMPONENTS.PUBLICATION-4: omits the key rather than writing an empty list', () => {
     // Under RFC 8785 `{}` and `{"executables":[]}` are different documents. A producer writing one
     // where another wrote the other would sign the same release two ways, and no consumer could tell
     // which was meant.
     expect('executables' in build({ type: 'prebuilt' })).toBe(false)
   })
 
-  it('PUB-4: is refused if it carries code', () => {
+  it('COMPONENTS.PUBLICATION-4: is refused if it carries code', () => {
     // Its code lives in the consuming application. A bundle here is either a description that was
     // swapped or a bundle nobody asked for, and the CMS should not be able to emit either.
     expect(() => build({ type: 'prebuilt' }, [bundle()]))
@@ -113,16 +113,16 @@ describe('a prebuilt component', () => {
 })
 
 describe('a dynamic component', () => {
-  it('PUB-4: is refused if it carries no code', () => {
+  it('COMPONENTS.PUBLICATION-4: is refused if it carries no code', () => {
     // It would verify and render nothing — kept apart from "this component was never published".
     expect(() => build({})).toThrow(PublicationPayloadError)
   })
 
-  it('PUB-4: is refused if its list of bundles is empty', () => {
+  it('COMPONENTS.PUBLICATION-4: is refused if its list of bundles is empty', () => {
     expect(() => build({}, [])).toThrow(PublicationPayloadError)
   })
 
-  it('PUB-4: is refused if two bundles claim the same platform', () => {
+  it('COMPONENTS.PUBLICATION-4: is refused if two bundles claim the same platform', () => {
     // Not a richer publication: one that does not say which bundle to run. Whichever a consumer
     // picked would be signed, so nothing downstream could report the ambiguity.
     expect(() => build({}, [bundle(), bundle({ executableCode: 'export default () => 2' })]))
@@ -137,7 +137,7 @@ describe('refusing a payload that would sign a claim nobody made', () => {
     ['a non-numeric timestamp', () => buildComponentPublication({ ...subject, publishedAt: NaN }, header(), [bundle()])],
     ['an empty bundle', () => build({}, [bundle({ executableCode: '   ' })])],
     ['a bundle with no platform', () => build({}, [bundle({ platform: '' })])]
-  ])('PUB-4: refuses %s', (_why, attempt) => {
+  ])('COMPONENTS.PUBLICATION-4: refuses %s', (_why, attempt) => {
     expect(attempt).toThrow(PublicationPayloadError)
   })
 
@@ -148,13 +148,13 @@ describe('refusing a payload that would sign a claim nobody made', () => {
 })
 
 describe('the digest that decides whether to publish again', () => {
-  it('PUB-2: ignores which publication carried the description', () => {
+  it('COMPONENTS.PUBLICATION-2: ignores which publication carried the description', () => {
     // The publication identifier is different every time by construction, so including it would make
     // every release count as changed and defeat `no change, no publication` entirely.
     expect(describingDigest(header())).toBe(describingDigest(header()))
   })
 
-  it('PUB-2: moves when the attribute order moves', () => {
+  it('COMPONENTS.PUBLICATION-2: moves when the attribute order moves', () => {
     // Reordering the attributes reorders the arguments, so this is a change even though every
     // attribute is the same one.
     const reordered = header({
@@ -168,7 +168,7 @@ describe('the digest that decides whether to publish again', () => {
     expect(describingDigest(reordered)).not.toBe(describingDigest(header()))
   })
 
-  it('PUB-2: moves when the kind changes', () => {
+  it('COMPONENTS.PUBLICATION-2: moves when the kind changes', () => {
     expect(describingDigest(header({ type: 'prebuilt' }))).not.toBe(describingDigest(header()))
   })
 })
@@ -212,7 +212,7 @@ describe('the prop names a publication carries', () => {
     expect((error as Error).message, type).toBe(message)
   }
 
-  it('PUB-4, CMP-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names', () => {
+  it('COMPONENTS.PUBLICATION-4, COMPONENTS.CATALOG-15: building a publication of either kind refuses empty, invalid, reserved, or duplicate prop names', () => {
     for (const type of KINDS) {
       expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
       expectRefusal(type, naming([{ uid: 'a', name: 'attr-1', title: 'One' }]), invalid('attr-1'))
@@ -221,14 +221,14 @@ describe('the prop names a publication carries', () => {
     }
   })
 
-  it('PUB-4, CMP-15: an empty prop name is refused with the titled or the untitled message', () => {
+  it('COMPONENTS.PUBLICATION-4, COMPONENTS.CATALOG-15: an empty prop name is refused with the titled or the untitled message', () => {
     for (const type of KINDS) {
       expectRefusal(type, naming([{ uid: 'a', name: '', title: 'Hero heading' }]), missingTitled('Hero heading', 'a'))
       expectRefusal(type, naming([{ uid: 'a', name: '', title: '' }]), missingUntitled('a'))
     }
   })
 
-  it('PUB-4: publishing refuses the first violation in attributeOrder', () => {
+  it('COMPONENTS.PUBLICATION-4: publishing refuses the first violation in attributeOrder', () => {
     const over = {
       ...naming([{ uid: 'a', name: '', title: 'One' }, { uid: 'b', name: 'key', title: 'Two' }]),
       attributeOrder: ['b', 'a']
@@ -237,7 +237,7 @@ describe('the prop names a publication carries', () => {
     for (const type of KINDS) expectRefusal(type, over, reserved('key'))
   })
 
-  it('PUB-2: changing an attribute\'s prop name changes describingDigest', () => {
+  it('COMPONENTS.PUBLICATION-2: changing an attribute\'s prop name changes describingDigest', () => {
     const before = header(naming([{ uid: 'a', name: '550e8400-e29b-41d4-a716-446655440000', title: 'Heading' }]))
     const after = header(naming([{ uid: 'a', name: 'heading', title: 'Heading' }]))
 

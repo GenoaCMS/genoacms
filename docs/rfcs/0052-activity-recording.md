@@ -7,7 +7,7 @@ commits: [f3b6f4c1, 70476dcd, 8f4582dc, 2ee1e330, 0092680d, aecbd3e0, 995d411e]
 audit: []
 depends: [51, 53]
 architecture: [architecture/activity.md, architecture/signing.md, architecture/storage.md]
-changes: [ACT-1 added, ACT-2 added, ACT-3 added, ACT-4 added, ACT-5 added, ACT-6 added, LOG-1 added, LOG-2 added, LOG-3 added, ENV-1 compatible, BRW-9 compatible]
+changes: [ACTIVITY.RECORD-1 added, ACTIVITY.RECORD-2 added, ACTIVITY.RECORD-3 added, ACTIVITY.RECORD-4 added, ACTIVITY.RECORD-5 added, ACTIVITY.RECORD-6 added, ACTIVITY.LOG-1 added, ACTIVITY.LOG-2 added, ACTIVITY.LOG-3 added, SIGNING.ENVELOPE-1 compatible, STORAGE.BROWSER-9 compatible]
 commit-subject: "feat(core): record activity through the logging contract (RFC-0052)"
 ---
 
@@ -17,51 +17,51 @@ commit-subject: "feat(core): record activity through the logging contract (RFC-0
 
 GenoaCMS has no server-side record of who changed components, pages, documents, storage,
 configuration, signing keys or access, nor of sign-ins, sign-outs or permission denials
-(`components.md` NF13, NF22; `agent-access.md` TF1; issue #32). RFC-0051 delivered the write-only
+(`components/` COMPONENTS.F-13, COMPONENTS.F-22; `agent-access.md` AGENT.F-1; issue #32). RFC-0051 delivered the write-only
 `logging` contract, the `logging` config stanza, `host.logging()`, and the Cloud Logging and
 CloudWatch Logs adapters. This RFC wires core to record activity through `host.logging()`,
-implementing `activity.md` ACT-1 to ACT-6 and LOG-1 to LOG-3. Failed sign-ins and refused MCP
-tokens (ACT-7) are not part of it: AD7 ties them to the sign-in and token limits
-(`contracts/authentication.md` AUTHN-8 to AUTHN-11 / RFC-0031, `agent-access.md` MCP-3). It
-depends on RFC-0053, whose signing key cache (`activity.md` AD5) keeps a recorded write from
+implementing `activity.md` ACTIVITY.RECORD-1 to ACTIVITY.RECORD-6 and ACTIVITY.LOG-1 to ACTIVITY.LOG-3. Failed sign-ins and refused MCP
+tokens (ACTIVITY.RECORD-7) are not part of it: ACTIVITY.D-7 ties them to the sign-in and token limits
+(`contracts/authentication.md` CONTRACT.SIGNIN-8 to CONTRACT.SIGNIN-11 / RFC-0031, `agent-access.md` AGENT.ENDPOINT-3). It
+depends on RFC-0053, whose signing key cache (`activity.md` ACTIVITY.D-5) keeps a recorded write from
 costing three secret-store round trips.
 
 1. **Signing type:** add `genoacms.activityEntry.v1` to `DOCUMENT_TYPES` in `signing/envelope.ts`
-   (ENV-1, LOG-1).
+   (SIGNING.ENVELOPE-1, ACTIVITY.LOG-1).
 2. **Actor attribution:** carry optional `email` and `address` on `AuthContext` without mutating
-   cached grant contexts, populated from the request in `hooks.server.ts` and `/mcp` (ACT-6, AD4).
+   cached grant contexts, populated from the request in `hooks.server.ts` and `/mcp` (ACTIVITY.RECORD-6, ACTIVITY.D-4).
 3. **Activity entry and emitter:** pure formatting, target bounding and `LogRecord` construction in
-   `activity/entry.ts` (ACT-6, LOG-1, LOG-2), and fail-open, 3,000 ms timeout-bounded signing and
-   `logging.write` in `activity/record.server.ts` (ACT-2, ACT-5, LOG-3).
+   `activity/entry.ts` (ACTIVITY.RECORD-6, ACTIVITY.LOG-1, ACTIVITY.LOG-2), and fail-open, 3,000 ms timeout-bounded signing and
+   `logging.write` in `activity/record.server.ts` (ACTIVITY.RECORD-2, ACTIVITY.RECORD-5, ACTIVITY.LOG-3).
 4. **Service-layer recording:** wrap every mutating `user.server.ts` / `agents/administration.server.ts`
-   operation with post-write `recordChange` / `recordResultChange` (ACT-1, ACT-2), add service
+   operation with post-write `recordChange` / `recordResultChange` (ACTIVITY.RECORD-1, ACTIVITY.RECORD-2), add service
    functions for the list screens' selections that record the whole selection with
-   `recordSelection` (ACT-2, AU14), record
-   sign-in and sign-out in `auth/auth.server.ts` (ACT-3), and record
-   `PermissionDeniedError` once at each request / MCP boundary (ACT-4).
+   `recordSelection` (ACTIVITY.RECORD-2, ACTIVITY.U-14), record
+   sign-in and sign-out in `auth/auth.server.ts` (ACTIVITY.RECORD-3), and record
+   `PermissionDeniedError` once at each request / MCP boundary (ACTIVITY.RECORD-4).
 5. **Tests:** unit tests for pure logic, timeout/fail-open, every service action, sessions and
-   denials; end-to-end tests in `packages/core/e2e/activity.test.ts` covering AJ1a to AJ1d, AJ2a
-   and AJ2c against real Cloud Logging (with signature verification against the instance's published
+   denials; end-to-end tests in `packages/core/e2e/activity.test.ts` covering ACTIVITY.J-1a to ACTIVITY.J-1d, ACTIVITY.J-2a
+   and ACTIVITY.J-2c against real Cloud Logging (with signature verification against the instance's published
    key manifest) and a separate fail-open build.
 
-**Amended after its falsification and scenario audit** (`activity.md` AS1; AU16, AU17):
-- ACT-4 says that each denial is recorded once, so a request meeting two records two (AF10, AU16);
+**Amended after its falsification and scenario audit** (`activity.md` ACTIVITY.S-1; ACTIVITY.U-16, ACTIVITY.U-17):
+- ACTIVITY.RECORD-4 says that each denial is recorded once, so a request meeting two records two (ACTIVITY.F-10, ACTIVITY.U-16);
 - moving a selection checks write permission on every counted item before refusing any, so a
-  person without it is denied (AF9, AU17; `storage.md` BRW-9);
+  person without it is denied (ACTIVITY.F-9, ACTIVITY.U-17; `storage.md` STORAGE.BROWSER-9);
 - the e2e harness verifies the key manifest's root signature, refuses a revoked key and keeps an
-  entry's metadata, and the scenario tests check what their scenarios record (AF8);
+  entry's metadata, and the scenario tests check what their scenarios record (ACTIVITY.F-8);
 - tests for what no test checked: denials ending a request in `handleError`, `load` and
-  `nextPage` (AF2), the wrappers and failed targets of ACT-1 and ACT-2 (AF3), the timeout and the
-  fail-open of signing (AF4), the edges of LOG-1's bounds (AF5), ACT-3's failed sign-in, awaiting
-  and address (AF6), and ACT-6's address and request identity (AF7).
+  `nextPage` (ACTIVITY.F-2), the wrappers and failed targets of ACTIVITY.RECORD-1 and ACTIVITY.RECORD-2 (ACTIVITY.F-3), the timeout and the
+  fail-open of signing (ACTIVITY.F-4), the edges of ACTIVITY.LOG-1's bounds (ACTIVITY.F-5), ACTIVITY.RECORD-3's failed sign-in, awaiting
+  and address (ACTIVITY.F-6), and ACTIVITY.RECORD-6's address and request identity (ACTIVITY.F-7).
 
-**Amended after its first e2e run** (`activity.md` AF11 to AF13):
-- ACT-4 says that the request's error is logged as it would be without the record, and
-  `handleError` logs what SvelteKit's default hook logged, which defining it had silenced (AF11);
+**Amended after its first e2e run** (`activity.md` ACTIVITY.F-11 to ACTIVITY.F-13):
+- ACTIVITY.RECORD-4 says that the request's error is logged as it would be without the record, and
+  `handleError` logs what SvelteKit's default hook logged, which defining it had silenced (ACTIVITY.F-11);
 - the e2e test of a denied page load checks that the page is refused, not that it answers 403,
-  which ZF6 leaves for its own RFC (AF12);
+  which ACCESS.F-6 leaves for its own RFC (ACTIVITY.F-12);
 - the e2e test of an agent's denied operation expects the denial of `db:collection:read`, which
-  `create_document` checks first (AF13).
+  `create_document` checks first (ACTIVITY.F-13).
 
 ## Files
 
@@ -69,26 +69,26 @@ costing three secret-store round trips.
 
 | File | Change |
 | :-- | :-- |
-| `packages/core/src/lib/script/signing/envelope.ts` | add `'genoacms.activityEntry.v1'` to `DOCUMENT_TYPES` (ENV-1, LOG-1) |
+| `packages/core/src/lib/script/signing/envelope.ts` | add `'genoacms.activityEntry.v1'` to `DOCUMENT_TYPES` (SIGNING.ENVELOPE-1, ACTIVITY.LOG-1) |
 | `packages/core/src/lib/script/signing/envelope.test.ts` | verify `genoacms.activityEntry.v1` is accepted by `sign` and `verify` |
-| `packages/core/src/lib/script/authorization/context.ts` | add optional `email?: string` and `address?: string` to `AuthContext`; export `withRequestIdentity` and `clientAddressOf` (AD4, ACT-6) |
-| `packages/core/src/lib/script/activity/entry.ts` | new: `ACTIVITY_ENTRY_TYPE`, `Actor`, `ActivityEntry`, `ActivityOutcome`, `ActivityTarget`, `buildActor`, `errorCodeOf`, `truncateUtf8`, `boundTarget`, `toLogRecord` (ACT-6, LOG-1, LOG-2) |
-| `packages/core/src/lib/script/activity/record.server.ts` | new: `ACTIVITY_TIMEOUT_MS = 3_000`, `SelectionOutcome`, `recordActivity`, `recordChange`, `recordResultChange`, `recordSelection`, `recordDenial`, `recordIfDenied` (ACT-2, ACT-4, ACT-5, LOG-3) |
+| `packages/core/src/lib/script/authorization/context.ts` | add optional `email?: string` and `address?: string` to `AuthContext`; export `withRequestIdentity` and `clientAddressOf` (ACTIVITY.D-4, ACTIVITY.RECORD-6) |
+| `packages/core/src/lib/script/activity/entry.ts` | new: `ACTIVITY_ENTRY_TYPE`, `Actor`, `ActivityEntry`, `ActivityOutcome`, `ActivityTarget`, `buildActor`, `errorCodeOf`, `truncateUtf8`, `boundTarget`, `toLogRecord` (ACTIVITY.RECORD-6, ACTIVITY.LOG-1, ACTIVITY.LOG-2) |
+| `packages/core/src/lib/script/activity/record.server.ts` | new: `ACTIVITY_TIMEOUT_MS = 3_000`, `SelectionOutcome`, `recordActivity`, `recordChange`, `recordResultChange`, `recordSelection`, `recordDenial`, `recordIfDenied` (ACTIVITY.RECORD-2, ACTIVITY.RECORD-4, ACTIVITY.RECORD-5, ACTIVITY.LOG-3) |
 | `packages/core/src/lib/script/activity/entry.test.ts` | new, by §Tests |
 | `packages/core/src/lib/script/activity/record.server.test.ts` | new, by §Tests |
-| `packages/core/src/lib/script/activity/selections.ts` | new: `SelectionOutcome`, and the three ways a selection runs: `untilFirstFailure`, `eachInTurn`, `allAtOnce` (ACT-2) |
-| `packages/core/src/lib/script/activity/services.server.test.ts` | new: unit tests covering every ACT-1 service action but the keys and the policy (succeeded, failed, denied), and the selections of ACT-2 |
+| `packages/core/src/lib/script/activity/selections.ts` | new: `SelectionOutcome`, and the three ways a selection runs: `untilFirstFailure`, `eachInTurn`, `allAtOnce` (ACTIVITY.RECORD-2) |
+| `packages/core/src/lib/script/activity/services.server.test.ts` | new: unit tests covering every ACTIVITY.RECORD-1 service action but the keys and the policy (succeeded, failed, denied), and the selections of ACTIVITY.RECORD-2 |
 | `packages/core/src/lib/script/activity/keys.server.test.ts` | new: `key.rotate`, `key.revoke` and `policy.update` against the real key resolution and memory secrets, which `services.server.test.ts`'s mocks would replace |
-| `packages/core/src/lib/script/activity/denials.server.test.ts` | new: ACT-4 at the routes that answer a denial themselves, and a denial recorded once across a selection and `handleError`; by the second amendment, the error `handleError` logs (ACT-4) |
-| `packages/core/src/routes/(admin)/components/editor/[componentId]/save.remote.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/publish.remote.ts`, `packages/core/src/routes/(admin)/components/editor/+page.server.ts`, `packages/core/src/routes/(admin)/components/registrar/+page.server.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | await `recordIfDenied(ctx, error)` in the catch that answers the denial; the answer is unchanged (ACT-4) |
-| `packages/core/src/lib/script/activity/sessions.server.test.ts` | new: ACT-3 sign-in and sign-out, with the session mocks of `auth.server.test.ts` |
+| `packages/core/src/lib/script/activity/denials.server.test.ts` | new: ACTIVITY.RECORD-4 at the routes that answer a denial themselves, and a denial recorded once across a selection and `handleError`; by the second amendment, the error `handleError` logs (ACTIVITY.RECORD-4) |
+| `packages/core/src/routes/(admin)/components/editor/[componentId]/save.remote.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/publish.remote.ts`, `packages/core/src/routes/(admin)/components/editor/+page.server.ts`, `packages/core/src/routes/(admin)/components/registrar/+page.server.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | await `recordIfDenied(ctx, error)` in the catch that answers the denial; the answer is unchanged (ACTIVITY.RECORD-4) |
+| `packages/core/src/lib/script/activity/sessions.server.test.ts` | new: ACTIVITY.RECORD-3 sign-in and sign-out, with the session mocks of `auth.server.test.ts` |
 | `packages/core/src/lib/script/components/componentHeader/user.server.ts` | wrap `registerUserComponentHeader`, `updateUserComponentHeader`, `undoUserComponentHeader`, `redoUserComponentHeader`, `deleteUserComponentHeader` with `recordChange` |
 | `packages/core/src/lib/script/components/editor/user.server.ts` | wrap `createUserComponent`, `saveUserComponentBody`, `undoUserComponentBody`, `redoUserComponentBody`, `deleteUserComponent` with `recordChange` |
 | `packages/core/src/lib/script/components/publication/user.server.ts` | wrap `publishUserComponent` with `recordChange` |
 | `packages/core/src/lib/script/components/page/user.server.ts` | wrap `createUserPage`, `editUserNode`, `addUserChildNode`, `moveUserNode`, `removeUserNode`, `setUserValues`, `setUserPreviewURL`, `stepUserPage`, `generateUserReadablePageTree`, `deleteUserPage` with `recordChange`; new `deleteUserPages` |
 | `packages/core/src/lib/script/database/user.server.ts` | wrap `createUserDocument`, `updateUserDocument`, `deleteUserDocument` with `recordChange`; new `deleteUserDocuments` |
-| `packages/core/src/lib/script/storage/user.server.ts` | wrap `uploadUserObject`, `createUserDirectory`, `moveUserObject`, `moveUserDirectory`, `deleteUserObject`, `deleteUserDirectory` with `recordChange`; new `uploadUserObjects`, `moveUserItems`, `deleteUserItems`, recorded per bucket (AU15) |
-| `packages/core/src/lib/script/storage/bulkResult.ts` | `actInTurn` is replaced by `bulkResultOf(outcome, nameOf)`, which logs `storage/item-failed: <name>` for each failed item and returns the `BulkResult` (BRW-14) |
+| `packages/core/src/lib/script/storage/user.server.ts` | wrap `uploadUserObject`, `createUserDirectory`, `moveUserObject`, `moveUserDirectory`, `deleteUserObject`, `deleteUserDirectory` with `recordChange`; new `uploadUserObjects`, `moveUserItems`, `deleteUserItems`, recorded per bucket (ACTIVITY.U-15) |
+| `packages/core/src/lib/script/storage/bulkResult.ts` | `actInTurn` is replaced by `bulkResultOf(outcome, nameOf)`, which logs `storage/item-failed: <name>` for each failed item and returns the `BulkResult` (STORAGE.BROWSER-14) |
 | `packages/core/src/lib/script/components/page/edits.ts` | export `sentValues`, which names the values an edit sends, for `editUserNode`'s target |
 | `packages/core/src/routes/(admin)/components/pages/+page.server.ts` | `deleteSelected` calls `deleteUserPages` and builds its `selection/partial` failure from the outcome |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts` | `deleteDocuments` calls `deleteUserDocuments` and rethrows `failed[0].error` when there is one |
@@ -98,25 +98,25 @@ costing three secret-store round trips.
 | `packages/core/src/lib/script/agents/administration.server.ts` | wrap `createAgent`, `updateAgent`, `reissueAgentToken`, `revokeAgent` with `recordChange` |
 | `packages/core/src/lib/script/securityPolicy/user.server.ts` | wrap `updateUserSecurityPolicy` with `recordResultChange` |
 | `packages/core/src/lib/script/signing/user.server.ts` | wrap `rotateUserSubordinateKey`, `revokeUserSubordinateKey` with `recordResultChange` (running post-write so `key.revoke` of the current key signs with the newly rotated key) |
-| `packages/core/src/lib/script/auth/auth.server.ts` | `login(..., address: string)`, a required parameter, records `session.sign-in` `succeeded`; `logout(cookies, actor: Actor \| undefined)` records `session.sign-out` `succeeded` when `actor` is set (ACT-3) |
+| `packages/core/src/lib/script/auth/auth.server.ts` | `login(..., address: string)`, a required parameter, records `session.sign-in` `succeeded`; `logout(cookies, actor: Actor \| undefined)` records `session.sign-out` `succeeded` when `actor` is set (ACTIVITY.RECORD-3) |
 | `packages/core/src/routes/login/+page.server.ts` | pass `clientAddressOf(event)` to `login` |
 | `packages/core/src/lib/script/auth/auth.server.test.ts` | pass `'127.0.0.1'` to every `login` call and `undefined` to every `logout` call; its mock of `#lib/script/host.server.js` gains `logging: async () => undefined`; no assertion changes |
 | `packages/core/src/lib/script/storage/user.server.test.ts`, `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts` | their mocks of `#lib/script/host.server.js` gain `logging: async () => undefined`; no assertion changes |
 | `packages/core/src/routes/+page.server.ts` | pass actor `{ subject, email, address }` from `locals.auth` and `clientAddressOf(event)` to `logout` |
-| `packages/core/src/hooks.server.ts` | attach `email` and `address` via `withRequestIdentity`; export `handleError` recording unhandled `PermissionDeniedError` (ACT-4, ACT-6), and, by the second amendment, logging the error with `logServerError` (ACT-4) |
-| `packages/core/src/lib/script/serverErrors.server.ts` | new, by the second amendment: `logServerError` (ACT-4) |
-| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.server.ts` | `uploadObject`, `move` and `delete` call `uploadUserObjects`, `moveUserItems` and `deleteUserItems` in place of `actInTurn` over single items; `await recordDenial(ctx, caught)` before returning `fail(403)` / `error(403)` on `PermissionDeniedError` (ACT-4) |
-| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/listing.remote.ts` | `await recordDenial(ctx, caught)` before `error(403)` on `PermissionDeniedError` (ACT-4) |
+| `packages/core/src/hooks.server.ts` | attach `email` and `address` via `withRequestIdentity`; export `handleError` recording unhandled `PermissionDeniedError` (ACTIVITY.RECORD-4, ACTIVITY.RECORD-6), and, by the second amendment, logging the error with `logServerError` (ACTIVITY.RECORD-4) |
+| `packages/core/src/lib/script/serverErrors.server.ts` | new, by the second amendment: `logServerError` (ACTIVITY.RECORD-4) |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.server.ts` | `uploadObject`, `move` and `delete` call `uploadUserObjects`, `moveUserItems` and `deleteUserItems` in place of `actInTurn` over single items; `await recordDenial(ctx, caught)` before returning `fail(403)` / `error(403)` on `PermissionDeniedError` (ACTIVITY.RECORD-4) |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/listing.remote.ts` | `await recordDenial(ctx, caught)` before `error(403)` on `PermissionDeniedError` (ACTIVITY.RECORD-4) |
 | `packages/core/src/lib/script/mcp/protocol.ts` | required fourth param `options: { onDenied: (ctx: AuthContext, error: PermissionDeniedError) => Promise<void> }` on `handleMessage`, awaited when a tool throws `PermissionDeniedError` |
 | `packages/core/src/lib/script/testing/mcp.ts` | the helper takes an optional `onDenied`, default `async () => {}`, and passes `{ onDenied }` to `handleMessage` |
-| `packages/core/src/routes/mcp/+server.ts` | attach `address` via `withRequestIdentity` and pass `onDenied: recordDenial` to `handleMessage` (ACT-4, ACT-6) |
+| `packages/core/src/routes/mcp/+server.ts` | attach `address` via `withRequestIdentity` and pass `onDenied: recordDenial` to `handleMessage` (ACTIVITY.RECORD-4, ACTIVITY.RECORD-6) |
 | `packages/core/src/lib/script/testing/host.ts` | add `setLoggingAdapter(adapter)` / `clearLoggingAdapter()` to `withDeclarations` so unit tests can capture `LogRecord`s |
 | `packages/core/src/lib/script/testing/signingKeys.ts` | `testKeyResolution` gains `markSigningStateStale: () => {}`, which the key and policy services now import (RFC-0053) |
 | `packages/core/evidence/permissionMatrix.ts`, `packages/core/evidence/permissionMatrix.test.ts` | the five selection operations join `matrixOperations`, with the permissions of their single-item twins in each role; each throws its first failure so a denial is seen |
 | `packages/core/genoa.config/e2e.ts` | add `logging` stanza using `@genoacms/adapter-gcp/logging` with `projectId: process.env.GENOACMS_E2E_LOGGING_PROJECT ?? projectId` and `logName: process.env.GENOACMS_E2E_LOG_NAME ?? 'genoacms-e2e'` |
-| `packages/core/e2e/build.ts`, `packages/core/e2e/globalSetup.ts`, `packages/core/e2e/server.ts` | generate a per-run `logName`, provide it to E2E tests, and build a second throwaway artifact (`.genoacms/build-failing-logging`) pointing at an unwritable GCP project for AJ1c; remove it on teardown |
-| `packages/core/e2e/activity.test.ts` | new: E2E tests covering AJ1a, AJ1b, AJ1c, AJ1d, AJ2a, AJ2c; by the second amendment, AJ1d's denied load checks that the page is refused (AF12), and its agent's denial names `db:collection:read` (AF13) |
-| `packages/core/e2e/activityLog.ts` | new: `verifiedEntries` and `settledEntries`, which read activity entries back from Cloud Logging and verify each against the published key manifest and key file (VFY-1) |
+| `packages/core/e2e/build.ts`, `packages/core/e2e/globalSetup.ts`, `packages/core/e2e/server.ts` | generate a per-run `logName`, provide it to E2E tests, and build a second throwaway artifact (`.genoacms/build-failing-logging`) pointing at an unwritable GCP project for ACTIVITY.J-1c; remove it on teardown |
+| `packages/core/e2e/activity.test.ts` | new: E2E tests covering ACTIVITY.J-1a, ACTIVITY.J-1b, ACTIVITY.J-1c, ACTIVITY.J-1d, ACTIVITY.J-2a, ACTIVITY.J-2c; by the second amendment, ACTIVITY.J-1d's denied load checks that the page is refused (ACTIVITY.F-12), and its agent's denial names `db:collection:read` (ACTIVITY.F-13) |
+| `packages/core/e2e/activityLog.ts` | new: `verifiedEntries` and `settledEntries`, which read activity entries back from Cloud Logging and verify each against the published key manifest and key file (SIGNING.VERIFY-1) |
 | `packages/core/e2e/client.ts` | new `signOut(server, cookie)`, which submits `?/logout` as the dashboard does |
 | `packages/core/package.json` | add `@google-cloud/logging` `^11` to `devDependencies` for `e2e/activity.test.ts` read-back |
 | `pnpm-lock.yaml` | updated lockfile for `@google-cloud/logging` in `@genoacms/core` devDependencies, and for the logging dependencies RFC-0051 added to the adapters |
@@ -227,32 +227,32 @@ function bulkResultOf<T> (outcome: SelectionOutcome<T>, nameOf: (item: T) => str
 
 ## Specification
 
-The added statements are as `activity.md` (ACT-1 to ACT-6, LOG-1 to LOG-3) gives them at this RFC's
-commit; their state becomes `new (RFC-0052)`. ACT-7 stays `new (no RFC yet)` (AD7).
+The added statements are as `activity.md` (ACTIVITY.RECORD-1 to ACTIVITY.RECORD-6, ACTIVITY.LOG-1 to ACTIVITY.LOG-3) gives them at this RFC's
+commit; their state becomes `new (RFC-0052)`. ACTIVITY.RECORD-7 stays `new (no RFC yet)` (ACTIVITY.D-7).
 
 The changed statement, with the inserted text marked:
 
 ### `architecture/signing.md`
 
-#### ENV-1 · The envelope (changed, compatible)
+#### SIGNING.ENVELOPE-1 · The envelope (changed, compatible)
 
 `… `type` is the versioned type of the document, defined with the document, such as
-`genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`)<ins> or
+`genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components/`)<ins> or
 `genoacms.activityEntry.v1` (`activity.md`)</ins>. …`
-The rest of ENV-1 is unchanged.
+The rest of SIGNING.ENVELOPE-1 is unchanged.
 
 ### Amended by the audit
 
-**ACT-4**, by the amendment. The first two sentences become:
+**ACTIVITY.RECORD-4**, by the amendment. The first two sentences become:
 
-> Each `PermissionDeniedError` (`authorization.md` GRT-5) that a request or MCP tool call meets
+> Each `PermissionDeniedError` (`authorization.md` ACCESS.GRANT-5) that a request or MCP tool call meets
 > writes `permission.denied`, outcome `denied`, target `{ permission, resource }`, `resource`
 > omitted for an instance-scoped permission, once however many boundaries it passes: a request that
 > meets two denials records two, and a selection records its first.
 
-The rest of ACT-4 is unchanged.
+The rest of ACTIVITY.RECORD-4 is unchanged.
 
-**ACT-4**, by the second amendment (AF11). Its last sentence becomes:
+**ACTIVITY.RECORD-4**, by the second amendment (ACTIVITY.F-11). Its last sentence becomes:
 
 > The write is awaited and fail-open, and the request is answered<ins>, and its error logged,</ins>
 > as it would be without the record<ins>: an unexpected error is logged with its stack and the stack
@@ -260,12 +260,12 @@ The rest of ACT-4 is unchanged.
 
 ### `architecture/storage.md`
 
-#### BRW-9 · Moving here (changed, compatible), by the amendment
+#### STORAGE.BROWSER-9 · Moving here (changed, compatible), by the amendment
 
-After `A directory moved into itself or below itself fails, as an item (BRW-14).`:
+After `A directory moved into itself or below itself fails, as an item (STORAGE.BROWSER-14).`:
 <ins>`Before moving anything, it needs write permission on every item it counts and on that item's
 destination; without it, nothing moves and the request is denied.`</ins>
-The rest of BRW-9 is unchanged.
+The rest of STORAGE.BROWSER-9 is unchanged.
 
 ### Details for the implementer
 
@@ -281,7 +281,7 @@ The rest of BRW-9 is unchanged.
   `packages/core/src/lib/script/serverErrors.server.ts`:
 
   ```ts
-  /** Logs a caught error as SvelteKit's default `handleError` does (ACT-4). */
+  /** Logs a caught error as SvelteKit's default `handleError` does (ACTIVITY.RECORD-4). */
   function logServerError (caught: CaughtError): void
   ```
 
@@ -296,20 +296,20 @@ The rest of BRW-9 is unchanged.
   the same subject from different addresses never overwrite each other's `address` or `email`.
 - **No work without a logging provider:** `recordActivity` calls `await host.logging()` first; when
   it resolves `undefined`, it returns immediately without loading signing keys, signing, or logging
-  anything (AU11, ACT-1).
+  anything (ACTIVITY.U-11, ACTIVITY.RECORD-1).
 - **Test mocks of the host:** a unit test that mocks `#lib/script/host.server.js` and reaches a
   recording function gives `logging: async () => undefined`; `recordActivity` calls `host.logging()`
   as the host declares it, with no optional call, so a mock without it shows as an
   `[genoacms:activity] unrecorded:` line on stderr.
-- **Timeout hygiene (LOG-3):** `recordActivity` races the full sign-and-write promise against a
+- **Timeout hygiene (ACTIVITY.LOG-3):** `recordActivity` races the full sign-and-write promise against a
   `setTimeout` of `ACTIVITY_TIMEOUT_MS` (3,000 ms) that rejects with `new Error('activity/timeout')`.
   Clear the timer in `finally` and attach a no-op `.catch(() => {})` on the sign-and-write promise
   so a late rejection after timeout never becomes an unhandled rejection in Node.
-- **Fail-open stderr format (ACT-5):** on any error (signing, `host.logging()`, `logging.write()`,
+- **Fail-open stderr format (ACTIVITY.RECORD-5):** on any error (signing, `host.logging()`, `logging.write()`,
   or timeout), call `console.error(\`[genoacms:activity] unrecorded: ${action}: ${message}\`)` and
   resolve `undefined`. Never include any actor email, submitted password, or bearer token in the
   stderr line.
-- **Target bounding (LOG-1, AD3):**
+- **Target bounding (ACTIVITY.LOG-1, ACTIVITY.D-3):**
   1. `truncateUtf8(value, 512)` iterates code points (`for (const cp of value)`), keeping the
      longest prefix whose UTF-8 byte length is ≤ 509, and appends `'…'` (3 UTF-8 bytes) whenever
      `Buffer.byteLength(value, 'utf8') > 512`.
@@ -321,7 +321,7 @@ The rest of BRW-9 is unchanged.
      `recordBytes(placeholder) > MAX_RECORD_BYTES` and at least one array member is non-empty, pop
      the last element of the longest array member and set `<name>Total` to its original length if
      not already set.
-- **Service action mapping (ACT-1, ACT-2):**
+- **Service action mapping (ACTIVITY.RECORD-1, ACTIVITY.RECORD-2):**
   - `component.register`: `registerUserComponentHeader` (`{ component: h.uid, name: h.name }` on
     success, `{ name: creation.name }` on fail) and `createUserComponent` (`{ component: uid, name }`
     on success, `{ name }` on fail). Do NOT also wrap `registerUserComponent` (it delegates to
@@ -365,7 +365,7 @@ The rest of BRW-9 is unchanged.
   - Selections from the list screens record as **Selections** below gives. The route unit tests
     keep the responses they assert; only `collections/[collectionName]/page.server.test.ts`, which
     mocks the service, changes the call it asserts (§Files).
-- **Selections (ACT-2, AU14):** each single-item function's body moves into a module-private
+- **Selections (ACTIVITY.RECORD-2, ACTIVITY.U-14):** each single-item function's body moves into a module-private
   function (`deletePage`, `deleteDocument`, `uploadObject`, `moveItem`, `deleteItem`) that records
   nothing; the exported single-item function is `recordChange` around it, and the selection function
   runs it per item and then awaits `recordSelection` once. Each keeps the route's present order:
@@ -378,7 +378,7 @@ The rest of BRW-9 is unchanged.
   - `uploadUserObjects`, `moveUserItems`, `deleteUserItems`: in turn, carrying on past a failure
     and returning the `SelectionOutcome`, which keeps each failure's error; the route turns it into
     the same `BulkResult` with `bulkResultOf`, which logs `storage/item-failed: <name>` as
-    `actInTurn` did (BRW-14). The permission matrix needs the errors to see a denial, which a
+    `actInTurn` did (STORAGE.BROWSER-14). The permission matrix needs the errors to see a denial, which a
     `BulkResult` drops. `moveUserItems` takes the route's below-itself check as `refuse`, so that a move
     into itself fails as an item (`storage/below-itself`). The routes keep `requireUserWrites` /
     `requireUserDeletes` before the call.
@@ -389,15 +389,15 @@ The rest of BRW-9 is unchanged.
   - The three storage selections group the outcome by bucket, in the order the buckets first appear
     in the selection, and call `recordSelection` once per bucket with that bucket's `done` and
     `failed` (`recordPerBucket`), so each bucket gets the entries, and the denial, of a selection of
-    its own (AU15). Moves and uploads only ever reach the route's bucket; a delete may reach several.
+    its own (ACTIVITY.U-15). Moves and uploads only ever reach the route's bucket; a delete may reach several.
   - `recordSelection` writes the `succeeded` entry when `done` is non-empty, then the `failed`
     entry when `failed` holds an item whose error is not a `PermissionDeniedError`, with `error`
     `errorCodeOf` of the first such item. Items failed by a `PermissionDeniedError` are in neither
-    entry; the first of them is recorded with `recordDenial` (ACT-4), because a route that catches
+    entry; the first of them is recorded with `recordDenial` (ACTIVITY.RECORD-4), because a route that catches
     it ends no request with it.
   - MCP tools and single-item routes (rename, create directory) keep calling the single-item
     functions, one entry each.
-- **No double-recording on denials (ACT-4):** `recordChange` and `recordResultChange` rethrow
+- **No double-recording on denials (ACTIVITY.RECORD-4):** `recordChange` and `recordResultChange` rethrow
   `PermissionDeniedError` without calling `recordActivity`. Denials are recorded at the
   request/MCP boundaries: `hooks.server.ts` `handleError`, storage `+page.server.ts`, storage
   `listing.remote.ts`, `/mcp` via `handleMessage`'s `onDenied` hook, `recordSelection` for an item
@@ -409,7 +409,7 @@ The rest of BRW-9 is unchanged.
   recorded again by `handleError`. `recordIfDenied(ctx | undefined, error)` records `error` when it
   is a `PermissionDeniedError` and `ctx` is set; `handleError` and those routes call it. Their
   answers are unchanged (found in review, 2026-11-29).
-- **E2E fail-open server (AJ1c):** `globalSetup.ts` first builds core with
+- **E2E fail-open server (ACTIVITY.J-1c):** `globalSetup.ts` first builds core with
   `GENOACMS_E2E_LOGGING_PROJECT=genoacms-unwritable-e2e-000000` and renames `.genoacms/build` to
   `.genoacms/build-failing-logging`, then runs the normal `buildCore()` with a unique
   `GENOACMS_E2E_LOG_NAME=genoacms-e2e-<runId>` into `.genoacms/build`. `globalSetup.ts` provides
@@ -418,11 +418,11 @@ The rest of BRW-9 is unchanged.
 
 ## Non-goals
 
-- Failed sign-ins and refused MCP tokens (`activity.md` ACT-7) and scenario `AJ2b`, with the
-  failed sign-in's email rule: AD7 ties them to RFC-0031 (`AUTHN-8` to `AUTHN-11`) and `MCP-3`.
+- Failed sign-ins and refused MCP tokens (`activity.md` ACTIVITY.RECORD-7) and scenario `ACTIVITY.J-2b`, with the
+  failed sign-in's email rule: ACTIVITY.D-7 ties them to RFC-0031 (`CONTRACT.SIGNIN-8` to `CONTRACT.SIGNIN-11`) and `AGENT.ENDPOINT-3`.
 - Caching subordinate key derivation or throttling `governingPolicy()` due-rotation checks
-  (`activity.md` AD5, `signing.md` POL-1): RFC-0053.
-- Fixing `authorization.md` ZF6 (converting unhandled `PermissionDeniedError` from 500 to 403 on
+  (`activity.md` ACTIVITY.D-5, `signing.md` SIGNING.POLICY-1): RFC-0053.
+- Fixing `authorization.md` ACCESS.F-6 (converting unhandled `PermissionDeniedError` from 500 to 403 on
   non-storage routes): `handleError` records the denial without changing the HTTP status.
 - Selections over MCP: every MCP tool acts on one item, and keeps one entry per call.
 - Reading activity entries back in core, `/activity` UI, dashboard changes, MCP `list_activity`, or
@@ -430,236 +430,236 @@ The rest of BRW-9 is unchanged.
 
 ## Tests
 
-- `packages/core/src/lib/script/signing/envelope.test.ts` (unit) › `ENV-1, LOG-1: genoacms.activityEntry.v1 signs and verifies`:
+- `packages/core/src/lib/script/signing/envelope.test.ts` (unit) › `SIGNING.ENVELOPE-1, ACTIVITY.LOG-1: genoacms.activityEntry.v1 signs and verifies`:
   given a payload and subordinate signing key, when signed as `genoacms.activityEntry.v1` and
   verified under the key's public key, then `verify` returns `{ valid: true, payload }`.
 - `packages/core/src/lib/script/activity/entry.test.ts` (unit):
-  - `ACT-6: buildActor builds person and agent actors with fallback address`: given person and
+  - `ACTIVITY.RECORD-6: buildActor builds person and agent actors with fallback address`: given person and
     `agent:` `AuthContext`s with and without `address`, then `kind`, `subject`, `email`, and
-    `address` (`'unknown'` when absent) match ACT-6, and `withRequestIdentity` does not mutate the
+    `address` (`'unknown'` when absent) match ACTIVITY.RECORD-6, and `withRequestIdentity` does not mutate the
     original context.
-  - `LOG-1: errorCodeOf extracts coded prefixes and falls back to error`: given
+  - `ACTIVITY.LOG-1: errorCodeOf extracts coded prefixes and falls back to error`: given
     `'conflict/modified-since: details'`, `'permission-denied: …'`, `'Something broke'`, and
     `'UPPER/case: x'`, then the results are `'conflict/modified-since'`, `'permission-denied'`,
     `'error'`, and `'error'`.
-  - `LOG-1: boundTarget truncates strings at 512 UTF-8 bytes on whole code points`: given a string
+  - `ACTIVITY.LOG-1: boundTarget truncates strings at 512 UTF-8 bytes on whole code points`: given a string
     of multi-byte emoji and `é` exceeding 512 UTF-8 bytes, then the result ends with `'…'`, has no
     lone surrogate, and has UTF-8 byte length ≤ 512.
-  - `LOG-1: boundTarget caps arrays at 50 elements with <name>Total`: given `{ items: 75 names }`,
+  - `ACTIVITY.LOG-1: boundTarget caps arrays at 50 elements with <name>Total`: given `{ items: 75 names }`,
     then `items` has length 50 and `itemsTotal` is 75.
-  - `LOG-1: boundTarget trims longest array until serialized LogRecord with reserved signature fits in 64 KiB`:
+  - `ACTIVITY.LOG-1: boundTarget trims longest array until serialized LogRecord with reserved signature fits in 64 KiB`:
     given 50 strings full of quotes/control characters whose JSON expansion exceeds 65,536 bytes
     once the 4,412-byte ML-DSA-65 signature is reserved, then `boundTarget` drops trailing elements,
     sets `<name>Total`, and the signed `LogRecord` satisfies `recordBytes(record) <= MAX_RECORD_BYTES`.
-  - `LOG-2: toLogRecord maps entry and signed envelope to LogRecord`: given a person entry and an
+  - `ACTIVITY.LOG-2: toLogRecord maps entry and signed envelope to LogRecord`: given a person entry and an
     anonymous entry, then `at`, `severity: 'notice'`, `category: 'activity'`, `labels` (`action`,
-    plus `subject` only when non-anonymous) and `payload` (the `SignedEnvelope`) match LOG-2.
+    plus `subject` only when non-anonymous) and `payload` (the `SignedEnvelope`) match ACTIVITY.LOG-2.
 - `packages/core/src/lib/script/activity/record.server.test.ts` (unit):
-  - `ACT-1, LOG-3: without a logging provider nothing is signed or written`: given `host.logging()`
+  - `ACTIVITY.RECORD-1, ACTIVITY.LOG-3: without a logging provider nothing is signed or written`: given `host.logging()`
     resolving `undefined`, when `recordActivity` runs, then it resolves without calling
     `getCurrentSigningKey`.
-  - `LOG-1, LOG-2, LOG-3: recordActivity signs with the current subordinate key and awaits write`:
+  - `ACTIVITY.LOG-1, ACTIVITY.LOG-2, ACTIVITY.LOG-3: recordActivity signs with the current subordinate key and awaits write`:
     given a configured memory logging adapter, when `recordActivity` runs, then one `LogRecord` is
     written, `record.payload` verifies with `verify(..., 'genoacms.activityEntry.v1', publicKey)`,
     and `recordActivity` resolves only after `write` resolves.
-  - `ACT-5, LOG-3: a failing write logs to stderr without throwing or leaking email/token`: given a
+  - `ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a failing write logs to stderr without throwing or leaking email/token`: given a
     logging adapter whose `write` rejects, when `recordActivity` runs for a person actor, then it
     resolves without throwing, stderr contains `[genoacms:activity] unrecorded: <action>: <reason>`,
     and stderr contains neither the actor's email nor any token.
-  - `ACT-5, LOG-3: a write exceeding 3,000 ms times out cleanly without unhandled rejection`: given a
+  - `ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a write exceeding 3,000 ms times out cleanly without unhandled rejection`: given a
     logging adapter whose `write` never resolves (and one that rejects after 4,000 ms), using fake
     timers, when 3,000 ms elapse, then `recordActivity` resolves, logs `activity/timeout`, leaves no
     dangling timers, and triggers no unhandled rejection.
 - `packages/core/src/lib/script/activity/services.server.test.ts` (unit):
-  - `ACT-1, ACT-2: every change operation records succeeded with its documented action and target`:
-    exercises every change action in ACT-1 (components, pages, documents including `document.create`
+  - `ACTIVITY.RECORD-1, ACTIVITY.RECORD-2: every change operation records succeeded with its documented action and target`:
+    exercises every change action in ACTIVITY.RECORD-1 (components, pages, documents including `document.create`
     with assigned `document` id, storage, roles, accounts distinguishing `account.create` vs
     `account.update`, and agents; the keys and the security policy are in `keys.server.test.ts`)
     against memory adapters and asserts each emitted
     `LogRecord`'s `action`, `target`, `outcome: 'succeeded'`, and valid ML-DSA-65 signature.
-  - `ACT-2: a failed change records failed with its error code and rethrows`: given a stale version
+  - `ACTIVITY.RECORD-2: a failed change records failed with its error code and rethrows`: given a stale version
     conflict on a page edit, a locked `createUserRole` returning `{ ok: false, reason }`, and a
     missing document update, then each emits `outcome: 'failed'` with the expected `error` code and
     returns/throws its original failure.
-  - `ACT-2, ACT-4: a denied change records permission.denied once at the boundary, never as a failed change`:
+  - `ACTIVITY.RECORD-2, ACTIVITY.RECORD-4: a denied change records permission.denied once at the boundary, never as a failed change`:
     given a principal without permission calling a service through `handleMessage` with `onDenied`,
     then exactly one `permission.denied` record (`outcome: 'denied'`, `{ permission, resource? }`)
     is emitted and no `<action>` `failed` record is emitted.
-  - `ACT-2: a selection done whole writes one succeeded entry`: given three pages deleted with
+  - `ACTIVITY.RECORD-2: a selection done whole writes one succeeded entry`: given three pages deleted with
     `deleteUserPages`, then exactly one `page.delete` record is written, `outcome: 'succeeded'`,
     `target: { pages: [the three names] }`.
-  - `ACT-2: a partly failed selection writes one succeeded and one failed entry`: given four storage
+  - `ACTIVITY.RECORD-2: a partly failed selection writes one succeeded and one failed entry`: given four storage
     items deleted with `deleteUserItems` where the second and fourth fail with
     `storage/not-found: …`, then exactly two `storage.delete` records are written: `succeeded` with
     `items` the first and third, and `failed` with `items` the second and fourth and
     `error: 'storage/not-found'`; and the outcome has `done` the first and third, and `failed` the
     second and fourth.
-  - `ACT-2: a selection that stops at a failure lists no item it never attempted`: given pages
+  - `ACTIVITY.RECORD-2: a selection that stops at a failure lists no item it never attempted`: given pages
     `a`, `b`, `c` where deleting `b` fails, when `deleteUserPages` runs, then the `succeeded`
     record lists `[a]`, the `failed` record lists `[b]`, and neither holds `c`.
-  - `ACT-2, ACT-4: an item denied in a selection is a denial, not a failure`: given a selection of
+  - `ACTIVITY.RECORD-2, ACTIVITY.RECORD-4: an item denied in a selection is a denial, not a failure`: given a selection of
     two documents where deleting the second throws `PermissionDeniedError`, when
     `deleteUserDocuments` runs, then a `succeeded` record lists the first, one `permission.denied`
     record is written, and no `failed` record is.
-  - `ACT-2, LOG-1: a selection of 75 items writes its first 50 names and the total`: given 75
+  - `ACTIVITY.RECORD-2, ACTIVITY.LOG-1: a selection of 75 items writes its first 50 names and the total`: given 75
     storage items deleted, then one `succeeded` record has 50 `items` and `itemsTotal: 75`.
-  - `ACT-2: a storage selection across buckets writes the entries of each bucket under its name`:
+  - `ACTIVITY.RECORD-2: a storage selection across buckets writes the entries of each bucket under its name`:
     given items `a` and `c` in bucket A and `b` in bucket B, deleted with `deleteUserItems` in the
     order `a`, `b`, `c`, where deleting `c` fails with `storage/not-found: …`, then three
     `storage.delete` records are written in order: `succeeded` `{ bucket: A, items: [a] }`, `failed`
     `{ bucket: A, items: [c] }` with `error: 'storage/not-found'`, and `succeeded`
     `{ bucket: B, items: [b] }`.
 - `packages/core/src/lib/script/activity/denials.server.test.ts` (unit, real recorder, memory adapters):
-  - `ACT-4: saving code without components:code answers as before and records the denial`, and
-    likewise `ACT-4: publishing without components:modify answers as before and records the denial`:
+  - `ACTIVITY.RECORD-4: saving code without components:code answers as before and records the denial`, and
+    likewise `ACTIVITY.RECORD-4: publishing without components:modify answers as before and records the denial`:
     given a principal with only `components:read`, when the remote function runs, then it answers
     `{ status: 'fail' }` and one `permission.denied` record is written.
-  - `ACT-4: deleting selected code components without permission answers 409 and records the denial`,
-    `ACT-4: deleting selected components without permission answers 409 and records the denial`:
+  - `ACTIVITY.RECORD-4: deleting selected code components without permission answers 409 and records the denial`,
+    `ACTIVITY.RECORD-4: deleting selected components without permission answers 409 and records the denial`:
     given that principal and a confirmed selection of one component, when `deleteSelected` runs,
     then it answers 409 and one `permission.denied` record is written.
-  - `ACT-4: opening a page without pages:read answers 404 and records the denial`: given that
+  - `ACTIVITY.RECORD-4: opening a page without pages:read answers 404 and records the denial`: given that
     principal, when the page layout loads, then it answers 404 and one record is written.
-  - `ACT-4: a denial a selection recorded is not recorded again when the request ends with it`:
+  - `ACTIVITY.RECORD-4: a denial a selection recorded is not recorded again when the request ends with it`:
     given two documents where deleting the second is denied, when the collection's `delete` action
     throws the denial and `handleError` receives it, then one `permission.denied` record is written.
 - `packages/core/src/lib/script/activity/sessions.server.test.ts` (unit):
-  - `ACT-3: sign-in and sign-out record succeeded entries`: given a successful `login` and `logout`,
+  - `ACTIVITY.RECORD-3: sign-in and sign-out record succeeded entries`: given a successful `login` and `logout`,
     then `session.sign-in` (`{ provider }`) and `session.sign-out` (`{}`) are written with the
     person actor and address.
 - `packages/core/src/lib/script/activity/keys.server.test.ts` (unit): the `key.rotate`, `key.revoke`
   and `policy.update` cases of the first services test, against the real key resolution: each
   record is signed, and `key.revoke` of the current key verifies against the newly rotated key.
 - `packages/core/e2e/activity.test.ts` (e2e, against built core and real Cloud Logging):
-  - `AJ2a, ACT-3: signing in records a verified session.sign-in entry`: given an administrator signing
+  - `ACTIVITY.J-2a, ACTIVITY.RECORD-3: signing in records a verified session.sign-in entry`: given an administrator signing
     in on `/login`, then Cloud Logging holds an entry under `logName` with
     `labels.genoacms_category="activity"` and `labels.genoacms_action="session.sign-in"` whose
-    `jsonPayload` verifies against the instance's published key manifest (`VFY-1`).
-  - `AJ1a, ACT-1, ACT-2, ACT-6, LOG-1, LOG-2: changes by a person and by an agent record verified entries`:
+    `jsonPayload` verifies against the instance's published key manifest (`SIGNING.VERIFY-1`).
+  - `ACTIVITY.J-1a, ACTIVITY.RECORD-1, ACTIVITY.RECORD-2, ACTIVITY.RECORD-6, ACTIVITY.LOG-1, ACTIVITY.LOG-2: changes by a person and by an agent record verified entries`:
     given an administrator creating a document via the UI and an agent calling `create_component`
     over `/mcp`, then Cloud Logging holds verified `document.create` (with `{ collection, document }`)
     and `component.register` (`actor.kind: 'agent'`) entries matching the actors and targets.
-  - `AJ1b, ACT-2, LOG-1: a failed change records a verified failed entry`: given a component the
+  - `ACTIVITY.J-1b, ACTIVITY.RECORD-2, ACTIVITY.LOG-1: a failed change records a verified failed entry`: given a component the
     agent registered and saved once, when it saves again with the version it read before that save
     over `/mcp`, then the tool refuses with `conflict/modified-since` and Cloud Logging holds a
     verified `component.header.save` entry with `outcome: 'failed'` and
     `error: 'conflict/modified-since'`. The e2e agent is a Builder, with no database permission, so
     a document update would be denied, not fail.
-  - `AJ1d, ACT-4: a denied operation records a verified permission.denied entry`: given a restricted
+  - `ACTIVITY.J-1d, ACTIVITY.RECORD-4: a denied operation records a verified permission.denied entry`: given a restricted
     user hitting a forbidden storage action (403) and an agent calling a forbidden MCP tool, then
     Cloud Logging holds verified `permission.denied` entries (one each, no duplicates).
-  - `AJ2c, ACT-3: signing out records a verified session.sign-out entry`: given the signed-in user
+  - `ACTIVITY.J-2c, ACTIVITY.RECORD-3: signing out records a verified session.sign-out entry`: given the signed-in user
     submitting logout, then the session ends and Cloud Logging holds a verified `session.sign-out`
     entry.
-  - `AJ1c, ACT-5, LOG-3: a failing logging provider does not block sign-in or changes`: given the
+  - `ACTIVITY.J-1c, ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a failing logging provider does not block sign-in or changes`: given the
     second server build pointed at an unwritable GCP logging project, when an administrator signs in
     and creates a document, then both succeed and server stderr contains
     `[genoacms:activity] unrecorded:` with no email or token.
 
-By the amendment (AS1):
+By the amendment (ACTIVITY.S-1):
 - `packages/core/src/lib/script/activity/denials.server.test.ts` (unit):
-  - `ACT-4: a denial that ends a request in handleError is recorded`: given a principal and a
+  - `ACTIVITY.RECORD-4: a denial that ends a request in handleError is recorded`: given a principal and a
     `PermissionDeniedError` nothing recorded, when `handleError` runs with it, then one
     `permission.denied` entry with that `permission` and `resource` is written.
-  - `ACT-4: a denial in the storage page's load is recorded once`: given a principal without
+  - `ACTIVITY.RECORD-4: a denial in the storage page's load is recorded once`: given a principal without
     `storage:read` on the bucket, when the contents page's `load` rejects and `handleError` runs
     with its error, then one entry is written.
-  - `ACT-4: a denial in nextPage is recorded once`: as above, for `listing.remote.ts`'s
+  - `ACTIVITY.RECORD-4: a denial in nextPage is recorded once`: as above, for `listing.remote.ts`'s
     `nextPage`.
-  - `ACT-4: a request that meets two denials records two`: given a principal with neither
+  - `ACTIVITY.RECORD-4: a request that meets two denials records two`: given a principal with neither
     `pages:read` nor `components:read`, when `/components/pages/<page>`'s layout `load` rejects
     and `handleError` runs with its error, then two entries are written, one per permission.
 - `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/actions.test.ts` (unit)
-  › `ACT-4, BRW-9: moving only items below themselves without write permission is denied`: given a
+  › `ACTIVITY.RECORD-4, STORAGE.BROWSER-9: moving only items below themselves without write permission is denied`: given a
   principal with `storage:read` only and a selection of one directory moved into itself, when
   `move` runs, then it answers 403 with `permission-denied` and calls no storage service.
   Expected to fail until the code changes.
 - `packages/core/src/lib/script/activity/services.server.test.ts` (unit):
-  - `ACT-1: deleting a component the user registered records component.delete`: given a component
+  - `ACTIVITY.RECORD-1: deleting a component the user registered records component.delete`: given a component
     registered through `registerUserComponentHeader`, when `deleteUserComponent` resolves, then one
     `component.delete` entry with `{ component }` is written.
-  - `ACT-2: uploading a selection records storage.upload per bucket` and `ACT-2: moving a selection
+  - `ACTIVITY.RECORD-2: uploading a selection records storage.upload per bucket` and `ACTIVITY.RECORD-2: moving a selection
     records storage.move with its destination`: given two items, when `uploadUserObjects` and
     `moveUserItems` resolve, then one `succeeded` entry each, with both items, and for the move
     `destination` the directory.
-  - `ACT-1: a failed create records the target of a failure`: given each of `createUserDocument`,
+  - `ACTIVITY.RECORD-1: a failed create records the target of a failure`: given each of `createUserDocument`,
     `registerUserComponentHeader`, `createUserComponent` and `addUserChildNode` failing after its
     permission check, then the `failed` entry's target is `{ collection }`, `{ name }`, `{ name }`
     and `{ page, node: <parent> }`.
-  - `ACT-2: a selection with nothing done writes no succeeded entry`: given a selection whose every
+  - `ACTIVITY.RECORD-2: a selection with nothing done writes no succeeded entry`: given a selection whose every
     item fails, then only a `failed` entry is written.
-  - `ACT-2: a selection's failed entry carries the first failure's code`: given two items failing
+  - `ACTIVITY.RECORD-2: a selection's failed entry carries the first failure's code`: given two items failing
     with `storage/unavailable` and then `storage/not-found`, then the `failed` entry's `error`
     is `storage/unavailable`.
-  - `ACT-1: a read writes no entry`: given `getUserComponentHeader`, `listUserComponentCatalog`
+  - `ACTIVITY.RECORD-1: a read writes no entry`: given `getUserComponentHeader`, `listUserComponentCatalog`
     and `openUserPageEntry` resolving, then no entry is written.
 - `packages/core/src/lib/script/activity/record.server.test.ts` (unit):
-  - `LOG-3: a write is given 3000 ms`: given `logging.write` resolving after 2,999 ms, then the
+  - `ACTIVITY.LOG-3: a write is given 3000 ms`: given `logging.write` resolving after 2,999 ms, then the
     entry is recorded and nothing is logged; given 3,000 ms, then `[genoacms:activity] unrecorded:`
     is logged.
-  - `LOG-3: a fast write leaves no timer`: given `logging.write` resolving at once, when
+  - `ACTIVITY.LOG-3: a fast write leaves no timer`: given `logging.write` resolving at once, when
     `recordActivity` resolves, then `vi.getTimerCount()` is 0.
-  - `ACT-5, LOG-3: signing that does not answer is cut at the timeout`: given
+  - `ACTIVITY.RECORD-5, ACTIVITY.LOG-3: signing that does not answer is cut at the timeout`: given
     `getCurrentSigningKey` never resolving, when `recordActivity` runs, then it resolves after
     3,000 ms and the unrecorded line is logged.
-  - `ACT-5: signing that rejects is logged, not thrown`: given `getCurrentSigningKey` rejecting,
+  - `ACTIVITY.RECORD-5: signing that rejects is logged, not thrown`: given `getCurrentSigningKey` rejecting,
     then `recordActivity` resolves and the unrecorded line is logged.
-- `packages/core/src/lib/script/activity/entry.test.ts` (unit), at each edge of LOG-1:
-  - `LOG-1: error codes at the edge of the pattern`: `a/b` and `a-b/c` are kept; `foo/`, `a//b`,
+- `packages/core/src/lib/script/activity/entry.test.ts` (unit), at each edge of ACTIVITY.LOG-1:
+  - `ACTIVITY.LOG-1: error codes at the edge of the pattern`: `a/b` and `a-b/c` are kept; `foo/`, `a//b`,
     `/a` and `A/b` become `error`.
-  - `LOG-1: a string of 512 bytes is kept, one of 513 is cut to 509 and …`.
-  - `LOG-1: an array of 50 elements is kept without a total, one of 51 keeps 50 and its total`.
-  - `LOG-1: an entry too large loses the last element of its longest array`: given two arrays, the
+  - `ACTIVITY.LOG-1: a string of 512 bytes is kept, one of 513 is cut to 509 and …`.
+  - `ACTIVITY.LOG-1: an array of 50 elements is kept without a total, one of 51 keeps 50 and its total`.
+  - `ACTIVITY.LOG-1: an entry too large loses the last element of its longest array`: given two arrays, the
     longer one loses its last elements, in order, and the shorter one none.
 - `packages/core/src/lib/script/activity/sessions.server.test.ts` (unit):
-  - `ACT-3: a failed sign-in writes no entry`: given wrong credentials, when `login` fails, then no
+  - `ACTIVITY.RECORD-3: a failed sign-in writes no entry`: given wrong credentials, when `login` fails, then no
     entry is written.
-  - `ACT-3: sign-in and sign-out wait for their entries`: given `logging.write` held open, when
+  - `ACTIVITY.RECORD-3: sign-in and sign-out wait for their entries`: given `logging.write` held open, when
     `login` and then `logout` run, then neither resolves until its write is released.
-  - `ACT-3, ACT-6: the sign-in route records the client's address`: given the login action with
+  - `ACTIVITY.RECORD-3, ACTIVITY.RECORD-6: the sign-in route records the client's address`: given the login action with
     `getClientAddress()` answering `203.0.113.7`, then the entry's `actor.address` is
     `203.0.113.7`.
-- `packages/core/src/lib/script/activity/entry.test.ts` (unit) › `ACT-6: the client address`:
+- `packages/core/src/lib/script/activity/entry.test.ts` (unit) › `ACTIVITY.RECORD-6: the client address`:
   `clientAddressOf` answers what `getClientAddress` answers, and `unknown` when it throws or
   the event has none; `withRequestIdentity` leaves out a member that is `undefined`.
-- `packages/core/src/routes/mcp/server.test.ts` (unit) › `ACT-6: an MCP call records the request's
+- `packages/core/src/routes/mcp/server.test.ts` (unit) › `ACTIVITY.RECORD-6: an MCP call records the request's
   address`: given a tool call that records with `getClientAddress()` answering `203.0.113.7`, then
   the entry's `actor.address` is `203.0.113.7`.
 - `packages/core/e2e/activity.test.ts` (e2e), by the amendment, with the harness of §Details:
-  `AJ1a`, `AJ2a` and `AJ2c` check that `actor.address` is an IP address, not `unknown`, and
+  `ACTIVITY.J-1a`, `ACTIVITY.J-2a` and `ACTIVITY.J-2c` check that `actor.address` is an IP address, not `unknown`, and
   that each entry's labels hold `genoacms_category: activity` and its action and its severity is
-  `NOTICE`; `AJ1d` checks the exact `permission` and `resource`, for the agent's `create_document`
-  `db:collection:read` on `test`, by the second amendment (AF13); `AJ1c` checks that both the
-  sign-in and the change were reported unrecorded; `AJ2c` checks `target: {}`. And
-  `AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry`: given a
+  `NOTICE`; `ACTIVITY.J-1d` checks the exact `permission` and `resource`, for the agent's `create_document`
+  `db:collection:read` on `test`, by the second amendment (ACTIVITY.F-13); `ACTIVITY.J-1c` checks that both the
+  sign-in and the change were reported unrecorded; `ACTIVITY.J-2c` checks `target: {}`. And
+  `ACTIVITY.J-1d, ACTIVITY.RECORD-4: a page whose load is denied records a verified permission.denied entry`: given a
   principal with `storage:bucket:read` only, when it opens `/collections/authors`, then the page
-  is refused, its response not `ok`, by the second amendment (AF12), and one verified
+  is refused, its response not `ok`, by the second amendment (ACTIVITY.F-12), and one verified
   `permission.denied` entry names `db:collection:read` on `authors`.
 
-By the second amendment (AF11), each running `hooks.server.ts`'s `handleError` with a principal
+By the second amendment (ACTIVITY.F-11), each running `hooks.server.ts`'s `handleError` with a principal
 and `console.error` spied on:
 - `packages/core/src/lib/script/activity/denials.server.test.ts` (unit):
-  - `ACT-4: an unexpected error is logged with the stack of each of its causes`: given an `Error`
+  - `ACTIVITY.RECORD-4: an unexpected error is logged with the stack of each of its causes`: given an `Error`
     whose `cause` is another `Error`, when `handleError` runs with `kind: 'unknown'`, then
     `console.error` is called with the error's stack and then the cause's, and nothing else, and
     `handleError` returns `undefined`, leaving the answer as it is.
-  - `ACT-4: a thrown value that is not an Error is logged as a string`: given `kind: 'unknown'` and
+  - `ACTIVITY.RECORD-4: a thrown value that is not an Error is logged as a string`: given `kind: 'unknown'` and
     the error `42`, then `console.error` is called once with `'42'`.
-  - `ACT-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or
+  - `ACTIVITY.RECORD-4: a cause that is not an Error ends the chain, logged as a string, and a stack empty or
     undefined is not logged`: given an `Error` whose cause is an `Error` with `stack` `''`, whose
     cause is an `Error` with `stack` `undefined` and cause `42`, then
     `console.error` is called with the first error's stack and then `'42'`, and nothing else.
-  - `ACT-4: a denial that ends a request is recorded and logged`: given a `PermissionDeniedError`
+  - `ACTIVITY.RECORD-4: a denial that ends a request is recorded and logged`: given a `PermissionDeniedError`
     with `kind: 'unknown'`, then one `permission.denied` entry is written and `console.error` is
     called with the denial's stack.
-  - `ACT-4: a remote function's invalid arguments are logged with their issues`: given
+  - `ACTIVITY.RECORD-4: a remote function's invalid arguments are logged with their issues`: given
     `kind: 'validation'` and issues `[{ message: 'Expected string' }]`, then `console.error` is
     called once with `'Remote function schema validation failed:'` and those issues.
-  - `ACT-4: an app or framework error is not logged`: given `kind: 'app'` with
+  - `ACTIVITY.RECORD-4: an app or framework error is not logged`: given `kind: 'app'` with
     `{ status: 403, message: 'permission-denied' }`, and `kind: 'framework'` with
     `{ status: 404, message: 'Not Found' }`, then `console.error` is not called.
-- `packages/core/e2e/collections.test.ts` (e2e): `OJ1d, COL-2, COL-7: an unsigned dynamic
-  definition is refused with collection/unverifiable` and `OJ1d, COL-2: a name that resolves to
+- `packages/core/e2e/collections.test.ts` (e2e): `COLLECTIONS.J-1d, COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-7: an unsigned dynamic
+  definition is refused with collection/unverifiable` and `COLLECTIONS.J-1d, COLLECTIONS.CATALOG-2: a name that resolves to
   nothing fails with collection/not-found`, unchanged, pass again: the server's output holds the
   error's code.
 
@@ -684,23 +684,23 @@ and `console.error` spied on:
    `e2e/activity.test.ts`.
 7. **Changeset & Verification.** Add `.changeset/activity-recording.md`, run §Verification, and
    commit the code with the subject of this RFC. Then, in a documents commit, bring `activity.md`
-   ACT-1 to ACT-6 and LOG-1 to LOG-3 and `signing.md` ENV-1 to current with their `Test:` lines,
+   ACTIVITY.RECORD-1 to ACTIVITY.RECORD-6 and ACTIVITY.LOG-1 to ACTIVITY.LOG-3 and `signing.md` SIGNING.ENVELOPE-1 to current with their `Test:` lines,
    and set this RFC `status: auditing` with `commits`.
 8. **Audit.** Falsification audit of every statement this RFC adds or changes by an agent that did
    not write the code; findings amend this RFC (WORKFLOW §8.2). Then `status: implemented` with
-   `audit` (done: `activity.md` AS1).
-9. **Amendment.** The findings and decisions of AS1 in `activity.md`, then this RFC, separately.
+   `audit` (done: `activity.md` ACTIVITY.S-1).
+9. **Amendment.** The findings and decisions of ACTIVITY.S-1 in `activity.md`, then this RFC, separately.
    Then the tests of §Tests by the amendment and the e2e harness (`test(core): RFC-0052's audit
    tests`), the move test marked `it.fails`. Then the move action (`fix(core): moving a selection
-   checks every item's permission first (RFC-0052)`). Then ACT-4 and BRW-9 by §Amended by the
-   audit, AF2 to AF10 fixed, the commits added to `commits`. The amended statements are audited
+   checks every item's permission first (RFC-0052)`). Then ACTIVITY.RECORD-4 and STORAGE.BROWSER-9 by §Amended by the
+   audit, ACTIVITY.F-2 to ACTIVITY.F-10 fixed, the commits added to `commits`. The amended statements are audited
    again.
-10. **Second amendment.** AF11 to AF13 in `activity.md`, then this RFC, separately. Then the tests
+10. **Second amendment.** ACTIVITY.F-11 to ACTIVITY.F-13 in `activity.md`, then this RFC, separately. Then the tests
     of §Tests by the second amendment, the five unit tests that fail before the fix marked
-    `it.fails`, and the two e2e assertions of AJ1d (`test(core): RFC-0052's error log tests`). Then
+    `it.fails`, and the two e2e assertions of ACTIVITY.J-1d (`test(core): RFC-0052's error log tests`). Then
     `serverErrors.server.ts` and `handleError`, the markers removed (`fix(core): handleError logs
-    what SvelteKit's default hook logged (RFC-0052)`). Then ACT-4 by §Amended by the audit, AF11
-    to AF13 fixed, the commits added to `commits`. ACT-4 is audited again.
+    what SvelteKit's default hook logged (RFC-0052)`). Then ACTIVITY.RECORD-4 by §Amended by the audit, ACTIVITY.F-11
+    to ACTIVITY.F-13 fixed, the commits added to `commits`. ACTIVITY.RECORD-4 is audited again.
 
 ## Verification
 
@@ -731,15 +731,15 @@ open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLO
 - Handling both throwing services (`recordChange`) and `{ ok, reason }` result-returning services
   (`recordResultChange`) prevents configuration/policy/key refusals from being mislogged as
   `succeeded`.
-- Leaving ACT-7 to its own RFC keeps anonymous traffic from costing signatures and billed writes
-  before RFC-0031 and MCP-3 bound it (AD7).
+- Leaving ACTIVITY.RECORD-7 to its own RFC keeps anonymous traffic from costing signatures and billed writes
+  before RFC-0031 and AGENT.ENDPOINT-3 bound it (ACTIVITY.D-7).
 - A selection costs at most two signatures and two writes, and at most two timeouts when the provider
-  stalls, whatever its size; its array targets and their bound (AD3) are used as designed.
+  stalls, whatever its size; its array targets and their bound (ACTIVITY.D-3) are used as designed.
 - Depending on RFC-0053, the release that lets operators turn the record on does not add secret
   round trips to every write.
 - `withRequestIdentity` preserves `GrantCache` immutability so concurrent requests for one subject
   never clobber each other's client address.
-- Building a separate throwaway artifact for AJ1c lets the E2E suite verify real Cloud Logging
+- Building a separate throwaway artifact for ACTIVITY.J-1c lets the E2E suite verify real Cloud Logging
   fail-open behavior without mocking or touching the main E2E build.
 
 **Cons & trade-offs**
@@ -759,7 +759,7 @@ open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLO
   not exported; a SvelteKit release that changes what its default logs is not followed until
   someone notices it.
 - By the second amendment, a denial that ends a request outside storage is still answered 500
-  (ZF6). The e2e test of AJ1d checks only that it is refused, so it will not notice ZF6's fix
+  (ACCESS.F-6). The e2e test of ACTIVITY.J-1d checks only that it is refused, so it will not notice ACCESS.F-6's fix
   turning it into 403, nor a regression from 403 back to 500 after it.
 - By the amendment, a person who may write the items but not a destination below one of them is
   now denied the whole move, where an item below itself used to fail alone.

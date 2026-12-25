@@ -39,7 +39,7 @@ const PAGE_TREE_DOCUMENT: DocumentType = 'genoacms.pageTree.v1'
 /** An envelope known to carry a page tree. See `executable.ts` for why `Omit` and not a generic. */
 type SignedPageTree = Omit<SignedEnvelope, 'payload'> & { payload: ReadablePageNode }
 
-// PGE-11
+// COMPONENTS.PAGE-11
 const readablePageTreePath = (name: string): string => `${pageReadableTreePath}/${name}`
 
 /**

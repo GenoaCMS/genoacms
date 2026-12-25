@@ -31,10 +31,10 @@ function strippedSchema (schema: unknown): unknown {
   return Object.fromEntries(entries.map(([keyword, value]) => [keyword, strippedEntry(keyword, value)]))
 }
 
-// DOC-8, COL-5, OD17
+// COLLECTIONS.DOCUMENT-8, COLLECTIONS.CATALOG-5, COLLECTIONS.D-17
 const stripReferenceAnnotations = (schema: JsonSchema): JsonSchema => strippedSchema(schema) as JsonSchema
 
-// DOC-8, M18
+// COLLECTIONS.DOCUMENT-8, M18
 const validatorOf = (schema: JsonSchema): Validate => {
   const key = schema as object
   let validate = validators.get(key)
@@ -74,7 +74,7 @@ const describedIssues = (issues: ValidationIssue[], readable: PermittedFields): 
   return visible.length === issues.length ? visible : [...visible, HIDDEN_FIELDS]
 }
 
-/** DOC-8, OU7: throws DocumentValidationError when the document does not match the schema. */
+/** COLLECTIONS.DOCUMENT-8, COLLECTIONS.U-7: throws DocumentValidationError when the document does not match the schema. */
 function validateDocument (schema: JsonSchema, document: unknown, readable: PermittedFields): void {
   const validate = validatorOf(schema)
   if (!validate(document as never)) throw new DocumentValidationError(describedIssues(issuesOf(validate), readable))

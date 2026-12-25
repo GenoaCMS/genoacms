@@ -7,7 +7,7 @@ import RefusalBox from './RefusalBox.vue'
 /** What the published page was refused with, for as long as no draft is shown in its place. */
 const props = defineProps<{ name: string, refusal: Refusal }>()
 
-// FD15
+// SDK.D-15
 const drafted = shallowRef(false)
 let unfollow = (): void => {}
 onMounted(() => {

@@ -42,7 +42,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('a picked document', () => {
-  it('PGE-17, DOC-1, DOC-2: a picked document is read as the user', async () => {
+  it('COMPONENTS.PAGE-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user', async () => {
     memoryDatabase.set('authors', 'a1', { name: 'Ada', role: 'editor' })
 
     const picked = await pickedDocument({ collection: 'authors', id: 'a1' })
@@ -56,7 +56,7 @@ describe('a picked document', () => {
     expect(everyCollection.thrown).toMatchObject({ resource: '*' })
   })
 
-  it('PGE-17: a malformed reference is refused with 400', async () => {
+  it('COMPONENTS.PAGE-17: a malformed reference is refused with 400', async () => {
     const malformed = [null, {}, { collection: '', id: 'a1' }, { collection: 'authors', id: 1 }, { collection: 'authors', id: '' }]
 
     const refusals = await Promise.all(malformed.map(async argument => await outcomeOf(async () => await pickedDocument(argument as never))))
@@ -64,7 +64,7 @@ describe('a picked document', () => {
     for (const refusal of refusals) expect(refusal.thrown).toMatchObject({ status: 400, body: { message: 'pages/invalid-reference' } })
   })
 
-  it('PGE-17: a picked document answers absent, no collection, or the failure', async () => {
+  it('COMPONENTS.PAGE-17: a picked document answers absent, no collection, or the failure', async () => {
     request.locals = {
       auth: createAuthContext('subject-1', [
         { permission: 'db:collection:read', resource: { scope: 'collection', id: 'authors' } } as Grant,

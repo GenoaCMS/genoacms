@@ -15,7 +15,7 @@ const SETTINGS_TYPE: string = 'genoacms.webhookSettings.v1'
 const CREATED_AT = '2026-01-01T10:00:00.000Z'
 const TREE_DIGEST = 'ab'.repeat(32)
 
-/** Version 4 UUIDs, as EVT-1 gives a delivery. */
+/** Version 4 UUIDs, as WEBHOOKS.EVENT-1 gives a delivery. */
 const DELIVERY = '3f2b8c1a-5d6e-4f70-8a9b-0c1d2e3f4a5b'
 const OTHER_DELIVERY = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d'
 
@@ -25,7 +25,7 @@ const recordPath = (deliveryId: string): string => `${DELIVERIES_PATH}${delivery
 
 const recordNames = (): string[] => memory.names().filter(name => name.startsWith(DELIVERIES_PATH))
 
-/** A record matching DLV-2, every URL failed once with `status 503`. */
+/** A record matching WEBHOOKS.DELIVERY-2, every URL failed once with `status 503`. */
 function deliveryRecord (urls: string[], deliveryId = DELIVERY, createdAt = CREATED_AT): Parsed {
   return {
     deliveryId,
@@ -43,7 +43,7 @@ function storeWebhookPolicy (origins: string[]): void {
   storeTestPolicy({ webhookOrigins: origins })
 }
 
-/** Stores settings as HKS-3 does, signed by the test key. */
+/** Stores settings as WEBHOOKS.SETTINGS-3 does, signed by the test key. */
 function storeSettings (payload: Record<string, unknown>, type = SETTINGS_TYPE): void {
   memory.set(SETTINGS_PATH, JSON.stringify(sign(type as DocumentType, payload as unknown as JsonValue, signingKey)))
 }

@@ -30,7 +30,7 @@ function openValueInput (schema: NumberMetaSchema): HTMLInputElement {
 }
 
 describe('the number attribute editors', () => {
-  it('CMP-3: number attribute schema and page value inputs accept decimals and preserve 0 bounds', () => {
+  it('COMPONENTS.CATALOG-3: number attribute schema and page value inputs accept decimals and preserve 0 bounds', () => {
     const schemaInputs = openSchemaEditor(numberSchema({ minimum: 0, maximum: 0 }))
     expect(schemaInputs).toHaveLength(4)
     for (const input of schemaInputs) expect(input.getAttribute('step')).toBe('any')

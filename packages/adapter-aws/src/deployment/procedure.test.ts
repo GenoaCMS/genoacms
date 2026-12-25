@@ -193,7 +193,7 @@ afterAll(async () => {
 })
 
 describe('the AWS deploy procedure', () => {
-  it('LMB-5: runs npm install with the Linux x64 arguments', async () => {
+  it('AWS.DEPLOYMENT-5: runs npm install with the Linux x64 arguments', async () => {
     const { workDir } = await deploy()
     const npm = execFile.mock.calls.filter(call => call[0] === 'npm')
     expect(npm).toHaveLength(1)
@@ -202,7 +202,7 @@ describe('the AWS deploy procedure', () => {
     expect((npm[0][2] as { shell?: unknown }).shell).toBeFalsy()
   })
 
-  it("LMB-7: uploads the archive under the function's key, and stops on failure", async () => {
+  it("AWS.DEPLOYMENT-7: uploads the archive under the function's key, and stops on failure", async () => {
     await deploy()
     expect(s3.commandCalls(PutObjectCommand).map(call => call.args[0].input)).toEqual([
       expect.objectContaining({ Bucket: 'artifacts', Key: ARTIFACT_KEY })
@@ -217,7 +217,7 @@ describe('the AWS deploy procedure', () => {
     expect(lambda.calls()).toHaveLength(0)
   })
 
-  it('LMB-8: treats only ResourceNotFoundException as absent', async () => {
+  it('AWS.DEPLOYMENT-8: treats only ResourceNotFoundException as absent', async () => {
     const denied = awsError('AccessDeniedException')
     answers.GetFunction = () => { throw denied }
     expect(await failure()).toBe(denied)
@@ -225,7 +225,7 @@ describe('the AWS deploy procedure', () => {
     expect(log).not.toContain('UpdateFunctionCode')
   })
 
-  it('LMB-9, LMB-10: creates the function with the adapter layer, waits, then opens its URL', async () => {
+  it('AWS.DEPLOYMENT-9, AWS.DEPLOYMENT-10: creates the function with the adapter layer, waits, then opens its URL', async () => {
     await deploy()
     expect(inputsOf(CreateFunctionCommand)).toEqual([{
       FunctionName: 'genoacms',
@@ -265,25 +265,25 @@ describe('the AWS deploy procedure', () => {
     expect(at('AddPermission')).toBeGreaterThan(at('wait:active'))
   })
 
-  it('LMB-9: tolerates an existing URL and existing statements', async () => {
+  it('AWS.DEPLOYMENT-9: tolerates an existing URL and existing statements', async () => {
     answers.CreateFunctionUrlConfig = () => { throw conflict() }
     answers.AddPermission = () => { throw conflict() }
     await expect(deploy()).resolves.toBeDefined()
     expect(log.filter(entry => entry === 'AddPermission')).toHaveLength(2)
   })
 
-  it('LMB-2, LMB-9: creates the function on the configured runtime', async () => {
+  it('AWS.DEPLOYMENT-2, AWS.DEPLOYMENT-9: creates the function on the configured runtime', async () => {
     await deploy({ runtime: 'nodejs22.x' })
     expect(inputsOf(CreateFunctionCommand)).toEqual([expect.objectContaining({ Runtime: 'nodejs22.x' })])
   })
 
-  it('LMB-2, LMB-11: updates the function to the configured runtime', async () => {
+  it('AWS.DEPLOYMENT-2, AWS.DEPLOYMENT-11: updates the function to the configured runtime', async () => {
     functionExists()
     await deploy({ runtime: 'nodejs22.x' })
     expect(inputsOf(UpdateFunctionConfigurationCommand)).toEqual([expect.objectContaining({ Runtime: 'nodejs22.x' })])
   })
 
-  it('LMB-10: a set origin adds no variable', async () => {
+  it('AWS.DEPLOYMENT-10: a set origin adds no variable', async () => {
     await deploy({ origin: 'https://cms.example.com' })
     expect(inputsOf(CreateFunctionCommand)[0].Environment).toEqual({ Variables: BASE_ENVIRONMENT })
     lambda.resetHistory()
@@ -291,7 +291,7 @@ describe('the AWS deploy procedure', () => {
     expect(inputsOf(CreateFunctionCommand)[0].Environment).toEqual({ Variables: FORWARDED_ENVIRONMENT })
   })
 
-  it('LMB-11: updates code, then the whole configuration, waiting after each', async () => {
+  it('AWS.DEPLOYMENT-11: updates code, then the whole configuration, waiting after each', async () => {
     functionExists()
     await deploy()
     expect(log).not.toContain('CreateFunction')
@@ -320,7 +320,7 @@ describe('the AWS deploy procedure', () => {
     expect(log.slice(secondWait).filter(entry => entry === 'AddPermission')).toHaveLength(2)
   })
 
-  it('LMB-12: reports a failed update with its reason', async () => {
+  it('AWS.DEPLOYMENT-12: reports a failed update with its reason', async () => {
     functionExists()
     const updateWait = new Error('waiter failed')
     vi.mocked(waitUntilFunctionUpdatedV2).mockRejectedValueOnce(updateWait)
@@ -338,12 +338,12 @@ describe('the AWS deploy procedure', () => {
     expect(createError.cause).toBe(createWait)
   })
 
-  it('LMB-13: prints the function URL', async () => {
+  it('AWS.DEPLOYMENT-13: prints the function URL', async () => {
     await deploy()
     expect(console.info).toHaveBeenCalledWith(`Function URL: ${FUNCTION_URL}`)
   })
 
-  it('LMB-14: uses the given credentials for S3 and Lambda', async () => {
+  it('AWS.DEPLOYMENT-14: uses the given credentials for S3 and Lambda', async () => {
     const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
     await deploy({ credentials })
     expect(constructed.map(client => client.service).sort()).toEqual(['lambda', 's3'])
@@ -355,12 +355,12 @@ describe('the AWS deploy procedure', () => {
     for (const client of constructed) expect(client.config.credentials).toBeUndefined()
   })
 
-  it('LMB-2: defaults functionName, memory and timeout', async () => {
+  it('AWS.DEPLOYMENT-2: defaults functionName, memory and timeout', async () => {
     await deploy()
     expect(inputsOf(CreateFunctionCommand)[0]).toMatchObject({ FunctionName: 'genoacms', MemorySize: 1024, Timeout: 30 })
   })
 
-  it('LMB-2: sends the given functionName, memory, timeoutSeconds and artifactBucket when creating', async () => {
+  it('AWS.DEPLOYMENT-2: sends the given functionName, memory, timeoutSeconds and artifactBucket when creating', async () => {
     const settings = { functionName: 'cms-a_1', memory: 2048, timeoutSeconds: 120, artifactBucket: 'other-artifacts' }
     await deploy(settings)
     const key = '.genoacms/deployment/cms-a_1.zip'
@@ -380,7 +380,7 @@ describe('the AWS deploy procedure', () => {
     expect(inputsOf(GetFunctionUrlConfigCommand)).toEqual([{ FunctionName: 'cms-a_1' }])
   })
 
-  it('LMB-2: sends the given functionName, memory, timeoutSeconds and artifactBucket when updating', async () => {
+  it('AWS.DEPLOYMENT-2: sends the given functionName, memory, timeoutSeconds and artifactBucket when updating', async () => {
     functionExists()
     await deploy({ functionName: 'cms-b', memory: 512, timeoutSeconds: 5, artifactBucket: 'other-artifacts' })
     const key = '.genoacms/deployment/cms-b.zip'
@@ -389,7 +389,7 @@ describe('the AWS deploy procedure', () => {
     expect(waitUntilFunctionUpdatedV2).toHaveBeenCalledWith(expect.anything(), { FunctionName: 'cms-b' })
   })
 
-  it('LMB-7: uploads the zip of the staged app as the Body', async () => {
+  it('AWS.DEPLOYMENT-7: uploads the zip of the staged app as the Body', async () => {
     let body = Buffer.alloc(0)
     answers.PutObject = async (input) => {
       body = Buffer.concat(await input.Body.toArray())
@@ -401,7 +401,7 @@ describe('the AWS deploy procedure', () => {
     for (const name of ['run.sh', 'index.js', 'package.json']) expect(body.includes(Buffer.from(name))).toBe(true)
   })
 
-  it('LMB-8: treats a function that GetFunction returns as existing, whatever its state', async () => {
+  it('AWS.DEPLOYMENT-8: treats a function that GetFunction returns as existing, whatever its state', async () => {
     for (const response of [{}, { Configuration: { State: 'Failed' } }, { Configuration: { State: 'Pending' } }, { Configuration: { State: 'Inactive' } }]) {
       lambda.resetHistory()
       log.length = 0
@@ -412,7 +412,7 @@ describe('the AWS deploy procedure', () => {
     }
   })
 
-  it('LMB-9: propagates errors other than ResourceConflictException from the URL and each permission', async () => {
+  it('AWS.DEPLOYMENT-9: propagates errors other than ResourceConflictException from the URL and each permission', async () => {
     for (const exists of [false, true]) {
       const urlDenied = awsError('AccessDeniedException')
       answers = defaultAnswers()
@@ -433,20 +433,20 @@ describe('the AWS deploy procedure', () => {
     }
   })
 
-  it('LMB-11: sends UpdateFunctionCode with exactly FunctionName, S3Bucket and S3Key', async () => {
+  it('AWS.DEPLOYMENT-11: sends UpdateFunctionCode with exactly FunctionName, S3Bucket and S3Key', async () => {
     functionExists()
     await deploy()
     expect(inputsOf(UpdateFunctionCodeCommand)).toEqual([{ FunctionName: 'genoacms', S3Bucket: 'artifacts', S3Key: ARTIFACT_KEY }])
   })
 
-  it("LMB-12: reports the update's reason when the function also has a state reason", async () => {
+  it("AWS.DEPLOYMENT-12: reports the update's reason when the function also has a state reason", async () => {
     functionExists()
     vi.mocked(waitUntilFunctionUpdatedV2).mockRejectedValueOnce(new Error('waiter failed'))
     answers.GetFunctionConfiguration = () => ({ State: 'Active', StateReason: 's', LastUpdateStatus: 'Failed', LastUpdateStatusReason: 'r' })
     expect((await failure()).message).toBe('deploy/function-failed: r')
   })
 
-  it('LMB-13: prints the URL exactly once, after the create or update', async () => {
+  it('AWS.DEPLOYMENT-13: prints the URL exactly once, after the create or update', async () => {
     vi.mocked(console.info).mockImplementation(() => { log.push('print') })
     for (const exists of [false, true]) {
       answers = defaultAnswers()
@@ -461,7 +461,7 @@ describe('the AWS deploy procedure', () => {
     }
   })
 
-  it("LMB-14: builds the S3 and Lambda clients with the target's region", async () => {
+  it("AWS.DEPLOYMENT-14: builds the S3 and Lambda clients with the target's region", async () => {
     const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
     await deploy({ region: 'us-west-2', credentials })
     expect(constructed.map(client => client.service).sort()).toEqual(['lambda', 's3'])

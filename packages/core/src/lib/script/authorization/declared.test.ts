@@ -60,7 +60,7 @@ describe('parsing declarations', () => {
     expect(result.reason).toContain('authorization.assignments')
   })
 
-  it('TIR-1: declared assignments reject undeclared roles and unscoped human subjects', () => {
+  it('ACCESS.DECLARATION-1: declared assignments reject undeclared roles and unscoped human subjects', () => {
     expect(parseDeclarations({ Admin: adminGrants }, { 'array:u1': ['StoredOnly'] }).ok).toBe(false)
     expect(parseDeclarations({ Admin: adminGrants }, { u1: ['Admin'] }).ok).toBe(false)
     expect(parseDeclarations({ Admin: adminGrants }, { ':u1': ['Admin'] }).ok).toBe(false)

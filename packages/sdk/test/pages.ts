@@ -10,7 +10,7 @@ const renderTree = async (verifier: Verifier, tree: ReadablePageNode, options: R
   return await renderResolved(resolved.value, options)
 }
 
-/** Hand-written resolved nodes and pages (RSL-1, RSL-4), as a server would send them. */
+/** Hand-written resolved nodes and pages (SDK.RESOLVE-1, SDK.RESOLVE-4), as a server would send them. */
 const identityOf = (name: string) => ({
   component: name,
   name,

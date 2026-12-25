@@ -23,7 +23,7 @@ function parsedOrText (text: string): unknown {
   }
 }
 
-/** REG-3: written only where no file is; a file of the same bytes counts as written. */
+/** SIGNING.REGISTRY-3: written only where no file is; a file of the same bytes counts as written. */
 async function writeKeyFile (file: KeyFile): Promise<void> {
   try {
     await uploadInternalObjectJSON(keyFilePath(file.keyId), file, { ifAbsent: true })
@@ -35,13 +35,13 @@ async function writeKeyFile (file: KeyFile): Promise<void> {
   }
 }
 
-/** REG-2, VFY-1: `undefined` only when no file is stored. */
+/** SIGNING.REGISTRY-2, SIGNING.VERIFY-1: `undefined` only when no file is stored. */
 async function readKeyFile (keyId: string): Promise<unknown | undefined> {
   const text = await readStoredText(keyId)
   return text === undefined ? undefined : parsedOrText(text)
 }
 
-/** REG-3: a file already gone is not an error. */
+/** SIGNING.REGISTRY-3: a file already gone is not an error. */
 async function deleteKeyFile (keyId: string): Promise<void> {
   try {
     await deleteInternalObject(keyFilePath(keyId))

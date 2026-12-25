@@ -30,7 +30,7 @@ const pages = { name: 'pages', primaryKey: { key: 'id', schema: { type: 'string'
 const create = async () => await runtime.create({ projectId: 'p' }, { name: 'db', resources: [] })
 
 describe('the Firestore runtime', () => {
-  it("COM-4, DB-2: defaults the database id to '(default)' and adds credentials only when given", async () => {
+  it("GCP.SHARED-4, GCP.DATABASE-2: defaults the database id to '(default)' and adds credentials only when given", async () => {
     constructed.length = 0
     await runtime.create({ projectId: 'p' }, { name: 'db', resources: [] })
     await runtime.create({ projectId: 'p', databaseId: 'other', credentials: { client_email: 'e' } as any }, { name: 'db', resources: [] })
@@ -40,7 +40,7 @@ describe('the Firestore runtime', () => {
     ])
   })
 
-  it('DB-3: addresses the collection by its name, unchanged', async () => {
+  it('GCP.DATABASE-3: addresses the collection by its name, unchanged', async () => {
     const database = await create()
     collection.get.mockResolvedValueOnce({ forEach: () => {} })
     doc.get.mockResolvedValueOnce({ exists: false })
@@ -52,7 +52,7 @@ describe('the Firestore runtime', () => {
     expect(collectionCalls).toEqual(['pages', 'pages', 'pages', 'pages', 'pages'])
   })
 
-  it('DATA-3, DATA-4, DB-4: creates with a generated id that is the key field, in one write', async () => {
+  it('CONTRACT.DATABASE-3, CONTRACT.DATABASE-4, GCP.DATABASE-4: creates with a generated id that is the key field, in one write', async () => {
     const database = await create()
     const data = { title: 't', id: 'chosen' } as any
     const snapshot = await database.createDocument(pages, data)
@@ -61,7 +61,7 @@ describe('the Firestore runtime', () => {
     expect(snapshot).toEqual({ reference: { collection: pages, id: 'g1' }, data: { title: 't', id: 'g1' } })
   })
 
-  it('DATA-3, DB-5: reads a whole collection as a page of snapshots with the key field', async () => {
+  it('CONTRACT.DATABASE-3, GCP.DATABASE-5: reads a whole collection as a page of snapshots with the key field', async () => {
     const database = await create()
     const documents = [{ id: 'a', data: () => ({ n: 1 }) }, { id: 'b', data: () => ({ n: 2 }) }]
     collection.get.mockResolvedValueOnce({ forEach: (visit: (d: unknown) => void) => { documents.forEach(visit) } })
@@ -73,7 +73,7 @@ describe('the Firestore runtime', () => {
     })
   })
 
-  it('DATA-3, DB-6: reads a document with its key field, or undefined when it does not exist', async () => {
+  it('CONTRACT.DATABASE-3, GCP.DATABASE-6: reads a document with its key field, or undefined when it does not exist', async () => {
     const database = await create()
     doc.get.mockResolvedValueOnce({ exists: true, data: () => ({ n: 1 }) })
     expect(await database.getDocument({ collection: pages, id: 'a' })).toEqual({ reference: { collection: pages, id: 'a' }, data: { n: 1, id: 'a' } })
@@ -82,7 +82,7 @@ describe('the Firestore runtime', () => {
     expect(await database.getDocument({ collection: pages, id: 'z' })).toBeUndefined()
   })
 
-  it('DATA-6, DB-7: updates each field as a field path and deletes with delete', async () => {
+  it('CONTRACT.DATABASE-6, GCP.DATABASE-7: updates each field as a field path and deletes with delete', async () => {
     const database = await create()
     const reference = { collection: pages, id: 'a' }
     const data = { n: 2 } as any
@@ -95,7 +95,7 @@ describe('the Firestore runtime', () => {
     await expect(database.updateDocument(reference, data)).rejects.toThrow('network down')
   })
 
-  it('DATA-9, DB-5: conditions become where clauses ordered by their inequality fields then the ID', async () => {
+  it('CONTRACT.DATABASE-9, GCP.DATABASE-5: conditions become where clauses ordered by their inequality fields then the ID', async () => {
     const database = await create()
     collection.get.mockResolvedValueOnce(emptyResult)
     await database.getCollection(pages, {
@@ -110,7 +110,7 @@ describe('the Firestore runtime', () => {
     expect(collection.limit).toHaveBeenCalledWith(3)
   })
 
-  it('DATA-11, DB-5: a missing index becomes UnsupportedQueryError', async () => {
+  it('CONTRACT.DATABASE-11, GCP.DATABASE-5: a missing index becomes UnsupportedQueryError', async () => {
     const database = await create()
     const message = '9 FAILED_PRECONDITION: The query requires an index. You can create it here: https://console.firebase.google.com/index'
     collection.get.mockRejectedValueOnce(Object.assign(new Error(message), { code: 9 }))
@@ -120,14 +120,14 @@ describe('the Firestore runtime', () => {
     expect((failure as Error).message.endsWith(message)).toBe(true)
   })
 
-  it('DATA-6, DB-7: a missing document becomes DocumentNotFoundError', async () => {
+  it('CONTRACT.DATABASE-6, GCP.DATABASE-7: a missing document becomes DocumentNotFoundError', async () => {
     const database = await create()
     doc.update.mockRejectedValueOnce(Object.assign(new Error('5 NOT_FOUND: No document to update'), { code: 5 }))
     const failure = await database.updateDocument({ collection: pages, id: 'x' }, { n: 1 } as any).catch((error: Error) => error)
     expect(failure).toMatchObject({ name: 'DocumentNotFoundError', message: 'database/not-found: pages/x' })
   })
 
-  it('DATA-9, CF60: a key condition on an ID Firestore cannot hold compares as a string', async () => {
+  it('CONTRACT.DATABASE-9, CONTRACT.F-60: a key condition on an ID Firestore cannot hold compares as a string', async () => {
     const database = await create()
     expect(await database.getCollection(pages, { where: [{ field: 'id', operator: '==', value: 'a/b' }] })).toEqual({ documents: [] })
     expect(collection.get).not.toHaveBeenCalled()
@@ -139,7 +139,7 @@ describe('the Firestore runtime', () => {
     expect(collection.where.mock.calls.map(([field]: unknown[]) => fieldName(field))).not.toContain('__name__')
   })
 
-  it('DATA-7, CF60: deleting an ID Firestore cannot hold sends no request', async () => {
+  it('CONTRACT.DATABASE-7, CONTRACT.F-60: deleting an ID Firestore cannot hold sends no request', async () => {
     const database = await create()
     for (const id of ['', 'a/b', '.', '..', '__x__']) await database.deleteDocument({ collection: pages, id })
     expect(doc.delete).not.toHaveBeenCalled()
@@ -158,7 +158,7 @@ describe('the Firestore runtime', () => {
     return database as any
   }
 
-  it('DATA-13, DB-5: a search term is a range on its field', async () => {
+  it('CONTRACT.DATABASE-13, GCP.DATABASE-5: a search term is a range on its field', async () => {
     const database = await searching(emptyResult)
     await database.getCollection(pages, { search: [{ field: 'title', text: 'Hel' }] })
     expect(clauses()).toHaveLength(2)
@@ -167,7 +167,7 @@ describe('the Firestore runtime', () => {
     expect(orderedBy()).toEqual(['title', '__name__'])
   })
 
-  it('DATA-13, DB-5: a search resumes after the last title and ID', async () => {
+  it('CONTRACT.DATABASE-13, GCP.DATABASE-5: a search resumes after the last title and ID', async () => {
     const search = [{ field: 'title', text: 'Hel' }]
     const database = await searching(holding([['a', { title: 'Hello' }], ['b', { title: 'Help' }]]))
     const first = await database.getCollection(pages, { search, limit: 2 })
@@ -180,7 +180,7 @@ describe('the Firestore runtime', () => {
     expect(collection.startAfter).toHaveBeenLastCalledWith('Help', 'b')
   })
 
-  it('DATA-9, DB-5, GF47: a condition on an equal key is sent alone', async () => {
+  it('CONTRACT.DATABASE-9, GCP.DATABASE-5, GCP.F-47: a condition on an equal key is sent alone', async () => {
     const where = [{ field: 'id', operator: '==', value: 'a' }, { field: 'count', operator: '>=', value: 2 }]
     const database = await searching(holding([['a', { count: 1 }]]))
     expect(await database.getCollection(pages, { where })).toEqual({ documents: [] })
@@ -196,7 +196,7 @@ describe('the Firestore runtime', () => {
     expect(orderedBy()).not.toContain('count')
   })
 
-  it('DATA-13, DB-5, GF47: a search term beside an equal key is applied in process', async () => {
+  it('CONTRACT.DATABASE-13, GCP.DATABASE-5, GCP.F-47: a search term beside an equal key is applied in process', async () => {
     const search = [{ field: 'title', text: 'Hel' }]
     const queried = async (id: string, title: string): Promise<string[]> => {
       collection.where.mockClear()
@@ -210,7 +210,7 @@ describe('the Firestore runtime', () => {
     expect(await queried('b', 'Other')).toEqual([])
   })
 
-  it('DATA-8, DB-5: a term on the key field is refused', async () => {
+  it('CONTRACT.DATABASE-8, GCP.DATABASE-5: a term on the key field is refused', async () => {
     const database = await create() as any
     await expect(database.getCollection(pages, { search: [{ field: 'id', text: 'a' }] }))
       .rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
@@ -218,7 +218,7 @@ describe('the Firestore runtime', () => {
     expect(doc.get).not.toHaveBeenCalled()
   })
 
-  it('DATA-13, DB-5: textSearch declares a case-sensitive prefix', async () => {
+  it('CONTRACT.DATABASE-13, GCP.DATABASE-5: textSearch declares a case-sensitive prefix', async () => {
     const database = await create() as any
     for (const field of ['title', 'body']) expect(database.textSearch(pages, field)).toEqual({ match: 'prefix', ignoresCase: false })
     expect(collection.get).not.toHaveBeenCalled()

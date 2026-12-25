@@ -18,7 +18,7 @@ interface AdminPage {
    * never right for a link to a single operation, where any-of would offer a page certain to refuse.
    */
   permission?: PermissionDemand
-  /** A session of this provider is offered the destination whatever it holds (PKY-12). */
+  /** A session of this provider is offered the destination whatever it holds (PASSKEYS.KEY-12). */
   provider?: string
 }
 
@@ -51,7 +51,7 @@ export const pages: AdminPage[] = [
   {
     // An index over sections governed by different permissions. Demanding all would hide it from
     // every administrator who is not all of them; the cards inside are gated one by one. An account
-    // manager holding only config:users:manage reaches the IAM screen (ENF-3).
+    // manager holding only config:users:manage reaches the IAM screen (ACCESS.CHECK-3).
     name: 'Configuration',
     route: '/configuration',
     icon: 'toggles',
@@ -71,7 +71,7 @@ function isOffered ({ permission, provider }: AdminPage, grants: Grant[], user: 
   return isPermitted({ subject: user?.sub ?? '', grants, fromDeclarationsOnly: false }, permission)
 }
 
-/** The navigation entries of a session. Cosmetic, as `PermissionGate` is (ENF-4, PKY-12). */
+/** The navigation entries of a session. Cosmetic, as `PermissionGate` is (ACCESS.CHECK-4, PASSKEYS.KEY-12). */
 export function offeredPages (grants: Grant[], user: SessionUser | undefined): AdminPage[] {
   return pages.filter(page => isOffered(page, grants, user))
 }

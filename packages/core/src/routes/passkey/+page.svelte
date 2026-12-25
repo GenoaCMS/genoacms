@@ -19,7 +19,7 @@
   let view = $state.raw<View>({ kind: 'unstarted' })
   let current = ''
 
-  // PKY-8
+  // PASSKEYS.KEY-8
   function viewOf (opened: SetupPage, token: string): View {
     if (opened.kind !== 'open') return { kind: 'problem', problem: opened.kind }
     if (!canCreatePasskey()) return { kind: 'problem', problem: 'unsupported' }

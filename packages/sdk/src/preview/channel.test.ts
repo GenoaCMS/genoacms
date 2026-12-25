@@ -8,12 +8,12 @@ import {
   delegatedDraft, signedGrant, GRANT_TTL_MS, bucket
 } from '../../test/drafts.js'
 
-/** PRV-2, PRV-3, PRV-4, PRV-5: the window channel a page editor posts delegated drafts to, with real signatures. */
+/** SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4, SDK.PREVIEW-5: the window channel a page editor posts delegated drafts to, with real signatures. */
 
 const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) => delegatedDraft(tree, over)
 
 let grantInUse: ReturnType<typeof signedGrant> | undefined
-/** One live grant for the file, so verifying it once serves every draft (PRV-4). */
+/** One live grant for the file, so verifying it once serves every draft (SDK.PREVIEW-4). */
 const liveGrant = () => grantInUse ??= signedGrant({ issuedAt: Date.now() - 1_000, expiresAt: Date.now() + GRANT_TTL_MS })
 
 const SIGNING_MS = 60_000
@@ -130,7 +130,7 @@ afterEach(() => {
 })
 
 describe('opening the preview channel', () => {
-  it('PRV-2: an origin that is not one is refused', async () => {
+  it('SDK.PREVIEW-2: an origin that is not one is refused', async () => {
     const { open } = await editing()
     const invalid = [
       '*', 'https://cms.example.com/admin', 'https://cms.example.com/', 'ftp://cms.example.com',
@@ -144,7 +144,7 @@ describe('opening the preview channel', () => {
     expect(() => open('http://localhost:5173')).not.toThrow()
   }, SIGNING_MS)
 
-  it('PRV-2: without a window nothing happens', async () => {
+  it('SDK.PREVIEW-2: without a window nothing happens', async () => {
     vi.stubGlobal('window', undefined)
     const genoa = await hoisted()
     const unfollow = genoa.ondraft('home', vi.fn())
@@ -155,14 +155,14 @@ describe('opening the preview channel', () => {
     expect(() => { close(); unfollow() }).not.toThrow()
   }, SIGNING_MS)
 
-  it('PRV-2: an invalid origin throws without a window too', async () => {
+  it('SDK.PREVIEW-2: an invalid origin throws without a window too', async () => {
     vi.stubGlobal('window', undefined)
     const genoa = await hoisted()
 
     expect(() => genoa.preview({ origin: '*' })).toThrow(ORIGIN_ERROR)
   }, SIGNING_MS)
 
-  it('PRV-2: a call that throws leaves the open channel working', async () => {
+  it('SDK.PREVIEW-2: a call that throws leaves the open channel working', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -174,7 +174,7 @@ describe('opening the preview channel', () => {
     expect(show.mock.calls).toEqual([[shown('First')], [shown('Next')]])
   }, SIGNING_MS)
 
-  it('PRV-2: without a parent window nothing is listened to', async () => {
+  it('SDK.PREVIEW-2: without a parent window nothing is listened to', async () => {
     const top = Object.assign(new EventTarget(), { parent: undefined as unknown, postMessage: vi.fn() })
     top.parent = top
     const listening = vi.spyOn(top, 'addEventListener')
@@ -192,7 +192,7 @@ describe('opening the preview channel', () => {
     expect(top.postMessage).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-2: messages from elsewhere are ignored', async () => {
+  it('SDK.PREVIEW-2: messages from elsewhere are ignored', async () => {
     const { framed, posted, send, submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -219,7 +219,7 @@ describe('opening the preview channel', () => {
     expect(framed.postMessage).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-2: ready is sent for every page shown, to the origin', async () => {
+  it('SDK.PREVIEW-2: ready is sent for every page shown, to the origin', async () => {
     const { framed, posted, follow, open } = await editing()
     follow('home')
     follow('home')
@@ -238,7 +238,7 @@ describe('opening the preview channel', () => {
     expect(framed.postMessage).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-2: a second preview replaces the channel', async () => {
+  it('SDK.PREVIEW-2: a second preview replaces the channel', async () => {
     const { posted, send, submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -263,7 +263,7 @@ describe('opening the preview channel', () => {
     ])
   }, SIGNING_MS)
 
-  it('PRV-2: the close function of a replaced channel does nothing', async () => {
+  it('SDK.PREVIEW-2: the close function of a replaced channel does nothing', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     const closeFirst = open()
@@ -276,7 +276,7 @@ describe('opening the preview channel', () => {
     expect(show.mock.calls).toEqual([[shown('First')], [shown('Next')]])
   }, SIGNING_MS)
 
-  it('PRV-2: a new listener gets the held draft at once', async () => {
+  it('SDK.PREVIEW-2: a new listener gets the held draft at once', async () => {
     const { posted, submit, follow, open } = await editing()
     follow('home')
     open()
@@ -291,7 +291,7 @@ describe('opening the preview channel', () => {
     expect(posted.mock.calls).toEqual([[ready('home'), ORIGIN], [ready('about'), ORIGIN]])
   }, SIGNING_MS)
 
-  it('PRV-2: closing discards the draft', async () => {
+  it('SDK.PREVIEW-2: closing discards the draft', async () => {
     const { posted, send, submit, follow, open } = await editing()
     const show = follow('home')
     const other = follow('about')
@@ -310,7 +310,7 @@ describe('opening the preview channel', () => {
     expect(posted).toHaveBeenCalledTimes(sent)
   }, SIGNING_MS)
 
-  it('PRV-2, PRV-3: a draft resolving at close is dropped', async () => {
+  it('SDK.PREVIEW-2, SDK.PREVIEW-3: a draft resolving at close is dropped', async () => {
     const reopenings: Array<[string, (open: (origin?: string) => () => void, close: () => void) => void]> = [
       ['closed', (_open, close) => close()],
       ['replaced', open => { open(OTHER_ORIGIN) }]
@@ -335,7 +335,7 @@ describe('opening the preview channel', () => {
 })
 
 describe('showing a draft', () => {
-  it('PRV-3, FJ2a: an accepted draft reaches every listener of its page', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2a: an accepted draft reaches every listener of its page', async () => {
     const { posted, submit, follow, open } = await editing()
     const first = follow('home')
     const second = follow('home')
@@ -353,7 +353,7 @@ describe('showing a draft', () => {
       .toBeLessThan(posted.mock.invocationCallOrder.at(-1)!)
   }, SIGNING_MS)
 
-  it('PRV-3, RSL-3, FJ2a: a draft resolves its documents with the hoisted resolvers', async () => {
+  it('SDK.PREVIEW-3, SDK.RESOLVE-3, SDK.J-2a: a draft resolves its documents with the hoisted resolvers', async () => {
     const ada = { name: 'Ada' }
     const requested: string[] = []
     const authors = async (id: string) => { requested.push(id); return ada }
@@ -369,7 +369,7 @@ describe('showing a draft', () => {
     expect(show.mock.calls[0][0].root.values.authors[0]).toBe(ada)
   }, SIGNING_MS)
 
-  it('PRV-3: a draft is kept nowhere', async () => {
+  it('SDK.PREVIEW-3: a draft is kept nowhere', async () => {
     const served = bucket()
     const { genoa, submit, follow, open } = await editing({ storage: keys.recordingSource(served).source })
     const touched = watchedStores()
@@ -383,7 +383,7 @@ describe('showing a draft', () => {
     expect(touched).toEqual([])
   }, SIGNING_MS)
 
-  it('PRV-3, FJ2b: a draft of a page not shown is refused', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: a draft of a page not shown is refused', async () => {
     const { source, reads } = keys.recordingSource(bucket())
     const { posted, submit, follow, open } = await editing({ storage: source })
     const other = follow('about')
@@ -397,7 +397,7 @@ describe('showing a draft', () => {
     expect(other).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3, FJ2b: an older draft never replaces a newer one', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: an older draft never replaces a newer one', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -409,7 +409,7 @@ describe('showing a draft', () => {
     expect(show.mock.calls).toEqual([[shown('Newer')]])
   }, SIGNING_MS)
 
-  it('PRV-3: a draft signed at the same time replaces the shown one', async () => {
+  it('SDK.PREVIEW-3: a draft signed at the same time replaces the shown one', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -421,7 +421,7 @@ describe('showing a draft', () => {
     expect(show.mock.calls).toEqual([[shown('First')], [shown('Second')]])
   }, SIGNING_MS)
 
-  it('PRV-3: of equal drafts the one that finishes last is shown', async () => {
+  it('SDK.PREVIEW-3: of equal drafts the one that finishes last is shown', async () => {
     const gated = gatedAt(pathOf(OLDER_HERO))
     const { send, answerTo, submit, follow, open } = await editing({ storage: gated.storage })
     const show = follow('home')
@@ -439,7 +439,7 @@ describe('showing a draft', () => {
     ])
   }, SIGNING_MS)
 
-  it('PRV-3: an older draft that finishes last is refused', async () => {
+  it('SDK.PREVIEW-3: an older draft that finishes last is refused', async () => {
     const gated = gatedAt(pathOf(OLDER_HERO))
     const { send, answerTo, submit, follow, open } = await editing({ storage: gated.storage })
     const show = follow('home')
@@ -454,7 +454,7 @@ describe('showing a draft', () => {
     expect(show.mock.calls).toEqual([[shown('Newer')]])
   }, SIGNING_MS)
 
-  it('PRV-3: a page unshown during resolution is refused', async () => {
+  it('SDK.PREVIEW-3: a page unshown during resolution is refused', async () => {
     const gated = gatedAt(pathOf(HERO))
     const { send, answerTo, follow, open } = await editing({ storage: gated.storage })
     const show = follow('home')
@@ -469,7 +469,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3: the time is forgotten with the last listener', async () => {
+  it('SDK.PREVIEW-3: the time is forgotten with the last listener', async () => {
     const { submit, follow, open } = await editing()
     const first = follow('home')
     const second = follow('home')
@@ -485,7 +485,7 @@ describe('showing a draft', () => {
     expect(third.mock.calls).toEqual([[shown('Older')]])
   }, SIGNING_MS)
 
-  it('PRV-3, FJ2b: a draft that does not verify is refused', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: a draft that does not verify is refused', async () => {
     const genuine = home('Drafted')
     const cases: Array<[string, unknown, string]> = [
       [
@@ -508,7 +508,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3, FJ2b: a draft that cannot be resolved changes nothing', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: a draft that cannot be resolved changes nothing', async () => {
     const unpublished = { component: 'Ghost', type: 'prebuilt', data: {} }
     const { submit, follow, open } = await editing()
     const show = follow('home')
@@ -522,7 +522,7 @@ describe('showing a draft', () => {
     expect(await submit('next', home('Next', { signedAt: LATER }))).toEqual(accepted('next'))
   }, SIGNING_MS)
 
-  it('PRV-3, FJ2b: a draft using an unregistered component is refused', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: a draft using an unregistered component is refused', async () => {
     const { submit, follow, open } = await editing({ components: { Byline: () => null } })
     const show = follow('home')
     open()
@@ -533,7 +533,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3: unreachable storage is answered as such', async () => {
+  it('SDK.PREVIEW-3: unreachable storage is answered as such', async () => {
     const path = pathOf(HERO)
     const { source } = keys.recordingSource(bucket())
     const storage: Source = {
@@ -554,7 +554,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3: a key manifest that cannot be re-read is answered as unreachable', async () => {
+  it('SDK.PREVIEW-3: a key manifest that cannot be re-read is answered as unreachable', async () => {
     const outage = new UnreachableError('fetch-failed', `${keys.MANIFEST_PATH}: HTTP 503`)
     const { source } = keys.recordingSource(bucket())
     let down = false
@@ -576,7 +576,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3: an unexpected error is answered and logged', async () => {
+  it('SDK.PREVIEW-3: an unexpected error is answered and logged', async () => {
     const bug = new TypeError('resolver bug')
     const authors = async () => { throw bug }
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -591,7 +591,7 @@ describe('showing a draft', () => {
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-3: a throwing listener does not stop the others', async () => {
+  it('SDK.PREVIEW-3: a throwing listener does not stop the others', async () => {
     const bug = new Error('listener bug')
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { genoa, submit, follow, open } = await editing()
@@ -610,7 +610,7 @@ describe('showing a draft', () => {
 })
 
 describe('caching across live drafts', () => {
-  it('PRV-2, PRV-3, PRV-4: second live draft makes zero storage or document resolver reads', async () => {
+  it('SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4: second live draft makes zero storage or document resolver reads', async () => {
     const requested: string[] = []
     const authors = async (id: string) => { requested.push(id); return { name: id } }
     const { source, reads } = keys.recordingSource(bucket())
@@ -631,7 +631,7 @@ describe('caching across live drafts', () => {
     expect(requested).toEqual(['a1'])
   }, SIGNING_MS)
 
-  it('PRV-3: a draft refused for its grant leaves the shown page unchanged', async () => {
+  it('SDK.PREVIEW-3: a draft refused for its grant leaves the shown page unchanged', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -652,7 +652,7 @@ describe('selecting a node in the preview', () => {
     Object.assign(element, { getBoundingClientRect: () => ({ ...rect, toJSON: () => rect }) })
   }
 
-  /** A DOM the inspector measures and listens on, in a framed window (PRV-5). */
+  /** A DOM the inspector measures and listens on, in a framed window (SDK.PREVIEW-5). */
   const inspecting = async (html: string, hoisting: Hoisting = {}) => {
     const dom = new JSDOM(`<!doctype html><body>${html}</body>`)
     const { window: view } = dom
@@ -689,7 +689,7 @@ describe('selecting a node in the preview', () => {
   const select = (page: string, nodeUid: string) => ({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
   const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
 
-  it('PRV-5: capture-phase click posts select before component handler', async () => {
+  it('SDK.PREVIEW-5: capture-phase click posts select before component handler', async () => {
     const { dom, genoa, framed, send, selected } = await inspecting('<div data-genoa-node="hero-1"><button id="inside">Buy</button></div><button id="outside">Other</button>')
     const handler = vi.fn()
     dom.document.getElementById('inside')!.addEventListener('click', handler)
@@ -711,7 +711,7 @@ describe('selecting a node in the preview', () => {
     expect(selected()).toHaveLength(1)
   }, SIGNING_MS)
 
-  it('PRV-5, INI-1: genoa.selectNode posts select while the channel is open and does nothing otherwise', async () => {
+  it('SDK.PREVIEW-5, SDK.INIT-1: genoa.selectNode posts select while the channel is open and does nothing otherwise', async () => {
     const { genoa, framed, selected } = await inspecting('')
 
     genoa.selectNode('home', 'hero-1')
@@ -726,7 +726,7 @@ describe('selecting a node in the preview', () => {
     expect(selected()).toEqual([select('home', 'hero-1')])
   }, SIGNING_MS)
 
-  it('PRV-5: the hover overlay follows the node under a resting pointer and hides when the pointer leaves', async () => {
+  it('SDK.PREVIEW-5: the hover overlay follows the node under a resting pointer and hides when the pointer leaves', async () => {
     const { dom, genoa, framed, overlays, framing } = await inspecting(
       '<div data-genoa-node="hero-1" id="first"></div><div data-genoa-node="hero-2" id="second"></div>'
     )
@@ -761,7 +761,7 @@ describe('selecting a node in the preview', () => {
     expect(overlays().every(overlay => overlay.style.display === 'none')).toBe(true)
   }, SIGNING_MS)
 
-  it('PRV-5: highlight descends through nested display:contents boxes, survives draft remount, and cleans up on close', async () => {
+  it('SDK.PREVIEW-5: highlight descends through nested display:contents boxes, survives draft remount, and cleans up on close', async () => {
     const { dom, genoa, framed, send, overlays, framing, observers, selected } = await inspecting(
       '<div data-genoa-node="hero-1" style="display: contents"><div style="display: contents"><span id="inner"></span></div></div>'
     )
@@ -807,7 +807,7 @@ describe('observing the selection of the page editor', () => {
   const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
   const observed = (listener: ReturnType<typeof vi.fn>): unknown[] => listener.mock.calls.map(([nodeUid]) => nodeUid)
 
-  it('PRV-6, PRV-2, FJ2d: highlight messages update selectedNode and onselection before and after drafts', async () => {
+  it('SDK.PREVIEW-6, SDK.PREVIEW-2, SDK.J-2d: highlight messages update selectedNode and onselection before and after drafts', async () => {
     const { genoa, send, submit, open } = await editing()
     const focus = vi.fn()
     const selectedAtDraft: unknown[] = []
@@ -831,7 +831,7 @@ describe('observing the selection of the page editor', () => {
     expect(observed(focus)).toEqual(['n1', undefined])
   }, SIGNING_MS)
 
-  it('PRV-6, PRV-5: selectNode does not change selectedNode without a highlight reply', async () => {
+  it('SDK.PREVIEW-6, SDK.PREVIEW-5: selectNode does not change selectedNode without a highlight reply', async () => {
     const { genoa, open } = await editing()
     const focus = vi.fn()
     genoa.onselection('home', focus)
@@ -843,7 +843,7 @@ describe('observing the selection of the page editor', () => {
     expect(focus).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('PRV-6, PRV-2: closing or replacing the preview channel clears selection and keeps listeners', async () => {
+  it('SDK.PREVIEW-6, SDK.PREVIEW-2: closing or replacing the preview channel clears selection and keeps listeners', async () => {
     const { genoa, send, open } = await editing()
     const focus = vi.fn()
     genoa.onselection('home', focus)

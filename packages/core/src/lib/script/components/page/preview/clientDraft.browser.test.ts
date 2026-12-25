@@ -7,7 +7,7 @@ import { digest, type JsonValue } from '#lib/script/signing/canonical.js'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
 
-/** DRF-3, PRV-4: what the browser signs, read by the SDK's own verifier. */
+/** COMPONENTS.PREVIEW-3, SDK.PREVIEW-4: what the browser signs, read by the SDK's own verifier. */
 
 const SIGNING_MS = 120_000
 const ISSUED_AT = 1_797_206_400_000
@@ -93,7 +93,7 @@ const contents = (): Parsed => ({
 })
 
 describe('the live draft of the browser', () => {
-  it('DRF-1: a page or component named like an object member is looked up, not taken from the record', async () => {
+  it('COMPONENTS.PREVIEW-1: a page or component named like an object member is looked up, not taken from the record', async () => {
     const { unresolvedReferences, buildClientReadableTree } = await clientDraft()
     const linking = { rootNodeUid: 'c1', nodes: { c1: node('c1', { ...card, uid: 'constructor' }, { 'links-uid': [{ isExternal: false, pageName: 'constructor' }] }) } }
     const known = new Map([['constructor', { ...card, uid: 'constructor' }]])
@@ -102,7 +102,7 @@ describe('the live draft of the browser', () => {
     expect((await buildClientReadableTree(linking, known, context)).data.links).toEqual([''])
   })
 
-  it('DRF-3, PRV-4: browser ephemeral ML-DSA-65 signer produces drafts verified by SDK Verifier', async () => {
+  it('COMPONENTS.PREVIEW-3, SDK.PREVIEW-4: browser ephemeral ML-DSA-65 signer produces drafts verified by SDK Verifier', async () => {
     const { createEphemeralPreviewSigner, buildClientReadableTree } = await clientDraft()
     const signer = createEphemeralPreviewSigner()
     expect(signer.keyId).toMatch(/^[0-9a-f]{16}$/)

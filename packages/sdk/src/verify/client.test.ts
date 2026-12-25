@@ -284,7 +284,7 @@ describe('fetching a page tree', () => {
       sign('ML-DSA-65', subordinateId, 'genoacms.pageTree.v1', payload, subordinate.secretKey, subordinateScheme)
   }
 
-  it('TRD-2: returns the tree when it verifies', async () => {
+  it('SDK.READ-2: returns the tree when it verifies', async () => {
     publish()
 
     const verdict = await verifier().pageTree('home')
@@ -293,12 +293,12 @@ describe('fetching a page tree', () => {
     expect(verdict?.valid === true && verdict.value.component).toBe('Page')
   })
 
-  it('TRD-2: reports a page that was never published as absent', async () => {
+  it('SDK.READ-2: reports a page that was never published as absent', async () => {
     // A different answer from one that failed to verify, and the caller has to be able to tell.
     expect(await verifier().pageTree('never-built')).toBeUndefined()
   })
 
-  it('TRD-2: refuses a tree whose node was repointed after signing', async () => {
+  it('SDK.READ-2: refuses a tree whose node was repointed after signing', async () => {
     publish()
     const envelope = served['.genoacms/pages/readables/home'] as { payload: Record<string, unknown> }
     served['.genoacms/pages/readables/home'] =
@@ -310,7 +310,7 @@ describe('fetching a page tree', () => {
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
-  it('TRD-2: refuses a tree whose publication pin was rolled back after signing', async () => {
+  it('SDK.READ-2: refuses a tree whose publication pin was rolled back after signing', async () => {
     publish()
     const envelope = served['.genoacms/pages/readables/home'] as { payload: Record<string, unknown> }
     served['.genoacms/pages/readables/home'] =
@@ -320,7 +320,7 @@ describe('fetching a page tree', () => {
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
-  it('TRD-2: refuses a malformed tree that is correctly signed', async () => {
+  it('SDK.READ-2: refuses a malformed tree that is correctly signed', async () => {
     // A signature attests to the bytes, not to their shape. Whoever holds the key can sign this.
     publish({ component: 'Page', type: 'dynamic' } as JsonValue)
 
@@ -328,7 +328,7 @@ describe('fetching a page tree', () => {
       .toMatchObject({ valid: false, reason: 'node-missing-data' })
   })
 
-  it('TRD-2: does not return a degraded tree when one fails', async () => {
+  it('SDK.READ-2: does not return a degraded tree when one fails', async () => {
     // There is no safe partial form: the plausible tampering leaves a document that looks entirely
     // ordinary, so anything handed back would be whatever was written to the bucket.
     publish({ component: 'Page', type: 'dynamic' } as JsonValue)
@@ -383,7 +383,7 @@ describe('fetching a publication', () => {
     )
   }
 
-  it('PBL-1: returns the description and the code in one fetch', async () => {
+  it('SDK.PUBLICATION-1: returns the description and the code in one fetch', async () => {
     publish()
 
     const verdict = await verifier().component(pin)
@@ -394,7 +394,7 @@ describe('fetching a publication', () => {
       .toContain('function component')
   })
 
-  it('PBL-1: returns a prebuilt component as a description alone', async () => {
+  it('SDK.PUBLICATION-1: returns a prebuilt component as a description alone', async () => {
     // Its code is in the consuming application, so the description is the whole of what was
     // published — and the absent key is the answer rather than a bundle that failed to arrive.
     publish(prebuiltPayload())
@@ -405,12 +405,12 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === true && 'executable' in verdict.value).toBe(false)
   })
 
-  it('PBL-1: reports a publication that was never written as absent', async () => {
+  it('SDK.PUBLICATION-1: reports a publication that was never written as absent', async () => {
     // An ordinary answer, and a different one from a publication that failed to verify.
     expect(await verifier().component(pin)).toBeUndefined()
   })
 
-  it('PBL-1: refuses a publication whose payload was edited after signing', async () => {
+  it('SDK.PUBLICATION-1: refuses a publication whose payload was edited after signing', async () => {
     publish()
     const envelope = served[path] as { payload: Record<string, unknown> }
     served[path] = { ...envelope, payload: { ...envelope.payload, name: 'Attacker' } }
@@ -419,7 +419,7 @@ describe('fetching a publication', () => {
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
-  it('PBL-1: refuses a genuine release of another publication moved onto this path', async () => {
+  it('SDK.PUBLICATION-1: refuses a genuine release of another publication moved onto this path', async () => {
     /*
      * The attack the pin check exists for, and the one the merge does **not** close. Whoever can
      * write to storage can move a correctly signed older release onto the path a newer one occupies;
@@ -432,7 +432,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-wrong-publication')
   })
 
-  it('PBL-1: refuses another component published at this path', async () => {
+  it('SDK.PUBLICATION-1: refuses another component published at this path', async () => {
     publish(payload({ uid: 'component-9' }))
 
     const verdict = await verifier().component(pin)
@@ -440,7 +440,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-wrong-component')
   })
 
-  it('PBL-1: refuses a publication whose kind is not the one the page pinned', async () => {
+  it('SDK.PUBLICATION-1: refuses a publication whose kind is not the one the page pinned', async () => {
     /*
      * The page tree states the kind under its own signature; the publication states it under
      * another, made at a different time. Verifying either alone settles nothing about the other.
@@ -455,13 +455,13 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-wrong-type')
   })
 
-  it('PBL-1: accepts a publication whose kind is the one the page pinned', async () => {
+  it('SDK.PUBLICATION-1: accepts a publication whose kind is the one the page pinned', async () => {
     publish()
 
     expect(await verifier().component({ ...pin, type: 'dynamic' })).toMatchObject({ valid: true })
   })
 
-  it('PBL-1: refuses a dynamic component with no code published', async () => {
+  it('SDK.PUBLICATION-1: refuses a dynamic component with no code published', async () => {
     // A release that verifies and renders nothing, kept apart from "never published".
     publish(prebuiltPayload({ type: 'dynamic' }))
 
@@ -470,7 +470,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-missing-executables')
   })
 
-  it('PBL-1: refuses a prebuilt component that carries code', () => {
+  it('SDK.PUBLICATION-1: refuses a prebuilt component that carries code', () => {
     /*
      * This and the case above used to be **cross-document** failures — a bundle sitting beside a
      * prebuilt header, a dynamic header with none beside it — reachable only after two fetches and
@@ -484,7 +484,7 @@ describe('fetching a publication', () => {
     })
   })
 
-  it('PBL-1: refuses a release with nothing this runtime can run', async () => {
+  it('SDK.PUBLICATION-1: refuses a release with nothing this runtime can run', async () => {
     // Checked after verification: a correctly signed artifact meant for another runtime, not a
     // corrupted one, and the two deserve different answers.
     publish(payload({ executables: [bundle({ platform: 'android-dex' })] }))
@@ -494,7 +494,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-unsupported-platform')
   })
 
-  it('PBL-1: runs the supported bundle from a release that also serves another runtime', async () => {
+  it('SDK.PUBLICATION-1: runs the supported bundle from a release that also serves another runtime', async () => {
     // What the list of targets buys: one release, several platforms, and a page that pins the
     // release rather than the platform.
     publish(payload({ executables: [bundle({ platform: 'android-dex' }), bundle()] }))
@@ -504,7 +504,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === true && verdict.value.executable?.platform).toBe('web-esmodule')
   })
 
-  it('PBL-1: runs a bundle a consumer configured itself to run', async () => {
+  it('SDK.PUBLICATION-1: runs a bundle a consumer configured itself to run', async () => {
     publish(payload({ executables: [bundle({ platform: 'android-dex' })] }))
     const client = new Verifier({
       rootPublicKey: root.publicKey,
@@ -515,7 +515,7 @@ describe('fetching a publication', () => {
     expect(await client.component(pin)).toMatchObject({ valid: true })
   })
 
-  it('PBL-1: refuses a publication that is correctly signed but malformed', async () => {
+  it('SDK.PUBLICATION-1: refuses a publication that is correctly signed but malformed', async () => {
     // A signature attests to bytes, not to their shape. Whoever holds the key can sign this.
     publish(payload({ attributeOrder: 'attr-1' }))
 
@@ -523,7 +523,7 @@ describe('fetching a publication', () => {
       .toMatchObject({ valid: false, reason: 'publication-missing-attribute-order' })
   })
 
-  it('PBL-1: refuses a publication signed as some other kind of document', async () => {
+  it('SDK.PUBLICATION-1: refuses a publication signed as some other kind of document', async () => {
     // The envelope binds the document type into the digest, so a page tree cannot be served here.
     served[path] = sign(
       'ML-DSA-65', subordinateId, 'genoacms.pageTree.v1',
@@ -538,14 +538,14 @@ describe('fetching a publication', () => {
 
 
 describe('unreachable is neither answer', () => {
-  it('TRD-1: reports an object that is not there as absent, not as invalid', async () => {
+  it('SDK.READ-1: reports an object that is not there as absent, not as invalid', async () => {
     // A page that was never published is an ordinary answer, and a different one from a page that
     // failed to verify.
     expect(await verifier().fetchVerified('.genoacms/pages/readables/absent', 'genoacms.pageTree.v1'))
       .toBeUndefined()
   })
 
-  it('TRD-1: reports a response that is not JSON', async () => {
+  it('SDK.READ-1: reports a response that is not JSON', async () => {
     served['bad.json'] = undefined
     const client = new Verifier({
       rootPublicKey: root.publicKey,
@@ -555,7 +555,7 @@ describe('unreachable is neither answer', () => {
     await expect(client.loadRegistry()).rejects.toMatchObject({ reason: 'not-json' })
   })
 
-  it('TRD-1: does not answer about a document when the registry cannot be fetched', async () => {
+  it('SDK.READ-1: does not answer about a document when the registry cannot be fetched', async () => {
     const client = new Verifier({
       rootPublicKey: root.publicKey,
       source: { read: async () => { throw new UnreachableError('storage-down') } }
@@ -691,7 +691,7 @@ describe('keys on demand', () => {
 
   const keyFileReads = (reads: string[]): string[] => reads.filter(path => path.startsWith('.genoacms/keys/public/'))
 
-  it('VFY-1, TRD-4: a revoked or unknown key is refused before any key file is fetched', async () => {
+  it('SIGNING.VERIFY-1, SDK.READ-4: a revoked or unknown key is refused before any key file is fetched', async () => {
     const cases = [[older, olderId, 1], [stranger, strangerId, 2]] as const
     for (const [key, keyId, manifestReads] of cases) {
       await pastRefreshWait(async () => {
@@ -708,7 +708,7 @@ describe('keys on demand', () => {
     }
   }, 60_000)
 
-  it('VFY-1, ENV-6: an envelope naming another algorithm than its entry is refused before the key file is fetched', async () => {
+  it('SIGNING.VERIFY-1, SIGNING.ENVELOPE-6: an envelope naming another algorithm than its entry is refused before the key file is fetched', async () => {
     const slh = keys.rootKeypair(7)
     const envelope = keys.signEnvelope('SLH-DSA-SHA2-128s', currentId, 'genoacms.pageTree.v1', treePayload, slh.secretKey, rootScheme)
     const { client, reads } = verifierOver(published())
@@ -720,7 +720,7 @@ describe('keys on demand', () => {
     expect(keyFileReads(reads)).toEqual([])
   }, 60_000)
 
-  it('VFY-1: a verifier fetches each key file once, for any number of documents', async () => {
+  it('SIGNING.VERIFY-1: a verifier fetches each key file once, for any number of documents', async () => {
     const names = Array.from({ length: 10 }, (_, index) => `page-${index}`)
     const bucket = published(Object.fromEntries(names.map(name => [
       `.genoacms/pages/readables/${name}`,
@@ -734,7 +734,7 @@ describe('keys on demand', () => {
     expect(keyFileReads(reads)).toEqual([keys.keyFilePathOf(currentId)])
   }, 60_000)
 
-  it('VFY-1: a key file that fails to load is fetched again, and a mismatch is not', async () => {
+  it('SIGNING.VERIFY-1: a key file that fails to load is fetched again, and a mismatch is not', async () => {
     const document = keys.signedBySubordinate(current, 'genoacms.pageTree.v1', treePayload)
     const bucket = published()
     let failures = 1
@@ -763,7 +763,7 @@ describe('keys on demand', () => {
     expect(mismatchReads.length).toBe(readsAfterFirst)
   }, 60_000)
 
-  it('VFY-1: an absent key file is the verdict key-file-absent', async () => {
+  it('SIGNING.VERIFY-1: an absent key file is the verdict key-file-absent', async () => {
     const bucket = published()
     delete bucket[keys.keyFilePathOf(currentId)]
     const { client } = verifierOver(bucket)
@@ -772,13 +772,13 @@ describe('keys on demand', () => {
       .toEqual({ valid: false, reason: `key-file-absent: ${currentId}` })
   }, 60_000)
 
-  it('VFY-2: a manifest below the consumer\'s mark is refused', async () => {
+  it('SIGNING.VERIFY-2: a manifest below the consumer\'s mark is refused', async () => {
     const { client } = verifierOver(published({ [keys.MANIFEST_PATH]: manifest(79) }), 80)
 
     expect(await client.loadRegistry()).toEqual({ valid: false, reason: 'registry-rollback: sequence 79 is below 80' })
   }, 60_000)
 
-  it('VFY-2: a manifest at or above the consumer\'s mark is accepted', async () => {
+  it('SIGNING.VERIFY-2: a manifest at or above the consumer\'s mark is accepted', async () => {
     for (const sequence of [80, 81]) {
       const { client } = verifierOver(published({ [keys.MANIFEST_PATH]: manifest(sequence) }), 80)
       const verdict = await client.loadRegistry()
@@ -788,7 +788,7 @@ describe('keys on demand', () => {
     }
   }, 60_000)
 
-  it('VFY-2: an invalid mark fails the constructor', () => {
+  it('SIGNING.VERIFY-2: an invalid mark fails the constructor', () => {
     for (const mark of [-1, 1.5, Number.NaN, '80', 2 ** 53]) {
       const construct = () => new Verifier({
         rootPublicKey: v2Root.publicKey,
@@ -801,7 +801,7 @@ describe('keys on demand', () => {
     }
   })
 
-  it('VFY-2: without a mark, only manifests the same verifier loaded are compared', async () => {
+  it('SIGNING.VERIFY-2: without a mark, only manifests the same verifier loaded are compared', async () => {
     const bucket = published({ [keys.MANIFEST_PATH]: manifest(81) })
     const { client: first } = verifierOver(bucket)
     expect(await first.loadRegistry()).toMatchObject({ valid: true })
@@ -816,7 +816,7 @@ describe('keys on demand', () => {
 })
 
 describe('reading documents over HTTP', () => {
-  it('TRD-1: httpSource answers undefined for 404, throws fetch-failed for another error, and the verifier throws not-json', async () => {
+  it('SDK.READ-1: httpSource answers undefined for 404, throws fetch-failed for another error, and the verifier throws not-json', async () => {
     const requested: string[] = []
     const answers: Record<string, Response> = {
       'https://cdn.example/absent.json': new Response('', { status: 404 }),
@@ -865,7 +865,7 @@ describe('receiving a page event', () => {
     served['.genoacms/pages/readables/home'] = signedBySubordinate('genoacms.pageTree.v1', treeWith(title))
   }
 
-  it('WHJ3a, VFY-4, EVT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
+  it('WEBHOOKS.J-3a, SIGNING.VERIFY-4, WEBHOOKS.EVENT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
     const { pageTreeDigest } = publicEntry as unknown as { pageTreeDigest: (tree: unknown) => string }
     const client = verifier()
     publishTree('first')
@@ -887,7 +887,7 @@ describe('receiving a page event', () => {
     expect(rebuilt.fetched).not.toBe(rebuilt.named)
   })
 
-  it('WHJ3b, VFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => await pastRefreshWait(async () => {
+  it('WEBHOOKS.J-3b, SIGNING.VERIFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => await pastRefreshWait(async () => {
       const client = verifier()
       const payload = eventPayload('ab'.repeat(32))
       const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)
@@ -910,7 +910,7 @@ describe('receiving a page event', () => {
 })
 
 describe('a network request that rejects', () => {
-  it('TRD-1: a request or a body read that rejects is unreachable', async () => {
+  it('SDK.READ-1: a request or a body read that rejects is unreachable', async () => {
     const requestError = new TypeError('fetch failed')
     const bodyError = new Error('body cut short')
     const rejectingRequest = (async () => { throw requestError }) as unknown as typeof globalThis.fetch
@@ -1000,7 +1000,7 @@ describe('a long-lived verifier', () => {
     vi.useRealTimers()
   })
 
-  it('TRD-4: a copy younger than 60,000 ms is used without a read', async () => {
+  it('SDK.READ-4: a copy younger than 60,000 ms is used without a read', async () => {
     const { verify, manifestReads } = watched()
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })
 
@@ -1010,7 +1010,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(1)
   }, 60_000)
 
-  it('TRD-4: a copy 60,000 ms old is read again, so a revocation takes effect', async () => {
+  it('SDK.READ-4: a copy 60,000 ms old is read again, so a revocation takes effect', async () => {
     const { verify, publish } = watched()
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })
 
@@ -1020,7 +1020,7 @@ describe('a long-lived verifier', () => {
     expect(await verify(signedBy(first))).toEqual(unresolvable(firstId))
   }, 60_000)
 
-  it('TRD-4, FJ1f: an unknown keyId re-reads once and resolves a rotated key', async () => {
+  it('SDK.READ-4, SDK.J-1f: an unknown keyId re-reads once and resolves a rotated key', async () => {
     const { verify, publish, manifestReads } = watched()
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })
     publish(rotated())
@@ -1032,7 +1032,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(2)
   }, 60_000)
 
-  it('TRD-4: the re-read waits 5,000 ms since the last one', async () => {
+  it('SDK.READ-4: the re-read waits 5,000 ms since the last one', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
 
@@ -1045,7 +1045,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
   }, 60_000)
 
-  it('TRD-4: an id still unknown is not asked for again for 60,000 ms', async () => {
+  it('SDK.READ-4: an id still unknown is not asked for again for 60,000 ms', async () => {
     const { client, verify, manifestReads } = watched()
     const document = signedByUnknown(unknownIdOf(0))
     await client.loadRegistry()
@@ -1068,7 +1068,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(4)
   }, 60_000)
 
-  it('TRD-4: unknown ids that arrive during the wait share one read', async () => {
+  it('SDK.READ-4: unknown ids that arrive during the wait share one read', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     const ids = Array.from({ length: 10 }, (_, index) => unknownIdOf(index))
@@ -1080,7 +1080,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(2)
   }, 60_000)
 
-  it('TRD-4: ten unknown ids with a read allowed cost two reads', async () => {
+  it('SDK.READ-4: ten unknown ids with a read allowed cost two reads', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     await after(5_000)
@@ -1097,7 +1097,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(ids.map(unresolvable))
   }, 60_000)
 
-  it('TRD-4: an old copy that does not list the keyId is read twice', async () => {
+  it('SDK.READ-4: an old copy that does not list the keyId is read twice', async () => {
     const { client, verify, manifestReads } = watched()
     await client.loadRegistry()
     await after(60_000)
@@ -1113,7 +1113,7 @@ describe('a long-lived verifier', () => {
     expect(await verifying).toEqual(unresolvable(unknownIdOf(0)))
   }, 60_000)
 
-  it('TRD-4: a failed read records nothing and does not start the wait anew', async () => {
+  it('SDK.READ-4: a failed read records nothing and does not start the wait anew', async () => {
     const { client, verify, manifestReads, breakStorage } = watched()
     const outage = new UnreachableError('fetch-failed', 'storage is down')
     const ids = [unknownIdOf(0), unknownIdOf(1)]
@@ -1133,7 +1133,7 @@ describe('a long-lived verifier', () => {
     expect(await again).toEqual(unresolvable(ids[0]))
   }, 60_000)
 
-  it('TRD-4: a keyId a newer copy lists is accepted although it was recorded absent', async () => {
+  it('SDK.READ-4: a keyId a newer copy lists is accepted although it was recorded absent', async () => {
     const { client, verify, publish } = watched()
     await client.loadRegistry()
     await after(5_000)
@@ -1146,7 +1146,7 @@ describe('a long-lived verifier', () => {
     expect(await due(verify(signedBy(second)))).toEqual({ valid: true, value: PAYLOAD })
   }, 60_000)
 
-  it('TRD-4: a key listed as revoked is refused without a read', async () => {
+  it('SDK.READ-4: a key listed as revoked is refused without a read', async () => {
     const { client, verify, manifestReads } = watched(firstRevoked())
     await client.loadRegistry()
     await after(5_000)
@@ -1155,7 +1155,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(1)
   }, 60_000)
 
-  it('TRD-4: at most 1,024 ids are recorded absent, the oldest dropped first', async () => {
+  it('SDK.READ-4: at most 1,024 ids are recorded absent, the oldest dropped first', async () => {
     const { client, verify, manifestReads } = watched()
     const single = unknownIdOf(0)
     const batch = Array.from({ length: 1_024 }, (_, index) => unknownIdOf(index + 1))
@@ -1177,7 +1177,7 @@ describe('a long-lived verifier', () => {
     expect(manifestReads()).toBe(before + 1)
   }, 60_000)
 
-  it('TRD-4: a failed or refused re-read is not answered from the old copy', async () => {
+  it('SDK.READ-4: a failed or refused re-read is not answered from the old copy', async () => {
     const { verify, publish, breakStorage } = watched()
     const outage = new UnreachableError('fetch-failed', 'storage is down')
     expect(await verify(signedBy(first))).toMatchObject({ valid: true })

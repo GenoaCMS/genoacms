@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 describe('rotateRoot', () => {
-  test('CLI-9: changes nothing when declined or cancelled', async () => {
+  test('CLI.COMMAND-9: changes nothing when declined or cancelled', async () => {
     for (const answer of [false, CANCEL]) {
       vi.clearAllMocks()
       confirm.mockResolvedValue(answer)
@@ -40,7 +40,7 @@ describe('rotateRoot', () => {
     }
   })
 
-  test('CLI-9: runs core\'s script with the confirmation set when confirmed', async () => {
+  test('CLI.COMMAND-9: runs core\'s script with the confirmation set when confirmed', async () => {
     confirm.mockResolvedValue(true)
     await rotateRoot(ctx)
     assert.deepEqual(runCoreScript.mock.calls, [['/core', 'scripts/rotate-root.ts', {
@@ -51,7 +51,7 @@ describe('rotateRoot', () => {
     }]])
   })
 
-  test('CLI-9: the warning names the passkeys when the config has them or cannot be loaded', async () => {
+  test('CLI.COMMAND-9: the warning names the passkeys when the config has them or cannot be loaded', async () => {
     const cases = [
       { name: 'with passkeys', load: async () => configWith({ providers: {}, passkeys: { origin: 'https://cms.example.com' } }), named: true },
       { name: 'cannot be loaded', load: async () => { throw new Error('config/not-found: no config file') }, named: true },

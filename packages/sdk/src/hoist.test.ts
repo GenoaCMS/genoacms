@@ -75,7 +75,7 @@ afterEach(() => {
 })
 
 describe('hoisting the SDK', () => {
-  it('INI-1, FJ1b: hoisting verifies the key manifest before it answers', async () => {
+  it('SDK.INIT-1, SDK.J-1b: hoisting verifies the key manifest before it answers', async () => {
     const { source, reads } = keys.recordingSource(bucket())
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, platforms: [ELSEWHERE_PLATFORM] })
@@ -88,7 +88,7 @@ describe('hoisting the SDK', () => {
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
   }, SIGNING_MS)
 
-  it('INI-1: a reading hoist rejects an absent, unreachable or refused manifest', async () => {
+  it('SDK.INIT-1: a reading hoist rejects an absent, unreachable or refused manifest', async () => {
     const { [keys.MANIFEST_PATH]: _manifest, ...withoutManifest } = bucket()
     const absent = keys.recordingSource(withoutManifest).source
     const outage = new Error('storage-down')
@@ -115,7 +115,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it('INI-1, FJ1b, RSL-3: a hoisted SDK renders a page with its documents', async () => {
+  it('SDK.INIT-1, SDK.J-1b, SDK.RESOLVE-3: a hoisted SDK renders a page with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []
@@ -136,7 +136,7 @@ describe('hoisting the SDK', () => {
     expect((received[0] as { authors: unknown[] }).authors[0]).toBe(ada)
   }, SIGNING_MS)
 
-  it('INI-1, FJ1a: a reading hoist verifies the manifest before it answers', async () => {
+  it('SDK.INIT-1, SDK.J-1a: a reading hoist verifies the manifest before it answers', async () => {
     const { source } = keys.recordingSource(bucket())
     let delivered = false
     const slow: Source = {
@@ -159,7 +159,7 @@ describe('hoisting the SDK', () => {
     expect(genoa.verifier).toBeInstanceOf(Verifier)
   }, SIGNING_MS)
 
-  it('INI-1, FJ1c: a rendering hoist reads nothing and has no page', async () => {
+  it('SDK.INIT-1, SDK.J-1c: a rendering hoist reads nothing and has no page', async () => {
     const network = vi.fn()
     vi.stubGlobal('fetch', network)
 
@@ -172,7 +172,7 @@ describe('hoisting the SDK', () => {
     expect(network).not.toHaveBeenCalled()
   })
 
-  it('INI-1: half a configuration is refused', async () => {
+  it('SDK.INIT-1: half a configuration is refused', async () => {
     const { source } = keys.recordingSource(bucket())
     const message = 'rootPublicKey and storage are given together or not at all'
 
@@ -184,7 +184,7 @@ describe('hoisting the SDK', () => {
     }
   }, SIGNING_MS)
 
-  it('INI-1, PRV-2: only a reading hoist has preview', async () => {
+  it('SDK.INIT-1, SDK.PREVIEW-2: only a reading hoist has preview', async () => {
     const { source } = keys.recordingSource(bucket())
 
     const reading = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source }) as any
@@ -201,7 +201,7 @@ describe('observing the selection after hoisting', () => {
   const ORIGIN = 'https://cms.example.com'
   const PROTOCOL = 'genoacms.preview.v1'
 
-  it('INI-1, PRV-6: rendering hoist returns undefined from selectedNode and never calls onselection', async () => {
+  it('SDK.INIT-1, SDK.PREVIEW-6: rendering hoist returns undefined from selectedNode and never calls onselection', async () => {
     const genoa = await hoistGenoa({} as never) as any
     const listener = vi.fn()
 
@@ -212,7 +212,7 @@ describe('observing the selection after hoisting', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
-  it('INI-1, PRV-6: onselection registered before preview receives highlights once opened', async () => {
+  it('SDK.INIT-1, SDK.PREVIEW-6: onselection registered before preview receives highlights once opened', async () => {
     const { source } = keys.recordingSource(bucket())
     const framed = Object.assign(new EventTarget(), { parent: { postMessage: vi.fn() }, postMessage: vi.fn() })
     vi.stubGlobal('window', framed)
@@ -234,7 +234,7 @@ describe('grants to components written in the CMS', () => {
   const answering = () => vi.fn(async (_url: string, _init?: unknown) => ({}))
   const hoisted = async (options: Record<string, unknown> = {}) => await hoistGenoa(options as never) as any
 
-  it('INI-2, RND-2: a dynamic component has no network unless granted', async () => {
+  it('SDK.INIT-2, SDK.RENDER-2: a dynamic component has no network unless granted', async () => {
     const caller = await bridgeCallerNode()
     const network = answering()
     vi.stubGlobal('fetch', network)
@@ -249,7 +249,7 @@ describe('grants to components written in the CMS', () => {
     expect(network).not.toHaveBeenCalled()
   })
 
-  it('INI-2: fetch true grants the environment\'s fetch, and a function grants itself', async () => {
+  it('SDK.INIT-2: fetch true grants the environment\'s fetch, and a function grants itself', async () => {
     const caller = await bridgeCallerNode()
     const environment = answering()
     const granted = answering()
@@ -268,7 +268,7 @@ describe('grants to components written in the CMS', () => {
     expect(environment).toHaveBeenCalledTimes(1)
   })
 
-  it('INI-2, RND-2: a granted document owns the rendered nodes', async () => {
+  it('SDK.INIT-2, SDK.RENDER-2: a granted document owns the rendered nodes', async () => {
     vi.stubGlobal('document', newDocument())
     const granted = newDocument()
     const genoa = await hoisted({
@@ -284,7 +284,7 @@ describe('grants to components written in the CMS', () => {
     expect(rendered.value.ownerDocument).toBe(granted)
   })
 
-  it('INI-2: a passthrough of one call is shallow-merged over the hoisted one', async () => {
+  it('SDK.INIT-2: a passthrough of one call is shallow-merged over the hoisted one', async () => {
     const hoistedPassthrough = { a: 1, b: 1, c: { x: 1, y: 1 } }
     const original = structuredClone(hoistedPassthrough)
     const received: unknown[] = []

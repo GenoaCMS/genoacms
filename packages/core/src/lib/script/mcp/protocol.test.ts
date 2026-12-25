@@ -163,7 +163,7 @@ async function expectAnswer (thrower: () => Promise<unknown>, message: string, l
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the MCP protocol', () => {
-  it('MCP-1: initialize names genoacms and the tools capability, at 2025-06-18', async () => {
+  it('AGENT.ENDPOINT-1: initialize names genoacms and the tools capability, at 2025-06-18', async () => {
     for (const asked of ['2025-06-18', '2024-11-05']) {
       const response = await request('initialize', { protocolVersion: asked, capabilities: {}, clientInfo: { name: 'test', version: '1' } }, agent, stubRegistry(async () => ({})))
       expect(response.result).toEqual({
@@ -174,7 +174,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-1: ping answers {}, a notification has no response, an unknown method -32601', async () => {
+  it('AGENT.ENDPOINT-1: ping answers {}, a notification has no response, an unknown method -32601', async () => {
     const registry = stubRegistry(async () => ({}))
 
     expect(await handle({ jsonrpc: '2.0', id: 7, method: 'ping' }, agent, registry)).toEqual({ jsonrpc: '2.0', id: 7, result: {} })
@@ -185,7 +185,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-4: tools/list lists every tool with its input schema, whatever the grants', async () => {
+  it('AGENT.ENDPOINT-4: tools/list lists every tool with its input schema, whatever the grants', async () => {
     const response = await request('tools/list', {}, nobody, await toolRegistry())
 
     const tools = response.result.tools as Array<{ name: string, description: string, inputSchema: Parsed }>
@@ -196,7 +196,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-4: arguments not matching the schema are a tool error, an unknown tool -32602', async () => {
+  it('AGENT.ENDPOINT-4: arguments not matching the schema are a tool error, an unknown tool -32602', async () => {
     const handler = vi.fn(async () => ({}))
     const registry = stubRegistry(handler)
 
@@ -211,7 +211,7 @@ describe('the MCP protocol', () => {
     expect(unknown.error?.code).toBe(-32602)
   })
 
-  it('MCP-4, TF8: a refusal keeps its text, any other failure answers a reference', async () => {
+  it('AGENT.ENDPOINT-4, AGENT.F-8: a refusal keeps its text, any other failure answers a reference', async () => {
     const lines = captureConsole()
 
     const succeeded = await request('tools/call', { name: 'echo', arguments: { text: 'hi' } }, agent,
@@ -232,7 +232,7 @@ describe('the MCP protocol', () => {
     expect(lines.some(line => line.includes('the disk caught fire'))).toBe(true)
   })
 
-  it('MCP-4, TF9: the form of a message makes no refusal', async () => {
+  it('AGENT.ENDPOINT-4, AGENT.F-9: the form of a message makes no refusal', async () => {
     captureConsole()
 
     for (const message of ['storage/delete-failed: b/x: AccessDenied', 'database/invalid-queryX: y']) {
@@ -240,7 +240,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-4: no undeclared message reaches the agent', async () => {
+  it('AGENT.ENDPOINT-4: no undeclared message reaches the agent', async () => {
     captureConsole()
 
     await fc.assert(fc.asyncProperty(unlistedCode, fc.string({ unit: 'binary' }), async (code, detail) => {
@@ -248,7 +248,7 @@ describe('the MCP protocol', () => {
     }))
   })
 
-  it('MCP-4: each kind of failure points to its likely cause', async () => {
+  it('AGENT.ENDPOINT-4: each kind of failure points to its likely cause', async () => {
     captureConsole()
 
     for (const { name, service, failure, message } of FAILURE_CASES) {
@@ -257,7 +257,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-4, TF9: a hint holds nothing the error said', async () => {
+  it('AGENT.ENDPOINT-4, AGENT.F-9: a hint holds nothing the error said', async () => {
     const lines = captureConsole()
     const secretMissing = new HostError('secrets/missing', 'db.password points at \'db-password\'')
     const refusedConnection = Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432'), { code: 'ECONNREFUSED' })
@@ -273,7 +273,7 @@ describe('the MCP protocol', () => {
     expect(lines.join('\n')).toContain('10.0.0.5')
   })
 
-  it('MCP-4: the more precise row wins', async () => {
+  it('AGENT.ENDPOINT-4: the more precise row wins', async () => {
     captureConsole()
     const denied = new StorageAccessDeniedError({ bucket: 'b', name: 'x' }, { cause: networkError('ETIMEDOUT') })
     const slowSecret = new HostError('provider/secret-unavailable', 'no answer', { cause: timeoutError() })
@@ -287,20 +287,20 @@ describe('the MCP protocol', () => {
     await expectAnswer(await throwingFrom('storage service', unverifiable), UNVERIFIABLE, 'a damaged definition')
   })
 
-  it('MCP-4: a contract\'s error is recognised by its name', async () => {
+  it('AGENT.ENDPOINT-4: a contract\'s error is recognised by its name', async () => {
     captureConsole()
 
     await expectAnswer(throwing(named('UnsupportedQueryError')), UNSUPPORTED_QUERY, 'a missing index')
     await expectAnswer(throwing(named('StorageAccessDeniedError')), ACCESS_DENIED, 'refused access')
   })
 
-  it('MCP-4: a longer signing code is none', async () => {
+  it('AGENT.ENDPOINT-4: a longer signing code is none', async () => {
     captureConsole()
 
     await expectAnswer(throwing(new Error('registry/unusable-extra: x')), UNEXPECTED, 'a longer code')
   })
 
-  it('MCP-4, TF12: a damaged policy never quotes its mark', async () => {
+  it('AGENT.ENDPOINT-4, AGENT.F-12: a damaged policy never quotes its mark', async () => {
     const lines = captureConsole()
 
     const outcome = await outcomeOf(throwing(new Error('security-policy/damaged: policy-sequence/unreadable: NAME is \'VALUE\'')))
@@ -310,7 +310,7 @@ describe('the MCP protocol', () => {
     expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
   })
 
-  it('MCP-4: refused storage access has a message of its own', async () => {
+  it('AGENT.ENDPOINT-4: refused storage access has a message of its own', async () => {
     captureConsole()
     const denied = () => new StorageAccessDeniedError({ bucket: 'b', name: 'x' })
 
@@ -322,7 +322,7 @@ describe('the MCP protocol', () => {
     }
   })
 
-  it('MCP-4, TF8: the log holds the whole error under the reference', async () => {
+  it('AGENT.ENDPOINT-4, AGENT.F-8: the log holds the whole error under the reference', async () => {
     const lines = captureConsole()
     const cause = new RangeError('the inner valve stuck')
     const failure = new Error('the pump stopped', { cause })
@@ -341,7 +341,7 @@ describe('the MCP protocol', () => {
     expect(log).toContain(cause.stack)
   })
 
-  it('MCP-4: each failure has its own reference', async () => {
+  it('AGENT.ENDPOINT-4: each failure has its own reference', async () => {
     captureConsole()
     const failing = throwing(new Error('always'))
 
@@ -351,7 +351,7 @@ describe('the MCP protocol', () => {
     expect(second).not.toBe(first)
   })
 
-  it('MCP-4: a thrown value that is no error answers a reference', async () => {
+  it('AGENT.ENDPOINT-4: a thrown value that is no error answers a reference', async () => {
     const lines = captureConsole()
 
     const outcome = await outcomeOf(throwing('boom'))
@@ -361,7 +361,7 @@ describe('the MCP protocol', () => {
     expect(lines.join('\n')).toContain('boom')
   })
 
-  it('MCP-4: a refusal is not logged as a failure', async () => {
+  it('AGENT.ENDPOINT-4: a refusal is not logged as a failure', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const outcome = await outcomeOf(throwing(new ConflictError('page home', '12')))

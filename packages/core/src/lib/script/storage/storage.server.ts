@@ -30,7 +30,7 @@ const getBucketReferences = (): Array<{ name: string }> => host.buckets.map(name
 
 const defaultBucketId = host.defaultBucket
 
-// STOR-11, COL-1
+// CONTRACT.STORAGE-11, COLLECTIONS.CATALOG-1
 const listWholeDirectory = async (reference: ObjectReference): Promise<DirectoryContents> => {
   const whole: DirectoryContents = { files: [], directories: [] }
   let pageToken: string | undefined

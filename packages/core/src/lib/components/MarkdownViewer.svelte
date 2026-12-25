@@ -15,7 +15,7 @@
     onMount(() => { isMounted = true })
 </script>
 
-<!-- EDT-10, OF16 -->
+<!-- COLLECTIONS.EDITOR-10, COLLECTIONS.F-16 -->
 <div class="markdown-body">
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     {#if isMounted}{@html html}{/if}

@@ -1,7 +1,7 @@
 import { digest, CanonicalizationError, type JsonValue } from './canonical.js'
 import { getAlgorithm, isAlgorithmName } from './algorithms.js'
 
-// ENV-1, ENV-2, ENV-5
+// SIGNING.ENVELOPE-1, SIGNING.ENVELOPE-2, SIGNING.ENVELOPE-5
 
 interface SignedEnvelope {
   alg: string
@@ -78,7 +78,7 @@ const peekUnverifiedHeader = (candidate: unknown): UnverifiedHeader | undefined 
 
 const rejectHeader = (envelope: SignedEnvelope, expectedType: string, alg: string): string | undefined => {
   if (envelope.type !== expectedType) return `envelope-wrong-type: expected ${expectedType}, found ${envelope.type}`
-  // ENV-6
+  // SIGNING.ENVELOPE-6
   if (envelope.alg !== alg) {
     return `envelope-algorithm-mismatch: ${envelope.keyId} is registered for ${alg}, the envelope names ${envelope.alg}`
   }
@@ -86,8 +86,8 @@ const rejectHeader = (envelope: SignedEnvelope, expectedType: string, alg: strin
 }
 
 /**
- * Why an envelope would be refused before its key is needed (ENV-1, ENV-5, ENV-6), or `undefined`.
- * Lets a verifier refuse it without fetching the key (VFY-1).
+ * Why an envelope would be refused before its key is needed (SIGNING.ENVELOPE-1, SIGNING.ENVELOPE-5, SIGNING.ENVELOPE-6), or `undefined`.
+ * Lets a verifier refuse it without fetching the key (SIGNING.VERIFY-1).
  */
 const rejectBeforeKey = (candidate: unknown, expectedType: string, alg: string): string | undefined => {
   const envelope = readEnvelope(candidate)
@@ -118,7 +118,7 @@ const verifyEnvelope = (
       payload: envelope.payload
     })
   } catch (error) {
-    // ENV-5
+    // SIGNING.ENVELOPE-5
     const reason = error instanceof CanonicalizationError ? error.message : String(error)
     return { valid: false, reason: `envelope-payload-uncanonicalizable: ${reason}` }
   }

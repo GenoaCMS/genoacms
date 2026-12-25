@@ -13,7 +13,7 @@ interface PageEvent {
   sentAt: string
 }
 
-// VFY-4, EVT-1
+// SIGNING.VERIFY-4, WEBHOOKS.EVENT-1
 const DELIVERY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const TREE_DIGEST = /^[0-9a-f]{64}$/
 
@@ -22,7 +22,7 @@ const isMatch = (pattern: RegExp) => (value: unknown): boolean => typeof value =
 const isInstant = (value: unknown): boolean =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value
 
-// VFY-4, EVT-1
+// SIGNING.VERIFY-4, WEBHOOKS.EVENT-1
 const MEMBERS: ReadonlyArray<[keyof PageEvent, string, (value: unknown) => boolean]> = [
   ['event', 'is not page.built', value => value === 'page.built'],
   ['deliveryId', 'is not a version 4 UUID', isMatch(DELIVERY_ID)],

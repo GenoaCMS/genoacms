@@ -7,7 +7,7 @@ import type { SubmitFunction } from '$app/forms'
 
 type ResultHandler = Exclude<Awaited<ReturnType<SubmitFunction>>, void>
 
-// PKY-11, PKY-13
+// PASSKEYS.KEY-11, PASSKEYS.KEY-13
 const handleSignOut = (failure: string): ResultHandler => async ({ result }) => {
   if (result.type !== 'redirect') {
     toastError(refusalMessage(result.type === 'failure' ? result.data?.reason : undefined, failure))

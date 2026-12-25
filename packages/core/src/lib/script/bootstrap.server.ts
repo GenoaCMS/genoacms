@@ -24,7 +24,7 @@ let initialized: Promise<void> | undefined
 async function initialize (): Promise<void> {
   // Creates the root key on the way, since signing the registry requires it.
   await loadOrBootstrapRegistry()
-  // POL-1, POL-3
+  // SIGNING.POLICY-1, SIGNING.POLICY-3
   await governingPolicy()
   // Creates roles.json and users.json, empty and signed, if they are absent.
   await loadAuthorizationSource()

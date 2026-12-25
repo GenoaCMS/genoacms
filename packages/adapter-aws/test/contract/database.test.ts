@@ -33,13 +33,13 @@ describe.runIf(enabled)('DynamoDB, against the real service', { timeout: ONE_MIN
     await deleteRunTable()
   }, TABLE_TIMEOUT)
 
-  it('DDB-2, DDB-3, DDB-4, DDB-6: creates a document and reads back every JSON value', async () => {
+  it('AWS.DATABASE-2, AWS.DATABASE-3, AWS.DATABASE-4, AWS.DATABASE-6: creates a document and reads back every JSON value', async () => {
     const created = await database.createDocument(collection, everyJsonValue as any)
     const read = await database.getDocument(reference(created.reference.id))
     expect(read?.data).toEqual({ ...everyJsonValue, id: created.reference.id })
   })
 
-  it('DDB-4: never overwrites a document', async () => {
+  it('AWS.DATABASE-4: never overwrites a document', async () => {
     const first = await database.createDocument(collection, { t: 'first' } as any)
     const id = first.reference.id
     const second = await database.createDocument(collection, { id, t: 'second' } as any)
@@ -47,7 +47,7 @@ describe.runIf(enabled)('DynamoDB, against the real service', { timeout: ONE_MIN
     expect((await database.getDocument(reference(id)))?.data).toEqual({ id, t: 'first' })
   })
 
-  it('DDB-5: reads a collection across pages', async () => {
+  it('AWS.DATABASE-5: reads a collection across pages', async () => {
     const ids: string[] = []
     for (let index = 0; index < 30; index++) {
       const created = await database.createDocument(collection, { index, body: 'x'.repeat(FIFTY_KB) } as any)
@@ -57,18 +57,18 @@ describe.runIf(enabled)('DynamoDB, against the real service', { timeout: ONE_MIN
     expect(snapshots.map(snapshot => snapshot.reference.id)).toEqual(expect.arrayContaining(ids))
   }, 5 * ONE_MINUTE)
 
-  it('DDB-6: resolves undefined for a missing document', async () => {
+  it('AWS.DATABASE-6: resolves undefined for a missing document', async () => {
     expect(await database.getDocument(reference(randomUUID()))).toBeUndefined()
   })
 
-  it('DDB-7: merges an update, and fails on a missing document', async () => {
+  it('AWS.DATABASE-7: merges an update, and fails on a missing document', async () => {
     const created = await database.createDocument(collection, { a: 1, b: 2 } as any)
     await database.updateDocument(reference(created.reference.id), { b: 3 } as any)
     expect((await database.getDocument(reference(created.reference.id)))?.data).toEqual({ id: created.reference.id, a: 1, b: 3 })
     await expect(database.updateDocument(reference(randomUUID()), { b: 3 } as any)).rejects.toMatchObject({ name: 'DocumentNotFoundError' })
   })
 
-  it('DDB-7: deletes, and deleting again is not an error', async () => {
+  it('AWS.DATABASE-7: deletes, and deleting again is not an error', async () => {
     const created = await database.createDocument(collection, { t: 'deleted' } as any)
     await database.deleteDocument(reference(created.reference.id))
     expect(await database.getDocument(reference(created.reference.id))).toBeUndefined()

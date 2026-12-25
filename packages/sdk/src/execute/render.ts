@@ -7,12 +7,12 @@ import type { ResolvedNode, ResolvedPrebuiltNode, ResolvedDynamicNode } from './
 import type { Fetch } from './grants.js'
 import type { Page } from '../page.js'
 
-// RND-1, RND-2, RND-3, FD2
+// SDK.RENDER-1, SDK.RENDER-2, SDK.RENDER-3, SDK.D-2
 
-/** A prebuilt component: given its props, keyed by prop name, it returns a node (RND-1). */
+/** A prebuilt component: given its props, keyed by prop name, it returns a node (SDK.RENDER-1). */
 type ComponentFunction = (props: never) => unknown
 
-// RND-2
+// SDK.RENDER-2
 type DynamicFunction = (...args: never[]) => unknown
 
 /**
@@ -84,7 +84,7 @@ interface RenderSettings {
   onfailure?: (failure: NodeFailure) => void
 }
 
-// RND-1
+// SDK.RENDER-1
 type NodeRendered =
   | { ok: true, value: Node }
   | { ok: false, reason: string }
@@ -93,13 +93,13 @@ type Callable<Component> =
   | { ok: true, value: Component }
   | { ok: false, reason: string }
 
-// RND-2
+// SDK.RENDER-2
 interface Session {
   settings: RenderSettings
   modules: Map<string, Promise<Callable<DynamicFunction>>>
 }
 
-// RND-3
+// SDK.RENDER-3
 class RenderScope {
   readonly failures: NodeFailure[] = []
   readonly #unmounts: Unmount[] = []
@@ -126,7 +126,7 @@ class RenderScope {
   }
 }
 
-// RND-2
+// SDK.RENDER-2
 class Workshop {
   #inert: Document | undefined
   #facade: DomFacade | undefined
@@ -138,7 +138,7 @@ class Workshop {
     return this.#facade
   }
 
-  // RND-2, NF24
+  // SDK.RENDER-2, COMPONENTS.F-24
   given (children: Node[]): Node[] {
     this.facade()
     const inert = this.#inert
@@ -146,7 +146,7 @@ class Workshop {
     return children.map(child => child.ownerDocument === inert ? child : inert.adoptNode(child))
   }
 
-  // RND-2
+  // SDK.RENDER-2
   placed (node: Node): Node {
     if (this.host === undefined || this.#inert === undefined) return node
     return node.ownerDocument === this.#inert ? this.host.adoptNode(node) : node
@@ -181,7 +181,7 @@ const isNode = (value: unknown): value is Node => {
   return typeof candidate.nodeType === 'number' && typeof candidate.nodeName === 'string'
 }
 
-// RND-2, FD2
+// SDK.RENDER-2, SDK.D-2
 const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Callable<DynamicFunction>> => {
   const loaded = await loadModule(code, loader)
   if (!loaded.ok) return { ok: false, reason: loaded.reason }
@@ -191,13 +191,13 @@ const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Ca
   return { ok: true, value: entry.value }
 }
 
-// RND-1, FD21
+// SDK.RENDER-1, SDK.D-21
 const reasonFor = (error: unknown): string =>
   isGuardExhausted(error)
     ? `guard-exhausted: ${error.guard} (limit ${error.limit})`
     : `component-threw: ${String(error)}`
 
-// RND-1, FD2
+// SDK.RENDER-1, SDK.D-2
 const invoke = (call: () => unknown, node: ResolvedNode): NodeRendered => {
   let result: unknown
   try {
@@ -234,7 +234,7 @@ const recordRefusal = (root: ResolvedNode, components: PrebuiltComponents): stri
   return `component-not-a-function: ${described}`
 }
 
-// RND-1, RSL-2
+// SDK.RENDER-1, SDK.RESOLVE-2
 const pageRefusal = (root: ResolvedNode, components: RenderSettings['components']): string | undefined =>
   isRenderer(components) ? rendererRefusal(root, components) : recordRefusal(root, components)
 
@@ -243,14 +243,14 @@ const reportFailure = (session: Session, failure: NodeFailure, scope?: RenderSco
   session.settings.onfailure?.(failure)
 }
 
-// RND-3
+// SDK.RENDER-3
 const viewOf = <C>(session: Session, scope?: RenderScope): PageView<C> => ({
   componentFor: node => componentOf(session.settings.components, node.name) as C,
   render: async node => await renderScoped(node, session, new RenderScope(scope)),
   report: failure => reportFailure(session, failure, scope)
 })
 
-// RND-1
+// SDK.RENDER-1
 const renderChildren = async (children: readonly ResolvedNode[], rendering: Rendering): Promise<Node[]> => {
   const rendered: Node[] = []
   for (const child of children) {
@@ -290,20 +290,20 @@ const moduleFor = async (node: ResolvedDynamicNode, session: Session): Promise<C
   return await loading
 }
 
-// RND-1, RND-2
+// SDK.RENDER-1, SDK.RENDER-2
 const renderDynamic = async (node: ResolvedDynamicNode, rendering: Rendering): Promise<NodeRendered> => {
   const component = await moduleFor(node, rendering.session)
   if (!component.ok) return component
 
   const { fetch, passthrough } = rendering.session.settings
   const values = await argumentsFor(node, rendering)
-  // RND-2, INI-2
+  // SDK.RENDER-2, SDK.INIT-2
   const reserved = [fetch, undefined, rendering.workshop.facade(), passthrough]
   const call = component.value as (...args: unknown[]) => unknown
   return invoke(() => call(...values, ...reserved), node)
 }
 
-// RND-1
+// SDK.RENDER-1
 const renderCalled = async (node: ResolvedPrebuiltNode, rendering: Rendering): Promise<NodeRendered> => {
   const component = componentOf(rendering.session.settings.components, node.name)
   const props = await propsFor(node, rendering)
@@ -311,7 +311,7 @@ const renderCalled = async (node: ResolvedPrebuiltNode, rendering: Rendering): P
   return invoke(() => call(props), node)
 }
 
-// RND-3
+// SDK.RENDER-3
 const callerStackUnwound = async (): Promise<void> => { await Promise.resolve() }
 
 const mountHost = (): Element | undefined => {
@@ -341,7 +341,7 @@ const mountInto = (
   return { ok: true, value: host }
 }
 
-// RND-3
+// SDK.RENDER-3
 const renderMounted = async (
   node: ResolvedPrebuiltNode, renderer: ComponentRenderer, rendering: Rendering
 ): Promise<NodeRendered> => {
@@ -360,13 +360,13 @@ const renderPrebuilt = async (node: ResolvedPrebuiltNode, rendering: Rendering):
 
 const isElement = (value: Node): value is Element => value.nodeType === 1
 
-// RND-1, PRV-5
+// SDK.RENDER-1, SDK.PREVIEW-5
 const marked = (node: ResolvedNode, rendered: NodeRendered): NodeRendered => {
   if (node.nodeUid !== undefined && rendered.ok && isElement(rendered.value)) rendered.value.setAttribute('data-genoa-node', node.nodeUid)
   return rendered
 }
 
-// RND-1
+// SDK.RENDER-1
 const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<NodeRendered> => {
   const rendered = marked(node, node.type === 'prebuilt'
     ? await renderPrebuilt(node, rendering)
@@ -380,7 +380,7 @@ const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<Nod
 const answerWith = (value: Node, scope: RenderScope): Rendered =>
   ({ ok: true, value, failures: scope.failures, unmount: () => { scope.unmount() } })
 
-// RND-3
+// SDK.RENDER-3
 const discarded = (scope: RenderScope, reason: string): Rendered => {
   scope.unmount()
   return { ok: false, reason }
@@ -393,7 +393,7 @@ const renderScoped = async (root: ResolvedNode, session: Session, scope: RenderS
   const workshop = new Workshop(hostDocument(session.settings.document))
   const rendered = await renderNode(root, { session, scope, workshop })
   scope.answer()
-  // RND-1, FD2
+  // SDK.RENDER-1, SDK.D-2
   return rendered.ok ? answerWith(workshop.placed(rendered.value), scope) : discarded(scope, rendered.reason)
 }
 
@@ -402,7 +402,7 @@ const sessionOf = (settings: RenderSettings): Session => ({ settings, modules: n
 const renderPageNode = async (root: ResolvedNode, settings: RenderSettings): Promise<Rendered> =>
   await renderScoped(root, sessionOf(settings), new RenderScope())
 
-// RND-3
+// SDK.RENDER-3
 const viewPage = <C>(page: Page, settings: RenderSettings): Viewed<C> => {
   if (!page.ok) return { ok: false, reason: page.reason }
   const refusal = pageRefusal(page.root, settings.components)

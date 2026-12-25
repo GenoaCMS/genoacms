@@ -3,7 +3,7 @@ import { createWriteStream } from 'node:fs'
 import { join } from 'node:path'
 import archiver from 'archiver'
 
-// DEP-6, DEP-10
+// GCP.DEPLOYMENT-6, GCP.DEPLOYMENT-10
 const FUNCTION_ENTRY = `import { handler } from './index.js'
 
 /** Cloud Run functions entry point. The name must match buildConfig.entryPoint. */
@@ -25,7 +25,7 @@ async function setMain (packageJsonPath: string, main: string): Promise<void> {
   await writeFile(packageJsonPath, `${JSON.stringify({ ...pkg, main }, null, 2)}\n`)
 }
 
-// DEP-6
+// GCP.DEPLOYMENT-6
 async function stageArtifact (buildDir: string, app: string): Promise<string> {
   await requireRuntimePackage(buildDir)
   await cp(buildDir, app, { recursive: true })
@@ -34,7 +34,7 @@ async function stageArtifact (buildDir: string, app: string): Promise<string> {
   return app
 }
 
-// DEP-7
+// GCP.DEPLOYMENT-7
 async function zipDirectory (dir: string, out: string): Promise<string> {
   await new Promise<void>((resolve, reject) => {
     const output = createWriteStream(out)

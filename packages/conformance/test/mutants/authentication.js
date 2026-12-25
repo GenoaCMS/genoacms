@@ -125,68 +125,68 @@ function locking (attempts) {
 
 const passkeyOption = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl' } } }
 
-/** One adapter per suite test, each violating exactly that test's assertion (CONF-4). */
+/** One adapter per suite test, each violating exactly that test's assertion (CONTRACT.CONFORMANCE-4). */
 const MUTANTS = {
   'any password signs in': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a wrong password is rejected for credentials'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'
     ],
     adapter: () => withPassword(right => async (email, password) => email === identity.email ? identityOf(identity) : right(email, password))
   },
   'the fixture cannot sign in': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one',
-      'AUTHN-2: the steps of the identity in several steps return exactly it',
-      'AUTHN-2: the steps of the identity return exactly it'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one',
+      'CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it',
+      'CONTRACT.SIGNIN-2: the steps of the identity return exactly it'
     ],
     adapter: () => withPassword(() => async () => ({ rejected: 'credentials' }))
   },
   'an unknown email answers null': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => [identity.email, disabled.email, secondFactor.email].includes(email) ? right(email, password) : null)
   },
   'a disabled identity signs in': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: the steps of a disabled identity never sign it in'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: the steps of a disabled identity never sign it in'
     ],
     adapter: () => withPassword(right => async (email, password) => email === disabled.email && password === disabled.password ? identityOf(disabled) : right(email, password))
   },
   'the identity carries another email': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: the steps of the identity return exactly it'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: the steps of the identity return exactly it'
     ],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === identity.password ? { subject: identity.subject, email: '' } : right(email, password))
   },
   'the empty password signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === '' ? identityOf(identity) : right(email, password))
   },
   'disabled is answered before the password': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a disabled identity\'s wrong password is rejected for credentials'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a disabled identity\'s wrong password is rejected for credentials'
     ],
     adapter: () => withPassword(right => async (email, password) => email === disabled.email ? { rejected: 'disabled' } : right(email, password))
   },
   'a password compared without case': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password.toLowerCase() === identity.password.toLowerCase() ? identityOf(identity) : right(email, password))
   },
   'disabled is answered to the empty password': {
-    tests: ['AUTHN-2: a disabled identity\'s wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a disabled identity\'s wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === disabled.email && password === '' ? { rejected: 'disabled' } : right(email, password))
   },
   'getIdentity answers the fixture\'s email': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => subject === identity.email ? identityOf(identity) : correct().getIdentity(subject) })
   },
   'the fixture signs in only once': {
-    tests: ['AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    tests: ['CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls'],
     adapter: () => {
       let signedIn = false
       return withPassword(right => async (email, password) => {
@@ -199,55 +199,55 @@ const MUTANTS = {
     }
   },
   'a disabled subject is found from the second time': {
-    tests: ['AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    tests: ['CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls'],
     adapter: () => {
       let asked = false
       return { ...correct(), getIdentity: async (subject) => { if (subject !== disabled.subject) return correct().getIdentity(subject); const found = asked; asked = true; return found ? identityOf(disabled) : null } }
     }
   },
   'a trailing space is ignored': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password.trimEnd() === identity.password ? identityOf(identity) : right(email, password))
   },
   'an unknown email signs in with another password': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => ![identity.email, disabled.email, secondFactor.email].includes(email) && password !== identity.password ? identityOf(identity) : right(email, password))
   },
   'getIdentity accepts a suffix': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => subject.startsWith(identity.subject) ? identityOf(identity) : correct().getIdentity(subject) })
   },
   'the other identity\'s password signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === disabled.password ? identityOf(identity) : right(email, password))
   },
   'getIdentity returns a stale email': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-4: getIdentity returns the fixture\'s identity'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-4: getIdentity returns the fixture\'s identity'
     ],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => subject === identity.subject ? { subject, email: 'stale@example.com' } : correct().getIdentity(subject) })
   },
   'the fixture cannot be looked up': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-4: getIdentity returns the fixture\'s identity'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-4: getIdentity returns the fixture\'s identity'
     ],
     adapter: () => ({ ...correct(), getIdentity: async () => null })
   },
   'an unknown subject is found': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => [identity.subject, disabled.subject, secondFactor.subject].includes(subject) ? correct().getIdentity(subject) : { subject, email: 'x@example.com' } })
   },
   'a disabled subject is found': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-4: getIdentity returns null for a disabled subject'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-4: getIdentity returns null for a disabled subject'
     ],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => subject === disabled.subject ? identityOf(disabled) : correct().getIdentity(subject) })
   },
   'a wrong password after a lookup is disabled': {
-    tests: ['AUTHN-2, AUTHN-4: the right answers do not change across calls'],
+    tests: ['CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls'],
     adapter: () => {
       let lookedUp = false
       const base = correct()
@@ -259,203 +259,203 @@ const MUTANTS = {
     }
   },
   'the reversed password signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === [...identity.password].reverse().join('') ? identityOf(identity) : right(email, password))
   },
   'the doubled password signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === identity.password.repeat(2) ? identityOf(identity) : right(email, password))
   },
   'the password cut at the start signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === identity.password.slice(1) ? identityOf(identity) : right(email, password))
   },
   'the password cut at the end signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === identity.password.slice(0, -1) ? identityOf(identity) : right(email, password))
   },
   'the password followed by NUL signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === `${identity.password}\0` ? identityOf(identity) : right(email, password))
   },
   'the password followed by the other one signs in': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password === identity.password + disabled.password ? identityOf(identity) : right(email, password))
   },
   'a combining mark finds the subject': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => correct().getIdentity(subject.replaceAll('\u0301', '')) })
   },
   'an invisible prefix finds the subject': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => correct().getIdentity(subject.replace(/^\u200b/, '')) })
   },
   'a fullwidth subject is found': {
-    tests: ['AUTHN-4: getIdentity returns null for an unknown subject'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => correct().getIdentity(subject.normalize('NFKC')) })
   },
   'a tag after + in the email is ignored': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => right(email.replace(/\+[^@]*(?=@)/, ''), password))
   },
   'a suffix after # in the email is ignored': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => right(email.replace(/#[^@]*/, ''), password))
   },
   'dots in the local part are ignored': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => {
       const stripLocalDots = (email) => email.replace(/\.(?=[^@]*@)/g, '')
       return withPassword(right => async (email, password) => right(stripLocalDots(email) === stripLocalDots(identity.email) ? identity.email : email, password))
     }
   },
   'a fullwidth email is found': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => right(email.normalize('NFKC'), password))
   },
   'a combining mark in the email is ignored': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => right(email.replaceAll('́', ''), password))
   },
   'an invisible prefix in the email is ignored': {
-    tests: ['AUTHN-2: an unknown email is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'],
     adapter: () => withPassword(right => async (email, password) => right(email.replace(/^​/, ''), password))
   },
   'a trailing newline is ignored': {
-    tests: ['AUTHN-2: a wrong password is rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'],
     options: { runs: 0 },
     adapter: () => withPassword(right => async (email, password) => email === identity.email && password.replace(/\n+$/, '') === identity.password ? identityOf(identity) : right(email, password))
   },
   'a second-factor identity signs in': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one',
-      'AUTHN-2: the steps of the identity in several steps return exactly it'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one',
+      'CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it'
     ],
     adapter: () => withPassword(right => async (email, password) => email === secondFactor.email && password === secondFactor.password ? identityOf(secondFactor) : right(email, password))
   },
   'a second-factor identity answers disabled': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one',
-      'AUTHN-2: the steps of the identity in several steps return exactly it'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one',
+      'CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it'
     ],
     adapter: () => withPassword(right => async (email, password) => email === secondFactor.email && password === secondFactor.password ? { rejected: 'disabled' } : right(email, password))
   },
   'the second factor is asked for before the password': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials',
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one',
-      'AUTHN-2: the steps of the identity in several steps return exactly it'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a second-factor identity\'s wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one',
+      'CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it'
     ],
     adapter: () => withPassword(right => async (email, password) => email === secondFactor.email ? { rejected: 'second-factor-required' } : right(email, password))
   },
   'every wrong input throttles': {
     tests: [
-      'AUTHN-2: a disabled identity\'s wrong password is rejected for credentials',
-      'AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials',
-      'AUTHN-2: a wrong password is rejected for credentials',
-      'AUTHN-2: an unknown email is rejected for credentials'
+      'CONTRACT.SIGNIN-2: a disabled identity\'s wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: a second-factor identity\'s wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: a wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: an unknown email is rejected for credentials'
     ],
     adapter: () => withPassword(() => throttledUnlessRight)
   },
   'a non-prefixed throttled error is thrown': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a wrong password is rejected for credentials'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a wrong password is rejected for credentials'
     ],
     adapter: () => withPassword(right => async (email, password) => { if (email === identity.email && password !== identity.password) throw new Error('x authentication/throttled'); return await right(email, password) })
   },
   'the identity carries an extra property': {
-    tests: ['AUTHN-2: the steps of the identity return exactly it'],
+    tests: ['CONTRACT.SIGNIN-2: the steps of the identity return exactly it'],
     adapter: () => withPassword(right => async (email, password) => withExtraProperty(await right(email, password)))
   },
   'the identity carries a non-enumerable extra property': {
-    tests: ['AUTHN-2: the steps of the identity return exactly it'],
+    tests: ['CONTRACT.SIGNIN-2: the steps of the identity return exactly it'],
     adapter: () => withPassword(right => async (email, password) => {
       const answer = await right(email, password)
       return answer !== null && 'subject' in answer ? Object.defineProperty({ ...answer }, 'token', { value: 'leaked', enumerable: false }) : answer
     })
   },
   'an option id is repeated': {
-    tests: ['AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps'],
+    tests: ['CONTRACT.SIGNIN-2: the first screen follows the contract and offers the fixture\'s first steps'],
     adapter: () => ({ ...correct(), signIn: [...correct().signIn, ...correct().signIn] })
   },
   'the first screen offers a webauthn step': {
-    tests: ['AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps'],
+    tests: ['CONTRACT.SIGNIN-2: the first screen follows the contract and offers the fixture\'s first steps'],
     adapter: () => ({ ...correct(), signIn: [...correct().signIn, passkeyOption] })
   },
   'the first screen lacks the fixture\'s option': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-2: a disabled identity\'s wrong password is rejected for credentials',
-      'AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials',
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: a wrong password is rejected for credentials',
-      'AUTHN-2: an unknown email is rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one',
-      'AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps',
-      'AUTHN-2: the steps of a disabled identity never sign it in'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-2: a disabled identity\'s wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: a second-factor identity\'s wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: a wrong password is rejected for credentials',
+      'CONTRACT.SIGNIN-2: an unknown email is rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one',
+      'CONTRACT.SIGNIN-2: the first screen follows the contract and offers the fixture\'s first steps',
+      'CONTRACT.SIGNIN-2: the steps of a disabled identity never sign it in'
     ],
     adapter: () => ({ ...correct(), signIn: correct().signIn.map(option => ({ ...option, id: 'other' })) })
   },
   'a challenge option has an empty label': {
-    tests: ['AUTHN-2: every step but the last offers the next one'],
+    tests: ['CONTRACT.SIGNIN-2: every step but the last offers the next one'],
     adapter: () => withChallenge(relabelled({ label: '' }))
   },
   'a challenge does not offer the next step': {
     tests: [
-      'AUTHN-2: a wrong code and an empty one are rejected for credentials',
-      'AUTHN-2: every step but the last offers the next one'
+      'CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials',
+      'CONTRACT.SIGNIN-2: every step but the last offers the next one'
     ],
     adapter: () => withChallenge(relabelled({ id: 'backup' }))
   },
   'the state holds the password': {
-    tests: ['AUTHN-2: every step but the last offers the next one'],
+    tests: ['CONTRACT.SIGNIN-2: every step but the last offers the next one'],
     adapter: () => keepingInState(({ values }) => values.password)
   },
   'the state holds the right code': {
-    tests: ['AUTHN-2: every step but the last offers the next one'],
+    tests: ['CONTRACT.SIGNIN-2: every step but the last offers the next one'],
     adapter: () => keepingInState(() => secondFactor.code)
   },
   'any code signs in': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     adapter: () => withCode((respond, submission) => respond(withRightCode(submission)))
   },
   'the empty code signs in': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     adapter: () => withCode((respond, submission) => respond(submission.values.code === '' ? withRightCode(submission) : submission))
   },
   'the empty code throws': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     adapter: () => withCode(async (respond, submission) => {
       if (submission.values.code === '') throw new Error('authentication/unavailable')
       return await respond(submission)
     })
   },
   'a wrong code answers disabled': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     adapter: () => withCode(async (respond, submission) => {
       const answer = await respond(submission)
       return 'subject' in answer ? answer : { rejected: 'disabled' }
     })
   },
   'a code on the first screen is ignored': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     fixture: atOnceFixture,
     adapter: () => askingAtOnce(() => identityOf(atOnce))
   },
   'a wrong code on the first screen can be retried': {
-    tests: ['AUTHN-2: a wrong code and an empty one are rejected for credentials'],
+    tests: ['CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials'],
     fixture: atOnceFixture,
     adapter: () => askingAtOnce(() => ({ rejected: 'credentials', retry: true }))
   },
   'disabled is answered to the email alone': {
-    tests: ['AUTHN-2: the steps of a disabled identity never sign it in'],
+    tests: ['CONTRACT.SIGNIN-2: the steps of a disabled identity never sign it in'],
     fixture: mailFixture,
     adapter: () => {
       const base = correctByMail()
@@ -467,17 +467,17 @@ const MUTANTS = {
   },
   'an identity in several steps cannot be looked up': {
     tests: [
-      'AUTHN-2, AUTHN-4: the right answers do not change across calls',
-      'AUTHN-4: getIdentity returns the fixture\'s identity'
+      'CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls',
+      'CONTRACT.SIGNIN-4: getIdentity returns the fixture\'s identity'
     ],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => subject === secondFactor.subject ? null : correct().getIdentity(subject) })
   },
   'the right code is rejected': {
-    tests: ['AUTHN-2: the steps of the identity in several steps return exactly it'],
+    tests: ['CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it'],
     adapter: () => withCode(async () => ({ rejected: 'credentials' }))
   },
   'an unknown email is rejected on the first screen': {
-    tests: ['AUTHN-2: an unknown email is answered as a known one'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is answered as a known one'],
     fixture: mailFixture,
     adapter: () => {
       const base = correctByMail()
@@ -490,7 +490,7 @@ const MUTANTS = {
     }
   },
   'an unknown email is offered another option': {
-    tests: ['AUTHN-2: an unknown email is answered as a known one'],
+    tests: ['CONTRACT.SIGNIN-2: an unknown email is answered as a known one'],
     fixture: mailFixture,
     adapter: () => {
       const base = correctByMail()
@@ -506,12 +506,12 @@ const MUTANTS = {
     }
   },
   'the looked up identity carries an extra property': {
-    tests: ['AUTHN-4: getIdentity returns the fixture\'s identity'],
+    tests: ['CONTRACT.SIGNIN-4: getIdentity returns the fixture\'s identity'],
     adapter: () => ({ ...correct(), getIdentity: async (subject) => withExtraProperty(await correct().getIdentity(subject)) })
   }
 }
 
-/** Adapters that conform, each answering in a way CONF-4 allows and a strict reading might refuse. */
+/** Adapters that conform, each answering in a way CONTRACT.CONFORMANCE-4 allows and a strict reading might refuse. */
 const CONFORMING = {
   'the code is asked for on the first screen': {
     fixture: atOnceFixture,

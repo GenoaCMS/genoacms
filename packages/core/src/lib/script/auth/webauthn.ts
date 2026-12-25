@@ -1,6 +1,6 @@
 import type { PublicKeyCredentialRequestOptionsJSON } from '@genoacms/contracts/authentication'
 
-// AUTHN-18, PKY-8, PKY-9
+// CONTRACT.SIGNIN-18, PASSKEYS.KEY-8, PASSKEYS.KEY-9
 
 type PasskeyAnswer = { outcome: 'answered', credential: unknown } | { outcome: 'unsupported' } | { outcome: 'not-used' }
 
@@ -27,7 +27,7 @@ function jsonAnswerOf (credential: Credential): JsonAnswer {
 const answerOf = (credential: Credential | null): PasskeyAnswer =>
   credential === null ? { outcome: 'not-used' } : jsonAnswerOf(credential)
 
-/** Asks the browser for a passkey (AUTHN-18). Never rejects. */
+/** Asks the browser for a passkey (CONTRACT.SIGNIN-18). Never rejects. */
 async function askForPasskey (request: PublicKeyCredentialRequestOptionsJSON, signal: AbortSignal): Promise<PasskeyAnswer> {
   if (!canAsk()) return { outcome: 'unsupported' }
   try {
@@ -54,7 +54,7 @@ const createdAnswerOf = (credential: Credential | null): CreatedAnswer =>
 const refusedAnswerOf = (error: unknown): CreatedAnswer =>
   (error as DOMException | undefined)?.name === 'InvalidStateError' ? { outcome: 'already-there' } : { outcome: 'not-created' }
 
-/** Asks the browser to create a passkey (PKY-8, PKY-9). Never rejects. */
+/** Asks the browser to create a passkey (PASSKEYS.KEY-8, PASSKEYS.KEY-9). Never rejects. */
 async function createPasskey (options: PublicKeyCredentialCreationOptionsJSON): Promise<CreatedAnswer> {
   if (!canCreatePasskey()) return { outcome: 'unsupported' }
   try {

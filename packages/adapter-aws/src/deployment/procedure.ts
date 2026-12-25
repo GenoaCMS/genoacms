@@ -13,7 +13,7 @@ type ResolvedOptions = Omit<AwsDeploymentOptions, 'credentials'> & { credentials
 
 const archiveKey = (functionName: string): string => `.genoacms/deployment/${functionName}.zip`
 
-// LMB-7
+// AWS.DEPLOYMENT-7
 async function uploadArchive (s3: S3Client, bucket: string, key: string, archive: string): Promise<void> {
   try {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(archive) }))
@@ -22,7 +22,7 @@ async function uploadArchive (s3: S3Client, bucket: string, key: string, archive
   }
 }
 
-// LMB-4 to LMB-14
+// AWS.DEPLOYMENT-4 to AWS.DEPLOYMENT-14
 export default defineDeployProcedure<AwsDeploymentOptions>(async (options, ctx) => {
   const resolved = options as unknown as ResolvedOptions
   const functionName = resolved.functionName ?? DEFAULT_FUNCTION_NAME

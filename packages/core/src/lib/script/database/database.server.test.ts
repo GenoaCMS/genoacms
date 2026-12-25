@@ -143,7 +143,7 @@ beforeEach(() => {
 })
 
 describe('the catalog', () => {
-  it('COL-1: lists the directory of every database, and catalogs configured names, then each dynamic name once', async () => {
+  it('COLLECTIONS.CATALOG-1: lists the directory of every database, and catalogs configured names, then each dynamic name once', async () => {
     const { getCollectionReferences } = await importModule()
 
     expect(bucket.listed).toEqual([
@@ -153,7 +153,7 @@ describe('the catalog', () => {
     expect(getCollectionReferences()).toEqual(['articles', 'legacy', 'logs'])
   })
 
-  it('COL-1: a directory of more than one page lists every definition', async () => {
+  it('COLLECTIONS.CATALOG-1: a directory of more than one page lists every definition', async () => {
     bucket.pageSize = 1
     bucket.directories = { [mainDirectory]: ['articles', 'legacy'], [archiveDirectory]: ['logs', 'extra'] }
     const { getCollectionReferences } = await importModule()
@@ -161,7 +161,7 @@ describe('the catalog', () => {
     expect(getCollectionReferences()).toEqual(['articles', 'legacy', 'logs', 'extra'])
   })
 
-  it('COL-1: lists nothing while SvelteKit analyses the build', async () => {
+  it('COLLECTIONS.CATALOG-1: lists nothing while SvelteKit analyses the build', async () => {
     environment.building = true
     const { getCollectionReferences } = await importModule()
 
@@ -171,7 +171,7 @@ describe('the catalog', () => {
 })
 
 describe('resolving a definition', () => {
-  it('COL-2: a configured name resolves to its configuration, without reading the bucket', async () => {
+  it('COLLECTIONS.CATALOG-2: a configured name resolves to its configuration, without reading the bucket', async () => {
     bucket.objects[`${mainDirectory}articles`] = signed('main', { ...articles, schema: { type: 'object', properties: { replaced: { type: 'string' } } } }, trusted.signing)
     const { getCollectionReference } = await importModule()
 
@@ -179,28 +179,28 @@ describe('resolving a definition', () => {
     expect(bucket.read).toEqual([])
   })
 
-  it('COL-2, COL-7: a dynamic name resolves to the definition its file carries, signed for its database and name', async () => {
+  it('COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-7: a dynamic name resolves to the definition its file carries, signed for its database and name', async () => {
     bucket.objects[logsPath] = signed('archive', logs, trusted.signing)
     const { getCollectionReference } = await importModule()
 
     expect(await getCollectionReference('logs')).toEqual(logs)
   })
 
-  it('COL-2: an unreadable definition or an unknown name fails with collection/not-found', async () => {
+  it('COLLECTIONS.CATALOG-2: an unreadable definition or an unknown name fails with collection/not-found', async () => {
     const { getCollectionReference } = await importModule()
 
     await expect(getCollectionReference('legacy')).rejects.toThrow('collection/not-found')
     await expect(getCollectionReference('nowhere')).rejects.toThrow('collection/not-found')
   })
 
-  it('COL-2: a missing definition is collection/not-found', async () => {
+  it('COLLECTIONS.CATALOG-2: a missing definition is collection/not-found', async () => {
     bucket.failures[logsPath] = new storageContract.ObjectNotFoundError({ bucket: 'media', name: logsPath })
     const { getCollectionReference } = await importModule()
 
     await expect(getCollectionReference('logs')).rejects.toThrow('collection/not-found')
   })
 
-  it('COL-2: a storage failure while reading a definition propagates', async () => {
+  it('COLLECTIONS.CATALOG-2: a storage failure while reading a definition propagates', async () => {
     const outage = new Error('boom')
     bucket.failures[logsPath] = outage
     const { getCollectionReference } = await importModule()
@@ -208,7 +208,7 @@ describe('resolving a definition', () => {
     await expect(getCollectionReference('logs')).rejects.toBe(outage)
   })
 
-  it('COL-2, COL-7: a definition that does not verify fails with collection/unverifiable', async () => {
+  it('COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-7: a definition that does not verify fails with collection/unverifiable', async () => {
     const tampered = signed('archive', logs, trusted.signing)
     ;(tampered.payload as { definition: { schema: unknown } }).definition.schema = { type: 'object' }
     const candidates = [
@@ -231,7 +231,7 @@ describe('resolving a definition', () => {
     }
   })
 
-  it('COL-2: a registry that cannot be read is not a verdict', async () => {
+  it('COLLECTIONS.CATALOG-2: a registry that cannot be read is not a verdict', async () => {
     bucket.objects[logsPath] = signed('archive', logs, trusted.signing)
     registry.isUnreachable = true
     const { getCollectionReference } = await importModule()
@@ -247,7 +247,7 @@ describe('searchable marks', () => {
     uiSchema: { tags: { searchable: true } }
   })
 
-  it('COL-2, COL-4: resolving a definition with an unsearchable field fails', async () => {
+  it('COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-4: resolving a definition with an unsearchable field fails', async () => {
     configured.splice(0, configured.length, markingAList(articles))
     bucket.objects[logsPath] = signed('archive', markingAList(logs), trusted.signing)
     const { getCollectionReference } = await importModule()
@@ -256,7 +256,7 @@ describe('searchable marks', () => {
     await expect(getCollectionReference('logs')).rejects.toThrow('collection/unsearchable-field: logs.tags')
   })
 
-  it('COL-4: an unsearchable field of a configured definition fails the build', async () => {
+  it('COLLECTIONS.CATALOG-4: an unsearchable field of a configured definition fails the build', async () => {
     environment.building = true
     configured.splice(0, configured.length, markingAList(articles))
 
@@ -265,7 +265,7 @@ describe('searchable marks', () => {
 })
 
 describe('the database of a collection', () => {
-  it('COL-6: a configured collection is served by the database that declares it, a dynamic one by the database of its directory', async () => {
+  it('COLLECTIONS.CATALOG-6: a configured collection is served by the database that declares it, a dynamic one by the database of its directory', async () => {
     const service = await importModule()
     const expected: Array<{ database: string, operation: string, reference: unknown }> = []
 
@@ -289,7 +289,7 @@ describe('the database of a collection', () => {
     expect(recorded).toEqual(expected)
   })
 
-  it('COL-6: any other name fails with database/not-found, and no adapter is called', async () => {
+  it('COLLECTIONS.CATALOG-6: any other name fails with database/not-found, and no adapter is called', async () => {
     const { getCollection } = await importModule()
 
     await expect(getCollection({ ...articles, name: 'nowhere' })).rejects.toMatchObject({ code: 'database/not-found' })

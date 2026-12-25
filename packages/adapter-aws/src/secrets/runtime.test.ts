@@ -48,14 +48,14 @@ beforeEach(() => {
 })
 
 describe('the Secrets Manager runtime', () => {
-  it('ASM-2, ASM-3: reads SecretString by the key unchanged', async () => {
+  it('AWS.SECRETS-2, AWS.SECRETS-3: reads SecretString by the key unchanged', async () => {
     secretsManager.on(GetSecretValueCommand).resolves({ SecretString: 'value' })
     const secrets = await provider()
     expect(await secrets.getSecret(KEY)).toBe('value')
     expect(inputs(GetSecretValueCommand)).toEqual([{ SecretId: KEY }])
   })
 
-  it('ASM-3: resolves undefined only for ResourceNotFoundException', async () => {
+  it('AWS.SECRETS-3: resolves undefined only for ResourceNotFoundException', async () => {
     const secrets = await provider()
     const failure = invalid()
     secretsManager.on(GetSecretValueCommand).rejectsOnce(notFound()).rejectsOnce(failure)
@@ -65,7 +65,7 @@ describe('the Secrets Manager runtime', () => {
     await expect(secrets.getSecret(KEY)).rejects.toBe(failure)
   })
 
-  it('ASM-3: reads a secret scheduled for deletion as undefined', async () => {
+  it('AWS.SECRETS-3: reads a secret scheduled for deletion as undefined', async () => {
     const secrets = await provider()
     secretsManager.on(GetSecretValueCommand).rejects(invalid())
     secretsManager.on(DescribeSecretCommand).resolves(scheduled())
@@ -89,13 +89,13 @@ describe('the Secrets Manager runtime', () => {
     await expect(secrets.getSecret(KEY)).rejects.toBe(failure)
   })
 
-  it('ASM-3: refuses a binary-only secret', async () => {
+  it('AWS.SECRETS-3: refuses a binary-only secret', async () => {
     secretsManager.on(GetSecretValueCommand).resolves({ SecretBinary: new Uint8Array([1, 2]) })
     const secrets = await provider()
     await expect(secrets.getSecret(KEY)).rejects.toThrow(/^secrets\/not-a-string: genoacms\/a\.b-c_KEY$/)
   })
 
-  it('ASM-4: puts a value into an existing secret', async () => {
+  it('AWS.SECRETS-4: puts a value into an existing secret', async () => {
     secretsManager.on(PutSecretValueCommand).resolves({})
     const secrets = await provider()
     expect(await secrets.setSecret(KEY, 'value')).toBe(true)
@@ -103,7 +103,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(CreateSecretCommand)).toHaveLength(0)
   })
 
-  it('ASM-4: creates a missing secret, and puts again when another caller created it first', async () => {
+  it('AWS.SECRETS-4: creates a missing secret, and puts again when another caller created it first', async () => {
     const secrets = await provider()
     secretsManager.on(PutSecretValueCommand).rejectsOnce(notFound())
     secretsManager.on(CreateSecretCommand).resolvesOnce({})
@@ -122,7 +122,7 @@ describe('the Secrets Manager runtime', () => {
     ])
   })
 
-  it('ASM-5: claims with one CreateSecret, and reports false when it exists', async () => {
+  it('AWS.SECRETS-5: claims with one CreateSecret, and reports false when it exists', async () => {
     const secrets = await provider()
     const failure = invalid()
     secretsManager.on(CreateSecretCommand).resolvesOnce({}).rejectsOnce(exists()).rejectsOnce(failure)
@@ -135,7 +135,7 @@ describe('the Secrets Manager runtime', () => {
     await expect(secrets.setSecretIfAbsent(KEY, 'value')).rejects.toBe(failure)
   })
 
-  it('ASM-6: deletes without recovery, and does not wait', async () => {
+  it('AWS.SECRETS-6: deletes without recovery, and does not wait', async () => {
     secretsManager.on(DescribeSecretCommand).resolves({})
     secretsManager.on(DeleteSecretCommand).resolves({})
     const secrets = await provider()
@@ -145,7 +145,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(GetSecretValueCommand)).toHaveLength(0)
   })
 
-  it('ASM-6: reports false for a missing secret, or one scheduled for deletion', async () => {
+  it('AWS.SECRETS-6: reports false for a missing secret, or one scheduled for deletion', async () => {
     const secrets = await provider()
     secretsManager.on(DescribeSecretCommand).rejects(notFound())
     secretsManager.on(DeleteSecretCommand).resolves({})
@@ -165,7 +165,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(DeleteSecretCommand)).toEqual([expect.objectContaining({ SecretId: KEY, ForceDeleteWithoutRecovery: true })])
   })
 
-  it('ASM-6: propagates other errors', async () => {
+  it('AWS.SECRETS-6: propagates other errors', async () => {
     const failure = denied()
     secretsManager.on(DescribeSecretCommand).rejects(failure)
     secretsManager.on(DeleteSecretCommand).resolves({})
@@ -174,7 +174,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(DeleteSecretCommand)).toHaveLength(0)
   })
 
-  it('AWS-4: passes the region, credentials only when given, and keeps providers apart', async () => {
+  it('AWS.SHARED-4: passes the region, credentials only when given, and keeps providers apart', async () => {
     const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
     await runtime.create({ region: 'eu-central-1', credentials }, { name: 'one', resources: [] })
     await runtime.create({ region: 'us-east-1' }, { name: 'two', resources: [] })
@@ -184,7 +184,7 @@ describe('the Secrets Manager runtime', () => {
     expect(constructed[1].config).toEqual({ region: 'us-east-1' })
   })
 
-  it('ASM-2: uses a key unchanged as SecretId and Name in every method', async () => {
+  it('AWS.SECRETS-2: uses a key unchanged as SecretId and Name in every method', async () => {
     const key = ' Mixed/Case Key '
     secretsManager.on(GetSecretValueCommand).resolves({ SecretString: 'v' })
     secretsManager.on(PutSecretValueCommand).rejectsOnce(notFound()).resolves({})
@@ -203,7 +203,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(GetSecretValueCommand).map(input => input.SecretId).every(id => id === key)).toBe(true)
   })
 
-  it('ASM-4: propagates a put error other than ResourceNotFoundException and sends nothing else', async () => {
+  it('AWS.SECRETS-4: propagates a put error other than ResourceNotFoundException and sends nothing else', async () => {
     const failure = invalid()
     secretsManager.on(PutSecretValueCommand).rejects(failure)
     const secrets = await provider()
@@ -211,7 +211,7 @@ describe('the Secrets Manager runtime', () => {
     expect(secretsManager.calls()).toHaveLength(1)
   })
 
-  it('ASM-4: propagates a create error other than ResourceExistsException without a second put', async () => {
+  it('AWS.SECRETS-4: propagates a create error other than ResourceExistsException without a second put', async () => {
     const failure = invalid()
     secretsManager.on(PutSecretValueCommand).rejectsOnce(notFound()).resolves({})
     secretsManager.on(CreateSecretCommand).rejects(failure)
@@ -221,7 +221,7 @@ describe('the Secrets Manager runtime', () => {
     expect(secretsManager.calls()).toHaveLength(2)
   })
 
-  it('ASM-4: propagates the error of the second put', async () => {
+  it('AWS.SECRETS-4: propagates the error of the second put', async () => {
     const failure = invalid()
     secretsManager.on(PutSecretValueCommand).rejectsOnce(notFound()).rejects(failure)
     secretsManager.on(CreateSecretCommand).rejects(exists())
@@ -230,7 +230,7 @@ describe('the Secrets Manager runtime', () => {
     expect(inputs(PutSecretValueCommand)).toHaveLength(2)
   })
 
-  it('ASM-5: propagates an error other than ResourceExistsException after exactly one call', async () => {
+  it('AWS.SECRETS-5: propagates an error other than ResourceExistsException after exactly one call', async () => {
     const failure = invalid()
     secretsManager.on(CreateSecretCommand).rejects(failure)
     secretsManager.on(PutSecretValueCommand).resolves({})
@@ -239,7 +239,7 @@ describe('the Secrets Manager runtime', () => {
     expect(secretsManager.calls()).toHaveLength(1)
   })
 
-  it('ASM-5: sends nothing after ResourceExistsException', async () => {
+  it('AWS.SECRETS-5: sends nothing after ResourceExistsException', async () => {
     secretsManager.on(CreateSecretCommand).rejects(exists())
     secretsManager.on(PutSecretValueCommand).resolves({})
     const secrets = await provider()
@@ -247,7 +247,7 @@ describe('the Secrets Manager runtime', () => {
     expect(secretsManager.calls()).toHaveLength(1)
   })
 
-  it('ASM-6: propagates a delete error other than ResourceNotFoundException', async () => {
+  it('AWS.SECRETS-6: propagates a delete error other than ResourceNotFoundException', async () => {
     const failure = invalid()
     secretsManager.on(DescribeSecretCommand).resolves({})
     secretsManager.on(DeleteSecretCommand).rejects(failure)

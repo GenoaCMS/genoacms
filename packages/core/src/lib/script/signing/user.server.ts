@@ -71,7 +71,7 @@ const listUserSigningKeys = async (
     const [registry, root, governing] = await Promise.all([
       getRegistry(),
       getRootPublicKey(),
-      governingPolicy().catch(() => undefined) // KEY-2
+      governingPolicy().catch(() => undefined) // SIGNING.SCREEN-2
     ])
     return {
       ok: true,
@@ -172,7 +172,7 @@ const revoke = async (
 const rotateUserSubordinateKey = async (ctx: AuthContext): Promise<KeyOperationResult<{ keyId: string }>> =>
   await recordResultChange(ctx, 'key.rotate', {}, async () => await rotate(ctx))
 
-// ACT-2
+// ACTIVITY.RECORD-2
 const revokeUserSubordinateKey = async (ctx: AuthContext, keyId: string): Promise<KeyOperationResult<void>> =>
   await recordResultChange(ctx, 'key.revoke', { key: keyId }, async () => await revoke(ctx, keyId))
 

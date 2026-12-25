@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 describe('keys and the security policy', () => {
-  it('ACT-1, ACT-2: rotating, revoking the current key and writing the policy record succeeded entries', async () => {
+  it('ACTIVITY.RECORD-1, ACTIVITY.RECORD-2: rotating, revoking the current key and writing the policy record succeeded entries', async () => {
     const signing = await import('#lib/script/signing/user.server.js')
     const policy = await import('#lib/script/securityPolicy/user.server.js')
 

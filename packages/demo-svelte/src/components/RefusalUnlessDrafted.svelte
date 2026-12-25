@@ -6,7 +6,7 @@
   /** What the published page was refused with, for as long as no draft is shown in its place. */
   const { name, refusal }: { name: string, refusal: Refusal } = $props()
 
-  // FD15
+  // SDK.D-15
   let drafted = $state(false)
   $effect(() => genoa.ondraft(name, draft => { drafted = draft !== undefined }))
 </script>

@@ -110,7 +110,7 @@ describe('stored authorization that is rejected', () => {
     memory.set(ROLES_PATH, NOT_AN_ENVELOPE)
   })
 
-  it('TIR-3: users.json is neither read nor replaced when roles.json is rejected', async () => {
+  it('ACCESS.DECLARATION-3: users.json is neither read nor replaced when roles.json is rejected', async () => {
     memory.set(USERS_PATH, NOT_AN_ENVELOPE)
 
     const { source, warnings } = await loadAuthorizationSource()
@@ -121,7 +121,7 @@ describe('stored authorization that is rejected', () => {
     expect(memory.text(USERS_PATH)).toBe(NOT_AN_ENVELOPE)
   })
 
-  it('TIR-3: declarations alone when users.json cannot be read', async () => {
+  it('ACCESS.DECLARATION-3: declarations alone when users.json cannot be read', async () => {
     unavailable.add(USERS_PATH)
 
     const { source } = await loadAuthorizationSource()
@@ -129,7 +129,7 @@ describe('stored authorization that is rejected', () => {
     expect(source).toMatchObject({ available: true, declarationsOnly: true })
   })
 
-  it('TIR-3, ZF18, ZF19: declarations alone when roles.json is valid and users.json is rejected', async () => {
+  it('ACCESS.DECLARATION-3, ACCESS.F-18, ACCESS.F-19: declarations alone when roles.json is valid and users.json is rejected', async () => {
     const AGENTS_PATH = '.genoacms/security/agents.json'
     const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
     const validAgents = JSON.stringify(sign('genoacms.agents.v1', serializeAgentsManifest([{
@@ -153,7 +153,7 @@ describe('stored authorization that is rejected', () => {
     expect(warnings[0]).toMatch(/^stored-authorization-unavailable: .*\. Only Tier-1 declarations are in effect\.$/)
   })
 
-  it('TIR-3, ZF18: declarations alone when roles.json is valid, users.json is rejected and agents.json cannot be read', async () => {
+  it('ACCESS.DECLARATION-3, ACCESS.F-18: declarations alone when roles.json is valid, users.json is rejected and agents.json cannot be read', async () => {
     const AGENTS_PATH = '.genoacms/security/agents.json'
     const validRoles = JSON.stringify(sign('genoacms.roles.v1', serializeRolesManifest(roles) as unknown as JsonValue, testSigningKey))
     memory.set(ROLES_PATH, validRoles)
@@ -185,7 +185,7 @@ describe('a storage outage reading the manifests', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
-  it('MAN-2, MAN-3, TIR-3: a storage outage reading roles.json does not create an empty manifest and falls back to Tier-1 declarations in resolvePrincipal while propagating from loadAuthorizationSource', async () => {
+  it('ACCESS.MANIFEST-2, ACCESS.MANIFEST-3, ACCESS.DECLARATION-3: a storage outage reading roles.json does not create an empty manifest and falls back to Tier-1 declarations in resolvePrincipal while propagating from loadAuthorizationSource', async () => {
     const administrator = await resolvePrincipal(DECLARED_ADMINISTRATOR)
     const stored = await resolvePrincipal(STORED_USER)
 
@@ -199,7 +199,7 @@ describe('a storage outage reading the manifests', () => {
     await expect(loadAuthorizationSource()).rejects.toThrow('storage/outage')
   })
 
-  it('MAN-2: a manifest that is absent is created signed and resolves without outage', async () => {
+  it('ACCESS.MANIFEST-2: a manifest that is absent is created signed and resolves without outage', async () => {
     readOutages.clear()
     memory.clear()
 
@@ -210,7 +210,7 @@ describe('a storage outage reading the manifests', () => {
     expect(memory.json(ROLES_PATH)).toMatchObject({ type: 'genoacms.roles.v1' })
   })
 
-  it('TIR-3: a fault in the declarations is not an outage and still propagates', async () => {
+  it('ACCESS.DECLARATION-3: a fault in the declarations is not an outage and still propagates', async () => {
     const { declared } = await import('#lib/script/testing/host.js')
     declared.roles.Broken = [{ permission: 'not-a-permission', resource: '*' }]
 
@@ -241,7 +241,7 @@ describe('a manifest refused to an administrator', () => {
 
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('ADM-1: a manifest that cannot be read is refused, and its cause logged', async () => {
+  it('ACCESS.CHANGE-1: a manifest that cannot be read is refused, and its cause logged', async () => {
     const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
     const real = memoryProviders.getObject
     vi.spyOn(memoryProviders, 'getObject').mockImplementation(async reference => {
@@ -257,7 +257,7 @@ describe('a manifest refused to an administrator', () => {
     { name: 'no JSON', text: 'not json', reason: `manifest/not-json: ${USERS_PATH}` },
     { name: 'not signed', text: JSON.stringify({ users: {} }), reason: `manifest/unverified: ${USERS_PATH}: ` },
     { name: 'an invalid payload', text: signedUsers({ u1: { email: 'u1@example.com', roles: [] } }), reason: `manifest/invalid: ${USERS_PATH}: ` }
-  ])('ADM-1: a damaged manifest is refused, and the reason logged: $name', async ({ text, reason }) => {
+  ])('ACCESS.CHANGE-1: a damaged manifest is refused, and the reason logged: $name', async ({ text, reason }) => {
     memory.set(USERS_PATH, text)
 
     const result = await load()
@@ -288,7 +288,7 @@ describe('a users.json manifest with bare subjects', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
-  it('MAN-1, MAN-3, TIR-3, ADM-1: a users.json manifest with bare subjects is rejected as invalid, quarantined on resolution, and refused in administration', async () => {
+  it('ACCESS.MANIFEST-1, ACCESS.MANIFEST-3, ACCESS.DECLARATION-3, ACCESS.CHANGE-1: a users.json manifest with bare subjects is rejected as invalid, quarantined on resolution, and refused in administration', async () => {
     const { loadAdministrationState } = await import('./administration.server')
     expect(await loadAdministrationState()).toEqual({ ok: false, reason: `manifest/invalid: ${USERS_PATH}: ${invalidReason}` })
     expect(memory.text(USERS_PATH)).toBe(earlierText)

@@ -66,7 +66,7 @@ export default function (opts = {}) {
 								? config.ssr.noExternal
 								: [];
 
-							// ADP-3
+							// GCP.SVELTEKIT-3
 							return {
 								ssr: {
 									external: Object.keys(pkg.dependencies || {}).filter(

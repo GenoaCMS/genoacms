@@ -44,26 +44,26 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the context of a principal', () => {
-  it('RES-3, ENF-2: a known principal gets its grants, and an unknown one nothing', async () => {
+  it('ACCESS.RESOLUTION-3, ACCESS.CHECK-2: a known principal gets its grants, and an unknown one nothing', async () => {
     expect(await getAuthContext(STORED)).toMatchObject({ subject: STORED, grants: READER.grants })
     expect(await getAuthContext('array:stranger')).toBeUndefined()
   })
 
-  it.each([ROLES_PATH, USERS_PATH])('ENF-2, TIR-3: while %s cannot be read, a stored account is unavailable and a declared one works', async (path) => {
+  it.each([ROLES_PATH, USERS_PATH])('ACCESS.CHECK-2, ACCESS.DECLARATION-3: while %s cannot be read, a stored account is unavailable and a declared one works', async (path) => {
     refuseStorage('getObject', path, 'storage/outage')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')
     expect(await getAuthContext(DECLARED)).toMatchObject({ subject: DECLARED, grants: READER.grants })
   })
 
-  it('ENF-2, MAN-3: the reading that rejects roles.json takes no stored account for an unknown one', async () => {
+  it('ACCESS.CHECK-2, ACCESS.MANIFEST-3: the reading that rejects roles.json takes no stored account for an unknown one', async () => {
     memory.set(ROLES_PATH, '{"damaged":true}')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')
     expect(await getAuthContext(STORED)).toMatchObject({ subject: STORED, grants: [] })
   })
 
-  it('ENF-2, MAN-3: the reading that rejects users.json cannot tell, and the next one can', async () => {
+  it('ACCESS.CHECK-2, ACCESS.MANIFEST-3: the reading that rejects users.json cannot tell, and the next one can', async () => {
     memory.set(USERS_PATH, '{"damaged":true}')
 
     expect(await getAuthContext(STORED)).toBe('unavailable')

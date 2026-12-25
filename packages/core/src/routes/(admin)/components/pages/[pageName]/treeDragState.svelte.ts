@@ -6,7 +6,7 @@ interface Hover { key: string, zone: Zone, target: DropTarget }
 type Scene = Omit<DragScene, 'dragged'>
 type Move = (uid: string, target: DropTarget) => void
 
-/** PGE-23: the one drag of the outline, shared by all of its rows. */
+/** COMPONENTS.PAGE-23: the one drag of the outline, shared by all of its rows. */
 class TreeDrag {
   dragged = $state<string | undefined>()
   hover = $state<Hover | undefined>()

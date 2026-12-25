@@ -2,7 +2,7 @@
   import { Modal, Button } from '#lib/components/ui/index.js'
 
   /**
-   * AGT-3: the one time a token is shown. It is not stored anywhere that could show it again.
+   * AGENT.ACCOUNT-3: the one time a token is shown. It is not stored anywhere that could show it again.
    */
   interface Props {
     subject: string

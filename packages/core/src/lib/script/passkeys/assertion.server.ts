@@ -3,7 +3,7 @@ import type { AuthenticationResponseJSON } from '@genoacms/contracts/authenticat
 import { isFromForeignFrame, relyingParty, userHandleOf } from './relyingParty.server'
 import type { Passkey, PasskeyDocument } from './document'
 
-// PKY-5
+// PASSKEYS.KEY-5
 
 interface AnsweringPerson { subject: string, passkey: Passkey }
 
@@ -35,7 +35,7 @@ async function personWhoSigned (document: PasskeyDocument, credential: Authentic
   return await isSigned(credential, holder.passkey, challenge) ? holder : undefined
 }
 
-/** PKY-5, 1 to 5. `undefined` whatever is wrong with the credential. Never rejects. */
+/** PASSKEYS.KEY-5, 1 to 5. `undefined` whatever is wrong with the credential. Never rejects. */
 async function answeringPerson (document: PasskeyDocument, credential: unknown, challenge: string): Promise<AnsweringPerson | undefined> {
   try {
     return await personWhoSigned(document, credential as AuthenticationResponseJSON, challenge)

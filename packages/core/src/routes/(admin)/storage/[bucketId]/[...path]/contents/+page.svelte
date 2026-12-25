@@ -33,7 +33,7 @@
   const nextOf = (listing: Listing): string | undefined => 'next' in listing ? listing.next : undefined
   const fresh = (listing: Listing): Loaded => ({ of: listing, directories: [], files: [], next: nextOf(listing) })
 
-  // BRW-15
+  // STORAGE.BROWSER-15
   let more: Loaded = $state.raw(fresh(untrack(() => data.contents)))
   const loaded = $derived(more.of === data.contents ? more : fresh(data.contents))
   const directories = $derived([...data.contents.directories, ...loaded.directories])
@@ -79,7 +79,7 @@
 <TopPanel hrefBack={data.parentPath}>
     <DirectoryTitle bucketId={data.bucketId} path={data.path} delimiter={data.delimiter} />
     {#snippet right()}
-        <!-- BD5 -->
+        <!-- STORAGE.D-5 -->
         <PermissionGate permission="storage:bucket:write" resource={data.bucketId}>
             <ConfirmMove/>
         </PermissionGate>

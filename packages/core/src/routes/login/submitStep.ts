@@ -3,7 +3,7 @@ import type { ActionResult, SubmitFunction } from '$app/forms'
 import { refreshAll } from '$app/navigation'
 import { alertPending, toastSuccess } from '#lib/script/alert.svelte.js'
 
-// AUTHN-16, AUTHN-17
+// CONTRACT.SIGNIN-16, CONTRACT.SIGNIN-17
 
 async function showFailure (result: ActionResult, afterFailure?: () => void) {
   await refreshAll()
@@ -16,7 +16,7 @@ async function follow (result: ActionResult) {
   await applyAction(result)
 }
 
-/** Sends a step and follows its result (AUTHN-16). `afterFailure` runs once a failure is shown. */
+/** Sends a step and follows its result (CONTRACT.SIGNIN-16). `afterFailure` runs once a failure is shown. */
 const submitStep = (afterFailure?: () => void): ReturnType<SubmitFunction> => {
   const waiting = alertPending('Signing in')
   return async ({ result }) => {

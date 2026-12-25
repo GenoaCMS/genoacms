@@ -36,10 +36,10 @@ function subordinateSeedSecret (keyId: string): string {
  */
 const REGISTRY_SEQUENCE_SECRET = 'GENOACMS_KEY_REGISTRY_SEQUENCE'
 
-/** The highest security policy sequence ever observed (POL-2). */
+/** The highest security policy sequence ever observed (SIGNING.POLICY-2). */
 const POLICY_SEQUENCE_SECRET = 'GENOACMS_SECURITY_POLICY_SEQUENCE'
 
-/** The highest passkey document sequence ever observed (PKY-2). */
+/** The highest passkey document sequence ever observed (PASSKEYS.KEY-2). */
 const PASSKEYS_SEQUENCE_SECRET = 'GENOACMS_PASSKEYS_SEQUENCE'
 
 export {

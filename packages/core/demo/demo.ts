@@ -201,7 +201,7 @@ async function removeSelected (page: Page, path: string, name: string): Promise<
   await counted(page.getByRole('button', { name: `select-${name}`, exact: true }), 0)
 }
 
-// CMP-10
+// COMPONENTS.CATALOG-10
 async function clean (page: Page): Promise<void> {
   for (const name of Object.values(PAGES)) await removeSelected(page, '/components/pages', name)
   for (const component of Object.values(COMPONENTS)) await removeSelected(page, '/components/registrar', component.name)

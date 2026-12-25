@@ -190,7 +190,7 @@ describe('the webhook origins', () => {
   const origins = (count: number): string[] => Array.from({ length: count }, (_, i) => `https://h${i}.example.com`)
   const refused = { ok: false, reason: expect.stringContaining('policy.webhookOrigins') }
 
-  it('POL-1: webhookOrigins is bounded as fetchOrigins is', () => {
+  it('SIGNING.POLICY-1: webhookOrigins is bounded as fetchOrigins is', () => {
     for (const webhookOrigins of [origins(65), ['https://a.test/path'], ['ftp://a.test'], ['https://a.test', 'https://a.test']]) {
       expect(parseSecurityPolicy(complete({ webhookOrigins })), webhookOrigins[0]).toEqual(refused)
     }
@@ -244,7 +244,7 @@ describe('isRotationDue', () => {
 })
 
 describe('parseStoredPolicy', () => {
-  it('POL-1: a stored policy needs a sequence of at least 1', () => {
+  it('SIGNING.POLICY-1: a stored policy needs a sequence of at least 1', () => {
     for (const sequence of [0, 1.5, undefined]) {
       const payload = sequence === undefined ? complete() : complete({ sequence })
 
@@ -253,14 +253,14 @@ describe('parseStoredPolicy', () => {
     }
   })
 
-  it('POL-1: a stored policy refuses an unexpected member', () => {
+  it('SIGNING.POLICY-1: a stored policy refuses an unexpected member', () => {
     expect(policyModule.parseStoredPolicy(complete({ sequence: 1, x: 1 })))
       .toEqual({ ok: false, reason: 'policy has unexpected fields: x' })
   })
 })
 
 describe('STRICTEST_ACCESS', () => {
-  it('POL-3, AUTHN-11: the strictest access values are the lower bounds and the default sign-in limits', () => {
+  it('SIGNING.POLICY-3, CONTRACT.SIGNIN-11: the strictest access values are the lower bounds and the default sign-in limits', () => {
     expect(policyModule.STRICTEST_ACCESS).toEqual({ accessTokenMinutes: 1, refreshTokenDays: 1, grantCacheSeconds: 0, ...LIMITS })
   })
 })
@@ -284,7 +284,7 @@ describe('the sign-in limits', () => {
     ['parseStoredPolicy', (payload: Record<string, unknown>, defaults?: typeof OTHERS) => policyModule.parseStoredPolicy({ ...payload, sequence: 1 }, defaults)]
   ] as const
 
-  it.each(parsers)('AUTHN-11, POL-1: %s completes each omitted limit from the defaults', (_name, parse) => {
+  it.each(parsers)('CONTRACT.SIGNIN-11, SIGNING.POLICY-1: %s completes each omitted limit from the defaults', (_name, parse) => {
     for (const [field] of RANGES) {
       expect(parse(without(field))).toMatchObject({ ok: true, policy: LIMITS })
       expect(parse(without(field), OTHERS)).toMatchObject({ ok: true, policy: { ...LIMITS, [field]: OTHERS[field] } })
@@ -292,7 +292,7 @@ describe('the sign-in limits', () => {
     expect(parse(without(...Object.keys(LIMITS)), OTHERS)).toMatchObject({ ok: true, policy: OTHERS })
   })
 
-  it.each(RANGES)('AUTHN-11: %s is an integer from %s to %s', (field, min, max) => {
+  it.each(RANGES)('CONTRACT.SIGNIN-11: %s is an integer from %s to %s', (field, min, max) => {
     expect(parseSecurityPolicy(complete({ [field]: min }))).toMatchObject({ ok: true, policy: { [field]: min } })
     expect(parseSecurityPolicy(complete({ [field]: max }))).toMatchObject({ ok: true, policy: { [field]: max } })
     for (const value of [min - 1, max + 1]) {
@@ -301,21 +301,21 @@ describe('the sign-in limits', () => {
     }
   })
 
-  it.each(RANGES)('AUTHN-11: a stored %s that is not an integer is refused, not completed', (field) => {
+  it.each(RANGES)('CONTRACT.SIGNIN-11: a stored %s that is not an integer is refused, not completed', (field) => {
     for (const value of [undefined, null, 1.5, '5', Number.NaN]) {
       expect(policyModule.parseStoredPolicy(complete({ sequence: 1, [field]: value }), OTHERS))
         .toEqual({ ok: false, reason: `policy.${field} is not an integer` })
     }
   })
 
-  it('AUTHN-11: they are numeric fields of the policy, with the ranges a screen shows', () => {
+  it('CONTRACT.SIGNIN-11: they are numeric fields of the policy, with the ranges a screen shows', () => {
     for (const [field, min, max] of RANGES) {
       expect(policyModule.NUMERIC_FIELDS).toContain(field)
       expect(policyModule.policyBounds()[field]).toEqual({ min, max })
     }
   })
 
-  it('AUTHN-11: nothing but a sign-in limit is completed', () => {
+  it('CONTRACT.SIGNIN-11: nothing but a sign-in limit is completed', () => {
     expect(parseSecurityPolicy(without('maxDepth')).ok).toBe(false)
   })
 })

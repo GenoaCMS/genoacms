@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('loading the listing', () => {
-  it('LST-1: load requests the first page with limit 50 and returns next', async () => {
+  it('COLLECTIONS.LIST-1: load requests the first page with limit 50 and returns next', async () => {
     const documents = [{ reference: { collection: articles, id: 'first' }, data: { title: 'First' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
 
@@ -53,7 +53,7 @@ describe('loading the listing', () => {
     expect(data).toEqual({ collectionReference: articles, searchable: [], search: [], documents, next: 'tok-2' })
   })
 
-  it('LST-1: load returns no next when the first page is the last', async () => {
+  it('COLLECTIONS.LIST-1: load returns no next when the first page is the last', async () => {
     service.getUserCollection.mockResolvedValue({ documents: [] })
 
     const data = await load(loadEvent())
@@ -81,7 +81,7 @@ describe('searching the listing', () => {
 
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('LST-1, LST-7: load searches with the address', async () => {
+  it('COLLECTIONS.LIST-1, COLLECTIONS.LIST-7: load searches with the address', async () => {
     const documents = [{ reference: { collection: articles, id: 'first' }, data: { name: 'Ada' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 'tok-2' })
 
@@ -92,7 +92,7 @@ describe('searching the listing', () => {
     expect(data).toMatchObject({ searchable: [nameField], search: [{ field: 'name', value: 'Ada' }], documents, next: 'tok-2' })
   })
 
-  it('LST-7: an unreadable, an unmarked and an unknown field answer alike', async () => {
+  it('COLLECTIONS.LIST-7: an unreadable, an unmarked and an unknown field answer alike', async () => {
     service.getUserCollectionReference.mockResolvedValue({ ...articles, uiSchema: { name: { searchable: true }, markdown: { searchable: true } } })
 
     for (const field of ['markdown', 'body', 'nothing']) {
@@ -102,14 +102,14 @@ describe('searching the listing', () => {
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it('LST-7: a value its field cannot hold answers 400', async () => {
+  it('COLLECTIONS.LIST-7: a value its field cannot hold answers 400', async () => {
     service.getUserSearchableFields.mockResolvedValue([{ name: 'count', kind: 'number', options: [] }])
 
     await expect(open('?search.count=x')).rejects.toMatchObject({ status: 400, body: { message: 'invalid-search: count' } })
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it('LST-7: a missing index is reported with a reference only', async () => {
+  it('COLLECTIONS.LIST-7: a missing index is reported with a reference only', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     service.getUserCollection.mockRejectedValue(new UnsupportedQueryError('SECRET-REASON'))
 
@@ -123,7 +123,7 @@ describe('searching the listing', () => {
     expect(log).toContain('SECRET-REASON')
   })
 
-  it('LST-7: the document id is searched under the name of the key field', async () => {
+  it('COLLECTIONS.LIST-7: the document id is searched under the name of the key field', async () => {
     const slugged = { ...articles, primaryKey: { key: 'slug', schema: { type: 'string' } } }
     service.getUserCollectionReference.mockResolvedValue(slugged)
 
@@ -132,7 +132,7 @@ describe('searching the listing', () => {
     expect(service.getUserCollection).toHaveBeenCalledWith(auth, slugged, { where: [{ field: 'slug', operator: '==', value: 'd1' }], limit: 50 })
   })
 
-  it('LST-7: any other failure propagates', async () => {
+  it('COLLECTIONS.LIST-7: any other failure propagates', async () => {
     const failure = new Error('the store is down')
     service.getUserCollection.mockRejectedValue(failure)
     await expect(open('?search.name=Ada')).rejects.toBe(failure)
@@ -144,7 +144,7 @@ describe('searching the listing', () => {
 })
 
 describe('deleting several documents', () => {
-  it('DOC-7: deletes each submitted id, as a string, from the collection of the route', async () => {
+  it('COLLECTIONS.DOCUMENT-7: deletes each submitted id, as a string, from the collection of the route', async () => {
     await submit({ documents: JSON.stringify(['first', 7]) })
 
     expect(service.getUserCollectionReference).toHaveBeenCalledWith(auth, 'articles')
@@ -153,12 +153,12 @@ describe('deleting several documents', () => {
     ])
   })
 
-  it('DOC-7: a missing documents field fails with 400 and missing-documents, deleting nothing', async () => {
+  it('COLLECTIONS.DOCUMENT-7: a missing documents field fails with 400 and missing-documents, deleting nothing', async () => {
     expect(await submit({})).toMatchObject({ status: 400, data: { reason: 'missing-documents' } })
     expect(service.deleteUserDocuments).not.toHaveBeenCalled()
   })
 
-  it('DOC-7: answers without redirecting', async () => {
+  it('COLLECTIONS.DOCUMENT-7: answers without redirecting', async () => {
     expect(await submit({ documents: JSON.stringify(['first']) })).toBeUndefined()
   })
 })

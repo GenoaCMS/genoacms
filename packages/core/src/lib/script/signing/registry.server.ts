@@ -39,7 +39,7 @@ function registeredKeyOf (key: SubordinateKey, at: number): RegisteredKey {
   return { keyId: key.keyId, alg: 'ML-DSA-65', digest: digestOf(key.publicKey), createdAt: at }
 }
 
-/** REG-2, REG-3: the key file of a freshly minted key. */
+/** SIGNING.REGISTRY-2, SIGNING.REGISTRY-3: the key file of a freshly minted key. */
 async function publishKeyFile (key: SubordinateKey): Promise<void> {
   await writeKeyFile(toKeyFile(key.keyId, 'ML-DSA-65', key.publicKey))
 }
@@ -70,7 +70,7 @@ async function loadRegistry (): Promise<RegistryLoadResult> {
     version = object.version
     raw = object.text
   } catch (error) {
-    // REG-3: only absence bootstraps a registry; any other read failure propagates.
+    // SIGNING.REGISTRY-3: only absence bootstraps a registry; any other read failure propagates.
     if (!isNotFound(error)) throw error
     return { ok: false, reason: `registry-unreadable: ${(error as Error).message}`, absent: true }
   }
@@ -82,7 +82,7 @@ async function loadRegistry (): Promise<RegistryLoadResult> {
     return { ok: false, reason: 'registry-not-json', absent: false }
   }
 
-  // REG-6
+  // SIGNING.REGISTRY-6
   if (isEarlierManifest(candidate)) return { ok: false, reason: NEEDS_MIGRATION, absent: false }
 
   const root = await loadRootKey()
@@ -170,7 +170,7 @@ async function rotateSubordinateKey (): Promise<KeyManifest> {
   const at = Date.now()
   const rotated = withRotatedKey(registry, registeredKeyOf(key, at), at)
 
-  // REG-3
+  // SIGNING.REGISTRY-3
   await publishKeyFile(key)
   await writeRegistry(rotated, version)
   return rotated
@@ -198,7 +198,7 @@ async function revokeSubordinateKey (keyId: string): Promise<KeyManifest> {
   }
 
   const revoked = withRevokedKey(registry, keyId, Date.now())
-  // REG-3
+  // SIGNING.REGISTRY-3
   await writeRegistry(revoked, version)
   await deleteKeyFile(keyId)
   await forgetSubordinateKey(keyId)

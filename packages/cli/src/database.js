@@ -92,7 +92,7 @@ async function runMode (mode, session) {
   if (mode === 'delete') await deleteCollection(session)
 }
 
-// CLI-10
+// CLI.COMMAND-10
 async function menu (session) {
   for (;;) {
     const mode = await selectMode()

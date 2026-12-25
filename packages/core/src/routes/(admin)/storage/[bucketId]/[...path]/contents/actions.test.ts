@@ -61,20 +61,20 @@ beforeEach(() => {
 })
 
 describe('the storage browser actions', () => {
-  it('BRW-7, BRW-13: a directory is created as the directory, the name and /', async () => {
+  it('STORAGE.BROWSER-7, STORAGE.BROWSER-13: a directory is created as the directory, the name and /', async () => {
     await submit('createDirectory', { directoryName: 'x' })
 
     expect(service.createDirectory.mock.calls).toEqual([[{ bucket: 'media', name: 'photos/x/' }]])
   })
 
-  it('BRW-8: renaming a directory moves it and nothing beside it', async () => {
+  it('STORAGE.BROWSER-8: renaming a directory moves it and nothing beside it', async () => {
     await submit('rename', { name: '2024/', newName: '2025' })
 
     expect(service.moveDirectory.mock.calls).toEqual([[{ bucket: 'media', name: 'photos/2024/' }, 'photos/2025/']])
     expect(service.moveObject).not.toHaveBeenCalled()
   })
 
-  it('BRW-9: an item already in the directory shown is left, and a directory is not moved below itself', async () => {
+  it('STORAGE.BROWSER-9: an item already in the directory shown is left, and a directory is not moved below itself', async () => {
     await submit('move', { contents: contents('photos/a', 'photos/d/') })
     expect(service.moveObject).not.toHaveBeenCalled()
     expect(service.moveDirectory).not.toHaveBeenCalled()
@@ -83,7 +83,7 @@ describe('the storage browser actions', () => {
     expect(result).toMatchObject({ status: 500, data: { failed: ['photos/d/'] } })
   })
 
-  it('BRW-11, BRW-13: malformed submissions fail with 400 and touch nothing', async () => {
+  it('STORAGE.BROWSER-11, STORAGE.BROWSER-13: malformed submissions fail with 400 and touch nothing', async () => {
     const rejected: Array<[string, Record<string, string | File[]>, string]> = [
       ['createDirectory', {}, 'missing-directory-name'],
       ['move', {}, 'missing-file-name'],
@@ -108,7 +108,7 @@ describe('the storage browser actions', () => {
     expect(everyServiceCall()).toEqual([])
   })
 
-  it('BRW-14: several items run one at a time and the failures are reported', async () => {
+  it('STORAGE.BROWSER-14: several items run one at a time and the failures are reported', async () => {
     const names = ['photos/a', 'photos/b', 'photos/c', 'photos/d', 'photos/e']
     const failing = new Set(['photos/b', 'photos/d'])
     const state = { inFlight: 0, maxInFlight: 0, order: [] as string[] }
@@ -128,7 +128,7 @@ describe('the storage browser actions', () => {
     expect(result).toMatchObject({ status: 500, data: { done: 3, failed: ['photos/b', 'photos/d'] } })
   })
 
-  it('BRW-16: a denial of any item is 403 and acts on nothing', async () => {
+  it('STORAGE.BROWSER-16: a denial of any item is 403 and acts on nothing', async () => {
     const internal = await submit('delete', { contents: contents('photos/a', '.genoacms/x') })
     expect(internal).toMatchObject({ status: 403, data: { reason: 'internal-read-only' } })
     expect(everyServiceCall()).toEqual([])
@@ -138,13 +138,13 @@ describe('the storage browser actions', () => {
     expect(everyServiceCall()).toEqual([])
   })
 
-  it('ACT-4, BRW-9: moving only items below themselves without write permission is denied', async () => {
+  it('ACTIVITY.RECORD-4, STORAGE.BROWSER-9: moving only items below themselves without write permission is denied', async () => {
     const denied = await submit('move', { contents: contents('photos/d/') }, { path: '|->photos/|->d/|->x/', auth: reader })
     expect(denied).toMatchObject({ status: 403, data: { reason: 'permission-denied' } })
     expect(everyServiceCall()).toEqual([])
   })
 
-  it('BRW-16: StorageAccessDeniedError propagates from load and returns 403 with storage-access-denied from actions', async () => {
+  it('STORAGE.BROWSER-16: StorageAccessDeniedError propagates from load and returns 403 with storage-access-denied from actions', async () => {
     const denied = new StorageAccessDeniedError({ bucket: 'media', name: 'photos/' }, { cause: new Error('provider detail') })
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     service.listDirectory.mockRejectedValue(denied)
@@ -179,7 +179,7 @@ describe('the storage browser actions', () => {
     log.mockRestore()
   })
 
-  it('BRW-16: a listing the principal may not read is 403', async () => {
+  it('STORAGE.BROWSER-16: a listing the principal may not read is 403', async () => {
     const event = {
       params: { bucketId: 'media', path: '|->photos/' },
       url: new URL('http://localhost/storage/media/|->photos//contents'),

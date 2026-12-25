@@ -84,7 +84,7 @@ interface ReadablePageNode {
    * what the page editor stops offering once composition is limited to published components.
    */
   publicationId?: string
-  /** Which node of the editor's working tree this is, in a preview draft only (PRV-5). */
+  /** Which node of the editor's working tree this is, in a preview draft only (SDK.PREVIEW-5). */
   nodeUid?: string
   data: Record<string, ReadableAttributeValue>
 }

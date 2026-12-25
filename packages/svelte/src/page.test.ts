@@ -59,7 +59,7 @@ const renderedOnServer = async (page: unknown, overrides: Record<string, unknown
   }
 }
 
-/** A page read by name that could not be shown (RSL-4). */
+/** A page read by name that could not be shown (SDK.RESOLVE-4). */
 const absent = () => ({ ok: false, name: 'home', kind: 'absent', reason: "page-absent: nothing is published as 'home'" })
 
 const pageNamed = (name: string, root: unknown) => ({ ok: true, name, root })
@@ -102,7 +102,7 @@ afterEach(async () => {
 })
 
 describe('GenoaPage in Svelte', () => {
-  it('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
+  it('SDK.FRAMEWORK-1, SDK.FRAMEWORK-2, SDK.J-1d: GenoaPage renders components with their props and slots', async () => {
     const { target } = await show(await hoisted(await components()), gallery())
 
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
@@ -112,7 +112,7 @@ describe('GenoaPage in Svelte', () => {
       .toEqual(['dark', 'dark', 'dark', 'dark'])
   })
 
-  it('FWK-1: genoa.render mounts and unmounts a Svelte component', async () => {
+  it('SDK.FRAMEWORK-1: genoa.render mounts and unmounts a Svelte component', async () => {
     const genoa = await hoisted(await components())
 
     const rendered = await genoa.render(gallery())
@@ -126,7 +126,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(host.querySelector('section, article')).toBeNull())
   })
 
-  it('FWK-1: a component that throws while mounting is reported', async () => {
+  it('SDK.FRAMEWORK-1: a component that throws while mounting is reported', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -138,7 +138,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Broken', reason: 'component-threw: Error: broken' })
   })
 
-  it('FWK-1: a child that throws is reported under the mounted node', async () => {
+  it('SDK.FRAMEWORK-1: a child that throws is reported under the mounted node', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ ...await components(), Broken })
     const onfailure = vi.fn()
@@ -150,7 +150,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Gallery', reason: 'component-threw: Error: broken' })
   })
 
-  it('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
+  it('SDK.FRAMEWORK-2: a prebuilt component\'s own error is the framework\'s', async () => {
     const Broken = (await import('../test/fixtures/Broken.svelte')).default
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -160,7 +160,7 @@ describe('GenoaPage in Svelte', () => {
     expect(onfailure).not.toHaveBeenCalled()
   })
 
-  it('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
+  it('SDK.FRAMEWORK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
     const genoa = await hoisted(await components(), { loader: asideLoader })
 
     const { target } = await show(genoa, pageOf(dynamicNode('Panel', [[card('inside')]], [0])))
@@ -170,7 +170,7 @@ describe('GenoaPage in Svelte', () => {
     expect(placed.parentElement?.style.display).toBe('contents')
   })
 
-  it('FWK-2: a refused page renders nothing and calls onrefused', async () => {
+  it('SDK.FRAMEWORK-2: a refused page renders nothing and calls onrefused', async () => {
     const onrefused = vi.fn()
 
     const { target } = await show(await hoisted(await components()), unregistered(), { onrefused })
@@ -180,7 +180,7 @@ describe('GenoaPage in Svelte', () => {
     expect(target.querySelector('section, article')).toBeNull()
   })
 
-  it('FWK-2: a new page replaces the old', async () => {
+  it('SDK.FRAMEWORK-2: a new page replaces the old', async () => {
     const { target, app } = await show(await hoisted(await components()), gallery())
 
     app.show(pageOf(card('fresh')))
@@ -190,7 +190,7 @@ describe('GenoaPage in Svelte', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
+  it('SDK.FRAMEWORK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
     const rendered = await renderedOnServer(gallery([dynamicNode('Badge', ['x'])]))
 
     expect(textsOf(rendered, PARTS)).toEqual(['Voyage', 'three'])
@@ -199,14 +199,14 @@ describe('GenoaPage in Svelte', () => {
     expect(placeholdersIn(start)).toHaveLength(1)
   }, 60_000)
 
-  it('FWK-2: outside a provided hoist the component fails', async () => {
+  it('SDK.FRAMEWORK-2: outside a provided hoist the component fails', async () => {
     const { GenoaPage } = await entry()
 
     expect(() => mount(GenoaPage, { target: newTarget(), props: { page: gallery() } }))
       .toThrow('genoa-not-provided: GenoaPage is outside a provided hoist')
   })
 
-  it('FWK-2: without onrefused a refusal reaches console.error', async () => {
+  it('SDK.FRAMEWORK-2: without onrefused a refusal reaches console.error', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await show(await hoisted(await components()), unregistered())
@@ -215,7 +215,7 @@ describe('GenoaPage in Svelte', () => {
       .toContain('component-not-supplied: '))
   })
 
-  it('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
+  it('SDK.FRAMEWORK-2: GenoaPage forwards passthrough and onfailure', async () => {
     const genoa = await hoisted(await components(), {
       grants: { passthrough: { locale: 'en', site: 'voyage' } },
       loader: readingOrThrowingLoader
@@ -230,7 +230,7 @@ describe('GenoaPage in Svelte', () => {
       .toHaveBeenCalledWith({ component: 'Thrower', reason: 'component-threw: Error: dynamic broke' }))
   })
 
-  it('FWK-2: Children outside a GenoaPage fails', async () => {
+  it('SDK.FRAMEWORK-2: Children outside a GenoaPage fails', async () => {
     const LoneChildren = (await import('../test/fixtures/LoneChildren.svelte')).default
     const genoa = await hoisted(await components())
 
@@ -238,7 +238,7 @@ describe('GenoaPage in Svelte', () => {
       .toThrow('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
   })
 
-  it('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
+  it('SDK.FRAMEWORK-2, SDK.J-2a: a draft of the shown page replaces it', async () => {
     const { target, ondraft, hand } = await showDrafting()
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
 
@@ -248,7 +248,7 @@ describe('GenoaPage in Svelte', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it('FWK-2: a discarded draft gives the page back', async () => {
+  it('SDK.FRAMEWORK-2: a discarded draft gives the page back', async () => {
     const { target, hand } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -258,7 +258,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it('FWK-2: a page of the same name keeps the draft', async () => {
+  it('SDK.FRAMEWORK-2: a page of the same name keeps the draft', async () => {
     const { target, follows, hand, pass } = await showDrafting()
     await hand(drafted())
 
@@ -271,7 +271,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
   })
 
-  it('FWK-2: a page of another name drops the draft', async () => {
+  it('SDK.FRAMEWORK-2: a page of another name drops the draft', async () => {
     const { target, ondraft, follows, hand, pass } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -285,7 +285,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it('FWK-2: a failed page shows a draft of its name', async () => {
+  it('SDK.FRAMEWORK-2: a failed page shows a draft of its name', async () => {
     const onrefused = vi.fn()
     const { target, ondraft, hand } = await showDrafting(absent(), { onrefused })
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
@@ -295,7 +295,7 @@ describe('GenoaPage in Svelte', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
   })
 
-  it('FWK-2: unmounting stops following', async () => {
+  it('SDK.FRAMEWORK-2: unmounting stops following', async () => {
     const shownPage = await showDrafting()
 
     mounted.splice(mounted.indexOf(shownPage.app), 1)
@@ -304,7 +304,7 @@ describe('GenoaPage in Svelte', () => {
     expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
   })
 
-  it('FWK-2: a server render follows nothing', async () => {
+  it('SDK.FRAMEWORK-2: a server render follows nothing', async () => {
     const ondraft = vi.fn(() => () => {})
 
     const rendered = await renderedOnServer(gallery(), { ondraft })
@@ -318,7 +318,7 @@ describe('selecting a node in Svelte', () => {
   const editable = async () => ({ Editable: (await import('../test/fixtures/Editable.svelte')).default })
   const draftNode = (nodeUid?: string) => ({ ...prebuiltNode('Editable', { label: 'Hero' }), ...(nodeUid === undefined ? {} : { nodeUid }) })
 
-  it('FWK-1, FWK-2, PRV-5: Svelte useGenoaNode action sets data-genoa-node only in preview with zero wrapper divs', async () => {
+  it('SDK.FRAMEWORK-1, SDK.FRAMEWORK-2, SDK.PREVIEW-5: Svelte useGenoaNode action sets data-genoa-node only in preview with zero wrapper divs', async () => {
     const genoa = await hoisted(await editable())
 
     const published = await show(genoa, pageOf(draftNode()))
@@ -332,7 +332,7 @@ describe('selecting a node in Svelte', () => {
     expect(drafted.target.querySelectorAll('div')).toHaveLength(0)
   })
 
-  it('FWK-1, FWK-2, PRV-5: Svelte useGenoaNode updates data-genoa-node reactively across published -> draft -> published transitions', async () => {
+  it('SDK.FRAMEWORK-1, SDK.FRAMEWORK-2, SDK.PREVIEW-5: Svelte useGenoaNode updates data-genoa-node reactively across published -> draft -> published transitions', async () => {
     let push: ((draft?: Page) => void) | undefined
     const base = await hoisted(await editable())
     const genoa = {

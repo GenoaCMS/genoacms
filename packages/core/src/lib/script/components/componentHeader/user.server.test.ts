@@ -89,17 +89,17 @@ const expectDenied = async (operation: () => unknown): Promise<void> => {
 }
 
 describe('reading the catalog', () => {
-  it('CMP-11: is denied without components:read', async () => {
+  it('COMPONENTS.CATALOG-11: is denied without components:read', async () => {
     await expectDenied(() => components.listUserComponentHeaders(contextWith([])))
     await expectDenied(() => components.getUserComponentHeader(contextWith([]), 'hero'))
   })
 
-  it('CMP-11: is not implied by being able to modify', async () => {
+  it('COMPONENTS.CATALOG-11: is not implied by being able to modify', async () => {
     await expectDenied(() =>
       components.listUserComponentHeaders(contextWith(['components:modify'])))
   })
 
-  it('CMP-11: is allowed with it', async () => {
+  it('COMPONENTS.CATALOG-11: is allowed with it', async () => {
     await components.listUserComponentHeaders(contextWith(['components:read']))
     await components.getUserComponentHeader(contextWith(['components:read']), 'hero')
     expect(calls).toEqual(['list', 'get:hero'])
@@ -107,12 +107,12 @@ describe('reading the catalog', () => {
 })
 
 describe('modifying', () => {
-  it('CMP-11: is denied to a principal who may only read', async () => {
+  it('COMPONENTS.CATALOG-11: is denied to a principal who may only read', async () => {
     await expectDenied(() =>
       components.updateUserComponentHeader(contextWith(['components:read']), entry, 'v1'))
   })
 
-  it('CMP-11: is allowed with components:modify', async () => {
+  it('COMPONENTS.CATALOG-11: is allowed with components:modify', async () => {
     await components.updateUserComponentHeader(contextWith(['components:modify']), entry, 'v1')
     // Saving reads the stored state first, because the step it records has to be diffed against
     // what is actually stored rather than against whatever the caller believed was there.
@@ -124,20 +124,20 @@ describe('modifying', () => {
 })
 
 describe('deleting', () => {
-  it('CMP-11: is denied to a principal holding only modify', async () => {
+  it('COMPONENTS.CATALOG-11: is denied to a principal holding only modify', async () => {
     // Removal is the inverse of registration. Letting modify cover it would mean a role meant to
     // edit attribute schemas could destroy a component that pages depend on.
     await expectDenied(() =>
       components.deleteUserComponentHeader(contextWith(['components:modify']), 'hero'))
   })
 
-  it('CMP-11: is allowed with components:register', async () => {
+  it('COMPONENTS.CATALOG-11: is allowed with components:register', async () => {
     await components.deleteUserComponentHeader(contextWith(['components:register']), 'hero')
     // Read first, to refuse a reference naming a component the editor owns.
     expect(calls).toEqual(['get:hero', 'delete:hero'])
   })
 
-  it('CMP-11: is not implied by being able to read', async () => {
+  it('COMPONENTS.CATALOG-11: is not implied by being able to read', async () => {
     await expectDenied(() =>
       components.deleteUserComponentHeader(contextWith(['components:read']), 'hero'))
   })
@@ -162,7 +162,7 @@ describe('components the editor owns', () => {
   const dynamic = () => { stored = { uid: 'hero', type: 'dynamic', name: 'Hero' } }
   const registrar = () => contextWith(['components:read', 'components:register'])
 
-  it('CMP-9: refuses to delete one, even holding the permission that deletes prebuilt components', async () => {
+  it('COMPONENTS.CATALOG-9: refuses to delete one, even holding the permission that deletes prebuilt components', async () => {
     dynamic()
 
     await expect(components.deleteUserComponentHeader(registrar(), 'hero'))
@@ -170,7 +170,7 @@ describe('components the editor owns', () => {
     expect(calls).not.toContain('delete:hero')
   })
 
-  it('CMP-9: deleting a missing prebuilt component fails with components/no-such-component', async () => {
+  it('COMPONENTS.CATALOG-9: deleting a missing prebuilt component fails with components/no-such-component', async () => {
     stored = null
     const { NoSuchComponentError } = await import('../editor/errors')
     const { NotAPrebuiltComponentError } = components
@@ -228,7 +228,7 @@ describe('components the editor owns', () => {
     expect(listed.map(entry => entry.uid).sort()).toEqual(['card', 'hero'])
   })
 
-  it('CMP-11: checks the permission before the type, so neither answer leaks the other', async () => {
+  it('COMPONENTS.CATALOG-11: checks the permission before the type, so neither answer leaks the other', async () => {
     // A principal with no permission must not learn whether a component exists or what kind it is.
     dynamic()
 
@@ -240,7 +240,7 @@ describe('saving a header', () => {
   const save = components.updateUserComponentHeader as unknown as (ctx: AuthContext, header: unknown, version: string) => Promise<unknown>
   const modifier = () => contextWith(['components:read', 'components:modify'])
 
-  it('CMP-8: saving a header for an unknown uid is refused', async () => {
+  it('COMPONENTS.CATALOG-8: saving a header for an unknown uid is refused', async () => {
     stored = null
 
     await expect(save(modifier(), { uid: 'ghost', type: 'prebuilt', name: 'Ghost', attributes: {}, attributeOrder: [] }, 'v1'))
@@ -249,7 +249,7 @@ describe('saving a header', () => {
     expect(calls.filter(call => call.startsWith('upload'))).toEqual([])
   })
 
-  it('CMP-8: saving a header keeps the stored kind', async () => {
+  it('COMPONENTS.CATALOG-8: saving a header keeps the stored kind', async () => {
     await save(modifier(), { uid: 'hero', type: 'dynamic', name: 'Hero', attributes: {}, attributeOrder: [] }, 'v1')
 
     expect(uploaded.map(entry => entry.type)).toEqual(['prebuilt'])

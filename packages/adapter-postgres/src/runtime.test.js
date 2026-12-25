@@ -47,7 +47,7 @@ describe('the Postgres runtime', () => {
     await expect(database.createDocument({ name: 'articles' }, { title: 't' })).rejects.toThrow('Missing primaryKey of articles')
   })
 
-  it('DATA-9: conditions are typed and strings compare in byte order', async () => {
+  it('CONTRACT.DATABASE-9: conditions are typed and strings compare in byte order', async () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     await database.getCollection(articles, { where: [{ field: 'title', operator: '<', value: 'b' }] })
     const statements = executed.map(statement => statement.sql).join('\n')
@@ -56,7 +56,7 @@ describe('the Postgres runtime', () => {
     expect(executed.flatMap(statement => statement.bindings)).toContain('b')
   })
 
-  it('DATA-5, DATA-6: a missing row reads as undefined and updates as not found', async () => {
+  it('CONTRACT.DATABASE-5, CONTRACT.DATABASE-6: a missing row reads as undefined and updates as not found', async () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     const reference = { collection: articles, id: 'x' }
     expect(await database.getDocument(reference)).toBeUndefined()
@@ -64,7 +64,7 @@ describe('the Postgres runtime', () => {
     expect(failure).toMatchObject({ name: 'DocumentNotFoundError', message: 'database/not-found: articles/x' })
   })
 
-  it('DATA-8, DATA-9, CF61: field names are literal and a field without a column matches nothing', async () => {
+  it('CONTRACT.DATABASE-8, CONTRACT.DATABASE-9, CONTRACT.F-61: field names are literal and a field without a column matches nothing', async () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     const asked = (field) => ({ where: [{ field, operator: '==', value: 'x' }] })
     const selects = () => executed.filter(statement => !statement.sql.includes('information_schema'))
@@ -81,7 +81,7 @@ describe('the Postgres runtime', () => {
     expect(selects()).toEqual([])
   })
 
-  it('DATA-7, CF60: deleting an ID the store cannot hold sends no request', async () => {
+  it('CONTRACT.DATABASE-7, CONTRACT.F-60: deleting an ID the store cannot hold sends no request', async () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     expect(await database.deleteDocument({ collection: articles, id: '' })).toBeUndefined()
     expect(executed).toEqual([])
@@ -93,7 +93,7 @@ describe('the Postgres runtime', () => {
     return await database.getCollection(articles, { search: [{ field, text }] })
   }
 
-  it('DATA-13: a text column is searched as it is, and any other as its JSON string', async () => {
+  it('CONTRACT.DATABASE-13: a text column is searched as it is, and any other as its JSON string', async () => {
     await searched('title', 'Hel')
     await searched('meta', 'Hel')
     const [text, other] = selects().map(statement => statement.sql)
@@ -102,22 +102,22 @@ describe('the Postgres runtime', () => {
     expect(other).toContain('(CASE WHEN jsonb_typeof(to_jsonb("meta")) = \'string\' THEN (to_jsonb("meta") #>> \'{}\') END) ILIKE ')
   })
 
-  it('DATA-13: pattern characters are escaped', async () => {
+  it('CONTRACT.DATABASE-13: pattern characters are escaped', async () => {
     await searched('title', '50%_\\')
     expect(selects().flatMap(statement => statement.bindings)).toEqual(['%50\\%\\_\\\\%'])
   })
 
-  it('DATA-13: a field without a column matches nothing', async () => {
+  it('CONTRACT.DATABASE-13: a field without a column matches nothing', async () => {
     expect(await searched('missing', 'x')).toEqual({ documents: [] })
     expect(selects()).toEqual([])
   })
 
-  it('DATA-8: a term on the key field is refused', async () => {
+  it('CONTRACT.DATABASE-8: a term on the key field is refused', async () => {
     await expect(searched('id', 'a')).rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
     expect(executed).toEqual([])
   })
 
-  it('DATA-13: textSearch declares a contains that ignores case', () => {
+  it('CONTRACT.DATABASE-13: textSearch declares a contains that ignores case', () => {
     const database = runtime.create(options, { name: 'pg', resources: [] })
     for (const field of ['title', 'body']) expect(database.textSearch(articles, field)).toEqual({ match: 'contains', ignoresCase: true })
     expect(executed).toEqual([])

@@ -17,7 +17,7 @@ function memberIssues ([key, value]: [string, unknown]): ConfigIssue[] {
   return refusal === undefined ? [] : [issue(path, refusal)]
 }
 
-/** The rules of `configuration.md` LDR-23. */
+/** The rules of `configuration.md` CONFIG.LOADER-23. */
 function webhookIssues (ctx: WebhookRuleContext): ConfigIssue[] {
   if (!Object.hasOwn(ctx.config, 'webhooks')) return []
   const stanza = ctx.config.webhooks

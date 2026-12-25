@@ -5,7 +5,7 @@ import { settleRecord, writePendingRecord, type DeliveryRecord } from './records
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** TRE-6, DLV-2: nothing for an empty list. */
+/** COMPONENTS.TREE-6, WEBHOOKS.DELIVERY-2: nothing for an empty list. */
 async function tellPageBuilt (page: string, urls: string[], tree: ReadablePageNode): Promise<DeliveryOutcome> {
   if (urls.length === 0) return { delivered: [], failed: [] }
   const deliveryId = newDeliveryId()

@@ -48,7 +48,7 @@ const getComponentHeaderDepth = async (reference: ComponentHeaderReference): Pro
 
 const objectOf = (reference: ComponentHeaderReference): string => `component ${reference}`
 
-/** HIS-2: the version the stored header has now, which is what a successful write has just made. */
+/** COMPONENTS.HISTORY-2: the version the stored header has now, which is what a successful write has just made. */
 const currentVersion = async (reference: ComponentHeaderReference): Promise<string | undefined> =>
   (await getComponentHeaderVersioned(reference))?.version
 
@@ -64,7 +64,7 @@ interface HeaderSaved extends HistoryDepth {
  * reported its own "before" could report anything, and the recorded step is what an undo replays —
  * so trusting it would let a save write a history that reverts to a state that never existed.
  *
- * CMP-8: only a component that exists is saved, and it keeps its stored kind.
+ * COMPONENTS.CATALOG-8: only a component that exists is saved, and it keeps its stored kind.
  *
  * **Returns the resulting depth and version**, because saving is a remote call rather than a form
  * action and so nothing re-runs the page's `load`.
@@ -75,7 +75,7 @@ const saveComponentHeader = async (entry: ComponentHeader, version: string): Pro
   // valid — and this is the one place both kinds of component are written through.
   requireDistinctAttributeNames(entry)
   requireUnreservedAttributeNames(entry)
-  requireValidPropNames(entry, { allowEmpty: true }) // CMP-5, CMP-15
+  requireValidPropNames(entry, { allowEmpty: true }) // COMPONENTS.CATALOG-5, COMPONENTS.CATALOG-15
 
   const [previous, adjunct] = await Promise.all([getComponentHeader(entry.uid), getComponentHeaderHistory(entry.uid)])
   if (previous === null) {

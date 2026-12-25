@@ -15,7 +15,7 @@ import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
 import { languages } from './languages.js'
 
-/** Development: the local secret store, today's GCP project and credentials, a bucket of its own (YU8), a local Node target. */
+/** Development: the local secret store, today's GCP project and credentials, a bucket of its own (SIGNING.U-8), a local Node target. */
 export default defineConfig({
   authentication: {
     cookieName: '__session',

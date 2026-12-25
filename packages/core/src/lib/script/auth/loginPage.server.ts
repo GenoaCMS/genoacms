@@ -9,7 +9,7 @@ import { isPendingToken, pendingHash, namedOption, type PendingSignIn } from './
 import { logNotOffered } from './authLog'
 import { messageOf } from '#lib/script/utils.js'
 
-/** What `/login` shows (AUTHN-15, AUTHN-16). Nothing in it holds a `state`. */
+/** What `/login` shows (CONTRACT.SIGNIN-15, CONTRACT.SIGNIN-16). Nothing in it holds a `state`. */
 
 type LoginPage =
   /** `named` is the address of the entry the URL names. */
@@ -18,7 +18,7 @@ type LoginPage =
   | { kind: 'next-step', options: Option[], open: string, pending: string }
   | { kind: 'unavailable' }
 
-// AUTHN-15
+// CONTRACT.SIGNIN-15
 async function offeredBy (key: string): Promise<OfferedProvider | undefined> {
   try {
     const signIn = await firstScreenOf(key)
@@ -43,7 +43,7 @@ async function firstScreen (url: URL): Promise<LoginPage> {
   return { kind: 'first-screen', entries, named: named?.address ?? null }
 }
 
-// AUTHN-16
+// CONTRACT.SIGNIN-16
 function nextStep ({ challenge: { options } }: PendingSignIn, token: string, url: URL): LoginPage {
   const asked = options.find(({ id }) => id === url.searchParams.get('option'))
   return { kind: 'next-step', options: [...options], open: (asked ?? options[0]).id, pending: pendingHash(token) }

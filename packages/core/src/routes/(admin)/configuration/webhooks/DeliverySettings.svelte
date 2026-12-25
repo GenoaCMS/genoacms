@@ -13,7 +13,7 @@
   }
   const { settings, damaged, version }: Props = $props()
 
-  // HKS-5
+  // WEBHOOKS.SETTINGS-5
   const save: SubmitFunction = () => async ({ result, update }) => {
     if (result.type === 'failure') {
       toastError(`Settings not saved: ${String(result.data?.reason ?? '')}`)

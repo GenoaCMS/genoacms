@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('hooks.server handle', () => {
-  it('RES-3: passes the provider-scoped principal <provider>:<sub> to getAuthContext', async () => {
+  it('ACCESS.RESOLUTION-3: passes the provider-scoped principal <provider>:<sub> to getAuthContext', async () => {
     mocks.authenticateRequest.mockResolvedValue({ sub: 'u1', provider: 'array', email: 'u1@example.com' })
     mocks.getAuthContext.mockResolvedValue({ subject: 'array:u1', grants: [] })
 
@@ -53,14 +53,14 @@ describe('a principal whose permissions cannot be read', () => {
     return event.locals
   }
 
-  it('ENF-2: is told apart from an unknown one', async () => {
+  it('ACCESS.CHECK-2: is told apart from an unknown one', async () => {
     const user = { sub: 'u1', provider: 'array', email: 'u1@example.com' }
 
     expect(await locals('unavailable')).toEqual({ user, authUnavailable: true })
     expect(await locals(undefined)).toEqual({ user })
   })
 
-  it('ENF-2, TIR-3: a declared person is attached while only the declarations are in effect', async () => {
+  it('ACCESS.CHECK-2, ACCESS.DECLARATION-3: a declared person is attached while only the declarations are in effect', async () => {
     const attached = await locals({ subject: 'array:u1', grants: [], fromDeclarationsOnly: true })
 
     expect(attached.auth).toMatchObject({ subject: 'array:u1', fromDeclarationsOnly: true })
@@ -84,7 +84,7 @@ describe('hooks.server handleError', () => {
     return new StorageAccessDeniedError({ bucket: 'secret-bucket', name: 'd/' }, { cause: provider })
   }
 
-  it('SHL-2, BRW-16: handleError maps StorageAccessDeniedError (direct and wrapped) to 403 with correlation ID and logs provider details only on the server', async () => {
+  it('SHELL.PAGE-2, STORAGE.BROWSER-16: handleError maps StorageAccessDeniedError (direct and wrapped) to 403 with correlation ID and logs provider details only on the server', async () => {
     const direct = denial()
     const wrapped = new Error('collection/unreadable', { cause: denial() })
 
@@ -114,7 +114,7 @@ describe('hooks.server handleError', () => {
     expect(logged).not.toContain('[object Object]')
   })
 
-  it('SHL-2: handleError returns 500 with correlation ID for unclassified errors, errorId for validation, and leaves app/framework errors untouched', async () => {
+  it('SHELL.PAGE-2: handleError returns 500 with correlation ID for unclassified errors, errorId for validation, and leaves app/framework errors untouched', async () => {
     const unknown = await answerTo({ kind: 'unknown', error: new Error('boom') })
     const validation = await answerTo({ kind: 'validation', error: { status: 400, message: 'Bad Request' }, issues: [] })
 

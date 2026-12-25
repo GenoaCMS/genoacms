@@ -32,7 +32,7 @@ import { pageReadableTreePath, getReadablePageTree } from './io.server'
  * ## Published trees and current drafts
  *
  * A **published** tree is the one already being served to visitors. A **current draft** entry is
- * checked too (ND18): deleting the component would leave a page that cannot be opened or built.
+ * checked too (COMPONENTS.D-18): deleting the component would leave a page that cannot be opened or built.
  * Only an entry's current `contents.nodes` count — not the `history` and `future` undo stacks.
  *
  * ## A tree that cannot be read is reported, never skipped
@@ -71,7 +71,7 @@ interface ComponentDependents {
   unreadable: string[]
 }
 
-// TRE-3, TRE-5
+// COMPONENTS.TREE-3, COMPONENTS.TREE-5
 const isNode = (member: unknown): member is ReadablePageNode =>
   typeof member === 'object' && member !== null && 'data' in member
 
@@ -163,7 +163,7 @@ const isStoredNode = (value: unknown): value is StoredNode =>
   isRecord(value) &&
   (value.data === undefined || (isRecord(value.data) && Object.values(value.data).every(isRecord)))
 
-/** ND18: the current nodes of a stored draft entry, or `undefined` when it cannot be read as one. */
+/** COMPONENTS.D-18: the current nodes of a stored draft entry, or `undefined` when it cannot be read as one. */
 const readDraftNodes = async (name: string): Promise<StoredNode[] | undefined> => {
   try {
     const entry = await getInternalObjectFlatted(`${pageEntriesPath}${name}`) as { contents?: { nodes?: unknown } } | null
@@ -185,7 +185,7 @@ interface DraftReads {
 const readDrafts = async (names: string[]): Promise<DraftReads> =>
   ({ names, nodes: await Promise.all(names.map(readDraftNodes)) })
 
-/** CMP-10, ND18: draft entries whose current nodes reference the component. */
+/** COMPONENTS.CATALOG-10, COMPONENTS.D-18: draft entries whose current nodes reference the component. */
 const scanDraftEntries = async (uid: ComponentHeaderReference): Promise<ComponentDependents> => {
   const drafts = await readDrafts(await listDraftPageNames())
   const pages: PinnedPage[] = []
@@ -213,7 +213,7 @@ const mergePinnedPages = (published: PinnedPage[], drafts: PinnedPage[]): Pinned
   return [...byName.values()]
 }
 
-/** CMP-10, ND12, ND18: the published trees and the current draft entries that pin the component. */
+/** COMPONENTS.CATALOG-10, COMPONENTS.D-12, COMPONENTS.D-18: the published trees and the current draft entries that pin the component. */
 const listPagesPinning = async (
   uid: ComponentHeaderReference
 ): Promise<ComponentDependents> => {
@@ -249,7 +249,7 @@ class ComponentInUseError extends Error {
 const isComponentInUse = (error: unknown): boolean =>
   error instanceof Error && error.name === 'ComponentInUseError'
 
-/** Refuses to delete a component a published page or a current draft is built on (CMP-9, CMP-10, ND12, ND18). */
+/** Refuses to delete a component a published page or a current draft is built on (COMPONENTS.CATALOG-9, COMPONENTS.CATALOG-10, COMPONENTS.D-12, COMPONENTS.D-18). */
 const requireNoPublishedDependents = async (uid: ComponentHeaderReference): Promise<void> => {
   const { pages } = await listPagesPinning(uid)
   if (pages.length === 0) return
@@ -261,14 +261,14 @@ const linksTo = (node: StoredNode, pageName: string): boolean =>
     attribute.type === 'link' && Array.isArray(attribute.value) &&
     attribute.value.some((link: { isExternal?: unknown, pageName?: unknown }) => link?.isExternal === false && link.pageName === pageName))
 
-/** PGE-8, ND18: the other draft pages, outside `excludingBatch`, whose current nodes link to `pageName`. Unreadable entries are left out. */
+/** COMPONENTS.PAGE-8, COMPONENTS.D-18: the other draft pages, outside `excludingBatch`, whose current nodes link to `pageName`. Unreadable entries are left out. */
 const listPagesLinking = async (pageName: string, excludingBatch: ReadonlySet<string>): Promise<string[]> => {
   const names = (await listDraftPageNames()).filter(name => name !== pageName && !excludingBatch.has(name))
   const drafts = await readDrafts(names)
   return drafts.names.filter((_name, index) => drafts.nodes[index]?.some(node => linksTo(node, pageName)))
 }
 
-/** Refuses to delete a page another draft page links to (PGE-8, ND18). */
+/** Refuses to delete a page another draft page links to (COMPONENTS.PAGE-8, COMPONENTS.D-18). */
 const requireNoLinkingPages = async (pageName: string, excludingBatch: ReadonlySet<string> = new Set()): Promise<void> => {
   const linking = await listPagesLinking(pageName, excludingBatch)
   if (linking.length === 0) return

@@ -24,7 +24,7 @@ type ReferencedDocument = DocumentReferenceValue & (
   | { state: 'failed', message: string }
 )
 
-// PGE-15, PGE-17
+// COMPONENTS.PAGE-15, COMPONENTS.PAGE-17
 interface DocumentAccess {
   collection: (name: string) => Promise<CollectionReference>
   document: (reference: Parameters<typeof getDocument>[0]) => Promise<{ data: object } | undefined>
@@ -33,7 +33,7 @@ interface DocumentAccess {
 const isCollectionNotFound = (error: unknown): boolean =>
   error instanceof Error && error.message === 'collection/not-found'
 
-// PGE-14
+// COMPONENTS.PAGE-14
 function requireCollectionRead (ctx: AuthContext, collection: string): void {
   if (collection === WILDCARD) throw new PermissionDeniedError(ctx.subject, 'db:collection:read', WILDCARD)
   requirePermission(ctx, 'db:collection:read', collection)
@@ -56,14 +56,14 @@ async function requireCollection ({ attributeUid, collection }: AddedReference):
   }
 }
 
-// PGE-14
+// COMPONENTS.PAGE-14
 async function requireReadableNewReferences (ctx: AuthContext, added: AddedReference[]): Promise<void> {
   const references = firstIntoEachCollection(added)
   for (const { collection } of references) requireCollectionRead(ctx, collection)
   for (const reference of references) await requireCollection(reference)
 }
 
-// PGE-17
+// COMPONENTS.PAGE-17
 function documentFields (reference: CollectionReference, data: Record<string, unknown>): DocumentField[] {
   const properties = reference.schema.properties ?? {}
   return collectionFields(reference)
@@ -83,7 +83,7 @@ async function readThrough (access: DocumentAccess, reference: DocumentReference
   return { ...reference, state: 'found', fields: documentFields(collection, snapshot.data as Record<string, unknown>) }
 }
 
-/** PGE-15, PGE-17: a failure to read is an answer; a permission denial is thrown. */
+/** COMPONENTS.PAGE-15, COMPONENTS.PAGE-17: a failure to read is an answer; a permission denial is thrown. */
 async function referencedDocument (access: DocumentAccess, { collection, id }: DocumentReferenceValue): Promise<ReferencedDocument> {
   const reference = { collection, id }
   try {
@@ -100,7 +100,7 @@ const isReference = (entry: unknown): entry is DocumentReferenceValue => {
   return typeof collection === 'string' && typeof id === 'string'
 }
 
-// PGE-15
+// COMPONENTS.PAGE-15
 const storedReferences = (value: unknown): DocumentReferenceValue[] =>
   Array.isArray(value) ? value.filter(isReference) : []
 
@@ -109,7 +109,7 @@ const referencesOf = (node: ComponentNode): DocumentReferenceValue[] =>
     .filter(data => data.type === 'documentReference')
     .flatMap(data => storedReferences(data.value))
 
-// PGE-15, ND25
+// COMPONENTS.PAGE-15, COMPONENTS.D-25
 async function readReferencedDocuments (node: ComponentNode): Promise<ReferencedDocument[]> {
   const unrestricted: DocumentAccess = { collection: getCollectionReference, document: getDocument }
   return await Promise.all(referencesOf(node).map(async reference => await referencedDocument(unrestricted, reference)))

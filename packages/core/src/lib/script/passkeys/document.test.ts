@@ -132,25 +132,25 @@ const BROKEN: Broken[] = [
 ]
 
 describe('the passkey document', () => {
-  it('PKY-1: a document with every member is read as it was written', async () => {
+  it('PASSKEYS.KEY-1: a document with every member is read as it was written', async () => {
     const { parsePasskeyDocument } = await documentModule()
 
     expect(parsePasskeyDocument(payload())).toEqual({ ok: true, document: payload() })
   })
 
-  it.each(BROKEN)('PKY-1: a payload that breaks one rule is refused: $name', async ({ broken: candidate }) => {
+  it.each(BROKEN)('PASSKEYS.KEY-1: a payload that breaks one rule is refused: $name', async ({ broken: candidate }) => {
     const { parsePasskeyDocument } = await documentModule()
 
     expect(parsePasskeyDocument(candidate)).toEqual({ ok: false, reason: expect.stringMatching(/./) })
   })
 
-  it('PKY-1: a name is counted in characters, not in bytes', async () => {
+  it('PASSKEYS.KEY-1: a name is counted in characters, not in bytes', async () => {
     const { parsePasskeyDocument } = await documentModule()
 
     expect(parsePasskeyDocument(withPasskey({ name: '😀'.repeat(64) }))).toMatchObject({ ok: true })
   })
 
-  it('PKY-1: nobody is found under an inherited name', async () => {
+  it('PASSKEYS.KEY-1: nobody is found under an inherited name', async () => {
     const { personOf } = await documentModule()
     const nobody = { sequence: 1, endedAt: 0, people: {} }
 

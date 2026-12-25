@@ -6,7 +6,7 @@ import type { Viewed } from '../execute/renderer.js'
 import { pageOfTree, unreachableReason } from '../page.js'
 import type { DraftBoard, DraftPage } from './board.js'
 
-// PRV-3
+// SDK.PREVIEW-3
 interface Accepting {
   verifier: Verifier
   documents: DocumentResolvers
@@ -15,12 +15,12 @@ interface Accepting {
   isOpen: () => boolean
 }
 
-// PRV-2, PRV-3
+// SDK.PREVIEW-2, SDK.PREVIEW-3
 type Answer = { kind: 'accepted' } | { kind: 'refused', reason: string } | undefined
 
 const refused = (reason: string): Answer => ({ kind: 'refused', reason })
 
-// PRV-1, PRV-4
+// SDK.PREVIEW-1, SDK.PREVIEW-4
 const verifiedDraft = async (verifier: Verifier, candidate: unknown, grant: unknown): Promise<Read<PageDraft>> => {
   const verdict = await verifier.pageDraft(candidate, grant)
   return verdict.valid ? { ok: true, value: verdict.value } : { ok: false, reason: verdict.reason }
@@ -32,7 +32,7 @@ const boardRefusal = (board: DraftBoard, { name, signedAt }: PageDraft): string 
   return undefined
 }
 
-// RSL-1, RSL-3
+// SDK.RESOLVE-1, SDK.RESOLVE-3
 const resolvedDraft = async (
   { verifier, documents }: Accepting, { name, root }: PageDraft
 ): Promise<Read<DraftPage>> => {
@@ -40,7 +40,7 @@ const resolvedDraft = async (
   return page.ok ? { ok: true, value: page } : { ok: false, reason: page.reason }
 }
 
-// RND-3
+// SDK.RENDER-3
 const viewRefusal = ({ view }: Accepting, page: DraftPage): string | undefined => {
   const viewed = view(page)
   return viewed.ok ? undefined : viewed.reason
@@ -53,7 +53,7 @@ const showUnlessRefused = (accepting: Accepting, draft: PageDraft, page: DraftPa
   return { kind: 'accepted' }
 }
 
-// PRV-3
+// SDK.PREVIEW-3
 const judge = async (accepting: Accepting, candidate: unknown, grant: unknown): Promise<Answer> => {
   const draft = await verifiedDraft(accepting.verifier, candidate, grant)
   if (!draft.ok) return refused(draft.reason)
@@ -77,7 +77,7 @@ const acceptDraft = async (accepting: Accepting, candidate: unknown, grant: unkn
 }
 
 /**
- * PRV-3: the resolvers, each remembering what it read until the channel that wraps them closes.
+ * SDK.PREVIEW-3: the resolvers, each remembering what it read until the channel that wraps them closes.
  * A read that failed is not remembered, so the next draft asks again.
  */
 const rememberingDocuments = (documents: DocumentResolvers): DocumentResolvers =>

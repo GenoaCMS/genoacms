@@ -14,7 +14,7 @@ vi.mock('@genoacms/config/host', () => ({ createHost: vi.fn() }))
 describe('database', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
-  test('CLI-10: deletes the chosen collection object of any database from the default bucket, and closes the host', async () => {
+  test('CLI.COMMAND-10: deletes the chosen collection object of any database from the default bucket, and closes the host', async () => {
     const manifest = { config: {} }
     const listings = {
       '.genoacms/databases/main/collections/': ['.genoacms/databases/main/collections/articles.json'],
@@ -45,7 +45,7 @@ describe('database', () => {
     assert.equal(host.close.mock.calls.length, 1)
   })
 
-  test('CLI-10: lists every page of each collections directory', async () => {
+  test('CLI.COMMAND-10: lists every page of each collections directory', async () => {
     const pagesByDirectory = {
       '.genoacms/databases/main/collections/': [['articles.json'], ['news.json']],
       '.genoacms/databases/archive/collections/': [['logs.json']]
@@ -73,7 +73,7 @@ describe('database', () => {
     assert.equal(host.close.mock.calls.length, 1)
   })
 
-  describe('CLI-10: closes the host when storageForBucket rejects, handles cancellation on mode and collection menus, and returns to menu after deletion', () => {
+  describe('CLI.COMMAND-10: closes the host when storageForBucket rejects, handles cancellation on mode and collection menus, and returns to menu after deletion', () => {
     const file = '.genoacms/databases/main/collections/articles.json'
     const context = { root: '/project', file: undefined, coreDir: '/core', mode: 'development' }
 
@@ -95,7 +95,7 @@ describe('database', () => {
       })
     }
 
-    test('CLI-10: closes the host when opening storage fails', async () => {
+    test('CLI.COMMAND-10: closes the host when opening storage fails', async () => {
       const { host } = projectWithOneCollection()
       const failure = new Error('provider/secret-unavailable')
       host.storageForBucket.mockRejectedValue(failure)
@@ -106,7 +106,7 @@ describe('database', () => {
       assert.equal(select.mock.calls.length, 0)
     })
 
-    test('CLI-10: a cancelled mode menu closes the host and deletes nothing', async () => {
+    test('CLI.COMMAND-10: a cancelled mode menu closes the host and deletes nothing', async () => {
       const { host, storage } = projectWithOneCollection()
       answering(CANCEL)
 
@@ -116,7 +116,7 @@ describe('database', () => {
       assert.equal(host.close.mock.calls.length, 1)
     })
 
-    test('CLI-10: a cancelled collection menu deletes nothing and returns to the mode menu', async () => {
+    test('CLI.COMMAND-10: a cancelled collection menu deletes nothing and returns to the mode menu', async () => {
       const { host, storage } = projectWithOneCollection()
       answering('delete', CANCEL, 'exit')
 
@@ -127,7 +127,7 @@ describe('database', () => {
       assert.equal(host.close.mock.calls.length, 1)
     })
 
-    test('CLI-10: returns to the mode menu after deleting a collection and after adding one', async () => {
+    test('CLI.COMMAND-10: returns to the mode menu after deleting a collection and after adding one', async () => {
       const { host, storage } = projectWithOneCollection()
       vi.spyOn(console, 'clear').mockImplementation(() => {})
       answering('delete', file, 'add', 'delete', '', 'exit')

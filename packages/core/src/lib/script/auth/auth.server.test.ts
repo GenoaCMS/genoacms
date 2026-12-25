@@ -106,7 +106,7 @@ type Revalidate = (family: { subject: string, email: string, provider?: string }
 /** The family a current token belongs to, in the tests that set no outcome of their own. */
 const currentFamily: { value: { subject: string, email: string, provider?: string } } = { value: { subject: identity.subject, email: identity.email, provider: 'b' } }
 
-/** A current token, answered as AUTHN-7 says, for the tests that set no outcome of their own. */
+/** A current token, answered as CONTRACT.SIGNIN-7 says, for the tests that set no outcome of their own. */
 async function refreshingCurrent (revalidate: Revalidate): Promise<unknown> {
   const answer = await revalidate(currentFamily.value)
   if (answer === null) return { outcome: 'rejected', reason: 'identity-gone' }
@@ -193,7 +193,7 @@ describe('provider-scoped principals', () => {
     })
   }
 
-  it('RES-3, AUTHN-5, AUTHN-7, ACT-6: login and renewal emit provider in JWT, missing-provider JWT triggers renewal, and activity records provider-scoped actor', async () => {
+  it('ACCESS.RESOLUTION-3, CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-7, ACTIVITY.RECORD-6: login and renewal emit provider in JWT, missing-provider JWT triggers renewal, and activity records provider-scoped actor', async () => {
     admitted.value = { subject: 'u1', email: identity.email }
     admitted.provider = 'array'
     const { authenticateRequest } = await authModule()
@@ -211,7 +211,7 @@ describe('provider-scoped principals', () => {
     expect(renewed).toMatchObject({ sub: 'u1', provider: 'array' })
   })
 
-  it('RES-3: a token without provider is no session when no refresh is possible', async () => {
+  it('ACCESS.RESOLUTION-3: a token without provider is no session when no refresh is possible', async () => {
     refreshOutcome.value = { outcome: 'rejected', reason: 'unknown-session' }
     const { authenticateRequest } = await authModule()
     const { cookies, jar } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
@@ -220,7 +220,7 @@ describe('provider-scoped principals', () => {
     expect(jar.size).toBe(0)
   })
 
-  it('RES-3: a token with an empty provider string is rejected rather than accepted as a live session', async () => {
+  it('ACCESS.RESOLUTION-3: a token with an empty provider string is rejected rather than accepted as a live session', async () => {
     const { packSessionCookie } = await import('./sessionCookie')
     const emptyProvider = await new SignJWT({ email: identity.email, provider: '' })
       .setProtectedHeader({ alg: 'HS256' }).setSubject(identity.subject).setIssuedAt().setExpirationTime('15m').sign(SESSION_KEY)
@@ -354,7 +354,7 @@ describe('renewing an expired session', () => {
   })
 })
 
-describe('revalidating at renewal (CS1)', () => {
+describe('revalidating at renewal (CONTRACT.S-1)', () => {
   const expiredCookie = async (): Promise<string> => {
     const { packSessionCookie } = await import('./sessionCookie')
     return packSessionCookie({
@@ -364,7 +364,7 @@ describe('revalidating at renewal (CS1)', () => {
     })
   }
 
-  it('AUTHN-7: a refresh revalidates the family\'s subject with its recorded provider', async () => {
+  it('CONTRACT.SIGNIN-7: a refresh revalidates the family\'s subject with its recorded provider', async () => {
     const { authenticateRequest } = await authModule()
     const { cookies } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
 
@@ -372,7 +372,7 @@ describe('revalidating at renewal (CS1)', () => {
     expect(revalidated).toEqual([[identity.subject, 'b']])
   })
 
-  it('AUTHN-7: a failed revalidation fails the request and leaves the cookie', async () => {
+  it('CONTRACT.SIGNIN-7: a failed revalidation fails the request and leaves the cookie', async () => {
     revalidation.answer = async () => { throw new Error('session/revalidation-failed: b: down') }
     const { authenticateRequest } = await authModule()
     const cookie = await expiredCookie()
@@ -382,7 +382,7 @@ describe('revalidating at renewal (CS1)', () => {
     expect([...jar.entries()]).toEqual([[COOKIE_NAME, cookie]])
   })
 
-  it('AUTHN-7: the renewed access token carries the email revalidation returned', async () => {
+  it('CONTRACT.SIGNIN-7: the renewed access token carries the email revalidation returned', async () => {
     revalidation.answer = async () => ({ subject: identity.subject, email: ' Ada@New.Example.com ' })
     const { authenticateRequest } = await authModule()
     const { cookies } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
@@ -390,7 +390,7 @@ describe('revalidating at renewal (CS1)', () => {
     expect((await authenticateRequest(cookies))?.email).toBe(' Ada@New.Example.com ')
   })
 
-  it('AUTHN-7: a gone identity clears the session', async () => {
+  it('CONTRACT.SIGNIN-7: a gone identity clears the session', async () => {
     revalidation.answer = async () => null
     const { authenticateRequest } = await authModule()
     const { cookies, jar } = cookieJar({ [COOKIE_NAME]: await expiredCookie() })
@@ -423,7 +423,7 @@ describe('logout', () => {
 })
 
 describe('a damaged security policy', () => {
-  it('POL-3: an access token issued while the policy is damaged lasts one minute', async () => {
+  it('SIGNING.POLICY-3: an access token issued while the policy is damaged lasts one minute', async () => {
     const { STRICTEST_ACCESS } = await import('#lib/script/securityPolicy/policy.js') as unknown as { STRICTEST_ACCESS: unknown }
     const healthy = access.answer
     access.answer = STRICTEST_ACCESS
@@ -441,7 +441,7 @@ describe('a damaged security policy', () => {
   })
 })
 
-describe('the cases CS4 found untested', () => {
+describe('the cases CONTRACT.S-4 found untested', () => {
   /** A subject and emails that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
   const subject = '  S-Ａdá  '
   const email = '  Ａda  Lóve\t@Example.COM '
@@ -464,7 +464,7 @@ describe('the cases CS4 found untested', () => {
     return lines
   }
 
-  it('AUTHN-5: an unnormalized identity reaches the session and the access token unchanged', async () => {
+  it('CONTRACT.SIGNIN-5: an unnormalized identity reaches the session and the access token unchanged', async () => {
     admitted.value = { subject, email }
     const { cookies, jar } = cookieJar()
 
@@ -474,7 +474,7 @@ describe('the cases CS4 found untested', () => {
     expect(decodeJwt((await sessionIn(jar))?.accessToken as string)).toMatchObject({ sub: subject, email })
   })
 
-  it('AUTHN-7: a renewal revalidates the subject verbatim and carries the email as given', async () => {
+  it('CONTRACT.SIGNIN-7: a renewal revalidates the subject verbatim and carries the email as given', async () => {
     currentFamily.value = { subject, email, provider: 'b' }
     revalidation.answer = async () => ({ subject, email: renewed })
     const { authenticateRequest } = await authModule()
@@ -488,7 +488,7 @@ describe('the cases CS4 found untested', () => {
     expect(concurrent).toMatchObject({ sub: subject, email })
   })
 
-  it('AUTHN-5: no branch of a sign-in logs the typed or the returned email', async () => {
+  it('CONTRACT.SIGNIN-5: no branch of a sign-in logs the typed or the returned email', async () => {
     const typed = 'Typed.Person@Example.test'
     const returned = 'Returned.Person@Example.test'
     admitted.value = { subject: identity.subject, email: returned }

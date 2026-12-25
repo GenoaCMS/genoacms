@@ -25,7 +25,7 @@ import { clientConfig, type AwsCredentials } from '../shared.js'
 import type { AwsDatabaseOptions } from './descriptor.js'
 import { fromItem, toAttribute, toItem, type Item } from './values.js'
 
-// DDB-2
+// AWS.DATABASE-2
 function requireStringKey (collection: CollectionReference): void {
   if (collection.primaryKey.schema?.type !== 'string') throw new Error(`database/unsupported-key-type: ${collection.name}`)
 }
@@ -57,7 +57,7 @@ function updateExpression (data: Record<string, unknown>): { UpdateExpression: s
   return { UpdateExpression: `SET ${assignments.join(', ')}`, ExpressionAttributeNames, ExpressionAttributeValues }
 }
 
-// DATA-3
+// CONTRACT.DATABASE-3
 function withoutEqualKey (collection: CollectionReference, id: string, data: Record<string, unknown>): Record<string, unknown> {
   const key = collection.primaryKey.key
   if (data[key] !== undefined && data[key] !== id) throw new Error(`database/key-immutable: ${key}`)
@@ -89,7 +89,7 @@ const ORDER_HOLDS: Record<Condition['operator'], (order: number) => boolean> = {
 
 const never = (name: string): Expression => ({ expression: NEVER(name), values: {} })
 
-// DATA-9: DynamoDB does not order booleans, so false < true is spelled with the booleans that match
+// CONTRACT.DATABASE-9: DynamoDB does not order booleans, so false < true is spelled with the booleans that match
 function booleanExpression (name: string, typeName: string, valueName: string, operator: Condition['operator'], value: boolean): Expression {
   const matching = [false, true].filter(candidate => ORDER_HOLDS[operator](Number(candidate) - Number(value)))
   const typeValues = { [typeName]: { S: 'BOOL' } }
@@ -112,7 +112,7 @@ function conditionExpression (index: number, { operator, value }: Condition): Ex
   }
 }
 
-// DATA-13, DDB-5
+// CONTRACT.DATABASE-13, AWS.DATABASE-5
 function searchExpression (index: number, { text }: SearchTerm): Expression {
   const name = `#f${index}`
   const typeName = `:t${index}`
@@ -123,7 +123,7 @@ function searchExpression (index: number, { text }: SearchTerm): Expression {
   }
 }
 
-// DATA-9, DATA-13
+// CONTRACT.DATABASE-9, CONTRACT.DATABASE-13
 function filterOf (conditions: Condition[], search: SearchTerm[]): Filter {
   const fields = [...conditions, ...search].map(({ field }) => field)
   if (fields.length === 0) return {}
@@ -139,17 +139,17 @@ function filterOf (conditions: Condition[], search: SearchTerm[]): Filter {
   }
 }
 
-// DATA-13, DDB-5
+// CONTRACT.DATABASE-13, AWS.DATABASE-5
 const textSearch = (): TextSearch => ({ match: 'contains', ignoresCase: false })
 
 const hasExactly = (value: unknown, names: string[]): boolean =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).join() === names.join()
 
-// DATA-8
+// CONTRACT.DATABASE-8
 const isKeyAttributeAlone = (token: unknown, key: string): token is Record<string, { S: string }> =>
   hasExactly(token, [key]) && hasExactly((token as Record<string, unknown>)[key], ['S']) && typeof (token as Record<string, { S: unknown }>)[key].S === 'string'
 
-// DATA-8
+// CONTRACT.DATABASE-8
 function startKeyOf (collection: CollectionReference, pageToken: string | undefined): Item | undefined {
   if (pageToken === undefined) return undefined
   const key = collection.primaryKey.key
@@ -162,7 +162,7 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
   create ({ region, credentials }): Adapter {
     const client = new DynamoDBClient(clientConfig(region, credentials as AwsCredentials | undefined))
 
-    // DDB-4
+    // AWS.DATABASE-4
     const createDocument = async (collection: CollectionReference, data: Record<string, unknown>): Promise<unknown> => {
       requireStringKey(collection)
       const id = randomUUID()
@@ -178,7 +178,7 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
       return { reference: { collection, id }, data: { ...data, [collection.primaryKey.key]: id } }
     }
 
-    // DDB-5
+    // AWS.DATABASE-5
     const getCollection = async (collection: CollectionReference, params: QueryParams = {}): Promise<unknown> => {
       requireStringKey(collection)
       checkQuery(params, collection.primaryKey.key)
@@ -197,7 +197,7 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
       return startKey === undefined ? { documents } : { documents, next: encodeToken(startKey) }
     }
 
-    // DDB-6
+    // AWS.DATABASE-6
     const getDocument = async ({ collection, id }: DocumentReference<CollectionReference>): Promise<unknown> => {
       requireStringKey(collection)
       if (id === '') return undefined
@@ -206,7 +206,7 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
       return snapshotOf(collection, response.Item)
     }
 
-    // DDB-7
+    // AWS.DATABASE-7
     const updateDocument = async (reference: DocumentReference<CollectionReference>, data: Record<string, unknown>): Promise<unknown> => {
       const { collection, id } = reference
       requireStringKey(collection)
@@ -228,7 +228,7 @@ export default defineRuntime<AwsDatabaseOptions, Adapter>({
       return { reference, data }
     }
 
-    // DDB-7
+    // AWS.DATABASE-7
     const deleteDocument = async ({ collection, id }: DocumentReference<CollectionReference>): Promise<void> => {
       requireStringKey(collection)
       if (id === '') return

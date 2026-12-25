@@ -52,7 +52,7 @@ const componentSchemaToNode = async (entry: ComponentHeader): Promise<ComponentN
   }
 }
 
-/** PGE-2: the entry of a new page, whose one root node is of a stored, published component. */
+/** COMPONENTS.PAGE-2: the entry of a new page, whose one root node is of a stored, published component. */
 const createPageEntry = async (values: {
   name: string,
   componentUID: ComponentHeaderReference
@@ -61,7 +61,7 @@ const createPageEntry = async (values: {
     getComponentHeader(values.componentUID),
     settle(getPublishedComponent(values.componentUID))
   ])
-  // ND14
+  // COMPONENTS.D-14
   if (component === null || settledValue(publication) === null) {
     throw new PageEditError('pages/unpublished-component', `pages/unpublished-component: ${values.componentUID}`)
   }
@@ -111,7 +111,7 @@ const undoPageEntryState = (page: PageEntry<boolean>) =>
 const redoPageEntryState = (page: PageEntry<boolean>) =>
   withHistory(page, redo(page.contents, historyOf(page)))
 
-/** TOL-16: swaps in edited contents and records the one step from the contents it replaces. */
+/** AGENT.TOOL-16: swaps in edited contents and records the one step from the contents it replaces. */
 const recordPageEdit = (page: PageEntry<boolean>, contents: PageContents<boolean>) => {
   const before: PageContents<boolean> = duplicateObject(page.contents)
   page.contents = contents
@@ -214,7 +214,7 @@ const deserializeComponentNode = async (
   readHeader: ComponentHeaderReader = getComponentHeader
 ): Promise<ComponentNode> => {
   const componentHeader = await readHeader(node.entryReference)
-  if (!componentHeader) throw new NoSuchComponentError(node.entryReference, `components/no-such-component: ${node.entryReference} does not exist.`) // PGE-3
+  if (!componentHeader) throw new NoSuchComponentError(node.entryReference, `components/no-such-component: ${node.entryReference} does not exist.`) // COMPONENTS.PAGE-3
 
   return {
     ...node,

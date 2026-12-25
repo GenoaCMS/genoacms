@@ -105,7 +105,7 @@ async function loadManifest<T> (
   try {
     raw = await readRawManifest(path)
   } catch (error) {
-    // MAN-2: only absence creates a manifest; any other read failure is an outage and propagates.
+    // ACCESS.MANIFEST-2: only absence creates a manifest; any other read failure is an outage and propagates.
     if (!isNotFound(error)) throw error
     // Absent — first start, or someone deleted it. Create it signed, so the unsigned state never
     // exists. Losing the race to create is not a failure: the winner wrote the same thing.
@@ -134,7 +134,7 @@ async function loadManifest<T> (
   if (header === undefined) return await rejected('not a signed envelope')
 
   // Throws when the registry cannot be read — an outage, not a verdict, and must not replace.
-  // VFY-1, ENV-6
+  // SIGNING.VERIFY-1, SIGNING.ENVELOPE-6
   const resolution = await resolveVerificationKey(header.keyId)
   if (!resolution.ok) return await rejected(resolution.reason)
 
@@ -147,14 +147,14 @@ async function loadManifest<T> (
   return { ok: true, value: parsed.value }
 }
 
-// RES-1, RES-2, ZU14
+// ACCESS.RESOLUTION-1, ACCESS.RESOLUTION-2, ACCESS.U-14
 const agentSubjectWarning = (account: UserRecord): string =>
   `account-agent-subject: '${account.subject}' in users.json is ignored; agents are stored in agents.json.`
 
-/** AGT-2: a stored agent is a user the source knows, with no email. */
+/** AGENT.ACCOUNT-2: a stored agent is a user the source knows, with no email. */
 const asUserRecord = (agent: AgentRecord): UserRecord => ({ subject: agent.subject, email: '', roles: agent.roles })
 
-/** AGT-2: the stored agents; a manifest that does not verify is quarantined, and no stored agent is known. */
+/** AGENT.ACCOUNT-2: the stored agents; a manifest that does not verify is quarantined, and no stored agent is known. */
 async function loadStoredAgents (): Promise<AgentRecord[]> {
   const loaded = await loadManifest<AgentRecord[]>(agentsManifestPath, AGENTS_DOCUMENT, parseAgentsManifest, EMPTY_AGENTS, EMPTY_AGENTS)
   return loaded.ok ? loaded.value : []
@@ -206,7 +206,7 @@ const storedSource = (
  */
 async function loadAuthorizationSource (): Promise<LoadedSource> {
   const declared = readDeclarations()
-  // TIR-3, ZD14
+  // ACCESS.DECLARATION-3, ACCESS.D-14
   const roles = await loadRolesManifest()
   if (!roles.ok) return declarationsOnlySource(declared, roles.reason)
   const [users, agents] = await Promise.all([loadUsersManifest(), settle(loadStoredAgents())])
@@ -219,7 +219,7 @@ const isInvalidDeclarations = (error: unknown): boolean =>
 
 const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** TIR-3: a read outage falls back to the declarations; a fault in the declarations themselves does not. */
+/** ACCESS.DECLARATION-3: a read outage falls back to the declarations; a fault in the declarations themselves does not. */
 async function loadSourceOrDeclarationsOnOutage (): Promise<LoadedSource> {
   try {
     return await loadAuthorizationSource()
@@ -255,7 +255,7 @@ type AccountLookup =
 const isDeclared = (principal: string): boolean =>
   readDeclarations().users.some(user => user.subject === principal)
 
-// PKY-4, TIR-3
+// PASSKEYS.KEY-4, ACCESS.DECLARATION-3
 function accountIn ({ source, warnings }: LoadedSource, principal: string): AccountLookup {
   if (!source.available) return { known: 'cannot-be-told', reason: source.reason }
   if (source.declarationsOnly === true) return { known: 'cannot-be-told', reason: warnings.join(' ') }
@@ -263,7 +263,7 @@ function accountIn ({ source, warnings }: LoadedSource, principal: string): Acco
   return account === undefined ? { known: false } : { known: true, email: account.email, declared: false }
 }
 
-/** PKY-4. A declared principal is answered without reading stored data. `email` is `''` for one. */
+/** PASSKEYS.KEY-4. A declared principal is answered without reading stored data. `email` is `''` for one. */
 async function lookUpAccount (principal: string): Promise<AccountLookup> {
   if (isDeclared(principal)) return { known: true, email: '', declared: true }
   return accountIn(await loadSourceOrDeclarationsOnOutage(), principal)

@@ -3,7 +3,7 @@ import type { LinkAttributeValue } from '#lib/script/components/componentHeader/
 
 const resourceKey = ({ bucket, name }: { bucket: string, name: string }): string => JSON.stringify([bucket, name])
 
-/** DRF-1: the internal pages a node's links name. */
+/** COMPONENTS.PREVIEW-1: the internal pages a node's links name. */
 function pagesLinkedBy (node: ComponentNode<boolean>): string[] {
   return Object.values(node.data)
     .filter(data => data.type === 'link')

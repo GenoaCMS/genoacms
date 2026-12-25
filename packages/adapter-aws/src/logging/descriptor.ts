@@ -7,7 +7,7 @@ export interface AwsLoggingOptions {
   credentials?: Secret<AwsCredentials>
   /** The operator's log group; the runtime never creates it. */
   logGroup: string
-  /** Applied only to a log group without retention (CWL-4). */
+  /** Applied only to a log group without retention (AWS.LOGGING-4). */
   retentionDays?: number
 }
 
@@ -21,14 +21,14 @@ const RETENTION_PERIODS = [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 
 const optionOf = (options: unknown, key: keyof AwsLoggingOptions): unknown =>
   (options as Partial<AwsLoggingOptions> | undefined)?.[key]
 
-// CWL-1
+// AWS.LOGGING-1
 function invalidLogGroup (options: unknown): string[] {
   const logGroup = optionOf(options, 'logGroup')
   if (typeof logGroup !== 'string' || logGroup === '' || LOG_GROUP_PATTERN.test(logGroup)) return []
   return ["logGroup must be 1 to 512 characters of letters, digits, '.', '-', '_', '/' and '#'"]
 }
 
-// CWL-1
+// AWS.LOGGING-1
 function invalidRetention (options: unknown): string[] {
   const retentionDays = optionOf(options, 'retentionDays')
   if (retentionDays === undefined || RETENTION_PERIODS.includes(retentionDays as number)) return []

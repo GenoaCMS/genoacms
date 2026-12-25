@@ -13,20 +13,20 @@ const TIMEOUT = 'timeoutSeconds must be an integer from 1 to 900'
 const ORIGIN = "origin must be an absolute http(s) origin such as 'https://cms.example.com'"
 
 describe('the Lambda deployment descriptor', () => {
-  it('LMB-1: loads adapter-node lazily and points it at the output directory', async () => {
+  it('AWS.DEPLOYMENT-1: loads adapter-node lazily and points it at the output directory', async () => {
     expect(await descriptor.svelteKitAdapter()).toBe(await import('@sveltejs/adapter-node'))
     expect(descriptor.svelteKitOptions?.({} as never, { outDir: 'o' })).toEqual({ out: 'o' })
     expect((await descriptor.procedure()).default).toBe((await import('./procedure.js')).default)
     expect(descriptor.secretOptions).toEqual({ credentials: 'json' })
   })
 
-  it('LMB-1: origin returns the origin option', () => {
+  it('AWS.DEPLOYMENT-1: origin returns the origin option', () => {
     const origin = (descriptor as unknown as { origin: (options: object) => string | undefined }).origin
     expect(origin({ ...base, origin: 'https://cms.example.com' })).toBe('https://cms.example.com')
     expect(origin(base)).toBeUndefined()
   })
 
-  it('AWS-2, AWS-3, LMB-2: requires region, role and artifactBucket, and refuses accountId', () => {
+  it('AWS.SHARED-2, AWS.SHARED-3, AWS.DEPLOYMENT-2: requires region, role and artifactBucket, and refuses accountId', () => {
     const reasons = validate({ accountId: '1' })
     expect(reasons).toContain("unknown option 'accountId'")
     expect(reasons).toContain('region is required and must be a non-empty string')
@@ -34,7 +34,7 @@ describe('the Lambda deployment descriptor', () => {
     expect(reasons).toContain('artifactBucket is required and must be a non-empty string')
   })
 
-  it('LMB-3: refuses each invalid setting with its reason, in order', () => {
+  it('AWS.DEPLOYMENT-3: refuses each invalid setting with its reason, in order', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ role: 'x' }, ROLE],
       [{ functionName: 'a b' }, FUNCTION_NAME],
@@ -53,36 +53,36 @@ describe('the Lambda deployment descriptor', () => {
     expect(validate(allInvalid)).toEqual([ROLE, FUNCTION_NAME, MEMORY, TIMEOUT, ORIGIN])
   })
 
-  it('LMB-2, LMB-3: accepts any Node.js Lambda runtime', () => {
+  it('AWS.DEPLOYMENT-2, AWS.DEPLOYMENT-3: accepts any Node.js Lambda runtime', () => {
     for (const runtime of ['nodejs24.x', 'nodejs22.x', 'nodejs26.x']) {
       expect(validate({ ...base, runtime })).toEqual([])
     }
   })
 
-  it('LMB-2, LMB-3: refuses a runtime that is not a Node.js Lambda runtime', () => {
+  it('AWS.DEPLOYMENT-2, AWS.DEPLOYMENT-3: refuses a runtime that is not a Node.js Lambda runtime', () => {
     for (const runtime of ['nodejs24', 'nodejs.x', 'nodejs24.x ', ' nodejs24.x', 'nodejs24xx', 'python3.12', '', 24, null]) {
       expect(validate({ ...base, runtime })).toEqual([RUNTIME])
     }
   })
 
-  it('LMB-3: orders the runtime reason between functionName and memory', () => {
+  it('AWS.DEPLOYMENT-3: orders the runtime reason between functionName and memory', () => {
     expect(validate({ ...base, memory: 127, runtime: 'nodejs24', functionName: 'a b' })).toEqual([FUNCTION_NAME, RUNTIME, MEMORY])
   })
 
-  it('LMB-3: refuses an empty functionName, memory, timeoutSeconds or origin', () => {
+  it('AWS.DEPLOYMENT-3: refuses an empty functionName, memory, timeoutSeconds or origin', () => {
     expect(validate({ ...base, functionName: '' })).toEqual([FUNCTION_NAME])
     expect(validate({ ...base, memory: '' })).toEqual([MEMORY])
     expect(validate({ ...base, timeoutSeconds: '' })).toEqual([TIMEOUT])
     expect(validate({ ...base, origin: '' })).toEqual([ORIGIN])
   })
 
-  it('AWS-3, LMB-3: gives one reason for a role that is missing, empty or not a string', () => {
+  it('AWS.SHARED-3, AWS.DEPLOYMENT-3: gives one reason for a role that is missing, empty or not a string', () => {
     for (const role of [undefined, '', 5]) {
       expect(validate({ ...base, role })).toEqual(['role is required and must be a non-empty string'])
     }
   })
 
-  it('LMB-3: accepts the boundaries', () => {
+  it('AWS.DEPLOYMENT-3: accepts the boundaries', () => {
     const boundaries = [
       { memory: 128 },
       { memory: 10240 },
@@ -96,12 +96,12 @@ describe('the Lambda deployment descriptor', () => {
     }
   })
 
-  it('AWS-2: gives one reason per unknown key', () => {
+  it('AWS.SHARED-2: gives one reason per unknown key', () => {
     const reasons = validate({ ...base, zeta: 1, alpha: 2 })
     expect([...reasons].sort()).toEqual(["unknown option 'alpha'", "unknown option 'zeta'"])
   })
 
-  it('LMB-3: refuses a role that does not match the IAM role ARN pattern', () => {
+  it('AWS.DEPLOYMENT-3: refuses a role that does not match the IAM role ARN pattern', () => {
     const roles = [
       'arn:aws:iam::123456789012:genoacms',
       'arn:aws:iam::123456789012:role/',
@@ -118,13 +118,13 @@ describe('the Lambda deployment descriptor', () => {
     }
   })
 
-  it('LMB-3: accepts role ARNs of every partition', () => {
+  it('AWS.DEPLOYMENT-3: accepts role ARNs of every partition', () => {
     for (const role of ['arn:aws-cn:iam::123456789012:role/genoacms', 'arn:aws-us-gov:iam::123456789012:role/path/genoacms']) {
       expect(validate({ ...base, role })).toEqual([])
     }
   })
 
-  it('LMB-3: refuses a functionName with other characters, and invalid origins', () => {
+  it('AWS.DEPLOYMENT-3: refuses a functionName with other characters, and invalid origins', () => {
     for (const functionName of ['a.b', 'a/b', 'ä']) {
       expect(validate({ ...base, functionName })).toEqual([FUNCTION_NAME])
     }
@@ -133,7 +133,7 @@ describe('the Lambda deployment descriptor', () => {
     }
   })
 
-  it('LMB-3: refuses null settings, each with its one reason', () => {
+  it('AWS.DEPLOYMENT-3: refuses null settings, each with its one reason', () => {
     expect(validate({ ...base, functionName: null })).toEqual([FUNCTION_NAME])
     expect(validate({ ...base, memory: null })).toEqual([MEMORY])
     expect(validate({ ...base, timeoutSeconds: null })).toEqual([TIMEOUT])

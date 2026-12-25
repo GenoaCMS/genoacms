@@ -17,7 +17,7 @@
 
   const sentFor = untrack(() => token)
 
-  // PKY-9
+  // PASSKEYS.KEY-9
   async function dealWith (result: ActionResult): Promise<SetupProblem | null> {
     if (result.type === 'redirect') {
       await applyAction(result)

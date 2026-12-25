@@ -35,7 +35,7 @@ async function timed<T> (run: () => Promise<T>): Promise<{ result: T, elapsed: n
 afterEach(async () => { await closeReceivers() })
 
 describe('the request', () => {
-  it('EVT-3: an event is one POST of the envelope as JSON', async () => {
+  it('WEBHOOKS.EVENT-3: an event is one POST of the envelope as JSON', async () => {
     const receiver = await startReceiver({ status: 204 })
 
     const outcome = await deliver({ urls: [receiver.url] })
@@ -47,7 +47,7 @@ describe('the request', () => {
     expect(JSON.parse(receiver.requests[0]?.body ?? '')).toEqual(ENVELOPE)
   })
 
-  it('EVT-3: a redirect is a failure and is not followed', async () => {
+  it('WEBHOOKS.EVENT-3: a redirect is a failure and is not followed', async () => {
     const target = await startReceiver({ status: 204 })
     const receiver = await startReceiver({ status: 302, headers: { location: target.url } })
 
@@ -58,7 +58,7 @@ describe('the request', () => {
     expect(target.requests).toEqual([])
   })
 
-  it('EVT-3: other statuses, silence and a refused connection fail with their reasons', async () => {
+  it('WEBHOOKS.EVENT-3: other statuses, silence and a refused connection fail with their reasons', async () => {
     const failing = await startReceiver({ status: 500 })
     const silent = await startReceiver('never')
     const refused = await refusedURL()
@@ -75,7 +75,7 @@ describe('the request', () => {
 })
 
 describe('delivering an event', () => {
-  it('DLV-1: a URL is retried until it answers 2xx, waiting backoff then twice it', async () => {
+  it('WEBHOOKS.DELIVERY-1: a URL is retried until it answers 2xx, waiting backoff then twice it', async () => {
     let asked = 0
     const receiver = await startReceiver(() => ({ status: ++asked <= 2 ? 503 : 200 }))
     const sleep = instantSleep()
@@ -96,7 +96,7 @@ describe('delivering an event', () => {
     expect(waits).toHaveBeenCalledTimes(2)
   })
 
-  it('DLV-1: no attempt starts after the budget', async () => {
+  it('WEBHOOKS.DELIVERY-1: no attempt starts after the budget', async () => {
     const receiver = await startReceiver('never')
     const settings = { attempts: 5, attemptTimeoutSeconds: 30, backoffMilliseconds: 0, budgetSeconds: 1 }
 
@@ -107,7 +107,7 @@ describe('delivering an event', () => {
     expect(receiver.requests).toHaveLength(1)
   })
 
-  it('DLV-1: a wait that ends past the deadline starts no further attempt', async () => {
+  it('WEBHOOKS.DELIVERY-1: a wait that ends past the deadline starts no further attempt', async () => {
     const receiver = await startReceiver({ status: 503 })
     const settings = { ...SETTINGS, backoffMilliseconds: 100, budgetSeconds: 1 }
     const now = Date.now.bind(Date)
@@ -125,7 +125,7 @@ describe('delivering an event', () => {
     }
   })
 
-  it('DLV-1: every URL is sent at once', async () => {
+  it('WEBHOOKS.DELIVERY-1: every URL is sent at once', async () => {
     const first = await startReceiver({ status: 200, delayMs: 800 })
     const second = await startReceiver({ status: 200, delayMs: 800 })
 
@@ -134,7 +134,7 @@ describe('delivering an event', () => {
     expect(outcome).toEqual({ delivered: [first.url, second.url], failed: [] })
   })
 
-  it('DLV-1: when the next wait would reach the budget, it stops at once', async () => {
+  it('WEBHOOKS.DELIVERY-1: when the next wait would reach the budget, it stops at once', async () => {
     const receiver = await startReceiver({ status: 500 })
     const sleep = instantSleep()
     const settings = { attempts: 5, attemptTimeoutSeconds: 5, backoffMilliseconds: 10_000, budgetSeconds: 1 }
@@ -147,7 +147,7 @@ describe('delivering an event', () => {
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('DLV-1: a page is told at most 16 distinct URLs', async () => {
+  it('WEBHOOKS.DELIVERY-1: a page is told at most 16 distinct URLs', async () => {
     const receiver = await startReceiver({ status: 204 })
     const distinct = Array.from({ length: 17 }, (_, index) => `${receiver.url}/${index + 1}`)
     const urls = [distinct[0] as string, ...distinct]
@@ -161,7 +161,7 @@ describe('delivering an event', () => {
     expect(receiver.requests.map(request => `${receiver.origin}${request.path}`).sort()).toEqual([...told].sort())
   })
 
-  it('DLV-1: an origin the policy does not list is sent nothing', async () => {
+  it('WEBHOOKS.DELIVERY-1: an origin the policy does not list is sent nothing', async () => {
     const listed = await startReceiver(async request => ({ status: 204, delayMs: request.path === '/hook/slow' ? 100 : 0 }))
     const unlisted = await startReceiver({ status: 204 })
     const urls = [`${listed.url}/slow`, `${unlisted.url}/1`, `${listed.url}/fast`, `${unlisted.url}/2`]
@@ -174,7 +174,7 @@ describe('delivering an event', () => {
     expect(unlisted.requests).toEqual([])
   })
 
-  it('DLV-1: a URL breaking PGE-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
+  it('WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.PAGE-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
     const receiver = await startReceiver({ status: 204 })
     const unlisted = await startReceiver({ status: 204 })
     const { port } = new URL(unlisted.url)

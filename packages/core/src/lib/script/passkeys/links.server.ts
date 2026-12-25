@@ -6,7 +6,7 @@ import { knownPerson, type KnownPerson } from './people.server'
 import { relyingParty } from './relyingParty.server'
 import { changePasskeys, readPasskeys } from './store.server'
 
-// PKY-7
+// PASSKEYS.KEY-7
 
 const TOKEN_BYTES = 32
 
@@ -25,7 +25,7 @@ function withLink (document: PasskeyDocument, { subject, declared }: KnownPerson
   return { ...document, people: { ...document.people, [subject]: { ...person, ...shown, link } } }
 }
 
-/** PKY-7. Gives the address. `email` is stored for a declared person, and ignored for any other. */
+/** PASSKEYS.KEY-7. Gives the address. `email` is stored for a declared person, and ignored for any other. */
 async function createSetupLink (subject: string, email?: string): Promise<string> {
   const person = await describePerson(subject)
   const token = randomBytes(TOKEN_BYTES).toString('base64url')

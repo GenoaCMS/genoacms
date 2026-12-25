@@ -43,7 +43,7 @@ async function resolveDeclared (): Promise<DeclaredAgent[]> {
 
 let resolved: Promise<DeclaredAgent[]> | undefined
 
-/** AGT-1: resolved and checked once per process, on the first request to `/mcp`; a refusal is kept and thrown again. */
+/** AGENT.ACCOUNT-1: resolved and checked once per process, on the first request to `/mcp`; a refusal is kept and thrown again. */
 function declaredAgents (): Promise<DeclaredAgent[]> {
   resolved ??= resolveDeclared()
   return resolved

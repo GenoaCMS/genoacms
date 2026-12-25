@@ -15,7 +15,7 @@ interface Grants {
 
 const environmentFetch: Fetch = async (url, init) => await (globalThis.fetch as Fetch)(url, init)
 
-// INI-2
+// SDK.INIT-2
 const grantedFetch = (grant: Grants['fetch']): Fetch | undefined => {
   if (grant === true) return environmentFetch
   return typeof grant === 'function' ? grant : undefined

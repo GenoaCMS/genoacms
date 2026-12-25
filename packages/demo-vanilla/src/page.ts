@@ -13,7 +13,7 @@ const notRendered = (reason: string): Refusal => {
     : pageRefusal(page, viewed.reason)
 }
 
-// FD15
+// SDK.D-15
 const show = async (draft?: DraftPage): Promise<void> => {
   const next = await genoa.render(draft ?? page)
   if (next.ok) main.replaceChildren(next.value, ...failureNote(next.failures))

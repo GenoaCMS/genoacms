@@ -19,7 +19,7 @@ function freshSecretsFile (): string {
   return path
 }
 
-/** A secrets file of its own and a free origin for one build (build.md PF30). */
+/** A secrets file of its own and a free origin for one build (build.md BUILD.F-30). */
 export async function freshInstance (): Promise<BuiltCore> {
   return { secretsFile: freshSecretsFile(), origin: `http://localhost:${await freePort()}` }
 }

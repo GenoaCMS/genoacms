@@ -2,7 +2,7 @@ import { host } from '#lib/script/host.server.js'
 import type { Cookies } from '@sveltejs/kit'
 
 /**
- * The one cookie: a session's, or the token of a pending sign-in (AUTHN-16).
+ * The one cookie: a session's, or the token of a pending sign-in (CONTRACT.SIGNIN-16).
  *
  * One, because some hosting layers forward only one: Firebase Hosting and Google Cloud CDN
  * pass `__session` through and strip everything else, which would leave renewal permanently broken

@@ -14,7 +14,7 @@ import { assertValidSecretKey } from '@genoacms/contracts/secrets'
 
 type SecretStore = Awaited<ReturnType<typeof host.secrets>>
 
-// MCP-4, TD10
+// AGENT.ENDPOINT-4, AGENT.D-10
 async function inSecretStore<T> (call: (adapter: SecretStore) => Promise<T>): Promise<T> {
   const adapter = await callingService('configuration', async () => await host.secrets())
   return await callingService('secret store', async () => await call(adapter))

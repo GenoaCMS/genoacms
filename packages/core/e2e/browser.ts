@@ -10,7 +10,7 @@ let browser: Browser | undefined
 
 const HYDRATED = 'html[data-hydrated]'
 
-/** SHL-1: resolves once the page in `page` is hydrated. */
+/** SHELL.PAGE-1: resolves once the page in `page` is hydrated. */
 export async function hydrated (page: Page): Promise<void> {
   await page.locator(HYDRATED).waitFor({ state: 'attached' })
 }

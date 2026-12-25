@@ -39,10 +39,10 @@ const useProvidedView = (): ReactView => {
 
 const NodeUidContext = createContext<string | undefined>(undefined)
 
-/** PRV-5: the uid of the node this component renders, in a preview draft only. */
+/** SDK.PREVIEW-5: the uid of the node this component renders, in a preview draft only. */
 const useGenoaNodeUid = (): string | undefined => useContext(NodeUidContext)
 
-/** PRV-5: the attributes that make an element selectable in the preview; empty outside a draft. */
+/** SDK.PREVIEW-5: the attributes that make an element selectable in the preview; empty outside a draft. */
 const useGenoaNode = (): Record<string, string> => {
   const uid = useGenoaNodeUid()
   return uid === undefined ? {} : { 'data-genoa-node': uid }

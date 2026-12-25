@@ -26,7 +26,7 @@
 
   /**
    * One page being edited: the working copy every editor below shares, and the top panel that
-   * saves, builds and steps through it (PGE-19, PGE-20).
+   * saves, builds and steps through it (COMPONENTS.PAGE-19, COMPONENTS.PAGE-20).
    */
   interface Props {
     data: ConstructorParameters<typeof PageEditorState>[0] & { composableComponents?: Promise<ComponentHeader[]> }
@@ -41,11 +41,11 @@
   const pageName = $derived(editor.savedPage.name)
   const canEdit = $derived(holdsEitherEdit(page.data.grants))
 
-  // PGE-23
+  // COMPONENTS.PAGE-23
   let activeTab = $state('component')
   const showComponentTab = () => { activeTab = 'component' }
 
-  // PGE-19: merge composable catalog headers into editor.componentSchemas for cross-page paste.
+  // COMPONENTS.PAGE-19: merge composable catalog headers into editor.componentSchemas for cross-page paste.
   $effect(() => {
     const pending = data.composableComponents
     if (pending === undefined) return
@@ -54,7 +54,7 @@
     return () => { active = false }
   })
 
-  // PGE-19: when undo or redo removes the active node, shallow-replace the URL to rootNodeUid.
+  // COMPONENTS.PAGE-19: when undo or redo removes the active node, shallow-replace the URL to rootNodeUid.
   $effect(() => {
     const requested = page.shallow?.params?.nodeUid ?? page.params.nodeUid
     const root = editor.workingContents.rootNodeUid

@@ -5,8 +5,8 @@ import { requireAuthContext } from './request.server'
 import type { AuthContext } from './context'
 
 /**
- * Form actions answer a denial as HTTP 403 with `{ reason: 'permission-denied' }` (GRT-5), after
- * recording it once (ACT-4). Every other outcome, including every other error, passes through.
+ * Form actions answer a denial as HTTP 403 with `{ reason: 'permission-denied' }` (ACCESS.GRANT-5), after
+ * recording it once (ACTIVITY.RECORD-4). Every other outcome, including every other error, passes through.
  */
 
 type PermissionRefusal = ActionFailure<{ reason: 'permission-denied' }>
@@ -27,7 +27,7 @@ async function withPermissionAction<T> (ctx: AuthContext, run: () => Promise<T>)
 
 type FormAction = (event: never) => unknown
 
-/** GRT-5: every action of a route, each run under `withPermissionAction` for the request's principal. */
+/** ACCESS.GRANT-5: every action of a route, each run under `withPermissionAction` for the request's principal. */
 function withPermissionActions<A extends Record<string, FormAction>> (actions: A): A {
   const guarded = Object.entries(actions).map(([name, action]) => [name, guardedAction(action)])
   return Object.fromEntries(guarded) as A

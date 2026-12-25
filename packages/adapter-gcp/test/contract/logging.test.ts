@@ -17,7 +17,7 @@ async function eventually (read: () => Promise<LogRecord | undefined>): Promise<
 }
 
 describe.runIf(enabled)('Cloud Logging, against GCP', { timeout: INGESTION_MS + 30_000 }, () => {
-  it('CLG-3, CLG-4: a record is written to Cloud Logging and reads back', async () => {
+  it('GCP.LOGGING-3, GCP.LOGGING-4: a record is written to Cloud Logging and reads back', async () => {
     const logging = await runtime.create({ projectId, logName: loggingLog }, { name: 'contract', resources: [] })
     const record: LogRecord = {
       at: Date.now(),

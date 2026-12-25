@@ -1,14 +1,14 @@
 import type { Adapter as SecretsAdapter } from '@genoacms/contracts/secrets'
 
-/** LDR-22: a letter first, no `__`, no trailing `_`. */
+/** CONFIG.LOADER-22: a letter first, no `__`, no trailing `_`. */
 const SECRETS_PREFIX_PATTERN = /^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$/
 
-/** The name a key is stored under for an instance prefix (REF-9). */
+/** The name a key is stored under for an instance prefix (SECRETS.REFERENCE-9). */
 function storedSecretName (prefix: string, key: string): string {
   return `${prefix}__${key}`
 }
 
-/** REF-9, SD8 */
+/** SECRETS.REFERENCE-9, SECRETS.D-8 */
 function prefixedStore (adapter: SecretsAdapter, prefix: string): SecretsAdapter {
   const stored = (key: string): string => storedSecretName(prefix, key)
   return {

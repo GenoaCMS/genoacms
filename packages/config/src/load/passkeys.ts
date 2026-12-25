@@ -44,7 +44,7 @@ function memberIssue (stanza: Record<string, unknown>, member: string): ConfigIs
 
 const membersOf = (stanza: Record<string, unknown>): string[] => [...new Set(['origin', ...Object.keys(stanza)])]
 
-/** The rules of `configuration.md` LDR-25. */
+/** The rules of `configuration.md` CONFIG.LOADER-25. */
 function passkeyIssues (ctx: PasskeyRuleContext): ConfigIssue[] {
   const authentication = ctx.config.authentication
   if (!isPlainObject(authentication) || !Object.hasOwn(authentication, 'passkeys')) return []

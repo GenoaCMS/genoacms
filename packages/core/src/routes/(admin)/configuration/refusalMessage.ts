@@ -26,7 +26,7 @@ const explanations: Record<string, string> = {
   'passkeys/not-configured': 'Passkeys are not switched on in genoa.config.'
 }
 
-// ADM-1
+// ACCESS.CHANGE-1
 const UNREADABLE = 'The stored roles and accounts cannot be read right now. Try again in a moment.'
 const DAMAGED = 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.'
 

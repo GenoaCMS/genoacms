@@ -19,7 +19,7 @@ const testRootKeyId = deriveKeyId(testRoot.publicKey)
 const derivedFrom = (rootSeed: Uint8Array, label: string): Uint8Array =>
   new Uint8Array(hkdfSync('sha256', rootSeed, new Uint8Array(0), label, 32))
 
-/** The key pair PKY-1 names, under any root seed. */
+/** The key pair PASSKEYS.KEY-1 names, under any root seed. */
 const passkeyKeypairOf = (rootSeed: Uint8Array): Keypair =>
   subordinateAlgorithm.generateKeypair(derivedFrom(rootSeed, 'genoacms:passkey-document:v1'))
 
@@ -31,7 +31,7 @@ const testPasskeyKey: SigningKey & { publicKey: Uint8Array } = {
   secretKey: testPasskeyKeypair.secretKey
 }
 
-/** The challenge PKY-12 names for a session, under the test root. */
+/** The challenge PASSKEYS.KEY-12 names for a session, under the test root. */
 const testAddChallengeOf = (sessionId: string): string =>
   createHmac('sha256', derivedFrom(testRootSeed, 'genoacms:passkey-add:v1')).update(sessionId, 'utf8').digest('base64url')
 
@@ -42,7 +42,7 @@ const sha256Hex = (bytes: Uint8Array): string => createHash('sha256').update(byt
 const subordinateKeypair = (fill: number): Keypair =>
   subordinateAlgorithm.generateKeypair(new Uint8Array(subordinateAlgorithm.lengths.seed).fill(fill))
 
-/** A REG-1 entry for a public key, its digest computed here rather than by the code under test. */
+/** A SIGNING.REGISTRY-1 entry for a public key, its digest computed here rather than by the code under test. */
 const registeredKeyOf = (publicKey: Uint8Array, createdAt = 1_000) => ({
   keyId: deriveKeyId(publicKey),
   alg: SUBORDINATE_ALGORITHM,
@@ -50,7 +50,7 @@ const registeredKeyOf = (publicKey: Uint8Array, createdAt = 1_000) => ({
   createdAt
 })
 
-/** A REG-2 key file, members in the order core writes them. */
+/** A SIGNING.REGISTRY-2 key file, members in the order core writes them. */
 const keyFileOf = (publicKey: Uint8Array) => ({
   keyId: deriveKeyId(publicKey),
   alg: SUBORDINATE_ALGORITHM,

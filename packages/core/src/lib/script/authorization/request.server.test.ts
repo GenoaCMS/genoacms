@@ -14,18 +14,18 @@ function statusAndMessageOf (run: () => unknown): unknown {
 }
 
 describe('the principal of a request', () => {
-  it('ENF-2: a request without a known principal is answered 401', () => {
+  it('ACCESS.CHECK-2: a request without a known principal is answered 401', () => {
     expect(statusAndMessageOf(() => requireAuthContext({}))).toEqual({ status: 401, message: 'unauthenticated' })
     expect(statusAndMessageOf(() => requireAuthContext({ user: { sub: 'u1' } }))).toEqual({ status: 401, message: 'unauthenticated' })
   })
 
-  it('ENF-2: a request whose permissions cannot be read is answered 503', () => {
+  it('ACCESS.CHECK-2: a request whose permissions cannot be read is answered 503', () => {
     const locals = { user: { sub: 'u1' }, authUnavailable: true } as App.Locals
 
     expect(statusAndMessageOf(() => requireAuthContext(locals))).toEqual({ status: 503, message: UNREADABLE })
   })
 
-  it('ENF-2: a known principal is handed on', () => {
+  it('ACCESS.CHECK-2: a known principal is handed on', () => {
     const auth = principal(['pages:read'])
 
     expect(requireAuthContext({ auth })).toBe(auth)

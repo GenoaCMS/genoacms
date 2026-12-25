@@ -11,7 +11,7 @@ const execFile = promisify(execFileCallback)
 const ENTRY = 'genoacms-lambda.js'
 const RUN_SCRIPT = `#!/bin/sh\nexec node ${ENTRY}\n`
 
-// LMB-15, WD7
+// AWS.DEPLOYMENT-15, AWS.D-7
 const LAMBDA_ENTRY = `import { createServer } from 'node:http'
 import { handler } from './handler.js'
 
@@ -48,7 +48,7 @@ async function requireRuntimePackage (buildDir: string): Promise<void> {
   }
 }
 
-// LMB-4
+// AWS.DEPLOYMENT-4
 async function stageLambdaApp (buildDir: string, app: string): Promise<string> {
   await requireRuntimePackage(buildDir)
   await cp(buildDir, app, { recursive: true })
@@ -59,7 +59,7 @@ async function stageLambdaApp (buildDir: string, app: string): Promise<string> {
   return app
 }
 
-// LMB-5
+// AWS.DEPLOYMENT-5
 async function installProductionDependencies (dir: string): Promise<void> {
   try {
     await execFile('npm', NPM_INSTALL, { cwd: dir })
@@ -68,7 +68,7 @@ async function installProductionDependencies (dir: string): Promise<void> {
   }
 }
 
-// LMB-6
+// AWS.DEPLOYMENT-6
 async function zipDirectory (dir: string, out: string): Promise<string> {
   await new Promise<void>((resolve, reject) => {
     const output = createWriteStream(out)

@@ -20,7 +20,7 @@
 
   const entryAt = (address: string | null) => entries.find(entry => entry.address === address)
 
-  // AUTHN-15
+  // CONTRACT.SIGNIN-15
   const open = $derived(entryAt(named) ?? entryAt(remembered) ?? entries[0])
   const others = $derived(entries.filter(entry => entry.address !== open.address))
 

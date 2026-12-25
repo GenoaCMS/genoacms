@@ -110,7 +110,7 @@ describe('a reset', () => {
     { name: 'a mark of another form', stored: () => signedText(6), mark: 'x', sequence: 7 }
   ]
 
-  it.each(STORED)('PKY-14: a reset replaces whatever is stored by a document with nobody: $name', async ({ stored, mark, sequence }) => {
+  it.each(STORED)('PASSKEYS.KEY-14: a reset replaces whatever is stored by a document with nobody: $name', async ({ stored, mark, sequence }) => {
     arrange(stored?.(), mark)
     const before = Date.now()
 
@@ -128,7 +128,7 @@ describe('a reset', () => {
     await expect(readPasskeys()).resolves.toEqual(payload)
   })
 
-  it('PKY-14: a reset fails when the mark cannot be written, and running it again repairs it', async () => {
+  it('PASSKEYS.KEY-14: a reset fails when the mark cannot be written, and running it again repairs it', async () => {
     arrange(signedText(4), '4')
     faults.refuseSecretWrite = new Error('secrets unreachable')
 
@@ -141,7 +141,7 @@ describe('a reset', () => {
     await expect(readPasskeys()).resolves.toEqual(storedPayload())
   })
 
-  it('PKY-14, PKY-6: a reset ends the sessions that were signed in with a passkey', async () => {
+  it('PASSKEYS.KEY-14, PASSKEYS.KEY-6: a reset ends the sessions that were signed in with a passkey', async () => {
     arrange(signedText(1), '1')
     const { writeUsersManifest } = await import('#lib/script/authorization/manifests.server.js')
     await writeUsersManifest([{ subject: 'passkey:ada', email: 'ada@example.com', roles: [] }])
@@ -171,7 +171,7 @@ describe('a reset', () => {
     return () => writes
   }
 
-  it('PKY-14, PKY-2: a reset that loses to a change is tried again', async () => {
+  it('PASSKEYS.KEY-14, PASSKEYS.KEY-2: a reset that loses to a change is tried again', async () => {
     arrange(signedText(4), '4')
     changedDuringAttempts(2)
 
@@ -181,7 +181,7 @@ describe('a reset', () => {
     expect(memorySecrets.get(MARK)).toBe('9')
   })
 
-  it('PKY-14, PKY-2: a reset that loses three times fails', async () => {
+  it('PASSKEYS.KEY-14, PASSKEYS.KEY-2: a reset that loses three times fails', async () => {
     arrange(signedText(4), '4')
     const writes = changedDuringAttempts(Infinity)
 

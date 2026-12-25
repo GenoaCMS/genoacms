@@ -5,7 +5,7 @@ title: Agent access through MCP, with checked and conditional component and page
 status: implemented
 commits: [7f69446f]
 depends: [38]
-architecture: [architecture/agent-access.md, architecture/components.md, architecture/contracts/authentication.md]
+architecture: [architecture/agent-access.md, architecture/components/README.md, architecture/contracts/authentication.md]
 changes: [CMP-8 breaking, SRC-4 breaking, PGE-2 breaking, PGE-4 breaking, PGE-5 breaking, PGE-6 breaking, PGE-7 breaking, AUTHN-5 compatible]
 commit-subject: "feat(core): agent access through MCP, with checked and conditional component and page edits (RFC-0039)"
 ---

@@ -1,7 +1,7 @@
 import type { Verdict } from './client.js'
 import type { KeyRegistry } from './registry.js'
 
-// TRD-4
+// SDK.READ-4
 const MANIFEST_MAX_AGE_MS = 60_000
 const MIN_REFRESH_INTERVAL_MS = 5_000
 const MISS_TTL_MS = 60_000
@@ -21,7 +21,7 @@ const sleep = async (milliseconds: number): Promise<void> => {
   await new Promise<void>(resolve => setTimeout(resolve, milliseconds))
 }
 
-// TRD-4
+// SDK.READ-4
 class ManifestCache {
   readonly #load: ManifestLoader
   #accepted: AcceptedManifest | undefined
@@ -70,7 +70,7 @@ class ManifestCache {
     return this.#recordedAbsent(keyId, second)
   }
 
-  // TRD-4
+  // SDK.READ-4
   async #coalescedRefresh (): Promise<Verdict<KeyRegistry>> {
     this.#scheduledRefresh ??= this.#waitThenLoad()
     return await this.#scheduledRefresh
@@ -92,7 +92,7 @@ class ManifestCache {
     return await this.#inFlight
   }
 
-  // TRD-4
+  // SDK.READ-4
   async #read (): Promise<Verdict<KeyRegistry>> {
     try {
       const verdict = await this.#load()

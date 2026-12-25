@@ -38,12 +38,12 @@ const isWebOrigin = (origin: string): boolean => {
   return url !== undefined && url.origin === origin && ['http:', 'https:'].includes(url.protocol)
 }
 
-// PRV-2
+// SDK.PREVIEW-2
 const requireOrigin = ({ origin }: PreviewOptions): void => {
   if (!isWebOrigin(origin)) throw new TypeError(ORIGIN_ERROR)
 }
 
-// PRV-2
+// SDK.PREVIEW-2
 const framedWindow = (): Window | undefined =>
   typeof window === 'undefined' || window.parent === null || window.parent === window ? undefined : window
 
@@ -70,7 +70,7 @@ const answeringWith = (accepting: Accepting, send: Send) => async ({ id, draft, 
   if (answer !== undefined) send({ protocol: PROTOCOL, id, ...answer })
 }
 
-// PRV-2, PRV-5
+// SDK.PREVIEW-2, SDK.PREVIEW-5
 const messagesFrom = (
   framed: Window, origin: string, receive: { draft: (message: DraftMessage) => unknown, highlight: (message: HighlightMessage) => unknown }
 ) => (event: MessageEvent): void => {
@@ -93,7 +93,7 @@ const announceShown = (board: DraftBoard, announce: (name: string) => void): (()
 /** What an open channel offers its owner. */
 interface OpenChannel {
   close: () => void
-  /** PRV-5: tells the editor which node of `page` the visitor chose. */
+  /** SDK.PREVIEW-5: tells the editor which node of `page` the visitor chose. */
   select: (page: string, nodeUid: string) => void
 }
 
@@ -113,7 +113,7 @@ const closingWith = (steps: Array<() => void>, finish: () => void): (() => void)
   }
 }
 
-// PRV-6
+// SDK.PREVIEW-6
 type ChannelAccepting = Omit<Accepting, 'isOpen'> & { selection: SelectionBoard }
 
 const openIn = (framed: Window, accepting: ChannelAccepting, origin: string): OpenChannel => {
@@ -136,7 +136,7 @@ const openIn = (framed: Window, accepting: ChannelAccepting, origin: string): Op
   return { close, select }
 }
 
-// PRV-2
+// SDK.PREVIEW-2
 const openChannel = (accepting: ChannelAccepting, options: PreviewOptions): OpenChannel => {
   requireOrigin(options)
   const framed = framedWindow()

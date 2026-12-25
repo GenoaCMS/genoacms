@@ -6,7 +6,7 @@ import { enabled, projectId, secretKey, GRPC_NOT_FOUND } from './gcp.js'
 
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
-// GF27
+// GCP.F-27
 const PROPAGATION_MS = 30_000
 
 const createdKeys: string[] = []
@@ -52,17 +52,17 @@ describe.runIf(enabled)('Secret Manager, against the real service', { timeout: 6
     for (const created of createdKeys) await deleteIfPresent(created)
   }, 120_000)
 
-  it('SEC-3, SEC-4: reads a secret that never existed as undefined', async () => {
+  it('GCP.SECRETS-3, GCP.SECRETS-4: reads a secret that never existed as undefined', async () => {
     expect(await secrets.getSecret(key('NEVER'))).toBeUndefined()
   })
 
-  it('SEC-3: reads back the latest value as UTF-8', async () => {
+  it('GCP.SECRETS-3: reads back the latest value as UTF-8', async () => {
     const utf8 = key('UTF8')
     await secrets.setSecret(utf8, 'ž€ genoacms')
     expect(await secrets.getSecret(utf8)).toBe('ž€ genoacms')
   })
 
-  it('SEC-4: propagates the failure to read a disabled latest version', async () => {
+  it('GCP.SECRETS-4: propagates the failure to read a disabled latest version', async () => {
     const disabled = key('DISABLED')
     await secrets.setSecret(disabled, 'value')
     const [only] = await versions(disabled)
@@ -70,21 +70,21 @@ describe.runIf(enabled)('Secret Manager, against the real service', { timeout: 6
     await expect.poll(() => outcome(secrets.getSecret(disabled)), { timeout: PROPAGATION_MS, interval: 1000 }).toBe('rejected')
   })
 
-  it('SEC-5, SEC-7: creates a missing secret when overwriting, with automatic replication and a seven-day destroy TTL', async () => {
+  it('GCP.SECRETS-5, GCP.SECRETS-7: creates a missing secret when overwriting, with automatic replication and a seven-day destroy TTL', async () => {
     const created = key('CREATED')
     expect(await secrets.setSecret(created, 'a')).toBe(true)
     expect(await secrets.getSecret(created)).toBe('a')
     await expectRecoveryWindow(created)
   })
 
-  it('SEC-5: overwrites an existing secret', async () => {
+  it('GCP.SECRETS-5: overwrites an existing secret', async () => {
     const overwritten = key('OVERWRITTEN')
     await secrets.setSecret(overwritten, 'a')
     await secrets.setSecret(overwritten, 'b')
     expect(await secrets.getSecret(overwritten)).toBe('b')
   })
 
-  it('SEC-6, SEC-7: claims an absent key once, and a second claim keeps the first value', async () => {
+  it('GCP.SECRETS-6, GCP.SECRETS-7: claims an absent key once, and a second claim keeps the first value', async () => {
     const claimed = key('CLAIMED')
     expect(await secrets.setSecretIfAbsent(claimed, 'a')).toBe(true)
     await expectRecoveryWindow(claimed)
@@ -92,7 +92,7 @@ describe.runIf(enabled)('Secret Manager, against the real service', { timeout: 6
     expect(await secrets.getSecret(claimed)).toBe('a')
   })
 
-  it('SEC-8: leaves only the newest version enabled after overwrites', async () => {
+  it('GCP.SECRETS-8: leaves only the newest version enabled after overwrites', async () => {
     const rotated = key('ROTATED')
     for (const value of ['1', '2', '3']) await secrets.setSecret(rotated, value)
     const all = await versions(rotated)
@@ -108,7 +108,7 @@ describe.runIf(enabled)('Secret Manager, against the real service', { timeout: 6
     }
   })
 
-  it('SEC-11: deletes a secret, and reports false for one that does not exist', async () => {
+  it('GCP.SECRETS-11: deletes a secret, and reports false for one that does not exist', async () => {
     const deleted = key('DELETED')
     await secrets.setSecret(deleted, 'a')
     expect(await secrets.deleteSecret(deleted)).toBe(true)

@@ -76,7 +76,7 @@ beforeEach(() => {
 })
 
 describe('the shape of a component header', () => {
-  it('CMP-2: registering stores exactly the header fields, with a random UUID and no attributes', async () => {
+  it('COMPONENTS.CATALOG-2: registering stores exactly the header fields, with a random UUID and no attributes', async () => {
     const created = await createComponent({ name: 'Card', type: 'prebuilt' })
 
     const stored = storedHeader(created.uid)
@@ -88,7 +88,7 @@ describe('the shape of a component header', () => {
 })
 
 describe('a valid header', () => {
-  it('CMP-4: a stored header that is not valid reads as absent, and is left out of the catalog', async () => {
+  it('COMPONENTS.CATALOG-4: a stored header that is not valid reads as absent, and is left out of the catalog', async () => {
     storeComponent(card)
     memory.set(headerPath('with-extra-field'), JSON.stringify({ ...header('with-extra-field', 'Extra'), history: [] }))
     memory.set(headerPath('with-extra-attribute-field'), JSON.stringify(
@@ -118,7 +118,7 @@ describe('a consistent header', () => {
     ['an attributeOrder that names an unknown key', { ...card, attributes: { a: attribute.string('a', 'a') }, attributeOrder: ['z'] }]
   ]
 
-  it.each(inconsistent)('CMP-4: header validation rejects %s on reading', async (_what, stored) => {
+  it.each(inconsistent)('COMPONENTS.CATALOG-4: header validation rejects %s on reading', async (_what, stored) => {
     memory.set(headerPath(stored.uid), JSON.stringify(stored))
 
     const outcome = await outcomeOf(async () => await registrarOne.load({ params: { componentId: stored.uid }, locals: request.locals } as never))
@@ -126,7 +126,7 @@ describe('a consistent header', () => {
     expect(outcome.thrown).toMatchObject({ status: 404 })
   })
 
-  it.each(inconsistent)('CMP-4: header validation rejects %s on saving through the registrar', async (_what, stored) => {
+  it.each(inconsistent)('COMPONENTS.CATALOG-4: header validation rejects %s on saving through the registrar', async (_what, stored) => {
     storeComponent(card)
     const before = memory.snapshot()
 
@@ -138,7 +138,7 @@ describe('a consistent header', () => {
 })
 
 describe('registering a component', () => {
-  it('CMP-6: a valid argument creates a header, and a dynamic component also a definition', async () => {
+  it('COMPONENTS.CATALOG-6: a valid argument creates a header, and a dynamic component also a definition', async () => {
     const prebuilt = await createComponent({ name: 'Card', type: 'prebuilt' })
     expect(prebuilt).toEqual({ status: 'success', text: 'Component created', uid: expect.stringMatching(UUID) })
     expect(storedHeader(prebuilt.uid)).toEqual({ uid: prebuilt.uid, type: 'prebuilt', name: 'Card', attributes: {}, attributeOrder: [] })
@@ -151,7 +151,7 @@ describe('registering a component', () => {
     expect(memory.has(definitionPath(dynamic.uid))).toBe(true)
   })
 
-  it('CMP-6: an invalid argument is answered Invalid data and stores nothing', async () => {
+  it('COMPONENTS.CATALOG-6: an invalid argument is answered Invalid data and stores nothing', async () => {
     for (const argument of [
       {}, { name: 'x' }, { type: 'prebuilt' }, { name: '', type: 'prebuilt' }, { name: 'x', type: 'other' },
       { name: 3, type: 'prebuilt' }, { name: 'x', type: 'prebuilt', extra: 1 }, 'x', null
@@ -161,7 +161,7 @@ describe('registering a component', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('CMP-6: a permission denial is thrown', async () => {
+  it('COMPONENTS.CATALOG-6: a permission denial is thrown', async () => {
     request.locals = { auth: principal(['components:read', 'components:modify', 'components:code']) }
 
     for (const type of ['prebuilt', 'dynamic']) {
@@ -173,7 +173,7 @@ describe('registering a component', () => {
 })
 
 describe('reading the catalog', () => {
-  it('CMP-7: the registrar lists every valid header of both kinds and not the history files', async () => {
+  it('COMPONENTS.CATALOG-7: the registrar lists every valid header of both kinds and not the history files', async () => {
     storeEverythingOf(card)
     storeEverythingOf(hero)
 
@@ -182,7 +182,7 @@ describe('reading the catalog', () => {
     expect(listed.componentEntries.map((entry: Parsed) => entry.uid).sort()).toEqual([card.uid, hero.uid].sort())
   })
 
-  it('CMP-7: one component is shown with its history depth and last publication, or answers 404 No such component', async () => {
+  it('COMPONENTS.CATALOG-7: one component is shown with its history depth and last publication, or answers 404 No such component', async () => {
     storeComponent(card)
     storePublication(card.uid)
     await updateUserComponentHeader(everything, { ...card, name: 'Renamed' } as never, memory.versionOf(headerPath(card.uid)) as string)
@@ -194,7 +194,7 @@ describe('reading the catalog', () => {
     expect(missing.thrown).toMatchObject({ status: 404, body: { message: 'No such component' } })
   })
 
-  it('CMP-7: an unknown reference answers 404 even when its pointer or history is unreadable', async () => {
+  it('COMPONENTS.CATALOG-7: an unknown reference answers 404 even when its pointer or history is unreadable', async () => {
     memory.set(pointerPath('nobody'), '[{}]')
     memory.set(headerHistoryPath('nobody'), 'not flatted')
 
@@ -207,7 +207,7 @@ describe('reading the catalog', () => {
 describe('deleting a component', () => {
   const remains = (uid: string): string[] => memory.names().filter(name => name.includes(uid))
 
-  it('CMP-9: a prebuilt component loses its header, history, publications and pointer', async () => {
+  it('COMPONENTS.CATALOG-9: a prebuilt component loses its header, history, publications and pointer', async () => {
     storeEverythingOf(card)
     storeComponent(hero)
 
@@ -218,7 +218,7 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('CMP-9: a dynamic component also loses its source directory, and nothing else is touched', async () => {
+  it('COMPONENTS.CATALOG-9: a dynamic component also loses its source directory, and nothing else is touched', async () => {
     storeEverythingOf(hero)
     storeEverythingOf(card)
 
@@ -229,7 +229,7 @@ describe('deleting a component', () => {
     expect(remains(card.uid)).toHaveLength(5)
   })
 
-  it('CMP-9: removing objects that are already absent is not a failure', async () => {
+  it('COMPONENTS.CATALOG-9: removing objects that are already absent is not a failure', async () => {
     storeComponent(card)
     storeComponent(hero)
 
@@ -238,14 +238,14 @@ describe('deleting a component', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('CMP-9: a reference that is not a prebuilt component is refused by the header service with components/not-prebuilt', async () => {
+  it('COMPONENTS.CATALOG-9: a reference that is not a prebuilt component is refused by the header service with components/not-prebuilt', async () => {
     storeComponent(hero)
 
     await expect(deleteUserComponentHeader(everything, hero.uid)).rejects.toThrow(/^components\/not-prebuilt:/)
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('CMP-9: a published page pinning the component refuses the deletion with components/in-use, naming the pages, and nothing is removed', async () => {
+  it('COMPONENTS.CATALOG-9: a published page pinning the component refuses the deletion with components/in-use, naming the pages, and nothing is removed', async () => {
     storeEverythingOf(card)
     storeTree('home', pinning(card.uid))
     storeTree('about', other([pinning(card.uid)]))
@@ -266,7 +266,7 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('CMP-9: a current draft page referencing the component refuses the deletion with components/in-use, and nothing is removed', async () => {
+  it('COMPONENTS.CATALOG-9: a current draft page referencing the component refuses the deletion with components/in-use, and nothing is removed', async () => {
     storeEverythingOf(card)
     storePage(pageEntry('sketch', 'n1', [node('n1', card)]))
     const before = memory.snapshot()
@@ -279,7 +279,7 @@ describe('deleting a component', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('CMP-9: deleteSelected answers 400 for a malformed, empty, mismatched or unconfirmed selection', async () => {
+  it('COMPONENTS.CATALOG-9: deleteSelected answers 400 for a malformed, empty, mismatched or unconfirmed selection', async () => {
     storeComponent(card)
     const fields = { ids: JSON.stringify([card.uid]), names: JSON.stringify(['Card']), confirmation: 'Card' }
     const refuse = async (over: Record<string, string>) =>
@@ -293,7 +293,7 @@ describe('deleting a component', () => {
     expect(memory.has(headerPath(card.uid))).toBe(true)
   })
 
-  it('CMP-9: deleteSelected removes the selection, comparing confirmations ignoring spaces around the commas', async () => {
+  it('COMPONENTS.CATALOG-9: deleteSelected removes the selection, comparing confirmations ignoring spaces around the commas', async () => {
     storeEverythingOf(card)
     storeEverythingOf(hero)
     const fields = {
@@ -307,7 +307,7 @@ describe('deleting a component', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('CMP-9: deleteSelected stops at the failure as 409 selection/partial naming how many were removed', async () => {
+  it('COMPONENTS.CATALOG-9: deleteSelected stops at the failure as 409 selection/partial naming how many were removed', async () => {
     storeComponent(card)
     storeEverythingOf(hero)
     storeTree('home', pinning(hero.uid))
@@ -325,7 +325,7 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('CMP-9: the editor\'s deleteSelected refuses a prebuilt component as the editor does', async () => {
+  it('COMPONENTS.CATALOG-9: the editor\'s deleteSelected refuses a prebuilt component as the editor does', async () => {
     storeComponent(card)
     const fields = { ids: JSON.stringify([card.uid]), names: JSON.stringify(['Card']), confirmation: 'Card' }
 
@@ -336,7 +336,7 @@ describe('deleting a component', () => {
     expect(memory.has(headerPath(card.uid))).toBe(true)
   })
 
-  it('CMP-9: the remote form deletes a dynamic component when the name matches, and says so otherwise', async () => {
+  it('COMPONENTS.CATALOG-9: the remote form deletes a dynamic component when the name matches, and says so otherwise', async () => {
     storeEverythingOf(hero)
 
     expect(await deleteComponentRemote({ uid: hero.uid, name: 'Wrong' }))
@@ -347,7 +347,7 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).toEqual([])
   })
 
-  it('CMP-9: the remote form reports a pinned component with the in-use message', async () => {
+  it('COMPONENTS.CATALOG-9: the remote form reports a pinned component with the in-use message', async () => {
     storeEverythingOf(hero)
     storeTree('home', pinning(hero.uid))
 
@@ -360,7 +360,7 @@ describe('deleting a component', () => {
 })
 
 describe('the pages that pin a component', () => {
-  it('CMP-10: every published page and current draft entry with a node of the component at any depth is reported with its node count', async () => {
+  it('COMPONENTS.CATALOG-10: every published page and current draft entry with a node of the component at any depth is reported with its node count', async () => {
     storeComponent(card)
     storeTree('shallow', pinning(card.uid))
     storeTree('deep', other([other([pinning(card.uid), pinning(card.uid)]), pinning(card.uid)]))
@@ -379,7 +379,7 @@ describe('the pages that pin a component', () => {
     ])
   })
 
-  it('CMP-10: a tree that does not verify is reported unreadable and does not refuse a deletion', async () => {
+  it('COMPONENTS.CATALOG-10: a tree that does not verify is reported unreadable and does not refuse a deletion', async () => {
     storeEverythingOf(card)
     storeTree('good', pinning('another-component'))
     const tampered = JSON.stringify({ ...sign('genoacms.pageTree.v1', pinning('another-component'), signingKey), payload: pinning(card.uid) })
@@ -391,7 +391,7 @@ describe('the pages that pin a component', () => {
     expect(await runAction(registrarOne.actions, 'delete', {}, { auth: everything, params: { componentId: card.uid } })).toMatchObject({ status: 307 })
   })
 
-  it('CMP-10: a tree that cannot be read is reported unreadable', async () => {
+  it('COMPONENTS.CATALOG-10: a tree that cannot be read is reported unreadable', async () => {
     storeComponent(card)
     memory.set('.genoacms/pages/readables/garbled', 'not json')
 
@@ -400,7 +400,7 @@ describe('the pages that pin a component', () => {
     expect(answer.unreadable).toEqual(['garbled'])
   })
 
-  it('CMP-10: a failure is answered as fail with empty lists', async () => {
+  it('COMPONENTS.CATALOG-10: a failure is answered as fail with empty lists', async () => {
     request.locals = { auth: principal(['components:read']) }
 
     const answer = await pagesPinningComponent(card.uid)
@@ -410,13 +410,13 @@ describe('the pages that pin a component', () => {
 })
 
 describe('a source definition', () => {
-  it('SRC-1: a dynamic component is created with typescript and every other field empty', async () => {
+  it('COMPONENTS.CODE-1: a dynamic component is created with typescript and every other field empty', async () => {
     const uid = await createUserComponent(everything, 'Hero')
 
     expect(storedDefinition(uid)).toEqual({ uid, language: 'typescript', body: '', publishedBody: '', publishedSignature: '' })
   })
 
-  it('SRC-1: a stored definition that does not match fails the read with Invalid component definition', async () => {
+  it('COMPONENTS.CODE-1: a stored definition that does not match fails the read with Invalid component definition', async () => {
     storeComponent(hero)
     memory.set(definitionPath(hero.uid), stringifyFlatted({ uid: hero.uid, language: 'typescript', body: 3 }))
 
@@ -427,7 +427,7 @@ describe('a source definition', () => {
 })
 
 describe('opening a component\'s source', () => {
-  it('SRC-2: shows the body, the signature preview and the history depth', async () => {
+  it('COMPONENTS.CODE-2: shows the body, the signature preview and the history depth', async () => {
     storeComponent(hero, 'return 7')
 
     const shown = await editorOne.load({ params: { componentId: hero.uid }, locals: request.locals } as never)
@@ -437,7 +437,7 @@ describe('opening a component\'s source', () => {
     expect(shown).toMatchObject({ historyLength: 0, futureLength: 0 })
   })
 
-  it('SRC-2: a reference with no header answers 404 no-such-component, and a prebuilt component 404 naming it prebuilt', async () => {
+  it('COMPONENTS.CODE-2: a reference with no header answers 404 no-such-component, and a prebuilt component 404 naming it prebuilt', async () => {
     storeComponent(card)
 
     const missing = await outcomeOf(async () => await editorOne.load({ params: { componentId: 'nobody' }, locals: request.locals } as never))
@@ -449,7 +449,7 @@ describe('opening a component\'s source', () => {
     expect(prebuilt.thrown.body.message.startsWith(`components/no-such-component: ${card.uid} is a prebuilt component.`)).toBe(true)
   })
 
-  it('SRC-2: the editor answers 404 for a missing and for a prebuilt component', async () => {
+  it('COMPONENTS.CODE-2: the editor answers 404 for a missing and for a prebuilt component', async () => {
     const developer = principal(['components:read', 'components:code'])
     storeComponent(card)
     const open = async (componentId: string) =>
@@ -462,7 +462,7 @@ describe('opening a component\'s source', () => {
     }
   })
 
-  it('CMP-11: opening a component\'s source checks both components:read and components:code before reading', async () => {
+  it('COMPONENTS.CATALOG-11: opening a component\'s source checks both components:read and components:code before reading', async () => {
     storeComponent(hero, 'return 7')
     const readsOfHero = (): number[] =>
       [headerPath(hero.uid), definitionPath(hero.uid), definitionHistoryPath(hero.uid)].map(path => memory.reads(path))
@@ -478,7 +478,7 @@ describe('opening a component\'s source', () => {
 describe('the signature preview', () => {
   const adapterSignature = async (shape: Parsed) => await (await getLanguageAdapter('typescript')).emitSignature(shape)
 
-  it('SRC-3: is the language adapter\'s emitSignature of the header\'s attributes and attributeOrder', async () => {
+  it('COMPONENTS.CODE-3: is the language adapter\'s emitSignature of the header\'s attributes and attributeOrder', async () => {
     const withAttributes = header(hero.uid, 'Hero', [attribute.string('a', 'heading'), attribute.number('b', 'count')], 'dynamic')
     storeComponent(withAttributes)
 
@@ -489,7 +489,7 @@ describe('the signature preview', () => {
     expect(preview.text).toContain('count: number')
   })
 
-  it('SRC-3: is returned, not raised, when it has diagnostics', async () => {
+  it('COMPONENTS.CODE-3: is returned, not raised, when it has diagnostics', async () => {
     const unnameable = header(hero.uid, 'Hero', [attribute.string('a', '???')], 'dynamic')
     storeComponent(unnameable)
 
@@ -507,7 +507,7 @@ describe('saving a body', () => {
 
   beforeEach(() => { storeComponent(hero, 'return 1') })
 
-  it('SRC-4: writes the body, records the step and answers the depth and the new version', async () => {
+  it('COMPONENTS.CODE-4: writes the body, records the step and answers the depth and the new version', async () => {
     const result = await saved('return 2')
 
     expect(result).toEqual({
@@ -517,7 +517,7 @@ describe('saving a body', () => {
     expect(readFlatted(definitionHistoryPath(hero.uid)).history).toHaveLength(1)
   })
 
-  it('SRC-4: does not touch publishedBody or publishedSignature', async () => {
+  it('COMPONENTS.CODE-4: does not touch publishedBody or publishedSignature', async () => {
     const stored = storedDefinition(hero.uid)
     const withPublished = { ...stored, publishedBody: 'return 0', publishedSignature: 'signature' }
     memory.set(definitionPath(hero.uid), stringifyFlatted(withPublished))
@@ -527,7 +527,7 @@ describe('saving a body', () => {
     expect(storedDefinition(hero.uid)).toEqual({ ...withPublished, body: 'return 2' })
   })
 
-  it('SRC-4: answers Invalid data for a uid that is not a UUID or a body or version that is not a string', async () => {
+  it('COMPONENTS.CODE-4: answers Invalid data for a uid that is not a UUID or a body or version that is not a string', async () => {
     const before = memory.snapshot()
 
     for (const argument of [
@@ -539,7 +539,7 @@ describe('saving a body', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('SRC-4: answers the error\'s message for any failure', async () => {
+  it('COMPONENTS.CODE-4: answers the error\'s message for any failure', async () => {
     request.locals = { auth: principal(['components:read']) }
     vi.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -549,7 +549,7 @@ describe('saving a body', () => {
     expect(result.text).toMatch(/lacks components:code/)
   })
 
-  it('SRC-4: the undo and redo actions take the form field version and step the history', async () => {
+  it('COMPONENTS.CODE-4: the undo and redo actions take the form field version and step the history', async () => {
     await saved('return 2')
 
     const undone = await runAction(editorOne.actions, 'undo', { version: memory.versionOf(definitionPath(hero.uid)) as string }, { auth: everything, params: { componentId: hero.uid } })
@@ -566,7 +566,7 @@ describe('saving a body', () => {
 })
 
 describe('where everything is stored', () => {
-  it('CMP-1: the paths of the headers and definitions, in JSON and flatted', async () => {
+  it('COMPONENTS.CATALOG-1: the paths of the headers and definitions, in JSON and flatted', async () => {
     const prebuilt = await createComponent({ name: 'Card', type: 'prebuilt' })
     const dynamic = await createComponent({ name: 'Hero', type: 'dynamic' })
 

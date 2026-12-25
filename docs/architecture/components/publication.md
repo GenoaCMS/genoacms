@@ -1,0 +1,402 @@
+---
+type: architecture
+title: Component code and publication
+codes: [CODE, HISTORY, PUBLICATION]
+verified: 0402b88f
+---
+
+# Component code and publication
+
+## Overview
+
+How a dynamic component's code is written, how changes of a header, a body or a page are undone, and how a
+component is **published**: its description, and its compiled code when it has some, signed as one document
+that is written once.
+
+```mermaid
+flowchart LR
+  editor[Code editor] -->|body, CODE| source[(source definition)]
+  source & header[(header)] --> publish[Publish, PUBLICATION]
+  publish -->|analyze, compile, PUBLICATION-3| language[Language adapter]
+  publish -->|signed, written once, PUBLICATION-4| publication[(publication)]
+  publish -->|rewritten, PUBLICATION-5| pointer[(pointer to the latest)]
+  editor -->|each save is a step, HISTORY-1| history[(history)]
+  click header "catalog.md"
+```
+
+### Open findings
+
+| # | Finding | State |
+| :-- | :-- | :-- |
+| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open |
+| F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
+| F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
+
+## Specification
+
+### Source
+
+#### COMPONENTS.CODE-1 · A source definition
+
+```ts
+interface ComponentDefinition {
+  uid: string                 // the header's uid
+  language: string            // selects the language adapter configured for it
+  body: string                // the draft: the entry function's body, as the author wrote it
+  publishedBody: string       // the body the last publication compiled; '' before the first
+  publishedSignature: string  // the signature it was compiled around; '' before the first
+}
+```
+
+A dynamic component is created with `language: 'typescript'` and every other field empty. A stored
+definition that does not match fails the read with `Invalid component definition: <uid>`.
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`
+- Level: unit
+
+#### COMPONENTS.CODE-2 · Opening a component's source
+
+`/components/editor/<uid>` shows the body, the signature preview (CODE-3) and the history depth. A
+reference with no header answers 404 `components/no-such-component: <uid> does not exist.`; a
+prebuilt component answers 404 `components/no-such-component: <uid> is a prebuilt component. …`.
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/io.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.CODE-3 · The signature preview
+
+The preview is the language adapter's `emitSignature` of the header's `attributes` and
+`attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
+shape being emitted. It is returned, not raised, when it has diagnostics.
+
+The `typescript` adapter declares one parameter per attribute, in `attributeOrder`, before the
+reserved arguments (`sdk.md` SDK.RENDER-2). A parameter's name is the attribute's prop name,
+`attribute.name`, unchanged (CATALOG-15). Neither `schema.title` nor `uid` names a parameter.
+
+An attribute whose prop name cannot name a parameter gets none, and one `fatal` diagnostic. Its
+`type` is `language-rule`, and the first matching row decides it:
+
+| Prop name | `rule` | `message` |
+| :-- | :-- | :-- |
+| empty | `unnameable-attribute` | `One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.` |
+| of invalid syntax (CATALOG-15) | `unnameable-attribute` | `The prop name "<name>" cannot be a parameter name. A prop name must start with an ASCII letter and contain only ASCII letters, digits, or underscores.` |
+| reserved by CATALOG-15, or `bridge` or `dom` | `reserved-parameter-name` | `The prop name "<name>" is reserved and cannot name a parameter. Choose another prop name.` |
+| a reserved word of TypeScript | `reserved-parameter-name` | `The prop name "<name>" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.` |
+| taken by an earlier parameter | `colliding-attribute-names` | `More than one attribute has the prop name "<name>". Each attribute must have a unique prop name.` |
+
+The reserved words of TypeScript are these:
+
+```text
+arguments await break case catch class const continue debugger default delete do else enum
+eval export extends false finally for function if implements import in instanceof interface
+let new null package private protected public return static super switch this throw true try
+typeof var void while with yield
+```
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/language-adapter-ts/src/emit.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.CODE-4 · Saving a body
+
+The remote form `saveComponentRemote({ uid, body, version })` validates `uid` as a UUID, `body` and
+`version` as strings, writes the body into the definition conditionally on `version` (HISTORY-2) and
+records the step (HISTORY-1). It answers `{ status: 'success', text: 'Code saved', historyLength,
+futureLength, version }`, or `{ status: 'fail', text }` with `Invalid data` or any error's message.
+Saving does not touch `publishedBody` or `publishedSignature`. The form actions `undo` and `redo` of
+`/components/editor/<uid>` take the form field `version` and step its history.
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.CODE-5 · Leaving with unsaved changes
+
+While the body in the editor differs from the body last loaded or saved, navigating within the CMS
+asks `You have unsaved changes. Leave this page and discard them?` and, when declined, stays on the
+page with the body unchanged, and leaving the page (closing, reloading, an external link) triggers
+the browser's `beforeunload` prompt. The guard is the one COLLECTIONS.EDITOR-3 describes (`collections.md` COLLECTIONS.D-10).
+
+- Test: `packages/core/e2e/components.test.ts`
+- Level: e2e
+
+### History
+
+#### COMPONENTS.HISTORY-1 · Undo and redo
+
+A history is `{ history: Step[], future: Step[] }`, where a step is the list of `deep-diff`
+differences between two states. Saving computes the step from the state storage held before to the
+state saved; when there is a difference it is appended to `history` and `future` is emptied, and
+otherwise the history is unchanged. The first save of a header records nothing. Undo reverts the
+last step of `history` on the stored state and moves it to the end of `future`; redo applies the
+last step of `future` and moves it back. Undo with an empty `history` and redo with an empty
+`future` change nothing. For a header and a body they then write nothing; a page entry is written
+anyway (PAGE-7). The state is written before its history. An absent history is empty, and one whose
+`history` or `future` is not an array is replaced by an empty one, with a console warning.
+
+- Test: `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/entry/history.test.ts`, `packages/core/src/lib/script/undoRedo/index.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.HISTORY-2 · Saves are conditional
+
+Every read of a header, a source definition or a page entry for editing returns its storage
+version (`contracts/storage.md` CONTRACT.STORAGE-6), and every save of it, undo and redo included, writes on
+condition that the object still has that version. An undo or redo with nothing to step writes
+nothing, but still compares the version, after a read. When the version does not match, nothing is
+written, no step is recorded, and the save fails with an error whose message is
+`conflict/modified-since: <object> has changed since version <version>; read it again.`, where
+`<object>` is `component <uid>`, `component source <uid>` or `page <name>`. An object read without a
+version cannot be saved: the save fails with an error whose message starts with
+`storage/unversioned:`. A successful save returns the new version.
+
+| Surface | Carries the version | On a conflict |
+| :-- | :-- | :-- |
+| `updateComponent` (CATALOG-8), `saveComponentRemote` (CODE-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
+| the page commands `savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL` and `setWebhookURLs` (PAGE-4, PAGE-6, PAGE-7, PAGE-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
+| the undo and redo actions of the registrar and the editor | the form field `version` | 409 `{ reason }` with the message |
+
+- Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+### Publication
+
+#### COMPONENTS.PUBLICATION-1 · Publishing
+
+The remote form `publishComponentRemote({ componentId, note })`, where `componentId` is a UUID and
+`note` a string, publishes in this order, and writes nothing before the last step:
+
+```pseudo
+check permissions (CATALOG-11)
+read the header            — none: components/no-such-component: <uid> does not exist.
+read the definition (dynamic) and the pointer
+apply PUBLICATION-2
+refuse an unqualified prop name (PUBLICATION-4)
+publicationId = random UUID; publishedAt = now (ms since epoch)
+dynamic: read the security policy once; analyze (PUBLICATION-3); compile (PUBLICATION-3); emit the signature
+sign the publication (PUBLICATION-4) with the current subordinate key
+write the publication once, then the pointer and, for a dynamic component, the definition (PUBLICATION-5)
+```
+
+The publisher is the principal's subject, never a value of the request.
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/user.server.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.PUBLICATION-2 · No change, no publication
+
+A component may be published when it has no pointer, or when the pointer's `headerDigest` differs
+from the description's digest, or when the publication envelope named by the pointer is absent,
+unparseable, or signed by a key that no longer resolves in the key manifest (`signing.md` SIGNING.VERIFY-1),
+or, for a dynamic component, when `body` differs from `publishedBody`, or the emitted signature's
+text differs from `publishedSignature`. Otherwise publishing is refused with `Nothing has changed
+since the last publication: neither the component's description nor, where it has one, its code.`
+The description's digest is the lowercase hex of SHA-256 over the RFC 8785 form of `{ type, name,
+attributes, attributeOrder }`.
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`
+- Level: unit
+
+#### COMPONENTS.PUBLICATION-3 · Analysis and compilation
+
+The language adapter of the definition's `language` analyzes `{ body, shape, fetchOrigins }` and
+compiles `{ body, shape, platform, ceilings, fetchOrigins }`, where `shape` is the header's
+`attributes` and `attributeOrder`, `platform` the first the adapter declares, and `ceilings` and
+`fetchOrigins` come from the one reading of the security policy. The first `fatal` diagnostic of
+either refuses the publication with its message, followed by ` (line <l>)` or
+` (line <l>, column <c>)` when it has them. An adapter with no platform refuses with
+`The adapter for '<language>' declares no platform to compile for`; a compilation with no code and
+no fatal diagnostic with `The adapter for '<language>' returned no code and gave no reason`. The
+analysis's warnings are returned to the publisher (PUBLICATION-6).
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.PUBLICATION-4 · The publication
+
+A publication is a signed envelope of the type `genoacms.componentPublication.v1`, signed by the
+current subordinate key, as COLLECTIONS.CATALOG-7 describes the envelope:
+
+```ts
+interface ComponentPublication {
+  uid: string
+  publicationId: string
+  publisherId: string          // AuthContext.subject of the publisher
+  publishedAt: number          // ms since epoch
+  note: string                 // may be empty
+  type: 'prebuilt' | 'dynamic'
+  name: string
+  attributes: Record<string, Attribute>
+  attributeOrder: string[]
+  executables?: Array<{        // absent, never empty, for a prebuilt component
+    platform: string
+    executableCode: string     // the compiled bundle
+    compiledAt: number
+    ceilings: { maxFuel: number, maxDepth: number, maxAllocation: number }
+  }>
+}
+```
+
+Building it refuses, before signing, when any of these holds:
+
+| Case | Outcome |
+| :-- | :-- |
+| Blank `uid`, `publicationId`, `publisherId`, `name`, or `platform` | Refused |
+| Timestamp that is not a finite number | Refused |
+| Prebuilt component with `executables`, or dynamic component with none | Refused |
+| Empty `executableCode`, non-positive/non-integer ceilings, or duplicate platform | Refused |
+| Attribute with a `schema.title` whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` |
+| Attribute whose `name` is empty and `schema.title` empty or absent | Refused with `components/missing-prop-name: attribute <uid> has no prop name. Set a prop name on every attribute before publishing.` |
+| Attribute whose `name` is invalid, reserved, or duplicated (CATALOG-15) | Refused with the exact CATALOG-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
+
+Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUBLICATION-3's analysis, so both kinds are refused with these messages (PUBLICATION-1). A dynamic component's publication has one executable.
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.PUBLICATION-5 · Writing a publication
+
+The publication is written at the path its own `uid` and `publicationId` name, only if no object is
+there; one that is fails with an error whose message starts with `components/publication-exists:`.
+Then, in either order, the pointer is written, and for a dynamic component the definition with
+`publishedBody` set to the body that was compiled and `publishedSignature` to the signature it was
+compiled around:
+
+```ts
+interface PublishedComponent {   // the pointer
+  uid: string
+  publicationId: string          // the latest publication
+  publisherId: string
+  publishedAt: number
+  note: string
+  headerDigest: string           // PUBLICATION-2
+}
+```
+
+A pointer read failing with `ObjectNotFoundError` is no pointer; any other storage failure
+propagates. A stored pointer that is not valid flatted or does not match fails the read with
+`Invalid publication record for component <uid>`.
+
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.PUBLICATION-6 · What publishing answers
+
+`publishComponentRemote` answers `{ status: 'success', text: 'Component published', publicationId,
+publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It answers
+`{ status: 'fail', text: 'Invalid data' }` for an invalid argument, throws `PermissionDeniedError`
+when denied (matching `collections.md` COLLECTIONS.DOCUMENT-5 and CATALOG-6), and answers `{ status: 'fail', text }` with
+the error's message for every other refusal.
+
+- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/e2e/components.test.ts`
+- Level: unit, e2e
+
+#### COMPONENTS.PUBLICATION-7 · Composable components
+
+The components a page may be composed from are the valid headers whose component has a pointer, in
+the catalog's order, of either kind. The page screens offer only these, filtered for a slot by its
+`items.enum` when that is a non-empty list. The page editor renders without waiting for the
+composable components. Until they arrive, the slot picker shows `Loading components...`; when they
+cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
+message that reaches the browser (`Internal Error` in production through `handleError`).
+
+- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/pages.test.ts` (unverified: e2e fault injection for the loading and failure states)
+- Level: unit, e2e
+
+## Decisions
+
+Read a decision's reasons before changing a statement it names.
+
+| # | Decision | Statements | |
+| :-- | :-- | :-- | :-- |
+| D-4 | A description and its history are separate objects, and the description is written first | CATALOG-1, HISTORY-1 | [why](publication.background.md#d-4) |
+| D-5 | A step is recorded against what storage holds, never against what the client says | HISTORY-1 | [why](publication.background.md#d-5) |
+| D-6 | A dynamic component has one draft and no commits | CODE-1 | [why](publication.background.md#d-6) |
+| D-7 | A release is one signed document, written once | PUBLICATION-4, PUBLICATION-5 | [why](publication.background.md#d-7) |
+| D-8 | No change, no publication | PUBLICATION-2 | [why](publication.background.md#d-8) |
+| D-9 | The language adapter assembles and compiles; core never sees assembled source | PUBLICATION-3, CODE-3 | [why](publication.background.md#d-9) |
+| D-30 | A dynamic component's parameter is its prop name, or nothing | CODE-3, PUBLICATION-1 | [why](publication.background.md#d-30) |
+
+## Scenarios
+
+### COMPONENTS.J-2a · A user codes a dynamic component
+
+CODE-2, CODE-3, CODE-4, HISTORY-1.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant E as Code editor
+  participant L as Language adapter
+  participant S as Default bucket
+  U->>R: the component's code link (CODE-2)
+  R->>E: /components/editor/<uid>
+  E->>L: emitSignature of the attributes (CODE-3)
+  E-->>U: the body, the signature it is wrapped in, the history depth (CODE-2, CODE-3)
+  U->>E: saveComponentRemote body, version (CODE-4)
+  E->>S: write the body if its version still matches, record the step (HISTORY-1, HISTORY-2)
+  E-->>U: Code saved
+  U->>E: undo, then redo (HISTORY-1)
+```
+
+### COMPONENTS.J-2b · A user leaves the code editor with unsaved changes
+
+CODE-5. A navigation within the CMS
+asks first, and declining keeps the body.
+
+### COMPONENTS.J-2c · Two editors save the same body
+
+HISTORY-2. The save from the editor opened before the other
+save fails with `conflict/modified-since: …`, and the other save is kept.
+
+### COMPONENTS.J-3a · A user publishes a dynamic component
+
+PUBLICATION-1, PUBLICATION-3, PUBLICATION-4, PUBLICATION-5, PUBLICATION-6.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant P as Publishing
+  participant L as Language adapter
+  participant K as Current subordinate key
+  participant S as Default bucket
+  U->>P: publishComponentRemote componentId, note (PUBLICATION-1)
+  P->>S: read the header, the definition and the pointer (PUBLICATION-1)
+  P->>P: something changed since the last publication (PUBLICATION-2)
+  P->>S: read the security policy once (PUBLICATION-3)
+  P->>L: analyze, then compile with the ceilings and origins (PUBLICATION-3)
+  L-->>P: the code, and warnings
+  P->>K: sign the publication (PUBLICATION-4)
+  P->>S: write it once, at its own uid and publicationId (PUBLICATION-5)
+  P->>S: write the pointer and the definition (PUBLICATION-5)
+  P-->>U: Component published, publicationId, publishedAt, warnings (PUBLICATION-6)
+```
+
+### COMPONENTS.J-3b · The language adapter refuses the body
+
+PUBLICATION-3, PUBLICATION-6. The first fatal diagnostic is
+reported with its line, and nothing is written.
+
+### COMPONENTS.J-3c · A user publishes a prebuilt component
+
+PUBLICATION-1, PUBLICATION-4, PUBLICATION-5, PUBLICATION-6. The publication carries the
+signed header and no executable, and the registrar's dialog passes the note typed into it.
+
+### COMPONENTS.J-3d · Publishing refuses a component with an unqualified prop name
+
+PUBLICATION-4, PUBLICATION-6, CATALOG-15.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant R as Registrar
+  participant P as Publishing
+  participant S as Default bucket
+  U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUBLICATION-1)
+  P->>S: read header and pointer (PUBLICATION-1)
+  P->>P: check every attribute's prop name before analysis and signing (PUBLICATION-1, PUBLICATION-4, CATALOG-15)
+  P-->>U: visible error toast naming the refusal, nothing written (PUBLICATION-4, PUBLICATION-6)
+  U->>R: fill a qualifying Prop name and save (CATALOG-15, CATALOG-8)
+  U->>P: publishComponentRemote again (PUBLICATION-1)
+  P->>S: write signed publication and pointer (PUBLICATION-2, PUBLICATION-4, PUBLICATION-5)
+  P-->>U: Component published (PUBLICATION-6)
+```

@@ -18,8 +18,8 @@ import {
 } from './limits'
 
 /**
- * The sign-in failure counters in the default bucket (contracts/authentication.md AUTHN-8 to
- * AUTHN-10, CD7).
+ * The sign-in failure counters in the default bucket (contracts/authentication.md CONTRACT.SIGNIN-8 to
+ * CONTRACT.SIGNIN-10, CONTRACT.D-7).
  */
 
 const WRITE_ATTEMPTS = 3
@@ -42,7 +42,7 @@ async function withKeyQueue (key: string, action: () => Promise<void>): Promise<
   }
 }
 
-/** One submission, as the limits see it (AUTHN-8). */
+/** One submission, as the limits see it (CONTRACT.SIGNIN-8). */
 interface Attempt {
   provider: string
   identifier: string | null
@@ -62,7 +62,7 @@ interface StoredCounter {
   version?: string
 }
 
-// AUTHN-8, AUTHN-10
+// CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-10
 function keysOf ({ provider, identifier, address, passwordAccepted }: Attempt): Array<{ kind: Counter['kind'], key: string }> {
   const byAddress = { kind: 'address' as const, key: addressKey(address) }
   if (identifier === null) return [byAddress]
@@ -71,14 +71,14 @@ function keysOf ({ provider, identifier, address, passwordAccepted }: Attempt): 
   return passwordAccepted ? [byPair, byAccount, byAddress] : [byPair, byAddress]
 }
 
-// AUTHN-11, RES-4
+// CONTRACT.SIGNIN-11, ACCESS.RESOLUTION-4
 async function countersOf (attempt: Attempt): Promise<Counter[]> {
   const { signInFailuresPerPair, signInFailuresPerAddress, signInWindowMinutes } = await cachedAccessPolicy()
   const limits = { pair: signInFailuresPerPair, account: signInFailuresPerPair, address: signInFailuresPerAddress }
   return keysOf(attempt).map(({ kind, key }) => ({ kind, key, limit: limits[kind], windowMinutes: signInWindowMinutes }))
 }
 
-// AUTHN-8, CD7
+// CONTRACT.SIGNIN-8, CONTRACT.D-7
 async function readCounter (key: string): Promise<StoredCounter> {
   try {
     const { text, version } = await getInternalObjectStringVersioned(counterPath(key))
@@ -94,14 +94,14 @@ async function isReached ({ key, limit, windowMinutes }: Counter, now: number): 
   return isExceeded(failures, now, windowMinutes, limit)
 }
 
-/** Whether a submission may go to its provider (AUTHN-8). Rejects when a counter cannot be read. */
+/** Whether a submission may go to its provider (CONTRACT.SIGNIN-8). Rejects when a counter cannot be read. */
 async function checkLimits (attempt: Attempt, now: number = Date.now()): Promise<'allowed' | 'too-many-attempts'> {
   const counters = await countersOf(attempt)
   const reached = await Promise.all(counters.map(async counter => await isReached(counter, now)))
   return reached.includes(true) ? 'too-many-attempts' : 'allowed'
 }
 
-/** One conditional write; `false` when the counter changed since it was read (AUTHN-10). */
+/** One conditional write; `false` when the counter changed since it was read (CONTRACT.SIGNIN-10). */
 async function writeFailure ({ key, limit, windowMinutes }: Counter, now: number | undefined): Promise<boolean> {
   const { failures, version } = await readCounter(key)
   try {
@@ -117,7 +117,7 @@ async function writeFailure ({ key, limit, windowMinutes }: Counter, now: number
   }
 }
 
-// AUTHN-10
+// CONTRACT.SIGNIN-10
 async function addFailure (counter: Counter, now: number | undefined): Promise<void> {
   await withKeyQueue(counter.key, async () => {
     for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
@@ -127,7 +127,7 @@ async function addFailure (counter: Counter, now: number | undefined): Promise<v
   })
 }
 
-// AUTHN-9
+// CONTRACT.SIGNIN-9
 async function loggingFailure (what: string, action: () => Promise<void>): Promise<void> {
   try {
     await action()
@@ -136,7 +136,7 @@ async function loggingFailure (what: string, action: () => Promise<void>): Promi
   }
 }
 
-/** Records a failed sign-in in each counter that applied to it (AUTHN-9). Never rejects. */
+/** Records a failed sign-in in each counter that applied to it (CONTRACT.SIGNIN-9). Never rejects. */
 async function recordFailure (attempt: Attempt, now?: number): Promise<void> {
   const what = 'could not record a failed sign-in'
   await loggingFailure(what, async () => {
@@ -163,7 +163,7 @@ async function clearCounter (key: string): Promise<void> {
 
 /**
  * Removes the pair's and the account's failures after a completed sign-in, whatever
- * `passwordAccepted` says; the address's stay (AUTHN-9). Never rejects.
+ * `passwordAccepted` says; the address's stay (CONTRACT.SIGNIN-9). Never rejects.
  */
 async function clearFailures ({ provider, identifier, address }: Attempt): Promise<void> {
   if (identifier === null) return

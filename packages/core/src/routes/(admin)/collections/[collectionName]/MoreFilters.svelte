@@ -21,7 +21,7 @@
   }
 </script>
 
-<!-- LST-7 -->
+<!-- COLLECTIONS.LIST-7 -->
 <Popover open={isOpen} onOpenChange={({ open }) => { isOpen = open }} positioning={{ placement: 'bottom-end' }}>
   <Popover.Trigger class="btn h-10 {searched === 0 ? 'preset-outlined-surface-200-800 hover:preset-tonal' : 'preset-filled-primary-500'}">
     {searched === 0 ? 'More' : `More (${searched})`}

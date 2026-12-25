@@ -18,7 +18,7 @@
 
   const { step, action, optionLabel, pending }: Props = $props()
 
-  // AUTHN-18
+  // CONTRACT.SIGNIN-18
   let failure = $state<Exclude<PasskeyAnswer['outcome'], 'answered'> | null>(null)
   let submitting = $state(false)
   let form: HTMLFormElement

@@ -110,7 +110,7 @@ describe('listing', () => {
     expect(result).toEqual({ ok: false, reason: 'registry/unusable: registry-signature' })
   })
 
-  it('KEY-2: keys are listed without rotation when governingPolicy rejects', async () => {
+  it('SIGNING.SCREEN-2: keys are listed without rotation when governingPolicy rejects', async () => {
     // A date derived from an interval this instance is not applying reads as a promise about when a
     // key stops being used.
     loadSecurityPolicy.mockRejectedValueOnce(new Error('policy unreadable'))

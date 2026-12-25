@@ -1,12 +1,12 @@
-// RND-2, NF24, FD17
+// SDK.RENDER-2, COMPONENTS.F-24, SDK.D-17
 
-// RND-2, FD17, FD18
+// SDK.RENDER-2, SDK.D-17, SDK.D-18
 const REFUSED_TAGS = new Set([
   'script', 'iframe', 'object', 'embed', 'link', 'base', 'meta', 'frame', 'frameset',
   'style'
 ])
 
-// RND-2
+// SDK.RENDER-2
 interface DomFacade {
   element: (tag: string) => Element
   text: (value: string) => Text
@@ -23,7 +23,7 @@ class RefusedTagError extends Error {
   }
 }
 
-// RND-2, NF24
+// SDK.RENDER-2, COMPONENTS.F-24
 const inertDocumentFrom = (host: Document): Document =>
   host.implementation.createHTMLDocument('')
 
@@ -33,12 +33,12 @@ const facadeFor = (inert: Document): DomFacade => Object.freeze({
     if (REFUSED_TAGS.has(name)) throw new RefusedTagError(name)
     return inert.createElement(name)
   },
-  // FD19
+  // SDK.D-19
   text: (value: string): Text => inert.createTextNode(String(value)),
   fragment: (): DocumentFragment => inert.createDocumentFragment()
 })
 
-// RND-2, INI-2
+// SDK.RENDER-2, SDK.INIT-2
 const hostDocument = (supplied?: Document): Document | undefined =>
   supplied ?? (globalThis as { document?: Document }).document
 
@@ -52,7 +52,7 @@ class NoDocumentError extends Error {
   }
 }
 
-// RND-2, FD2, FD19
+// SDK.RENDER-2, SDK.D-2, SDK.D-19
 const unavailable = (): DomFacade => Object.freeze({
   element: (): Element => { throw new NoDocumentError() },
   text: (): Text => { throw new NoDocumentError() },

@@ -7,7 +7,7 @@ commits: [d109035d, 98af6d9a, a9fd1349]
 audit: []
 depends: []
 architecture: [architecture/cli.md]
-changes: [CLI-12 compatible, CLI-22 added]
+changes: [CLI.COMMAND-12 compatible, CLI.COMMAND-22 added]
 commit-subject: "fix(cli): support pnpm and yarn commands and pnpm allowBuilds in init (RFC-0074)"
 ---
 
@@ -18,8 +18,8 @@ commit-subject: "fix(cli): support pnpm and yarn commands and pnpm allowBuilds i
 ## Summary
 
 `genoa init` now initializes and installs projects cleanly with npm, pnpm (9 through 12), and Yarn
-(1.x and 4.x) (issue #56). It fixes LF21 (`pnpm init -y` failure), LF22 (`yarn install` failure),
-and LF20 (`ERR_PNPM_IGNORED_BUILDS` on pnpm 11 and 12). Each manager runs its own commands, and
+(1.x and 4.x) (issue #56). It fixes CLI.F-21 (`pnpm init -y` failure), CLI.F-22 (`yarn install` failure),
+and CLI.F-20 (`ERR_PNPM_IGNORED_BUILDS` on pnpm 11 and 12). Each manager runs its own commands, and
 on pnpm 11 and later `init` refuses the `esbuild` and `protobufjs` build scripts in
 `pnpm-workspace.yaml`.
 
@@ -32,13 +32,13 @@ allowBuilds:
 
 ## Specification
 
-This RFC amends CLI-12 (init) and adds CLI-22 (`init` refuses build scripts for pnpm) in
-`architecture/cli.md`, implementing LU6 (package manager commands and pnpm `allowBuilds`) and LD5
+This RFC amends CLI.COMMAND-12 (init) and adds CLI.COMMAND-22 (`init` refuses build scripts for pnpm) in
+`architecture/cli.md`, implementing CLI.U-6 (package manager commands and pnpm `allowBuilds`) and CLI.D-5
 (refuse build scripts instead of allowing them).
 
 ### Amended statement
 
-#### CLI-12 · init
+#### CLI.COMMAND-12 · init
 
 Scaffolds a project in the working directory and needs none:
 
@@ -49,11 +49,11 @@ Scaffolds a project in the working directory and needs none:
 3. When there is no `package.json`, initializes one with the manager's init command.
 4. Asks for an adapter suite (`gcp`, `aws`, or none) and an authentication adapter (`array` or none).
 5. When the manager is `pnpm` of major version 11 or later, updates `allowBuilds` in
-   `pnpm-workspace.yaml` (CLI-22).
+   `pnpm-workspace.yaml` (CLI.COMMAND-22).
 6. Installs `@genoacms/core`, `@genoacms/config`, `@genoacms/contracts`,
    `@genoacms/adapter-secrets-env`, `@genoacms/adapter-node`, `@genoacms/language-adapter-ts`, and
    the chosen suite and authentication packages using the manager's install command.
-7. Writes `genoa.config/` (CLI-13), appends `.genoacms/` to `.gitignore` unless a line already holds
+7. Writes `genoa.config/` (CLI.COMMAND-13), appends `.genoacms/` to `.gitignore` unless a line already holds
    it, and prints the next steps, including the production deploy command.
 
 | Package manager | Init command | Install command |
@@ -64,9 +64,9 @@ Scaffolds a project in the working directory and needs none:
 
 ### New statement
 
-#### CLI-22 · `init` refuses build scripts for pnpm
+#### CLI.COMMAND-22 · `init` refuses build scripts for pnpm
 
-Before the first package install in `init` (CLI-12), when the chosen package manager is `pnpm` and
+Before the first package install in `init` (CLI.COMMAND-12), when the chosen package manager is `pnpm` and
 `pnpm --version` reports major version 11 or later, `init` updates `allowBuilds` as follows:
 
 | Case | Condition | Outcome |
@@ -181,8 +181,8 @@ fail on ignored build scripts.
 | `pnpm-lock.yaml` | Update lockfile for `yaml` in `@genoacms/cli`. |
 | `packages/cli/src/init.js` | Use per-manager init/install commands, keep `packageManager` local, and add `ensurePnpmAllowBuilds` for pnpm `>= 11`. |
 | `packages/cli/src/pnpmWorkspace.js` | Hold `ensurePnpmAllowBuilds` and its helpers. |
-| `packages/cli/src/main.test.js` | CLI-20's test lists the commands linked from `@genoacms/cli` only: npm also links the `yaml` package's own command. |
-| `packages/cli/src/init.test.js` | Add unit tests for `CLI-12` manager commands and `CLI-22` `pnpm-workspace.yaml` handling. |
+| `packages/cli/src/main.test.js` | CLI.COMMAND-20's test lists the commands linked from `@genoacms/cli` only: npm also links the `yaml` package's own command. |
+| `packages/cli/src/init.test.js` | Add unit tests for `CLI.COMMAND-12` manager commands and `CLI.COMMAND-22` `pnpm-workspace.yaml` handling. |
 | `packages/docs/src/routes/guide/getting-started/+page.md` | Document `allowBuilds` entries for manual pnpm installs. |
 
 ## Tests
@@ -191,24 +191,24 @@ fail on ignored build scripts.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `CLI-12: runs manager-specific init and install commands for npm, pnpm, and yarn` | Empty temp directories with each manager chosen and no `package.json` | `init()` runs for `npm`, `pnpm`, and `yarn` | Calls `npm init -y`/`npm install`, `pnpm init`/`pnpm add`, and `yarn init -y`/`yarn add` respectively |
-| `CLI-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+` | Empty temp directory, `pnpm` chosen, `pnpm --version` returns `11.29.0` | `init()` runs | Creates `pnpm-workspace.yaml` with `allowBuilds` refusing `esbuild` and `protobufjs` before first `pnpm add` |
-| `CLI-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values` | Parent dir has `pnpm-workspace.yaml` with comments, `packages`, and `esbuild: true` | `init()` runs in child directory with `pnpm` `12.30.0` | Ancestor file keeps comments, `packages`, and `esbuild: true`, adds `protobufjs: false`; child creates no file |
-| `CLI-22: does not rewrite pnpm-workspace.yaml when both entries already exist` | `pnpm-workspace.yaml` already defines `esbuild` and `protobufjs` under `allowBuilds` | `ensurePnpmAllowBuilds` runs | File mtime and exact bytes remain untouched |
-| `CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read` | Empty temp directories, `pnpm` chosen, `pnpm --version` returns `9.15.0`, `10.34.0`, no number, or fails | `init()` runs | No `pnpm-workspace.yaml` exists, and the packages are still installed |
-| `CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is` | Files holding invalid YAML, a list, and `allowBuilds: [esbuild]` | `init()` runs with `pnpm` `12.30.0` | Each file keeps its exact bytes, and the packages are still installed |
+| `CLI.COMMAND-12: runs manager-specific init and install commands for npm, pnpm, and yarn` | Empty temp directories with each manager chosen and no `package.json` | `init()` runs for `npm`, `pnpm`, and `yarn` | Calls `npm init -y`/`npm install`, `pnpm init`/`pnpm add`, and `yarn init -y`/`yarn add` respectively |
+| `CLI.COMMAND-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+` | Empty temp directory, `pnpm` chosen, `pnpm --version` returns `11.29.0` | `init()` runs | Creates `pnpm-workspace.yaml` with `allowBuilds` refusing `esbuild` and `protobufjs` before first `pnpm add` |
+| `CLI.COMMAND-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values` | Parent dir has `pnpm-workspace.yaml` with comments, `packages`, and `esbuild: true` | `init()` runs in child directory with `pnpm` `12.30.0` | Ancestor file keeps comments, `packages`, and `esbuild: true`, adds `protobufjs: false`; child creates no file |
+| `CLI.COMMAND-22: does not rewrite pnpm-workspace.yaml when both entries already exist` | `pnpm-workspace.yaml` already defines `esbuild` and `protobufjs` under `allowBuilds` | `ensurePnpmAllowBuilds` runs | File mtime and exact bytes remain untouched |
+| `CLI.COMMAND-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read` | Empty temp directories, `pnpm` chosen, `pnpm --version` returns `9.15.0`, `10.34.0`, no number, or fails | `init()` runs | No `pnpm-workspace.yaml` exists, and the packages are still installed |
+| `CLI.COMMAND-22: leaves a pnpm-workspace.yaml it cannot extend as it is` | Files holding invalid YAML, a list, and `allowBuilds: [esbuild]` | `init()` runs with `pnpm` `12.30.0` | Each file keeps its exact bytes, and the packages are still installed |
 
 ### `packages/cli/src/main.test.js` (integration)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `CLI-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies` | A project that installed the packed CLI with npm | Its linked commands are listed | The only one that resolves into `@genoacms/cli` is `genoa` |
+| `CLI.COMMAND-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies` | A project that installed the packed CLI with npm | Its linked commands are listed | The only one that resolves into `@genoacms/cli` is `genoa` |
 
 ## Steps
 
 1. Baseline: run `pnpm --filter @genoacms/cli test`.
 2. Dependencies: add `yaml` `^2` to `packages/cli/package.json` and run `pnpm install`.
-3. Tests: add the `CLI-12` and `CLI-22` unit tests in `packages/cli/src/init.test.js` as expected
+3. Tests: add the `CLI.COMMAND-12` and `CLI.COMMAND-22` unit tests in `packages/cli/src/init.test.js` as expected
    failures.
 4. Implementation: update `packages/cli/src/init.js` and
    `packages/docs/src/routes/guide/getting-started/+page.md`; remove expected-failure markers.
@@ -219,7 +219,7 @@ fail on ignored build scripts.
 
 ```bash
 pnpm --filter @genoacms/cli test
-# expected: all unit and integration tests pass, including CLI-12 and CLI-22
+# expected: all unit and integration tests pass, including CLI.COMMAND-12 and CLI.COMMAND-22
 
 pnpm run docs:check
 # expected: 0 error(s)

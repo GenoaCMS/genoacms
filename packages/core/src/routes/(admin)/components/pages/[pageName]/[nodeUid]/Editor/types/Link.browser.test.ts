@@ -33,7 +33,7 @@ const urlInput = () => page.getByPlaceholder('https://example.com')
 const pageSelect = () => page.getByRole('combobox')
 
 describe('the link editor', () => {
-  it('PGE-12: switching a page link to external sends only the URL member, empty until typed', async () => {
+  it('COMPONENTS.PAGE-12: switching a page link to external sends only the URL member, empty until typed', async () => {
     const { sent } = openLink({ isExternal: false, pageName: 'about' })
     await kindToggle().click()
     expect(sent().at(-1)).toStrictEqual({ isExternal: true, url: '' })
@@ -42,7 +42,7 @@ describe('the link editor', () => {
     expect(sent().at(-1)).toStrictEqual({ isExternal: true, url: 'https://example.com/x' })
   })
 
-  it('PGE-12: switching back restores the member kept while the editor is open, and sends it alone', async () => {
+  it('COMPONENTS.PAGE-12: switching back restores the member kept while the editor is open, and sends it alone', async () => {
     const { sent } = openLink({ isExternal: false, pageName: 'about' })
     await kindToggle().click()
     await urlInput().fill('https://example.com/x')
@@ -55,13 +55,13 @@ describe('the link editor', () => {
     await expect.element(urlInput()).toHaveValue('https://example.com/x')
   })
 
-  it('PGE-12: choosing a page sends the page link', async () => {
+  it('COMPONENTS.PAGE-12: choosing a page sends the page link', async () => {
     const { sent } = openLink({ isExternal: false, pageName: '' })
     await pageSelect().selectOptions('home')
     expect(sent().at(-1)).toStrictEqual({ isExternal: false, pageName: 'home' })
   })
 
-  it('PGE-12: an external link opens with its URL, and switching it to a page sends an empty page name', async () => {
+  it('COMPONENTS.PAGE-12: an external link opens with its URL, and switching it to a page sends an empty page name', async () => {
     const { sent } = openLink({ isExternal: true, url: 'https://example.com' })
     await expect.element(urlInput()).toHaveValue('https://example.com')
     await kindToggle().click()

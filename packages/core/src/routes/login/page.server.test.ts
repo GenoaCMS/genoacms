@@ -46,7 +46,7 @@ beforeEach(() => {
 })
 
 describe('the login route', () => {
-  it('AUTHN-5: a signed-in user is redirected, and nothing they submit is processed', async () => {
+  it('CONTRACT.SIGNIN-5: a signed-in user is redirected, and nothing they submit is processed', async () => {
     const { load, actions } = await route()
     const cookies = untouchedCookies()
     const jar = cookies as unknown as Cookies
@@ -64,7 +64,7 @@ describe('the login route', () => {
     expect(cookies.delete).not.toHaveBeenCalled()
   })
 
-  it('AUTHN-16: starting again ends the sign-in and shows the first screen', async () => {
+  it('CONTRACT.SIGNIN-16: starting again ends the sign-in and shows the first screen', async () => {
     const { actions } = await route()
     const cookies = untouchedCookies() as unknown as Cookies
 
@@ -74,7 +74,7 @@ describe('the login route', () => {
     expect(signIn.submitSignIn).not.toHaveBeenCalled()
   })
 
-  it('AUTHN-5: each outcome has its answer', async () => {
+  it('CONTRACT.SIGNIN-5: each outcome has its answer', async () => {
     const { actions } = await route()
     const submit = async (outcome: Record<string, unknown>) => {
       signIn.submitSignIn.mockResolvedValueOnce(outcome)

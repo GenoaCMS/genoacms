@@ -34,21 +34,21 @@ interface ProviderError {
 
 const hasStatus = (error: unknown, status: number): boolean => (error as { code?: number })?.code === status
 
-// STO-13
+// GCP.STORAGE-13
 const isForbidden = ({ code, status, response }: ProviderError): boolean =>
   [code, status, response?.status].includes(HTTP_FORBIDDEN)
 
-// STO-13, GF8
+// GCP.STORAGE-13, GCP.F-8
 const isSigningDenial = ({ name, message }: ProviderError): boolean =>
   name === 'SigningError' && typeof message === 'string' && SIGNING_DENIAL.test(message)
 
-// STO-13
+// GCP.STORAGE-13
 function isAccessDenied (error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
   return isForbidden(error) || isSigningDenial(error)
 }
 
-// STO-13, STOR-17
+// GCP.STORAGE-13, CONTRACT.STORAGE-17
 async function rejectingAccessDenied<T> (reference: ObjectReference, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
@@ -58,7 +58,7 @@ async function rejectingAccessDenied<T> (reference: ObjectReference, call: () =>
   }
 }
 
-// STO-4, STO-7, STOR-16
+// GCP.STORAGE-4, GCP.STORAGE-7, CONTRACT.STORAGE-16
 async function rejectingMissing<T> (reference: ObjectReference, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
@@ -68,7 +68,7 @@ async function rejectingMissing<T> (reference: ObjectReference, call: () => Prom
   }
 }
 
-// STO-4, STO-13
+// GCP.STORAGE-4, GCP.STORAGE-13
 async function readVersion (reference: ObjectReference, file: File): Promise<string | undefined> {
   try {
     const [metadata] = await file.getMetadata()
@@ -80,11 +80,11 @@ async function readVersion (reference: ObjectReference, file: File): Promise<str
   }
 }
 
-// STO-6, GF46
+// GCP.STORAGE-6, GCP.F-46
 const unrepeatable = (payload: ObjectPayload): NodeJS.ReadableStream =>
   typeof payload === 'string' || Buffer.isBuffer(payload) ? Readable.from([payload]) : payload
 
-// STO-9
+// GCP.STORAGE-9
 function listingQuery (name: string, { limit, startAfter, pageToken }: DirectoryListingParams): GetFilesOptions {
   return {
     prefix: name,
@@ -96,12 +96,12 @@ function listingQuery (name: string, { limit, startAfter, pageToken }: Directory
   }
 }
 
-// STO-11, GF38
+// GCP.STORAGE-11, GCP.F-38
 function everyDepthPage (prefix: string, pageToken: string | undefined): GetFilesOptions {
   return pageToken === undefined ? { prefix, autoPaginate: false } : { prefix, autoPaginate: false, pageToken }
 }
 
-// STO-11, GF29
+// GCP.STORAGE-11, GCP.F-29
 async function deleteAtMost (concurrency: number, files: File[]): Promise<void> {
   let next = 0
   let failure: { error: unknown } | undefined
@@ -119,7 +119,7 @@ async function deleteAtMost (concurrency: number, files: File[]): Promise<void> 
   if (failure !== undefined) throw failure.error
 }
 
-// STO-11, GD7, GF29
+// GCP.STORAGE-11, GCP.D-7, GCP.F-29
 async function deleteEveryDepth (bucket: Bucket, prefix: string): Promise<void> {
   let pageToken: string | undefined
   do {
@@ -129,7 +129,7 @@ async function deleteEveryDepth (bucket: Bucket, prefix: string): Promise<void> 
   } while (pageToken !== undefined)
 }
 
-// STO-12, GD7, GF22
+// GCP.STORAGE-12, GCP.D-7, GCP.F-22
 async function moveEveryDepth (bucket: Bucket, prefix: string, newPrefix: string): Promise<void> {
   const [files] = await bucket.getFiles({ prefix })
   for (const file of files) await file.move(newPrefix + file.name.slice(prefix.length))
@@ -144,7 +144,7 @@ function createStorageRuntime (
   ctx: AdapterContext,
   readRetryOptions?: ReadRetryOptions
 ): Adapter {
-  // COM-4, STO-2
+  // GCP.SHARED-4, GCP.STORAGE-2
   const clientOptions = credentials === undefined ? { projectId } : { projectId, credentials }
   const storage = new Storage(clientOptions)
   const readStorage = new Storage({ ...clientOptions, retryOptions: { autoRetry: false } })
@@ -155,7 +155,7 @@ function createStorageRuntime (
     return storage.bucket(name)
   }
 
-  // STO-3, STOR-3
+  // GCP.STORAGE-3, CONTRACT.STORAGE-3
   const requireDirectoryName = (reference: ObjectReference, { allowRoot }: { allowRoot: boolean }): void => {
     if (!isDirectoryName(reference.name) || (!allowRoot && reference.name === '')) throw new NotADirectoryError(reference)
   }
@@ -166,7 +166,7 @@ function createStorageRuntime (
     return bucketInstance
   }
 
-  // STO-4, STO-14
+  // GCP.STORAGE-4, GCP.STORAGE-14
   const getObject: Adapter['getObject'] = async ({ bucket, name }) => {
     const bucketInstance = getBucket(bucket)
     const file = bucketInstance.file(name)
@@ -199,7 +199,7 @@ function createStorageRuntime (
     const file = bucketInstance.file(name)
 
     const { ifVersion, ifAbsent } = options ?? {}
-    // STO-6
+    // GCP.STORAGE-6
     const generation = ifAbsent === true ? 0 : ifVersion === undefined ? undefined : Number(ifVersion)
 
     try {
@@ -230,7 +230,7 @@ function createStorageRuntime (
       await rejectingMissing({ bucket, name }, async () => await file.delete()))
   }
 
-  // STO-9, GF21
+  // GCP.STORAGE-9, GCP.F-21
   const listDirectory: Adapter['listDirectory'] = async (reference, listingParams = {}) => {
     const bucketInstance = getDirectoryBucket(reference, { allowRoot: true })
     const { bucket, name } = reference
@@ -262,20 +262,20 @@ function createStorageRuntime (
     }
   }
 
-  // STO-10, CD10
+  // GCP.STORAGE-10, CONTRACT.D-10
   const createDirectory: Adapter['createDirectory'] = async (reference) => {
     const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
     const file = bucketInstance.file(`${reference.name}.folderPlaceholder`)
     await rejectingAccessDenied(reference, async () => await file.save(''))
   }
 
-  // STO-11
+  // GCP.STORAGE-11
   const deleteDirectory: Adapter['deleteDirectory'] = async (reference) => {
     const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
     await rejectingAccessDenied(reference, async () => { await deleteEveryDepth(bucketInstance, reference.name) })
   }
 
-  // STO-12
+  // GCP.STORAGE-12
   const moveDirectory: Adapter['moveDirectory'] = async (reference, newName) => {
     const bucketInstance = getDirectoryBucket(reference, { allowRoot: false })
     requireDirectoryName({ bucket: reference.bucket, name: newName }, { allowRoot: false })

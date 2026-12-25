@@ -1,0 +1,121 @@
+---
+type: architecture-index
+title: Components and pages
+namespace: COMPONENTS
+codes: []
+verified: 0402b88f
+---
+
+# Components and pages
+
+## Overview
+
+Components and pages are GenoaCMS's composed content. A **component** is a named, typed description
+of the values it accepts, its **attributes**. A **prebuilt** component's code lives in the consuming
+application. A **dynamic** component's code is written in the CMS, as the body of a function, and
+compiled by a language adapter. A **page** is a tree of component nodes, each holding a value for
+every attribute of its component. Publishing a component signs its description, and its compiled
+code when it has some. Building a page signs a tree that pins, for every node, the publication of
+its component current at that moment. A consumer, through `@genoacms/sdk`, verifies both and renders.
+
+```mermaid
+flowchart LR
+  user[User] & agent[Agent] --> catalog & pages
+  subgraph composed [Components and pages]
+    catalog["Component catalog<br/>what a component accepts"]
+    publication["Code and publication<br/>dynamic code, undo, signed releases"]
+    pages["Pages and the page editor<br/>trees of component nodes"]
+    build["Building and previewing<br/>signed trees, live drafts"]
+  end
+  catalog --> publication
+  publication -->|published components| pages
+  pages --> build
+  publication -->|pinned publications| build
+  build -->|signed documents, drafts| site[Consuming site]
+  click catalog "catalog.md"
+  click publication "publication.md"
+  click pages "pages.md"
+  click build "build-and-preview.md"
+  click agent "../agent-access.md"
+  click site "../sdk.md"
+```
+
+### Documents
+
+| Document | Covers | Statements |
+| :-- | :-- | :-- |
+| [Component catalog](catalog.md) | CATALOG | 15 |
+| [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 14 |
+| [Pages and the page editor](pages.md) | PAGE | 23 |
+| [Building and previewing a page](build-and-preview.md) | TREE, PREVIEW | 10 |
+
+### Use cases
+
+```mermaid
+flowchart LR
+  user[User]
+  site[Consuming site]
+  subgraph core [GenoaCMS core]
+    J-1([Describe a component])
+    J-2([Code a dynamic component])
+    J-3([Publish a component])
+    J-4([Delete a component])
+    J-5([Compose a page])
+    J-6([Build a page])
+    J-7([Delete pages])
+    J-8([Set a page's webhooks])
+    J-9([Preview a saved page])
+    J-10([Organize a page's node tree])
+  end
+  user --- J-1 & J-2 & J-3 & J-4 & J-5 & J-6 & J-7 & J-8 & J-9 & J-10
+  J-6 --- site
+  J-9 --- site
+  J-3 --- site
+  J-5 -. includes .-> J-3
+```
+
+| # | Use case | Actors | Ways it runs |
+| :-- | :-- | :-- | :-- |
+| J-1 | Describe a component | User | [J-1a](catalog.md#componentsj-1a--a-user-registers-a-component-and-gives-it-attributes) A user registers a component and gives it attributes<br/>[J-1b](catalog.md#componentsj-1b--a-user-undoes-and-redoes-a-change-of-the-header) A user undoes and redoes a change of the header<br/>[J-1c](catalog.md#componentsj-1c--a-user-limits-a-document-reference-to-some-collections) A user limits a document reference to some collections<br/>[J-1d](catalog.md#componentsj-1d--a-user-sets-prop-names-on-a-component) A user sets prop names on a component |
+| J-2 | Code a dynamic component | User | [J-2a](publication.md#componentsj-2a--a-user-codes-a-dynamic-component) A user codes a dynamic component<br/>[J-2b](publication.md#componentsj-2b--a-user-leaves-the-code-editor-with-unsaved-changes) A user leaves the code editor with unsaved changes<br/>[J-2c](publication.md#componentsj-2c--two-editors-save-the-same-body) Two editors save the same body |
+| J-3 | Publish a component | User, Consuming site | [J-3a](publication.md#componentsj-3a--a-user-publishes-a-dynamic-component) A user publishes a dynamic component<br/>[J-3b](publication.md#componentsj-3b--the-language-adapter-refuses-the-body) The language adapter refuses the body<br/>[J-3c](publication.md#componentsj-3c--a-user-publishes-a-prebuilt-component) A user publishes a prebuilt component<br/>[J-3d](publication.md#componentsj-3d--publishing-refuses-a-component-with-an-unqualified-prop-name) Publishing refuses a component with an unqualified prop name |
+| J-4 | Delete a component | User | [J-4a](catalog.md#componentsj-4a--a-user-deletes-a-component) A user deletes a component<br/>[J-4b](catalog.md#componentsj-4b--a-published-page-pins-the-component) A published page pins the component<br/>[J-4c](catalog.md#componentsj-4c--a-user-deletes-several-components-at-once) A user deletes several components at once |
+| J-5 | Compose a page | User | [J-5a](pages.md#componentsj-5a--a-user-creates-a-page-from-a-published-component) A user creates a page from a published component<br/>[J-5b](pages.md#componentsj-5b--a-user-composes-the-pages-nodes) A user composes the page's nodes<br/>[J-5c](pages.md#componentsj-5c--a-user-undoes-and-redoes-a-page) A user undoes and redoes a page<br/>[J-5d](pages.md#componentsj-5d--a-user-references-documents-on-a-page) A user references documents on a page<br/>[J-5e](pages.md#componentsj-5e--an-author-edits-a-working-page-draft-across-nodes-and-saves-in-one-round-trip) An author edits a working page draft across nodes and saves in one round trip |
+| J-6 | Build a page | User, Consuming site | [J-6a](build-and-preview.md#componentsj-6a--a-user-builds-a-page-and-a-consuming-site-reads-it) A user builds a page, and a consuming site reads it<br/>[J-6b](build-and-preview.md#componentsj-6b--a-user-builds-a-page-that-lists-webhook-urls-and-every-consuming-site-is-told) A user builds a page that lists webhook URLs, and every consuming site is told<br/>[J-6c](build-and-preview.md#componentsj-6c--a-webhook-fails-and-the-build-succeeds-and-says-so) A webhook fails, and the build succeeds and says so |
+| J-7 | Delete pages | User | [J-7a](pages.md#componentsj-7a--a-user-deletes-pages) A user deletes pages |
+| J-8 | Set a page's webhooks | User | [J-8a](pages.md#componentsj-8a--a-publisher-sets-a-pages-webhook-urls) A publisher sets a page's webhook URLs<br/>[J-8b](pages.md#componentsj-8b--a-url-whose-origin-the-policy-does-not-list-is-refused) A URL whose origin the policy does not list is refused |
+| J-9 | Preview a saved page | User, Consuming site | [J-9a](build-and-preview.md#componentsj-9a--a-user-sees-the-page-in-the-consuming-site-while-editing-it) A user sees the page in the consuming site while editing it<br/>[J-9b](build-and-preview.md#componentsj-9b--no-draft-can-be-built-or-the-site-refuses-one) No draft can be built, or the site refuses one<br/>[J-9c](build-and-preview.md#componentsj-9c--a-preview-url-that-is-not-http-or-https-or-that-holds-credentials-is-refused-and-one-stored-is-not-framed) A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed |
+| J-10 | Organize a page's node tree | User | [J-10a](pages.md#componentsj-10a--an-author-duplicates-and-moves-a-node-through-the-tree-outline) An author duplicates and moves a node through the tree outline |
+
+### Where things are stored
+
+```
+registrar ──CATALOG──▶ .genoacms/components/headers/<uid>.json (+ .history)
+editor ────CODE──▶ .genoacms/components/dynamic/<uid>/data.json (+ history.json)
+                          │ header + body ── language adapter: analyze, compile (PUBLICATION-3)
+publish ───PUBLICATION──▶ .genoacms/components/public/<uid>/<publicationId>.json   signed, written once
+                  .genoacms/components/publications/<uid>.json            pointer, rewritten
+pages ─────PAGE──▶ .genoacms/pages/entries/<name>                         draft tree, with history
+build ─────TREE──▶ .genoacms/pages/readables/<name>                       signed tree, pins publications
+                  .genoacms/pages/builds/<name>                          digest of the contents built (PREVIEW-5)
+preview ───PREVIEW──▶ nothing stored: a draft of the working copy, signed in the browser, posted to the site in the editor's frame
+                                         ▲
+consumer (@genoacms/sdk) reads the two signed documents, verifies, renders
+```
+
+Every path is in the default bucket. Out of scope, and specified elsewhere or not yet at all: the
+attribute vocabulary's types, which `@genoacms/internal/attributes` declares and this document
+quotes; the language adapter contract and the static analysis ruleset (`@genoacms/internal`,
+RFC-0011); the security policy that supplies the guard ceilings and the allowed origins; signing
+keys, the key registry and the envelope (no document yet; [`collections.md`](../collections.md) COLLECTIONS.CATALOG-7
+uses the same envelope); the grant model behind the permissions named here (no document yet); the
+consumer SDK's verification and rendering, and how a site receives a draft ([`sdk.md`](../sdk.md) SDK.PREVIEW); the storage browser that answers file
+pickers ([`storage.md`](../storage.md)).
+
+## Specification
+
+None.
+
+## Decisions
+
+None.

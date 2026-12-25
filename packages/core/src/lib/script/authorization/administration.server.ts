@@ -52,7 +52,7 @@ interface Loaded<T> {
   version?: string
 }
 
-// ADM-1
+// ACCESS.CHANGE-1
 function refuse (reason: string, cause?: unknown): { ok: false, reason: string } {
   logRefusedManifest(reason, cause)
   return { ok: false, reason }
@@ -103,7 +103,7 @@ interface AdministrationState {
   /** Stored roles only. Declared ones are never written, so they are not in here. */
   roles: Role[]
   users: UserRecord[]
-  /** Stored agents as users with no email: the holders of a role that AGT-5 protects. */
+  /** Stored agents as users with no email: the holders of a role that AGENT.ACCOUNT-5 protects. */
   agents: UserRecord[]
   /**
    * What Tier 1 declares.
@@ -118,7 +118,7 @@ interface AdministrationState {
 }
 
 async function loadAdministrationState (): Promise<AdministrationResult<AdministrationState>> {
-  // ADM-1, ZD14
+  // ACCESS.CHANGE-1, ACCESS.D-14
   const [roles, users, stored] = await Promise.all([
     loadRoles(),
     loadUsers(),
@@ -206,7 +206,7 @@ const updateRole = async (role: Role): Promise<AdministrationResult<void>> =>
 const deleteRole = async (name: string): Promise<AdministrationResult<void>> =>
   await applyToRoles(state => removeRole(state.roles, [...state.users, ...state.agents], name, declaredRoleNames(state.declared)))
 
-// ENF-3
+// ACCESS.CHECK-3
 const upsertAccount = async (
   record: UserRecord,
   authorizeRoleChange: (changesRoles: boolean, existed: boolean) => void,

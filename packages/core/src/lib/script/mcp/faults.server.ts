@@ -58,7 +58,7 @@ const unreachable = (service: Service): FailureRow => ({
   message: `tools/failed: The ${service} could not be reached. It may be a short outage. ${ADVICE}`
 })
 
-// MCP-4, TD10
+// AGENT.ENDPOINT-4, AGENT.D-10
 const FAILURE_ROWS: FailureRow[] = [
   {
     fits: someCause(link => link.name === 'UnsupportedQueryError'),
@@ -116,7 +116,7 @@ function logFailure (toolName: string, error: unknown, errorId: string): void {
   logErrorWithId(error, errorId)
 }
 
-/** Logs the error under a new reference and returns the text the agent gets (MCP-4). */
+/** Logs the error under a new reference and returns the text the agent gets (AGENT.ENDPOINT-4). */
 function reportFault (toolName: string, error: unknown): string {
   const errorId = randomUUID()
   logFailure(toolName, error, errorId)

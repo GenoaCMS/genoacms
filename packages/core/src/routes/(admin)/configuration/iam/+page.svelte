@@ -45,7 +45,7 @@
 
   let linking = $state<string | undefined>()
 
-  // PKY-10
+  // PASSKEYS.KEY-10
   const enhanceSetupLink = (account: UserRecord): SubmitFunction => () => {
     linking = account.subject
     return async ({ result }) => {

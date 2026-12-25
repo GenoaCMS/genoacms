@@ -72,7 +72,7 @@ beforeEach(() => {
 })
 
 describe('administering agents', () => {
-  it('AGT-3: creating an agent stores its hash, never its token, and shows the token once', async () => {
+  it('AGENT.ACCOUNT-3: creating an agent stores its hash, never its token, and shows the token once', async () => {
     const { createAgent } = await administration()
 
     const created = await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
@@ -88,7 +88,7 @@ describe('administering agents', () => {
     expect(memory.allText()).not.toContain(created.token)
   })
 
-  it('AGT-3: names are checked and unique across declared and stored agents', async () => {
+  it('AGENT.ACCOUNT-3: names are checked and unique across declared and stored agents', async () => {
     const { createAgent } = await administration()
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
 
@@ -99,7 +99,7 @@ describe('administering agents', () => {
     expect(Object.keys(await storedAgents()).sort()).toEqual([`agent:${'a'.repeat(63)}`, 'agent:writer'])
   })
 
-  it('AGT-3: a reissued token replaces the old one, and a revoked agent is gone', async () => {
+  it('AGENT.ACCOUNT-3: a reissued token replaces the old one, and a revoked agent is gone', async () => {
     const { createAgent, reissueAgentToken, revokeAgent } = await administration()
     const { agentForToken } = await authentication()
     const created = await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
@@ -116,7 +116,7 @@ describe('administering agents', () => {
     expect(await storedAgents()).not.toHaveProperty('agent:writer')
   })
 
-  it('AGT-3: a declared agent cannot be changed', async () => {
+  it('AGENT.ACCOUNT-3: a declared agent cannot be changed', async () => {
     const { reissueAgentToken, updateAgent, revokeAgent } = await administration()
     const refusal = 'agents/declared: agent:e2e-builder is declared in genoa.config.'
 
@@ -125,7 +125,7 @@ describe('administering agents', () => {
     await expect(revokeAgent(administrator, 'agent:e2e-builder')).rejects.toThrow(refusal)
   })
 
-  it('AGT-3: administering agents needs config:users:manage', async () => {
+  it('AGENT.ACCOUNT-3: administering agents needs config:users:manage', async () => {
     const { createAgent, reissueAgentToken, updateAgent, revokeAgent } = await administration()
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
     const before = memory.snapshot()
@@ -140,7 +140,7 @@ describe('administering agents', () => {
 })
 
 describe('the Tier-1 lock', () => {
-  it('TIR-4, AGT-3: agent mutations are refused when authorization.lockRoles is true', async () => {
+  it('ACCESS.DECLARATION-4, AGENT.ACCOUNT-3: agent mutations are refused when authorization.lockRoles is true', async () => {
     const { createAgent, updateAgent, reissueAgentToken, revokeAgent } = await administration()
     await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
     const before = memory.snapshot()
@@ -154,14 +154,14 @@ describe('the Tier-1 lock', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('TIR-4: the permission check comes before the lock', async () => {
+  it('ACCESS.DECLARATION-4: the permission check comes before the lock', async () => {
     const { createAgent } = await administration()
     hooks.locked = true
 
     await expect(createAgent(nobody, { name: 'other', label: 'O', roles: [] })).rejects.toBeInstanceOf(PermissionDeniedError)
   })
 
-  it('TIR-4, AGT-3: the lock comes before config:roles:manage', async () => {
+  it('ACCESS.DECLARATION-4, AGENT.ACCOUNT-3: the lock comes before config:roles:manage', async () => {
     const { createAgent } = await administration()
     hooks.locked = true
 
@@ -176,7 +176,7 @@ describe('the roles of agents', () => {
     expect(error).toMatchObject({ permission: 'config:roles:manage' })
   }
 
-  it('AGT-3, ZF5: an account manager cannot create an agent with roles', async () => {
+  it('AGENT.ACCOUNT-3, ACCESS.F-5: an account manager cannot create an agent with roles', async () => {
     const { createAgent } = await administration()
     const before = memory.snapshot()
 
@@ -185,7 +185,7 @@ describe('the roles of agents', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('AGT-3: an account manager creates an agent with no roles', async () => {
+  it('AGENT.ACCOUNT-3: an account manager creates an agent with no roles', async () => {
     const { createAgent } = await administration()
 
     const created = await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
@@ -194,7 +194,7 @@ describe('the roles of agents', () => {
     expect((await storedAgents())['agent:writer'].roles).toEqual([])
   })
 
-  it("AGT-3, ZF5: an account manager cannot change an agent's roles", async () => {
+  it("AGENT.ACCOUNT-3, ACCESS.F-5: an account manager cannot change an agent's roles", async () => {
     const { createAgent, updateAgent } = await administration()
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
     await createAgent(bothAdministrator, { name: 'reader', label: 'R', roles: ['Builder'] })
@@ -206,7 +206,7 @@ describe('the roles of agents', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it("AGT-3: an account manager changes an agent's label when the roles stay", async () => {
+  it("AGENT.ACCOUNT-3: an account manager changes an agent's label when the roles stay", async () => {
     const { createAgent, updateAgent } = await administration()
     await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
 
@@ -215,13 +215,13 @@ describe('the roles of agents', () => {
     expect((await storedAgents())['agent:writer']).toMatchObject({ label: 'W2', roles: ['Builder'] })
   })
 
-  it('AGT-3: the role check comes before the roles are checked', async () => {
+  it('AGENT.ACCOUNT-3: the role check comes before the roles are checked', async () => {
     const { createAgent } = await administration()
 
     await expectRoleManagementDenied(createAgent(administrator, { name: 'writer', label: 'W', roles: ['NoSuchRole'] }))
   })
 
-  it('AGT-3, ZF5: an account manager cannot reissue the token of an agent with roles', async () => {
+  it('AGENT.ACCOUNT-3, ACCESS.F-5: an account manager cannot reissue the token of an agent with roles', async () => {
     const { createAgent, reissueAgentToken } = await administration()
     const { agentForToken } = await authentication()
     const created = await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
@@ -233,7 +233,7 @@ describe('the roles of agents', () => {
     expect(await agentForToken(created.token)).toBe('agent:writer')
   })
 
-  it('AGT-3: an account manager reissues the token of an agent with no roles', async () => {
+  it('AGENT.ACCOUNT-3: an account manager reissues the token of an agent with no roles', async () => {
     const { createAgent, reissueAgentToken } = await administration()
     const { agentForToken } = await authentication()
     const created = await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
@@ -244,7 +244,7 @@ describe('the roles of agents', () => {
     expect(await agentForToken(created.token)).toBeUndefined()
   })
 
-  it('AGT-3: an account manager revokes an agent with roles', async () => {
+  it('AGENT.ACCOUNT-3: an account manager revokes an agent with roles', async () => {
     const { createAgent, revokeAgent } = await administration()
     const { agentForToken } = await authentication()
     const created = await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
@@ -255,7 +255,7 @@ describe('the roles of agents', () => {
     expect(await agentForToken(created.token)).toBeUndefined()
   })
 
-  it("AGT-3: a holder of both creates and changes an agent's roles", async () => {
+  it("AGENT.ACCOUNT-3: a holder of both creates and changes an agent's roles", async () => {
     const { createAgent, updateAgent } = await administration()
 
     await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
@@ -283,7 +283,7 @@ describe('the roles of agents, after the audit', () => {
     expect(error).toMatchObject({ permission })
   }
 
-  it('AGT-5: assigning an agent a role beyond the ceiling is refused', async () => {
+  it('AGENT.ACCOUNT-5: assigning an agent a role beyond the ceiling is refused', async () => {
     const { createAgent, updateAgent } = await administration()
     declared.roles.Keys = [{ permission: 'pages:read', resource: '*' }, { permission: 'config:keys:manage', resource: '*' }]
     await createAgent(bothAdministrator, { name: 'seed', label: 'S', roles: [] })
@@ -298,7 +298,7 @@ describe('the roles of agents, after the audit', () => {
     expect(memory.snapshot()).toEqual(stored)
   })
 
-  it('AGT-3, TF5: a repeated role is refused', async () => {
+  it('AGENT.ACCOUNT-3, AGENT.F-5: a repeated role is refused', async () => {
     const { createAgent, updateAgent } = await administration()
     await createAgent(bothAdministrator, { name: 'seed', label: 'S', roles: [] })
     const empty = memory.snapshot()
@@ -311,7 +311,7 @@ describe('the roles of agents, after the audit', () => {
     expect((await storedAgents())['agent:writer'].roles).toEqual(['Builder'])
   })
 
-  it('AGT-3, TF6: a change that loses a race writes nothing', async () => {
+  it('AGENT.ACCOUNT-3, AGENT.F-6: a change that loses a race writes nothing', async () => {
     const { createAgent, reissueAgentToken, updateAgent } = await administration()
     const { agentForToken } = await authentication()
     const created = await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
@@ -332,7 +332,7 @@ describe('the roles of agents, after the audit', () => {
     expect(Object.keys(await storedAgents()).sort()).toEqual(['agent:third', 'agent:writer'])
   })
 
-  it('AGT-3, TF6: the checks run in the stated order', async () => {
+  it('AGENT.ACCOUNT-3, AGENT.F-6: the checks run in the stated order', async () => {
     const { createAgent, reissueAgentToken, updateAgent } = await administration()
 
     await expectDenied('config:users:manage', createAgent(nobody, { name: 'Bad!', label: 'B', roles: ['Builder'] }))
@@ -346,7 +346,7 @@ describe('the roles of agents, after the audit', () => {
     await expectDenied('config:roles:manage', updateAgent(administrator, 'agent:writer', { label: 'W', roles: ['NoSuchRole'] }))
   })
 
-  it('RES-4: updateAgent and revokeAgent invalidate the local grant cache immediately', async () => {
+  it('ACCESS.RESOLUTION-4: updateAgent and revokeAgent invalidate the local grant cache immediately', async () => {
     const { createAgent, updateAgent, revokeAgent } = await administration()
     const { getAuthContext, forgetAllSubjects } = await importModule('#lib/script/authorization/grants.server.js')
     hooks.grantCacheSeconds = 300

@@ -1,7 +1,7 @@
 import { REGISTRY_SEQUENCE_SECRET } from './secretNames'
 import { MARK_FORMAT, readMark, checkAndAdvanceMark, recordMark, type MarkVerdict } from './sequenceMark.server'
 
-/** The key manifest's mark (REG-4). */
+/** The key manifest's mark (SIGNING.REGISTRY-4). */
 
 type SequenceVerdict = MarkVerdict
 

@@ -58,7 +58,7 @@ const linkingTo = (...names: string[]) => pageEntry('home', 'root', [
 ])
 
 describe('signing a preview grant', () => {
-  it('DRF-1, PGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages', async () => {
     const { signPreviewGrant } = await grantService()
     const { issueUserPreviewGrant, getUserPageEntry } = await userService()
     const page = await getUserPageEntry(principal(['*']), 'home')
@@ -94,7 +94,7 @@ describe('signing a preview grant', () => {
     expect(memory.names().sort()).toEqual(names)
   })
 
-  it('DRF-1: a linked page that does not exist is left out of the lookups', async () => {
+  it('COMPONENTS.PREVIEW-1: a linked page that does not exist is left out of the lookups', async () => {
     const { signPreviewGrant } = await grantService()
     const { getUserPageEntry } = await userService()
     storePage(linkingTo('about', 'ghost'))
@@ -105,7 +105,7 @@ describe('signing a preview grant', () => {
     expect(context.pageURLs).toEqual({ about: 'https://site.example/about' })
   })
 
-  it('DRF-1: a linked page without a preview URL is in the lookups, with an empty one', async () => {
+  it('COMPONENTS.PREVIEW-1: a linked page without a preview URL is in the lookups, with an empty one', async () => {
     const { issueUserPreviewGrant } = await userService()
     storePage({ ...pageEntry('plain', 'root', [node('root', card)]), previewURL: '' })
     storePage(linkingTo('plain'))
@@ -113,14 +113,14 @@ describe('signing a preview grant', () => {
     expect((await issueUserPreviewGrant(principal(['*']), 'home', publicKey)).pageURLs).toEqual({ plain: '' })
   })
 
-  it('DRF-1: a linked page that cannot be read fails the grant', async () => {
+  it('COMPONENTS.PREVIEW-1: a linked page that cannot be read fails the grant', async () => {
     const { issueUserPreviewGrant } = await userService()
     refuseStorage('getObject', '.genoacms/pages/entries/about', 'storage is down')
 
     await expect(issueUserPreviewGrant(principal(['*']), 'home', publicKey)).rejects.toThrow('storage')
   })
 
-  it('DRF-1: a key in another spelling of the same bytes is refused', async () => {
+  it('COMPONENTS.PREVIEW-1: a key in another spelling of the same bytes is refused', async () => {
     const { issueUserPreviewGrant } = await userService()
     const issue = async (key: string): Promise<unknown> => await issueUserPreviewGrant(principal(['*']), 'home', key)
 

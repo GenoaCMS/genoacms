@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 describe('storage tools', () => {
-  it('TOL-24: buckets are listed, and a directory is listed one page at a time without URLs', async () => {
+  it('AGENT.TOOL-24: buckets are listed, and a directory is listed one page at a time without URLs', async () => {
     memory.set('a/1.txt', 'x')
     memory.set('a/2.txt', 'yy')
     memory.set('a/b/3.txt', 'zzz')
@@ -68,7 +68,7 @@ describe('storage tools', () => {
     expect(listing.directories).toEqual(['a/b/'])
   })
 
-  it('TOL-25: an object is read through a signed URL that expires in an hour', async () => {
+  it('AGENT.TOOL-25: an object is read through a signed URL that expires in an hour', async () => {
     memory.set('a/1.txt', 'x')
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
@@ -81,7 +81,7 @@ describe('storage tools', () => {
     })
   })
 
-  it('TOL-26: text and base64 contents are stored as bytes', async () => {
+  it('AGENT.TOOL-26: text and base64 contents are stored as bytes', async () => {
     const uploads = vi.spyOn(memoryProviders, 'uploadObject')
 
     expect(await useTool(agent, 'upload_object', { bucket, name: 'u/text.txt', content: 'Návod 😀' })).toEqual({ name: 'u/text.txt' })
@@ -94,7 +94,7 @@ describe('storage tools', () => {
     expect(memory.has('u/bytes')).toBe(true)
   })
 
-  it('TOL-26: an existing object is replaced only with overwrite', async () => {
+  it('AGENT.TOOL-26: an existing object is replaced only with overwrite', async () => {
     memory.set('a/1.txt', 'old')
 
     expect(await callTool(agent, 'upload_object', { bucket, name: 'a/1.txt', content: 'new' }))
@@ -105,7 +105,7 @@ describe('storage tools', () => {
     expect(memory.text('a/1.txt')).toBe('new')
   })
 
-  it('TOL-26: oversized and malformed contents are refused and nothing is written', async () => {
+  it('AGENT.TOOL-26: oversized and malformed contents are refused and nothing is written', async () => {
     expect(await callTool(agent, 'upload_object', { bucket, name: 'u/big.txt', content: 'a'.repeat(MAX_BYTES + 1) }))
       .toMatchObject({ isError: true, text: 'storage/too-large: 4194305 bytes exceed 4194304' })
     expect(await callTool(agent, 'upload_object', { bucket, name: 'u/bad', content: 'no t', encoding: 'base64' }))
@@ -113,7 +113,7 @@ describe('storage tools', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('TOL-27: an object is moved and deleted, and a missing one fails as not found', async () => {
+  it('AGENT.TOOL-27: an object is moved and deleted, and a missing one fails as not found', async () => {
     memory.set('a/1.txt', 'x')
 
     expect(await useTool(agent, 'move_object', { bucket, name: 'a/1.txt', destination: 'c/1.txt' })).toEqual({})
@@ -123,7 +123,7 @@ describe('storage tools', () => {
       .toMatchObject({ isError: true, text: `storage/not-found: ${bucket}/c/1.txt` })
   })
 
-  it('TOL-28: directories are created, moved and deleted recursively', async () => {
+  it('AGENT.TOOL-28: directories are created, moved and deleted recursively', async () => {
     memory.set('a/1.txt', 'x')
     memory.set('a/b/3.txt', 'z')
     const remaining = (prefix: string): string[] => memory.names().filter(name => name.startsWith(prefix))
@@ -136,7 +136,7 @@ describe('storage tools', () => {
     expect(remaining('e/')).toEqual([])
   })
 
-  it('TOL-28: the root cannot be moved or deleted', async () => {
+  it('AGENT.TOOL-28: the root cannot be moved or deleted', async () => {
     memory.set('a/1.txt', 'x')
     const before = memory.snapshot()
 
@@ -147,7 +147,7 @@ describe('storage tools', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('TOL-24 to TOL-28: changes under .genoacms are refused as STS-5 says', async () => {
+  it('AGENT.TOOL-24 to AGENT.TOOL-28: changes under .genoacms are refused as STORAGE.BUCKET-5 says', async () => {
     memory.set('.genoacms/x', 'state')
     const before = memory.snapshot()
 
@@ -158,7 +158,7 @@ describe('storage tools', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('TOL-27, TF2: a move onto an existing object needs overwrite', async () => {
+  it('AGENT.TOOL-27, AGENT.F-2: a move onto an existing object needs overwrite', async () => {
     memory.set('a', 'from')
     memory.set('b', 'to')
     const before = memory.snapshot()
@@ -172,7 +172,7 @@ describe('storage tools', () => {
     expect(memory.text('b')).toBe('from')
   })
 
-  it('TOL-28, TF2, TF3: a directory move needs overwrite, never goes into itself, and the root is not created', async () => {
+  it('AGENT.TOOL-28, AGENT.F-2, AGENT.F-3: a directory move needs overwrite, never goes into itself, and the root is not created', async () => {
     memory.set('d/y', 'from')
     memory.set('e/x', 'to')
     memory.set('p/q', 'inside')
@@ -192,7 +192,7 @@ describe('storage tools', () => {
     expect(memory.names()).not.toContain('d/y')
   })
 
-  it('TOL-26, TF4: wrapped and URL-safe base64 are refused', async () => {
+  it('AGENT.TOOL-26, AGENT.F-4: wrapped and URL-safe base64 are refused', async () => {
     for (const content of ['QUJD\nREVG', '-_8=']) {
       expect(await callTool(agent, 'upload_object', { bucket, name: 'u/bad', content, encoding: 'base64' }), content)
         .toMatchObject({ isError: true, text: expect.stringMatching(/^storage\/invalid-content:/) })
@@ -200,7 +200,7 @@ describe('storage tools', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it('TOL-29: each storage tool demands its permission', async () => {
+  it('AGENT.TOOL-29: each storage tool demands its permission', async () => {
     memory.set('a/1.txt', 'x')
     const before = memory.snapshot()
     const demands: Array<[string, Record<string, unknown>, Permission]> = [
@@ -224,7 +224,7 @@ describe('storage tools', () => {
     expect(await useTool(principal([], 'agent:nobody'), 'list_buckets', {})).toEqual([])
   })
 
-  it('TOL-24: a bucket the config lacks is a refusal in every storage tool', async () => {
+  it('AGENT.TOOL-24: a bucket the config lacks is a refusal in every storage tool', async () => {
     lackBucket('nowhere')
 
     for (const [tool, args] of CALLS_ON_A_BUCKET) {
@@ -233,7 +233,7 @@ describe('storage tools', () => {
     }
   })
 
-  it('TOL-27: a missing object is a refusal when moved or deleted', async () => {
+  it('AGENT.TOOL-27: a missing object is a refusal when moved or deleted', async () => {
     const calls: Array<[string, Record<string, unknown>]> = [
       ['move_object', { bucket, name: 'x.txt', destination: 'y.txt' }],
       ['move_object', { bucket, name: 'x.txt', destination: 'y.txt', overwrite: true }],
@@ -246,7 +246,7 @@ describe('storage tools', () => {
     }
   })
 
-  it('TOL-26, TOL-27: errors of an adapter\'s own copy of the contracts are refusals', async () => {
+  it('AGENT.TOOL-26, AGENT.TOOL-27: errors of an adapter\'s own copy of the contracts are refusals', async () => {
     const missing = Object.assign(fromAnotherCopy('ObjectNotFoundError'), { message: `storage/not-found: ${bucket}/x.txt` })
     vi.spyOn(memoryProviders, 'uploadObject').mockRejectedValue(fromAnotherCopy('PreconditionFailedError'))
     vi.spyOn(memoryProviders, 'moveObject').mockRejectedValue(missing)

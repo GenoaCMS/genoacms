@@ -2,7 +2,7 @@
   import { page } from '$app/state'
   import { Card } from '#lib/components/ui/index.js'
 
-  // SHL-2
+  // SHELL.PAGE-2
   const message = $derived(page.error?.message ?? 'An error occurred.')
   const errorId = $derived(page.error?.errorId)
 </script>

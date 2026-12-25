@@ -13,7 +13,7 @@
   }
   const { children }: Props = $props()
 
-  // SHL-1
+  // SHELL.PAGE-1
   onMount(() => { document.documentElement.dataset.hydrated = '' })
 </script>
 

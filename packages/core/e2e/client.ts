@@ -88,7 +88,7 @@ export async function signIn (server: RunningServer, email: string, password: st
   return submittedOf(await post(server, { path, body, from })).answer
 }
 
-/** Submits a later step of the pending sign-in whose token is the cookie (AUTHN-16). */
+/** Submits a later step of the pending sign-in whose token is the cookie (CONTRACT.SIGNIN-16). */
 export async function submitStep (server: RunningServer, cookie: string, option: string, values: Record<string, string>, from?: string): Promise<Submitted> {
   const pending = createHash('sha256').update(cookie, 'utf8').digest('hex')
   const body = new URLSearchParams([['pending', pending], ...postedFields(values)])

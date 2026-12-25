@@ -127,7 +127,7 @@ const ERROR_ID = '3f2a6c1e-9b1d-4c2e-8f7a-0a1b2c3d4e5f'
 const missing = () => listed({ search: titled('Hel'), missingIndex: { errorId: ERROR_ID } })
 
 describe('the listing during a search', () => {
-  it('OJ1f, LST-7: a missing index shows no count and no rows', async () => {
+  it('COLLECTIONS.J-1f, COLLECTIONS.LIST-7: a missing index shows no count and no rows', async () => {
     const copied: string[] = []
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(async text => { copied.push(text) })
 
@@ -146,7 +146,7 @@ describe('the listing during a search', () => {
     expect(copied).toEqual([ERROR_ID])
   })
 
-  it('LST-7: a refused copy is reported', async () => {
+  it('COLLECTIONS.LIST-7: a refused copy is reported', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('refused', 'NotAllowedError'))
     const reported = vi.spyOn(toaster, 'error')
     await open(missing())
@@ -157,7 +157,7 @@ describe('the listing during a search', () => {
     expect(button('Copied').elements()).toHaveLength(0)
   })
 
-  it('LST-7: a search without a match says what a text has to be', async () => {
+  it('COLLECTIONS.LIST-7: a search without a match says what a text has to be', async () => {
     await open(listed({ search: [{ field: 'title', value: 'Hel' }, { field: 'body', value: 'lo' }, { field: 'status', value: 'draft' }] }))
 
     await expect.element(page.getByText('No documents match this search')).toBeVisible()
@@ -167,7 +167,7 @@ describe('the listing during a search', () => {
     expect(shownIds()).toEqual([])
   })
 
-  it('LST-7: another search is shown from its top', async () => {
+  it('COLLECTIONS.LIST-7: another search is shown from its top', async () => {
     const answer = awaited()
     const props = await open(listed({ search: titled('Title'), documents: documentsOf('first', 40), next: 't2' }), fixedHeight(400))
     await expect.poll(() => shownIds().length).toBe(40)
@@ -191,7 +191,7 @@ describe('the listing during a search', () => {
     expect(listing().scrollHeight).toBeGreaterThan(listing().clientHeight)
   })
 
-  it('LST-9: Show more continues the same search', async () => {
+  it('COLLECTIONS.LIST-9: Show more continues the same search', async () => {
     nextPage.mockReturnValue(queryOf(Promise.resolve({ documents: [documentOf('second')] })))
     await open(listed({ search: titled('Title'), documents: [documentOf('first')], next: 't2' }))
 
@@ -201,7 +201,7 @@ describe('the listing during a search', () => {
     expect(nextPage.mock.calls).toEqual([[{ collectionName: 'articles', pageToken: 't2', search: titled('Title') }]])
   })
 
-  it('LST-9: an answer that arrives after another search is dropped', async () => {
+  it('COLLECTIONS.LIST-9: an answer that arrives after another search is dropped', async () => {
     const answer = awaited()
     const props = await open(listed({ search: titled('Title'), documents: [documentOf('first')], next: 't2' }))
     await button('Show more').click()

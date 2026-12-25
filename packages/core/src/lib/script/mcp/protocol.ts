@@ -15,7 +15,7 @@ interface JsonRpcResponse {
   error?: { code: number, message: string, data?: unknown }
 }
 
-/** What the endpoint does around a tool call: `onDenied` is awaited when a tool is refused a permission (ACT-4). */
+/** What the endpoint does around a tool call: `onDenied` is awaited when a tool is refused a permission (ACTIVITY.RECORD-4). */
 interface MessageOptions {
   onDenied: (ctx: AuthContext, error: PermissionDeniedError) => Promise<void>
 }
@@ -53,8 +53,8 @@ async function run (tool: Tool, context: AuthContext, args: Record<string, unkno
     const output = await tool.handler(context, args)
     return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output }
   } catch (error) {
-    if (error instanceof PermissionDeniedError) await options.onDenied(context, error) // ACT-4
-    return toolError(refusalText(error) ?? reportFault(tool.name, error)) // MCP-4
+    if (error instanceof PermissionDeniedError) await options.onDenied(context, error) // ACTIVITY.RECORD-4
+    return toolError(refusalText(error) ?? reportFault(tool.name, error)) // AGENT.ENDPOINT-4
   }
 }
 
@@ -88,7 +88,7 @@ async function dispatch (id: RequestId, method: string, params: unknown, context
   }
 }
 
-/** MCP-1, MCP-4: one parsed JSON-RPC message; `undefined` for a notification. */
+/** AGENT.ENDPOINT-1, AGENT.ENDPOINT-4: one parsed JSON-RPC message; `undefined` for a notification. */
 async function handleMessage (message: unknown, context: AuthContext, registry: readonly Tool[], options: MessageOptions): Promise<JsonRpcResponse | undefined> {
   if (!isObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
     return failure(isObject(message) && (typeof message.id === 'string' || typeof message.id === 'number') ? message.id : null, INVALID_REQUEST, 'Invalid Request')

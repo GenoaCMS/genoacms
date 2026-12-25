@@ -18,7 +18,7 @@
 
   interface Row { id: string, link: LinkAttributeValue }
 
-  // PGE-22, PGE-12
+  // COMPONENTS.PAGE-22, COMPONENTS.PAGE-12
   let rows = $state.raw<Row[]>(untrack(() => (data.value ?? []).map(link => ({ id: crypto.randomUUID(), link: structuredClone($state.snapshot(link)) }))))
   const showAddLink = $derived(!data.schema.maxItems || rows.length < data.schema.maxItems)
 

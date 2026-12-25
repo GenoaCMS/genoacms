@@ -24,7 +24,7 @@ function textShownFor (shown: ShownError): string {
 }
 
 describe('the root error page', () => {
-  it('SHL-2: error page renders status, message, and correlation ID when present', () => {
+  it('SHELL.PAGE-2: error page renders status, message, and correlation ID when present', () => {
     const errorId = '0b6f5a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b'
 
     const text = textShownFor({ status: 403, error: { message: 'The storage service refused access.', errorId } })
@@ -34,7 +34,7 @@ describe('the root error page', () => {
     expect(text).toContain(`Reference: ${errorId}`)
   })
 
-  it('SHL-2: error page shows no reference without a correlation ID', () => {
+  it('SHELL.PAGE-2: error page shows no reference without a correlation ID', () => {
     const text = textShownFor({ status: 404, error: { message: 'Not Found' } })
 
     expect(document.querySelector('h1')?.textContent).toBe('404')
@@ -42,7 +42,7 @@ describe('the root error page', () => {
     expect(text).not.toContain('Reference:')
   })
 
-  it('SHL-2: error page falls back to a generic message when error is null', () => {
+  it('SHELL.PAGE-2: error page falls back to a generic message when error is null', () => {
     const text = textShownFor({ status: 500, error: null })
 
     expect(document.querySelector('h1')?.textContent).toBe('500')

@@ -1,6 +1,6 @@
 type Service = 'storage service' | 'database' | 'secret store' | 'configuration'
 
-// MCP-4, TD10
+// AGENT.ENDPOINT-4, AGENT.D-10
 const notedServices = new WeakMap<object, Service>()
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null

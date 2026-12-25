@@ -1,4 +1,4 @@
-// PGE-18
+// COMPONENTS.PAGE-18
 const MAX_WEBHOOK_URLS = 16
 const MAX_WEBHOOK_URL_LENGTH = 2048
 
@@ -6,7 +6,7 @@ const hasWebScheme = (url: URL): boolean => url.protocol === 'https:' || url.pro
 const hasNoCredentials = (url: URL): boolean => url.username === '' && url.password === ''
 
 /**
- * PGE-18's rules for one URL, which DLV-1 applies again before sending: at most
+ * COMPONENTS.PAGE-18's rules for one URL, which WEBHOOKS.DELIVERY-1 applies again before sending: at most
  * MAX_WEBHOOK_URL_LENGTH characters, an absolute `https:` or `http:` URL without a user name or password.
  */
 function isWebhookURL (url: string): boolean {
@@ -41,7 +41,7 @@ function unlisted (urls: string[], origins: readonly string[]): Refusal | undefi
   return origin === undefined ? undefined : refusal('pages/webhook-origin-not-allowed', origin)
 }
 
-/** PGE-18: the first refusal, in PGE-18's order; undefined when the list is accepted. */
+/** COMPONENTS.PAGE-18: the first refusal, in COMPONENTS.PAGE-18's order; undefined when the list is accepted. */
 function webhookURLsRefusal (urls: string[], origins: readonly string[]): Refusal | undefined {
   return tooMany(urls) ?? duplicated(urls) ?? invalid(urls) ?? unlisted(urls, origins)
 }

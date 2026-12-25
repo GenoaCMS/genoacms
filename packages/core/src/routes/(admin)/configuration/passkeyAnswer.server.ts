@@ -2,7 +2,7 @@ import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { messageOf } from '#lib/script/utils.js'
 import { answer } from './answer.server'
 
-// PKY-3
+// PASSKEYS.KEY-3
 
 const REFUSALS = [
   'passkeys/sign-in-again',
@@ -35,7 +35,7 @@ async function refusingAsPasskeys<T> (run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** PKY-3. As `answer`, for an action on passkeys: what is no refusal becomes `passkeys/unavailable`. */
+/** PASSKEYS.KEY-3. As `answer`, for an action on passkeys: what is no refusal becomes `passkeys/unavailable`. */
 const passkeyAnswer = async <T, S> (run: () => Promise<T>, success: (value: T) => S) =>
   await answer(async () => await refusingAsPasskeys(run), success)
 

@@ -3,7 +3,7 @@ import type { AuthContext } from './context'
 
 const UNREADABLE = 'Your permissions cannot be read right now. Try again in a moment.'
 
-/** ENF-2 */
+/** ACCESS.CHECK-2 */
 function refuseWhileUnavailable (locals: App.Locals): void {
   if (locals.authUnavailable === true) error(503, UNREADABLE)
 }

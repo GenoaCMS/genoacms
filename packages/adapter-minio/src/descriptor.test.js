@@ -6,7 +6,7 @@ const valid = { endPoint: 'localhost', port: 9000, useSSL: false, accessKey: { $
 const messages = (options) => descriptor.validate(options)
 
 describe('the MinIO descriptor', () => {
-  it('MIO-1: names its runtime and its two string credentials', () => {
+  it('MINIO.STORAGE-1: names its runtime and its two string credentials', () => {
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     expect(manifest.name).toBe('@genoacms/adapter-minio')
     expect(descriptor.kind).toBe('storage')
@@ -14,11 +14,11 @@ describe('the MinIO descriptor', () => {
     expect(descriptor.secretOptions).toEqual({ accessKey: 'string', secretKey: 'string' })
   })
 
-  it('MIO-1: accepts flattened client options', () => {
+  it('MINIO.STORAGE-1: accepts flattened client options', () => {
     expect(descriptor.validate(valid)).toEqual([])
   })
 
-  it('MIO-1: accepts the optional options, and the ends of the port range', () => {
+  it('MINIO.STORAGE-1: accepts the optional options, and the ends of the port range', () => {
     expect(messages({ ...valid, region: 'eu-central-1' })).toEqual([])
     expect(messages({ ...valid, port: 1 })).toEqual([])
     expect(messages({ ...valid, port: 65535 })).toEqual([])
@@ -36,11 +36,11 @@ describe('the MinIO descriptor', () => {
     ['a non-boolean useSSL', { ...valid, useSSL: 'yes' }],
     ['a missing accessKey', { ...valid, accessKey: undefined }],
     ['a missing secretKey', { ...valid, secretKey: undefined }]
-  ])('MIO-1: refuses %s', (_case, options) => {
+  ])('MINIO.STORAGE-1: refuses %s', (_case, options) => {
     expect(descriptor.validate(options)).toHaveLength(1)
   })
 
-  it("MIO-1: names an unknown option as unknown option '<key>'", () => {
+  it("MINIO.STORAGE-1: names an unknown option as unknown option '<key>'", () => {
     expect(messages({ ...valid, config: {} })).toEqual(["unknown option 'config'"])
     expect(messages({ ...valid, region: 'r', extra: 1 })).toEqual(["unknown option 'extra'"])
   })

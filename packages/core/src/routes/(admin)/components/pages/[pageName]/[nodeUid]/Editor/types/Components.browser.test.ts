@@ -89,7 +89,7 @@ function openSlot (
 }
 
 describe('the slot component picker', () => {
-  it('PUB-7, NF29: Components slot picker shows Loading components... while pending and the error alert on failure', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.F-29: Components slot picker shows Loading components... while pending and the error alert on failure', async () => {
     let finish!: (value: Array<ComponentHeader>) => void
     const pending = new Promise<Array<ComponentHeader>>(resolve => { finish = resolve })
 
@@ -113,7 +113,7 @@ describe('the slot component picker', () => {
     await expect.element(page.getByText('Nothing to compose')).not.toBeInTheDocument()
   })
 
-  it('PUB-7, CMP-3, NF30, NF33: Components slot picker filters offered components by items.enum', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.CATALOG-3, COMPONENTS.F-30, COMPONENTS.F-33: Components slot picker filters offered components by items.enum', async () => {
     const catalog = [
       header('c1', 'Hero'),
       header('c4', 'HeroBanner'),
@@ -161,7 +161,7 @@ describe('the slot component picker', () => {
 })
 
 describe('the slot component rows', () => {
-  it('PGE-22, PGE-23: slot rows lead with a drag handle and offer no arrow or positioned-add buttons', async () => {
+  it('COMPONENTS.PAGE-22, COMPONENTS.PAGE-23: slot rows lead with a drag handle and offer no arrow or positioned-add buttons', async () => {
     openSlot(Promise.resolve([]), undefined, ['Hero', 'Card'])
 
     for (const name of ['Drag Hero', 'Drag Card']) {

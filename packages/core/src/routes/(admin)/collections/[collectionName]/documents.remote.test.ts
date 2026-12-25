@@ -52,7 +52,7 @@ beforeEach(() => {
 describe('validation issues', () => {
   const issues = [{ instancePath: '/title', keyword: 'required' }]
 
-  it('DOC-5: createDoc and updateDoc return validation issues on DocumentValidationError', async () => {
+  it('COLLECTIONS.DOCUMENT-5: createDoc and updateDoc return validation issues on DocumentValidationError', async () => {
     const { DocumentValidationError } = await importModule('#lib/script/database/errors.js')
     service.createUserDocument.mockRejectedValue(new DocumentValidationError(issues))
     service.updateUserDocument.mockRejectedValue(new DocumentValidationError(issues))
@@ -66,24 +66,24 @@ describe('validation issues', () => {
 })
 
 describe('creating from the editor', () => {
-  it('DOC-5: a missing argument answers Invalid data format', async () => {
+  it('COLLECTIONS.DOCUMENT-5: a missing argument answers Invalid data format', async () => {
     expect(await create({ documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(await create({ collectionName: 'articles' })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(service.createUserDocument).not.toHaveBeenCalled()
   })
 
-  it('DOC-5: a created document answers Document created with its id', async () => {
+  it('COLLECTIONS.DOCUMENT-5: a created document answers Document created with its id', async () => {
     expect(await create({ collectionName: 'articles', documentData: { title: 'a' } }))
       .toEqual({ status: 'success', text: 'Document created', id: 'new-id' })
   })
 
-  it('DOC-5: a permission denial is thrown, not returned', async () => {
+  it('COLLECTIONS.DOCUMENT-5: a permission denial is thrown, not returned', async () => {
     service.createUserDocument.mockRejectedValue(new PermissionDeniedError('subject-1', 'db:collection:write', 'articles'))
 
     await expect(create({ collectionName: 'articles', documentData: { title: 'a' } })).rejects.toBeInstanceOf(PermissionDeniedError)
   })
 
-  it('DOC-5: any other failure answers Error creating document', async () => {
+  it('COLLECTIONS.DOCUMENT-5: any other failure answers Error creating document', async () => {
     service.createUserDocument.mockRejectedValue(new Error('adapter down'))
 
     expect(await create({ collectionName: 'articles', documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Error creating document' })
@@ -91,26 +91,26 @@ describe('creating from the editor', () => {
 })
 
 describe('updating from the editor', () => {
-  it('DOC-5: a missing argument answers Invalid data format', async () => {
+  it('COLLECTIONS.DOCUMENT-5: a missing argument answers Invalid data format', async () => {
     expect(await update({ collectionName: 'articles', documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(await update({ documentId: 'doc-1', documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(await update({ collectionName: 'articles', documentId: 'doc-1' })).toEqual({ status: 'fail', text: 'Invalid data format' })
     expect(service.updateUserDocument).not.toHaveBeenCalled()
   })
 
-  it('DOC-5: an updated document answers Document updated', async () => {
+  it('COLLECTIONS.DOCUMENT-5: an updated document answers Document updated', async () => {
     expect(await update({ collectionName: 'articles', documentId: 'doc-1', documentData: { title: 'a' } }))
       .toEqual({ status: 'success', text: 'Document updated' })
     expect(service.updateUserDocument).toHaveBeenCalledWith(expect.anything(), { collection, id: 'doc-1' }, { title: 'a' })
   })
 
-  it('DOC-5: a permission denial is thrown, not returned', async () => {
+  it('COLLECTIONS.DOCUMENT-5: a permission denial is thrown, not returned', async () => {
     service.updateUserDocument.mockRejectedValue(new PermissionDeniedError('subject-1', 'db:collection:write', 'articles'))
 
     await expect(update({ collectionName: 'articles', documentId: 'doc-1', documentData: { title: 'a' } })).rejects.toBeInstanceOf(PermissionDeniedError)
   })
 
-  it('DOC-5: any other failure answers Error updating document', async () => {
+  it('COLLECTIONS.DOCUMENT-5: any other failure answers Error updating document', async () => {
     service.updateUserDocument.mockRejectedValue(new Error('adapter down'))
 
     expect(await update({ collectionName: 'articles', documentId: 'doc-1', documentData: { title: 'a' } })).toEqual({ status: 'fail', text: 'Error updating document' })

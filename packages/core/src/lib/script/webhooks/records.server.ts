@@ -14,11 +14,11 @@ import type { PageEventBody } from './event'
 const deliveryRecordsPath = '.genoacms/webhooks/deliveries/'
 const deliveryRecordPath = (deliveryId: string): string => `${deliveryRecordsPath}${deliveryId}.json`
 
-// EVT-1
+// WEBHOOKS.EVENT-1
 const DELIVERY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const TREE_DIGEST = /^[0-9a-f]{64}$/
 
-/** EVT-1's form of a deliveryId: a lowercase version 4 UUID. */
+/** WEBHOOKS.EVENT-1's form of a deliveryId: a lowercase version 4 UUID. */
 const isDeliveryId = (value: string): boolean => DELIVERY_ID.test(value)
 
 class WebhookError extends Error {
@@ -41,7 +41,7 @@ interface DeliveryRecord {
   outstanding: Array<{ url: string, reason: string, at: string }>
 }
 
-/** `deliveryId` is present when the file's name is `<deliveryId>.json` (HKS-6). */
+/** `deliveryId` is present when the file's name is `<deliveryId>.json` (WEBHOOKS.SETTINGS-6). */
 type ListedRecord =
   | { ok: true, record: DeliveryRecord }
   | { ok: false, name: string, deliveryId?: string }
@@ -64,7 +64,7 @@ const isOutstanding = (value: unknown): boolean =>
   hasExactly(value, ['url', 'reason', 'at']) && typeof value.url === 'string' &&
   typeof value.reason === 'string' && isInstant(value.at)
 
-// DLV-2
+// WEBHOOKS.DELIVERY-2
 const hasDistinctURLs = (outstanding: DeliveryRecord['outstanding']): boolean =>
   new Set(outstanding.map(entry => entry.url)).size === outstanding.length
 
@@ -77,7 +77,7 @@ const isRecordOf = (value: unknown, deliveryId: string): value is DeliveryRecord
   isRecordedEvent(value.event) && isInstant(value.createdAt) &&
   isOutstandingList(value.outstanding)
 
-/** DLV-2's match, for the file named `<deliveryId>.json`; undefined when `value` does not match. */
+/** WEBHOOKS.DELIVERY-2's match, for the file named `<deliveryId>.json`; undefined when `value` does not match. */
 function parseDeliveryRecord (value: unknown, deliveryId: string): DeliveryRecord | undefined {
   return isRecordOf(value, deliveryId) ? value : undefined
 }
@@ -91,7 +91,7 @@ function parseRecordText (text: string, deliveryId: string): DeliveryRecord | un
   }
 }
 
-/** DLV-2: writes the record, only if none of its name exists, every URL `pending`. */
+/** WEBHOOKS.DELIVERY-2: writes the record, only if none of its name exists, every URL `pending`. */
 async function writePendingRecord (deliveryId: string, event: PageEventBody, urls: string[], now: Date = new Date()): Promise<DeliveryRecord> {
   const createdAt = now.toISOString()
   const outstanding = [...new Set(urls)].map(url => ({ url, reason: 'pending', at: createdAt }))
@@ -105,7 +105,7 @@ const withFailures = (record: DeliveryRecord, failed: DeliveryOutcome['failed'],
   outstanding: failed.map(({ url, reason }) => ({ url, reason, at: now.toISOString() }))
 })
 
-/** DLV-2: deletes the record when nothing failed, else rewrites it with the failures; a failure is logged. */
+/** WEBHOOKS.DELIVERY-2: deletes the record when nothing failed, else rewrites it with the failures; a failure is logged. */
 async function settleRecord (record: DeliveryRecord, outcome: DeliveryOutcome, now: Date = new Date()): Promise<void> {
   const path = deliveryRecordPath(record.deliveryId)
   try {
@@ -123,7 +123,7 @@ function unreadableFile (name: string): ListedRecord {
   return name.endsWith('.json') && isDeliveryId(deliveryId) ? { ok: false, name, deliveryId } : { ok: false, name }
 }
 
-// HKS-6
+// WEBHOOKS.SETTINGS-6
 async function readListed (name: string): Promise<ListedRecord | undefined> {
   let text: string
   try {
@@ -142,7 +142,7 @@ type Unreadable = Extract<ListedRecord, { ok: false }>
 const newestFirst = (a: Readable, b: Readable): number => b.record.createdAt.localeCompare(a.record.createdAt)
 const byName = (a: Unreadable, b: Unreadable): number => a.name < b.name ? -1 : a.name > b.name ? 1 : 0
 
-/** HKS-6: newest createdAt first, then every file that does not match, by name. */
+/** WEBHOOKS.SETTINGS-6: newest createdAt first, then every file that does not match, by name. */
 async function listDeliveryRecords (): Promise<ListedRecord[]> {
   const { files } = await listWholeDirectory({ bucket: defaultBucketId, name: deliveryRecordsPath })
   const listed = await Promise.all(files.map(async file => await readListed(fullyQualifiedNameToFilename(file.name))))
@@ -188,7 +188,7 @@ async function deleteRecordFile (deliveryId: string): Promise<void> {
   }
 }
 
-// DLV-3, WHF1
+// WEBHOOKS.DELIVERY-3, WEBHOOKS.F-1
 async function deleteUnchangedRecord (deliveryId: string, version: string | undefined): Promise<void> {
   requireCurrent(`delivery ${deliveryId}`, version, await versionOfRecord(deliveryId))
   await deleteRecordFile(deliveryId)
@@ -200,7 +200,7 @@ async function keepFailures ({ record, version }: ReadRecord, failed: DeliveryOu
   await writeConditionally(async options => { await uploadInternalObjectJSON(path, kept, options) }, `delivery ${record.deliveryId}`, version)
 }
 
-/** DLV-3 */
+/** WEBHOOKS.DELIVERY-3 */
 async function resendDelivery (deliveryId: string): Promise<DeliveryOutcome> {
   if (!isDeliveryId(deliveryId)) throw noSuchDelivery(deliveryId)
   const read = await readForResend(deliveryId)
@@ -211,7 +211,7 @@ async function resendDelivery (deliveryId: string): Promise<DeliveryOutcome> {
   return outcome
 }
 
-/** DLV-4 */
+/** WEBHOOKS.DELIVERY-4 */
 async function deleteDelivery (deliveryId: string): Promise<void> {
   if (!isDeliveryId(deliveryId)) throw noSuchDelivery(deliveryId)
   await deleteRecordFile(deliveryId)

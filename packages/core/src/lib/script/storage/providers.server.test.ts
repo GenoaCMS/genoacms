@@ -30,7 +30,7 @@ const calls: Record<keyof typeof providers, () => Promise<unknown>> = {
 }
 
 describe('the storage providers', () => {
-  it('MCP-4: a failure of any storage call is noted for storage', async () => {
+  it('AGENT.ENDPOINT-4: a failure of any storage call is noted for storage', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
 
     expect(Object.keys(calls).sort()).toEqual(Object.keys(providers).sort())
@@ -41,7 +41,7 @@ describe('the storage providers', () => {
     }
   })
 
-  it('MCP-4: an adapter that cannot be resolved is noted as configuration', async () => {
+  it('AGENT.ENDPOINT-4: an adapter that cannot be resolved is noted as configuration', async () => {
     const { failingServiceOf } = await importModule('#lib/script/failingService.server.js')
     const failure = new Error('the secret store refused')
     storageForBucket.mockRejectedValueOnce(failure)

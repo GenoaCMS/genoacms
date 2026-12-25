@@ -24,7 +24,7 @@ const demoCard = ({ title, body }: { title: string, body: string }): Node =>
 const demoNote = ({ text, order }: { text: string, order: number }): Node =>
   element('aside', ui.demoNote, element('span', ui.demoNoteOrder, String(order)), element('p', ui.demoNoteText, text))
 
-/** This consumer's components, keyed by published name (RND-1). */
+/** This consumer's components, keyed by published name (SDK.RENDER-1). */
 const components: PrebuiltComponents = {
   demoPage,
   demoSection,

@@ -14,7 +14,7 @@
   }))
 </script>
 
-<!-- LST-7 -->
+<!-- COLLECTIONS.LIST-7 -->
 <div class="sticky start-0 px-4 py-10 text-center">
   <p class="text-lg font-medium">No documents match this search</p>
   {#each requirements as requirement (requirement)}

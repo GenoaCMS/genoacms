@@ -40,7 +40,7 @@ function openEditor (properties: Record<string, JsonSchema>, value: Data = {}): 
   return { latest: () => latest }
 }
 
-/** Plays the picker tab of PCK-2 on the channel named by the field's picker link. */
+/** Plays the picker tab of COLLECTIONS.PICKER-2 on the channel named by the field's picker link. */
 async function pick (linkName: string, chosen: unknown[]): Promise<Message[]> {
   const href = page.getByRole('link', { name: linkName }).element().getAttribute('href') ?? ''
   const selectionId = new URL(href, location.origin).searchParams.get('selectionId') ?? ''
@@ -69,31 +69,31 @@ async function pick (linkName: string, chosen: unknown[]): Promise<Message[]> {
 const file = (name: string) => ({ bucket: 'media', name })
 
 describe('applying a selection', () => {
-  it('PCK-3: a reference takes the first document picked', async () => {
+  it('COLLECTIONS.PICKER-3: a reference takes the first document picked', async () => {
     const editor = openEditor({ author: reference({ collection: 'authors' }) })
     await pick('Choose from authors', ['ada', 'bob'])
     expect(editor.latest()).toStrictEqual({ author: 'ada' })
   })
 
-  it('PCK-3: references take every document picked', async () => {
+  it('COLLECTIONS.PICKER-3: references take every document picked', async () => {
     const editor = openEditor({ authors: { type: 'array', items: reference({ collection: 'authors' }) } }, { authors: ['old'] })
     await pick('Edit selection', ['ada', 'bob'])
     expect(editor.latest()).toStrictEqual({ authors: ['ada', 'bob'] })
   })
 
-  it('PCK-3: a file takes the first object picked', async () => {
+  it('COLLECTIONS.PICKER-3: a file takes the first object picked', async () => {
     const editor = openEditor({ cover: nullableStorageResource })
     await pick('Choose a file from storage', [file('a.png'), file('b.png')])
     expect(editor.latest()).toStrictEqual({ cover: file('a.png') })
   })
 
-  it('PCK-3: files take every object picked', async () => {
+  it('COLLECTIONS.PICKER-3: files take every object picked', async () => {
     const editor = openEditor({ images: { type: 'array', items: storageResource } })
     await pick('Choose files from storage', [file('a.png'), file('b.png')])
     expect(editor.latest()).toStrictEqual({ images: [file('a.png'), file('b.png')] })
   })
 
-  it('PCK-3: an empty selection changes nothing', async () => {
+  it('COLLECTIONS.PICKER-3: an empty selection changes nothing', async () => {
     const editor = openEditor({ authors: { type: 'array', items: reference({ collection: 'authors' }) } }, { authors: ['kept'] })
     await pick('Edit selection', [])
     expect(editor.latest()).toStrictEqual({ authors: ['kept'] })

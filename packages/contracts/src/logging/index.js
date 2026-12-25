@@ -1,8 +1,8 @@
-/** LOGS-2 */
+/** CONTRACT.LOGGING-2 */
 const MAX_RECORD_BYTES = 65_536
 
 /**
- * LOGS-2
+ * CONTRACT.LOGGING-2
  *
  * @param {import('./index.d.ts').LogRecord} record
  * @returns {number}

@@ -78,7 +78,7 @@ async function restoreLock (movedPath, lockPath) {
  * @param {string} lockPath
  */
 async function breakStaleLock (lockPath) {
-    // DST-6
+    // SECRETS.DEVSTORE-6
     const before = await unlessMissing(stat(lockPath))
     if (before === undefined || !isStale(before)) return
     const movedPath = `${lockPath}.stale.${process.pid}.${randomUUID()}`
@@ -170,7 +170,7 @@ function createStore (envPath) {
      */
     async function writeEnvFile (content) {
         await ensureDirectory()
-        // DST-3
+        // SECRETS.DEVSTORE-3
         await unlessMissing(chmod(envPath, FILE_MODE))
         await writeFile(envPath, content, { encoding: 'utf-8', mode: FILE_MODE })
     }

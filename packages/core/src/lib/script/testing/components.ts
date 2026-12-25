@@ -26,7 +26,7 @@ const documentReferenceItems = (accepted?: string[]) => ({
 
 const schemaBase = (title: string) => ({ title, description: '', required: false })
 
-/** A CMP-3 attribute of each type, valid under CMP-4. */
+/** A COMPONENTS.CATALOG-3 attribute of each type, valid under COMPONENTS.CATALOG-4. */
 const attribute = {
   boolean: (uid: string, title: string, constraints: Json = {}) =>
     ({ uid, name: title, type: 'boolean', schema: { type: 'boolean', ...schemaBase(title), ...constraints } }),
@@ -67,7 +67,7 @@ function emptyValue (item: Json): unknown {
   return ''
 }
 
-/** A PGE-1 node of a stored header, its values as PGE-2 creates them unless given. */
+/** A COMPONENTS.PAGE-1 node of a stored header, its values as COMPONENTS.PAGE-2 creates them unless given. */
 function node (uid: string, of: Json, values: Json = {}): Json {
   return {
     uid,

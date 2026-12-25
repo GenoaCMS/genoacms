@@ -9,7 +9,7 @@ interface ResolveDeps {
   readonly environment: Readonly<Record<string, string | undefined>>
   readonly cache: SecretCache
   readonly timeoutMs: number
-  /** REF-9: the name the store holds a key under, when an instance prefix is set. */
+  /** SECRETS.REFERENCE-9: the name the store holds a key under, when an instance prefix is set. */
   readonly storedName: (key: string) => string | undefined
 }
 
@@ -29,7 +29,7 @@ function storedAs (key: string, deps: ResolveDeps): string {
   return stored === undefined ? '' : ` It is stored as '${stored}'.`
 }
 
-// REF-4
+// SECRETS.REFERENCE-4
 async function openStore (deps: ResolveDeps): Promise<SecretsAdapter> {
   return await withTimeout(
     deps.secrets(),
@@ -38,7 +38,7 @@ async function openStore (deps: ResolveDeps): Promise<SecretsAdapter> {
   )
 }
 
-// REF-4
+// SECRETS.REFERENCE-4
 async function readFromStore (store: SecretsAdapter, key: string, path: string, deps: ResolveDeps): Promise<string | undefined> {
   return await withTimeout(
     store.getSecret(key),

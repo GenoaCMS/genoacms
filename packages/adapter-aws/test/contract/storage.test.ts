@@ -57,7 +57,7 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     await deleteRunObjects()
   }, 2 * ONE_MINUTE)
 
-  it('OBJ-3: reads an object with its ETag as the version', async () => {
+  it('AWS.STORAGE-3: reads an object with its ETag as the version', async () => {
     await upload('read.txt', 'first')
     const { data, version } = await storage.getObject(ref('read.txt'))
     expect(await readAll(data as Readable)).toBe('first')
@@ -65,13 +65,13 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(version).toBe(ETag)
   })
 
-  it('OBJ-3, STOR-16: rejects a missing object with ObjectNotFoundError', async () => {
+  it('AWS.STORAGE-3, CONTRACT.STORAGE-16: rejects a missing object with ObjectNotFoundError', async () => {
     const error = await storage.getObject(ref('missing.txt')).then(() => undefined, (caught: unknown) => caught)
     expect(contracts.isNotFound(error)).toBe(true)
     expect((error as Error).message).toBe(`storage/not-found: ${bucket}/${objectName('missing.txt')}`)
   })
 
-  it('OBJ-5, STOR-9: serves the object through a presigned URL', async () => {
+  it('AWS.STORAGE-5, CONTRACT.STORAGE-9: serves the object through a presigned URL', async () => {
     await upload('signed.txt', 'signed')
     const url = await storage.getSignedURL(ref('signed.txt'), new Date(Date.now() + TEN_MINUTES_AHEAD))
     const response = await fetch(url)
@@ -79,7 +79,7 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(await response.text()).toBe('signed')
   })
 
-  it('OBJ-6: creates with ifAbsent, and refuses a second create', async () => {
+  it('AWS.STORAGE-6: creates with ifAbsent, and refuses a second create', async () => {
     await upload('create.txt', 'first', { ifAbsent: true })
     const second = upload('create.txt', 'second', { ifAbsent: true })
     await expect(second).rejects.toThrow(PreconditionFailedError)
@@ -87,7 +87,7 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(await content('create.txt')).toBe('first')
   })
 
-  it('OBJ-6: writes on the current version, and refuses a stale one', async () => {
+  it('AWS.STORAGE-6: writes on the current version, and refuses a stale one', async () => {
     await upload('version.txt', 'one')
     const read = await versionOf('version.txt')
     await upload('version.txt', 'two', { ifVersion: read })
@@ -97,13 +97,13 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(await content('version.txt')).toBe('two')
   })
 
-  it('OBJ-6: overwrites without a condition', async () => {
+  it('AWS.STORAGE-6: overwrites without a condition', async () => {
     await upload('overwrite.txt', 'a')
     await upload('overwrite.txt', 'b')
     expect(await content('overwrite.txt')).toBe('b')
   })
 
-  it('OBJ-7: moves an object within its bucket, and deletes it', async () => {
+  it('AWS.STORAGE-7: moves an object within its bucket, and deletes it', async () => {
     await upload('move.txt', 'moving')
     await storage.moveObject(ref('move.txt'), objectName('moved.txt'))
     expect(await exists('move.txt')).toBe(false)
@@ -112,13 +112,13 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(await exists('moved.txt')).toBe(false)
   })
 
-  it('OBJ-7, STOR-16: rejects the delete of a missing object', async () => {
+  it('AWS.STORAGE-7, CONTRACT.STORAGE-16: rejects the delete of a missing object', async () => {
     const error = await storage.deleteObject(ref('missing-delete.txt')).then(() => undefined, (caught: unknown) => caught)
     expect(contracts.isNotFound(error)).toBe(true)
     expect((error as Error).message).toBe(`storage/not-found: ${bucket}/${objectName('missing-delete.txt')}`)
   })
 
-  it('OBJ-8: lists one level without placeholders or the directory itself', async () => {
+  it('AWS.STORAGE-8: lists one level without placeholders or the directory itself', async () => {
     await upload('d/a.txt', 'aa')
     await upload('d/.folderPlaceholder', '')
     await upload('d/sub/b.txt', 'b')
@@ -128,7 +128,7 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(listing.directories).toEqual([{ bucket, name: objectName('d/sub/') }])
   })
 
-  it('OBJ-8: pages a listing with limit and pageToken', async () => {
+  it('AWS.STORAGE-8: pages a listing with limit and pageToken', async () => {
     for (const name of ['p/1', 'p/2', 'p/3']) await upload(name, name)
     const firstPage = await storage.listDirectory(ref('p/'), { limit: 2 })
     expect(firstPage.files.map(file => file.name)).toEqual([objectName('p/1'), objectName('p/2')])
@@ -138,21 +138,21 @@ describe.runIf(enabled)('S3, against the real service', { timeout: ONE_MINUTE },
     expect(lastPage.next).toBeUndefined()
   })
 
-  it("OBJ-9: creates a directory that its parent's listing shows", async () => {
+  it("AWS.STORAGE-9: creates a directory that its parent's listing shows", async () => {
     await storage.createDirectory(ref('e/'))
     expect(await exists('e/.folderPlaceholder')).toBe(true)
     const listing = await storage.listDirectory(ref(''))
     expect(listing.directories).toContainEqual({ bucket, name: objectName('e/') })
   })
 
-  it('OBJ-10: deletes every object under a directory, at every depth, and nothing beside it', async () => {
+  it('AWS.STORAGE-10: deletes every object under a directory, at every depth, and nothing beside it', async () => {
     for (const name of ['f/1', 'f/g/2', 'f/g/h/3', 'fx/4']) await upload(name, name)
     await storage.deleteDirectory(ref('f/'))
     for (const name of ['f/1', 'f/g/2', 'f/g/h/3']) expect(await exists(name)).toBe(false)
     expect(await exists('fx/4')).toBe(true)
   })
 
-  it('OBJ-11: moves every object under a directory, at every depth', async () => {
+  it('AWS.STORAGE-11: moves every object under a directory, at every depth', async () => {
     await upload('m/1', 'one')
     await upload('m/n/2', 'two')
     await storage.moveDirectory(ref('m/'), objectName('mv/'))

@@ -11,7 +11,7 @@ const isPlainObject = (value: object): boolean => {
   return prototype === Object.prototype || prototype === null
 }
 
-// DDB-3
+// AWS.DATABASE-3
 export function toItem (document: Record<string, unknown>, path = ''): Item {
   const item: Item = {}
   for (const [key, value] of Object.entries(document)) {
@@ -20,7 +20,7 @@ export function toItem (document: Record<string, unknown>, path = ''): Item {
   return item
 }
 
-// DDB-3
+// AWS.DATABASE-3
 export function toAttribute (value: unknown, path: string): AttributeValue {
   if (typeof value === 'string') return { S: value }
   if (typeof value === 'boolean') return { BOOL: value }
@@ -34,14 +34,14 @@ export function toAttribute (value: unknown, path: string): AttributeValue {
   throw unsupported(path)
 }
 
-// DDB-3
+// AWS.DATABASE-3
 export function fromItem (item: Item): Record<string, unknown> {
   const document: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(item)) document[key] = fromAttribute(value)
   return document
 }
 
-// DDB-3
+// AWS.DATABASE-3
 export function fromAttribute (value: AttributeValue): unknown {
   if (value.S !== undefined) return value.S
   if (value.N !== undefined) return Number(value.N)

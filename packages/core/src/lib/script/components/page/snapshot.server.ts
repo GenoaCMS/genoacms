@@ -3,7 +3,7 @@ import { hasPermission } from '#lib/script/authorization/enforce.js'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import type { PageEntry } from './entry/types'
 
-/** PGE-19: what every page editor command answers with, and what the layout load opens with. */
+/** COMPONENTS.PAGE-19: what every page editor command answers with, and what the layout load opens with. */
 interface PageSnapshot {
   version: string
   page: PageEntry
@@ -19,14 +19,14 @@ interface SnapshotSource {
   headers: Map<string, ComponentHeader> | ComponentHeader[]
 }
 
-// PGE-18
+// COMPONENTS.PAGE-18
 const visiblePage = (ctx: AuthContext, page: PageEntry): PageEntry => {
   if (hasPermission(ctx, 'pages:publish')) return page
   const { webhookURLs: _webhookURLs, ...visible } = page
   return visible
 }
 
-// PGE-19, HIS-1
+// COMPONENTS.PAGE-19, COMPONENTS.HISTORY-1
 function pageSnapshot (ctx: AuthContext, { version, page, headers }: SnapshotSource, built: boolean): PageSnapshot {
   const entry = page as PageEntry
   return {

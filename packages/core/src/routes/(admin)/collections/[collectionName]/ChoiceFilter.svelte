@@ -17,7 +17,7 @@
   const pickAt = async (position: string) => { await onpick(choices[Number(position)].option) }
 </script>
 
-<!-- LST-7 -->
+<!-- COLLECTIONS.LIST-7 -->
 <Menu onSelect={async ({ value }) => await pickAt(value)} positioning={{ placement: 'bottom-start' }}>
   <Menu.Trigger class="btn h-10 max-w-full {chosen === '' ? 'preset-outlined-surface-200-800 hover:preset-tonal' : 'preset-filled-primary-500'}">
     <span class="truncate">{chosen === '' ? field.name : `${field.name}: ${chosen}`}</span>

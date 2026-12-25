@@ -6,8 +6,8 @@ status: auditing
 commits: [4bcdf31f, eb50a142]
 audit: []
 depends: [83]
-architecture: [architecture/components.md]
-changes: [CMP-16 added]
+architecture: [architecture/components/README.md]
+changes: [COMPONENTS.CATALOG-16 added]
 commit-subject: "fix(core): a component identifier names a component and no other object (RFC-0084)"
 ---
 
@@ -19,7 +19,7 @@ commit-subject: "fix(core): a component identifier names a component and no othe
 
 This is the hole of RFC-0083 in a second place, and here it needs an account. Somebody who may register
 components and upload files can delete the security data of the CMS, with a component identifier such as
-`../../security` (NF38). From now on, an identifier that is not a plain name names no component.
+`../../security` (COMPONENTS.F-38). From now on, an identifier that is not a plain name names no component.
 
 | The identifier | Before | After |
 | :-- | :-- | :-- |
@@ -28,19 +28,19 @@ components and upload files can delete the security data of the CMS, with a comp
 
 ## Specification
 
-### `architecture/components.md`
+### `architecture/components/`
 
-#### CMP-16 · A component identifier is one name
+#### COMPONENTS.CATALOG-16 · A component identifier is one name
 
 A component or publication identifier counts only when it consists of ASCII letters, digits, `-` and `_`,
 whether it comes in a request, from an agent or from a stored object. The identifiers core makes are such
-(CMP-2, PUB-4).
+(COMPONENTS.CATALOG-2, COMPONENTS.PUBLICATION-4).
 
 Any other names something that does not exist. Each operation answers as it does for one, and core reads,
 writes and deletes no object for it.
 
-PGE-11 already says that a page name is never put through a path library. The published tree's path now
-follows it (NF39).
+COMPONENTS.PAGE-11 already says that a page name is never put through a path library. The published tree's path now
+follows it (COMPONENTS.F-39).
 
 ### Scenarios
 
@@ -70,7 +70,7 @@ None changes.
 A new module `packages/core/src/lib/script/components/identifiers.server.ts`:
 
 ```ts
-/** The identifier as one segment of a path. Any other names no object, so it is not found (CMP-16). */
+/** The identifier as one segment of a path. Any other names no object, so it is not found (COMPONENTS.CATALOG-16). */
 const identifierSegment = (identifier: string): string
 ```
 
@@ -105,20 +105,20 @@ empty one. Five have a character that is not allowed, such as a line break or a 
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `CMP-16: a planted %s header is not deleted, nor what it names` | A planted header, `dynamic` or `prebuilt`, whose `uid` is `../../security` | The component at its place is deleted | `components/no-such-component`, and every object is as before |
-| `CMP-16: a planted header is not published, so that nothing is written where it says` | A planted header whose `uid` names the roles | It is published | The same |
-| `CMP-16: a planted header is not changed` | A planted header | The registrar's form saves it with another name | A failure with `components/no-such-component`, and every object is as before |
-| `CMP-16: the page of a planted header is not found` | A planted header | Its page in the registrar is opened | 404 |
-| `CMP-16: one that $name reads as absent, and no object is asked for` | That identifier | Header, pointer, publication, definition and source are read | Absent, each in its own way |
-| `CMP-16: one that $name writes and deletes nothing` | That identifier | Every write and delete of the three modules runs with it | The storage is asked for nothing, and every object is as before |
-| `CMP-16: a component stored under another plain name is read` † | A component `Hero_Banner-2` | Its header is read | The header |
-| `CMP-16: a component core made is deleted as before, and nothing else` † | A real component | It is deleted in the registrar | Its objects are gone, every other remains |
+| `COMPONENTS.CATALOG-16: a planted %s header is not deleted, nor what it names` | A planted header, `dynamic` or `prebuilt`, whose `uid` is `../../security` | The component at its place is deleted | `components/no-such-component`, and every object is as before |
+| `COMPONENTS.CATALOG-16: a planted header is not published, so that nothing is written where it says` | A planted header whose `uid` names the roles | It is published | The same |
+| `COMPONENTS.CATALOG-16: a planted header is not changed` | A planted header | The registrar's form saves it with another name | A failure with `components/no-such-component`, and every object is as before |
+| `COMPONENTS.CATALOG-16: the page of a planted header is not found` | A planted header | Its page in the registrar is opened | 404 |
+| `COMPONENTS.CATALOG-16: one that $name reads as absent, and no object is asked for` | That identifier | Header, pointer, publication, definition and source are read | Absent, each in its own way |
+| `COMPONENTS.CATALOG-16: one that $name writes and deletes nothing` | That identifier | Every write and delete of the three modules runs with it | The storage is asked for nothing, and every object is as before |
+| `COMPONENTS.CATALOG-16: a component stored under another plain name is read` † | A component `Hero_Banner-2` | Its header is read | The header |
+| `COMPONENTS.CATALOG-16: a component core made is deleted as before, and nothing else` † | A real component | It is deleted in the registrar | Its objects are gone, every other remains |
 
 ### `packages/core/src/lib/script/components/page/tree/io.server.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-11: the name %s is appended as given` | Two names with `..` | The path of its tree is built | `.genoacms/pages/readables/` and the name, unchanged |
+| `COMPONENTS.PAGE-11: the name %s is appended as given` | Two names with `..` | The path of its tree is built | `.genoacms/pages/readables/` and the name, unchanged |
 
 ## Steps
 
@@ -135,4 +135,4 @@ empty one. Five have a character that is not allowed, such as a line break or a 
 | `pnpm --filter @genoacms/core run check && pnpm run lint` | Passes |
 | `node docs/tools/check-docs.mjs docs` | 0 errors |
 
-A falsification audit covers CMP-16 before the RFC is `implemented`.
+A falsification audit covers COMPONENTS.CATALOG-16 before the RFC is `implemented`.

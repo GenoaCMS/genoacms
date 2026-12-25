@@ -35,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('the preview grant commands', () => {
-  it('DRF-1: a grant for a stored page is answered with its lookups', async () => {
+  it('COMPONENTS.PREVIEW-1: a grant for a stored page is answered with its lookups', async () => {
     const answer = await remote('issuePreviewGrant', { page: 'home', publicKey })
 
     expect(answer.grant.type).toBe('genoacms.previewGrant.v1')
@@ -43,32 +43,32 @@ describe('the preview grant commands', () => {
     expect(answer.publications[card.uid]).toMatchObject({ publicationId: publicationIdOf(card.uid) })
   })
 
-  it('DRF-1: an absent page and a bad key are refused with their message', async () => {
+  it('COMPONENTS.PREVIEW-1: an absent page and a bad key are refused with their message', async () => {
     await expect(remote('issuePreviewGrant', { page: 'ghost', publicKey })).rejects.toMatchObject({ status: 404 })
     await expect(remote('issuePreviewGrant', { page: 'home', publicKey: 'AAAA' }))
       .rejects.toMatchObject({ status: 400, body: { message: expect.stringContaining('pages/invalid-preview-key') } })
   })
 
-  it('DRF-1: only a page name and a key are accepted', async () => {
+  it('COMPONENTS.PREVIEW-1: only a page name and a key are accepted', async () => {
     for (const argument of [{ page: '', publicKey }, { page: 42, publicKey }, { page: 'home' }]) {
       await expect(remote('issuePreviewGrant', argument), JSON.stringify(argument)).rejects.toMatchObject({ status: 400 })
     }
   })
 
-  it('DRF-1, PGE-10: the lookups answer with pages:read alone', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: the lookups answer with pages:read alone', async () => {
     expect(await remote('resolvePreviewComponentPin', card.uid)).toMatchObject({ type: 'prebuilt', uid: card.uid, publicationId: publicationIdOf(card.uid) })
     expect(await remote('resolvePreviewLinkURL', 'about')).toBe('https://site.example/about')
     expect(await remote('resolvePreviewStorageURL', { bucket: memory.bucket, name: 'a.png' })).toMatch(/^https:\/\/storage\.test\//)
   })
 
-  it('DRF-1: looking up a page that does not exist answers 404 and names it', async () => {
+  it('COMPONENTS.PREVIEW-1: looking up a page that does not exist answers 404 and names it', async () => {
     const refusal = { status: 404, body: { message: 'No page named "ghost"' } }
 
     await expect(remote('resolvePreviewLinkURL', 'ghost')).rejects.toMatchObject(refusal)
     await expect(remote('issuePreviewGrant', { page: 'ghost', publicKey })).rejects.toMatchObject(refusal)
   })
 
-  it('DRF-1, PGE-10: a denial propagates', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: a denial propagates', async () => {
     request.locals = { auth: principal(['components:read']) }
 
     await expect(remote('issuePreviewGrant', { page: 'home', publicKey })).rejects.toBeInstanceOf(PermissionDeniedError)

@@ -96,7 +96,7 @@ async function runNodeAction (commands: Remote, name: string, fields: Record<str
 }
 
 /**
- * Runs what a screen's form action used to run, as the remote command that replaced it (PGE-19), and
+ * Runs what a screen's form action used to run, as the remote command that replaced it (COMPONENTS.PAGE-19), and
  * answers in the shape the action answered in, so a test of the behavior keeps its assertions.
  */
 async function runPageAction (name: string, fields: Record<string, string>, options: Options): Promise<ActionOutcome> {

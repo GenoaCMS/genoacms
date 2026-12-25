@@ -3,7 +3,7 @@ import type { AuthenticationResponseJSON } from '@genoacms/contracts/authenticat
 
 type Algorithm = 'ES256' | 'EdDSA' | 'RS256'
 
-/** `ES384` is one core does not offer (PKY-9). */
+/** `ES384` is one core does not offer (PASSKEYS.KEY-9). */
 type DeviceAlgorithm = Algorithm | 'ES384'
 
 interface AskedAnswer { challenge: string, rpId: string, origin: string, subject: string }
@@ -20,7 +20,7 @@ interface ChangedAnswer {
 
 interface SoftwarePasskey {
   id: string
-  /** COSE, base64url, as PKY-1 stores it. */
+  /** COSE, base64url, as PASSKEYS.KEY-1 stores it. */
   publicKey: string
   answer: (asked: AskedAnswer, changed?: ChangedAnswer) => AuthenticationResponseJSON
   created: (asked: AskedAnswer, changed?: ChangedAnswer) => CreatedResponse

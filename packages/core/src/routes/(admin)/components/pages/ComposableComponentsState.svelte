@@ -3,7 +3,7 @@
   import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 
   interface Props {
-    /** The composable components (PUB-7), streamed (ND14). */
+    /** The composable components (COMPONENTS.PUBLICATION-7), streamed (COMPONENTS.D-14). */
     components: Promise<Array<ComponentHeader>>
     /** What is shown once they have arrived. */
     children: Snippet<[Array<ComponentHeader>]>

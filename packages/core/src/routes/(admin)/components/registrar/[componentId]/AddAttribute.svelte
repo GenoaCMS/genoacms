@@ -15,7 +15,7 @@
   }
   function add (type: string, schema: object) {
     const uid = crypto.randomUUID()
-    // CMP-15
+    // COMPONENTS.CATALOG-15
     const init = {
       uid,
       name: '',

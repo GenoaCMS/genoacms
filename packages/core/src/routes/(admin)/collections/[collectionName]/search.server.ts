@@ -8,7 +8,7 @@ type RefusalCode = 'unsearchable-field' | 'invalid-search'
 type Query = Pick<QueryParams, 'where' | 'search'>
 type FieldsByName = ReadonlyMap<string, SearchableField>
 
-/** A search that the listing refuses before any document is read (LST-7, LST-9). */
+/** A search that the listing refuses before any document is read (COLLECTIONS.LIST-7, COLLECTIONS.LIST-9). */
 class SearchRefusal extends Error {
   constructor (readonly code: RefusalCode, readonly field?: string) {
     super(field === undefined ? code : `${code}: ${field}`)
@@ -26,7 +26,7 @@ const isSearchValue = (entry: unknown): entry is SearchValue => {
   return typeof candidate?.field === 'string' && typeof candidate.value === 'string'
 }
 
-// LST-9
+// COLLECTIONS.LIST-9
 function searchValuesFrom (values: unknown): SearchValues {
   if (values === undefined) return []
   const entries: unknown[] | undefined = Array.isArray(values) ? Array.from(values) : undefined
@@ -34,13 +34,13 @@ function searchValuesFrom (values: unknown): SearchValues {
   return entries
 }
 
-// LST-7
+// COLLECTIONS.LIST-7
 function requireSearchable (values: SearchValues, fields: FieldsByName, key: string): void {
   const unsearchable = values.find(({ field }) => field !== key && !fields.has(field))
   if (unsearchable !== undefined) throw new SearchRefusal('unsearchable-field', unsearchable.field)
 }
 
-// LST-7, DATA-2
+// COLLECTIONS.LIST-7, CONTRACT.DATABASE-2
 function isHoldable (value: unknown): boolean {
   try {
     checkValues({ value })
@@ -81,7 +81,7 @@ function queryOf (values: SearchValues, fields: FieldsByName): Query {
   return { ...(where.length === 0 ? {} : { where }), ...(search.length === 0 ? {} : { search }) }
 }
 
-// LST-7, LST-9
+// COLLECTIONS.LIST-7, COLLECTIONS.LIST-9
 function readSearch (values: unknown, fields: SearchableField[], key: string): ListingSearch {
   const searched = filledIn(searchValuesFrom(values), fields)
   const byName = new Map(fields.map(field => [field.name, field]))
@@ -89,7 +89,7 @@ function readSearch (values: unknown, fields: SearchableField[], key: string): L
   return { values: searched, query: queryOf(searched, byName) }
 }
 
-/** `readSearch`, with a refusal answered as HTTP 400 (LST-7, LST-9). */
+/** `readSearch`, with a refusal answered as HTTP 400 (COLLECTIONS.LIST-7, COLLECTIONS.LIST-9). */
 function readRequestedSearch (values: unknown, fields: SearchableField[], key: string): ListingSearch {
   try {
     return readSearch(values, fields, key)

@@ -7,7 +7,7 @@ commits: [57934083, 045df46b, 957e3d6b, c147779b]
 audit: []
 depends: []
 architecture: [architecture/collections.md, architecture/storage.md]
-changes: [LST-1 compatible, LST-3 compatible, LST-5 compatible, LST-7 compatible, LST-9 added, BRW-15 compatible]
+changes: [COLLECTIONS.LIST-1 compatible, COLLECTIONS.LIST-3 compatible, COLLECTIONS.LIST-5 compatible, COLLECTIONS.LIST-7 compatible, COLLECTIONS.LIST-9 added, STORAGE.BROWSER-15 compatible]
 commit-subject: "feat(core): paginate collection listing with Show more (RFC-0076)"
 ---
 
@@ -18,7 +18,7 @@ commit-subject: "feat(core): paginate collection listing with Show more (RFC-007
 ## Summary
 
 The collection listing now loads 50 documents per page instead of reading the entire collection at
-once, fixing OF8 (unbounded listing read, issue #42). When more documents exist, a `Show more`
+once, fixing COLLECTIONS.F-8 (unbounded listing read, issue #42). When more documents exist, a `Show more`
 button appends the next page through a permission-checked remote query, matching the storage
 browser's pagination pattern.
 
@@ -34,44 +34,44 @@ After:
 
 ## Specification
 
-This RFC amends LST-1 (the listing), LST-3 (selecting documents), LST-5 (the listing as a picker),
-and LST-7 (filtering the listing) in `architecture/collections.md`. It adds LST-9 (showing more)
-and scenario OJ1e (paging a long collection), implementing OU12 and OD18.
+This RFC amends COLLECTIONS.LIST-1 (the listing), COLLECTIONS.LIST-3 (selecting documents), COLLECTIONS.LIST-5 (the listing as a picker),
+and COLLECTIONS.LIST-7 (filtering the listing) in `architecture/collections.md`. It adds COLLECTIONS.LIST-9 (showing more)
+and scenario COLLECTIONS.J-1e (paging a long collection), implementing COLLECTIONS.U-12 and COLLECTIONS.D-18.
 
 ### Amended statements
 
-#### LST-1 · The listing
+#### COLLECTIONS.LIST-1 · The listing
 
 `/collections/<name>` shows the heading `Collection: <name>`, a header row of field names, and one
 row per loaded document. The count reads `<n> documents` (`1 document`) once everything is loaded,
-or `<n> documents loaded` (`1 document loaded`) while there is a next page (LST-9). The initial
-load reads the first page with `limit: 50` (DATA-8, DATA-10). Remaining column, cell, scroll, and
+or `<n> documents loaded` (`1 document loaded`) while there is a next page (COLLECTIONS.LIST-9). The initial
+load reads the first page with `limit: 50` (CONTRACT.DATABASE-8, CONTRACT.DATABASE-10). Remaining column, cell, scroll, and
 link rules stay unchanged.
 
-#### LST-3 · Selecting documents
+#### COLLECTIONS.LIST-3 · Selecting documents
 
-As it stands, with these clarifications: `Select all` adds the id of every loaded row shown (LST-7,
-LST-9), and loading more pages keeps the current selection (LST-9).
+As it stands, with these clarifications: `Select all` adds the id of every loaded row shown (COLLECTIONS.LIST-7,
+COLLECTIONS.LIST-9), and loading more pages keeps the current selection (COLLECTIONS.LIST-9).
 
-#### LST-5 · The listing as a picker
+#### COLLECTIONS.LIST-5 · The listing as a picker
 
-As it stands, with this clarification: a preselected document that has not been loaded yet (LST-9)
+As it stands, with this clarification: a preselected document that has not been loaded yet (COLLECTIONS.LIST-9)
 stays selected and is included when confirmed; `Unselect all` clears it.
 
-#### LST-7 · Filtering the listing
+#### COLLECTIONS.LIST-7 · Filtering the listing
 
-Filters the loaded rows only (LST-9). Count text by state (keeping the singular `1 document` rule):
+Filters the loaded rows only (COLLECTIONS.LIST-9). Count text by state (keeping the singular `1 document` rule):
 
 | State | More pages exist | All pages loaded |
 | :-- | :-- | :-- |
 | Not filtering | `<n> documents loaded` | `<n> documents` |
 | Filtering | `<shown> of <n> documents loaded` | `<shown> of <n> documents` |
 
-`Show more` stays visible while filtering (LST-9).
+`Show more` stays visible while filtering (COLLECTIONS.LIST-9).
 
-#### BRW-15 · Showing more (`architecture/storage.md`)
+#### STORAGE.BROWSER-15 · Showing more (`architecture/storage.md`)
 
-Added after the implementation (BF14), to match LST-9:
+Added after the implementation (STORAGE.F-14), to match COLLECTIONS.LIST-9:
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
@@ -80,7 +80,7 @@ Added after the implementation (BF14), to match LST-9:
 
 ### New statement
 
-#### LST-9 · Showing more
+#### COLLECTIONS.LIST-9 · Showing more
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
@@ -88,12 +88,12 @@ Added after the implementation (BF14), to match LST-9:
 | Load next page | User clicks `Show more` | Disables button, queries `limit: 50` and `pageToken: next`, appends new documents without repeating already-shown ids |
 | Load fails | Remote query rejects | Keeps loaded rows, re-enables `Show more`, reports `Failed to load more documents` |
 | Stale response | Response arrives after leaving the collection or reloading the listing | Drops the response |
-| Reload | Listing reloads (such as after deletion, LST-4) | Resets to the first page |
-| Permission check | Remote query runs on server | Checks `db:collection:read` (DOC-1) and masks fields (DOC-2); denial answers HTTP 403 `permission-denied` and records denial (ACT-4) |
+| Reload | Listing reloads (such as after deletion, COLLECTIONS.LIST-4) | Resets to the first page |
+| Permission check | Remote query runs on server | Checks `db:collection:read` (COLLECTIONS.DOCUMENT-1) and masks fields (COLLECTIONS.DOCUMENT-2); denial answers HTTP 403 `permission-denied` and records denial (ACTIVITY.RECORD-4) |
 
 ### New scenario
 
-**OJ1e. A user pages through a long collection.** LST-1, LST-9.
+**COLLECTIONS.J-1e. A user pages through a long collection.** COLLECTIONS.LIST-1, COLLECTIONS.LIST-9.
 
 ```mermaid
 sequenceDiagram
@@ -104,19 +104,19 @@ sequenceDiagram
   participant A as Database adapter
   rect rgba(26,127,55,0.15)
   U->>L: /collections/<name>
-  L->>D: read first page, limit 50 (LST-1, DOC-1)
+  L->>D: read first page, limit 50 (COLLECTIONS.LIST-1, COLLECTIONS.DOCUMENT-1)
   D->>A: getCollection(collection, { limit: 50 })
   A-->>D: 50 documents, next token
-  D-->>L: projected documents, next (DOC-2)
-  L-->>U: 50 documents loaded, Show more (LST-1, LST-9)
+  D-->>L: projected documents, next (COLLECTIONS.DOCUMENT-2)
+  L-->>U: 50 documents loaded, Show more (COLLECTIONS.LIST-1, COLLECTIONS.LIST-9)
   U->>L: Show more
-  L->>Q: nextPage({ collectionName, pageToken: next }) (LST-9)
-  Q->>D: getUserCollection with limit 50 and pageToken (DOC-1, DOC-2)
+  L->>Q: nextPage({ collectionName, pageToken: next }) (COLLECTIONS.LIST-9)
+  Q->>D: getUserCollection with limit 50 and pageToken (COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2)
   D->>A: getCollection(collection, { limit: 50, pageToken })
   A-->>D: remaining documents, no next
   D-->>Q: projected documents
-  Q-->>L: appended without duplicates (LST-9)
-  L-->>U: <n> documents, Show more hidden (LST-1, LST-9)
+  Q-->>L: appended without duplicates (COLLECTIONS.LIST-9)
+  L-->>U: <n> documents, Show more hidden (COLLECTIONS.LIST-1, COLLECTIONS.LIST-9)
   end
 ```
 
@@ -130,8 +130,8 @@ sequenceDiagram
 ## Critique
 
 **Pros**
-- Bounds initial collection load to 50 documents instead of reading unbounded collections (OF8).
-- Reuses the exact `Show more` pattern already proven in the storage browser (BU5, BRW-15).
+- Bounds initial collection load to 50 documents instead of reading unbounded collections (COLLECTIONS.F-8).
+- Reuses the exact `Show more` pattern already proven in the storage browser (STORAGE.U-5, STORAGE.BROWSER-15).
 - Preserves client-side filtering, selection, and picker preselection across loaded pages.
 
 **Cons & trade-offs**
@@ -237,7 +237,7 @@ In `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte`:
 
 ### Asking again (`packages/core/src/lib/script/askAgain.ts`)
 
-Both listings ask through one helper (LST-9, BRW-15):
+Both listings ask through one helper (COLLECTIONS.LIST-9, STORAGE.BROWSER-15):
 
 ```ts
 async function askAgain<T> (request: RemoteQuery<T>): Promise<T> {
@@ -259,14 +259,14 @@ The storage browser's `showMore()` drops a stale response and reports a failure 
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.server.ts` | Pass `{ limit: PAGE_LIMIT }` to `getUserCollection` and return `next`. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.ts` | New remote query `nextPage` checking `db:collection:read`, projecting fields, and recording denials. |
 | `packages/core/src/lib/components/ShowMore.svelte` | The storage browser's `Show more` button, moved here and shared. |
-| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.svelte` | Import the shared `ShowMore`; ask again after a failure, report it, and drop a stale response (BRW-15). |
+| `packages/core/src/routes/(admin)/storage/[bucketId]/[...path]/contents/+page.svelte` | Import the shared `ShowMore`; ask again after a failure, report it, and drop a stale response (STORAGE.BROWSER-15). |
 | `packages/core/src/lib/script/askAgain.ts` | The helper both listings ask through. |
-| `packages/core/e2e/storage.test.ts` | Extend the `Show more` test with a failed load, and add the stale response (BRW-15). |
+| `packages/core/e2e/storage.test.ts` | Extend the `Show more` test with a failed load, and add the stale response (STORAGE.BROWSER-15). |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/+page.svelte` | Wire paged state, `appendDocuments`, `ShowMore`, stale-response guard, error toast, and `hasMore` count. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.test.ts` | Add unit tests for `documentCount` with `hasMore` and `appendDocuments` deduplication. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` | Add unit tests for `load` passing `{ limit: 50 }` and returning `next`. |
 | `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts` | New unit tests for `nextPage` (limit/token forwarding, field masking, 403 denial and `recordDenial`). |
-| `packages/core/e2e/collections.test.ts` | Add e2e tests covering `OJ1e`, `LST-1`, `LST-3`, `LST-5`, `LST-7`, and `LST-9`. |
+| `packages/core/e2e/collections.test.ts` | Add e2e tests covering `COLLECTIONS.J-1e`, `COLLECTIONS.LIST-1`, `COLLECTIONS.LIST-3`, `COLLECTIONS.LIST-5`, `COLLECTIONS.LIST-7`, and `COLLECTIONS.LIST-9`. |
 
 ## Tests
 
@@ -274,35 +274,35 @@ The storage browser's `showMore()` drops a stale response and reports a failure 
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `LST-1, LST-7: documentCount appends loaded while hasMore is true, keeping singular` | Counts for 1 and 50 documents, filtering and not | `documentCount` runs with `hasMore: true` and `false` | Produces `1 document loaded`, `50 documents loaded`, `2 of 50 documents loaded`, and omits `loaded` when `false` |
-| `LST-9: appendDocuments appends new documents and skips already-shown ids` | Existing `[a, b]` and incoming `[b, c]` | `appendDocuments` runs | Returns `[a, b, c]` in order without repeating `b` |
+| `COLLECTIONS.LIST-1, COLLECTIONS.LIST-7: documentCount appends loaded while hasMore is true, keeping singular` | Counts for 1 and 50 documents, filtering and not | `documentCount` runs with `hasMore: true` and `false` | Produces `1 document loaded`, `50 documents loaded`, `2 of 50 documents loaded`, and omits `loaded` when `false` |
+| `COLLECTIONS.LIST-9: appendDocuments appends new documents and skips already-shown ids` | Existing `[a, b]` and incoming `[b, c]` | `appendDocuments` runs | Returns `[a, b, c]` in order without repeating `b` |
 
 ### `packages/core/src/routes/(admin)/collections/[collectionName]/page.server.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `LST-1: load requests the first page with limit 50 and returns next` | `getUserCollection` returns `{ documents, next: 'tok-2' }` | `load` runs for `articles` | Calls `getUserCollection(ctx, articles, { limit: 50 })` and returns `documents` and `next: 'tok-2'` |
+| `COLLECTIONS.LIST-1: load requests the first page with limit 50 and returns next` | `getUserCollection` returns `{ documents, next: 'tok-2' }` | `load` runs for `articles` | Calls `getUserCollection(ctx, articles, { limit: 50 })` and returns `documents` and `next: 'tok-2'` |
 
 ### `packages/core/src/routes/(admin)/collections/[collectionName]/listing.remote.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `LST-9, DOC-1, DOC-2: nextPage reads with limit 50 and pageToken through getUserCollection` | Authenticated context and mocked `getUserCollection` | `nextPage({ collectionName: 'articles', pageToken: 't2' })` runs | Calls `getUserCollection(ctx, articles, { limit: 50, pageToken: 't2' })` and returns `{ documents, next }` |
-| `LST-9, DOC-1, ACT-4: nextPage records permission denial and answers 403 permission-denied` | `getUserCollectionReference` throws `PermissionDeniedError` | `nextPage` runs | Calls `recordDenial(ctx, error)` and throws HTTP 403 `permission-denied` |
+| `COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: nextPage reads with limit 50 and pageToken through getUserCollection` | Authenticated context and mocked `getUserCollection` | `nextPage({ collectionName: 'articles', pageToken: 't2' })` runs | Calls `getUserCollection(ctx, articles, { limit: 50, pageToken: 't2' })` and returns `{ documents, next }` |
+| `COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, ACTIVITY.RECORD-4: nextPage records permission denial and answers 403 permission-denied` | `getUserCollectionReference` throws `PermissionDeniedError` | `nextPage` runs | Calls `recordDenial(ctx, error)` and throws HTTP 403 `permission-denied` |
 
 ### `packages/core/e2e/collections.test.ts` (e2e)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `OJ1e, LST-1, LST-3, LST-7, LST-9: pages a collection of more than 50 documents with Show more` | Collection with 55 documents | Opens listing, filters, selects a row, clicks `Show more`, and triggers a failed load | Shows 50 loaded and `Show more`, reports `Failed to load more documents` on error, then appends 5, keeps selection, shows `55 documents` |
-| `LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet` | Collection with 55 documents and picker preselected with an id on page 2 | Opens picker, confirms without loading page 2, then repeats and clicks `Unselect all` | Confirm sends the unloaded preselected id; `Unselect all` clears it |
+| `COLLECTIONS.J-1e, COLLECTIONS.LIST-1, COLLECTIONS.LIST-3, COLLECTIONS.LIST-7, COLLECTIONS.LIST-9: pages a collection of more than 50 documents with Show more` | Collection with 55 documents | Opens listing, filters, selects a row, clicks `Show more`, and triggers a failed load | Shows 50 loaded and `Show more`, reports `Failed to load more documents` on error, then appends 5, keeps selection, shows `55 documents` |
+| `COLLECTIONS.LIST-5, COLLECTIONS.LIST-9: picker preserves and clears preselected documents that are not loaded yet` | Collection with 55 documents and picker preselected with an id on page 2 | Opens picker, confirms without loading page 2, then repeats and clicks `Unselect all` | Confirm sends the unloaded preselected id; `Unselect all` clears it |
 
 ### `packages/core/e2e/storage.test.ts` (e2e)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `BJ1b, BRW-15: Show more loads the next page into the view` | A directory of 1001 files, and the first remote call fails | Clicks `Show more` twice | After the first click: `Failed to load more entries`, 1000 entries, `Show more` enabled. After the second: 1001 entries and no `Show more` |
-| `BRW-15: a page that arrives after the directory was left is dropped` | The same directory, and the remote call is held | Clicks `Show more`, then opens another directory before the answer | The other directory shows only its own entries |
+| `STORAGE.J-1b, STORAGE.BROWSER-15: Show more loads the next page into the view` | A directory of 1001 files, and the first remote call fails | Clicks `Show more` twice | After the first click: `Failed to load more entries`, 1000 entries, `Show more` enabled. After the second: 1001 entries and no `Show more` |
+| `STORAGE.BROWSER-15: a page that arrives after the directory was left is dropped` | The same directory, and the remote call is held | Clicks `Show more`, then opens another directory before the answer | The other directory shows only its own entries |
 
 ## Steps
 
@@ -329,7 +329,7 @@ pnpm --filter @genoacms/core run lint
 # expected: 0 errors
 
 GENOACMS_TEST_GCP=1 pnpm --filter @genoacms/core exec vitest run --mode e2e e2e/collections.test.ts
-# expected: all e2e tests pass, including OJ1e and LST-9
+# expected: all e2e tests pass, including COLLECTIONS.J-1e and COLLECTIONS.LIST-9
 
 pnpm run docs:check
 # expected: 0 error(s)

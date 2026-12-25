@@ -226,14 +226,14 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
   describe('database conformance', { timeout: ONE_MINUTE }, () => {
     afterAll(removeWhatWasCreated, 2 * ONE_MINUTE)
 
-    it('DATA-2: JSON values read back as written', async () => {
+    it('CONTRACT.DATABASE-2: JSON values read back as written', async () => {
       const written = keptFields(jsonDocument())
       const { reference: documentReference } = await create('json', { label: 'json', ...written })
       const read = await adapter.getDocument(documentReference)
       for (const [field, value] of Object.entries(written)) expect(read.data[field], field).toEqual(value)
     })
 
-    it('DATA-2: a value that is not JSON is refused before any request', async () => {
+    it('CONTRACT.DATABASE-2: a value that is not JSON is refused before any request', async () => {
       for (const { data, path } of REFUSED_VALUES) {
         const error = await rejection(create('refused', { label: 'refused', ...data }))
         expect(error.message).toBe(`database/unsupported-value: ${path}`)
@@ -241,7 +241,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('refused')).toEqual([])
     })
 
-    it('DATA-3, DATA-4: a created document has a store-assigned ID and its key field', async () => {
+    it('CONTRACT.DATABASE-3, CONTRACT.DATABASE-4: a created document has a store-assigned ID and its key field', async () => {
       const first = await create('key', { label: 'first', [key]: 'chosen-by-the-caller' })
       const second = await create('key', { label: 'second', [key]: 'chosen-by-the-caller' })
       expect(first.reference.id).toBeTypeOf('string')
@@ -255,7 +255,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(read.data[key]).toBe(first.reference.id)
     })
 
-    it('DATA-3: updating the key to another value is refused', async () => {
+    it('CONTRACT.DATABASE-3: updating the key to another value is refused', async () => {
       const { reference: documentReference } = await create('immutable', { label: 'before' })
       const error = await rejection(adapter.updateDocument(documentReference, { [key]: randomUUID(), label: 'after' }))
       expect(error.message).toBe(`database/key-immutable: ${key}`)
@@ -264,11 +264,11 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect((await adapter.getDocument(documentReference)).data[key]).toBe(documentReference.id)
     })
 
-    it('DATA-5: a missing document reads as undefined', async () => {
+    it('CONTRACT.DATABASE-5: a missing document reads as undefined', async () => {
       expect(await adapter.getDocument(missingReference())).toBeUndefined()
     })
 
-    it('DATA-6: an update sets the given fields and keeps the others', async () => {
+    it('CONTRACT.DATABASE-6: an update sets the given fields and keeps the others', async () => {
       const original = { label: 'update', title: 'before', count: 1, flag: true, meta: { kept: { deep: 1 }, other: 2 } }
       const { reference: documentReference } = await create('update', original)
       const changes = keptFields({ title: 'after', tags: ['x', 2], meta: { replaced: true } })
@@ -279,7 +279,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       for (const [field, value] of Object.entries(keptFields({ ...original, ...changes }))) expect(read[field], field).toEqual(value)
     })
 
-    it('DATA-6, DATA-12: updating a missing document throws DocumentNotFoundError', async () => {
+    it('CONTRACT.DATABASE-6, CONTRACT.DATABASE-12: updating a missing document throws DocumentNotFoundError', async () => {
       const missing = missingReference()
       const error = await rejection(adapter.updateDocument(missing, { run: prefix, batch: 'update-missing', label: 'created by an update' }))
       expect(isDocumentNotFound(error)).toBe(true)
@@ -288,21 +288,21 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('update-missing')).toEqual([])
     })
 
-    it('DATA-7: a document is deleted, and deleting it again is not an error', async () => {
+    it('CONTRACT.DATABASE-7: a document is deleted, and deleting it again is not an error', async () => {
       const { reference: documentReference } = await create('delete', { label: 'deleted' })
       expect(await adapter.deleteDocument(documentReference)).toBeUndefined()
       expect(await adapter.getDocument(documentReference)).toBeUndefined()
       expect(await adapter.deleteDocument(documentReference)).toBeUndefined()
     })
 
-    it('DATA-8: malformed parameters are refused', async () => {
+    it('CONTRACT.DATABASE-8: malformed parameters are refused', async () => {
       for (const [name, parameters] of Object.entries(MALFORMED_PARAMETERS)) {
         const error = await rejection(adapter.getCollection(collection, parameters(prefix)))
         expect(error.message, name).toMatch(/^database\/invalid-query: /)
       }
     })
 
-    it('DATA-9: each operator matches by type and value', async () => {
+    it('CONTRACT.DATABASE-9: each operator matches by type and value', async () => {
       const cases = valueCases()
       await Promise.all(cases.map(async data => await create('operators', data)))
       const readAsNull = fixedFields
@@ -319,7 +319,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('operators', { field: 'v', operator: '<', value: 10 })).toEqual(['n5'])
     })
 
-    it('DATA-9: conditions combine with AND, and a condition on the key compares the ID', async () => {
+    it('CONTRACT.DATABASE-9: conditions combine with AND, and a condition on the key compares the ID', async () => {
       const snapshots = await Promise.all([1, 2, 3].map(async count => await create('combine', { label: `c${count}`, count })))
       const idOf = (label) => snapshots.find(snapshot => snapshot.data.label === label).reference.id
       expect(await labelsMatching('combine', { field: 'count', operator: '>=', value: 2 })).toEqual(['c2', 'c3'])
@@ -333,14 +333,14 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('combine', { field: key, operator: '<=', value: ids[1] })).toEqual(ids.slice(0, 2).map(labelOf).sort())
     })
 
-    it('DATA-10: without a limit one page holds every match and has no next', async () => {
+    it('CONTRACT.DATABASE-10: without a limit one page holds every match and has no next', async () => {
       await Promise.all(Array.from({ length: MATCHING_DOCUMENTS }, async (_, index) => await create('all', { label: `all-${index}` })))
       const page = await query('all')
       expect(page.documents).toHaveLength(MATCHING_DOCUMENTS)
       expect(page.next).toBeUndefined()
     })
 
-    it('DATA-10: pages of a limit hold every match exactly once', async () => {
+    it('CONTRACT.DATABASE-10: pages of a limit hold every match exactly once', async () => {
       const snapshots = await Promise.all(Array.from({ length: MATCHING_DOCUMENTS }, async (_, index) => await create('paged', { label: `page-${index}` })))
       const sizes = []
       const seen = []
@@ -356,7 +356,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect([...seen].sort()).toEqual(snapshots.map(snapshot => snapshot.reference.id).sort())
     })
 
-    it('DATA-2, CF65: values no store can hold are refused before any request', async () => {
+    it('CONTRACT.DATABASE-2, CONTRACT.F-65: values no store can hold are refused before any request', async () => {
       for (const { data, path } of UNHOLDABLE_VALUES()) {
         const error = await rejection(create('unholdable', { label: 'unholdable', ...data }))
         expect(error.message, path).toBe(`database/unsupported-value: ${path}`)
@@ -364,7 +364,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('unholdable')).toEqual([])
     })
 
-    it('DATA-3, CF62, CF63: the key field is ignored before any check', async () => {
+    it('CONTRACT.DATABASE-3, CONTRACT.F-62, CONTRACT.F-63: the key field is ignored before any check', async () => {
       const created = await create('ignored-key', { label: 'created', [key]: Number.NaN })
       expect(created.data[key]).toBe(created.reference.id)
       const omitted = await create('ignored-key', { label: 'omitted', [key]: undefined })
@@ -375,14 +375,14 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(read.data[key]).toBe(created.reference.id)
     })
 
-    it('DATA-5, DATA-7, CF60: an ID the store cannot hold reads as absent', async () => {
+    it('CONTRACT.DATABASE-5, CONTRACT.DATABASE-7, CONTRACT.F-60: an ID the store cannot hold reads as absent', async () => {
       for (const id of ['', 'a/b']) {
         expect(await adapter.getDocument(reference(id)), JSON.stringify(id)).toBeUndefined()
         expect(await adapter.deleteDocument(reference(id)), JSON.stringify(id)).toBeUndefined()
       }
     })
 
-    it('DATA-8, CF64: parameters are checked strictly', async () => {
+    it('CONTRACT.DATABASE-8, CONTRACT.F-64: parameters are checked strictly', async () => {
       for (const [name, parameters] of Object.entries(STRICT_PARAMETERS)) {
         const error = await rejection(adapter.getCollection(collection, parameters(prefix)))
         expect(error.message, name).toMatch(/^database\/invalid-query: /)
@@ -395,7 +395,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect((await query('strict', [], { limit: 1000 })).documents).toEqual([])
     })
 
-    it('DATA-9, CF66: strings order by UTF-8 bytes and numbers by value, signs included', async () => {
+    it('CONTRACT.DATABASE-9, CONTRACT.F-66: strings order by UTF-8 bytes and numbers by value, signs included', async () => {
       const labelled = [...ORDERED_STRINGS, ...ORDERED_NUMBERS].map(v => ({ label: `v:${Object.is(v, -0) ? '-0' : String(v)}`, v }))
       await Promise.all(labelled.map(async data => await create('ordering', data)))
       const labelsWhere = (operator, value) => labelsMatching('ordering', { field: 'v', operator, value })
@@ -414,10 +414,10 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsWhere('>=', 1.5)).toEqual(among([1.5]))
     })
 
-    it('DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches', async () => {
+    it('CONTRACT.DATABASE-10, CONTRACT.F-66: paging holds with an inequality, a limit of 1 and a limit above the matches', async () => {
       await Promise.all(Array.from({ length: MATCHING_DOCUMENTS }, async (_, n) => await create('inequality', { label: `inequality-${n}` })))
       const order = (await query('inequality')).documents.map(document => document.reference.id)
-      // CF71
+      // CONTRACT.F-71
       await Promise.all(order.map(async (id, position) => await adapter.updateDocument(reference(id), keptFields({ count: (position + 2) % MATCHING_DOCUMENTS }))))
       const matching = order.slice(0, MATCHING_DOCUMENTS - 2).sort()
       const inequality = [{ field: 'count', operator: '>=', value: 2 }]
@@ -438,7 +438,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(whole.next).toBeUndefined()
     })
 
-    it('DATA-9: an equal key combines with a comparison of another field', async () => {
+    it('CONTRACT.DATABASE-9: an equal key combines with a comparison of another field', async () => {
       await create('equal-key', { label: 'one', count: 1 })
       const { reference: second } = await create('equal-key', { label: 'two', count: 2 })
       const theSecond = { field: key, operator: '==', value: second.id }
@@ -446,14 +446,14 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(await labelsMatching('equal-key', theSecond, { field: 'count', operator: '<', value: 2 })).toEqual([])
     })
 
-    it('DATA-8: malformed search terms are refused', async () => {
+    it('CONTRACT.DATABASE-8: malformed search terms are refused', async () => {
       for (const [name, search] of Object.entries(malformedSearches(key))) {
         const error = await rejection(adapter.getCollection(collection, { where: inRun('refused-search'), search }))
         expect(error.message, name).toMatch(/^database\/invalid-query: /)
       }
     })
 
-    it('DATA-13: a search term matches as the adapter declares', async () => {
+    it('CONTRACT.DATABASE-13: a search term matches as the adapter declares', async () => {
       const cases = searchableCases()
       await Promise.all(cases.map(async data => await create('search', data)))
       const declared = adapter.textSearch(collection, 'v')
@@ -466,7 +466,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect(adapter.textSearch(collection, 'v')).toEqual(declared)
     })
 
-    it('DATA-13: a value that is no string matches no term', async () => {
+    it('CONTRACT.DATABASE-13: a value that is no string matches no term', async () => {
       const cases = [...valueCases(), ...STRINGS_THAT_LOOK_LIKE_OTHER_TYPES]
       await Promise.all(cases.map(async data => await create('strings', data)))
       const declared = adapter.textSearch(collection, 'v')
@@ -475,16 +475,16 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       }
     })
 
-    it('DATA-13: pattern characters are matched as themselves', async () => {
+    it('CONTRACT.DATABASE-13: pattern characters are matched as themselves', async () => {
       await Promise.all(PATTERN_CASES.map(async data => await create('patterns', data)))
       for (const [text, label] of PATTERN_SEARCHES) expect(await labelsFound('patterns', text), text).toEqual([label])
     })
 
-    it('DATA-10, DATA-13: a search combines with conditions and pages', async () => {
+    it('CONTRACT.DATABASE-10, CONTRACT.DATABASE-13: a search combines with conditions and pages', async () => {
       await Promise.all(Array.from({ length: MATCHING_DOCUMENTS + OTHER_DOCUMENTS }, async () => await create('searched-pages', { label: 'searched', v: 'needle' })))
       await create('searched-elsewhere', { label: 'elsewhere', v: 'needle' })
       const order = (await query('searched-pages')).documents.map(document => document.reference.id)
-      // CF71
+      // CONTRACT.F-71
       await Promise.all(order.slice(MATCHING_DOCUMENTS).map(async id => await adapter.updateDocument(reference(id), keptFields({ v: 'other' }))))
       const search = [{ field: 'v', text: 'needle' }]
       const sizes = []
@@ -501,7 +501,7 @@ function runDatabaseConformance (adapter, { collection, prefix }) {
       expect([...seen].sort()).toEqual(order.slice(0, MATCHING_DOCUMENTS).sort())
     })
 
-    it('DATA-13: every search term has to match', async () => {
+    it('CONTRACT.DATABASE-13: every search term has to match', async () => {
       await Promise.all(REPEATED_TERM_CASES.map(async data => await create('terms', data)))
       const declared = adapter.textSearch(collection, 'v')
       for (const texts of TERMS_ON_ONE_FIELD) {

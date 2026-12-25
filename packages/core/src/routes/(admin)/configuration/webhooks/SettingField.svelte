@@ -11,7 +11,7 @@
   }
   const { setting, value, min, max, declared }: Props = $props()
 
-  // HKS-4
+  // WEBHOOKS.SETTINGS-4
   const labels: Record<WebhookSetting, string> = {
     attempts: 'Attempts',
     attemptTimeoutSeconds: 'Time per attempt (seconds)',
@@ -25,7 +25,7 @@
   {#if declared}
     <Input id={setting} value={String(value)} readonly />
   {:else}
-    <!-- HKS-5 -->
+    <!-- WEBHOOKS.SETTINGS-5 -->
     <Input id={setting} name={setting} inputmode="numeric" value={String(value)} />
   {/if}
   <Helper>

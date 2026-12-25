@@ -113,7 +113,7 @@ describe('writing it back', () => {
     expect(writePolicy).toHaveBeenCalledWith({ ...POLICY, webhookOrigins: [], maxDepth: 50 }, 'v1')
   })
 
-  it('RES-4: a stored policy invalidates the cached access policy, and a refused one does not', async () => {
+  it('ACCESS.RESOLUTION-4: a stored policy invalidates the cached access policy, and a refused one does not', async () => {
     await updateUserSecurityPolicy(administrator(), { ...POLICY, maxDepth: 1 }, 'v1')
     expect(invalidateAccessPolicyCache).not.toHaveBeenCalled()
 

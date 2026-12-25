@@ -32,7 +32,7 @@ export async function genoa (...args: string[]): Promise<Ran> {
   return await node([join(CLI_SOURCES, 'index.js'), ...args, '--config', CONFIG])
 }
 
-/** `genoa passkey-reset` asks a question, which needs a terminal, so this runs what it runs once confirmed (CLI-24). */
+/** `genoa passkey-reset` asks a question, which needs a terminal, so this runs what it runs once confirmed (CLI.COMMAND-24). */
 export async function resetPasskeys (): Promise<Ran> {
   const vite = pathToFileURL(join(CLI_SOURCES, 'vite.js')).href
   const environment = { GENOA_PROJECT: CORE, GENOA_MODE: 'development', GENOA_CONFIG: join(CORE, CONFIG) }

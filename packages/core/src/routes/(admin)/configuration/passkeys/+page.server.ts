@@ -9,7 +9,7 @@ import { credentialOf } from '#lib/script/passkeys/credentialOf.js'
 import { isString, messageOf } from '#lib/script/utils.js'
 import { passkeyAnswer } from '../passkeyAnswer.server'
 
-// PKY-12, PKY-13
+// PASSKEYS.KEY-12, PASSKEYS.KEY-13
 
 function ownContext (locals: App.Locals): AuthContext {
   const inPasskeySession = locals.user !== undefined && locals.user !== false && locals.user.provider === PASSKEY_PROVIDER
@@ -26,7 +26,7 @@ function logFailure (cause: unknown): void {
   console.error(`[genoacms:passkeys] the passkeys cannot be shown: ${messageOf(cause)}`)
 }
 
-// PKY-3
+// PASSKEYS.KEY-3
 export const load = async ({ locals, cookies }) => {
   const ctx = ownContext(locals)
   try {
@@ -43,7 +43,7 @@ async function signOut (cookies: Cookies, ctx: AuthContext): Promise<never> {
   redirect(303, '/login?provider=passkey')
 }
 
-// PKY-3
+// PASSKEYS.KEY-3
 async function addRefusal (ctx: AuthContext, { cookies, locals }: RequestEvent, submitted: { name: unknown, credential: unknown }) {
   const { addOwnPasskey } = await ownService()
   try {

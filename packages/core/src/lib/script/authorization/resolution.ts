@@ -30,7 +30,7 @@ type AuthorizationSource =
        * path as any other — and records the distinction only so recovery mode can be reported.
        */
     declarationsOnly?: boolean
-    /** TIR-3: true when the fallback to declarations was caused by an outage, not by a verdict. */
+    /** ACCESS.DECLARATION-3: true when the fallback to declarations was caused by an outage, not by a verdict. */
     outage?: boolean
   }
   | { available: false, reason: string }
@@ -41,7 +41,7 @@ interface Resolution {
   known: boolean
   /** Conditions worth reporting that did not prevent resolution. */
   warnings: string[]
-  /** TIR-3, RES-4: set when resolution fell back to declarations on an outage; never cached. */
+  /** ACCESS.DECLARATION-3, ACCESS.RESOLUTION-4: set when resolution fell back to declarations on an outage; never cached. */
   outage?: boolean
 }
 
@@ -94,12 +94,12 @@ function resolveSubject (subject: string, source: AuthorizationSource): Resoluti
   }
 
   const user = findUser(source.users, subject)
-  if (user === undefined) return deniedResolution(subject, [], source.declarationsOnly) // AUTHN-5
+  if (user === undefined) return deniedResolution(subject, [], source.declarationsOnly) // CONTRACT.SIGNIN-5
 
   const { resolved, missing } = resolveRoles(source.roles, user.roles)
   const warnings = missing.map(name => `unknown-role: '${name}' referenced by subject '${subject}'`)
   const grants = composeGrants(resolved)
-  // AGT-5: fails closed where the ceiling could not be decided earlier.
+  // AGENT.ACCOUNT-5: fails closed where the ceiling could not be decided earlier.
   if (isAgentSubject(subject) && exceedsAgentCeiling(grants)) {
     return {
       context: createAuthContext(subject, [], source.declarationsOnly ?? false),

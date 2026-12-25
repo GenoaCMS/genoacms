@@ -13,7 +13,7 @@ import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 
-// PGE-10
+// COMPONENTS.PAGE-10
 const composableComponentsIfPermitted = (ctx: AuthContext): Promise<ComponentHeader[]> | null =>
   hasPermission(ctx, 'components:read') ? listUserComposableComponents(ctx) : null
 
@@ -63,7 +63,7 @@ export const actions = withPermissionActions({
 
     const { done, failed } = await deleteUserPages(ctx, parsed.ids)
     if (failed.length > 0) {
-      if (failed[0].error instanceof PermissionDeniedError) throw failed[0].error // GRT-5
+      if (failed[0].error instanceof PermissionDeniedError) throw failed[0].error // ACCESS.GRANT-5
       return fail(409, {
         reason: `selection/partial: removed ${done.length} of ${parsed.ids.length}; ${(failed[0].error as Error).message}`
       })

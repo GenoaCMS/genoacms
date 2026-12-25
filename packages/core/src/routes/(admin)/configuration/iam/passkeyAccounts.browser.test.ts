@@ -170,7 +170,7 @@ describe('passkeys in Roles and access', () => {
     { name: 'a manager without config:roles:manage', accounts: [STORED], grants: USERS_ONLY, offered: 0 }
   ]
 
-  it.each(OTHER_CARDS)('PKY-10: only a stored passkey account offers a setup link: $name', async ({ accounts, grants, offered }) => {
+  it.each(OTHER_CARDS)('PASSKEYS.KEY-10: only a stored passkey account offers a setup link: $name', async ({ accounts, grants, offered }) => {
     await show([STORED])
     expect(linkCards()).toHaveLength(1)
 
@@ -180,7 +180,7 @@ describe('passkeys in Roles and access', () => {
     for (const card of linkCards()) expect(card).toContain('jo@example.com')
   })
 
-  it('PKY-10, PKY-4: adding a passkey account asks for no subject', async () => {
+  it('PASSKEYS.KEY-10, PASSKEYS.KEY-4: adding a passkey account asks for no subject', async () => {
     await show([])
     await press('Add account')
     await vi.waitFor(() => expect(document.querySelector('select[name="provider"]')).not.toBeNull())
@@ -196,7 +196,7 @@ describe('passkeys in Roles and access', () => {
     expect(subjectField()).not.toBeNull()
   })
 
-  it('PKY-3, PKY-10: a link during an outage says that passkeys are unavailable', async () => {
+  it('PASSKEYS.KEY-3, PASSKEYS.KEY-10: a link during an outage says that passkeys are unavailable', async () => {
     app.answers.push({ type: 'failure', status: 409, data: { reason: 'passkeys/unavailable' } })
     await show([STORED])
 
@@ -213,7 +213,7 @@ describe('passkeys in Roles and access', () => {
     { name: 'an account without an email', account: entry('passkey:jo', ''), person: 'jo' }
   ]
 
-  it.each(PEOPLE)('PKY-10: the link is shown once, with whom it is for: $name', async ({ account, person }) => {
+  it.each(PEOPLE)('PASSKEYS.KEY-10: the link is shown once, with whom it is for: $name', async ({ account, person }) => {
     await show([account])
     app.answers.push({ type: 'success', status: 200, data: { link: LINK } })
 
@@ -230,7 +230,7 @@ describe('passkeys in Roles and access', () => {
     await vi.waitFor(() => expect(pageText()).not.toContain(LINK))
   })
 
-  it('PKY-10: while the link is made the button says so and cannot be pressed again', async () => {
+  it('PASSKEYS.KEY-10: while the link is made the button says so and cannot be pressed again', async () => {
     const answer = held<unknown>()
     app.answers.push(answer.promise, answer.promise)
     await show([STORED, entry('passkey:ann', 'ann@example.com')])
@@ -260,7 +260,7 @@ describe('passkeys in Roles and access', () => {
     expect(getComputedStyle(element).visibility).toBe('visible')
   }
 
-  it('PKY-10: a screen reader is told that the link is being made', async () => {
+  it('PASSKEYS.KEY-10: a screen reader is told that the link is being made', async () => {
     const answer = held<unknown>()
     app.answers.push(answer.promise)
     await show([STORED, entry('passkey:ann', 'ann@example.com')])

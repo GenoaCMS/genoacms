@@ -164,7 +164,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     pageErrors = []
   })
 
-  it('NJ3c, PUB-1, PUB-6: a note typed into the registrar\'s dialog publishes the component', async () => {
+  it('COMPONENTS.J-3c, COMPONENTS.PUBLICATION-1, COMPONENTS.PUBLICATION-6: a note typed into the registrar\'s dialog publishes the component', async () => {
     const { page } = session
     await register(page, `E2E published ${run}`, 'Already coded in my app')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -176,7 +176,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(pageErrors).toStrictEqual([])
   })
 
-  it('NJ2a, SRC-4: a body saved from the editor is stored and read back', async () => {
+  it('COMPONENTS.J-2a, COMPONENTS.CODE-4: a body saved from the editor is stored and read back', async () => {
     const { page } = session
     const uid = await register(page, `E2EStored${run}`, 'Code it here')
     await writeBody(page, uid, "return 'stored'")
@@ -188,7 +188,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(pageErrors).toStrictEqual([])
   })
 
-  it('NJ4a, CMP-9: a dynamic component is deleted from the editor once its name is typed', async () => {
+  it('COMPONENTS.J-4a, COMPONENTS.CATALOG-9: a dynamic component is deleted from the editor once its name is typed', async () => {
     const { page } = session
     const name = `E2EDeleted${run}`
     const uid = await register(page, name, 'Code it here')
@@ -202,7 +202,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.waitForURL(url => url.pathname === '/components/editor', { timeout: SLOW_MS })
     expect(pageErrors).toStrictEqual([])
   })
-  it('NJ1a, CMP-6, CMP-7: a registered prebuilt component appears in the catalog', async () => {
+  it('COMPONENTS.J-1a, COMPONENTS.CATALOG-6, COMPONENTS.CATALOG-7: a registered prebuilt component appears in the catalog', async () => {
     const { page } = session
     const name = `E2EPrebuilt${run}a`
     await registerPrebuilt(page, name)
@@ -211,7 +211,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(card(page, name))
   })
 
-  it('NJ1a, CMP-8, CMP-7: a prebuilt component can be renamed, and the new name persists', async () => {
+  it('COMPONENTS.J-1a, COMPONENTS.CATALOG-8, COMPONENTS.CATALOG-7: a prebuilt component can be renamed, and the new name persists', async () => {
     const { page } = session
     const name = `E2EPrebuilt${run}b`
     await registerPrebuilt(page, name)
@@ -224,7 +224,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText(`Component: ${renamed}`))
   })
 
-  it('NJ3c, PUB-1, PUB-5, PUB-6: a prebuilt component publishes a signed header, and no executable', async () => {
+  it('COMPONENTS.J-3c, COMPONENTS.PUBLICATION-1, COMPONENTS.PUBLICATION-5, COMPONENTS.PUBLICATION-6: a prebuilt component publishes a signed header, and no executable', async () => {
     const { page } = session
     const uid = await registerPrebuilt(page, `E2EPrebuilt${run}c`)
     await shown(page.getByText('Unpublished'))
@@ -237,7 +237,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect((await publishedObjects(uid))[0]).toMatch(/[0-9a-f-]{36}\.json$/)
   })
 
-  it('PUB-2: publishing twice with nothing changed is refused', async () => {
+  it('COMPONENTS.PUBLICATION-2: publishing twice with nothing changed is refused', async () => {
     const { page } = session
     await registerPrebuilt(page, `E2EPrebuilt${run}d`)
 
@@ -248,7 +248,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await reported(page, /Nothing has changed/)
   })
 
-  it('NJ1a, CMP-3, CMP-8: a prebuilt component takes an attribute, which survives saving', async () => {
+  it('COMPONENTS.J-1a, COMPONENTS.CATALOG-3, COMPONENTS.CATALOG-8: a prebuilt component takes an attribute, which survives saving', async () => {
     const { page } = session
     await registerPrebuilt(page, `E2EPrebuilt${run}e`)
 
@@ -261,7 +261,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByRole('textbox'))
   })
 
-  it('NJ1b, HIS-1, CMP-8: undo is enabled as soon as a change is saved, without a reload', async () => {
+  it('COMPONENTS.J-1b, COMPONENTS.HISTORY-1, COMPONENTS.CATALOG-8: undo is enabled as soon as a change is saved, without a reload', async () => {
     const { page } = session
     const name = `E2EPrebuilt${run}f`
     await registerPrebuilt(page, name)
@@ -271,7 +271,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => await button(page, 'Undo').isEnabled(), { timeout: SLOW_MS }).toBe(true)
   })
 
-  it('NJ1b, HIS-1: a rename is undone, and redone, without leaving the page', async () => {
+  it('COMPONENTS.J-1b, COMPONENTS.HISTORY-1: a rename is undone, and redone, without leaving the page', async () => {
     const { page } = session
     const original = `E2EPrebuilt${run}g`
     const renamed = `${original}-undone`
@@ -296,7 +296,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText(`Component: ${renamed}`))
   })
 
-  it('NJ1b, HIS-1: a component that was only just created has nothing to undo or redo', async () => {
+  it('COMPONENTS.J-1b, COMPONENTS.HISTORY-1: a component that was only just created has nothing to undo or redo', async () => {
     const { page } = session
     await registerPrebuilt(page, `E2EPrebuilt${run}h`)
 
@@ -304,7 +304,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await button(page, 'Redo').isDisabled()).toBe(true)
   })
 
-  it('CMP-3, CMP-8: a numeric constraint that was entered and then cleared is saved without a key', async () => {
+  it('COMPONENTS.CATALOG-3, COMPONENTS.CATALOG-8: a numeric constraint that was entered and then cleared is saved without a key', async () => {
     const { page } = session
     await registerPrebuilt(page, `E2EPrebuilt${run}i`)
 
@@ -320,7 +320,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => await page.getByLabel('Minimum value:').inputValue(), { timeout: SLOW_MS }).toBe('')
   })
 
-  it('NJ1c, CMP-14: a document reference is limited to the collections chosen', async () => {
+  it('COMPONENTS.J-1c, COMPONENTS.CATALOG-14: a document reference is limited to the collections chosen', async () => {
     const { page } = session
     const uid = await registerPrebuilt(page, `E2EPrebuilt${run}r`)
     const acceptedCollections = async (): Promise<Record<string, unknown>> => {
@@ -345,14 +345,14 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => 'enum' in await acceptedCollections(), { timeout: SLOW_MS }).toBe(false)
   })
 
-  it('SRC-2: opening a component the editor has nothing to show answers 404', async () => {
+  it('COMPONENTS.CODE-2: opening a component the editor has nothing to show answers 404', async () => {
     const { page } = session
     const response = await page.goto(`/components/editor/${NO_SUCH_COMPONENT}`)
 
     expect(response?.status()).toBe(404)
   })
 
-  it('NJ4a, CMP-9: the registrar\'s Yes, delete stays disabled until the name is typed in full', async () => {
+  it('COMPONENTS.J-4a, COMPONENTS.CATALOG-9: the registrar\'s Yes, delete stays disabled until the name is typed in full', async () => {
     const { page } = session
     const name = `E2EPrebuilt${run}x`
     await registerPrebuilt(page, name)
@@ -366,7 +366,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await confirmation.isEnabled()).toBe(true)
   })
 
-  it('CMP-6: a dynamic component is created and opens in the registrar, where its shape is described', async () => {
+  it('COMPONENTS.CATALOG-6: a dynamic component is created and opens in the registrar, where its shape is described', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}a`, 'Code it here')
 
@@ -374,7 +374,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(button(page, 'Add attribute'))
   })
 
-  it('NJ2a, SRC-2: the registrar links a dynamic component to its code', async () => {
+  it('COMPONENTS.J-2a, COMPONENTS.CODE-2: the registrar links a dynamic component to its code', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EDynamic${run}b`)
 
@@ -383,7 +383,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.waitForURL(url => url.pathname === `/components/editor/${uid}`, { timeout: SLOW_MS })
   })
 
-  it('NJ2a, SRC-3: the editor shows the signature the body is wrapped in', async () => {
+  it('COMPONENTS.J-2a, COMPONENTS.CODE-3: the editor shows the signature the body is wrapped in', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}c`, 'Code it here')
     await openCode(page, uid)
@@ -391,7 +391,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText('export default function component'))
   })
 
-  it('SRC-3, CMP-3: the signature names a parameter after the attribute\'s prop name, not after its label or uid', async () => {
+  it('COMPONENTS.CODE-3, COMPONENTS.CATALOG-3: the signature names a parameter after the attribute\'s prop name, not after its label or uid', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EDynamic${run}d`)
 
@@ -405,7 +405,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await shown(page.getByText('heading: string'))
   })
 
-  it('NJ1d, CMP-15, CMP-8: registrar shows Label and empty Prop name and refuses invalid or reserved names', async () => {
+  it('COMPONENTS.J-1d, COMPONENTS.CATALOG-15, COMPONENTS.CATALOG-8: registrar shows Label and empty Prop name and refuses invalid or reserved names', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -427,7 +427,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it('NJ1d, CMP-15, CMP-8: registrar saves qualifying Prop name on both prebuilt and dynamic components', async () => {
+  it('COMPONENTS.J-1d, COMPONENTS.CATALOG-15, COMPONENTS.CATALOG-8: registrar saves qualifying Prop name on both prebuilt and dynamic components', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -445,7 +445,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it('NJ1d, CMP-15, CMP-8: registrar refuses one prop name on two attributes and writes nothing', async () => {
+  it('COMPONENTS.J-1d, COMPONENTS.CATALOG-15, COMPONENTS.CATALOG-8: registrar refuses one prop name on two attributes and writes nothing', async () => {
     const { page } = session
     const registrations = [registerPrebuilt, registerDynamic]
     for (const [index, registerKind] of registrations.entries()) {
@@ -463,7 +463,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     }
   })
 
-  it('NJ1d, CMP-15, CMP-8, PUB-4: a dynamic component saves an empty prop name, and publishing it is refused', async () => {
+  it('COMPONENTS.J-1d, COMPONENTS.CATALOG-15, COMPONENTS.CATALOG-8, COMPONENTS.PUBLICATION-4: a dynamic component saves an empty prop name, and publishing it is refused', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EPropEmpty${run}`)
     await addAttribute(page, 'string')
@@ -477,7 +477,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await publishedObjects(uid)).toStrictEqual([])
   })
 
-  it('NJ3d, PUB-4, PUB-6, CMP-15: publishing refuses a component with an empty prop name and succeeds once named', async () => {
+  it('COMPONENTS.J-3d, COMPONENTS.PUBLICATION-4, COMPONENTS.PUBLICATION-6, COMPONENTS.CATALOG-15: publishing refuses a component with an empty prop name and succeeds once named', async () => {
     const { page } = session
     const uid = await registerPrebuilt(page, `E2EPropPublish${run}`)
     await addAttribute(page, 'string')
@@ -499,7 +499,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => (await publishedObjects(uid)).length, { timeout: SLOW_MS }).toBe(1)
   })
 
-  it('NJ2a, SRC-4: a saved draft is kept', async () => {
+  it('COMPONENTS.J-2a, COMPONENTS.CODE-4: a saved draft is kept', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}e`, 'Code it here')
     await openCode(page, uid)
@@ -510,7 +510,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => await page.locator('.cm-content').first().innerText(), { timeout: SLOW_MS }).toContain('answer')
   })
 
-  it('NJ2a, SRC-4, HIS-1: the body steps back and forward through saved states', async () => {
+  it('COMPONENTS.J-2a, COMPONENTS.CODE-4, COMPONENTS.HISTORY-1: the body steps back and forward through saved states', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}f`, 'Code it here')
     await openCode(page, uid)
@@ -529,7 +529,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await expect.poll(async () => await page.locator('.cm-content').first().innerText(), { timeout: SLOW_MS }).toContain('return 2')
   })
 
-  it('NJ2c, HIS-2: a save from an editor opened before another save is refused, and the other save is kept', async () => {
+  it('COMPONENTS.J-2c, COMPONENTS.HISTORY-2: a save from an editor opened before another save is refused, and the other save is kept', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}conflict`, 'Code it here')
     await openCode(page, uid)
@@ -552,7 +552,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await page.locator('.cm-content').first().innerText()).toContain('return 1')
   })
 
-  it('HIS-1: a body nobody has saved has nothing to undo or redo', async () => {
+  it('COMPONENTS.HISTORY-1: a body nobody has saved has nothing to undo or redo', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}g`, 'Code it here')
     await openCode(page, uid)
@@ -561,7 +561,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await button(page, 'Redo').isDisabled()).toBe(true)
   })
 
-  it('NJ2b, SRC-5: an editor with unsaved changes asks before leaving, and declining keeps the body', async () => {
+  it('COMPONENTS.J-2b, COMPONENTS.CODE-5: an editor with unsaved changes asks before leaving, and declining keeps the body', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}h`, 'Code it here')
     await openCode(page, uid)
@@ -584,7 +584,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await saveBody(page)
   })
 
-  it('NJ3a, PUB-1, PUB-3, PUB-5, PUB-6: a dynamic component publishes, which compiles and signs it into one object', async () => {
+  it('COMPONENTS.J-3a, COMPONENTS.PUBLICATION-1, COMPONENTS.PUBLICATION-3, COMPONENTS.PUBLICATION-5, COMPONENTS.PUBLICATION-6: a dynamic component publishes, which compiles and signs it into one object', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}i`, 'Code it here')
     await openCode(page, uid)
@@ -598,7 +598,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect((await publishedObjects(uid))[0]).toMatch(/[0-9a-f-]{36}\.json$/)
   })
 
-  it('NJ3b, PUB-3, PUB-5, PUB-6: a refused publication is reported with its line and writes nothing', async () => {
+  it('COMPONENTS.J-3b, COMPONENTS.PUBLICATION-3, COMPONENTS.PUBLICATION-5, COMPONENTS.PUBLICATION-6: a refused publication is reported with its line and writes nothing', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}j`, 'Code it here')
     await openCode(page, uid)
@@ -612,14 +612,14 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await publishedObjects(uid)).toStrictEqual([])
   })
 
-  it('CMP-6: a name no source file could declare is accepted', async () => {
+  it('COMPONENTS.CATALOG-6: a name no source file could declare is accepted', async () => {
     const { page } = session
     const uid = await register(page, `E2EDynamic${run}k-with-hyphens`, 'Code it here')
 
     expect(uid).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('NJ4c, CMP-9: several dynamic components are removed in one action', async () => {
+  it('COMPONENTS.J-4c, COMPONENTS.CATALOG-9: several dynamic components are removed in one action', async () => {
     const { page } = session
     const names = [`E2EDynamic${run}l`, `E2EDynamic${run}m`]
     for (const name of names) await register(page, name, 'Code it here')
@@ -635,7 +635,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await absentFrom(page, '/components/editor', names)
   })
 
-  it('NJ4c, CMP-9: a bulk confirmation that does not name everything selected is refused', async () => {
+  it('COMPONENTS.J-4c, COMPONENTS.CATALOG-9: a bulk confirmation that does not name everything selected is refused', async () => {
     const { page } = session
     const names = [`E2EDynamic${run}n`, `E2EDynamic${run}o`]
     for (const name of names) await register(page, name, 'Code it here')
@@ -649,7 +649,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.keyboard.press('Escape')
   })
 
-  it('CMP-9: a dynamic component deleted from the code editor is gone from the list', async () => {
+  it('COMPONENTS.CATALOG-9: a dynamic component deleted from the code editor is gone from the list', async () => {
     const { page } = session
     const name = `E2EDynamic${run}p`
     const uid = await register(page, name, 'Code it here')

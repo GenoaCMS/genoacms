@@ -33,7 +33,7 @@ function exceedsCeiling (grants: unknown): boolean {
     (grant.permission === '*' || CONFIGURATION_PERMISSION.test(grant.permission)))
 }
 
-// AGT-1
+// AGENT.ACCOUNT-1
 function subjectPrefixIssues (ctx: AgentRuleContext): ConfigIssue[] {
   return declaredAgents(ctx)
     .filter(subject => !AGENT_SUBJECT.test(subject))
@@ -41,7 +41,7 @@ function subjectPrefixIssues (ctx: AgentRuleContext): ConfigIssue[] {
       `authentication/agent-subject-prefix: ${subject} must match agent:<name>, with a name of lowercase letters, digits and hyphens.`))
 }
 
-// AGT-5
+// AGENT.ACCOUNT-5
 function ceilingIssues (ctx: AgentRuleContext): ConfigIssue[] {
   const roles = declaredRoles(ctx)
   return Object.entries(assignments(ctx))
@@ -52,7 +52,7 @@ function ceilingIssues (ctx: AgentRuleContext): ConfigIssue[] {
         `authorization/agent-ceiling: ${subject} is assigned ${String(name)}, which grants permissions an agent cannot hold.`)))
 }
 
-/** The rules of `agent-access.md` AGT-1 and AGT-5 that the config alone decides. */
+/** The rules of `agent-access.md` AGENT.ACCOUNT-1 and AGENT.ACCOUNT-5 that the config alone decides. */
 function agentIssues (ctx: AgentRuleContext): ConfigIssue[] {
   return [...subjectPrefixIssues(ctx), ...ceilingIssues(ctx)]
 }

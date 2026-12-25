@@ -95,7 +95,7 @@ beforeEach(async () => {
 })
 
 describe('creating and replacing accounts', () => {
-  it('ENF-3, ZF5: an account manager cannot create an account with roles', async () => {
+  it('ACCESS.CHECK-3, ACCESS.F-5: an account manager cannot create an account with roles', async () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
@@ -104,7 +104,7 @@ describe('creating and replacing accounts', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it("ENF-3, ZF5: an account manager cannot change an account's roles by replacing it", async () => {
+  it("ACCESS.CHECK-3, ACCESS.F-5: an account manager cannot change an account's roles by replacing it", async () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
@@ -113,7 +113,7 @@ describe('creating and replacing accounts', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it("ENF-3, ZF5: an account manager cannot clear an account's roles by replacing it", async () => {
+  it("ACCESS.CHECK-3, ACCESS.F-5: an account manager cannot clear an account's roles by replacing it", async () => {
     const { upsertUserAccount } = await configuration()
     const before = memory.snapshot()
 
@@ -122,7 +122,7 @@ describe('creating and replacing accounts', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('ENF-3: an account manager creates an account with no roles', async () => {
+  it('ACCESS.CHECK-3: an account manager creates an account with no roles', async () => {
     const { upsertUserAccount } = await configuration()
 
     expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: [] })).toEqual({ ok: true, value: undefined })
@@ -130,7 +130,7 @@ describe('creating and replacing accounts', () => {
     expect((await storedUsers())['array:s-2']).toEqual({ email: 's-2@example.com', roles: [] })
   })
 
-  it('ENF-3: an account manager replaces an email when the roles stay', async () => {
+  it('ACCESS.CHECK-3: an account manager replaces an email when the roles stay', async () => {
     const { upsertUserAccount } = await configuration()
 
     expect(await upsertUserAccount(accountAdmin, { subject: 'array:s-1', email: 'new@example.com', roles: ['Editor'] })).toEqual({ ok: true, value: undefined })
@@ -138,7 +138,7 @@ describe('creating and replacing accounts', () => {
     expect((await storedUsers())['array:s-1']).toEqual({ email: 'new@example.com', roles: ['Editor'] })
   })
 
-  it('ENF-3: a holder of both creates an account with roles', async () => {
+  it('ACCESS.CHECK-3: a holder of both creates an account with roles', async () => {
     const { upsertUserAccount } = await configuration()
 
     expect(await upsertUserAccount(bothAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['Publisher'] })).toEqual({ ok: true, value: undefined })
@@ -146,7 +146,7 @@ describe('creating and replacing accounts', () => {
     expect((await storedUsers())['array:s-2']).toEqual({ email: 's-2@example.com', roles: ['Publisher'] })
   })
 
-  it('ENF-3: the role change is decided against the accounts the write replaces', async () => {
+  it('ACCESS.CHECK-3: the role change is decided against the accounts the write replaces', async () => {
     const { upsertUserAccount } = await configuration()
     const { writeUsersManifest } = await manifests()
     hooks.afterRead = async (reference) => {
@@ -161,7 +161,7 @@ describe('creating and replacing accounts', () => {
     expect((await storedUsers())['array:s-1'].roles).toEqual([])
   })
 
-  it('ENF-3, TIR-4: the lock is reported before the role check', async () => {
+  it('ACCESS.CHECK-3, ACCESS.DECLARATION-4: the lock is reported before the role check', async () => {
     const { upsertUserAccount } = await configuration()
     hooks.locked = true
 
@@ -171,7 +171,7 @@ describe('creating and replacing accounts', () => {
 })
 
 describe('accounts and agents', () => {
-  it("ENF-3, ZF15: an account manager cannot strip a stored agent's roles through an account", async () => {
+  it("ACCESS.CHECK-3, ACCESS.F-15: an account manager cannot strip a stored agent's roles through an account", async () => {
     const { upsertUserAccount } = await configuration()
     const { createAgent } = await agents()
     await createAgent(bothAdmin, { name: 'writer', label: 'W', roles: ['Editor'] })
@@ -184,7 +184,7 @@ describe('accounts and agents', () => {
     expect(await permissionsOf('agent:writer')).toContain('pages:content_edit')
   })
 
-  it('ENF-3, ZF15: a holder of both cannot give an agent roles through an account', async () => {
+  it('ACCESS.CHECK-3, ACCESS.F-15: a holder of both cannot give an agent roles through an account', async () => {
     const { upsertUserAccount } = await configuration()
 
     expect(await upsertUserAccount(bothAdmin, { subject: 'agent:writer', email: '', roles: ['Editor'] }))
@@ -193,7 +193,7 @@ describe('accounts and agents', () => {
     expect(Object.keys(await storedUsers()).filter(subject => subject.startsWith('agent:'))).toEqual([])
   })
 
-  it('RES-1, RES-2, MAN-1, ZF15: a stored account with an agent subject is no <provider>:<subject>, so the manifest is rejected and nothing from it is honored', async () => {
+  it('ACCESS.RESOLUTION-1, ACCESS.RESOLUTION-2, ACCESS.MANIFEST-1, ACCESS.F-15: a stored account with an agent subject is no <provider>:<subject>, so the manifest is rejected and nothing from it is honored', async () => {
     const { createAgent } = await agents()
     const { writeUsersManifest } = await manifests()
     const { resolvePrincipal } = await resolution()
@@ -213,7 +213,7 @@ describe('accounts and agents', () => {
 })
 
 describe('the order of the checks', () => {
-  it('ENF-3, TIR-4, ZF17: assigning roles reports the lock before config:roles:manage', async () => {
+  it('ACCESS.CHECK-3, ACCESS.DECLARATION-4, ACCESS.F-17: assigning roles reports the lock before config:roles:manage', async () => {
     const { assignUserAccountRoles } = await configuration()
     hooks.locked = true
 
@@ -221,7 +221,7 @@ describe('the order of the checks', () => {
       .toEqual({ ok: false, reason: 'administration/locked-by-configuration' })
   })
 
-  it('ENF-3, TIR-4, ZF17: on a locked instance a principal without config:users:manage is denied', async () => {
+  it('ACCESS.CHECK-3, ACCESS.DECLARATION-4, ACCESS.F-17: on a locked instance a principal without config:users:manage is denied', async () => {
     const { upsertUserAccount, assignUserAccountRoles } = await configuration()
     hooks.locked = true
 
@@ -229,7 +229,7 @@ describe('the order of the checks', () => {
     await expectDeniedFor('config:users:manage', assignUserAccountRoles(nobody, 'array:s-1', []))
   })
 
-  it('ENF-3, ZF17: the role check comes before the refusals of ADM-3', async () => {
+  it('ACCESS.CHECK-3, ACCESS.F-17: the role check comes before the refusals of ACCESS.CHANGE-3', async () => {
     const { upsertUserAccount } = await configuration()
 
     await expectRoleManagementDenied(upsertUserAccount(accountAdmin, { subject: 'array:s-2', email: 's-2@example.com', roles: ['NoSuchRole'] }))
@@ -239,7 +239,7 @@ describe('the order of the checks', () => {
 describe('this instance honors a change at once', () => {
   const grants = async (subject: string) => (await (await grantsServer()).getAuthContext(subject))?.grants.map((grant: Parsed) => grant.permission)
 
-  it('RES-4: role and account mutations invalidate the local grant cache immediately', async () => {
+  it('ACCESS.RESOLUTION-4: role and account mutations invalidate the local grant cache immediately', async () => {
     const { updateUserRole, assignUserAccountRoles } = await configuration()
     hooks.grantCacheSeconds = 300
     ;(await grantsServer()).forgetAllSubjects()
@@ -252,7 +252,7 @@ describe('this instance honors a change at once', () => {
     expect(await grants('array:s-1')).toEqual(['pages:publish'])
   })
 
-  it('RES-4: getAuthContext honors cachedAccessPolicy().grantCacheSeconds (caches when positive, re-resolves when 0)', async () => {
+  it('ACCESS.RESOLUTION-4: getAuthContext honors cachedAccessPolicy().grantCacheSeconds (caches when positive, re-resolves when 0)', async () => {
     const { writeUsersManifest } = await manifests()
     hooks.grantCacheSeconds = 300
     ;(await grantsServer()).forgetAllSubjects()
@@ -267,7 +267,7 @@ describe('this instance honors a change at once', () => {
     expect(await grants('array:s-1')).toEqual(['pages:publish'])
   })
 
-  it('ADM-2: deleting a role held only by a stored agent is refused with role/in-use', async () => {
+  it('ACCESS.CHANGE-2: deleting a role held only by a stored agent is refused with role/in-use', async () => {
     const { deleteUserRole } = await configuration()
     const { createAgent } = await agents()
     await createAgent(bothAdmin, { name: 'publisher-bot', label: 'Bot', roles: ['Publisher'] })

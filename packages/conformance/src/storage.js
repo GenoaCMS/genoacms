@@ -46,11 +46,11 @@ function runStorageConformance (adapter, fixture) {
       await adapter.deleteDirectory({ bucket, name: d })
     }, 2 * ONE_MINUTE)
 
-    it('STOR-2: the adapter has the ten methods', () => {
+    it('CONTRACT.STORAGE-2: the adapter has the ten methods', () => {
       for (const method of ADAPTER_METHODS) expect(adapter[method], method).toBeTypeOf('function')
     })
 
-    it('STOR-4: a bucket the provider was not given is refused', async () => {
+    it('CONTRACT.STORAGE-4: a bucket the provider was not given is refused', async () => {
       const unregistered = { bucket: `${bucket}-unregistered`, name: `${d}x` }
       const calls = [
         async () => await adapter.getObject(unregistered),
@@ -60,7 +60,7 @@ function runStorageConformance (adapter, fixture) {
       for (const call of calls) expect(await rejection(call())).toMatchObject({ message: 'bucket-unregistered' })
     })
 
-    it('STOR-5, STOR-7, STOR-11: an uploaded object is listed with its size and read back byte for byte', async () => {
+    it('CONTRACT.STORAGE-5, CONTRACT.STORAGE-7, CONTRACT.STORAGE-11: an uploaded object is listed with its size and read back byte for byte', async () => {
       const binary = Buffer.from(Array.from({ length: 300 }, (_, index) => index % 256))
       expect(await upload('a.txt', 'Storage adapter ✓')).toBeUndefined()
       expect(await upload('b.bin', binary)).toBeUndefined()
@@ -71,13 +71,13 @@ function runStorageConformance (adapter, fixture) {
       expect((await readAll((await adapter.getObject(ref('b.bin'))).data)).equals(binary)).toBe(true)
     })
 
-    it('STOR-7: a stream is written whole', async () => {
+    it('CONTRACT.STORAGE-7: a stream is written whole', async () => {
       const chunks = [Buffer.from('one '), Buffer.from('two '), Buffer.from('three')]
       await upload('s.txt', Readable.from(chunks), {})
       expect(await content('s.txt')).toBe('one two three')
     })
 
-    it('STOR-5, STOR-6, STOR-7: a write on the version read succeeds, and the old version is refused', async () => {
+    it('CONTRACT.STORAGE-5, CONTRACT.STORAGE-6, CONTRACT.STORAGE-7: a write on the version read succeeds, and the old version is refused', async () => {
       await upload('v.txt', 'one')
       const { data, version: v1 } = await adapter.getObject(ref('v.txt'))
       await readAll(data)
@@ -92,7 +92,7 @@ function runStorageConformance (adapter, fixture) {
       expect(await content('v.txt')).toBe('two')
     })
 
-    it('STOR-7, STOR-8: ifAbsent creates once, and refuses an existing object', async () => {
+    it('CONTRACT.STORAGE-7, CONTRACT.STORAGE-8: ifAbsent creates once, and refuses an existing object', async () => {
       await upload('n.txt', 'first', { ifAbsent: true })
       const refused = await rejection(upload('n.txt', 'second', { ifAbsent: true }))
       expect(refused.message).toBe(`storage/precondition-failed: ${bucket}/${d}n.txt: object already exists`)
@@ -101,7 +101,7 @@ function runStorageConformance (adapter, fixture) {
       expect(await content('n2.txt')).toBe('created')
     })
 
-    it('STOR-6: every write gives the object a new version', async () => {
+    it('CONTRACT.STORAGE-6: every write gives the object a new version', async () => {
       const versionRead = async () => {
         const { data, version } = await adapter.getObject(ref('w.txt'))
         await readAll(data)
@@ -116,7 +116,7 @@ function runStorageConformance (adapter, fixture) {
       expect(new Set([first, second, third]).size).toBe(3)
     })
 
-    it('STOR-7: of racing ifAbsent writes exactly one succeeds', async () => {
+    it('CONTRACT.STORAGE-7: of racing ifAbsent writes exactly one succeeds', async () => {
       const outcomes = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => upload('race.txt', `writer-${index}`, { ifAbsent: true })))
       const winners = outcomes.flatMap((outcome, index) => outcome.status === 'fulfilled' ? [index] : [])
       expect(winners).toHaveLength(1)
@@ -126,19 +126,19 @@ function runStorageConformance (adapter, fixture) {
       expect(await content('race.txt')).toBe(`writer-${winners[0]}`)
     })
 
-    it('STOR-7: a write without a condition replaces the object', async () => {
+    it('CONTRACT.STORAGE-7: a write without a condition replaces the object', async () => {
       await upload('r.txt', 'first')
       await upload('r.txt', 'second')
       expect(await content('r.txt')).toBe('second')
     })
 
-    it('STOR-16: reading a missing object rejects with ObjectNotFoundError', async () => {
+    it('CONTRACT.STORAGE-16: reading a missing object rejects with ObjectNotFoundError', async () => {
       const error = await rejection(adapter.getObject(ref('missing')))
       expect(contract.isNotFound(error)).toBe(true)
       expect(error.message).toBe(`storage/not-found: ${bucket}/${d}missing`)
     })
 
-    it('STOR-16: deleting a missing object rejects with ObjectNotFoundError', async () => {
+    it('CONTRACT.STORAGE-16: deleting a missing object rejects with ObjectNotFoundError', async () => {
       const before = await list('')
       const error = await rejection(adapter.deleteObject(ref('missing')))
       expect(contract.isNotFound(error)).toBe(true)
@@ -146,7 +146,7 @@ function runStorageConformance (adapter, fixture) {
       expect(await list('')).toEqual(before)
     })
 
-    it('STOR-10: a moved object is read under its new name and is gone from its old one', async () => {
+    it('CONTRACT.STORAGE-10: a moved object is read under its new name and is gone from its old one', async () => {
       await upload('mv-old.txt', 'moving')
       await adapter.moveObject(ref('mv-old.txt'), `${d}mv-new.txt`)
       expect(await content('mv-new.txt')).toBe('moving')
@@ -155,7 +155,7 @@ function runStorageConformance (adapter, fixture) {
       expect(contract.isNotFound(await rejection(adapter.getObject(ref('mv-new.txt'))))).toBe(true)
     })
 
-    it('STOR-3: the directory methods refuse a name that is not a directory name', async () => {
+    it('CONTRACT.STORAGE-3: the directory methods refuse a name that is not a directory name', async () => {
       const refusals = [
         [async () => await adapter.listDirectory(ref('x')), `${d}x`],
         [async () => await adapter.createDirectory(ref('x')), `${d}x`],
@@ -173,7 +173,7 @@ function runStorageConformance (adapter, fixture) {
       expect(directories).not.toContain(`${d}y/`)
     })
 
-    it('STOR-3: names are not normalized', async () => {
+    it('CONTRACT.STORAGE-3: names are not normalized', async () => {
       const names = [['a//b.txt', 'a/b.txt'], ['./c.txt', 'c.txt'], ['a/../e.txt', 'e.txt']]
       for (const [name, normalized] of names) {
         const isRefused = await adapter.uploadObject(ref(name), name, {}).then(() => false, () => true)
@@ -182,7 +182,7 @@ function runStorageConformance (adapter, fixture) {
       }
     })
 
-    it('STOR-11, STOR-12: a created directory is listed in its parent while empty, and shows no file', async () => {
+    it('CONTRACT.STORAGE-11, CONTRACT.STORAGE-12: a created directory is listed in its parent while empty, and shows no file', async () => {
       await adapter.createDirectory(ref('e/'))
       const parent = await list('')
       expect(parent.directories).toContainEqual({ bucket, name: `${d}e/` })
@@ -193,7 +193,7 @@ function runStorageConformance (adapter, fixture) {
       expect((await list('')).directories).toContainEqual({ bucket, name: `${d}e/` })
     })
 
-    it('STOR-11: a listing is one level deep', async () => {
+    it('CONTRACT.STORAGE-11: a listing is one level deep', async () => {
       await upload('l/1.txt', '1')
       await upload('l/sub/2.txt', '2')
       await upload('l/sub/deeper/3.txt', '3')
@@ -202,7 +202,7 @@ function runStorageConformance (adapter, fixture) {
       expect(listing.next).toBeUndefined()
     })
 
-    it('STOR-11: pages list every entry exactly once', async () => {
+    it('CONTRACT.STORAGE-11: pages list every entry exactly once', async () => {
       const files = Array.from({ length: 7 }, (_, index) => `${d}p/file-${index}`)
       const directories = Array.from({ length: 3 }, (_, index) => `${d}p/dir-${index}/`)
       for (const name of files) await adapter.uploadObject({ bucket, name }, name, {})
@@ -222,13 +222,13 @@ function runStorageConformance (adapter, fixture) {
       expect(seen.sort()).toEqual([...files, ...directories].sort())
     })
 
-    it('STOR-11: startAfter lists only what sorts after it', async () => {
+    it('CONTRACT.STORAGE-11: startAfter lists only what sorts after it', async () => {
       for (const name of ['a', 'b', 'c']) await upload(`s/${name}`, name)
       const listing = await list('s/', { startAfter: `${d}s/a` })
       expect(listing.files.map(file => file.name)).toEqual([`${d}s/b`, `${d}s/c`])
     })
 
-    it('STOR-13: deleting a directory removes every object under it, and nothing beside it', async () => {
+    it('CONTRACT.STORAGE-13: deleting a directory removes every object under it, and nothing beside it', async () => {
       await upload('r/1', 'one')
       await upload('r/x/2', 'two')
       await upload('r-sibling', 'sibling')
@@ -238,7 +238,7 @@ function runStorageConformance (adapter, fixture) {
       expect(await content('r-sibling')).toBe('sibling')
     })
 
-    it('STOR-14: moving a directory moves every object under it, names taken literally', async () => {
+    it('CONTRACT.STORAGE-14: moving a directory moves every object under it, names taken literally', async () => {
       await upload('m/1', 'one')
       await upload('m/x/2', 'two')
       await upload('m-sibling', 'sibling')

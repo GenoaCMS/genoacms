@@ -128,7 +128,7 @@ describe('parseSessionFamily', () => {
 })
 
 describe('the recorded provider', () => {
-  it('AUTHN-6: refuses a provider that is not a non-empty string', () => {
+  it('CONTRACT.SIGNIN-6: refuses a provider that is not a non-empty string', () => {
     const stored = (): Record<string, unknown> => JSON.parse(JSON.stringify(family()))
     for (const provider of ['', 1, null]) {
       expect(parseSessionFamily({ ...stored(), provider })).toBeUndefined()

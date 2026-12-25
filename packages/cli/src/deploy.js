@@ -14,7 +14,7 @@ async function freshDirectory (path) {
 
 const FAILED = 2
 
-/** CLI-8, LF11 */
+/** CLI.COMMAND-8, CLI.F-11 */
 async function phase (started, done, work) {
   const progress = spinner()
   progress.start(started)

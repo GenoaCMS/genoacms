@@ -29,14 +29,14 @@ interface FirstPage {
 const isUnsupportedQuery = (error: unknown): boolean =>
   error instanceof Error && error.name === 'UnsupportedQueryError'
 
-// LST-7, SHL-2
+// COLLECTIONS.LIST-7, SHELL.PAGE-2
 function missingIndexPage (error: unknown): FirstPage {
   const errorId = randomUUID()
   logErrorWithId(error, errorId)
   return { documents: [], missingIndex: { errorId } }
 }
 
-// LST-1, LST-7
+// COLLECTIONS.LIST-1, COLLECTIONS.LIST-7
 async function firstPage (ctx: AuthContext, reference: CollectionRef, { values, query }: ListingSearch): Promise<FirstPage> {
   try {
     const { documents, next } = await getUserCollection(ctx, reference, { ...query, limit: PAGE_LIMIT })

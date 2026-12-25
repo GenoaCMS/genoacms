@@ -31,7 +31,7 @@ const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'lin
 
 const attributeInput = object({
   uid: { ...identifier, description: 'Keeps the attribute and its values on pages; omit for a new attribute.' },
-  name: { type: 'string', description: 'Prop name (CMP-15); empty string allowed on save.' },
+  name: { type: 'string', description: 'Prop name (COMPONENTS.CATALOG-15); empty string allowed on save.' },
   type: { enum: ATTRIBUTE_TYPES },
   schema: { type: 'object', description: 'The meta-schema of the attribute, with title, description and required.' }
 }, ['name', 'type', 'schema'])
@@ -39,7 +39,7 @@ const attributeInput = object({
 const tool = (name: string, description: string, inputSchema: JsonSchema, handler: Tool['handler']): Tool =>
   ({ name, description, inputSchema, handler })
 
-/** The 35 tools of TOL-2 to TOL-15, TOL-30 and TOL-18 to TOL-28, in that order. */
+/** The 35 tools of AGENT.TOOL-2 to AGENT.TOOL-15, AGENT.TOOL-30 and AGENT.TOOL-18 to AGENT.TOOL-28, in that order. */
 const toolRegistry: Tool[] = [
   tool('list_components', 'Lists the components with their publication.', object({}, []), components.listComponents),
   tool('get_component', 'Reads a component with its attributes in order, its publication and its version.', object({ uid: identifier }, ['uid']), components.getComponent),

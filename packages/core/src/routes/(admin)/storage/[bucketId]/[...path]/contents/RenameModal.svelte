@@ -27,7 +27,7 @@
   }
 </script>
 
-<!-- BRW-8 -->
+<!-- STORAGE.BROWSER-8 -->
 <Modal title="Rename" bind:open={isModalOpen}>
   <form
     action="?/rename"

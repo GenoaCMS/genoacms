@@ -17,7 +17,7 @@
   }
 </script>
 
-<!-- BRW-15, LST-9 -->
+<!-- STORAGE.BROWSER-15, COLLECTIONS.LIST-9 -->
 <div class="flex justify-center p-4">
   <Button preset="tonal" onclick={showMore} disabled={isLoading}>Show more</Button>
 </div>

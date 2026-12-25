@@ -92,7 +92,7 @@ vi.mock('#lib/script/components/componentHeader/io.server.js', () => ({
   listOrCreateComponentHeaderList: async () => [],
   // A prebuilt entry, because the prebuilt service refuses a reference that names anything else —
   // and this file is testing the permission gate, not that refusal. `coded-1` is the one dynamic
-  // component, for the editor, which refuses a prebuilt one (SRC-2).
+  // component, for the editor, which refuses a prebuilt one (COMPONENTS.CODE-2).
   getComponentHeader: async (uid: string) => uid === 'coded-1'
     ? { uid, type: 'dynamic', name: 'Coded', attributes: {}, attributeOrder: [] }
     : { uid: 'hero', type: 'prebuilt', name: 'Hero', attributes: {}, attributeOrder: [] },
@@ -511,7 +511,7 @@ describe('the matrix is complete over the service surface', () => {
     expect(operationNames).toEqual(expect.arrayContaining(exported))
   })
 
-  it('ENF-1: covers every export of the webhooks service', async () => {
+  it('ACCESS.CHECK-1: covers every export of the webhooks service', async () => {
     const service = await webhooks()
     const exported = Object.keys(service).filter(key => typeof service[key] === 'function')
 
@@ -543,7 +543,7 @@ describe('the permission matrix', () => {
     }))
   )
 
-  it.each(cells)('ENF-1, ENF-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
+  it.each(cells)('ACCESS.CHECK-1, ACCESS.CHECK-3: $roleName $operation → allowed=$expected', async ({ roleName, operation, expected }) => {
     expect(await isAllowed(roleName, operation)).toBe(expected)
   })
 })
@@ -556,7 +556,7 @@ describe('default deny', () => {
     }
   })
 
-  it('ENF-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
+  it('ACCESS.CHECK-1: refuses a principal with no grants at RFC-0065\'s service functions', async () => {
     for (const operation of awaitingRFC0065) {
       expect(await isAllowed('Nobody', operation)).toBe(false)
     }
@@ -685,7 +685,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
-  it('ENF-3, PGE-10: is permitted there too', async () => {
+  it('ACCESS.CHECK-3, COMPONENTS.PAGE-10: is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0065) {
       await operations[operation](declaredAdmin)

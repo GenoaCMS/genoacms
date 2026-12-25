@@ -94,7 +94,7 @@ describe('what the refusal tells the author', () => {
 })
 
 describe('which parameter a numeric attribute is', () => {
-  it('SRC-3, PUB-3: the declared-bound rule reads a numeric parameter by its prop name', async () => {
+  it('COMPONENTS.CODE-3, COMPONENTS.PUBLICATION-3: the declared-bound rule reads a numeric parameter by its prop name', async () => {
     const rows = {
       uid: 'a',
       name: 'rows',

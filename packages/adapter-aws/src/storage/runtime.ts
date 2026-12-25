@@ -44,17 +44,17 @@ const httpStatus = (error: unknown): number | undefined =>
 
 const errorName = (error: unknown): string | undefined => (error as { name?: string } | undefined)?.name
 
-// OBJ-3, STOR-16
+// AWS.STORAGE-3, CONTRACT.STORAGE-16
 const isMissingKey = (error: unknown): boolean => errorName(error) === 'NoSuchKey'
 
-// OBJ-7, STOR-16
+// AWS.STORAGE-7, CONTRACT.STORAGE-16
 const isMissingOnHead = (error: unknown): boolean => httpStatus(error) === HTTP_NOT_FOUND
 
-// OBJ-12
+// AWS.STORAGE-12
 const isAccessDenied = (error: unknown): boolean =>
   httpStatus(error) === HTTP_FORBIDDEN || errorName(error) === ACCESS_DENIED
 
-// OBJ-12, STOR-17
+// AWS.STORAGE-12, CONTRACT.STORAGE-17
 async function rejectingAccessDenied<T> (reference: ObjectReference, call: () => Promise<T>): Promise<T> {
   try {
     return await call()
@@ -64,14 +64,14 @@ async function rejectingAccessDenied<T> (reference: ObjectReference, call: () =>
   }
 }
 
-// OBJ-10, OBJ-12
+// AWS.STORAGE-10, AWS.STORAGE-12
 function deletionFailure (directory: ObjectReference, failure: _Error): Error {
   const { bucket, name } = directory
   if (failure.Code === ACCESS_DENIED) return new StorageAccessDeniedError({ bucket, name: failure.Key ?? name }, { cause: failure })
   return new Error(`storage/delete-failed: ${bucket}/${failure.Key}: ${failure.Code}`)
 }
 
-// OBJ-8
+// AWS.STORAGE-8
 function listingInput (bucket: string, name: string, params: DirectoryListingParams = {}): ListObjectsV2CommandInput {
   return {
     Bucket: bucket,
@@ -103,12 +103,12 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
     const client = new S3Client(clientConfig(region, credentials as AwsCredentials | undefined))
     const registered = new Set(ctx.resources)
 
-    // OBJ-2
+    // AWS.STORAGE-2
     const requireRegistered = (bucket: string): void => {
       if (!registered.has(bucket)) throw new Error('bucket-unregistered')
     }
 
-    // OBJ-2, STOR-3
+    // AWS.STORAGE-2, CONTRACT.STORAGE-3
     const requireDirectory = (reference: ObjectReference, { allowRoot }: { allowRoot: boolean }): void => {
       requireRegistered(reference.bucket)
       if (!isDirectoryName(reference.name) || (!allowRoot && reference.name === '')) throw new NotADirectoryError(reference)
@@ -149,7 +149,7 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       for (const key of keys) await copyThenDelete(bucket, key, `${destination}${key.slice(name.length)}`)
     }
 
-    // OBJ-7, STOR-16
+    // AWS.STORAGE-7, CONTRACT.STORAGE-16
     const requireObject = async (reference: ObjectReference): Promise<void> => {
       try {
         await client.send(new HeadObjectCommand({ Bucket: reference.bucket, Key: reference.name }))
@@ -159,7 +159,7 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       }
     }
 
-    // OBJ-3, STOR-16
+    // AWS.STORAGE-3, CONTRACT.STORAGE-16
     const readObject = async (reference: ObjectReference): ReturnType<Adapter['getObject']> => {
       try {
         const response = await client.send(new GetObjectCommand({ Bucket: reference.bucket, Key: reference.name }))
@@ -181,26 +181,26 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       }
     }
 
-    // OBJ-3
+    // AWS.STORAGE-3
     const getObject: Adapter['getObject'] = async ({ bucket, name }) => {
       requireRegistered(bucket)
       return await rejectingAccessDenied({ bucket, name }, async () => await readObject({ bucket, name }))
     }
 
-    // OBJ-4
+    // AWS.STORAGE-4
     const getPublicURL: Adapter['getPublicURL'] = async ({ bucket, name }) => {
       requireRegistered(bucket)
       return `https://${bucket}.s3.${region}.amazonaws.com/${encodeURIComponent(name)}`
     }
 
-    // OBJ-5
+    // AWS.STORAGE-5
     const getSignedURL: Adapter['getSignedURL'] = async ({ bucket, name }, expires) => {
       requireRegistered(bucket)
       const expiresIn = Math.floor((expires.getTime() - Date.now()) / 1000)
       return await getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: name }), { expiresIn })
     }
 
-    // OBJ-6
+    // AWS.STORAGE-6
     const uploadObject: Adapter['uploadObject'] = async (reference, data, options) => {
       requireRegistered(reference.bucket)
       const { ifAbsent, ifVersion } = options ?? {}
@@ -214,13 +214,13 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       })
     }
 
-    // OBJ-7
+    // AWS.STORAGE-7
     const moveObject: Adapter['moveObject'] = async ({ bucket, name }, destination) => {
       requireRegistered(bucket)
       await rejectingAccessDenied({ bucket, name }, async () => { await copyThenDelete(bucket, name, destination) })
     }
 
-    // OBJ-7
+    // AWS.STORAGE-7
     const deleteObject: Adapter['deleteObject'] = async ({ bucket, name }) => {
       requireRegistered(bucket)
       await rejectingAccessDenied({ bucket, name }, async () => {
@@ -229,7 +229,7 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       })
     }
 
-    // OBJ-8
+    // AWS.STORAGE-8
     const listDirectory: Adapter['listDirectory'] = async (reference, params) => {
       requireDirectory(reference, { allowRoot: true })
       const { bucket, name } = reference
@@ -247,20 +247,20 @@ export default defineRuntime<AwsStorageOptions, Adapter>({
       return contents
     }
 
-    // OBJ-9
+    // AWS.STORAGE-9
     const createDirectory: Adapter['createDirectory'] = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
       await rejectingAccessDenied(reference, async () =>
         await client.send(new PutObjectCommand({ Bucket: reference.bucket, Key: `${reference.name}${PLACEHOLDER}`, Body: '' })))
     }
 
-    // OBJ-10
+    // AWS.STORAGE-10
     const deleteDirectory: Adapter['deleteDirectory'] = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
       await rejectingAccessDenied(reference, async () => { await deleteEveryDepth(reference) })
     }
 
-    // OBJ-11
+    // AWS.STORAGE-11
     const moveDirectory: Adapter['moveDirectory'] = async (reference, destination) => {
       requireDirectory(reference, { allowRoot: false })
       requireDirectory({ bucket: reference.bucket, name: destination }, { allowRoot: false })

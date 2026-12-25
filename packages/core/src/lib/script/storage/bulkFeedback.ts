@@ -3,7 +3,7 @@ import { toastError } from '#lib/script/alert.svelte.js'
 import { bulkFailureMessage, isBulkResult, type BulkVerb } from './bulkResult'
 import selection from './SelectionRune.svelte'
 
-// BRW-14, BRW-16
+// STORAGE.BROWSER-14, STORAGE.BROWSER-16
 const reportFailure = (result: ActionResult, verb: BulkVerb, genericMessage: string): void => {
   const data = result.type === 'failure' ? result.data : undefined
   if (!isBulkResult(data)) {

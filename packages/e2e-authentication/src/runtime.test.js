@@ -17,7 +17,7 @@ const FIXTURES = {
   'the mail screen': { identity: signingIn(ADA, mailStep(ADA), codeStep(ADA)), severalSteps: signingIn(BOB, mailStep(BOB), codeStep(BOB)) }
 }
 
-describe('AUTHN-2: the test adapter passes the conformance suite with each first screen', () => {
+describe('CONTRACT.SIGNIN-2: the test adapter passes the conformance suite with each first screen', () => {
   for (const [screen, fixture] of Object.entries(FIXTURES)) {
     describe(screen, () => {
       runAuthenticationConformance(runtime.create({ users: [ADA, BOB] }, ctx), fixture)

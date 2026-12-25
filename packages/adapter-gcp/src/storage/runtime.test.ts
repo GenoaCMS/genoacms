@@ -105,7 +105,7 @@ function bucketHolding (names: string[]) {
 }
 
 describe('the GCP storage runtime', () => {
-  it('COM-4, STO-2: passes the project, and the credentials only when given', async () => {
+  it('GCP.SHARED-4, GCP.STORAGE-2: passes the project, and the credentials only when given', async () => {
     await runtime.create({ projectId: 'p' }, { name: 'a', resources: [] })
     await runtime.create({ projectId: 'p', credentials: { client_email: 'e' } as any }, { name: 'b', resources: [] })
     const options = instances.map(i => i.options as { retryOptions?: unknown })
@@ -116,14 +116,14 @@ describe('the GCP storage runtime', () => {
     ])
   })
 
-  it('COM-4: builds isolated clients per provider: two providers on this adapter share nothing', async () => {
+  it('GCP.SHARED-4: builds isolated clients per provider: two providers on this adapter share nothing', async () => {
     const a = await runtime.create({ projectId: 'one' }, { name: 'a', resources: ['x'] })
     const b = await runtime.create({ projectId: 'two' }, { name: 'b', resources: ['y'] })
     expect(instances).toHaveLength(4)
     expect(a).not.toBe(b)
   })
 
-  it('STO-3, STO-4, STOR-4, STOR-5: refuses a bucket outside its resources, and reads a registered one with its generation', async () => {
+  it('GCP.STORAGE-3, GCP.STORAGE-4, CONTRACT.STORAGE-4, CONTRACT.STORAGE-5: refuses a bucket outside its resources, and reads a registered one with its generation', async () => {
     const storage = await runtime.create({ projectId: 'p' }, { name: 'a', resources: ['registered'] })
     await expect(storage.getObject({ bucket: 'other', name: 'n' })).rejects.toThrow('bucket-unregistered')
     const { data, version } = await storage.getObject({ bucket: 'registered', name: 'n' })
@@ -131,7 +131,7 @@ describe('the GCP storage runtime', () => {
     expect(version).toBe('7')
   })
 
-  it('STO-4, STOR-5: another metadata failure reads without a version', async () => {
+  it('GCP.STORAGE-4, CONTRACT.STORAGE-5: another metadata failure reads without a version', async () => {
     const storage = await create()
     fileNamed('n').getMetadata.mockRejectedValueOnce(new Error('forbidden'))
     const { data, version } = await storage.getObject({ bucket: 'b', name: 'n' })
@@ -139,28 +139,28 @@ describe('the GCP storage runtime', () => {
     expect(version).toBeUndefined()
   })
 
-  it('STO-6, STOR-7: creates atomically with ifAbsent', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: creates atomically with ifAbsent', async () => {
     const storage = await create()
     const data = stream()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, data, { ifAbsent: true })
     expect(fileNamed('n').save).toHaveBeenCalledWith(data, { preconditionOpts: { ifGenerationMatch: 0 } })
   })
 
-  it('STO-6, STOR-7: writes conditionally on ifVersion', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: writes conditionally on ifVersion', async () => {
     const storage = await create()
     const data = stream()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, data, { ifVersion: '5' })
     expect(fileNamed('n').save).toHaveBeenCalledWith(data, { preconditionOpts: { ifGenerationMatch: 5 } })
   })
 
-  it('STO-6, STOR-7: writes unconditionally without a condition', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: writes unconditionally without a condition', async () => {
     const storage = await create()
     const data = stream()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, data)
     expect(fileNamed('n').save).toHaveBeenCalledWith(data, {})
   })
 
-  it('STO-6, STOR-7: maps a failed precondition to PreconditionFailedError', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: maps a failed precondition to PreconditionFailedError', async () => {
     const storage = await create()
     const failWith = (code: number) => fileNamed('n').save.mockRejectedValueOnce(Object.assign(new Error(`http ${code}`), { code }))
     failWith(412)
@@ -176,7 +176,7 @@ describe('the GCP storage runtime', () => {
     await expect(storage.uploadObject({ bucket: 'b', name: 'n' }, stream())).rejects.toThrow('http 500')
   })
 
-  it('STO-7, STOR-10: moves and deletes a single object', async () => {
+  it('GCP.STORAGE-7, CONTRACT.STORAGE-10: moves and deletes a single object', async () => {
     const storage = await create()
     await storage.moveObject({ bucket: 'b', name: 'n' }, 'new')
     await storage.deleteObject({ bucket: 'b', name: 'n' })
@@ -184,7 +184,7 @@ describe('the GCP storage runtime', () => {
     expect(fileNamed('n').delete).toHaveBeenCalled()
   })
 
-  it('STO-9, STOR-11: lists one level, hiding placeholders and the directory itself', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: lists one level, hiding placeholders and the directory itself', async () => {
     const storage = await create()
     bucket.getFiles.mockResolvedValueOnce([[
       mockFileResolvingEveryCall('d/', { size: '0' }),
@@ -203,7 +203,7 @@ describe('the GCP storage runtime', () => {
     })
   })
 
-  it('STO-12, STOR-14: moves every object under a directory, replacing the first occurrence', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: moves every object under a directory, replacing the first occurrence', async () => {
     const storage = await create()
     const listed = [mockFileResolvingEveryCall('d/x'), mockFileResolvingEveryCall('d/e/d/y')]
     bucket.getFiles.mockResolvedValueOnce([listed])
@@ -212,7 +212,7 @@ describe('the GCP storage runtime', () => {
     expect(listed[1].move).toHaveBeenCalledWith('n/e/d/y')
   })
 
-  it('STO-9, STOR-11: does not list the object or prefix named startAfter', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: does not list the object or prefix named startAfter', async () => {
     const storage = await create()
     const page = () => [[mockFileResolvingEveryCall('p/2'), mockFileResolvingEveryCall('p/3')], {}, { prefixes: ['p/2/', 'p/4/'] }]
     const names = (listing: { files: Array<{ name: string }>, directories: Array<{ name: string }> }) =>
@@ -227,7 +227,7 @@ describe('the GCP storage runtime', () => {
     expect(bucket.getFiles).toHaveBeenLastCalledWith(expect.objectContaining({ startOffset: 'p/2/' }))
   })
 
-  it('STO-9, STOR-11: hides only names that end in .folderPlaceholder', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: hides only names that end in .folderPlaceholder', async () => {
     const storage = await create()
     bucket.getFiles.mockResolvedValueOnce([[
       mockFileResolvingEveryCall('d/a.folderPlaceholder.txt'),
@@ -237,7 +237,7 @@ describe('the GCP storage runtime', () => {
     expect(listing.files.map(file => file.name)).toEqual(['d/a.folderPlaceholder.txt'])
   })
 
-  it('STO-11, STOR-13: lists page by page and deletes at most 10 at a time', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: lists page by page and deletes at most 10 at a time', async () => {
     const storage = await create()
     const deletes = deletesThatWaitForRelease()
     const firstPage = Array.from({ length: 15 }, (_, index) => deletes.file(`d/one/${index}`))
@@ -262,7 +262,7 @@ describe('the GCP storage runtime', () => {
     for (const file of [...firstPage, ...secondPage]) expect(file.delete).toHaveBeenCalledOnce()
   })
 
-  it('STO-11, STOR-13: starts no delete after the first failure, and rejects with it once the started ones end', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: starts no delete after the first failure, and rejects with it once the started ones end', async () => {
     const storage = await create()
     const deletes = deletesThatWaitForRelease()
     const page = Array.from({ length: 30 }, (_, index) => deletes.file(`d/${String(index).padStart(2, '0')}`))
@@ -290,7 +290,7 @@ describe('the GCP storage runtime', () => {
     expect(bucket.getFiles).toHaveBeenCalledOnce()
   })
 
-  it('STO-11, STOR-13: rejects with a listing error', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: rejects with a listing error', async () => {
     const storage = await create()
     const failure = Object.assign(new Error('unavailable'), { code: 503 })
     bucket.getFiles.mockRejectedValueOnce(failure)
@@ -298,7 +298,7 @@ describe('the GCP storage runtime', () => {
     expect([...files.values()].every(file => file.delete.mock.calls.length === 0)).toBe(true)
   })
 
-  it('STO-11, STOR-13: rejects with the first failed delete\'s error, not a later one', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: rejects with the first failed delete\'s error, not a later one', async () => {
     const storage = await create()
     const deletes = deletesThatWaitForRelease()
     const page = [deletes.file('d/1'), deletes.file('d/2')]
@@ -314,7 +314,7 @@ describe('the GCP storage runtime', () => {
     expect(outcome.error).toBe(first)
   })
 
-  it('STO-11, STOR-13: rejects with a later page\'s listing error', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: rejects with a later page\'s listing error', async () => {
     const storage = await create()
     const failure = Object.assign(new Error('unavailable'), { code: 503 })
     bucket.getFiles
@@ -323,7 +323,7 @@ describe('the GCP storage runtime', () => {
     await expect(storage.deleteDirectory({ bucket: 'b', name: 'd/' })).rejects.toBe(failure)
   })
 
-  it('STO-11, STOR-13: lists a short page\'s successor only after its deletes end', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: lists a short page\'s successor only after its deletes end', async () => {
     const storage = await create()
     const deletes = deletesThatWaitForRelease()
     const firstPage = Array.from({ length: 3 }, (_, index) => deletes.file(`d/one/${index}`))
@@ -343,7 +343,7 @@ describe('the GCP storage runtime', () => {
     expect(deletes.log.indexOf('list second')).toBeGreaterThan(lastFirstPageEnd)
   })
 
-  it('STO-11, STOR-13: goes on past an empty page that has a next page', async () => {
+  it('GCP.STORAGE-11, CONTRACT.STORAGE-13: goes on past an empty page that has a next page', async () => {
     const storage = await create()
     const objects = [mockFileResolvingEveryCall('d/1'), mockFileResolvingEveryCall('d/2')]
     bucket.getFiles
@@ -353,7 +353,7 @@ describe('the GCP storage runtime', () => {
     for (const object of objects) expect(object.delete).toHaveBeenCalledOnce()
   })
 
-  it('STO-11, GF38: lists every page with autoPaginate off, though the next query the client returns omits it', async () => {
+  it('GCP.STORAGE-11, GCP.F-38: lists every page with autoPaginate off, though the next query the client returns omits it', async () => {
     const storage = await create()
     bucket.getFiles
       .mockResolvedValueOnce([[mockFileResolvingEveryCall('d/1')], { prefix: 'd/', pageToken: 'second' }, {}])
@@ -365,7 +365,7 @@ describe('the GCP storage runtime', () => {
     ])
   })
 
-  it('STO-9, STOR-11: hides a name only when it ends in .folderPlaceholder', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: hides a name only when it ends in .folderPlaceholder', async () => {
     const storage = await create()
     bucket.getFiles.mockResolvedValueOnce([[
       mockFileResolvingEveryCall('d/.folderPlaceholder'),
@@ -376,7 +376,7 @@ describe('the GCP storage runtime', () => {
     expect(listing.files.map(file => file.name)).toEqual(['d/.folderPlaceholder.txt', 'd/a.folderPlaceholder.txt'])
   })
 
-  it('STO-12, STOR-14: lists every page of the prefix, placeholders included, without a delimiter', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: lists every page of the prefix, placeholders included, without a delimiter', async () => {
     const storage = await create()
     const { moves } = bucketHolding(['d/.folderPlaceholder', 'd/a', 'd/e/.folderPlaceholder'])
     await storage.moveDirectory({ bucket: 'b', name: 'd/' }, 'n/')
@@ -384,14 +384,14 @@ describe('the GCP storage runtime', () => {
     expect(moves).toEqual(['n/.folderPlaceholder', 'n/a', 'n/e/.folderPlaceholder'])
   })
 
-  it('STO-12, STOR-14: moves into its own subtree once', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: moves into its own subtree once', async () => {
     const storage = await create()
     const { moves } = bucketHolding(['d/a'])
     await storage.moveDirectory({ bucket: 'b', name: 'd/' }, 'd/x/')
     expect(moves).toEqual(['d/x/a'])
   })
 
-  it('STO-12, STOR-14: moves one object at a time in listing order, to the literal new name', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: moves one object at a time in listing order, to the literal new name', async () => {
     const storage = await create()
     const listed = [mockFileResolvingEveryCall('d/a'), mockFileResolvingEveryCall('d/b/c')]
     let finishFirstMove: () => void = () => {}
@@ -406,7 +406,7 @@ describe('the GCP storage runtime', () => {
     expect(listed[1].move).toHaveBeenCalledWith('n$&/b/c')
   })
 
-  it('STO-12, STOR-14: stops at the first failed move', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: stops at the first failed move', async () => {
     const storage = await create()
     const listed = [mockFileResolvingEveryCall('d/a'), mockFileResolvingEveryCall('d/b')]
     const failure = Object.assign(new Error('unavailable'), { code: 503 })
@@ -416,7 +416,7 @@ describe('the GCP storage runtime', () => {
     expect(listed[1].move).not.toHaveBeenCalled()
   })
 
-  it('STO-12, STOR-14: replaces only the leading name', async () => {
+  it('GCP.STORAGE-12, CONTRACT.STORAGE-14: replaces only the leading name', async () => {
     const storage = await create()
     const listed = [mockFileResolvingEveryCall('d/d/y')]
     bucket.getFiles.mockResolvedValueOnce([listed])
@@ -424,7 +424,7 @@ describe('the GCP storage runtime', () => {
     expect(listed[0].move).toHaveBeenCalledWith('x/d/y')
   })
 
-  it('STO-6, STOR-7: ifAbsent wins over ifVersion, and only 412 maps to PreconditionFailedError', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: ifAbsent wins over ifVersion, and only 412 maps to PreconditionFailedError', async () => {
     const storage = await create()
     const data = stream()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, data, { ifAbsent: true, ifVersion: '5' })
@@ -436,7 +436,7 @@ describe('the GCP storage runtime', () => {
     }
   })
 
-  it('STO-7: deleteObject propagates its errors', async () => {
+  it('GCP.STORAGE-7: deleteObject propagates its errors', async () => {
     const storage = await create()
     const failure = Object.assign(new Error('unavailable'), { code: 503 })
     fileNamed('n').delete.mockRejectedValueOnce(failure)
@@ -447,8 +447,8 @@ describe('the GCP storage runtime', () => {
   })
 })
 
-describe('the bucket check (GS14)', () => {
-  it('STO-3, STOR-4: every method refuses an unregistered bucket before any request', async () => {
+describe('the bucket check (GCP.S-14)', () => {
+  it('GCP.STORAGE-3, CONTRACT.STORAGE-4: every method refuses an unregistered bucket before any request', async () => {
     const storage = await create()
     bucket.file.mockClear()
     const other = { bucket: 'other', name: 'dir/n' }
@@ -477,7 +477,7 @@ describe('the bucket check (GS14)', () => {
 describe('the storage contract on Cloud Storage', () => {
   const notFound = () => Object.assign(new Error('No such object'), { code: 404 })
 
-  it('STO-3, STOR-3, STOR-4: the directory methods check the name after the bucket', async () => {
+  it('GCP.STORAGE-3, CONTRACT.STORAGE-3, CONTRACT.STORAGE-4: the directory methods check the name after the bucket', async () => {
     const storage = await create()
     bucket.file.mockClear()
     const calls = (bucketName: string) => ({
@@ -498,7 +498,7 @@ describe('the storage contract on Cloud Storage', () => {
     expect(bucket.getFiles).not.toHaveBeenCalled()
   })
 
-  it('STO-4, STOR-16: a 404 on the metadata rejects with ObjectNotFoundError', async () => {
+  it('GCP.STORAGE-4, CONTRACT.STORAGE-16: a 404 on the metadata rejects with ObjectNotFoundError', async () => {
     const storage = await create()
     fileNamed('n').getMetadata.mockRejectedValueOnce(notFound())
     const error = await storage.getObject({ bucket: 'b', name: 'n' }).then(() => undefined, (caught: unknown) => caught)
@@ -506,7 +506,7 @@ describe('the storage contract on Cloud Storage', () => {
     expect((error as Error).message).toBe('storage/not-found: b/n')
   })
 
-  it('STO-6, STOR-7: save receives only the precondition', async () => {
+  it('GCP.STORAGE-6, CONTRACT.STORAGE-7: save receives only the precondition', async () => {
     const storage = await create()
     await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', { ifAbsent: true })
     const [conditional, options] = fileNamed('n').save.mock.lastCall ?? []
@@ -516,7 +516,7 @@ describe('the storage contract on Cloud Storage', () => {
     expect(fileNamed('n').save).toHaveBeenLastCalledWith('x', {})
   })
 
-  it('STO-7, STOR-16: a delete answered with 404 rejects with ObjectNotFoundError', async () => {
+  it('GCP.STORAGE-7, CONTRACT.STORAGE-16: a delete answered with 404 rejects with ObjectNotFoundError', async () => {
     const storage = await create()
     fileNamed('n').delete.mockRejectedValueOnce(notFound())
     const error = await storage.deleteObject({ bucket: 'b', name: 'n' }).then(() => undefined, (caught: unknown) => caught)
@@ -524,7 +524,7 @@ describe('the storage contract on Cloud Storage', () => {
     expect((error as Error).message).toBe('storage/not-found: b/n')
   })
 
-  it('STO-9, STOR-11: one request with limit, startOffset and pageToken; next from the response', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: one request with limit, startOffset and pageToken; next from the response', async () => {
     const storage = await create()
     const entries = [mockFileResolvingEveryCall('p/2'), mockFileResolvingEveryCall('p/3')]
     bucket.getFiles.mockResolvedValueOnce([entries, { prefix: 'p/', autoPaginate: false, pageToken: 't2' }, { prefixes: [] }])
@@ -538,7 +538,7 @@ describe('the storage contract on Cloud Storage', () => {
     expect(last.next).toBeUndefined()
   })
 
-  it('STO-9, STOR-11: limit 0 lists nothing and sends no request', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: limit 0 lists nothing and sends no request', async () => {
     const storage = await create()
     const listing = await storage.listDirectory({ bucket: 'b', name: 'p/' }, { limit: 0 })
     expect(listing.files).toEqual([])
@@ -546,21 +546,21 @@ describe('the storage contract on Cloud Storage', () => {
     expect(bucket.getFiles).not.toHaveBeenCalled()
   })
 
-  it('STO-9, STOR-11: an entry named startAfter is left out and nothing else is cut', async () => {
+  it('GCP.STORAGE-9, CONTRACT.STORAGE-11: an entry named startAfter is left out and nothing else is cut', async () => {
     const storage = await create()
     bucket.getFiles.mockResolvedValueOnce([[mockFileResolvingEveryCall('p/2'), mockFileResolvingEveryCall('p/3'), mockFileResolvingEveryCall('p/4')], null, { prefixes: [] }])
     const listing = await storage.listDirectory({ bucket: 'b', name: 'p/' }, { limit: 3, startAfter: 'p/2' })
     expect(listing.files.map(file => file.name)).toEqual(['p/3', 'p/4'])
   })
 
-  it('STO-10, STOR-12: a directory is kept by the placeholder under its name', async () => {
+  it('GCP.STORAGE-10, CONTRACT.STORAGE-12: a directory is kept by the placeholder under its name', async () => {
     const storage = await create()
     await storage.createDirectory({ bucket: 'b', name: 'a/' })
     expect(fileNamed('a/.folderPlaceholder').save).toHaveBeenCalledWith('')
     expect(files.has('a//.folderPlaceholder')).toBe(false)
   })
 
-  it('STOR-15: errors propagate unchanged', async () => {
+  it('CONTRACT.STORAGE-15: errors propagate unchanged', async () => {
     const consoleMethods = ['log', 'info', 'warn', 'error', 'debug'] as const
     const spies = consoleMethods.map(method => vi.spyOn(console, method).mockImplementation(() => {}))
     try {
@@ -587,14 +587,14 @@ describe('the storage contract on Cloud Storage', () => {
 describe('the storage contract on Cloud Storage, as every adapter keeps it', () => {
   const methods = ['getObject', 'getSignedURL', 'getPublicURL', 'uploadObject', 'moveObject', 'deleteObject', 'listDirectory', 'createDirectory', 'deleteDirectory', 'moveDirectory']
 
-  it('STOR-2: the adapter has the ten methods, for the buckets it was given', async () => {
+  it('CONTRACT.STORAGE-2: the adapter has the ten methods, for the buckets it was given', async () => {
     const storage = await create()
     expect(Object.keys(storage).sort()).toEqual([...methods].sort())
     for (const method of methods) expect(storage[method as keyof typeof storage], method).toBeTypeOf('function')
     await expect(storage.getObject({ bucket: 'other', name: 'n' })).rejects.toThrow('bucket-unregistered')
   })
 
-  it('STOR-3: names are used as given', async () => {
+  it('CONTRACT.STORAGE-3: names are used as given', async () => {
     const storage = await create()
     const names = ['a//b', './a', 'a/../b', ' Mixed Case/ä B.TXT ']
     for (const name of names) {
@@ -608,14 +608,14 @@ describe('the storage contract on Cloud Storage, as every adapter keeps it', () 
     for (const name of names) expect(fileNamed(name).save, name).toHaveBeenCalledWith('x', {})
   })
 
-  it('STOR-7: a write resolves to undefined, whatever its condition', async () => {
+  it('CONTRACT.STORAGE-7: a write resolves to undefined, whatever its condition', async () => {
     const storage = await create()
     expect(await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', {})).toBeUndefined()
     expect(await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', { ifAbsent: true })).toBeUndefined()
     expect(await storage.uploadObject({ bucket: 'b', name: 'n' }, 'x', { ifVersion: '5' })).toBeUndefined()
   })
 
-  it('STOR-10: a move and a delete resolve to undefined', async () => {
+  it('CONTRACT.STORAGE-10: a move and a delete resolve to undefined', async () => {
     const storage = await create()
     expect(await storage.moveObject({ bucket: 'b', name: 'n' }, 'm')).toBeUndefined()
     expect(await storage.deleteObject({ bucket: 'b', name: 'n' })).toBeUndefined()
@@ -670,7 +670,7 @@ describe('a denial by Cloud Storage', () => {
     }, async storage => await storage.moveDirectory(directory, 'e/')]
   ]
 
-  it('STOR-17, STO-4, STO-6, STO-7, STO-13: provider 403 and SigningError reject with StorageAccessDeniedError preserving cause', async () => {
+  it('CONTRACT.STORAGE-17, GCP.STORAGE-4, GCP.STORAGE-6, GCP.STORAGE-7, GCP.STORAGE-13: provider 403 and SigningError reject with StorageAccessDeniedError preserving cause', async () => {
     const storage = await create()
     for (const [name, denied, arrange, call] of cases) {
       for (const failure of denialsOfEveryShape()) {
@@ -683,14 +683,14 @@ describe('a denial by Cloud Storage', () => {
     }
   })
 
-  it('STO-4, STO-13: a denied metadata read rejects before a read stream is created', async () => {
+  it('GCP.STORAGE-4, GCP.STORAGE-13: a denied metadata read rejects before a read stream is created', async () => {
     const storage = await create()
     fileNamed('n').getMetadata.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }))
     await expect(storage.getObject(reference)).rejects.toBeInstanceOf(contracts.StorageAccessDeniedError)
     expect(fileNamed('n').createReadStream).not.toHaveBeenCalled()
   })
 
-  it('STO-13: a SigningError naming signBlob or PERMISSION_DENIED is a denial, and another one propagates', async () => {
+  it('GCP.STORAGE-13: a SigningError naming signBlob or PERMISSION_DENIED is a denial, and another one propagates', async () => {
     const storage = await create()
     const sign = vi.fn()
     Object.assign(fileNamed('n'), { getSignedUrl: sign })
@@ -711,7 +711,7 @@ describe('a denial by Cloud Storage', () => {
     expect(await rejection(signing)).toBe(plain)
   })
 
-  it('STOR-15, STO-13: an error that is not a denial propagates unchanged from every method', async () => {
+  it('CONTRACT.STORAGE-15, GCP.STORAGE-13: an error that is not a denial propagates unchanged from every method', async () => {
     const storage = await create()
     const failure = Object.assign(new Error('unavailable'), { code: 503 })
     for (const [name, , arrange, call] of cases) {

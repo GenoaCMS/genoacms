@@ -118,7 +118,7 @@ afterEach(() => {
 })
 
 describe('rotation when due', () => {
-  it('POL-3: the current key does not rotate when due while the policy is damaged', async () => {
+  it('SIGNING.POLICY-3: the current key does not rotate when due while the policy is damaged', async () => {
     const { registry: bootstrapped } = await (await registry()).loadOrBootstrapRegistry()
     ageCurrentKey()
     memory.set(POLICY_PATH, 'not json {')
@@ -142,7 +142,7 @@ describe('signing state', () => {
     storeTestPolicy()
   })
 
-  it('REG-7: signings within 60 s read the policy and the seed once', async () => {
+  it('SIGNING.REGISTRY-7: signings within 60 s read the policy and the seed once', async () => {
     const bootstrapped = await bootstrapRegistry()
     const signing = await keyResolution()
     const manifestReads = memory.reads(MANIFEST_PATH)
@@ -159,7 +159,7 @@ describe('signing state', () => {
     expect(seedReads(bootstrapped.current)).toBe(1)
   })
 
-  it('REG-7: concurrent first signings read once', async () => {
+  it('SIGNING.REGISTRY-7: concurrent first signings read once', async () => {
     await bootstrapRegistry()
     vi.resetModules()
     const signing = await keyResolution()
@@ -174,7 +174,7 @@ describe('signing state', () => {
     expect(seedReads(keyId)).toBe(1)
   })
 
-  it('REG-7: after 60 s the manifest and the policy are read again', async () => {
+  it('SIGNING.REGISTRY-7: after 60 s the manifest and the policy are read again', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     const manifestReads = memory.reads(MANIFEST_PATH)
@@ -188,7 +188,7 @@ describe('signing state', () => {
     expect(seedReads(first.keyId)).toBe(1)
   })
 
-  it('REG-7: a change to the stored manifest is seen after 60 s', async () => {
+  it('SIGNING.REGISTRY-7: a change to the stored manifest is seen after 60 s', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     ageCurrentKey()
@@ -205,7 +205,7 @@ describe('signing state', () => {
     expect(memory.text(MANIFEST_PATH)).not.toBe(aged)
   })
 
-  it('REG-7, YF10: a key revoked by another instance is replaced within 60 s', async () => {
+  it('SIGNING.REGISTRY-7, SIGNING.F-10: a key revoked by another instance is replaced within 60 s', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     vi.resetModules()
@@ -221,7 +221,7 @@ describe('signing state', () => {
     expect(afterStale.keyId).toBe(revoked.current)
   })
 
-  it('REG-7: rotating in this process is used at the next signing', async () => {
+  it('SIGNING.REGISTRY-7: rotating in this process is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
 
@@ -233,7 +233,7 @@ describe('signing state', () => {
     expect(next.keyId).not.toBe(first.keyId)
   })
 
-  it('REG-7: a refresh begun before this process\'s own write does not hide it', async () => {
+  it('SIGNING.REGISTRY-7: a refresh begun before this process\'s own write does not hide it', async () => {
     await bootstrapRegistry()
     vi.resetModules()
     const signing = await keyResolution()
@@ -251,7 +251,7 @@ describe('signing state', () => {
     expect(memory.reads(POLICY_PATH)).toBe(2)
   })
 
-  it('REG-7: a manifest read begun before this process\'s own write does not hide it', async () => {
+  it('SIGNING.REGISTRY-7: a manifest read begun before this process\'s own write does not hide it', async () => {
     await bootstrapRegistry()
     vi.resetModules()
     const signing = await keyResolution()
@@ -271,7 +271,7 @@ describe('signing state', () => {
     expect(memory.reads(POLICY_PATH)).toBe(policyReads + 1)
   })
 
-  it('REG-7, POL-2: writing the policy is used at the next signing', async () => {
+  it('SIGNING.REGISTRY-7, SIGNING.POLICY-2: writing the policy is used at the next signing', async () => {
     const bootstrapped = await bootstrapRegistry()
     setCurrentKeyCreatedAt(START - 2 * DAY_MS)
     vi.resetModules()
@@ -292,7 +292,7 @@ describe('signing state', () => {
     expect(next.keyId).not.toBe(first.keyId)
   })
 
-  it('REG-7: a failed rotation still signs and warns', async () => {
+  it('SIGNING.REGISTRY-7: a failed rotation still signs and warns', async () => {
     const bootstrapped = await bootstrapRegistry()
     ageCurrentKey()
     vi.resetModules()
@@ -308,7 +308,7 @@ describe('signing state', () => {
     )
   })
 
-  it('REG-7: a policy that cannot be read rotates nothing', async () => {
+  it('SIGNING.REGISTRY-7: a policy that cannot be read rotates nothing', async () => {
     const bootstrapped = await bootstrapRegistry()
     ageCurrentKey()
     const manifest = memory.text(MANIFEST_PATH)
@@ -321,7 +321,7 @@ describe('signing state', () => {
     expect(memory.text(MANIFEST_PATH)).toBe(manifest)
   })
 
-  it('REG-7: a missing seed fails, and is read again at the next signing', async () => {
+  it('SIGNING.REGISTRY-7: a missing seed fails, and is read again at the next signing', async () => {
     const bootstrapped = await bootstrapRegistry()
     const seedName = subordinateSeedSecret(bootstrapped.current)
     const seed = memorySecrets.get(seedName) as string
@@ -340,7 +340,7 @@ describe('signing state', () => {
     expect(seedReads(bootstrapped.current)).toBe(2)
   })
 
-  it('REG-7: revoking this process\'s current key is used at the next signing', async () => {
+  it('SIGNING.REGISTRY-7: revoking this process\'s current key is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
 
@@ -354,7 +354,7 @@ describe('signing state', () => {
     expect(memory.reads(POLICY_PATH)).toBe(2)
   })
 
-  it('REG-7, YF12: a revocation that fails after writing the manifest is used at the next signing', async () => {
+  it('SIGNING.REGISTRY-7, SIGNING.F-12: a revocation that fails after writing the manifest is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     failDeletesOf(keyFilePathOf(first.keyId), 'storage down')
@@ -368,7 +368,7 @@ describe('signing state', () => {
     expect((await signing.resolveVerificationKey(first.keyId)).ok).toBe(false)
   })
 
-  it('REG-7, YF12: a rotation that fails after writing the manifest is used at the next signing', async () => {
+  it('SIGNING.REGISTRY-7, SIGNING.F-12: a rotation that fails after writing the manifest is used at the next signing', async () => {
     const signing = await keyResolution()
     const first = await signing.getCurrentSigningKey()
     failSecretWriteOnceOf(REGISTRY_SEQUENCE_SECRET, 'secrets down')
@@ -381,7 +381,7 @@ describe('signing state', () => {
     expect(next.keyId).toBe(storedCurrentKeyId())
   })
 
-  it('REG-7: a key rotated when due is rotated once', async () => {
+  it('SIGNING.REGISTRY-7: a key rotated when due is rotated once', async () => {
     const bootstrapped = await bootstrapRegistry()
     ageCurrentKey()
     const sequence = storedSequence()
@@ -397,7 +397,7 @@ describe('signing state', () => {
     expect(storedSequence()).toBe(sequence + 1)
   })
 
-  it('REG-7, POL-2: a policy written while a refresh is in flight is used by that signing', async () => {
+  it('SIGNING.REGISTRY-7, SIGNING.POLICY-2: a policy written while a refresh is in flight is used by that signing', async () => {
     const bootstrapped = await bootstrapRegistry()
     setCurrentKeyCreatedAt(START - 2 * DAY_MS)
     vi.resetModules()
@@ -419,7 +419,7 @@ describe('signing state', () => {
     expect(key.keyId).not.toBe(bootstrapped.current)
   })
 
-  it('REG-7: concurrent signings after this process\'s own write read once', async () => {
+  it('SIGNING.REGISTRY-7: concurrent signings after this process\'s own write read once', async () => {
     await bootstrapRegistry()
     vi.resetModules()
     const signing = await keyResolution()
@@ -441,7 +441,7 @@ describe('signing state', () => {
     expect(memory.reads(POLICY_PATH)).toBe(policyReads + 2)
   })
 
-  it('REG-7: a manifest that cannot be used fails the signing, and is read again at the next', async () => {
+  it('SIGNING.REGISTRY-7: a manifest that cannot be used fails the signing, and is read again at the next', async () => {
     const bootstrapped = await bootstrapRegistry()
     const manifest = memory.text(MANIFEST_PATH) as string
     vi.resetModules()
@@ -456,7 +456,7 @@ describe('signing state', () => {
     expect(key.keyId).toBe(bootstrapped.current)
   })
 
-  it('REG-3, REG-7: the manifest this process reads right after its own rotation names the new key', async () => {
+  it('SIGNING.REGISTRY-3, SIGNING.REGISTRY-7: the manifest this process reads right after its own rotation names the new key', async () => {
     const signing = await keyResolution()
     await signing.getCurrentSigningKey()
 

@@ -7,7 +7,7 @@ commits: [577b12d7, 806f54b6]
 audit: []
 depends: [82]
 architecture: [architecture/contracts/authentication.md]
-changes: [AUTHN-19 added]
+changes: [CONTRACT.SIGNIN-19 added]
 commit-subject: "fix(core): a session cookie names a session and no other object (RFC-0083)"
 ---
 
@@ -17,7 +17,7 @@ commit-subject: "fix(core): a session cookie names a session and no other object
 
 ## Summary
 
-Anyone can delete any JSON file of the default bucket, without signing in (CF75). Signing out deletes the
+Anyone can delete any JSON file of the default bucket, without signing in (CONTRACT.F-75). Signing out deletes the
 session that the cookie names, and core never checked that name. A forged cookie can name another file, for
 example the roles manifest or a component. From now on core accepts only names of the form it makes itself.
 
@@ -30,7 +30,7 @@ example the roles manifest or a component. From now on core accepts only names o
 
 ### `architecture/contracts/authentication.md`
 
-#### AUTHN-19 · The session a cookie may name
+#### CONTRACT.SIGNIN-19 · The session a cookie may name
 
 The session cookie is not signed, so anyone can write one. Core takes a session identifier from it only when
 it has the form of those core makes: a UUID in lowercase, as `crypto.randomUUID()` returns it.
@@ -69,7 +69,7 @@ None changes.
 In `packages/core/src/lib/script/auth/session.ts`:
 
 ```ts
-/** Whether a value has the form of the identifiers startSession makes (AUTHN-19). */
+/** Whether a value has the form of the identifiers startSession makes (CONTRACT.SIGNIN-19). */
 function isFamilyId (value: unknown): value is string
 ```
 
@@ -102,13 +102,13 @@ the change too.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AUTHN-19: signing out with one that $name touches no object and clears the cookie` | A cookie with that identifier | `logout` | The storage is asked for nothing, every object remains, and the cookie is gone |
-| `AUTHN-19: a request with one that $name is anonymous and touches no object` | The same cookie, its access token expired | `authenticateRequest` | `undefined`, and the storage is asked for nothing |
-| `AUTHN-19: a request with a valid access token and one that $name is signed in` † | The same cookie with a valid access token | `authenticateRequest` | The user of the token, the storage is asked for nothing, and the cookie is as before |
-| `AUTHN-19: the cookie keeps its access token without one that is $name` † | A cookie whose identifier is a list, a number, an object or `null` | It is unpacked | Only the access token is left |
-| `AUTHN-19: the cookie keeps its access token without one that $name` | A packed cookie with that identifier | It is unpacked | Only the access token is left |
-| `AUTHN-19: to the session store, one that $name names no session, and it touches no object` | That identifier | It is loaded, refreshed and revoked in the store itself | `undefined`, `unknown-session`, no error, and the storage is asked for nothing |
-| `AUTHN-19: signing out with one core made deletes that session and nothing else` † | A cookie naming the stored session | `logout` | That session is gone, every other object remains |
+| `CONTRACT.SIGNIN-19: signing out with one that $name touches no object and clears the cookie` | A cookie with that identifier | `logout` | The storage is asked for nothing, every object remains, and the cookie is gone |
+| `CONTRACT.SIGNIN-19: a request with one that $name is anonymous and touches no object` | The same cookie, its access token expired | `authenticateRequest` | `undefined`, and the storage is asked for nothing |
+| `CONTRACT.SIGNIN-19: a request with a valid access token and one that $name is signed in` † | The same cookie with a valid access token | `authenticateRequest` | The user of the token, the storage is asked for nothing, and the cookie is as before |
+| `CONTRACT.SIGNIN-19: the cookie keeps its access token without one that is $name` † | A cookie whose identifier is a list, a number, an object or `null` | It is unpacked | Only the access token is left |
+| `CONTRACT.SIGNIN-19: the cookie keeps its access token without one that $name` | A packed cookie with that identifier | It is unpacked | Only the access token is left |
+| `CONTRACT.SIGNIN-19: to the session store, one that $name names no session, and it touches no object` | That identifier | It is loaded, refreshed and revoked in the store itself | `undefined`, `unknown-session`, no error, and the storage is asked for nothing |
+| `CONTRACT.SIGNIN-19: signing out with one core made deletes that session and nothing else` † | A cookie naming the stored session | `logout` | That session is gone, every other object remains |
 
 ## Steps
 
@@ -125,4 +125,4 @@ the change too.
 | `pnpm --filter @genoacms/core run check && pnpm run lint` | Passes |
 | `node docs/tools/check-docs.mjs docs` | 0 errors |
 
-A falsification audit covers AUTHN-19 before the RFC is `implemented`.
+A falsification audit covers CONTRACT.SIGNIN-19 before the RFC is `implemented`.

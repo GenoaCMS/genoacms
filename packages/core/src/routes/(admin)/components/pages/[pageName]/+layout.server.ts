@@ -17,7 +17,7 @@ import { error } from '@sveltejs/kit'
 
 type OpenedPage = Awaited<ReturnType<typeof openUserPageEntry>>
 
-// PGE-3
+// COMPONENTS.PAGE-3
 const openOrNullWhenAbsent = async (
   ctx: AuthContext,
   pageName: string,
@@ -28,7 +28,7 @@ const openOrNullWhenAbsent = async (
     throw cause
   })
 
-// PGE-10, ND14
+// COMPONENTS.PAGE-10, COMPONENTS.D-14
 const startComposableListing = (
   ctx: AuthContext,
   readHeader: ComponentHeaderReader
@@ -40,11 +40,11 @@ const startComposableListing = (
   }
 }
 
-// PGE-16
+// COMPONENTS.PAGE-16
 const readableCollectionsOf = (ctx: AuthContext): string[] =>
   getCollectionReferences().filter(name => hasPermission(ctx, 'db:collection:read', name))
 
-// PGE-13, HIS-1
+// COMPONENTS.PAGE-13, COMPONENTS.HISTORY-1
 const editorData = (
   ctx: AuthContext,
   opened: OpenedPage,
@@ -66,7 +66,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
   const listing = startComposableListing(ctx, readHeader)
   const pages = settle(listUserPages(ctx))
   const opened = await opening
-  // ACT-4, AU16: a denial the listing's one overtakes still ends a request that met it
+  // ACTIVITY.RECORD-4, ACTIVITY.U-16: a denial the listing's one overtakes still ends a request that met it
   if (!listing.ok && !opened.ok) await recordIfDenied(ctx, opened.error)
   const composableComponents = settledValue(listing)
   if (!opened.ok) {

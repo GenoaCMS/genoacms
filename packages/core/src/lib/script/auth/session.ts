@@ -21,7 +21,7 @@ interface SessionFamily {
    * authentic, where an unverified decode would let a forged cookie put any address on screen.
    */
   email: string
-  /** The key of the provider that signed the session in (AUTHN-6). Absent on families written before it was recorded. */
+  /** The key of the provider that signed the session in (CONTRACT.SIGNIN-6). Absent on families written before it was recorded. */
   provider?: string
   /** Digest of the token that is currently valid. */
   currentHash: string
@@ -129,7 +129,7 @@ function isPlainObject (value: unknown): value is Record<string, unknown> {
 
 const FAMILY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
-/** Whether a value has the form of the identifiers `startSession` makes, so that it can name one session and no other object (AUTHN-19). */
+/** Whether a value has the form of the identifiers `startSession` makes, so that it can name one session and no other object (CONTRACT.SIGNIN-19). */
 function isFamilyId (value: unknown): value is string {
   return typeof value === 'string' && FAMILY_ID.test(value)
 }

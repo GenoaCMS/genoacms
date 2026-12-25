@@ -66,12 +66,12 @@ function permittedNames (grants: Grant[]): string[] {
 }
 
 describe('the offered entries', () => {
-  it('PKY-12: a passkey session is offered Configuration without any permission', async () => {
+  it('PASSKEYS.KEY-12: a passkey session is offered Configuration without any permission', async () => {
     expect(await offeredNames([], 'passkey')).toEqual([...ungated, 'Configuration'])
     expect(await offeredNames([], 'primary')).toEqual(ungated)
   })
 
-  it('ENF-4, PKY-12: other entries depend on permissions as before', async () => {
+  it('ACCESS.CHECK-4, PASSKEYS.KEY-12: other entries depend on permissions as before', async () => {
     const demanded = pages.flatMap(page => page.permission === undefined ? [] : demandedPermissions(page.permission))
 
     for (const permission of demanded) {

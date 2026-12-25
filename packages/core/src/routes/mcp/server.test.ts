@@ -48,7 +48,7 @@ afterEach(() => {
 })
 
 describe('the MCP endpoint', () => {
-  it('MCP-2: no header, a wrong token and a cookie alone each answer 401 with WWW-Authenticate', async () => {
+  it('AGENT.ENDPOINT-2: no header, a wrong token and a cookie alone each answer 401 with WWW-Authenticate', async () => {
     await expectUnauthorized(await callEndpoint({ body: initialize }))
     await expectUnauthorized(await callEndpoint({ token: WRONG, body: initialize }))
     await expectUnauthorized(await callEndpoint({ cookie: `__session=${TOKEN}`, body: initialize }))
@@ -57,7 +57,7 @@ describe('the MCP endpoint', () => {
     expect((await callEndpoint({ token: TOKEN, body: initialize })).status).toBe(200)
   })
 
-  it('MCP-1: GET and DELETE answer 405; a notification 202; never Mcp-Session-Id', async () => {
+  it('AGENT.ENDPOINT-1: GET and DELETE answer 405; a notification 202; never Mcp-Session-Id', async () => {
     const responses: Response[] = []
     const call = async (...args: Parameters<typeof callEndpoint>): Promise<Response> => {
       const response = await callEndpoint(...args)
@@ -80,7 +80,7 @@ describe('the MCP endpoint', () => {
     for (const response of responses) expect(response.headers.has('mcp-session-id')).toBe(false)
   })
 
-  it('MCP-2: no log line holds the token', async () => {
+  it('AGENT.ENDPOINT-2: no log line holds the token', async () => {
     const lines = captureConsole()
 
     await expectUnauthorized(await callEndpoint({ token: WRONG, body: initialize }))
@@ -94,7 +94,7 @@ describe('the MCP endpoint', () => {
     }
   })
 
-  it.each(['roles.json', 'users.json'])('AGT-6, TIR-3: while %s cannot be read, a stored agent is answered 503 and no denial is recorded', async (manifest) => {
+  it.each(['roles.json', 'users.json'])('AGENT.ACCOUNT-6, ACCESS.DECLARATION-3: while %s cannot be read, a stored agent is answered 503 and no denial is recorded', async (manifest) => {
     const records: LogRecord[] = []
     captureConsole()
     const { createAgent } = await importModule('#lib/script/agents/administration.server.js')
@@ -114,12 +114,12 @@ describe('the MCP endpoint', () => {
     expect(await declaredAnswer.json()).toMatchObject({ result: { structuredContent: expect.any(Object) } })
   })
 
-  it('AGT-6: an agent without roles is answered, and denied what it asks for', async () => {
+  it('AGENT.ACCOUNT-6: an agent without roles is answered, and denied what it asks for', async () => {
     expect((await callEndpoint({ token: ROLELESS_TOKEN, body: listTools })).status).toBe(200)
     expect(await (await callEndpoint({ token: ROLELESS_TOKEN, body: listPages })).json()).toMatchObject({ result: { isError: true } })
   })
 
-  it('ACT-6: an MCP call records the request\'s address', async () => {
+  it('ACTIVITY.RECORD-6: an MCP call records the request\'s address', async () => {
     const records: LogRecord[] = []
     setLoggingAdapter({ write: async (record) => { records.push(record) } })
     const route = await importModule('/src/routes/mcp/+server')

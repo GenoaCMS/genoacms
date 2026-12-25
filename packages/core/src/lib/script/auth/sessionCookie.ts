@@ -11,7 +11,7 @@ import { isFamilyId } from './session'
  *
  * **Not signed as a whole, deliberately.** A tampered access token fails `jwtVerify`, a tampered
  * refresh token fails to match a stored record, and a family identifier core could not have made is
- * dropped before it names an object (AUTHN-19). A signature over the envelope would cost a
+ * dropped before it names an object (CONTRACT.SIGNIN-19). A signature over the envelope would cost a
  * verification on every request to detect nothing that is not already detected.
  *
  * Size is not a constraint: an HS256 JWT of a few hundred bytes, a 43-character token and a
@@ -75,7 +75,7 @@ function unpackSessionCookie (value: string | undefined): SessionCookie | undefi
   const session: SessionCookie = { accessToken: a }
   // The refresh half is optional and only useful whole: an identifier without its token names a
   // family we cannot prove anything about, and a token without one names no family at all.
-  if (isNonEmptyString(r) && isFamilyId(f)) { // AUTHN-19
+  if (isNonEmptyString(r) && isFamilyId(f)) { // CONTRACT.SIGNIN-19
     session.refreshToken = r
     session.familyId = f
   }

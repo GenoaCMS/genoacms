@@ -7,7 +7,7 @@ interface Frame { left: number, top: number, right: number, bottom: number }
 
 interface Point { x: number, y: number }
 
-/** PRV-5: what the inspector tells its owner, and is told. */
+/** SDK.PREVIEW-5: what the inspector tells its owner, and is told. */
 interface Inspector {
   /** Frames the node `nodeUid` of the shown `page`, or clears the selection. */
   highlight: (page: string, nodeUid: string | null) => void
@@ -25,7 +25,7 @@ const isElement = (node: Node): node is Element => node.nodeType === 1
 
 const displaysContents = (element: Element): boolean => getComputedStyle(element).display === 'contents'
 
-/** PRV-5: the elements that have a box of their own in `wrapper`, descending through `display: contents` hosts. */
+/** SDK.PREVIEW-5: the elements that have a box of their own in `wrapper`, descending through `display: contents` hosts. */
 const collectLayoutBoxes = (wrapper: Element): Element[] =>
   displaysContents(wrapper)
     ? [...wrapper.childNodes].filter(isElement).flatMap(collectLayoutBoxes)
@@ -49,7 +49,7 @@ const rangeRect = (wrapper: Element): Frame | undefined => {
   return isVisible(rect) ? rect : undefined
 }
 
-/** PRV-5: the union of the boxes of `wrapper`, measured from a `Range` when it has no element box. */
+/** SDK.PREVIEW-5: the union of the boxes of `wrapper`, measured from a `Range` when it has no element box. */
 const unionRect = (wrapper: Element): Frame | undefined => {
   const rects = collectLayoutBoxes(wrapper).map(rectOf)
   return rects.length === 0 ? rangeRect(wrapper) : union(rects)
@@ -88,7 +88,7 @@ const hostFor = (uid: string): Element | null =>
   [...document.querySelectorAll(`[${NODE_ATTRIBUTE}]`)].find(element => element.getAttribute(NODE_ATTRIBUTE) === uid) ?? null
 
 /**
- * PRV-5: hover and selection overlays over the nodes of a shown draft, and the click that selects one.
+ * SDK.PREVIEW-5: hover and selection overlays over the nodes of a shown draft, and the click that selects one.
  *
  * Measuring uses \`getBoundingClientRect\`, so the overlays are \`position: fixed\` and need no wrapper
  * element in the page. Observers recompute the selection when the DOM or the layout moves under it.

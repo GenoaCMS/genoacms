@@ -29,7 +29,7 @@ const roots = []
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }) })
 
 describe('deploy', () => {
-  test('CLI-8: resolves the target\'s options through a host, runs the procedure in an emptied work directory, and closes the host even when the procedure fails', async () => {
+  test('CLI.COMMAND-8: resolves the target\'s options through a host, runs the procedure in an emptied work directory, and closes the host even when the procedure fails', async () => {
     const root = mkdtempSync(join(tmpdir(), 'genoa-cli-deploy-'))
     roots.push(root)
     const workDir = join(root, '.genoacms', 'deploy', 'gcp')
@@ -69,7 +69,7 @@ describe('deploy', () => {
     assert.equal(host.close.mock.calls.length, 1)
   })
 
-  test('CLI-8: a failed phase ends its progress line as failed', async () => {
+  test('CLI.COMMAND-8: a failed phase ends its progress line as failed', async () => {
     const root = mkdtempSync(join(tmpdir(), 'genoa-cli-deploy-'))
     roots.push(root)
     const failure = new Error('build failed')

@@ -5,7 +5,7 @@ import type { runLoggingConformance } from '@genoacms/conformance'
 type RunLogging = typeof runLoggingConformance
 
 describe('the package', () => {
-  it('CONF-1: the suites\' signatures', () => {
+  it('CONTRACT.CONFORMANCE-1: the suites\' signatures', () => {
     expectTypeOf<Parameters<RunLogging>>().toEqualTypeOf<[
       adapter: LoggingAdapter,
       fixture: { readBack: (category: string) => Promise<LogRecord | undefined>, readTimeoutMs?: number }

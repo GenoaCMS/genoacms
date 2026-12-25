@@ -391,7 +391,7 @@ describe('what core writes, read by this SDK', () => {
   const coreSigning = new URL('../../../core/src/lib/script/signing/', import.meta.url)
   const fromCore = async <T>(module: string): Promise<T> => await import(/* @vite-ignore */ new URL(module, coreSigning).pathname) as T
 
-  it('REG-1, REG-2, VFY-1, VFY-3: the manifest and key files core writes are read by the SDK, and a page tree core signs verifies in it', async () => {
+  it('SIGNING.REGISTRY-1, SIGNING.REGISTRY-2, SIGNING.VERIFY-1, SIGNING.VERIFY-3: the manifest and key files core writes are read by the SDK, and a page tree core signs verifies in it', async () => {
     type Core = Record<string, (...parameters: never[]) => never>
     const { getAlgorithm } = await fromCore<Core>('algorithms.ts')
     const { deriveKeyId } = await fromCore<Core>('keyId.ts')

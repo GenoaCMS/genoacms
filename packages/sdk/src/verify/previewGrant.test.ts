@@ -7,7 +7,7 @@ import {
   grantPayload, signedGrant, delegatedDraft, signed, heroTree, bucket
 } from '../../test/drafts.js'
 
-/** PRV-4: a preview grant delegates signing to the browser's ephemeral key, against real signatures. */
+/** SDK.PREVIEW-4: a preview grant delegates signing to the browser's ephemeral key, against real signatures. */
 
 const SIGNING_MS = 60_000
 const MAXIMUM_TTL_MS = 900_000
@@ -58,7 +58,7 @@ const MALFORMED: ReadonlyArray<[unknown, string]> = [
 ]
 
 describe('reading a preview grant', () => {
-  it('PRV-4, ENV-1: verifier.previewGrant validates ML-DSA-65 grant, canonical base64, keyId, and 900s TTL ceiling', async () => {
+  it('SDK.PREVIEW-4, SIGNING.ENVELOPE-1: verifier.previewGrant validates ML-DSA-65 grant, canonical base64, keyId, and 900s TTL ceiling', async () => {
     expect(GRANT_DOCUMENT).toBe('genoacms.previewGrant.v1')
     expect(await readGrant(signedGrant())).toMatchObject({
       valid: true,
@@ -76,7 +76,7 @@ describe('reading a preview grant', () => {
     expect(await readGrant(signed('genoacms.pageDraft.v1', grantPayload()))).toMatchObject({ valid: false })
   }, SIGNING_MS)
 
-  it('PRV-4, PRV-1: verifier.pageDraft requires grant and refuses expired, wrong-page, or mismatched-key drafts', async () => {
+  it('SDK.PREVIEW-4, SDK.PREVIEW-1: verifier.pageDraft requires grant and refuses expired, wrong-page, or mismatched-key drafts', async () => {
     const verifier = verifierOf()
     const draft = delegatedDraft(TREE)
 
@@ -99,7 +99,7 @@ describe('caching verified grants', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  it('PRV-4: grant cache keys on full envelope digest and invalidates when issuer key is revoked', async () => {
+  it('SDK.PREVIEW-4: grant cache keys on full envelope digest and invalidates when issuer key is revoked', async () => {
     const served = bucket()
     const { source } = keys.recordingSource(served)
     const verifier = new Verifier({ rootPublicKey: root.publicKey, source }) as any
@@ -123,7 +123,7 @@ describe('caching verified grants', () => {
     expect(await verifier.pageDraft(draft, grant, NOW)).toEqual({ valid: false, reason: `key-unresolvable: ${currentId} is unknown or revoked` })
   }, SIGNING_MS)
 
-  it('PRV-4: a cached grant is not reused once it expires', async () => {
+  it('SDK.PREVIEW-4: a cached grant is not reused once it expires', async () => {
     const verifier = verifierOf()
     const grant = signedGrant()
 

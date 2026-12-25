@@ -14,7 +14,7 @@ import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 
 const matchesHeaderSchema = validator(componentHeaderSchema)
 
-// CMP-4
+// COMPONENTS.CATALOG-4
 const validate = (header: unknown): boolean =>
   matchesHeaderSchema(header as Json) && isHeaderConsistent(header as ComponentHeader)
 

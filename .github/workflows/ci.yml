@@ -74,7 +74,7 @@ jobs:
         if: steps.setup.outputs.build != 'success'
         run: exit 1
 
-      # CF33
+      # CONTRACT.F-33
       - name: Contracts type checks
         run: pnpm --filter @genoacms/contracts run check
 
@@ -139,7 +139,7 @@ jobs:
       - name: Integration tests
         run: node scripts/test-level.mjs integration
 
-      # adapter-minio.md MF2, MS1
+      # adapter-minio.md MINIO.F-2, MINIO.S-1
       - name: Start RustFS
         if: ${{ !cancelled() }}
         run: >-

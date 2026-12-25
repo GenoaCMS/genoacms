@@ -36,7 +36,7 @@ beforeEach(() => {
 })
 
 describe('the agents manifest', () => {
-  it('MAN-2: readStoredAgentsForAdministration returns empty only on ObjectNotFoundError and propagates outages', async () => {
+  it('ACCESS.MANIFEST-2: readStoredAgentsForAdministration returns empty only on ObjectNotFoundError and propagates outages', async () => {
     const { readStoredAgentsForAdministration } = await importModule('#lib/script/agents/manifest.server.js')
     const { memoryProviders } = await import('#lib/script/testing/memoryStorage.js')
 
@@ -60,7 +60,7 @@ describe('the agents manifest', () => {
     { name: 'no JSON', text: 'not json', reason: 'manifest/not-json', arrange: undefined },
     { name: 'not signed', text: JSON.stringify({ agents: {} }), reason: 'manifest/unverified', arrange: undefined },
     { name: 'an invalid payload', text: JSON.stringify(sign('genoacms.agents.v1', { agents: 'none' }, signingKey)), reason: 'manifest/invalid', arrange: undefined }
-  ])('ADM-1, AGT-2: stored agents that cannot be read are refused, and the reason logged: $name', async ({ text, reason, arrange }) => {
+  ])('ACCESS.CHANGE-1, AGENT.ACCOUNT-2: stored agents that cannot be read are refused, and the reason logged: $name', async ({ text, reason, arrange }) => {
     const { readStoredAgentsForAdministration } = await importModule('#lib/script/agents/manifest.server.js')
     memory.set(AGENTS_PATH, text)
     await arrange?.()
@@ -79,7 +79,7 @@ describe('the agents manifest', () => {
     }
   })
 
-  it('AGT-2: the agents manifest round-trips, signed, and a tampered one is not trusted', async () => {
+  it('AGENT.ACCOUNT-2: the agents manifest round-trips, signed, and a tampered one is not trusted', async () => {
     captureConsole()
     const { createAgent } = await administration()
     const { agentForToken } = await authentication()

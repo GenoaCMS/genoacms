@@ -25,7 +25,7 @@ const mountEditable = (markup: string): Element => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('keyboard shortcuts', () => {
-  it('PGE-20: Ctrl/Cmd+S matches everywhere while undo/redo ignore editable targets', async () => {
+  it('COMPONENTS.PAGE-20: Ctrl/Cmd+S matches everywhere while undo/redo ignore editable targets', async () => {
     const { matchEditorShortcut, isEditableTarget } = await shortcuts()
     const targets: Record<string, [Element, boolean]> = {
       body: [document.body, false],
@@ -53,7 +53,7 @@ describe('keyboard shortcuts', () => {
     expect(matchEditorShortcut(press({ key: 'q', ctrlKey: true }, document.body))).toBeUndefined()
   })
 
-  it('PGE-20: server redoPage is blocked while dirty after save -> server undo -> type', async () => {
+  it('COMPONENTS.PAGE-20: server redoPage is blocked while dirty after save -> server undo -> type', async () => {
     const { PageEditorState } = await editorState()
     const contents = { rootNodeUid: 'root', nodes: { root: { uid: 'root', entryReference: 'card', data: { heading: { uid: 'heading', name: 'heading', type: 'string', value: '' } } } } }
     const snapshot = {

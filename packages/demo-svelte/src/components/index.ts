@@ -19,7 +19,7 @@ import GalaxySection from './site/GalaxySection.svelte'
 import Duo from './site/Duo.svelte'
 import Carousel from './site/Carousel.svelte'
 
-/** This consumer's components, keyed by published name (RND-1). */
+/** This consumer's components, keyed by published name (SDK.RENDER-1). */
 const components = {
   demoPage: DemoPage,
   demoSection: DemoSection,

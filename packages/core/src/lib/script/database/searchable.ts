@@ -13,7 +13,7 @@ interface SearchableField {
   textSearch?: TextSearch
 }
 
-// COL-4
+// COLLECTIONS.CATALOG-4
 const SEARCH_KINDS: Partial<Record<FieldKind, SearchKind>> = {
   string: 'text',
   text: 'text',
@@ -43,7 +43,7 @@ const searchKindIn = (reference: CollectionReference, name: string): SearchKind 
 const isOption = (option: unknown): option is SearchOption =>
   (typeof option === 'string' && option !== '') || typeof option === 'number' || typeof option === 'boolean'
 
-// LST-7
+// COLLECTIONS.LIST-7
 function firstOfEachText (options: SearchOption[]): SearchOption[] {
   const byText = new Map<string, SearchOption>()
   for (const option of options) {
@@ -65,7 +65,7 @@ function searchableFieldOf (reference: CollectionReference, name: string): Searc
   return [{ name, kind, options }]
 }
 
-/** Throws `collection/unsearchable-field: <collection>.<field>` for the first marked field that cannot be searched (COL-4). */
+/** Throws `collection/unsearchable-field: <collection>.<field>` for the first marked field that cannot be searched (COLLECTIONS.CATALOG-4). */
 function requireSearchableFields (reference: CollectionReference): void {
   const unsearchable = Object.keys(reference.uiSchema ?? {})
     .filter(name => isMarked(reference, name))
@@ -73,7 +73,7 @@ function requireSearchableFields (reference: CollectionReference): void {
   if (unsearchable !== undefined) throw new Error(`collection/unsearchable-field: ${reference.name}.${unsearchable}`)
 }
 
-/** The fields marked searchable, without the key field, in the schema's order (COL-4). */
+/** The fields marked searchable, without the key field, in the schema's order (COLLECTIONS.CATALOG-4). */
 function searchableFieldsOf (reference: CollectionReference): Array<Omit<SearchableField, 'textSearch'>> {
   return collectionFields(reference)
     .filter(name => isMarked(reference, name))

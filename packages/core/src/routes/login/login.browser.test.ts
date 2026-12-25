@@ -267,7 +267,7 @@ describe('how a form is shown', () => {
   const attributesOf = (input: HTMLInputElement) => Object.fromEntries(
     ['type', 'inputmode', 'autocomplete', 'autocapitalize'].map(name => [name, input.getAttribute(name)]))
 
-  it('AUTHN-17: each field type has its input, keyboard and autofill', async () => {
+  it('CONTRACT.SIGNIN-17: each field type has its input, keyboard and autofill', async () => {
     await show(firstScreen([entry('staff', 'all', 'Staff accounts', EVERY_TYPE)]))
 
     expect(shownLabels()).toEqual(EVERY_TYPE.fields.map(each => each.label))
@@ -282,7 +282,7 @@ describe('how a form is shown', () => {
     ])
   })
 
-  it('AUTHN-17: a form without fields is one button with the option\'s label', async () => {
+  it('CONTRACT.SIGNIN-17: a form without fields is one button with the option\'s label', async () => {
     const screens = [
       nextStep([{ id: 'sso', label: 'Continue with Acme', step: step() }]),
       firstScreen([entry('partner', 'sso', 'Partners', step(), 'Continue with Acme'), STAFF])
@@ -295,7 +295,7 @@ describe('how a form is shown', () => {
     }
   })
 
-  it('AUTHN-17: a label is text', async () => {
+  it('CONTRACT.SIGNIN-17: a label is text', async () => {
     const markup = '<b>x</b>'
     const marked = step(field('email', 'email', markup))
 
@@ -311,7 +311,7 @@ describe('how a form is shown', () => {
     expect(document.querySelector('b')).toBeNull()
   })
 
-  it('AUTHN-17: a failure keeps the email and empties the rest', async () => {
+  it('CONTRACT.SIGNIN-17: a failure keeps the email and empties the rest', async () => {
     const kept = { email: 'typed Work email', username: 'typed Member name' }
     await show(firstScreen([entry('staff', 'all', 'Staff accounts', EVERY_TYPE)]))
 
@@ -326,7 +326,7 @@ describe('how a form is shown', () => {
     }))
   })
 
-  it('AUTHN-17: a page rendered after a failure starts from the kept email', async () => {
+  it('CONTRACT.SIGNIN-17: a page rendered after a failure starts from the kept email', async () => {
     await show(firstScreen([STAFF]), { reason: 'invalid-credentials', kept: { email: 'ada@example.com' } })
 
     expect(valuesByLabel()).toEqual({ 'Staff email': 'ada@example.com', 'Staff password': '' })
@@ -334,7 +334,7 @@ describe('how a form is shown', () => {
 })
 
 describe('what the button says', () => {
-  const NAME = 'AUTHN-17: the button says what it does: $name'
+  const NAME = 'CONTRACT.SIGNIN-17: the button says what it does: $name'
   const SSO = entry('partner', 'sso', 'Partners', step(), 'Continue with Acme')
 
   const expectButtons = async ({ screen, texts }: { screen: LoginPage, texts: string[] }) => {
@@ -350,7 +350,7 @@ describe('what the button says', () => {
 })
 
 describe('the entries of the first screen', () => {
-  it('AUTHN-15: one entry shows no list', async () => {
+  it('CONTRACT.SIGNIN-15: one entry shows no list', async () => {
     await show(firstScreen([STAFF]))
 
     expect(shownLabels()).toEqual(['Staff email', 'Staff password'])
@@ -360,7 +360,7 @@ describe('the entries of the first screen', () => {
     expect(linkedAddresses()).toEqual([])
   })
 
-  it('AUTHN-15: the entry last submitted here is open', async () => {
+  it('CONTRACT.SIGNIN-15: the entry last submitted here is open', async () => {
     localStorage.setItem(REMEMBERED, PARTNER.address)
 
     await show(firstScreen(THREE))
@@ -371,7 +371,7 @@ describe('the entries of the first screen', () => {
     expect(linkedAddresses()).toEqual([linkTo(STAFF), linkTo(GUEST)])
   })
 
-  it('AUTHN-15: a submitted first screen is remembered by its address', async () => {
+  it('CONTRACT.SIGNIN-15: a submitted first screen is remembered by its address', async () => {
     await show(firstScreen(THREE, GUEST.address))
 
     await submitAndAwait(redirectTo('/dashboard'))
@@ -379,7 +379,7 @@ describe('the entries of the first screen', () => {
     expect(localStorage.getItem(REMEMBERED)).toBe(GUEST.address)
   })
 
-  it('AUTHN-15: the address wins over the browser\'s memory', async () => {
+  it('CONTRACT.SIGNIN-15: the address wins over the browser\'s memory', async () => {
     localStorage.setItem(REMEMBERED, PARTNER.address)
 
     await show(firstScreen(THREE, GUEST.address))
@@ -387,7 +387,7 @@ describe('the entries of the first screen', () => {
     expect(shownLabels()).toEqual(['Guest name'])
   })
 
-  it('AUTHN-15: an entry someone has begun to fill stays open', async () => {
+  it('CONTRACT.SIGNIN-15: an entry someone has begun to fill stays open', async () => {
     localStorage.setItem(REMEMBERED, PARTNER.address)
 
     mountRoute(await prepare(firstScreen(THREE)))
@@ -398,7 +398,7 @@ describe('the entries of the first screen', () => {
     expect(inputs()[0].value).toBe('ada@example.com')
   })
 
-  it('AUTHN-15: a remembered entry that is not offered is ignored', async () => {
+  it('CONTRACT.SIGNIN-15: a remembered entry that is not offered is ignored', async () => {
     localStorage.setItem(REMEMBERED, '/login?provider=gone&option=password')
 
     await show(firstScreen(THREE))
@@ -407,7 +407,7 @@ describe('the entries of the first screen', () => {
     expect(linkedAddresses()).toEqual([linkTo(GUEST), linkTo(PARTNER)])
   })
 
-  it('AUTHN-15: a browser without storage still signs in', async () => {
+  it('CONTRACT.SIGNIN-15: a browser without storage still signs in', async () => {
     const denied = () => { throw new DOMException('denied', 'SecurityError') }
     const storages = [
       () => { Object.defineProperty(window, 'localStorage', { configurable: true, get: denied }) },
@@ -433,7 +433,7 @@ describe('the entries of the first screen', () => {
 })
 
 describe('the message of a failure', () => {
-  it('AUTHN-5: each outcome has its message', async () => {
+  it('CONTRACT.SIGNIN-5: each outcome has its message', async () => {
     const screens = [firstScreen([STAFF]), nextStep([CODE_OPTION])]
 
     for (const screen of screens) {
@@ -444,7 +444,7 @@ describe('the message of a failure', () => {
     }
   })
 
-  it('AUTHN-15: a page without an entry says that signing in is unavailable', async () => {
+  it('CONTRACT.SIGNIN-15: a page without an entry says that signing in is unavailable', async () => {
     for (const screen of [{ kind: 'unavailable' } as const, firstScreen([])]) {
       await show(screen)
       expect(alertTexts(), screen.kind).toEqual([MESSAGES['sign-in-unavailable']])
@@ -453,7 +453,7 @@ describe('the message of a failure', () => {
     }
   })
 
-  it('AUTHN-15: only a refused first screen with other entries suggests them', async () => {
+  it('CONTRACT.SIGNIN-15: only a refused first screen with other entries suggests them', async () => {
     const refused: Failure = { reason: 'invalid-credentials', kept: {} }
     const suggestedOn = async (screen: LoginPage) => {
       await show(screen, refused)
@@ -468,7 +468,7 @@ describe('the message of a failure', () => {
 })
 
 describe('a later step', () => {
-  it('AUTHN-16: a later step lists its other options and offers to start again', async () => {
+  it('CONTRACT.SIGNIN-16: a later step lists its other options and offers to start again', async () => {
     await show(nextStep([CODE_OPTION, BACKUP_OPTION]))
 
     expect(shownLabels()).toEqual(['Code from the app'])
@@ -476,7 +476,7 @@ describe('a later step', () => {
     expect([...buttonTexts()].sort()).toEqual(['Continue', 'Start again'])
   })
 
-  it('AUTHN-16: the form of a later step carries the pending sign-in it was shown for', async () => {
+  it('CONTRACT.SIGNIN-16: the form of a later step carries the pending sign-in it was shown for', async () => {
     await show(nextStep([CODE_OPTION]))
 
     await submitAndAwait(redirectTo('/dashboard'))
@@ -485,7 +485,7 @@ describe('a later step', () => {
     expect(localStorage.getItem(REMEMBERED)).toBeNull()
   })
 
-  it('AUTHN-16: after a retry the submitted option stays open', async () => {
+  it('CONTRACT.SIGNIN-16: after a retry the submitted option stays open', async () => {
     await show(nextStep([CODE_OPTION, BACKUP_OPTION], 'backup'))
 
     await submitAndAwait(failureOf('invalid-credentials'))
@@ -495,7 +495,7 @@ describe('a later step', () => {
     expect(shownLabels()).toEqual(['One backup code'])
   })
 
-  it('AUTHN-16: a next step is not announced as signed in', async () => {
+  it('CONTRACT.SIGNIN-16: a next step is not announced as signed in', async () => {
     const answeredWith = async (location: string) => {
       app.toasts.length = 0
       app.redirects.length = 0
@@ -601,7 +601,7 @@ describe('a step that asks for a passkey', () => {
 
   afterEach(() => { Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', replacedParse) })
 
-  it('AUTHN-18: the step asks for a passkey at once and submits the answer', async () => {
+  it('CONTRACT.SIGNIN-18: the step asks for a passkey at once and submits the answer', async () => {
     await showStep()
 
     await awaitRequests(1)
@@ -619,7 +619,7 @@ describe('a step that asks for a passkey', () => {
     expect(asked).toHaveLength(1)
   })
 
-  it('AUTHN-18: without a passkey nothing is submitted, and the button asks again', async () => {
+  it('CONTRACT.SIGNIN-18: without a passkey nothing is submitted, and the button asks again', async () => {
     await showStep()
     await awaitRequests(1)
 
@@ -642,7 +642,7 @@ describe('a step that asks for a passkey', () => {
     expectCredentialPosted()
   })
 
-  it('AUTHN-18: a browser that cannot use passkeys is told so', async () => {
+  it('CONTRACT.SIGNIN-18: a browser that cannot use passkeys is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await showStep()
@@ -654,7 +654,7 @@ describe('a step that asks for a passkey', () => {
     expect(asked).toHaveLength(0)
   })
 
-  it('AUTHN-18: a new request ends the one before, and so does leaving the step', async () => {
+  it('CONTRACT.SIGNIN-18: a new request ends the one before, and so does leaving the step', async () => {
     const pressAgain = async () => {
       await showStep(CODE_OPTION)
       await awaitRequests(1)
@@ -683,7 +683,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(0)
   })
 
-  it('AUTHN-18: a failure that keeps the step does not ask by itself', async () => {
+  it('CONTRACT.SIGNIN-18: a failure that keeps the step does not ask by itself', async () => {
     await showStep()
     await awaitRequests(1)
 
@@ -703,7 +703,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(1)
   })
 
-  it('AUTHN-18: the step offers the other options and starting again', async () => {
+  it('CONTRACT.SIGNIN-18: the step offers the other options and starting again', async () => {
     await showStep(CODE_OPTION)
     await awaitRequests(1)
 
@@ -720,7 +720,7 @@ describe('a step that asks for a passkey', () => {
     return { release }
   }
 
-  it('AUTHN-18: the button is disabled while a credential is submitted', async () => {
+  it('CONTRACT.SIGNIN-18: the button is disabled while a credential is submitted', async () => {
     await showStep()
     await awaitRequests(1)
     const held = heldResult()
@@ -742,7 +742,7 @@ describe('a step that asks for a passkey', () => {
     expect(app.posted).toHaveLength(1)
   })
 
-  it('AUTHN-18: the whole request reaches the browser', async () => {
+  it('CONTRACT.SIGNIN-18: the whole request reaches the browser', async () => {
     const allowed = { type: 'public-key' as const, id: 'YWxsb3dlZC1jcmVkZW50aWFs', transports: ['internal' as const] }
     const request: PasskeyRequest = { ...REQUEST, timeout: 45000, allowCredentials: [allowed], hints: ['client-device'] }
 

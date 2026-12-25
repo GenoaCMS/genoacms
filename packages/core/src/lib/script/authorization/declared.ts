@@ -40,11 +40,11 @@ interface Declarations {
   users: UserRecord[]
 }
 
-/** TIR-1: an agent key or a provider-scoped human key. */
+/** ACCESS.DECLARATION-1: an agent key or a provider-scoped human key. */
 const isDeclarablePrincipalKey = (key: string): boolean =>
   isAgentSubject(key) || isValidHumanPrincipalKey(key)
 
-/** TIR-1: the first assignment naming a role that `authorization.roles` does not declare, as `<key> names <role>`. */
+/** ACCESS.DECLARATION-1: the first assignment naming a role that `authorization.roles` does not declare, as `<key> names <role>`. */
 function undeclaredAssignment (roles: Role[], users: UserRecord[]): string | undefined {
   const names = new Set(roles.map(role => role.name))
   for (const user of users) {

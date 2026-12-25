@@ -54,7 +54,7 @@
     return asSchemaObject(variants[index]?.properties?.[discriminator])?.const as InputValue
   }
 
-  // EDT-5, M16
+  // COLLECTIONS.EDITOR-5, M16
   function selectSchema (index: number) {
     selectedSchema = index
     const nextSchema = discriminator ? variants[index] ?? schema : schema

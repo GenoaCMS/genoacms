@@ -63,26 +63,26 @@ interface SecurityPolicy {
    */
   fetchOrigins: string[]
   /**
-   * The origins a page webhook may be sent to (PGE-18, DLV-1).
+   * The origins a page webhook may be sent to (COMPONENTS.PAGE-18, WEBHOOKS.DELIVERY-1).
    *
    * Empty by default, which permits nothing.
    */
   webhookOrigins: string[]
-  /** Failures of one email from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
+  /** Failures of one email from one client address, within the window, that refuse the next sign-in (CONTRACT.SIGNIN-8). */
   signInFailuresPerPair: number
-  /** Failures from one client address, within the window, that refuse the next sign-in (AUTHN-8). */
+  /** Failures from one client address, within the window, that refuse the next sign-in (CONTRACT.SIGNIN-8). */
   signInFailuresPerAddress: number
-  /** How long a failed sign-in counts against the two limits, in minutes (AUTHN-8). */
+  /** How long a failed sign-in counts against the two limits, in minutes (CONTRACT.SIGNIN-8). */
   signInWindowMinutes: number
 }
 
-/** The values a policy that leaves a sign-in limit out is completed with (AUTHN-11). */
+/** The values a policy that leaves a sign-in limit out is completed with (CONTRACT.SIGNIN-11). */
 type SignInLimitDefaults = Pick<SecurityPolicy, 'signInFailuresPerPair' | 'signInFailuresPerAddress' | 'signInWindowMinutes'>
 
-/** The values a stored policy is completed with for the members it may leave out (POL-1). */
+/** The values a stored policy is completed with for the members it may leave out (SIGNING.POLICY-1). */
 type PolicyDefaults = SignInLimitDefaults & { webhookOrigins: readonly string[] }
 
-/** The policy as stored: the policy and its sequence (POL-1, POL-2). */
+/** The policy as stored: the policy and its sequence (SIGNING.POLICY-1, SIGNING.POLICY-2). */
 interface StoredSecurityPolicy extends SecurityPolicy {
   sequence: number
 }
@@ -136,17 +136,17 @@ const MAX_ALLOCATION = 1_000_000_000
  */
 const MAX_FETCH_ORIGINS = 64
 
-// POL-1
+// SIGNING.POLICY-1
 const MAX_WEBHOOK_ORIGINS = 64
 
-// AUTHN-11
+// CONTRACT.SIGNIN-11
 const DEFAULT_SIGN_IN_LIMITS: Readonly<SignInLimitDefaults> = {
   signInFailuresPerPair: 5,
   signInFailuresPerAddress: 50,
   signInWindowMinutes: 15
 }
 
-// POL-1
+// SIGNING.POLICY-1
 const DEFAULT_POLICY_VALUES: Readonly<PolicyDefaults> = { ...DEFAULT_SIGN_IN_LIMITS, webhookOrigins: [] }
 const DEFAULTED_FIELDS = Object.keys(DEFAULT_POLICY_VALUES) as (keyof PolicyDefaults)[]
 
@@ -247,12 +247,12 @@ function rejectOrigins (field: OriginField, value: unknown): string | undefined 
 const reject = (field: keyof SecurityPolicy, value: unknown): string | undefined =>
   isOriginField(field) ? rejectOrigins(field, value) : rejectNumber(field, value)
 
-/** Whether `payload` is a policy that needs a default for a member it leaves out (AUTHN-11, POL-1). */
+/** Whether `payload` is a policy that needs a default for a member it leaves out (CONTRACT.SIGNIN-11, SIGNING.POLICY-1). */
 function omitsDefaulted (payload: unknown): boolean {
   return isPlainObject(payload) && DEFAULTED_FIELDS.some(field => !Object.hasOwn(payload, field))
 }
 
-// AUTHN-11, POL-1
+// CONTRACT.SIGNIN-11, SIGNING.POLICY-1
 function completed (payload: Record<string, unknown>, policyDefaults: PolicyDefaults): Record<string, unknown> {
   const defaults = Object.fromEntries(DEFAULTED_FIELDS.map(field => [field, policyDefaults[field]]))
   return { ...defaults, ...payload }
@@ -290,7 +290,7 @@ function isPositiveInteger (value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
 }
 
-/** POL-1: the stored payload, its sequence checked before everything `parseSecurityPolicy` checks. */
+/** SIGNING.POLICY-1: the stored payload, its sequence checked before everything `parseSecurityPolicy` checks. */
 function parseStoredPolicy (
   payload: unknown,
   policyDefaults: PolicyDefaults = DEFAULT_POLICY_VALUES
@@ -303,7 +303,7 @@ function parseStoredPolicy (
   return { ok: true, policy: { ...parsed.policy, sequence } }
 }
 
-/** POL-3: the values sign-in runs on while the stored policy is damaged. */
+/** SIGNING.POLICY-3: the values sign-in runs on while the stored policy is damaged. */
 const STRICTEST_ACCESS = {
   accessTokenMinutes: MIN_ACCESS_TOKEN_MINUTES,
   refreshTokenDays: MIN_REFRESH_TOKEN_DAYS,

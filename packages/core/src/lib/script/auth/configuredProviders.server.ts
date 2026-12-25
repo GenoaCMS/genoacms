@@ -1,20 +1,20 @@
 import { host } from '#lib/script/host.server.js'
 import type { Adapter } from '@genoacms/contracts/authentication'
 
-// PKY-4
+// PASSKEYS.KEY-4
 
 const PASSKEY_PROVIDER = 'passkey'
 const DEFAULT_PASSKEY_LABEL = 'Passkey'
 
 const isCoreProvider = (key: string): boolean => key === PASSKEY_PROVIDER && host.passkeys !== undefined
 
-/** The config's, then core's own when the config has passkeys (PKY-4). */
+/** The config's, then core's own when the config has passkeys (PASSKEYS.KEY-4). */
 function providerKeys (): string[] {
   const own = host.passkeys === undefined ? [] : [PASSKEY_PROVIDER]
   return [...host.authenticationProviderKeys, ...own]
 }
 
-/** The name the login page lists a provider under (AUTHN-15, PKY-4). */
+/** The name the login page lists a provider under (CONTRACT.SIGNIN-15, PASSKEYS.KEY-4). */
 function providerLabel (key: string): string {
   if (isCoreProvider(key)) return host.passkeys?.label ?? DEFAULT_PASSKEY_LABEL
   return host.authenticationProviderLabels[key]

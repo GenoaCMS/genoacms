@@ -51,7 +51,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     await sdkBucket().deleteFiles({ prefix: objectPrefix })
   }, 120_000)
 
-  it('STO-4: reads an object with its current generation as the version', async () => {
+  it('GCP.STORAGE-4: reads an object with its current generation as the version', async () => {
     await upload('read.txt', 'first')
     const { data, version } = await storage.getObject(ref('read.txt'))
     expect(await readAll(data as Readable)).toBe('first')
@@ -60,13 +60,13 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(version).toBe(String(metadata.generation))
   })
 
-  it('STO-4, STOR-16: rejects a missing object with ObjectNotFoundError', async () => {
+  it('GCP.STORAGE-4, CONTRACT.STORAGE-16: rejects a missing object with ObjectNotFoundError', async () => {
     const error = await storage.getObject(ref('missing.txt')).then(() => undefined, (caught: unknown) => caught)
     expect(contracts.isNotFound(error)).toBe(true)
     expect((error as Error).message).toBe(`storage/not-found: ${bucket}/${objectName('missing.txt')}`)
   })
 
-  it('STO-6: creates with ifAbsent, and refuses a second create', async () => {
+  it('GCP.STORAGE-6: creates with ifAbsent, and refuses a second create', async () => {
     await upload('create.txt', 'first', { ifAbsent: true })
     const second = upload('create.txt', 'second', { ifAbsent: true })
     await expect(second).rejects.toThrow(PreconditionFailedError)
@@ -74,7 +74,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(await content('create.txt')).toBe('first')
   })
 
-  it('STO-6: writes on the current version, and refuses a stale one', async () => {
+  it('GCP.STORAGE-6: writes on the current version, and refuses a stale one', async () => {
     await upload('version.txt', 'one')
     const read = await versionOf('version.txt')
     await upload('version.txt', 'two', { ifVersion: read })
@@ -84,13 +84,13 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(await content('version.txt')).toBe('two')
   })
 
-  it('STO-6: overwrites without a condition', async () => {
+  it('GCP.STORAGE-6: overwrites without a condition', async () => {
     await upload('overwrite.txt', 'a')
     await upload('overwrite.txt', 'b')
     expect(await content('overwrite.txt')).toBe('b')
   })
 
-  it('STO-7: moves an object within its bucket, and deletes it', async () => {
+  it('GCP.STORAGE-7: moves an object within its bucket, and deletes it', async () => {
     await upload('move.txt', 'moving')
     await storage.moveObject(ref('move.txt'), objectName('moved.txt'))
     expect(await exists('move.txt')).toBe(false)
@@ -99,13 +99,13 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(await exists('moved.txt')).toBe(false)
   })
 
-  it('STO-7, STOR-16: rejects the delete of a missing object', async () => {
+  it('GCP.STORAGE-7, CONTRACT.STORAGE-16: rejects the delete of a missing object', async () => {
     const error = await storage.deleteObject(ref('missing-delete.txt')).then(() => undefined, (caught: unknown) => caught)
     expect(contracts.isNotFound(error)).toBe(true)
     expect((error as Error).message).toBe(`storage/not-found: ${bucket}/${objectName('missing-delete.txt')}`)
   })
 
-  it('STO-8, STOR-9: serves the object through a URL signed as the test identity', async () => {
+  it('GCP.STORAGE-8, CONTRACT.STORAGE-9: serves the object through a URL signed as the test identity', async () => {
     await upload('signed.txt', 'signed')
     const expires = Date.now() + 10 * 60 * 1000
     const url = new URL(await storage.getSignedURL(ref('signed.txt'), expires))
@@ -119,7 +119,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(await response.text()).toBe('signed')
   })
 
-  it('STO-9: lists one level without placeholders or the directory itself', async () => {
+  it('GCP.STORAGE-9: lists one level without placeholders or the directory itself', async () => {
     await upload('d/a.txt', 'aa')
     await upload('d/.folderPlaceholder', '')
     await upload('d/sub/b.txt', 'b')
@@ -129,7 +129,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(listing.directories).toEqual([{ bucket, name: objectName('d/sub/') }])
   })
 
-  it('STO-9: pages a listing with limit and pageToken', async () => {
+  it('GCP.STORAGE-9: pages a listing with limit and pageToken', async () => {
     for (const name of ['p/1', 'p/2', 'p/3']) await upload(name, name)
     const firstPage = await storage.listDirectory(ref('p/'), { limit: 2 })
     expect(firstPage.files.map(file => file.name)).toEqual([objectName('p/1'), objectName('p/2')])
@@ -139,27 +139,27 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(lastPage.next).toBeUndefined()
   })
 
-  it('STO-9: startAfter leaves out its own entry', async () => {
+  it('GCP.STORAGE-9: startAfter leaves out its own entry', async () => {
     for (const name of ['q/1', 'q/2', 'q/3']) await upload(name, name)
     const listing = await storage.listDirectory(ref('q/'), { startAfter: objectName('q/1') })
     expect(listing.files.map(file => file.name)).toEqual([objectName('q/2'), objectName('q/3')])
   })
 
-  it("STO-10: creates a directory that its parent's listing shows", async () => {
+  it("GCP.STORAGE-10: creates a directory that its parent's listing shows", async () => {
     await storage.createDirectory(ref('e/'))
     expect(await exists('e/.folderPlaceholder')).toBe(true)
     const listing = await storage.listDirectory(ref(''))
     expect(listing.directories).toContainEqual({ bucket, name: objectName('e/') })
   })
 
-  it('STO-11: deletes every object under a directory, at every depth, and nothing beside it', async () => {
+  it('GCP.STORAGE-11: deletes every object under a directory, at every depth, and nothing beside it', async () => {
     for (const name of ['f/1', 'f/g/2', 'f/g/h/3', 'fx/4']) await upload(name, name)
     await storage.deleteDirectory(ref('f/'))
     for (const name of ['f/1', 'f/g/2', 'f/g/h/3']) expect(await exists(name)).toBe(false)
     expect(await exists('fx/4')).toBe(true)
   })
 
-  it('STO-12: moves every object under a directory, at every depth', async () => {
+  it('GCP.STORAGE-12: moves every object under a directory, at every depth', async () => {
     await upload('m/1', 'one')
     await upload('m/n/2', 'two')
     await storage.moveDirectory(ref('m/'), objectName('moved/'))
@@ -169,7 +169,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(remaining).toEqual([])
   })
 
-  it('STO-11, STO-12: deletes and moves a directory of 25 objects', async () => {
+  it('GCP.STORAGE-11, GCP.STORAGE-12: deletes and moves a directory of 25 objects', async () => {
     const names = Array.from({ length: 25 }, (_, index) => `many/${String(index).padStart(2, '0')}`)
     await Promise.all(names.map(async name => { await upload(name, name) }))
     await storage.moveDirectory(ref('many/'), objectName('many-moved/'))
@@ -182,7 +182,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(remaining).toEqual([])
   })
 
-  it('STO-11, GF38: deletes a directory of more than one page, and ends', async () => {
+  it('GCP.STORAGE-11, GCP.F-38: deletes a directory of more than one page, and ends', async () => {
     const names = Array.from({ length: PAGE_OF_1000 + 1 }, (_, index) => `pages/${String(index).padStart(4, '0')}`)
     for (let start = 0; start < names.length; start += WRITE_BATCH) {
       await Promise.all(names.slice(start, start + WRITE_BATCH).map(async name => { await upload(name, name) }))
@@ -192,7 +192,7 @@ describe.runIf(enabled)('Cloud Storage, against the real service', { timeout: 60
     expect(remaining).toEqual([])
   }, 180_000)
 
-  it('STO-12: moves into a name with $ patterns literally', async () => {
+  it('GCP.STORAGE-12: moves into a name with $ patterns literally', async () => {
     await upload('dollar/x', 'x')
     await storage.moveDirectory(ref('dollar/'), objectName('n$&/'))
     expect(await content('n$&/x')).toBe('x')

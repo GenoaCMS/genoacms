@@ -44,21 +44,21 @@ async function inBatches (items, size, work) {
 }
 
 describe('the database suite', () => {
-  it('CONF-3, CONF-6: each assertion fails against its mutant', async () => {
+  it('CONTRACT.CONFORMANCE-3, CONTRACT.CONFORMANCE-6: each assertion fails against its mutant', async () => {
     const outcomes = await inBatches(Object.entries(MUTANTS), PARALLEL_CHILDREN, async ([mutant, { tests }]) =>
       ({ mutant, failed: (await runAgainst(mutant)).failed, expected: [...tests].sort() }))
     expect(outcomes.map(({ mutant, failed }) => ({ mutant, failed })))
       .toEqual(outcomes.map(({ mutant, expected }) => ({ mutant, failed: expected })))
   }, 600_000)
 
-  it('CONF-3: every suite test has a mutant', async () => {
+  it('CONTRACT.CONFORMANCE-3: every suite test has a mutant', async () => {
     const mutated = new Set(Object.values(MUTANTS).flatMap(({ tests }) => tests))
     const { titles, failed } = await runAgainst('correct')
     expect(failed).toEqual([])
     expect([...mutated].sort()).toEqual(titles)
   }, 120_000)
 
-  it('CONF-3: the suite cleans up after a failed test', async () => {
+  it('CONTRACT.CONFORMANCE-3: the suite cleans up after a failed test', async () => {
     for (const name of Object.keys(FAILING)) {
       const { failed, leftovers } = await runAgainst(name)
       expect(failed.length, name).toBeGreaterThan(0)

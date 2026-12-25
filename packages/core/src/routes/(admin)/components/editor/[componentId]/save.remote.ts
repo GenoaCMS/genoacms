@@ -30,7 +30,7 @@ export const saveComponentRemote = form('unchecked', async (data: { uid: string,
   const isValid = validate(data)
   if (!isValid) return { status: 'fail', text: 'Invalid data' }
 
-  const ctx = requireAuthContext(getRequestEvent().locals) // ENF-2
+  const ctx = requireAuthContext(getRequestEvent().locals) // ACCESS.CHECK-2
 
   try {
     const saved = await saveUserComponentBody(ctx, data.uid, data.body, data.version)
@@ -43,7 +43,7 @@ export const saveComponentRemote = form('unchecked', async (data: { uid: string,
     }
   } catch (e) {
     console.log(e)
-    await recordIfDenied(ctx, e) // ACT-4
+    await recordIfDenied(ctx, e) // ACTIVITY.RECORD-4
     return { status: 'fail', text: e instanceof Error ? e.message : String(e) }
   }
 })

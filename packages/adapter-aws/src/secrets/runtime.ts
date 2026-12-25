@@ -27,7 +27,7 @@ export default defineRuntime<AwsSecretsOptions, Adapter>({
       await client.send(new CreateSecretCommand({ Name: key, SecretString: value }))
     }
 
-    // WD6
+    // AWS.D-6
     const isAbsentOrScheduledForDeletion = async (key: string): Promise<boolean> => {
       try {
         const response = await client.send(new DescribeSecretCommand({ SecretId: key }))
@@ -38,7 +38,7 @@ export default defineRuntime<AwsSecretsOptions, Adapter>({
       }
     }
 
-    // ASM-2, ASM-3
+    // AWS.SECRETS-2, AWS.SECRETS-3
     const getSecret: Adapter['getSecret'] = async (key) => {
       try {
         const response = await client.send(new GetSecretValueCommand({ SecretId: key }))
@@ -60,7 +60,7 @@ export default defineRuntime<AwsSecretsOptions, Adapter>({
       }
     }
 
-    // ASM-4
+    // AWS.SECRETS-4
     const setSecret: Adapter['setSecret'] = async (key, value) => {
       try {
         await put(key, value)
@@ -71,7 +71,7 @@ export default defineRuntime<AwsSecretsOptions, Adapter>({
       return true
     }
 
-    // ASM-5
+    // AWS.SECRETS-5
     const setSecretIfAbsent: Adapter['setSecretIfAbsent'] = async (key, value) => {
       try {
         await create(key, value)
@@ -82,7 +82,7 @@ export default defineRuntime<AwsSecretsOptions, Adapter>({
       }
     }
 
-    // ASM-6, WD6
+    // AWS.SECRETS-6, AWS.D-6
     const deleteSecret: Adapter['deleteSecret'] = async (key) => {
       if (await isAbsentOrScheduledForDeletion(key)) return false
       try {

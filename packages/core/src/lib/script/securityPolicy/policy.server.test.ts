@@ -118,7 +118,7 @@ afterEach(() => {
 })
 
 describe('creating the policy', () => {
-  it('POL-1: an absent policy is created from the configuration with sequence 1', async () => {
+  it('SIGNING.POLICY-1: an absent policy is created from the configuration with sequence 1', async () => {
     const { readStoredPolicy } = await policyServer()
 
     const stored = await readStoredPolicy()
@@ -130,7 +130,7 @@ describe('creating the policy', () => {
     expect(memorySecrets.get(MARK)).toBe('1')
   })
 
-  it('POL-1, POL-3: a deleted policy is damaged, not recreated, once a mark exists', async () => {
+  it('SIGNING.POLICY-1, SIGNING.POLICY-3: a deleted policy is damaged, not recreated, once a mark exists', async () => {
     memorySecrets.set(MARK, '3')
     const { readStoredPolicy } = await policyServer()
 
@@ -141,7 +141,7 @@ describe('creating the policy', () => {
     expect(memorySecrets.get(MARK)).toBe('3')
   })
 
-  it('POL-1, YF8: a failed read propagates and creates nothing', async () => {
+  it('SIGNING.POLICY-1, SIGNING.F-8: a failed read propagates and creates nothing', async () => {
     const failure = new Error('storage unreachable')
     recorded.failRead = failure
     const { readStoredPolicy } = await policyServer()
@@ -153,7 +153,7 @@ describe('creating the policy', () => {
 })
 
 describe('the webhook origins', () => {
-  it('POL-1: a stored policy without webhookOrigins takes the stanza\'s', async () => {
+  it('SIGNING.POLICY-1: a stored policy without webhookOrigins takes the stanza\'s', async () => {
     const { webhookOrigins: _origins, ...UNLISTED } = { ...CONFIGURED, webhookOrigins: [] as string[] }
     memory.set(POLICY_PATH, policyText({ ...UNLISTED, sequence: 1 }))
     recorded.stanza = { webhookOrigins: ['https://hooks.test'] }
@@ -169,7 +169,7 @@ describe('the webhook origins', () => {
 })
 
 describe('the sequence and its mark', () => {
-  it('POL-2: each write raises the sequence by one and records the mark after the policy', async () => {
+  it('SIGNING.POLICY-2: each write raises the sequence by one and records the mark after the policy', async () => {
     memory.set(POLICY_PATH, policyAt(4))
     memorySecrets.set(MARK, '4')
     const { readStoredPolicy, writePolicy } = await policyServer()
@@ -185,7 +185,7 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('5')
   })
 
-  it('POL-2: a write after a rollback continues above the mark', async () => {
+  it('SIGNING.POLICY-2: a write after a rollback continues above the mark', async () => {
     memory.set(POLICY_PATH, policyAt(3))
     memorySecrets.set(MARK, '5')
     const { readStoredPolicy, writePolicy } = await policyServer()
@@ -198,7 +198,7 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('6')
   })
 
-  it('POL-2, POL-3, YF3: a policy below the mark is damaged', async () => {
+  it('SIGNING.POLICY-2, SIGNING.POLICY-3, SIGNING.F-3: a policy below the mark is damaged', async () => {
     const older = policyAt(3, { accessTokenMinutes: 1_440 })
     memory.set(POLICY_PATH, policyAt(4))
     memorySecrets.set(MARK, '4')
@@ -211,7 +211,7 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('4')
   })
 
-  it('POL-2, POL-3: writePolicy repairs a malformed mark above the verified stored sequence so an older policy cannot replay', async () => {
+  it('SIGNING.POLICY-2, SIGNING.POLICY-3: writePolicy repairs a malformed mark above the verified stored sequence so an older policy cannot replay', async () => {
     memory.set(POLICY_PATH, policyAt(5))
     memorySecrets.set(MARK, 'bad')
     const { readStoredPolicy, writePolicy } = await policyServer()
@@ -228,7 +228,7 @@ describe('the sequence and its mark', () => {
       .toMatchObject({ state: 'damaged', reason: 'policy-rollback: sequence 4 is below the highest seen (6)' })
   })
 
-  it('POL-2, POL-3: a damaged policy that did not verify carries no verified sequence, and a malformed mark restarts above 0', async () => {
+  it('SIGNING.POLICY-2, SIGNING.POLICY-3: a damaged policy that did not verify carries no verified sequence, and a malformed mark restarts above 0', async () => {
     memory.set(POLICY_PATH, 'not json {')
     memorySecrets.set(MARK, 'bad')
     const { readStoredPolicy, writePolicy } = await policyServer()
@@ -241,7 +241,7 @@ describe('the sequence and its mark', () => {
     expect(memorySecrets.get(MARK)).toBe('1')
   })
 
-  it('POL-2: a policy above the mark raises it', async () => {
+  it('SIGNING.POLICY-2: a policy above the mark raises it', async () => {
     memorySecrets.set(MARK, '2')
     memory.set(POLICY_PATH, policyAt(3))
     const { readStoredPolicy } = await policyServer()
@@ -252,7 +252,7 @@ describe('the sequence and its mark', () => {
 })
 
 describe('a damaged policy', () => {
-  it('POL-3, YF4: each kind of damage is reported, and the document is left in place', async () => {
+  it('SIGNING.POLICY-3, SIGNING.F-4: each kind of damage is reported, and the document is left in place', async () => {
     const kinds: Array<{ text: string, mark?: string, reason: unknown }> = [
       { text: 'not json {', reason: 'not JSON' },
       { text: signedByOtherRoot(), reason: expect.stringMatching(/^signature: /) },
@@ -277,14 +277,14 @@ describe('a damaged policy', () => {
     }
   })
 
-  it('POL-3, YF4: a damaged policy gives the strictest access values', async () => {
+  it('SIGNING.POLICY-3, SIGNING.F-4: a damaged policy gives the strictest access values', async () => {
     memory.set(POLICY_PATH, 'not json {')
     const { accessPolicy } = await policyServer()
 
     expect(await accessPolicy()).toEqual(STRICTEST)
   })
 
-  it('TIR-3, POL-3: unreachable storage gives the strictest access values with a warning, and creates nothing', async () => {
+  it('ACCESS.DECLARATION-3, SIGNING.POLICY-3: unreachable storage gives the strictest access values with a warning, and creates nothing', async () => {
     recorded.failRead = new Error('storage unreachable')
     const { accessPolicy } = await policyServer()
 
@@ -294,21 +294,21 @@ describe('a damaged policy', () => {
     expect(writes()).toEqual([])
   })
 
-  it('POL-3: a policy that cannot be read still governs nothing, and the failure propagates', async () => {
+  it('SIGNING.POLICY-3: a policy that cannot be read still governs nothing, and the failure propagates', async () => {
     recorded.failRead = new Error('storage unreachable')
     const { governingPolicy } = await policyServer()
 
     await expect(governingPolicy()).rejects.toThrow('storage unreachable')
   })
 
-  it('POL-3: a damaged policy governs nothing else', async () => {
+  it('SIGNING.POLICY-3: a damaged policy governs nothing else', async () => {
     memory.set(POLICY_PATH, 'not json {')
     const { governingPolicy } = await policyServer()
 
     expect(await governingPolicy()).toEqual({ ok: false, reason: 'not JSON' })
   })
 
-  it('POL-3: accessPolicy propagates a configuration fault instead of falling back to the strictest access', async () => {
+  it('SIGNING.POLICY-3: accessPolicy propagates a configuration fault instead of falling back to the strictest access', async () => {
     recorded.failRead = new Error('security-policy/invalid-default: policy.maxDepth must be between 8 and 10000')
     const { accessPolicy } = await policyServer()
 
@@ -319,7 +319,7 @@ describe('a damaged policy', () => {
 describe('the cached access policy', () => {
   const GRANT_CACHE_SECONDS = 30
 
-  it('RES-4: is reused for 60,000 ms and read again after, so a shortened window takes effect', async () => {
+  it('ACCESS.RESOLUTION-4: is reused for 60,000 ms and read again after, so a shortened window takes effect', async () => {
     memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
     const { cachedAccessPolicy } = await policyServer()
 
@@ -329,7 +329,7 @@ describe('the cached access policy', () => {
     expect((await cachedAccessPolicy(60_000)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
   })
 
-  it('RES-4: is read again at once after this process invalidates it', async () => {
+  it('ACCESS.RESOLUTION-4: is read again at once after this process invalidates it', async () => {
     memory.set(POLICY_PATH, policyAt(1, { grantCacheSeconds: 300 }))
     const { cachedAccessPolicy, invalidateAccessPolicyCache } = await policyServer()
     await cachedAccessPolicy(0)
@@ -340,7 +340,7 @@ describe('the cached access policy', () => {
     expect((await cachedAccessPolicy(1)).grantCacheSeconds).toBe(GRANT_CACHE_SECONDS)
   })
 
-  it('RES-4, POL-3: gives the strictest window while the policy is damaged', async () => {
+  it('ACCESS.RESOLUTION-4, SIGNING.POLICY-3: gives the strictest window while the policy is damaged', async () => {
     memory.set(POLICY_PATH, 'not json {')
     const { cachedAccessPolicy } = await policyServer()
 
@@ -355,7 +355,7 @@ describe('the sign-in limits', () => {
     signInFailuresPerPair: _pair, signInFailuresPerAddress: _address, signInWindowMinutes: _window, ...EARLIER
   } = CONFIGURED
 
-  it('AUTHN-11, POL-1: the stanza seeds them into the policy created at first start', async () => {
+  it('CONTRACT.SIGNIN-11, SIGNING.POLICY-1: the stanza seeds them into the policy created at first start', async () => {
     recorded.stanza = STANZA
     const { readStoredPolicy } = await policyServer()
 
@@ -364,7 +364,7 @@ describe('the sign-in limits', () => {
   })
 
   it.each([['the stanza', STANZA, STANZA], ['the defaults', {}, DEFAULTS]])(
-    'AUTHN-11, POL-1: a stored policy without them is trusted, takes them from %s, and is not rewritten', async (_source, stanza, limits) => {
+    'CONTRACT.SIGNIN-11, SIGNING.POLICY-1: a stored policy without them is trusted, takes them from %s, and is not rewritten', async (_source, stanza, limits) => {
       recorded.stanza = stanza
       const text = policyText({ ...EARLIER, sequence: 1 })
       memory.set(POLICY_PATH, text)
@@ -376,7 +376,7 @@ describe('the sign-in limits', () => {
       expect(memory.text(POLICY_PATH)).toBe(text)
     })
 
-  it('AUTHN-11: what a stored policy holds wins over the stanza', async () => {
+  it('CONTRACT.SIGNIN-11: what a stored policy holds wins over the stanza', async () => {
     recorded.stanza = STANZA
     memory.set(POLICY_PATH, policyAt(1, { signInFailuresPerPair: 9 }))
     const { accessPolicy } = await policyServer()
@@ -384,7 +384,7 @@ describe('the sign-in limits', () => {
     expect(await accessPolicy()).toMatchObject({ ...DEFAULTS, signInFailuresPerPair: 9 })
   })
 
-  it('AUTHN-11, POL-1: a stored policy omitting only one sign-in limit completes that field from the stanza', async () => {
+  it('CONTRACT.SIGNIN-11, SIGNING.POLICY-1: a stored policy omitting only one sign-in limit completes that field from the stanza', async () => {
     recorded.stanza = STANZA
     const partial = { ...EARLIER, signInFailuresPerPair: 3, signInFailuresPerAddress: 20, sequence: 1 }
     memory.set(POLICY_PATH, policyText(partial))
@@ -396,7 +396,7 @@ describe('the sign-in limits', () => {
     })
   })
 
-  it('AUTHN-11, POL-3: a stored value out of range damages the policy, and the defaults apply, not the stanza', async () => {
+  it('CONTRACT.SIGNIN-11, SIGNING.POLICY-3: a stored value out of range damages the policy, and the defaults apply, not the stanza', async () => {
     recorded.stanza = STANZA
     memory.set(POLICY_PATH, policyAt(1, { signInFailuresPerPair: 101 }))
     const { readStoredPolicy, accessPolicy } = await policyServer()
@@ -406,7 +406,7 @@ describe('the sign-in limits', () => {
     expect(await accessPolicy()).toEqual(STRICTEST)
   })
 
-  it('AUTHN-11: a stanza value out of range is refused', async () => {
+  it('CONTRACT.SIGNIN-11: a stanza value out of range is refused', async () => {
     recorded.stanza = { signInFailuresPerPair: 0 }
     const { readStoredPolicy } = await policyServer()
 
@@ -414,7 +414,7 @@ describe('the sign-in limits', () => {
     expect(memory.has(POLICY_PATH)).toBe(false)
   })
 
-  it('AUTHN-11: a stored policy that holds them does not read a stanza that became invalid', async () => {
+  it('CONTRACT.SIGNIN-11: a stored policy that holds them does not read a stanza that became invalid', async () => {
     recorded.stanza = { maxDepth: 1 }
     memory.set(POLICY_PATH, policyAt(1))
     const { readStoredPolicy } = await policyServer()

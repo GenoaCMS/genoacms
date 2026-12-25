@@ -18,7 +18,7 @@ declare module '@genoacms/contracts' {
   interface DeploymentTargets { '@genoacms/adapter-aws/deployment': AwsDeploymentOptions }
 }
 
-// LMB-1, LMB-2
+// AWS.DEPLOYMENT-1, AWS.DEPLOYMENT-2
 export default defineDeploymentTarget<AwsDeploymentOptions>({
   svelteKitAdapter: async () => await import('@sveltejs/adapter-node'),
   svelteKitOptions: (_options, { outDir }) => ({ out: outDir }),

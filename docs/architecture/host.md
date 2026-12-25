@@ -1,21 +1,19 @@
 ---
 type: architecture
 title: The host
-prefix: D
-codes: [HST]
+namespace: HOST
+codes: [SERVICE]
 verified: af084cf7
 ---
 
 # The host
 
-## Design
-
-### Role
+## Overview
 
 The host is the per-process object that holds a manifest ([`configuration.md`](configuration.md)
-LDR-17) and constructs providers on first use. Core creates one over the runtime manifest the build
+CONFIG.LOADER-17) and constructs providers on first use. Core creates one over the runtime manifest the build
 embeds, and the CLI one over the manifest it loaded, for `genoa deploy` and `genoa database`.
-Adapters never see it: a runtime receives its resolved options and a context (CD16). How it resolves
+Adapters never see it: a runtime receives its resolved options and a context (CONTRACT.D-16). How it resolves
 the references in those options, and constructs the secrets store, is in [`secrets.md`](secrets.md).
 
 ```mermaid
@@ -37,44 +35,23 @@ flowchart LR
   click manifest "configuration.md"
 ```
 
-### Decisions
-
-**DD3. The host constructs providers; adapters never see the config.** For each provider entry the
-host resolves the secret references, loads the runtime by specifier and calls `create`. It caches
-the **promise** of each construction per provider, and drops a promise that rejects.
-*Why:* two entries naming one adapter become two `create` calls (KF5). No adapter identifies itself
-by a string (KF3), and no state is shared and mutated (KF4).
-*Cost:* the first use of a provider is asynchronous and can fail. The host is one more object to
-hand to tests.
-
 ### Rejected alternatives
 
 | Alternative | Why rejected |
 | :-- | :-- |
 | **Eager resolution of every provider at cold start** | Pays for providers a request never uses, and makes readiness depend on every key existing. |
 
-### Findings
+### Open findings
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| DF1 | **No test would notice `host.logging()` keeping a failed construction for good, surviving `close()`, or reporting a logging provider's errors at another path.** Breaks nothing today, and leaves HST-9 unchecked where it relies on HST-2, HST-3 and HST-7. Cause: `packages/config/src/host/host.test.ts` covers a logging provider that constructs, two providers and a missing stanza, but no construction that rejects and is retried, no `close()` followed by `logging()`, and no failing `logging.providers.<name>` option. `loggingProvider` is never compiled against a registered `LoggingAdapters` entry. Found 2026-11-29 by the falsification audit of RFC-0051 (`contracts/logging.md` CS10). HST-9, `configuration.md` CFG-4. | fixed, RFC-0051 (`065208d0`) |
-| DF2 | **When the secret store refuses a read or an adapter fails to start, the error is not a `HostError` and does not say which provider failed.** Breaks HST-3: every failure of a construction is a `HostError` whose code is the prefix of its message. Cause: `readFromStore` turns only a timeout into one, and what `load` or `create` throws passes unchanged. Found 2026-12-22 by the review of RFC-0078's draft. For agents, that RFC tells such an error apart by where it was thrown. | open |
-
-### History
-
-*History.* Designed in the 2026-09 redesign and implemented by RFC-0004. Split out of
-`configuration.md` on 2026-10-02, and restructured under the Spec Workflow on 2026-11-26 from the
-code (DS1). D3 became DD3.
-
-### Verification
-
-- **DS1, drift audit and Specification from the code, at `f18f6205`, 2026-11-26.** The Specification was written from `packages/config/src/host/` and core's `host.server.ts`. LS3 (`cli.md`) had found the earlier text missing members, errors and loaders (D22); they are stated here. No falsification audit of these statements has run.
+| F-2 | **When the secret store refuses a read or an adapter fails to start, the error is not a `HostError` and does not say which provider failed.** Breaks SERVICE-3: every failure of a construction is a `HostError` whose code is the prefix of its message. Cause: `readFromStore` turns only a timeout into one, and what `load` or `create` throws passes unchanged. Found 2026-12-22 by the review of RFC-0078's draft. For agents, that RFC tells such an error apart by where it was thrown. | open |
 
 ## Specification
 
 ### Construction
 
-#### HST-1 · A host does no I/O when created
+#### HOST.SERVICE-1 · A host does no I/O when created
 
 `createHost({ manifest, load, projectRoot?, secretTimeoutMs?, environment? })` returns a host without
 loading a runtime, constructing a provider or reading a secret. `load(specifier)` resolves to the
@@ -85,7 +62,7 @@ and `environment` to `process.env`. A manifest whose `version` is not 1 is refus
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-2 · One construction per provider
+#### HOST.SERVICE-2 · One construction per provider
 
 `storage(name)`, `database(name)`, `authentication(name)` and `language(name)` construct the provider
 `name` of their service once per host: every call, concurrent first calls included, gets the same
@@ -95,12 +72,12 @@ naming one adapter are two constructions, each with its own options and resource
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-3 · What a construction does
+#### HOST.SERVICE-3 · What a construction does
 
 A construction of the provider `name` of `<service>` fails with `provider/not-found:
 <service>.providers.<name>` when the service has no such provider, and with
 `provider/unknown-adapter: <service>.providers.<name>.adapter: <specifier> is not in the manifest`
-when the manifest has no runtime for its adapter. Otherwise it resolves the entry's options (REF-2),
+when the manifest has no runtime for its adapter. Otherwise it resolves the entry's options (SECRETS.REFERENCE-2),
 loads the adapter's runtime with `load`, and returns what `create(resolvedOptions, { name, resources,
 projectRoot })` returns. `resources` are, in key order, the buckets bound to the provider for
 storage, the databases bound to it for a database, and empty otherwise. Every failure is a
@@ -109,7 +86,7 @@ storage, the databases bound to it for a database, and empty otherwise. Every fa
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-4 · Routing
+#### HOST.SERVICE-4 · Routing
 
 `storageForBucket(bucket)` constructs the storage provider of `storage.buckets.<bucket>`, or fails
 with `bucket/not-found: <bucket>`. `databaseForCollection(collection)` constructs the provider of
@@ -120,7 +97,7 @@ with `database/not-found: <collection>`. `databaseNamed(database)` constructs th
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-5 · Languages
+#### HOST.SERVICE-5 · Languages
 
 `language(name)` fails before constructing anything, when `languages.providers` has no key `name`,
 with `language/not-configured: No language adapter is configured for '<name>'. Configured
@@ -131,7 +108,7 @@ languages.providers.<name> constructs an adapter for '<language>'`.
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-6 · The config's data
+#### HOST.SERVICE-6 · The config's data
 
 These members are read from the manifest on every access, never copied. Reading them constructs nothing.
 
@@ -152,7 +129,7 @@ These members are read from the manifest on every access, never copied. Reading 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-7 · Closing
+#### HOST.SERVICE-7 · Closing
 
 `close()` waits until every pending construction has settled, then forgets every construction and
 every cached secret, so a later call constructs again.
@@ -160,7 +137,7 @@ every cached secret, so a later call constructs again.
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-8 · The host ships inside the server bundle
+#### HOST.SERVICE-8 · The host ships inside the server bundle
 
 `@genoacms/config/host` imports neither Vite, nor `import-meta-resolve`, nor the loader, nor the
 file system or path modules of Node: it runs in a production artifact, where none of them is
@@ -169,14 +146,22 @@ installed or has a project to read.
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
-#### HST-9 · The logging provider
+#### HOST.SERVICE-9 · The logging provider
 
 `logging()` resolves to `undefined` when the config has no `logging` stanza
-(`activity.md` LOG-4). Otherwise it constructs the one provider of `logging.providers` once per
-host, as HST-2 and HST-3 construct a provider, with empty `resources`, and resolves to the
-`LoggingAdapter` its runtime creates (`contracts/logging.md` LOGS-1). When `logging.providers` has
+(`activity.md` ACTIVITY.LOG-4). Otherwise it constructs the one provider of `logging.providers` once per
+host, as SERVICE-2 and SERVICE-3 construct a provider, with empty `resources`, and resolves to the
+`LoggingAdapter` its runtime creates (`contracts/logging.md` CONTRACT.LOGGING-1). When `logging.providers` has
 not exactly one provider, it fails with the `HostError` `logging/provider-count: exactly one logging
 provider is allowed, found <n>`.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
+
+## Decisions
+
+Read a decision's reasons before changing a statement it names.
+
+| # | Decision | Statements | |
+| :-- | :-- | :-- | :-- |
+| D-3 | The host constructs providers; adapters never see the config |  | [why](host.background.md#d-3) |

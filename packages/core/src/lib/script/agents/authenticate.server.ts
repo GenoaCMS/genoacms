@@ -9,7 +9,7 @@ function sameHash (left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/** MCP-2, AGT-6: the subject whose token this is, declared agents first; looked up on every request. */
+/** AGENT.ENDPOINT-2, AGENT.ACCOUNT-6: the subject whose token this is, declared agents first; looked up on every request. */
 async function agentForToken (token: string): Promise<string | undefined> {
   const hash = hashAgentToken(token)
   const declared = (await declaredAgents()).find(agent => sameHash(agent.tokenHash, hash))

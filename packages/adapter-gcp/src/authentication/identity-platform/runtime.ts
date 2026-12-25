@@ -6,32 +6,32 @@ import type { GcpIdentityPlatformOptions } from './descriptor.js'
 
 /**
  * The GenoaCMS `authentication` service backed by Identity Platform, or plain Firebase
- * Authentication: one service behind one API (GU10). Users are managed there, not in the CMS.
+ * Authentication: one service behind one API (GCP.U-10). Users are managed there, not in the CMS.
  */
 
 const ENDPOINT = 'https://identitytoolkit.googleapis.com/v1/accounts'
-// AUTH-11
+// GCP.SIGNIN-11
 const FINALIZE = 'https://identitytoolkit.googleapis.com/v2/accounts/mfaSignIn:finalize'
 const APP_OPTION = 'totp:'
 const SCOPE = 'https://www.googleapis.com/auth/identitytoolkit'
-// AUTH-2
+// GCP.SIGNIN-2
 const TIMEOUT_MS = 10_000
-// AUTH-5
+// GCP.SIGNIN-5
 const CREDENTIAL_CODES = new Set(['INVALID_LOGIN_CREDENTIALS', 'EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_EMAIL', 'MISSING_PASSWORD', 'USER_DISABLED'])
-// AUTH-6
+// GCP.SIGNIN-6
 const THROTTLED_CODE = 'TOO_MANY_ATTEMPTS_TRY_LATER'
-// AUTH-6, AUTH-11
+// GCP.SIGNIN-6, GCP.SIGNIN-11
 const THROTTLED_CODES = new Set([THROTTLED_CODE, 'QUOTA_EXCEEDED'])
-// AUTH-11
+// GCP.SIGNIN-11
 const WRONG_CODE_CODE = 'INVALID_CODE'
-// AUTH-11, GS1g
+// GCP.SIGNIN-11, GCP.S-1g
 const EXPIRED_CODES = new Set(['TOTP_CHALLENGE_TIMEOUT', 'INVALID_PENDING_TOKEN', 'INVALID_MFA_ENROLLMENT_ID'])
 const CREDENTIALS_REJECTED: Rejection = Object.freeze({ rejected: 'credentials' })
 const UNSUPPORTED_STEP: Rejection = Object.freeze({ rejected: 'unsupported-step' })
 const WRONG_CODE: Rejection = Object.freeze({ rejected: 'credentials', retry: true })
 const EXPIRED: Rejection = Object.freeze({ rejected: 'expired' })
 const DISABLED: Rejection = Object.freeze({ rejected: 'disabled' })
-// AUTH-3, AUTH-10, GF32
+// GCP.SIGNIN-3, GCP.SIGNIN-10, GCP.F-32
 const MALFORMED = 'malformed response'
 
 type JsonObject = Record<string, unknown>
@@ -42,7 +42,7 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
 const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
-// AUTH-7
+// GCP.SIGNIN-7
 function providerFailed (status: number | 'network', message: string): Error {
   return new Error(`authentication/provider-failed: ${status} ${message}`)
 }
@@ -51,7 +51,7 @@ function errorMessage (body: unknown): string {
   return isObject(body) && isObject(body.error) && typeof body.error.message === 'string' ? body.error.message : ''
 }
 
-// AUTH-5
+// GCP.SIGNIN-5
 function errorCode (body: unknown): string {
   return errorMessage(body).split(' : ')[0]
 }
@@ -64,7 +64,7 @@ function parsed (text: string): unknown {
   }
 }
 
-// AUTH-2
+// GCP.SIGNIN-2
 async function untilAborted<T> (work: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted()
   return await new Promise<T>((resolve, reject) => {
@@ -74,7 +74,7 @@ async function untilAborted<T> (work: Promise<T>, signal: AbortSignal): Promise<
   })
 }
 
-// AUTH-2, AUTH-7
+// GCP.SIGNIN-2, GCP.SIGNIN-7
 async function send (url: URL, headers: Record<string, string>, body: object, signal: AbortSignal): Promise<Answer> {
   try {
     const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal })
@@ -84,21 +84,21 @@ async function send (url: URL, headers: Record<string, string>, body: object, si
   }
 }
 
-// AUTH-4, AUTH-11
+// GCP.SIGNIN-4, GCP.SIGNIN-11
 function missingApiKey (): Error {
   return new Error('authentication/missing-api-key: a second factor needs the option apiKey')
 }
 
-// AUTH-4
+// GCP.SIGNIN-4
 const isApp = (entry: unknown): entry is JsonObject & EnrolledApp =>
   isObject(entry) && isObject(entry.totpInfo) && isNonEmptyString(entry.mfaEnrollmentId)
 
-// AUTH-4
+// GCP.SIGNIN-4
 function appsIn ({ mfaInfo }: JsonObject): EnrolledApp[] {
   return Array.isArray(mfaInfo) ? mfaInfo.filter(isApp) : []
 }
 
-// AUTH-4
+// GCP.SIGNIN-4
 function optionOf ({ mfaEnrollmentId, displayName }: EnrolledApp): Option {
   return {
     id: `${APP_OPTION}${mfaEnrollmentId}`,
@@ -107,13 +107,13 @@ function optionOf ({ mfaEnrollmentId, displayName }: EnrolledApp): Option {
   }
 }
 
-// AUTH-4
+// GCP.SIGNIN-4
 function challengeOf ({ mfaPendingCredential }: JsonObject, apps: EnrolledApp[]): Challenge {
   if (!isNonEmptyString(mfaPendingCredential)) throw providerFailed(200, MALFORMED)
   return { options: apps.map(optionOf), state: mfaPendingCredential }
 }
 
-// AUTH-4
+// GCP.SIGNIN-4
 function nextStep (body: JsonObject, canComplete: boolean): Challenge | Rejection {
   const apps = appsIn(body)
   if (apps.length === 0) return UNSUPPORTED_STEP
@@ -121,7 +121,7 @@ function nextStep (body: JsonObject, canComplete: boolean): Challenge | Rejectio
   return challengeOf(body, apps)
 }
 
-// AUTH-3, AUTH-4, AUTH-8
+// GCP.SIGNIN-3, GCP.SIGNIN-4, GCP.SIGNIN-8
 function signedIn (body: unknown, canComplete: boolean): Identity | Challenge | Rejection {
   if (!isObject(body)) throw providerFailed(200, MALFORMED)
   if (body.mfaPendingCredential !== undefined) return nextStep(body, canComplete)
@@ -129,7 +129,7 @@ function signedIn (body: unknown, canComplete: boolean): Identity | Challenge | 
   return { subject: body.localId, email: body.email }
 }
 
-// AUTH-5, AUTH-6, AUTH-7
+// GCP.SIGNIN-5, GCP.SIGNIN-6, GCP.SIGNIN-7
 function refused ({ status, body }: Answer): Rejection {
   const code = errorCode(body)
   if (status === 400 && CREDENTIAL_CODES.has(code)) return CREDENTIALS_REJECTED
@@ -137,7 +137,7 @@ function refused ({ status, body }: Answer): Rejection {
   throw providerFailed(status, errorMessage(body))
 }
 
-// AUTH-11
+// GCP.SIGNIN-11
 function refusedCode ({ status, body }: Answer): Rejection {
   const code = errorCode(body)
   if (status === 400 && code === WRONG_CODE_CODE) return WRONG_CODE
@@ -146,17 +146,17 @@ function refusedCode ({ status, body }: Answer): Rejection {
   throw providerFailed(status, errorMessage(body))
 }
 
-// AUTH-11
+// GCP.SIGNIN-11
 function subjectOf (idToken: unknown): string | undefined {
   if (typeof idToken !== 'string') return undefined
   const payload = parsed(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8'))
   return isObject(payload) && isNonEmptyString(payload.sub) ? payload.sub : undefined
 }
 
-// AUTH-11
+// GCP.SIGNIN-11
 const isAppOption = (option: string): boolean => option.startsWith(APP_OPTION) && option !== APP_OPTION
 
-// AUTH-10
+// GCP.SIGNIN-10
 function foundIn (body: unknown): Identity | null {
   if (!isObject(body)) throw providerFailed(200, MALFORMED)
   if (body.users === undefined) return null
@@ -173,7 +173,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
     const auth = new GoogleAuth({ scopes: [SCOPE], projectId, ...(credentials === undefined ? {} : { credentials }) })
     const tenant = tenantId === undefined ? {} : { tenantId }
 
-    // AUTH-7
+    // GCP.SIGNIN-7
     async function accessToken (signal: AbortSignal): Promise<string> {
       try {
         const token = await untilAborted(auth.getAccessToken(), signal)
@@ -188,7 +188,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return { 'content-type': 'application/json', authorization: `Bearer ${await accessToken(signal)}` }
     }
 
-    // AUTH-2
+    // GCP.SIGNIN-2
     async function signInRequest (signal: AbortSignal): Promise<{ url: URL, headers: Record<string, string> }> {
       const url = new URL(`${ENDPOINT}:signInWithPassword`)
       if (apiKey === undefined) return { url, headers: await withToken(signal) }
@@ -196,7 +196,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return { url, headers: { 'content-type': 'application/json' } }
     }
 
-    // AUTH-2
+    // GCP.SIGNIN-2
     async function authenticate (email: string, password: string): Promise<Identity | Challenge | Rejection> {
       const signal = AbortSignal.timeout(TIMEOUT_MS)
       const { url, headers } = await signInRequest(signal)
@@ -204,7 +204,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return answer.status === 200 ? signedIn(answer.body, apiKey !== undefined) : refused(answer)
     }
 
-    // AUTH-10
+    // GCP.SIGNIN-10
     async function getIdentity (subject: string): Promise<Identity | null> {
       const signal = AbortSignal.timeout(TIMEOUT_MS)
       const answer = await send(new URL(`${ENDPOINT}:lookup`), await withToken(signal), { localId: [subject], targetProjectId: projectId, ...tenant }, signal)
@@ -212,7 +212,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       return foundIn(answer.body)
     }
 
-    // AUTH-11
+    // GCP.SIGNIN-11
     async function sendCode (key: string, { option, values, state }: Submission): Promise<Answer> {
       const url = new URL(FINALIZE)
       url.searchParams.set('key', key)
@@ -224,7 +224,7 @@ export default defineRuntime<GcpIdentityPlatformOptions, Adapter>({
       }, AbortSignal.timeout(TIMEOUT_MS))
     }
 
-    // AUTH-11
+    // GCP.SIGNIN-11
     async function finalizeWithApp (submission: Submission): Promise<Identity | Rejection> {
       if (apiKey === undefined) throw missingApiKey()
       if (submission.values.code === '') return WRONG_CODE

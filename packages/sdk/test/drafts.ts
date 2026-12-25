@@ -2,7 +2,7 @@ import type { JsonValue } from '../src/verify/canonical.js'
 import { publicationPath } from '../src/verify/client.js'
 import * as keys from './keyManifests.js'
 
-/** Signed page drafts (PRV-1), and the publications their trees pin. */
+/** Signed page drafts (SDK.PREVIEW-1), and the publications their trees pin. */
 
 const DRAFT_DOCUMENT = 'genoacms.pageDraft.v1'
 const TREE_DOCUMENT = 'genoacms.pageTree.v1'
@@ -48,7 +48,7 @@ const heroTree = (title: string, of: Pinned = HERO) => nodeOf(of, { Title: title
 const bylineTree = (...ids: string[]) =>
   nodeOf(BYLINE, { Authors: ids.map(id => ({ collection: 'authors', id })) })
 
-/** The resolved node `heroTree` answers (RSL-1). */
+/** The resolved node `heroTree` answers (SDK.RESOLVE-1). */
 const heroRoot = (title: string, of: Pinned = HERO) => ({
   component: 'Hero',
   name: 'Hero',
@@ -72,7 +72,7 @@ const GRANT_DOCUMENT = 'genoacms.previewGrant.v1'
 const GRANT_TTL_MS = 600_000
 const NOW = SIGNED_AT + 1_000
 
-/** The browser's ephemeral key (PRV-4), which signs drafts under a grant. */
+/** The browser's ephemeral key (SDK.PREVIEW-4), which signs drafts under a grant. */
 const ephemeral = keys.subordinateKeypair(7)
 const ephemeralId = keys.keyIdOf(ephemeral.publicKey)
 const otherEphemeral = keys.subordinateKeypair(8)
@@ -90,7 +90,7 @@ const grantPayload = (over: Record<string, unknown> = {}) => ({
 /** A grant the CMS's subordinate key signed for the ephemeral key. */
 const signedGrant = (over: Record<string, unknown> = {}) => signed(GRANT_DOCUMENT, grantPayload(over))
 
-/** A draft the ephemeral key signed, as a grant delegates (PRV-1, PRV-4). */
+/** A draft the ephemeral key signed, as a grant delegates (SDK.PREVIEW-1, SDK.PREVIEW-4). */
 const delegatedDraft = (tree: unknown, over: Record<string, unknown> = {}, key = ephemeral) =>
   signed(DRAFT_DOCUMENT, draftPayload(tree, over), key)
 

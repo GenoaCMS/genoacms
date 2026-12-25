@@ -372,7 +372,7 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     grants: [instanceGrant('config:security:manage')],
     allowed: ['readUserSecurityPolicy', 'updateUserSecurityPolicy']
   },
-  // HKS-4, ENF-3
+  // WEBHOOKS.SETTINGS-4, ACCESS.CHECK-3
   WebhookAdministrator: {
     grants: [instanceGrant('config:webhooks:manage' as Permission)],
     allowed: ['readUserWebhookScreen', 'saveUserWebhookSettings', 'resendUserDelivery', 'deleteUserDelivery']

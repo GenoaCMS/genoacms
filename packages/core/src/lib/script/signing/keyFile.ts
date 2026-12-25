@@ -2,7 +2,7 @@ import { getAlgorithm, SUBORDINATE_ALGORITHM } from './algorithms'
 import { fromBase64, toBase64, type VerificationKey } from './envelope'
 import { digestOf, type RegisteredKey } from './registry'
 
-/** A key file, `.genoacms/keys/public/<keyId>.json` (REG-2). */
+/** A key file, `.genoacms/keys/public/<keyId>.json` (SIGNING.REGISTRY-2). */
 interface KeyFile {
   keyId: string
   alg: 'ML-DSA-65'
@@ -15,12 +15,12 @@ type KeyFileParseResult =
 
 const MEMBERS = ['keyId', 'alg', 'publicKey']
 
-/** REG-2 */
+/** SIGNING.REGISTRY-2 */
 function keyFilePath (keyId: string): string {
   return `.genoacms/keys/public/${keyId}.json`
 }
 
-/** REG-2, REG-3: members in the order a stored file has them. */
+/** SIGNING.REGISTRY-2, SIGNING.REGISTRY-3: members in the order a stored file has them. */
 function toKeyFile (keyId: string, alg: 'ML-DSA-65', publicKey: Uint8Array): KeyFile {
   return { keyId, alg, publicKey: toBase64(publicKey) }
 }
@@ -43,7 +43,7 @@ function mismatch (entry: RegisteredKey, member: string): KeyFileParseResult {
   return { ok: false, reason: `key-file-mismatch: ${entry.keyId} ${member} does not match the key manifest` }
 }
 
-/** REG-2: the key a listed entry's file holds, or the first member that does not match. */
+/** SIGNING.REGISTRY-2: the key a listed entry's file holds, or the first member that does not match. */
 function parseKeyFile (entry: RegisteredKey, candidate: unknown): KeyFileParseResult {
   if (!hasExactlyTheMembers(candidate)) return mismatch(entry, 'shape')
   if (candidate.keyId !== entry.keyId) return mismatch(entry, 'keyId')

@@ -3,10 +3,10 @@ import { memoryLogging } from '../memory.js'
 
 const READ_TIMEOUT_MS = 50
 
-const READ_BACK = 'LOGS-2: a written record reads back member for member'
-const RESOLVES_STORED = 'LOGS-2: write resolves only once the record is stored'
-const WHOLE = 'LOGS-2: a record of 64 KiB is stored whole'
-const INTACT = 'LOGS-2: the payload is kept intact'
+const READ_BACK = 'CONTRACT.LOGGING-2: a written record reads back member for member'
+const RESOLVES_STORED = 'CONTRACT.LOGGING-2: write resolves only once the record is stored'
+const WHOLE = 'CONTRACT.LOGGING-2: a record of 64 KiB is stored whole'
+const INTACT = 'CONTRACT.LOGGING-2: the payload is kept intact'
 
 const withoutEmptyObjects = (value) => {
   if (Array.isArray(value)) return value.map(withoutEmptyObjects)
@@ -40,7 +40,7 @@ function storing (transform) {
   }
 }
 
-/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONF-2). */
+/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONTRACT.CONFORMANCE-2). */
 const MUTANTS = {
   'resolves and stores nothing': {
     tests: [READ_BACK, RESOLVES_STORED, WHOLE, INTACT],

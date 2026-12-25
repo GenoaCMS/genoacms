@@ -1,4 +1,4 @@
-// AUTHN-15
+// CONTRACT.SIGNIN-15
 const KEY = 'genoacms.lastSignIn'
 
 function fromStorage<T> (use: (storage: Storage) => T): T | null {

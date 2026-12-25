@@ -27,12 +27,12 @@ beforeEach(() => {
 afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks() })
 
 describe('the Secret Manager runtime', () => {
-  it('COM-4, SEC-2: uses Application Default Credentials when no credentials are configured', async () => {
+  it('GCP.SHARED-4, GCP.SECRETS-2: uses Application Default Credentials when no credentials are configured', async () => {
     await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     expect(constructed.at(-1)).toEqual({ projectId: 'p' })
   })
 
-  it('SEC-3, SEC-4: reads a missing secret as undefined, and propagates every other failure', async () => {
+  it('GCP.SECRETS-3, GCP.SECRETS-4: reads a missing secret as undefined, and propagates every other failure', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.accessSecretVersion.mockRejectedValueOnce(grpcError(5))
     expect(await secrets.getSecret('KEY')).toBeUndefined()
@@ -41,14 +41,14 @@ describe('the Secret Manager runtime', () => {
     expect(client.accessSecretVersion).toHaveBeenLastCalledWith({ name: 'projects/p/secrets/KEY/versions/latest' })
   })
 
-  it('SEC-6: loses a claim when the secret already exists', async () => {
+  it('GCP.SECRETS-6: loses a claim when the secret already exists', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.createSecret.mockRejectedValueOnce(grpcError(6))
     expect(await secrets.setSecretIfAbsent('KEY', 'v')).toBe(false)
     expect(client.addSecretVersion).not.toHaveBeenCalled()
   })
 
-  it('SEC-5, SEC-6, SEC-7: creates secrets with a seven-day recovery window on both create paths', async () => {
+  it('GCP.SECRETS-5, GCP.SECRETS-6, GCP.SECRETS-7: creates secrets with a seven-day recovery window on both create paths', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.getSecret.mockRejectedValueOnce(grpcError(5))
     await secrets.setSecret('KEY', 'v')
@@ -57,7 +57,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.createSecret).toHaveBeenLastCalledWith({ parent: 'projects/p', secretId: 'OTHER', secret: withDestroyWindow })
   })
 
-  it('SEC-8: destroys only the enabled versions below the one it added', async () => {
+  it('GCP.SECRETS-8: destroys only the enabled versions below the one it added', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.listSecretVersions.mockResolvedValueOnce([[version(1), version(2), version(3), version(4)]])
     expect(await secrets.setSecret('KEY', 'v')).toBe(true)
@@ -65,7 +65,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.destroySecretVersion.mock.calls).toEqual([[version(1)], [version(2)]])
   })
 
-  it('SEC-9: keeps the written value when cleanup fails, and warns', async () => {
+  it('GCP.SECRETS-9: keeps the written value when cleanup fails, and warns', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.listSecretVersions.mockRejectedValueOnce(grpcError(7))
     expect(await secrets.setSecret('KEY', 'v')).toBe(true)
@@ -73,7 +73,7 @@ describe('the Secret Manager runtime', () => {
     expect(vi.mocked(console.warn).mock.calls[0][0]).toMatch(/^secrets\/cleanup-failed: KEY:/)
   })
 
-  it('SEC-9: destroys nothing when a version name is not numbered', async () => {
+  it('GCP.SECRETS-9: destroys nothing when a version name is not numbered', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.addSecretVersion.mockResolvedValueOnce([version('latest')])
     expect(await secrets.setSecret('KEY', 'v')).toBe(true)
@@ -81,7 +81,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.destroySecretVersion).not.toHaveBeenCalled()
   })
 
-  it('SEC-3: decodes the payload as UTF-8, and reads a missing payload as undefined', async () => {
+  it('GCP.SECRETS-3: decodes the payload as UTF-8, and reads a missing payload as undefined', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     const answer = (payload: unknown) => client.accessSecretVersion.mockResolvedValueOnce([{ payload }])
     answer({ data: Buffer.from('é', 'utf-8') })
@@ -94,7 +94,7 @@ describe('the Secret Manager runtime', () => {
     expect(await secrets.getSecret('KEY')).toBeUndefined()
   })
 
-  it('SEC-5: overwrites an existing secret without creating it', async () => {
+  it('GCP.SECRETS-5: overwrites an existing secret without creating it', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.getSecret.mockResolvedValueOnce([{}])
     expect(await secrets.setSecret('KEY', 'v')).toBe(true)
@@ -103,7 +103,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.addSecretVersion).toHaveBeenCalledWith({ parent: 'projects/p/secrets/KEY', payload: { data: Buffer.from('v', 'utf-8') } })
   })
 
-  it('SEC-5: tolerates a concurrent creator when overwriting', async () => {
+  it('GCP.SECRETS-5: tolerates a concurrent creator when overwriting', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.getSecret.mockRejectedValueOnce(grpcError(5))
     client.createSecret.mockRejectedValueOnce(grpcError(6))
@@ -111,14 +111,14 @@ describe('the Secret Manager runtime', () => {
     expect(client.addSecretVersion).toHaveBeenCalled()
   })
 
-  it('SEC-10: claims without cleaning up', async () => {
+  it('GCP.SECRETS-10: claims without cleaning up', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.createSecret.mockResolvedValueOnce([{}])
     expect(await secrets.setSecretIfAbsent('KEY', 'v')).toBe(true)
     expect(client.listSecretVersions).not.toHaveBeenCalled()
   })
 
-  it('SEC-11: deletes a secret, reporting whether it existed', async () => {
+  it('GCP.SECRETS-11: deletes a secret, reporting whether it existed', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.deleteSecret.mockResolvedValueOnce([{}])
     expect(await secrets.deleteSecret('KEY')).toBe(true)
@@ -129,7 +129,7 @@ describe('the Secret Manager runtime', () => {
     await expect(secrets.deleteSecret('KEY')).rejects.toThrow('grpc 7')
   })
 
-  it('SEC-3: an empty payload reads as the empty string', async () => {
+  it('GCP.SECRETS-3: an empty payload reads as the empty string', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     client.accessSecretVersion.mockResolvedValueOnce([{ payload: { data: Buffer.alloc(0) } }])
     expect(await secrets.getSecret('KEY')).toBe('')
@@ -137,14 +137,14 @@ describe('the Secret Manager runtime', () => {
     expect(await secrets.getSecret('KEY')).toBe('')
   })
 
-  it('SEC-4: other failures propagate as the same error object', async () => {
+  it('GCP.SECRETS-4: other failures propagate as the same error object', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     const failure = grpcError(7)
     client.accessSecretVersion.mockRejectedValueOnce(failure)
     await expect(secrets.getSecret('KEY')).rejects.toBe(failure)
   })
 
-  it('SEC-5: propagates an error of the existence check, and any createSecret error but ALREADY_EXISTS', async () => {
+  it('GCP.SECRETS-5: propagates an error of the existence check, and any createSecret error but ALREADY_EXISTS', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     const checkFailure = grpcError(7)
     client.getSecret.mockRejectedValueOnce(checkFailure)
@@ -159,7 +159,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.addSecretVersion).not.toHaveBeenCalled()
   })
 
-  it('SEC-6: propagates every createSecret error but ALREADY_EXISTS', async () => {
+  it('GCP.SECRETS-6: propagates every createSecret error but ALREADY_EXISTS', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     for (const code of [5, 7, 9, 13]) {
       const failure = grpcError(code)
@@ -169,7 +169,7 @@ describe('the Secret Manager runtime', () => {
     expect(client.addSecretVersion).not.toHaveBeenCalled()
   })
 
-  it('SEC-8: keeps a version numbered 0 or not a number', async () => {
+  it('GCP.SECRETS-8: keeps a version numbered 0 or not a number', async () => {
     const secrets = await runtime.create({ projectId: 'p' }, { name: 's', resources: [] })
     for (const unnumbered of [version(0), version('x')]) {
       client.destroySecretVersion.mockClear()

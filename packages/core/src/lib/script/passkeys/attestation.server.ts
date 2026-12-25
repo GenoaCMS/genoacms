@@ -1,7 +1,7 @@
 import { verifyRegistrationResponse } from '@simplewebauthn/server'
 import { isFromForeignFrame, relyingParty } from './relyingParty.server'
 
-// PKY-9
+// PASSKEYS.KEY-9
 
 /** EdDSA, ES256, RS256, as COSE numbers them. */
 const OFFERED_ALGORITHMS = [-8, -7, -257]
@@ -26,7 +26,7 @@ async function verifiedPasskey (answer: RegistrationResponse, challenge: string)
   return id === '' ? undefined : { id, publicKey: Buffer.from(publicKey).toString('base64url') }
 }
 
-/** PKY-9, 3 and 4. `undefined` whatever is wrong with the answer. Never rejects. */
+/** PASSKEYS.KEY-9, 3 and 4. `undefined` whatever is wrong with the answer. Never rejects. */
 async function createdPasskey (answer: unknown, challenge: string): Promise<CreatedPasskey | undefined> {
   try {
     const registration = answer as RegistrationResponse

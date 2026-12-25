@@ -32,7 +32,7 @@ function failureReason (error: unknown): string {
   return `network: ${message}`
 }
 
-/** EVT-3: one request, never throwing. */
+/** WEBHOOKS.EVENT-3: one request, never throwing. */
 async function postEvent (url: string, body: string, timeoutMs: number): Promise<Attempt> {
   try {
     const response = await fetch(url, {
@@ -49,7 +49,7 @@ async function postEvent (url: string, body: string, timeoutMs: number): Promise
   }
 }
 
-/** DLV-1: every URL failed with one reason, nothing sent. */
+/** WEBHOOKS.DELIVERY-1: every URL failed with one reason, nothing sent. */
 const failEvery = (urls: string[], reason: string): DeliveryOutcome => ({
   delivered: [],
   failed: [...new Set(urls)].map(url => ({ url, reason }))
@@ -65,7 +65,7 @@ interface Plan {
 const attemptTime = ({ settings, deadline }: Plan): number =>
   Math.max(0, Math.min(settings.attemptTimeoutSeconds * 1000, deadline - Date.now()))
 
-// DLV-1
+// WEBHOOKS.DELIVERY-1
 async function deliverTo (url: string, plan: Plan): Promise<string | undefined> {
   for (let attempt = 1; ; attempt++) {
     const sent = await postEvent(url, plan.body, attemptTime(plan))
@@ -93,7 +93,7 @@ const outcomeOf = (results: Result[]): DeliveryOutcome => ({
   failed: results.flatMap(({ url, reason }) => reason === undefined ? [] : [{ url, reason }])
 })
 
-/** DLV-1, after the reads and the signing: checks each URL by itself, then sends to the rest at once. */
+/** WEBHOOKS.DELIVERY-1, after the reads and the signing: checks each URL by itself, then sends to the rest at once. */
 async function deliverEvent (
   envelope: SignedPageEvent,
   urls: string[],
@@ -123,7 +123,7 @@ async function allowedOrigins (): Promise<AllowedOrigins> {
   }
 }
 
-/** DLV-1, whole: reads the policy, then the settings, then signs, then delivers; never throws. */
+/** WEBHOOKS.DELIVERY-1, whole: reads the policy, then the settings, then signs, then delivers; never throws. */
 async function sendPageEvent (
   body: PageEventBody,
   deliveryId: string,

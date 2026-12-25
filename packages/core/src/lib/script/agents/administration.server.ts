@@ -34,7 +34,7 @@ function requireStored (subject: string, stored: AgentRecord[]): AgentRecord {
   return agent
 }
 
-// AGT-2, MAN-2
+// AGENT.ACCOUNT-2, ACCESS.MANIFEST-2
 async function loadKnownRoles (): Promise<Map<string, Role>> {
   const { source } = await loadAuthorizationSource()
   return new Map<string, Role>((source.available ? source.roles : []).map(role => [role.name, role]))
@@ -52,12 +52,12 @@ function requireAdministrator (ctx: AuthContext): void {
   requirePermission(ctx, 'config:users:manage')
 }
 
-// TIR-4, AGT-3: after the first permission check, before any other
+// ACCESS.DECLARATION-4, AGENT.ACCOUNT-3: after the first permission check, before any other
 function requireUnlocked (): void {
   if (isAdministrationLocked()) throw new Error('administration/locked-by-configuration')
 }
 
-// AGT-3, ZU13
+// AGENT.ACCOUNT-3, ACCESS.U-13
 function requireRoleAdministratorWhen (ctx: AuthContext, needed: boolean): void {
   if (needed) requirePermission(ctx, 'config:roles:manage')
 }
@@ -70,7 +70,7 @@ interface AgentListing {
   editable: boolean
 }
 
-/** AGT-3, TIR-4: every agent, declared and stored. */
+/** AGENT.ACCOUNT-3, ACCESS.DECLARATION-4: every agent, declared and stored. */
 async function listAgents (ctx: AuthContext): Promise<AgentListing[]> {
   requireAdministrator(ctx)
   const locked = isAdministrationLocked()
@@ -81,7 +81,7 @@ async function listAgents (ctx: AuthContext): Promise<AgentListing[]> {
   return [...declared, ...agents.map(agent => ({ subject: agent.subject, label: agent.label, roles: agent.roles, declared: false, editable: !locked }))]
 }
 
-/** AGT-3: a stored agent and its first token, which is returned once and never stored. */
+/** AGENT.ACCOUNT-3: a stored agent and its first token, which is returned once and never stored. */
 async function create (
   ctx: AuthContext,
   input: { name: string, label: string, roles: string[] }
@@ -101,7 +101,7 @@ async function create (
   return { subject, token }
 }
 
-/** AGT-3: the previous token stops working. */
+/** AGENT.ACCOUNT-3: the previous token stops working. */
 async function reissue (ctx: AuthContext, subject: string): Promise<{ token: string }> {
   requireAdministrator(ctx)
   requireUnlocked()
@@ -113,7 +113,7 @@ async function reissue (ctx: AuthContext, subject: string): Promise<{ token: str
   return { token }
 }
 
-/** AGT-3, AGT-5 */
+/** AGENT.ACCOUNT-3, AGENT.ACCOUNT-5 */
 async function update (ctx: AuthContext, subject: string, input: { label: string, roles: string[] }): Promise<void> {
   requireAdministrator(ctx)
   requireUnlocked()
@@ -125,7 +125,7 @@ async function update (ctx: AuthContext, subject: string, input: { label: string
   forgetSubject(subject)
 }
 
-/** AGT-3, AGT-6 */
+/** AGENT.ACCOUNT-3, AGENT.ACCOUNT-6 */
 async function revoke (ctx: AuthContext, subject: string): Promise<void> {
   requireAdministrator(ctx)
   requireUnlocked()

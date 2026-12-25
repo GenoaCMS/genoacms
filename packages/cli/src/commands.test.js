@@ -14,7 +14,7 @@ function overrideProperty (target, key, value) {
 }
 
 describe('the command table', () => {
-  test('CLI-2: declares every command once, in the menu\'s order, with its default mode', async () => {
+  test('CLI.COMMAND-2: declares every command once, in the menu\'s order, with its default mode', async () => {
     const { COMMANDS } = await import('./commands.js')
     assert.deepEqual(COMMANDS.map(command => [command.name, command.mode ?? null]), [
       ['init', null],
@@ -29,14 +29,14 @@ describe('the command table', () => {
     ])
   })
 
-  test('CLI-2: the passkey commands run in development by default', async () => {
+  test('CLI.COMMAND-2: the passkey commands run in development by default', async () => {
     const { findCommand } = await import('./commands.js')
 
     assert.equal(findCommand('passkey-link')?.mode, 'development')
     assert.equal(findCommand('passkey-reset')?.mode, 'development')
   })
 
-  test('CLI-18: the menu offers every command, then Exit', async () => {
+  test('CLI.COMMAND-18: the menu offers every command, then Exit', async () => {
     const { COMMANDS } = await import('./commands.js')
     select.mockResolvedValue('exit')
     overrideProperty(process, 'argv', [process.execPath, 'genoa'])

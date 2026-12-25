@@ -9,7 +9,7 @@ import type { Grant } from './grants'
  * unauthenticated call that happens to succeed.
  */
 interface AuthContext {
-  /** The principal key: `<provider>:<subject>` for a person, `agent:<name>` for an agent (RES-1). */
+  /** The principal key: `<provider>:<subject>` for a person, `agent:<name>` for an agent (ACCESS.RESOLUTION-1). */
   subject: string
   grants: Grant[]
   /**
@@ -23,9 +23,9 @@ interface AuthContext {
    * operational alert needs to report.
    */
   fromDeclarationsOnly: boolean
-  /** The email of the session's access token; absent for an agent (activity.md ACT-6). */
+  /** The email of the session's access token; absent for an agent (activity.md ACTIVITY.RECORD-6). */
   email?: string
-  /** The client address of the request, as the hosting layer reports it (activity.md ACT-6). */
+  /** The client address of the request, as the hosting layer reports it (activity.md ACTIVITY.RECORD-6). */
   address?: string
 }
 
@@ -44,7 +44,7 @@ const definedMembers = (identity: RequestIdentity): RequestIdentity =>
 
 /**
  * A copy of `ctx` carrying the request's identity. `ctx` itself is never changed: it may be the one
- * the grant cache holds for every request of its subject (activity.md AD4).
+ * the grant cache holds for every request of its subject (activity.md ACTIVITY.D-4).
  */
 function withRequestIdentity (ctx: AuthContext, identity: RequestIdentity): AuthContext {
   return { ...ctx, ...definedMembers(identity) }
@@ -52,7 +52,7 @@ function withRequestIdentity (ctx: AuthContext, identity: RequestIdentity): Auth
 
 const UNKNOWN_ADDRESS = 'unknown'
 
-/** The request's client address, `unknown` when the hosting layer reports none (activity.md ACT-6). */
+/** The request's client address, `unknown` when the hosting layer reports none (activity.md ACTIVITY.RECORD-6). */
 function clientAddressOf (event: { getClientAddress?: () => string }): string {
   try {
     return event.getClientAddress?.() ?? UNKNOWN_ADDRESS

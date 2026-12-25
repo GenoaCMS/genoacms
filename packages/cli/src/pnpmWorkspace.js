@@ -45,7 +45,7 @@ function refuseMissingBuilds (allowBuilds) {
     return changed
 }
 
-// CLI-22
+// CLI.COMMAND-22
 async function ensurePnpmAllowBuilds (cwd) {
     const target = findPnpmWorkspaceFile(cwd) ?? join(cwd, WORKSPACE_FILE)
     const document = await readWorkspaceDocument(target)

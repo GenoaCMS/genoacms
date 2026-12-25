@@ -3,7 +3,7 @@ import type { Refusal } from '@genoacms/demo-support/refusal'
 import { genoa } from './genoa'
 import { RefusalBox } from './Status'
 
-// FD15
+// SDK.D-15
 const useDraftShown = (name: string): boolean => {
   const [drafted, setDrafted] = useState(false)
   useEffect(() => genoa.ondraft(name, draft => { setDrafted(draft !== undefined) }), [name])

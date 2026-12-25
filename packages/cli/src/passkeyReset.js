@@ -8,7 +8,7 @@ function warn () {
   log.message('  - every session signed in with a passkey')
 }
 
-/** CLI-24 */
+/** CLI.COMMAND-24 */
 async function passkeyReset (context) {
   await requirePasskeys(context)
   warn()

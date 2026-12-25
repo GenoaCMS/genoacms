@@ -3,7 +3,7 @@ import type { PageEditorState } from './editorState.svelte.js'
 
 const EDITOR_STATE = Symbol('genoacms.pageEditorState')
 
-/** PGE-19 */
+/** COMPONENTS.PAGE-19 */
 function provideEditorState (state: PageEditorState): void {
   setContext(EDITOR_STATE, state)
 }

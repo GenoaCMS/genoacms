@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Adapter, Identity } from '@genoacms/contracts/authentication'
 
 /**
- * Asking the chosen provider (AUTHN-5) and session revalidation (AUTHN-7).
+ * Asking the chosen provider (CONTRACT.SIGNIN-5) and session revalidation (CONTRACT.SIGNIN-7).
  *
  * The host is replaced by an in-memory one whose providers are configured per test, so the order of
  * calls, which providers are reached, and what each one said are all observable.
@@ -73,53 +73,53 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('revalidating a session', () => {
-  it('AUTHN-7: revalidates with the recorded provider only', async () => {
+  it('CONTRACT.SIGNIN-7: revalidates with the recorded provider only', async () => {
     configured.providers = { a: knowing(ada), b: knowing(ada) }
 
     expect(await revalidate(ada.subject, 'b')).toEqual(ada)
     expect(calls).toEqual(['b.getIdentity'])
   })
 
-  it('AUTHN-7: a provider no longer configured ends the session', async () => {
+  it('CONTRACT.SIGNIN-7: a provider no longer configured ends the session', async () => {
     configured.providers = { a: knowing(ada) }
 
     expect(await revalidate(ada.subject, 'c')).toBeNull()
     expect(calls).toEqual([])
   })
 
-  it('AUTHN-7: a provider failure fails the revalidation', async () => {
+  it('CONTRACT.SIGNIN-7: a provider failure fails the revalidation', async () => {
     configured.providers = { a: knowing(ada), b: throwing('authentication/provider-failed: 503 down') }
 
     await expect(revalidate(ada.subject, 'b')).rejects.toThrow(/^session\/revalidation-failed: b:/)
   })
 
-  it('AUTHN-7: a gone identity at the recorded provider is not looked up elsewhere', async () => {
+  it('CONTRACT.SIGNIN-7: a gone identity at the recorded provider is not looked up elsewhere', async () => {
     configured.providers = { a: knowing(ada), b: knowing(null) }
 
     expect(await revalidate(ada.subject, 'b')).toBeNull()
     expect(calls).toEqual(['b.getIdentity'])
   })
 
-  it('AUTHN-7: a throttled provider fails the revalidation', async () => {
+  it('CONTRACT.SIGNIN-7: a throttled provider fails the revalidation', async () => {
     configured.providers = { a: knowing(ada), b: throwing('authentication/throttled') }
 
     await expect(revalidate(ada.subject, 'b')).rejects.toThrow(/^session\/revalidation-failed: b:/)
   })
 
-  it('AUTHN-7: revalidation returns the provider\'s identity unchanged', async () => {
+  it('CONTRACT.SIGNIN-7: revalidation returns the provider\'s identity unchanged', async () => {
     const mixedCase = { subject: ada.subject, email: 'Ada@New.Example.com' }
     configured.providers = { b: knowing(mixedCase) }
 
     expect(await revalidate(ada.subject, 'b')).toEqual(mixedCase)
   })
 
-  it('AUTHN-7: an answer of getIdentity that is neither an identity nor null fails the revalidation', async () => {
+  it('CONTRACT.SIGNIN-7: an answer of getIdentity that is neither an identity nor null fails the revalidation', async () => {
     configured.providers = { b: { getIdentity: async () => undefined as unknown as Identity } }
 
     await expect(revalidate(ada.subject, 'b')).rejects.toThrow('session/revalidation-failed: b: authentication/invalid-answer')
   })
 
-  it('AUTHN-7: a family without a provider asks none', async () => {
+  it('CONTRACT.SIGNIN-7: a family without a provider asks none', async () => {
     configured.providers = { a: knowing(ada), b: knowing(ada) }
 
     expect(await revalidate(ada.subject, undefined)).toBeNull()
@@ -128,7 +128,7 @@ describe('revalidating a session', () => {
 })
 
 describe('agent subjects at sign-in', () => {
-  it('AGT-4, AUTHN-5: an identity with an agent: subject is not admitted', async () => {
+  it('AGENT.ACCOUNT-4, CONTRACT.SIGNIN-5: an identity with an agent: subject is not admitted', async () => {
     configured.providers = { idp: returning({ subject: 'agent:x', email: EMAIL }) }
 
     expect(await respond('idp', SUBMISSION)).toEqual(failed('invalid-credentials'))
@@ -136,7 +136,7 @@ describe('agent subjects at sign-in', () => {
   })
 })
 
-describe('the cases CS4 found untested', () => {
+describe('the cases CONTRACT.S-4 found untested', () => {
   /** An email and a subject that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
   const UNNORMALIZED = { subject: '  S-Ａdá  ', email: '  Ａda  Lóve\t@Example.COM ' }
   const malformed: unknown[] = [
@@ -152,7 +152,7 @@ describe('the cases CS4 found untested', () => {
   ]
   const answering = (answer: unknown): SteppedProvider => ({ respond: async () => answer, getIdentity: async () => answer as Identity })
 
-  it('AUTHN-5: an identity needs a non-empty string subject and a string email', async () => {
+  it('CONTRACT.SIGNIN-5: an identity needs a non-empty string subject and a string email', async () => {
     for (const answer of malformed) {
       errors.length = 0
       configured.providers = { a: answering(answer) }
@@ -165,7 +165,7 @@ describe('the cases CS4 found untested', () => {
     expect(await respond('a', SUBMISSION)).toEqual({ kind: 'identity', identity: emptyEmail })
   })
 
-  it('AUTHN-7: a getIdentity answer that is not an identity fails the revalidation', async () => {
+  it('CONTRACT.SIGNIN-7: a getIdentity answer that is not an identity fails the revalidation', async () => {
     for (const answer of malformed) {
       configured.providers = { a: answering(answer) }
 
@@ -173,14 +173,14 @@ describe('the cases CS4 found untested', () => {
     }
   })
 
-  it('AUTHN-5, AUTHN-7: an identity is passed on exactly as the provider returned it', async () => {
+  it('CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-7: an identity is passed on exactly as the provider returned it', async () => {
     configured.providers = { a: returning(UNNORMALIZED) }
 
     expect(await respond('a', SUBMISSION)).toStrictEqual({ kind: 'identity', identity: UNNORMALIZED })
     expect(await revalidate(UNNORMALIZED.subject, 'a')).toStrictEqual(UNNORMALIZED)
   })
 
-  it('AUTHN-7: the subject reaches getIdentity verbatim', async () => {
+  it('CONTRACT.SIGNIN-7: the subject reaches getIdentity verbatim', async () => {
     const asked: string[] = []
     configured.providers = { a: { getIdentity: async subject => { asked.push(subject); return null } } }
 
@@ -237,7 +237,7 @@ const writtenLines = (): string[] => [...warnings, ...errors, ...others]
 const forgetLines = (): void => { warnings.length = 0; errors.length = 0; others.length = 0 }
 
 describe('asking the chosen provider', () => {
-  it('AUTHN-5: only the chosen provider is asked, once', async () => {
+  it('CONTRACT.SIGNIN-5: only the chosen provider is asked, once', async () => {
     const submitted: unknown[][] = []
     const noting = (key: string): SteppedProvider => ({ respond: async (...args: unknown[]) => { submitted.push([key, ...args]); return { rejected: 'credentials' } } })
     configured.providers = { first: noting('first'), second: noting('second'), third: noting('third') }
@@ -249,7 +249,7 @@ describe('asking the chosen provider', () => {
     expect(calls).toEqual(['second.respond'])
   })
 
-  it('AUTHN-5: each answer has its outcome', async () => {
+  it('CONTRACT.SIGNIN-5: each answer has its outcome', async () => {
     const { respond } = await stepped()
 
     for (const [name, provider, expected] of ANSWERS) {
@@ -259,7 +259,7 @@ describe('asking the chosen provider', () => {
     }
   })
 
-  it('AUTHN-5: an answer that is none of the three is a failure', async () => {
+  it('CONTRACT.SIGNIN-5: an answer that is none of the three is a failure', async () => {
     const { respond } = await stepped()
 
     for (const [name, answer] of NO_ANSWERS) {
@@ -273,7 +273,7 @@ describe('asking the chosen provider', () => {
     }
   })
 
-  it('AUTHN-5: only a message starting authentication/throttled is throttled', async () => {
+  it('CONTRACT.SIGNIN-5: only a message starting authentication/throttled is throttled', async () => {
     const { respond } = await stepped()
     const cases: Array<[string, string]> = [
       ['authentication/throttled: retry after 30s', 'too-many-attempts'],
@@ -290,7 +290,7 @@ describe('asking the chosen provider', () => {
     }
   })
 
-  it('AUTHN-5: a provider that cannot be constructed is unavailable and logged', async () => {
+  it('CONTRACT.SIGNIN-5: a provider that cannot be constructed is unavailable and logged', async () => {
     configured.providers = { 'chosen-provider': new Error('provider/secret-unavailable: chosen') }
     const { respond } = await stepped()
 
@@ -300,7 +300,7 @@ describe('asking the chosen provider', () => {
     expect(writtenLines()[0]).toContain('provider/secret-unavailable: chosen')
   })
 
-  it('AUTHN-5: rejections and failures are logged without what the user entered', async () => {
+  it('CONTRACT.SIGNIN-5: rejections and failures are logged without what the user entered', async () => {
     const { respond } = await stepped()
     const cases: Array<[SteppedProvider, string]> = [
       [respondingWith({ rejected: 'credentials' }), 'credentials'],
@@ -326,7 +326,7 @@ describe('asking the chosen provider', () => {
 })
 
 describe('the first screen of a provider', () => {
-  it('AUTHN-15: a first screen that breaks the contract is none', async () => {
+  it('CONTRACT.SIGNIN-15: a first screen that breaks the contract is none', async () => {
     const { firstScreenOf } = await stepped()
     const broken: Array<[string, unknown]> = [['absent', undefined], ['empty', []], ['a repeated id', [codeOption, codeOption]]]
 
@@ -339,7 +339,7 @@ describe('the first screen of a provider', () => {
 })
 
 describe('a first screen that asks for a passkey', () => {
-  it('AUTHN-18, AUTHN-15: a first screen with a webauthn step is none', async () => {
+  it('CONTRACT.SIGNIN-18, CONTRACT.SIGNIN-15: a first screen with a webauthn step is none', async () => {
     const { firstScreenOf } = await stepped()
     const passkey = { id: 'passkey', label: 'Use a passkey', step: { kind: 'webauthn', request: { challenge: 'Y2hhbGxlbmdl' } } }
     const screens: Array<[string, unknown[]]> = [

@@ -31,7 +31,7 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 }) })
 afterEach(() => { vi.useRealTimers() })
 
 describe('the undo steps of unsaved edits', () => {
-  it('PGE-19: changes of one value less than 1000 ms apart are one undo step', async () => {
+  it('COMPONENTS.PAGE-19: changes of one value less than 1000 ms apart are one undo step', async () => {
     const editor = await editorOf()
     for (const heading of ['a', 'ab', 'abc']) {
       editor.mutateWorking(contentsWith(heading), 'root:heading')
@@ -43,7 +43,7 @@ describe('the undo steps of unsaved edits', () => {
     expect(undoneHeadings(editor)).toEqual(['abc', ''])
   })
 
-  it('PGE-19: another edit, an undo or a redo between two changes of a value makes them two undo steps', async () => {
+  it('COMPONENTS.PAGE-19: another edit, an undo or a redo between two changes of a value makes them two undo steps', async () => {
     const edited = await editorOf()
     edited.mutateWorking(contentsWith('a'), 'root:heading')
     edited.mutateWorking(contentsWith('b'), 'root:other')
@@ -58,7 +58,7 @@ describe('the undo steps of unsaved edits', () => {
     expect(undoneHeadings(stepped)).toEqual(['a', ''])
   })
 
-  it('PGE-19: the last 50 undo steps are kept', async () => {
+  it('COMPONENTS.PAGE-19: the last 50 undo steps are kept', async () => {
     const editor = await editorOf()
     for (let count = 1; count <= 60; count += 1) editor.mutateWorking(contentsWith(String(count)))
 

@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('declared agents', () => {
-  it('AGT-1: a declared token shorter than 43 characters closes the agent endpoint', async () => {
+  it('AGENT.ACCOUNT-1: a declared token shorter than 43 characters closes the agent endpoint', async () => {
     const short = 'k'.repeat(42)
     declareAgent('agent:site-builder', short)
 
@@ -44,7 +44,7 @@ describe('declared agents', () => {
     await expect((signInPage as (event: unknown) => Promise<unknown>)(event)).resolves.toHaveProperty('page')
   })
 
-  it('AGT-1: two agents sharing a token are refused', async () => {
+  it('AGENT.ACCOUNT-1: two agents sharing a token are refused', async () => {
     const shared = 's'.repeat(43)
     declareAgent('agent:first', shared)
     declareAgent('agent:second', shared)

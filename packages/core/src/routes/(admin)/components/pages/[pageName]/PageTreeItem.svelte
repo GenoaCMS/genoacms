@@ -26,7 +26,7 @@
   const hasChildren = $derived(node.slots.some(slot => slot.children.length > 0))
   const href = $derived(`/components/pages/${page.params?.pageName}/${node.uid}`)
 
-  // PGE-10, PGE-23
+  // COMPONENTS.PAGE-10, COMPONENTS.PAGE-23
   const isDraggable = $derived(!isRoot && holdsStructureEdit(page.data.grants))
   const zone = $derived(drag.zoneOver(node.uid))
   const slotTargets = $derived(drag.slotsUnder(node.uid))

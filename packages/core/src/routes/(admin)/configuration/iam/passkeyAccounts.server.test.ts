@@ -99,7 +99,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('passkey accounts on the IAM screen', () => {
-  it('PKY-10, ADM-3: the form adds a passkey account without a subject, and refuses one with it', async () => {
+  it('PASSKEYS.KEY-10, ACCESS.CHANGE-3: the form adds a passkey account without a subject, and refuses one with it', async () => {
     const added = await submit('createAccount', { provider: 'passkey', email: 'jo@example.com' })
 
     expect(added.status).toBe(200)
@@ -117,7 +117,7 @@ describe('passkey accounts on the IAM screen', () => {
     { name: 'a file', subject: new File(['mine'], 'subject.txt') }
   ]
 
-  it.each(NOT_TEXT)('PKY-10, ADM-3: a subject that is there but no text adds nothing: $name', async ({ subject }) => {
+  it.each(NOT_TEXT)('PASSKEYS.KEY-10, ACCESS.CHANGE-3: a subject that is there but no text adds nothing: $name', async ({ subject }) => {
     const fields = { provider: 'passkey', subject: subject as string, email: 'jo@example.com' }
 
     const answer = await submit('createAccount', fields)
@@ -126,7 +126,7 @@ describe('passkey accounts on the IAM screen', () => {
     expect((await storedAccounts()).map(account => account.subject)).toEqual(['passkey:ada'])
   })
 
-  it('PKY-10: the form gives the link, or the reason why not', async () => {
+  it('PASSKEYS.KEY-10: the form gives the link, or the reason why not', async () => {
     declared.roles.Declared = [{ permission: 'pages:read', resource: '*' }]
     declared.assignments['passkey:filip'] = ['Declared']
 
@@ -145,7 +145,7 @@ describe('passkey accounts on the IAM screen', () => {
     { name: 'the document cannot be written', fail: () => { mockedStorage.refuse('uploadObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' }
   ]
 
-  it.each(OUTAGES)('PKY-3, PKY-10: during an outage making a link says that passkeys are unavailable: $name', async ({ fail, cause }) => {
+  it.each(OUTAGES)('PASSKEYS.KEY-3, PASSKEYS.KEY-10: during an outage making a link says that passkeys are unavailable: $name', async ({ fail, cause }) => {
     fail()
 
     const answer = await submit('createSetupLink', { subject: 'passkey:ada' })
@@ -176,7 +176,7 @@ describe('passkey accounts on the IAM screen', () => {
     { name: 'an account that does not exist', arrange: () => {}, account: 'passkey:gone', reason: 'passkeys/unknown-person: passkey:gone' },
     { name: 'a damaged document', arrange: () => { memory.set(PATH, 'not json {') }, account: 'passkey:ada', reason: 'passkeys/damaged: not JSON' },
     { name: 'a document that stays busy', arrange: keepTheDocumentBusy, account: 'passkey:ada', reason: 'passkeys/busy' }
-  ])('PKY-3, PKY-10: a refused link keeps its reason: $name', async ({ arrange, account, reason }) => {
+  ])('PASSKEYS.KEY-3, PASSKEYS.KEY-10: a refused link keeps its reason: $name', async ({ arrange, account, reason }) => {
     await arrange()
     const before = memory.text(PATH)
 
@@ -186,7 +186,7 @@ describe('passkey accounts on the IAM screen', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-10, ENF-3: a denied permission is no refusal of passkeys', async () => {
+  it('PASSKEYS.KEY-10, ACCESS.CHECK-3: a denied permission is no refusal of passkeys', async () => {
     const roleManager = principal(['config:roles:manage'], 'primary:owner')
 
     const answer = await submit('createSetupLink', { subject: 'passkey:ada' }, roleManager)
@@ -198,7 +198,7 @@ describe('passkey accounts on the IAM screen', () => {
     expect(memory.has(PATH)).toBe(false)
   })
 
-  it('PKY-4, PKY-10: passkey is offered as the last provider of an account', async () => {
+  it('PASSKEYS.KEY-4, PASSKEYS.KEY-10: passkey is offered as the last provider of an account', async () => {
     expect(await authProviders()).toEqual(['array', 'passkey'])
 
     hooks.passkeys = undefined

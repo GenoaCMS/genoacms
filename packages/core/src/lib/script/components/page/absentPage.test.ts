@@ -15,14 +15,14 @@ const fromAnotherCopy = (reference: { bucket: string, name: string }): Error =>
   Object.assign(new Error('missing'), { name: 'ObjectNotFoundError', reference })
 
 describe('a missing page', () => {
-  it('TOL-8: a missing page entry names its page', async () => {
+  it('AGENT.TOOL-8: a missing page entry names its page', async () => {
     const absentPageOf = await absentPageOfCore()
 
     expect(absentPageOf(new ObjectNotFoundError({ bucket, name: entryPath('home') }))).toBe('home')
     expect(absentPageOf(fromAnotherCopy({ bucket, name: entryPath('a.b') }))).toBe('a.b')
   })
 
-  it('TOL-8: any other missing object is no missing page', async () => {
+  it('AGENT.TOOL-8: any other missing object is no missing page', async () => {
     const absentPageOf = await absentPageOfCore()
 
     for (const error of [

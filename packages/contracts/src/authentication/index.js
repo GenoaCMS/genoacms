@@ -19,7 +19,7 @@ const areFields = (value) => isListOf(value, isField) && areUnique(value.map(fie
 
 const isFormStep = (value) => isObject(value) && value.kind === 'form' && areFields(value.fields)
 
-// AUTHN-18
+// CONTRACT.SIGNIN-18
 const isWebAuthnStep = (value) => isObject(value) && value.kind === 'webauthn' && isObject(value.request) && isName(value.request.challenge)
 
 const isStep = (value) => isFormStep(value) || isWebAuthnStep(value)
@@ -29,7 +29,7 @@ const isOption = (value) => isObject(value) && isName(value.id) && isName(value.
 const areOptions = (value) => isListOf(value, isOption) && value.length > 0 && areUnique(value.map(option => option.id))
 
 /**
- * True for a Rejection that follows AUTHN-2, false otherwise.
+ * True for a Rejection that follows CONTRACT.SIGNIN-2, false otherwise.
  *
  * @param {unknown} result
  * @returns {result is import('./types.d.ts').Rejection}
@@ -41,7 +41,7 @@ function isRejection (result) {
 }
 
 /**
- * True for a Challenge that follows AUTHN-2, false otherwise.
+ * True for a Challenge that follows CONTRACT.SIGNIN-2, false otherwise.
  *
  * @param {unknown} result
  * @returns {result is import('./types.d.ts').Challenge}
@@ -54,7 +54,7 @@ function isChallenge (result) {
 
 const frozenField = (name, label, type) => Object.freeze({ name, label, type })
 
-// AUTHN-14
+// CONTRACT.SIGNIN-14
 const PASSWORD_SIGN_IN = Object.freeze([Object.freeze({
   id: 'password',
   label: 'Email and password',
@@ -65,7 +65,7 @@ const PASSWORD_SIGN_IN = Object.freeze([Object.freeze({
 })])
 
 /**
- * The first screen and the answering of an adapter that takes an email and a password (AUTHN-14).
+ * The first screen and the answering of an adapter that takes an email and a password (CONTRACT.SIGNIN-14).
  *
  * @param {(email: string, password: string) => Promise<import('./types.d.ts').Identity | import('./types.d.ts').Challenge | import('./types.d.ts').Rejection>} authenticate
  * @returns {Pick<import('./adapter.d.ts').Adapter, 'signIn' | 'respond'>}

@@ -67,7 +67,7 @@ beforeEach(() => {
 })
 
 describe('requiring the new references to be readable', () => {
-  it('PGE-14: every collection\'s read is checked before any collection is resolved', async () => {
+  it('COMPONENTS.PAGE-14: every collection\'s read is checked before any collection is resolved', async () => {
     const outcome = await outcomeOf(async () => await requireReadableNewReferences(reading('gone'), [added('r1', 'gone', '1'), added('r1', 'secret', '2')]))
 
     expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
@@ -75,7 +75,7 @@ describe('requiring the new references to be readable', () => {
     expect(database.resolved).toEqual([])
   })
 
-  it('PGE-14: a collection that is not found is refused, any other failure propagates', async () => {
+  it('COMPONENTS.PAGE-14: a collection that is not found is refused, any other failure propagates', async () => {
     const outage = new Error('storage-down')
     database.resolutionFailures.set('broken', outage)
     const ctx = reading('gone', 'broken')
@@ -88,7 +88,7 @@ describe('requiring the new references to be readable', () => {
     expect(broken.thrown).toBe(outage)
   })
 
-  it('PGE-14: a reference into \'*\' is a permission denial', async () => {
+  it('COMPONENTS.PAGE-14: a reference into \'*\' is a permission denial', async () => {
     const outcome = await outcomeOf(async () => await requireReadableNewReferences(principal(['*']), [added('r1', '*', '1')]))
 
     expect(outcome.thrown).toBeInstanceOf(PermissionDeniedError)
@@ -98,7 +98,7 @@ describe('requiring the new references to be readable', () => {
 })
 
 describe('reading the referenced documents', () => {
-  it('PGE-15: the documents of a node are read whole, without the user\'s permissions', async () => {
+  it('COMPONENTS.PAGE-15: the documents of a node are read whole, without the user\'s permissions', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
 
     const read = await readReferencedDocuments(node('n1', referencing, { r1: [reference('test', 'd1')] }))
@@ -116,7 +116,7 @@ describe('reading the referenced documents', () => {
     }])
   })
 
-  it('PGE-15: each reference answers found, absent, no collection, or the failure', async () => {
+  it('COMPONENTS.PAGE-15: each reference answers found, absent, no collection, or the failure', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first' })
     memoryDatabase.set('authors', 'a1', { name: 'Ada' })
     database.readFailures.set('authors/a1', new Error('boom'))
@@ -135,7 +135,7 @@ describe('reading the referenced documents', () => {
     expect(read.map((each: Parsed) => each.state)).toEqual(['found', 'absent', 'no-collection', 'failed'])
   })
 
-  it('PGE-15: only the stored references of the node are read', async () => {
+  it('COMPONENTS.PAGE-15: only the stored references of the node are read', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first' })
     memoryDatabase.set('test', 'd2', { name: 'second' })
     const page = pageEntry('home', 'n1', [
@@ -149,7 +149,7 @@ describe('reading the referenced documents', () => {
     expect(database.read).toEqual(['test/d1'])
   })
 
-  it('PGE-15: a damaged stored value references nothing', async () => {
+  it('COMPONENTS.PAGE-15: a damaged stored value references nothing', async () => {
     memoryDatabase.set('authors', '1', { name: 'Ada' })
     const damaged = header('damaged', 'Damaged', ['r1', 'r2', 'r3'].map(uid => attribute.documentReference(uid, 'authors')))
 

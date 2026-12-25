@@ -31,10 +31,10 @@ import { getPublishedComponent } from '#lib/script/components/publication/io.ser
 const pageEntriesPath = join('.genoacms', 'pages', 'entries/')
 const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
 
-// PGE-11: appended as given, never through a path library.
+// COMPONENTS.PAGE-11: appended as given, never through a path library.
 const entryPathOf = (name: string): string => `${pageEntriesPath}${name}`
 
-/** The page whose entry was not found, or `undefined` for any other error (TOL-8). */
+/** The page whose entry was not found, or `undefined` for any other error (AGENT.TOOL-8). */
 function absentPageOf (error: unknown): string | undefined {
   if (!isNotFound(error)) return undefined
   const { reference } = error as Partial<ObjectNotFoundError>
@@ -70,14 +70,14 @@ const uploadPageEntry = async (page: PageEntry<boolean>, options?: UploadOptions
   await uploadInternalObjectFlatted(entryPathOf(page.name), serializePageEntry(page), options)
 }
 
-/** ND14: reads each component header at most once over its lifetime, answering `known` headers without a read. */
+/** COMPONENTS.D-14: reads each component header at most once over its lifetime, answering `known` headers without a read. */
 const sharedHeaderReader = (known: ComponentHeader[] = []): ComponentHeaderReader => {
   const preloaded = new Map(known.map(header => [header.uid, header]))
   const readOnce = readingOnceEach(getComponentHeader)
   return async reference => preloaded.get(reference) ?? await readOnce(reference)
 }
 
-/** ND15: the entry as stored, its nodes not rebuilt from their component headers. */
+/** COMPONENTS.D-15: the entry as stored, its nodes not rebuilt from their component headers. */
 const readStoredPageEntry = async (name: string): Promise<{ stored: PageEntry<IsSerializable>, version?: string }> => {
   const { data, version } = await getInternalObjectFlattedVersioned(entryPathOf(name))
   return { stored: data as PageEntry<IsSerializable>, version }
@@ -93,10 +93,10 @@ const readPageEntry = async (
 
 const getPageEntry = async (name: string): Promise<PageEntry> => (await readPageEntry(name)).page
 
-/** HIS-2: the entry with the version a later save must carry. */
+/** COMPONENTS.HISTORY-2: the entry with the version a later save must carry. */
 const getPageEntryVersioned = readPageEntry
 
-/** PGE-3, PGE-13: the entry as the page editor opens it, with its version (HIS-2) and the headers its nodes use. */
+/** COMPONENTS.PAGE-3, COMPONENTS.PAGE-13: the entry as the page editor opens it, with its version (COMPONENTS.HISTORY-2) and the headers its nodes use. */
 const openPageEntry = async (
   name: string,
   readHeader: ComponentHeaderReader = sharedHeaderReader()
@@ -110,7 +110,7 @@ const openPageEntry = async (
 const currentVersion = async (name: string): Promise<string | undefined> =>
   (await getInternalObjectStringVersioned(entryPathOf(name))).version
 
-/** HIS-2: writes the entry on condition that it still has `version`, and returns the version it now has. */
+/** COMPONENTS.HISTORY-2: writes the entry on condition that it still has `version`, and returns the version it now has. */
 const savePageEntry = async (page: PageEntry<boolean>, version: string | undefined): Promise<string | undefined> => {
   await writeConditionally(async options => { await uploadPageEntry(page, options) }, `page ${page.name}`, version)
   return await currentVersion(page.name)
@@ -136,7 +136,7 @@ interface AppliedEdit<R> {
 
 type Authorize<R> = (result: Extract<R, { ok: true }>) => void | Promise<void>
 
-/** PGE-4, PGE-19: the page as stored, its nodes rebuilt from the headers current now. */
+/** COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: the page as stored, its nodes rebuilt from the headers current now. */
 const rebuiltPage = async (saved: PageEntry<boolean>, readHeader: ComponentHeaderReader) => {
   const page = await deserializePageEntry(serializePageEntry(saved), readHeader)
   return { page, headers: await headersOfContents(page.contents, [], readHeader) }
@@ -159,7 +159,7 @@ const completeEdit = async <R extends EditResult>(
 }
 
 /**
- * PGE-4, PGE-5, TOL-16: applies a pure edit to a page read at `version`, records one step, and writes
+ * COMPONENTS.PAGE-4, COMPONENTS.PAGE-5, AGENT.TOOL-16: applies a pure edit to a page read at `version`, records one step, and writes
  * conditionally. `authorize` runs on the outcome before anything is written.
  */
 const applyPageEdit = async <R extends EditResult>(
@@ -175,7 +175,7 @@ const applyPageEdit = async <R extends EditResult>(
   return await completeEdit(page, version, extraHeaders, edit, authorize, readHeader)
 }
 
-// ND14: a component with no header is unpublished, whatever its pointer says.
+// COMPONENTS.D-14: a component with no header is unpublished, whatever its pointer says.
 const isPublished = async (uid: string, readHeader: ComponentHeaderReader): Promise<boolean> => {
   const [header, publication] = await Promise.all([readHeader(uid), settle(getPublishedComponent(uid))])
   return header !== null && settledValue(publication) !== null
@@ -187,7 +187,7 @@ const publishedAmong = async (uids: string[], readHeader: ComponentHeaderReader)
 }
 
 /**
- * PGE-4, PGE-19: applies whole submitted contents to a page read at `version`.
+ * COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: applies whole submitted contents to a page read at `version`.
  *
  * A stale `version` is refused first, then the submission's shape, and only then are headers read.
  */
@@ -209,7 +209,7 @@ const applyPageContents = async (
   return await completeEdit(page, version, (checked as ContentsPrecheck).addedComponentUids, edit, authorize, readHeader)
 }
 
-/** DRF-5: whether the page's saved contents are the ones last built; an unreadable record reads as not built. */
+/** COMPONENTS.PREVIEW-5: whether the page's saved contents are the ones last built; an unreadable record reads as not built. */
 const isPageBuilt = async (page: PageEntry<boolean>): Promise<boolean> => {
   try {
     return (await readBuildRecord(page.name))?.contentsDigest === contentsDigest(page.contents)
@@ -218,7 +218,7 @@ const isPageBuilt = async (page: PageEntry<boolean>): Promise<boolean> => {
   }
 }
 
-/** PGE-2, PGE-11: creates the entry of a new page, only if no entry of that name exists. */
+/** COMPONENTS.PAGE-2, COMPONENTS.PAGE-11: creates the entry of a new page, only if no entry of that name exists. */
 const createPageIfAbsent = async (name: string, componentUID: string): Promise<string | undefined> => {
   if (!isPageName(name)) throw new PageEditError('pages/invalid-name', `pages/invalid-name: ${name}`)
   const entry = await createPageEntry({ name, componentUID })
@@ -231,7 +231,7 @@ const createPageIfAbsent = async (name: string, componentUID: string): Promise<s
   return await currentVersion(name)
 }
 
-/** PGE-18, ND15 */
+/** COMPONENTS.PAGE-18, COMPONENTS.D-15 */
 const setWebhookURLs = async (name: string, version: string | undefined, urls: string[]): Promise<string | undefined> => {
   const { stored } = await readStoredPageEntry(name)
   return await savePageEntry({ ...stored, webhookURLs: urls }, version)
@@ -242,7 +242,7 @@ interface BuildOutcome {
   built: boolean
 }
 
-/** DRF-5: whether what was built is recorded. */
+/** COMPONENTS.PREVIEW-5: whether what was built is recorded. */
 const recordBuild = async (page: PageEntry<boolean>): Promise<boolean> => {
   try {
     await writeBuildRecord(page.name, page.contents)
@@ -268,7 +268,7 @@ const generateReadablePageTree = async (
   await removeBuildRecord(page.name)
   await uploadReadablePageTree(page.name, readableTree)
   const built = await recordBuild(page)
-  // TRE-6
+  // COMPONENTS.TREE-6
   return { webhooks: await tellPageBuilt(page.name, page.webhookURLs ?? [], readableTree), built }
 }
 
@@ -283,7 +283,7 @@ const generateReadablePageTree = async (
  * A page that was never built has no tree. That is an ordinary state rather than an error, so a
  * missing tree is tolerated while a failure to delete the entry is not.
  *
- * PGE-8: refused first while another draft page outside `batch` links to this one.
+ * COMPONENTS.PAGE-8: refused first while another draft page outside `batch` links to this one.
  */
 const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Set()) => {
   await requireNoLinkingPages(name, batch)
@@ -300,7 +300,7 @@ const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Se
   await removeDeletedBuildRecord(name)
 }
 
-/** PGE-8, DRF-5 */
+/** COMPONENTS.PAGE-8, COMPONENTS.PREVIEW-5 */
 const removeDeletedBuildRecord = async (name: string): Promise<void> => {
   try {
     await removeBuildRecord(name)

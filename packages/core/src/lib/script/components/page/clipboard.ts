@@ -12,7 +12,7 @@ const storage = (): Storage | undefined => {
   }
 }
 
-/** PGE-23: copies a subtree where every tab and page of this browser can paste it. */
+/** COMPONENTS.PAGE-23: copies a subtree where every tab and page of this browser can paste it. */
 function writeSubtreeClipboard (snapshot: SubtreeSnapshot): void {
   remembered = JSON.stringify(snapshot)
   try {

@@ -1,7 +1,7 @@
 import { deserialize } from '$app/forms'
 import type { SetupPage } from '#lib/script/passkeys/setup.server.js'
 
-// PKY-8
+// PASSKEYS.KEY-8
 
 const UNAVAILABLE: SetupPage = { kind: 'unavailable' }
 

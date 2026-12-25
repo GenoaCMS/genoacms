@@ -82,7 +82,7 @@ beforeEach(() => {
 })
 
 describe('page tools', () => {
-  it('TOL-8: a page is read with its reachable nodes, values in attribute order, and its version', async () => {
+  it('AGENT.TOOL-8: a page is read with its reachable nodes, values in attribute order, and its version', async () => {
     const listed = await useTool(agent, 'list_pages', {})
     expect(listed).toEqual([{ name: 'home', lastModified: expect.anything(), built: false }])
 
@@ -104,7 +104,7 @@ describe('page tools', () => {
     expect(await callTool(agent, 'get_page', { name: 'absent' })).toMatchObject({ isError: true, text: 'pages/no-such-page: absent' })
   })
 
-  it('TOL-9: create_page refuses a bad name, a taken name and an unpublished component', async () => {
+  it('AGENT.TOOL-9: create_page refuses a bad name, a taken name and an unpublished component', async () => {
     for (const name of ['a/b', 'a\\b', '.', '..', 'x'.repeat(201)]) {
       expect(await callTool(agent, 'create_page', { name, component: card.uid }), name)
         .toMatchObject({ isError: true, text: `pages/invalid-name: ${name}` })
@@ -125,7 +125,7 @@ describe('page tools', () => {
     })
   })
 
-  it('TOL-14, TOL-15: the preview URL is set; a page is built and deleted', async () => {
+  it('AGENT.TOOL-14, AGENT.TOOL-15: the preview URL is set; a page is built and deleted', async () => {
     const set = await useTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url: 'https://example.com/home' })
     expect(set.version).toBe(pageVersion('home'))
     expect(storedPage('home').previewURL).toBe('https://example.com/home')
@@ -141,7 +141,7 @@ describe('page tools', () => {
     expect(memory.has(treePath('home'))).toBe(false)
   })
 
-  it('TOL-14, NF36: set_preview_url refuses another scheme', async () => {
+  it('AGENT.TOOL-14, COMPONENTS.F-36: set_preview_url refuses another scheme', async () => {
     const before = storedPage('home')
 
     const refused = await setPreviewURL('javascript:alert(1)')
@@ -150,7 +150,7 @@ describe('page tools', () => {
     expect(storedPage('home')).toEqual(before)
   })
 
-  it('TOL-14: set_preview_url refuses a URL with credentials', async () => {
+  it('AGENT.TOOL-14: set_preview_url refuses a URL with credentials', async () => {
     const before = storedPage('home')
 
     const refused = await setPreviewURL('https://user:pass@site.example/')
@@ -159,7 +159,7 @@ describe('page tools', () => {
     expect(storedPage('home')).toEqual(before)
   })
 
-  it('TOL-14: set_preview_url stores an empty or a web URL', async () => {
+  it('AGENT.TOOL-14: set_preview_url stores an empty or a web URL', async () => {
     for (const url of ['', 'https://site.example/']) {
       const set = await useTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url })
 
@@ -168,7 +168,7 @@ describe('page tools', () => {
     }
   })
 
-  it('TRE-1, PGE-8, TOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {
+  it('COMPONENTS.TREE-1, COMPONENTS.PAGE-8, AGENT.TOOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {
     const strict = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Strict', [attribute.components('8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f', 'slot', [], { minItems: 2 })])
     const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
     storePublishedComponent(strict)
@@ -185,7 +185,7 @@ describe('page tools', () => {
     expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
     expect(memory.has(entryPath('home'))).toBe(true)
   })
-  it('TOL-17, PGE-14: set_values needs read on the collection of a reference it adds', async () => {
+  it('AGENT.TOOL-17, COMPONENTS.PAGE-14: set_values needs read on the collection of a reference it adds', async () => {
     const library = header('2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c', 'Library', [attribute.documentReference('5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', 'authors')])
     const AUTHORS = library.attributeOrder[0]
     storePublishedComponent(library)
@@ -216,7 +216,7 @@ describe('webhook URLs through the tools', () => {
     storePage({ ...pageEntry('home', 'root', [node('root', section, { [CHILDREN]: [] })]), webhookURLs: urls } as never)
   }
 
-  it('TOL-30: set_webhook_urls sets the URLs and returns the new version, with PGE-18\'s refusals', async () => {
+  it('AGENT.TOOL-30: set_webhook_urls sets the URLs and returns the new version, with COMPONENTS.PAGE-18\'s refusals', async () => {
     const depth = storedPage('home').history.length
 
     const set = await useTool(publisher, 'set_webhook_urls', { page: 'home', version: pageVersion('home'), urls: [URL_LISTED] })
@@ -234,27 +234,27 @@ describe('webhook URLs through the tools', () => {
     expect(storedPage('home').history).toHaveLength(depth)
   })
 
-  it('TOL-8: get_page shows webhookURLs only to an agent holding pages:publish', async () => {
+  it('AGENT.TOOL-8: get_page shows webhookURLs only to an agent holding pages:publish', async () => {
     listing([URL_LISTED])
 
     expect(await useTool(reader, 'get_page', { name: 'home' })).not.toHaveProperty('webhookURLs')
     expect((await useTool(publisher, 'get_page', { name: 'home' })).webhookURLs).toEqual([URL_LISTED])
   })
 
-  it('TRE-6: build_page answers built and webhooks', async () => {
+  it('COMPONENTS.TREE-6: build_page answers built and webhooks', async () => {
     expect(await useTool(agent, 'build_page', { page: 'home' }))
       .toEqual({ built: 'home', webhooks: { delivered: [], failed: [] } })
   })
 })
 
 describe('page tools and failures', () => {
-  it('TOL-8, TF10: every tool that takes a page names a missing one', async () => {
+  it('AGENT.TOOL-8, AGENT.F-10: every tool that takes a page names a missing one', async () => {
     for (const [tool, args] of MISSING_PAGE_CALLS) {
       expect(await callTool(agent, tool, args), tool).toMatchObject({ isError: true, text: 'pages/no-such-page: absent' })
     }
   })
 
-  it('TOL-8, TF10: a build names the missing page a link points to', async () => {
+  it('AGENT.TOOL-8, AGENT.F-10: a build names the missing page a link points to', async () => {
     const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
     storePublishedComponent(linky)
     storePage(pageEntry('home', 'root', [node('root', linky, { [linky.attributeOrder[0]]: [{ isExternal: false, pageName: 'gone' }] })]))
@@ -265,7 +265,7 @@ describe('page tools and failures', () => {
     expect(memory.has(treePath('home'))).toBe(false)
   })
 
-  it('TOL-30, TF12: setting webhook URLs under a damaged policy keeps the reason in the log', async () => {
+  it('AGENT.TOOL-30, AGENT.F-12: setting webhook URLs under a damaged policy keeps the reason in the log', async () => {
     const lines = captureConsole()
     policyState.damaged = true
 
@@ -277,7 +277,7 @@ describe('page tools and failures', () => {
     expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
   })
 
-  it('TJ3b, MCP-4: a storage failure while saving values answers a reference', async () => {
+  it('AGENT.J-3b, AGENT.ENDPOINT-4: a storage failure while saving values answers a reference', async () => {
     const lines = captureConsole()
     refuseStorage('uploadObject', '.genoacms/pages/entries/', 'denied for robot@project')
 

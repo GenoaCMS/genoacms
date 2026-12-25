@@ -11,7 +11,7 @@
   }
   const { schema }: Props = $props()
 
-  // CMP-14
+  // COMPONENTS.CATALOG-14
   const catalog: string[] = $derived(page.data.collections)
   const accepted = $derived(schema.items.properties.collection.enum ?? [])
   const offered = $derived([...catalog, ...accepted.filter(name => !catalog.includes(name))])

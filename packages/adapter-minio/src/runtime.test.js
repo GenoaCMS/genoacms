@@ -42,18 +42,18 @@ const page = (objects, next) => ({ objects, isTruncated: next !== undefined, nex
 const object = (name) => ({ name, size: 1, lastModified: new Date(0) })
 
 describe('the MinIO runtime', () => {
-  it('MIO-2: passes only defined options to the client', () => {
+  it('MINIO.STORAGE-2: passes only defined options to the client', () => {
     runtime.create(options, { name: 'm', resources: [] })
     expect(clients[0].options).toEqual({ endPoint: 'localhost', useSSL: false, accessKey: 'a', secretKey: 's' })
   })
 
-  it('MIO-2: builds one client per provider', () => {
+  it('MINIO.STORAGE-2: builds one client per provider', () => {
     runtime.create(options, { name: 'one', resources: [] })
     runtime.create({ ...options, endPoint: 'other' }, { name: 'two', resources: [] })
     expect(clients).toHaveLength(2)
   })
 
-  it('MIO-3, STOR-4: an unregistered bucket is refused before any client call, and bucketExists is never called', async () => {
+  it('MINIO.STORAGE-3, CONTRACT.STORAGE-4: an unregistered bucket is refused before any client call, and bucketExists is never called', async () => {
     const storage = await create()
     const other = ref('d/n')
     other.bucket = 'other'
@@ -78,7 +78,7 @@ describe('the MinIO runtime', () => {
     }
   })
 
-  it('MIO-4, STOR-5: reads the ETag from statObject, then the body', async () => {
+  it('MINIO.STORAGE-4, CONTRACT.STORAGE-5: reads the ETag from statObject, then the body', async () => {
     const storage = await create()
     const client = clients[0]
     const body = Readable.from([Buffer.from('abc')])
@@ -91,7 +91,7 @@ describe('the MinIO runtime', () => {
     expect(client.statObject.mock.invocationCallOrder[0]).toBeLessThan(client.getObject.mock.invocationCallOrder[0])
   })
 
-  it('MIO-4, STOR-16: NoSuchKey or NotFound rejects with ObjectNotFoundError', async () => {
+  it('MINIO.STORAGE-4, CONTRACT.STORAGE-16: NoSuchKey or NotFound rejects with ObjectNotFoundError', async () => {
     const storage = await create()
     const client = clients[0]
     const missing = async () => {
@@ -113,7 +113,7 @@ describe('the MinIO runtime', () => {
     expect(fromBody.message).toBe('storage/not-found: b/d/n')
   })
 
-  it('MIO-5, STOR-9: the public URL follows useSSL and the port', async () => {
+  it('MINIO.STORAGE-5, CONTRACT.STORAGE-9: the public URL follows useSSL and the port', async () => {
     const secure = await create({ endPoint: 'h', port: 9000, useSSL: true })
     expect(await secure.getPublicURL(ref('a/b.txt'))).toBe('https://h:9000/b/a%2Fb.txt')
     const plain = await create({ endPoint: 'h', port: undefined, useSSL: false })
@@ -124,7 +124,7 @@ describe('the MinIO runtime', () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-01-01T00:00:00Z')) })
     afterEach(() => { vi.useRealTimers() })
 
-    it('MIO-6, STOR-9: presigns for the seconds until expires', async () => {
+    it('MINIO.STORAGE-6, CONTRACT.STORAGE-9: presigns for the seconds until expires', async () => {
       const storage = await create()
       const client = clients[0]
       client.presignedGetObject.mockResolvedValueOnce('https://signed.example/u')
@@ -135,7 +135,7 @@ describe('the MinIO runtime', () => {
     })
   })
 
-  it('MIO-7, STOR-7: ifAbsent and ifVersion are sent as If-None-Match and If-Match on one PUT of known size', async () => {
+  it('MINIO.STORAGE-7, CONTRACT.STORAGE-7: ifAbsent and ifVersion are sent as If-None-Match and If-Match on one PUT of known size', async () => {
     const storage = await create()
     const client = clients[0]
     const payloads = {
@@ -181,7 +181,7 @@ describe('the MinIO runtime', () => {
     expect(gone.reason).toBe('object changed since it was read')
   })
 
-  it('MIO-8, STOR-10: a move copies then removes; a failed copy removes nothing', async () => {
+  it('MINIO.STORAGE-8, CONTRACT.STORAGE-10: a move copies then removes; a failed copy removes nothing', async () => {
     const storage = await create()
     const client = clients[0]
     await storage.moveObject(ref('d/old.txt'), 'd/new.txt')
@@ -198,7 +198,7 @@ describe('the MinIO runtime', () => {
     expect(client.removeObjects).not.toHaveBeenCalled()
   })
 
-  it('MIO-8, STOR-10, STOR-16: a delete of a missing object rejects with ObjectNotFoundError and removes nothing', async () => {
+  it('MINIO.STORAGE-8, CONTRACT.STORAGE-10, CONTRACT.STORAGE-16: a delete of a missing object rejects with ObjectNotFoundError and removes nothing', async () => {
     const storage = await create()
     const client = clients[0]
     for (const code of ['NotFound', 'NoSuchKey']) {
@@ -211,7 +211,7 @@ describe('the MinIO runtime', () => {
     expect(client.removeObjects).not.toHaveBeenCalled()
   })
 
-  it('MIO-9, STOR-11: one listObjectsV2Query with the prefix as given; the old placeholder hidden; next only when truncated', async () => {
+  it('MINIO.STORAGE-9, CONTRACT.STORAGE-11: one listObjectsV2Query with the prefix as given; the old placeholder hidden; next only when truncated', async () => {
     const storage = await create()
     const client = clients[0]
     client.listObjectsV2Query.mockResolvedValueOnce({
@@ -241,7 +241,7 @@ describe('the MinIO runtime', () => {
     expect(last.files.map(file => file.name)).toEqual(['dir/a.txt'])
   })
 
-  it('MIO-10, STOR-12: a directory is the empty object of its name', async () => {
+  it('MINIO.STORAGE-10, CONTRACT.STORAGE-12: a directory is the empty object of its name', async () => {
     const storage = await create()
     const client = clients[0]
     await storage.createDirectory(ref('dir/'))
@@ -251,7 +251,7 @@ describe('the MinIO runtime', () => {
     expect(Buffer.from(call[2]).length).toBe(0)
   })
 
-  it('MIO-11, STOR-13: deletes page by page, resolves after the last removal, and rejects with the first error', async () => {
+  it('MINIO.STORAGE-11, CONTRACT.STORAGE-13: deletes page by page, resolves after the last removal, and rejects with the first error', async () => {
     const storage = await create()
     const client = clients[0]
     const log = []
@@ -295,7 +295,7 @@ describe('the MinIO runtime', () => {
     expect(client.removeObjects).not.toHaveBeenCalled()
   })
 
-  it('MIO-11, STOR-13: a key removeObjects reports as failed rejects with storage/delete-failed', async () => {
+  it('MINIO.STORAGE-11, CONTRACT.STORAGE-13: a key removeObjects reports as failed rejects with storage/delete-failed', async () => {
     const storage = await create()
     const client = clients[0]
     client.listObjectsV2Query.mockResolvedValueOnce(page([object('d/1')]))
@@ -303,7 +303,7 @@ describe('the MinIO runtime', () => {
     await expect(storage.deleteDirectory(ref('d/'))).rejects.toThrow(/^storage\/delete-failed: b\/d\/1: InternalError$/)
   })
 
-  it('MIO-12, STOR-14: lists first, then moves one at a time, literally, and stops at the first failure', async () => {
+  it('MINIO.STORAGE-12, CONTRACT.STORAGE-14: lists first, then moves one at a time, literally, and stops at the first failure', async () => {
     const storage = await create()
     const client = clients[0]
     const log = []
@@ -345,7 +345,7 @@ describe('the MinIO runtime', () => {
     expect(removedAfterFailure).toEqual(['d/a'])
   })
 
-  it('MIO-13, STOR-15: errors propagate unchanged, and nothing is written to the console', async () => {
+  it('MINIO.STORAGE-13, CONTRACT.STORAGE-15: errors propagate unchanged, and nothing is written to the console', async () => {
     const consoleMethods = ['log', 'info', 'warn', 'error', 'debug']
     const spies = consoleMethods.map(method => vi.spyOn(console, method).mockImplementation(() => {}))
     try {
@@ -391,14 +391,14 @@ describe('the MinIO runtime', () => {
     }
   })
 
-  it('STOR-2: the adapter has the ten methods, for the buckets it was given', async () => {
+  it('CONTRACT.STORAGE-2: the adapter has the ten methods, for the buckets it was given', async () => {
     const storage = await create()
     const methods = ['getObject', 'getSignedURL', 'getPublicURL', 'uploadObject', 'moveObject', 'deleteObject', 'listDirectory', 'createDirectory', 'deleteDirectory', 'moveDirectory']
     expect(Object.keys(storage).sort()).toEqual([...methods].sort())
     for (const method of methods) expect(storage[method], method).toBeTypeOf('function')
   })
 
-  it('STOR-3: names are used as given', async () => {
+  it('CONTRACT.STORAGE-3: names are used as given', async () => {
     const storage = await create()
     const client = clients[0]
     const names = ['a//b', './a', 'a/../b', ' Mixed Case/ä B.TXT ']
@@ -416,14 +416,14 @@ describe('the MinIO runtime', () => {
     expect(client.listObjectsV2Query.mock.calls.map(call => call[1])).toEqual(['a//', 'a/../'])
   })
 
-  it('STOR-7: a write resolves to undefined, whatever its condition', async () => {
+  it('CONTRACT.STORAGE-7: a write resolves to undefined, whatever its condition', async () => {
     const storage = await create()
     expect(await storage.uploadObject(ref('n'), 'x', {})).toBeUndefined()
     expect(await storage.uploadObject(ref('n'), 'x', { ifAbsent: true })).toBeUndefined()
     expect(await storage.uploadObject(ref('n'), 'x', { ifVersion: 'v' })).toBeUndefined()
   })
 
-  it('STOR-9: neither URL asks the server whether the object exists', async () => {
+  it('CONTRACT.STORAGE-9: neither URL asks the server whether the object exists', async () => {
     const storage = await create()
     const client = clients[0]
     await storage.getPublicURL(ref('never-written'))
@@ -432,7 +432,7 @@ describe('the MinIO runtime', () => {
     expect(client.getObject).not.toHaveBeenCalled()
   })
 
-  it('STOR-10: a move and a delete resolve to undefined', async () => {
+  it('CONTRACT.STORAGE-10: a move and a delete resolve to undefined', async () => {
     const storage = await create()
     expect(await storage.moveObject(ref('n'), 'm')).toBeUndefined()
     expect(await storage.deleteObject(ref('n'))).toBeUndefined()
@@ -461,7 +461,7 @@ describe('a denial by the S3-compatible server', () => {
     ['moveDirectory copy', 'd/', (client, failure) => { listed(client); client.copyObject.mockRejectedValueOnce(failure) }, storage => storage.moveDirectory(ref('d/'), 'e/')]
   ]
 
-  it('STOR-17, MIO-4, MIO-7, MIO-11, MIO-13: MinIO AccessDenied rejects with StorageAccessDeniedError preserving cause', async () => {
+  it('CONTRACT.STORAGE-17, MINIO.STORAGE-4, MINIO.STORAGE-7, MINIO.STORAGE-11, MINIO.STORAGE-13: MinIO AccessDenied rejects with StorageAccessDeniedError preserving cause', async () => {
     const storage = await create()
     for (const [name, denied, arrange, call] of cases) {
       const failure = s3Error('AccessDenied')
@@ -473,7 +473,7 @@ describe('a denial by the S3-compatible server', () => {
     }
   })
 
-  it('STOR-17, MIO-11: a key removeObjects denies rejects naming the key, with the failure as cause', async () => {
+  it('CONTRACT.STORAGE-17, MINIO.STORAGE-11: a key removeObjects denies rejects naming the key, with the failure as cause', async () => {
     const storage = await create()
     const client = clients[0]
     const failure = { Key: 'd/1', Code: 'AccessDenied', Message: 'denied' }
@@ -489,7 +489,7 @@ describe('a denial by the S3-compatible server', () => {
     await expect(storage.deleteDirectory(ref('d/'))).rejects.toThrow(/^storage\/access-denied: b\/d\/$/)
   })
 
-  it('STOR-15, MIO-13: an error that is not a denial propagates unchanged from every method', async () => {
+  it('CONTRACT.STORAGE-15, MINIO.STORAGE-13: an error that is not a denial propagates unchanged from every method', async () => {
     const storage = await create()
     const failure = s3Error('SlowDown')
     for (const [name, , arrange, call] of cases) {

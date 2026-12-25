@@ -35,7 +35,7 @@
   const references = $derived(data.value ?? [])
   const accepted = $derived(data.schema.items.properties.collection.enum)
 
-  // PGE-17
+  // COMPONENTS.PAGE-17
   const readStoredReferences = useStoredReferences()
   const openedWith = new Set(untrack(() => data.value ?? []).map(keyOf))
   const reads: Record<string, Promise<Read | undefined>> = {}
@@ -70,7 +70,7 @@
     return (reads[keyOf(reference)] ??= readDocument(reference))
   }
 
-  // PGE-16
+  // COMPONENTS.PAGE-16
   const referencesOutside = (collection: string): DocumentReferenceValue[] =>
     references.filter(reference => reference.collection !== collection)
 
@@ -106,7 +106,7 @@
     channel.send('selectionKill')
   }
 
-  // PCK-1, PCK-2
+  // COLLECTIONS.PICKER-1, COLLECTIONS.PICKER-2
   function openPicker (collection: string): Picker {
     const selectionId = crypto.randomUUID()
     const channel = new ITC(selectionId)

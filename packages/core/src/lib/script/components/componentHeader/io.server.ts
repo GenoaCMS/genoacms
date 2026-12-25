@@ -59,7 +59,7 @@ import { identifierSegment } from '../identifiers.server'
 const headerDirectory = join('.genoacms', 'components', 'headers/')
 const matchesHeaderSchema = validator(componentHeaderSchema, { includeErrors: true })
 
-// CMP-4
+// COMPONENTS.CATALOG-4
 const validateComponentHeader = (stored: Json): boolean =>
   matchesHeaderSchema(stored) && isHeaderConsistent(stored as unknown as ComponentHeader)
 
@@ -81,7 +81,7 @@ const historyPath = (reference: ComponentHeaderReference): string =>
  * it, and a read that cannot tell absence from failure would be the bug it exists to fix.
  *
  * Absence is `ObjectNotFoundError`, and a stored object that is not valid JSON counts as absent too
- * (CMP-4, CMP-7). Any other failure is an outage and propagates (CMP-7).
+ * (COMPONENTS.CATALOG-4, COMPONENTS.CATALOG-7). Any other failure is an outage and propagates (COMPONENTS.CATALOG-7).
  */
 const toleratingAbsence = async <T>(operation: () => Promise<T>): Promise<T | undefined> => {
   try {
@@ -140,7 +140,7 @@ const getComponentHeader = async (reference: ComponentHeaderReference): Promise<
   return stored as unknown as ComponentHeader
 }
 
-/** HIS-2: a valid stored header with the version it was read at, or `null`. */
+/** COMPONENTS.HISTORY-2: a valid stored header with the version it was read at, or `null`. */
 const getComponentHeaderVersioned = async (
   reference: ComponentHeaderReference
 ): Promise<{ header: ComponentHeader, version?: string } | null> => {

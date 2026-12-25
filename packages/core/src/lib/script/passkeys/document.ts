@@ -1,6 +1,6 @@
 import { isLabel } from '@genoacms/config'
 
-// PKY-1
+// PASSKEYS.KEY-1
 
 interface Passkey { id: string, publicKey: string, name: string, addedAt: number }
 interface Person { email?: string, passkeys: Passkey[], link?: { tokenHash: string, expiresAt: number }, endedAt?: number }
@@ -77,13 +77,13 @@ function repeatedIdProblem ({ people }: PasskeyDocument): string | undefined {
   return new Set(ids).size === ids.length ? undefined : 'a passkey id is there twice'
 }
 
-/** PKY-1. Refuses unknown members, never drops them. */
+/** PASSKEYS.KEY-1. Refuses unknown members, never drops them. */
 function parsePasskeyDocument (payload: unknown): ParsedDocument {
   const reason = shape(payload) ?? repeatedIdProblem(payload as PasskeyDocument)
   return reason === undefined ? { ok: true, document: payload as PasskeyDocument } : { ok: false, reason }
 }
 
-/** `sequence` 0, nobody. What an instance without a stored document reads (PKY-2). */
+/** `sequence` 0, nobody. What an instance without a stored document reads (PASSKEYS.KEY-2). */
 const emptyDocument = (): PasskeyDocument => ({ sequence: 0, endedAt: 0, people: {} })
 
 /** Only a member of the document's own, never an inherited one. */

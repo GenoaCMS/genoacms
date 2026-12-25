@@ -29,7 +29,7 @@ const CANONICAL_TREE = '{"component":"Page","data":{"body":[{"component":"Card",
 const TREE_HEX = '3408ff810bbb017ac68c7981f9ad393ae3f5d2ec99cbecd2839c0fda547cad3b'
 
 describe('a page event', () => {
-  it('EVT-1: a page event is a genoacms.pageWebhook.v1 envelope with exactly the five members', async () => {
+  it('WEBHOOKS.EVENT-1: a page event is a genoacms.pageWebhook.v1 envelope with exactly the five members', async () => {
     const { signPageEvent } = await events()
     const now = new Date('2026-12-13T10:20:30.400Z')
 
@@ -41,7 +41,7 @@ describe('a page event', () => {
     expect(payload).toStrictEqual({ event: 'page.built', deliveryId: DELIVERY, page: 'home', treeDigest: TREE_DIGEST, sentAt: now.toISOString() })
   })
 
-  it('EVT-1: two signings of one delivery share the deliveryId and differ in sentAt', async () => {
+  it('WEBHOOKS.EVENT-1: two signings of one delivery share the deliveryId and differ in sentAt', async () => {
     const { newDeliveryId, signPageEvent } = await events()
     const made = [newDeliveryId(), newDeliveryId()]
 
@@ -55,7 +55,7 @@ describe('a page event', () => {
     expect(second.payload.sentAt).not.toBe(first.payload.sentAt)
   })
 
-  it('EVT-2: the tree digest is the SHA-256 of the tree\'s canonical form, in hex', async () => {
+  it('WEBHOOKS.EVENT-2: the tree digest is the SHA-256 of the tree\'s canonical form, in hex', async () => {
     const { pageTreeDigest } = await events()
     const expected = createHash('sha256').update(CANONICAL_TREE, 'utf8').digest('hex')
 

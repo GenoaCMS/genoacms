@@ -7,12 +7,12 @@ import runtime from '../../src/authentication/identity-platform/runtime.js'
 import { enabled, projectId, runId } from './gcp.js'
 import { unusedCodesOf } from './totp.js'
 
-// GU10, GU11
+// GCP.U-10, GCP.U-11
 const identityEnabled = enabled && process.env.GENOACMS_TEST_GCP_IDENTITY === '1'
 
 const TOOLKIT = 'https://identitytoolkit.googleapis.com'
 const ADMIN = `${TOOLKIT}/v1/projects/${projectId}/accounts`
-// AUTH-11: Google accepts each code once, so a test may wait for the next ones
+// GCP.SIGNIN-11: Google accepts each code once, so a test may wait for the next ones
 const CODE_TIMEOUT = 120_000
 const ctx = { name: 'contract', resources: [] }
 
@@ -125,28 +125,28 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
 
   afterAll(deleteCreated, 60_000)
 
-  it('AUTH-2, AUTH-3: signs a user in with the runtime identity', async () => {
+  it('GCP.SIGNIN-2, GCP.SIGNIN-3: signs a user in with the runtime identity', async () => {
     expect(await signIn(provider, identity.email, identity.password)).toEqual({ subject: identity.subject, email: identity.email })
   })
 
-  it('AUTH-5: a wrong password, an unknown email and a disabled user are rejected for credentials', async () => {
+  it('GCP.SIGNIN-5: a wrong password, an unknown email and a disabled user are rejected for credentials', async () => {
     expect(await signIn(provider, identity.email, `${identity.password}-wrong`)).toEqual({ rejected: 'credentials' })
     expect(await signIn(provider, `nobody-${runId}@genoacms-contract.example.com`, identity.password)).toEqual({ rejected: 'credentials' })
     expect(await signIn(provider, disabled.email, disabled.password)).toEqual({ rejected: 'credentials' })
   })
 
-  it('AUTH-7: an invalid API key is a provider failure, not a rejection', async () => {
+  it('GCP.SIGNIN-7: an invalid API key is a provider failure, not a rejection', async () => {
     const keyed = runtime.create({ projectId, apiKey: 'genoacms-contract-invalid-key' }, ctx) as Adapter
     await expect(signIn(keyed, identity.email, identity.password)).rejects.toThrow(/^authentication\/provider-failed: 400 /)
   })
 
-  it('AUTH-10: looks a user up, and finds neither an unknown nor a disabled one', async () => {
+  it('GCP.SIGNIN-10: looks a user up, and finds neither an unknown nor a disabled one', async () => {
     expect(await provider.getIdentity(identity.subject)).toEqual({ subject: identity.subject, email: identity.email })
     expect(await provider.getIdentity(`nobody${runId}`)).toBeNull()
     expect(await provider.getIdentity(disabled.subject)).toBeNull()
   })
 
-  it('AUTH-4, AUTH-11: a code from an app completes the sign-in', async () => {
+  it('GCP.SIGNIN-4, GCP.SIGNIN-11: a code from an app completes the sign-in', async () => {
     const challenge = await signIn(providerWithKey, withApp.email, withApp.password) as Challenge
     expect(challenge).toEqual({
       options: [{ id: withApp.option, label: 'Contract app', step: { kind: 'form', fields: [{ name: 'code', label: 'Code from the app', type: 'code' }] } }],
@@ -158,21 +158,21 @@ describe.skipIf(fixture === undefined)('Identity Platform, against the real serv
     expect(await enterCode(withApp, challenge.state, code)).toEqual({ subject: withApp.subject, email: withApp.email })
   }, CODE_TIMEOUT)
 
-  it('AUTH-4: without an API key the user\'s sign-in names the missing option', async () => {
+  it('GCP.SIGNIN-4: without an API key the user\'s sign-in names the missing option', async () => {
     await expect(signIn(provider, withApp.email, withApp.password)).rejects.toThrow(/^authentication\/missing-api-key: a second factor needs the option apiKey$/)
   })
 
-  it('AUTH-11: an account disabled after the password is refused', async () => {
+  it('GCP.SIGNIN-11: an account disabled after the password is refused', async () => {
     const { state } = await signIn(providerWithKey, disabledLater.email, disabledLater.password) as Challenge
     await disable(disabledLater.subject)
     expect(await enterCode(disabledLater, state, await disabledLater.nextCode())).toEqual({ rejected: 'disabled' })
   }, CODE_TIMEOUT)
 
-  it('AUTH-11: a pending credential Google does not know is expired', async () => {
+  it('GCP.SIGNIN-11: a pending credential Google does not know is expired', async () => {
     expect(await enterCode(withApp, 'nonsense', '123456')).toEqual({ rejected: 'expired' })
   })
 
-  describe('CONF-4: Identity Platform conformance', () => {
+  describe('CONTRACT.CONFORMANCE-4: Identity Platform conformance', () => {
     if (fixture === undefined) return
     const { steps, ...known } = signingIn(withApp)
     const codeStep = { option: withApp.option, values: async () => ({ code: await withApp.nextCode() }) }

@@ -16,7 +16,7 @@
     pageName: initial.isExternal ? '' : initial.pageName
   })
 
-  // PGE-12
+  // COMPONENTS.PAGE-12
   function selectedLink (): LinkAttributeValue {
     return draft.isExternal
       ? { isExternal: true, url: draft.url }

@@ -26,7 +26,7 @@ import { requireAuthContext } from '#lib/script/authorization/request.server.js'
  * depends on it", and the two lead to opposite decisions.
  */
 export const pagesPinningComponent = query('unchecked', async (uid: string) => {
-  const ctx = requireAuthContext(getRequestEvent().locals) // ENF-2
+  const ctx = requireAuthContext(getRequestEvent().locals) // ACCESS.CHECK-2
 
   try {
     const dependents = await listUserPagesPinningComponent(ctx, uid)

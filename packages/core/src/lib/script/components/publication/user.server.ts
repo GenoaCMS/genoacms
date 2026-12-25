@@ -85,7 +85,7 @@ const getUserPublishedComponent = async (
  * and can be used, which is the same order of fact as which components exist. A principal composing
  * a page needs it and is not thereby permitted to change anything.
  *
- * Not `async`: a refusal throws before any read starts, rather than as a rejected promise (ND14).
+ * Not `async`: a refusal throws before any read starts, rather than as a rejected promise (COMPONENTS.D-14).
  */
 const listUserComposableComponents = (
   ctx: AuthContext,

@@ -21,7 +21,7 @@ const ACTIVITY_TIMEOUT_MS = 3_000
 
 type Refusable = { ok: true } | { ok: false, reason: string }
 
-// LOG-1, LOG-2, LOG-3
+// ACTIVITY.LOG-1, ACTIVITY.LOG-2, ACTIVITY.LOG-3
 async function signAndWrite (actor: Actor, action: string, target: () => ActivityTarget, outcome: ActivityOutcome, error?: string): Promise<void> {
   const logging = await host.logging()
   if (logging === undefined) return
@@ -31,7 +31,7 @@ async function signAndWrite (actor: Actor, action: string, target: () => Activit
   await logging.write(toLogRecord(entry, sign(ACTIVITY_ENTRY_TYPE, entry as unknown as JsonValue, key)))
 }
 
-// LOG-3
+// ACTIVITY.LOG-3
 async function withinTimeout (work: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -47,27 +47,27 @@ async function withinTimeout (work: Promise<void>): Promise<void> {
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-// ACT-5, LOG-3
+// ACTIVITY.RECORD-5, ACTIVITY.LOG-3
 async function recordEntry (actor: Actor, action: string, target: () => ActivityTarget, outcome: ActivityOutcome, error?: string): Promise<void> {
   try {
     await withinTimeout(signAndWrite(actor, action, target, outcome, error))
   } catch (failure) {
-    console.error(`[genoacms:activity] unrecorded: ${action}: ${messageOf(failure)}`) // ACT-5
+    console.error(`[genoacms:activity] unrecorded: ${action}: ${messageOf(failure)}`) // ACTIVITY.RECORD-5
   }
 }
 
-/** Signs one entry and writes it, awaited and fail-open: a failure is logged, never thrown (ACT-5, LOG-3). */
+/** Signs one entry and writes it, awaited and fail-open: a failure is logged, never thrown (ACTIVITY.RECORD-5, ACTIVITY.LOG-3). */
 async function recordActivity (actor: Actor, action: string, target: ActivityTarget, outcome: ActivityOutcome, error?: string): Promise<void> {
   await recordEntry(actor, action, () => target, outcome, error)
 }
 
-// ACT-2
+// ACTIVITY.RECORD-2
 async function recordFailure (ctx: AuthContext, action: string, target: ActivityTarget, error: unknown): Promise<void> {
   if (error instanceof PermissionDeniedError) return
   await recordActivity(buildActor(ctx), action, target, 'failed', errorCodeOf(error))
 }
 
-// ACT-2, ACT-4
+// ACTIVITY.RECORD-2, ACTIVITY.RECORD-4
 async function failureRecorded<T> (ctx: AuthContext, action: () => string, target: ActivityTarget, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
@@ -77,7 +77,7 @@ async function failureRecorded<T> (ctx: AuthContext, action: () => string, targe
   }
 }
 
-/** Runs a change and records it once it settled; a denial is left to the boundary (ACT-2, ACT-4). */
+/** Runs a change and records it once it settled; a denial is left to the boundary (ACTIVITY.RECORD-2, ACTIVITY.RECORD-4). */
 async function recordChange<T> (
   ctx: AuthContext,
   action: string,
@@ -91,7 +91,7 @@ async function recordChange<T> (
 }
 
 /**
- * As `recordChange`, for a change that reports a refusal as `{ ok: false, reason }` (ACT-2). An
+ * As `recordChange`, for a change that reports a refusal as `{ ok: false, reason }` (ACTIVITY.RECORD-2). An
  * `action` given as a function is asked once the change settled.
  */
 async function recordResultChange<T extends Refusable> (
@@ -109,7 +109,7 @@ async function recordResultChange<T extends Refusable> (
 
 const items = <T> (failed: SelectionOutcome<T>['failed']): T[] => failed.map(({ item }) => item)
 
-/** Records an operation on a selection: one entry for the items done, one for those that failed (ACT-2). */
+/** Records an operation on a selection: one entry for the items done, one for those that failed (ACTIVITY.RECORD-2). */
 async function recordSelection<T> (
   ctx: AuthContext,
   action: string,
@@ -129,14 +129,14 @@ const deniedTarget = ({ permission, resource }: PermissionDeniedError): Activity
 
 const recordedDenials = new WeakSet<PermissionDeniedError>()
 
-/** Records the denial that ends a request or an MCP tool call, once however many boundaries it passes (ACT-4). */
+/** Records the denial that ends a request or an MCP tool call, once however many boundaries it passes (ACTIVITY.RECORD-4). */
 async function recordDenial (ctx: AuthContext, error: PermissionDeniedError): Promise<void> {
   if (recordedDenials.has(error)) return
   recordedDenials.add(error)
   await recordActivity(buildActor(ctx), 'permission.denied', deniedTarget(error), 'denied')
 }
 
-/** Records `error` when it is a denial and a principal is known (ACT-4). */
+/** Records `error` when it is a denial and a principal is known (ACTIVITY.RECORD-4). */
 async function recordIfDenied (ctx: AuthContext | undefined, error: unknown): Promise<void> {
   if (ctx !== undefined && error instanceof PermissionDeniedError) await recordDenial(ctx, error)
 }

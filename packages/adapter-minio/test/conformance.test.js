@@ -5,7 +5,7 @@ import runtime from '../src/runtime.js'
 
 const READY_ATTEMPTS = 30
 
-/** Waits for the server, then creates the bucket the suite runs in, if it is missing (MF2). */
+/** Waits for the server, then creates the bucket the suite runs in, if it is missing (MINIO.F-2). */
 async function ensureBucket (options, bucket) {
   const client = new Minio.Client(options)
   for (let attempt = 1; ; attempt++) {
@@ -31,7 +31,7 @@ if (process.env.GENOACMS_TEST_MINIO === '1') {
   }
   await ensureBucket(Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)), bucket)
   const storage = runtime.create(options, { name: 'conformance', resources: [bucket] })
-  describe('MIO-4, MIO-7, MIO-8, MIO-9, MIO-10, MIO-11, MIO-12: MinIO conformance', () => { runStorageConformance(storage, { bucket }) })
+  describe('MINIO.STORAGE-4, MINIO.STORAGE-7, MINIO.STORAGE-8, MINIO.STORAGE-9, MINIO.STORAGE-10, MINIO.STORAGE-11, MINIO.STORAGE-12: MinIO conformance', () => { runStorageConformance(storage, { bucket }) })
 } else {
   describe.skip('MinIO conformance (set GENOACMS_TEST_MINIO=1)', () => { it('runs against a real MinIO', () => {}) })
 }

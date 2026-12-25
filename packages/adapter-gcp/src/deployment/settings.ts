@@ -1,6 +1,6 @@
 type Ingress = 'all' | 'internal' | 'internal-and-gclb'
 
-/** The function's settings, as the gcp target's options name them (architecture GD3). */
+/** The function's settings, as the gcp target's options name them (architecture GCP.D-3). */
 export interface FunctionSettings {
   runtime?: string
   memory?: string
@@ -9,18 +9,18 @@ export interface FunctionSettings {
   maxInstances?: number
   ingress?: Ingress
   serviceAccount?: string
-  /** Unless false, the deploy grants allUsers roles/run.invoker on the function's Cloud Run service (architecture GD15). */
+  /** Unless false, the deploy grants allUsers roles/run.invoker on the function's Cloud Run service (architecture GCP.D-15). */
   allowUnauthenticated?: boolean
-  /** Given to the build as SvelteKit's paths.origin: the origin browsers use, when a proxy rewrites the forwarded host (architecture GD5). */
+  /** Given to the build as SvelteKit's paths.origin: the origin browsers use, when a proxy rewrites the forwarded host (architecture GCP.D-5). */
   origin?: string
-  /** Set as XFF_DEPTH: which X-Forwarded-For entry, from the right, is the client (architecture GD5). */
+  /** Set as XFF_DEPTH: which X-Forwarded-For entry, from the right, is the client (architecture GCP.D-5). */
   xffDepth?: number
 }
 
 const SETTING_KEYS: readonly string[] = ['runtime', 'memory', 'timeoutSeconds', 'minInstances', 'maxInstances', 'ingress', 'serviceAccount', 'allowUnauthenticated', 'origin', 'xffDepth']
 const DEFAULT_RUNTIME = 'nodejs24'
 
-// DEP-1, DEP-3
+// GCP.DEPLOYMENT-1, GCP.DEPLOYMENT-3
 const INGRESS_SETTING_BY_OPTION: Record<Ingress, number> = { all: 1, internal: 2, 'internal-and-gclb': 3 }
 
 const isInteger = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): boolean =>
@@ -28,7 +28,7 @@ const isInteger = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): 
 
 const matches = (value: unknown, pattern: RegExp): boolean => typeof value === 'string' && pattern.test(value)
 
-// DEP-4, DEP-14
+// GCP.DEPLOYMENT-4, GCP.DEPLOYMENT-14
 const RULES: Record<string, [(value: unknown) => boolean, string]> = {
   runtime: [value => matches(value, /^nodejs\d+$/), "runtime must be a Node.js runtime such as 'nodejs24'"],
   memory: [value => matches(value, /^\d+(M|Mi|G|Gi)$/), "memory must be a size such as '512Mi' or '1Gi'"],
@@ -48,7 +48,7 @@ function instanceOrder (options: Record<string, unknown>): string[] {
   return (min as number) > (max as number) ? ['minInstances must not exceed maxInstances'] : []
 }
 
-// DEP-4, DEP-14
+// GCP.DEPLOYMENT-4, GCP.DEPLOYMENT-14
 function validateSettings (options: unknown): string[] {
   const record = typeof options === 'object' && options !== null ? options as Record<string, unknown> : {}
   const reasons = SETTING_KEYS
@@ -57,12 +57,12 @@ function validateSettings (options: unknown): string[] {
   return [...reasons, ...instanceOrder(record)]
 }
 
-// DEP-3, DEP-10
+// GCP.DEPLOYMENT-3, GCP.DEPLOYMENT-10
 function buildConfig (settings: FunctionSettings, storageSource: object): object {
   return { entryPoint: 'genoacms', runtime: settings.runtime ?? DEFAULT_RUNTIME, source: { storageSource } }
 }
 
-// DEP-10, DEP-14, GQ1, GD8
+// GCP.DEPLOYMENT-10, GCP.DEPLOYMENT-14, GCP.Q-1, GCP.D-8
 function environmentVariables (settings: FunctionSettings): Record<string, string> {
   return {
     NODE_ENV: 'production',
@@ -71,7 +71,7 @@ function environmentVariables (settings: FunctionSettings): Record<string, strin
   }
 }
 
-// DEP-3, DEP-10, GD3
+// GCP.DEPLOYMENT-3, GCP.DEPLOYMENT-10, GCP.D-3
 function serviceConfig (settings: FunctionSettings): object {
   return {
     minInstanceCount: settings.minInstances ?? 0,

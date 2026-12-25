@@ -3,7 +3,7 @@ import { clientAddressOf } from '#lib/script/authorization/context.js'
 import { host } from '#lib/script/host.server.js'
 import { credentialOf } from '#lib/script/passkeys/credentialOf.js'
 
-// PKY-8, PKY-9, AUTHN-12
+// PASSKEYS.KEY-8, PASSKEYS.KEY-9, CONTRACT.SIGNIN-12
 
 function refuseUnconfigured (): void {
   if (host.passkeys === undefined) error(404)

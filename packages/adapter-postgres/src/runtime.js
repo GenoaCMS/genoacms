@@ -19,7 +19,7 @@ const TEXT_COLUMN_TYPES = ['text', 'character varying', 'character']
 const withoutUndefined = (options) => Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined))
 
 /**
- * DATA-8: a field name taken literally, as SQL text for knex.raw.
+ * CONTRACT.DATABASE-8: a field name taken literally, as SQL text for knex.raw.
  *
  * @param {string} name
  * @returns {string}
@@ -30,7 +30,7 @@ const JSON_COLUMN_TYPES = ['json', 'jsonb']
 const INVALID_TEXT_REPRESENTATION = '22P02'
 
 /**
- * DATA-2: a string in a json column is written as the JSON text of the string.
+ * CONTRACT.DATABASE-2: a string in a json column is written as the JSON text of the string.
  *
  * @param {unknown} value
  * @param {string | undefined} dataType
@@ -42,7 +42,7 @@ const asColumnValue = (value, dataType) => {
 }
 
 /**
- * DATA-2, DATA-3
+ * CONTRACT.DATABASE-2, CONTRACT.DATABASE-3
  *
  * @param {CollectionReference} collection
  * @param {Record<string, unknown>} document
@@ -56,7 +56,7 @@ const columnsOf = (collection, document, columnTypes) => Object.fromEntries(
 )
 
 /**
- * DATA-5, DATA-7: an ID the column type refuses is an ID the store cannot hold.
+ * CONTRACT.DATABASE-5, CONTRACT.DATABASE-7: an ID the column type refuses is an ID the store cannot hold.
  *
  * @template T
  * @param {() => Promise<T>} work
@@ -73,7 +73,7 @@ const absentWhenUnstorable = async (work, absent) => {
 }
 
 /**
- * DATA-3
+ * CONTRACT.DATABASE-3
  *
  * @param {CollectionReference} collection
  * @param {Record<string, unknown>} document
@@ -85,7 +85,7 @@ const withoutKeyField = (collection, document) => {
 }
 
 /**
- * DATA-3
+ * CONTRACT.DATABASE-3
  *
  * @param {CollectionReference} collection
  * @param {Record<string, unknown>} row
@@ -96,7 +96,7 @@ const snapshotOf = (collection, row) => {
 }
 
 /**
- * DATA-9: the value of a column as the JSON type it holds, or NULL.
+ * CONTRACT.DATABASE-9: the value of a column as the JSON type it holds, or NULL.
  *
  * @param {'string' | 'number' | 'boolean'} type
  * @param {string} column
@@ -106,7 +106,7 @@ const jsonValue = (type, column) =>
   `(CASE WHEN jsonb_typeof(to_jsonb(${column})) = '${JSON_TYPES[type]}' THEN (to_jsonb(${column}) #>> '{}')${CASTS[type]} END)`
 
 /**
- * DATA-9
+ * CONTRACT.DATABASE-9
  *
  * @param {'string' | 'number' | 'boolean'} type
  * @param {string} column
@@ -115,7 +115,7 @@ const jsonValue = (type, column) =>
 const typedValue = (type, column) => `${jsonValue(type, column)}${type === 'string' ? ' COLLATE "C"' : ''}`
 
 /**
- * DATA-9
+ * CONTRACT.DATABASE-9
  *
  * @param {import('knex').Knex.QueryBuilder} query
  * @param {CollectionReference} collection
@@ -132,7 +132,7 @@ const whereCondition = (query, collection, { field, operator, value }) => {
 }
 
 /**
- * DATA-13
+ * CONTRACT.DATABASE-13
  *
  * @param {string} column
  * @param {string} dataType
@@ -141,7 +141,7 @@ const whereCondition = (query, collection, { field, operator, value }) => {
 const searchedValue = (column, dataType) => TEXT_COLUMN_TYPES.includes(dataType) ? column : jsonValue('string', column)
 
 /**
- * DATA-13
+ * CONTRACT.DATABASE-13
  *
  * @param {string} text
  * @returns {string}
@@ -149,7 +149,7 @@ const searchedValue = (column, dataType) => TEXT_COLUMN_TYPES.includes(dataType)
 const containingPattern = (text) => `%${text.replaceAll(/[\\%_]/g, character => `\\${character}`)}%`
 
 /**
- * DATA-13
+ * CONTRACT.DATABASE-13
  *
  * @param {import('knex').Knex.QueryBuilder} query
  * @param {Map<string, string>} columns
@@ -161,7 +161,7 @@ const whereSearch = (query, columns, { field, text }) => {
 }
 
 /**
- * DATA-10
+ * CONTRACT.DATABASE-10
  *
  * @param {import('knex').Knex.QueryBuilder} query
  * @param {CollectionReference} collection
@@ -175,7 +175,7 @@ const startingAfter = (query, collection, pageToken) => {
 }
 
 /**
- * DATA-9, DATA-13
+ * CONTRACT.DATABASE-9, CONTRACT.DATABASE-13
  *
  * @param {Map<string, string>} columns
  * @param {Array<Condition | SearchTerm>} filters
@@ -194,7 +194,7 @@ export default defineRuntime({
       const rows = await sql('information_schema.columns').select('column_name', 'data_type').where({ table_name: tableName }).whereRaw('table_schema = current_schema()')
       return new Map(rows.map(row => [row.column_name, row.data_type]))
     }
-    /** DATA-9 */
+    /** CONTRACT.DATABASE-9 */
     const tableColumns = (/** @type {string} */ tableName) => {
       if (!columnsByTable.has(tableName)) columnsByTable.set(tableName, readColumns(tableName))
       return /** @type {Promise<Map<string, string>>} */ (columnsByTable.get(tableName))
@@ -308,7 +308,7 @@ export default defineRuntime({
     }
 
     /**
-      * DATA-13
+      * CONTRACT.DATABASE-13
       *
       * @type {Adapter['textSearch']}
       */

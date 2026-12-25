@@ -11,7 +11,7 @@ const BOUNDS = [
 ] as const
 
 describe('the delivery settings', () => {
-  it('HKS-1: each setting is refused outside its bounds or when not an integer', async () => {
+  it('WEBHOOKS.SETTINGS-1: each setting is refused outside its bounds or when not an integer', async () => {
     const { parseStoredSettings } = await settings()
 
     for (const [setting, min, max] of BOUNDS) {
@@ -25,7 +25,7 @@ describe('the delivery settings', () => {
     }
   })
 
-  it('HKS-2: a declared setting wins, a stored one fills, a default completes', async () => {
+  it('WEBHOOKS.SETTINGS-2: a declared setting wins, a stored one fills, a default completes', async () => {
     const { effectiveSettings } = await settings()
 
     expect(effectiveSettings({ attempts: 1 }, { attempts: 5, budgetSeconds: 60 }))

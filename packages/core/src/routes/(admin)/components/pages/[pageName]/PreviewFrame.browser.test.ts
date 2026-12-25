@@ -64,7 +64,7 @@ const frames = (): NodeListOf<HTMLIFrameElement> => document.querySelectorAll('i
 const pause = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 100)) }
 
 describe('the preview frame', () => {
-  it('DRF-2: an empty preview URL shows no frame', async () => {
+  it('COMPONENTS.PREVIEW-2: an empty preview URL shows no frame', async () => {
     await show('')
 
     await expect.element(page.getByText('No preview URL set')).toBeVisible()
@@ -72,7 +72,7 @@ describe('the preview frame', () => {
     expect(issuePreviewGrant).not.toHaveBeenCalled()
   })
 
-  it('DRF-2, NF36: a javascript: preview URL is never framed', async () => {
+  it('COMPONENTS.PREVIEW-2, COMPONENTS.F-36: a javascript: preview URL is never framed', async () => {
     await show('javascript:parent.ran=1')
     await pause()
 
@@ -82,14 +82,14 @@ describe('the preview frame', () => {
     expect(issuePreviewGrant).not.toHaveBeenCalled()
   })
 
-  it('DRF-2: an http URL is framed', async () => {
+  it('COMPONENTS.PREVIEW-2: an http URL is framed', async () => {
     await show(SITE_URL)
 
     await expect.element(page.getByTitle('Preview')).toBeInTheDocument()
     expect(document.querySelector('iframe[title="Preview"]')?.getAttribute('src')).toBe(SITE_URL)
   })
 
-  it('DRF-4: a new origin starts with nothing shown', async () => {
+  it('COMPONENTS.PREVIEW-4: a new origin starts with nothing shown', async () => {
     const id = '00000000-0000-4000-8000-000000000000'
     vi.spyOn(crypto, 'randomUUID').mockReturnValue(id)
     const props = await show(SITE_URL)
@@ -168,7 +168,7 @@ const sentOf = (site: { postMessage: ReturnType<typeof vi.fn> }, kind: string): 
   site.postMessage.mock.calls.map(([message]) => message).filter(message => message.kind === kind)
 
 describe('the resizable preview box', () => {
-  it('DRF-2: dragging the edge sets a free width and the presets still apply', async () => {
+  it('COMPONENTS.PREVIEW-2: dragging the edge sets a free width and the presets still apply', async () => {
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => undefined)
     await show(SITE_URL)
     const box = frames()[0].parentElement as HTMLElement
@@ -197,7 +197,7 @@ describe('the resizable preview box', () => {
     }
   })
 
-  it('DRF-2: the edge can be dragged to 16 px less than the area below the toolbar, and no further', async () => {
+  it('COMPONENTS.PREVIEW-2: the edge can be dragged to 16 px less than the area below the toolbar, and no further', async () => {
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => undefined)
     await show(SITE_URL)
     const box = frames()[0].parentElement as HTMLElement
@@ -225,7 +225,7 @@ describe('the live delegated preview', () => {
     issuePreviewGrant.mockResolvedValue(grantContext())
   })
 
-  it('DRF-2, DRF-3: live typing posts debounced draft, presets resize, and select switches node', async () => {
+  it('COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3: live typing posts debounced draft, presets resize, and select switches node', async () => {
     const { props, site } = await live()
     await pause()
     fromSite(site, { protocol: PROTOCOL, kind: 'ready', page: 'home' })
@@ -264,7 +264,7 @@ describe('the live delegated preview', () => {
     await vi.waitFor(() => expect(sentOf(site, 'highlight').at(-1)).toEqual({ protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: 'c1' }))
   })
 
-  it('DRF-3, DRF-4: clock-skew expiry on fresh grant halts refresh loop', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: clock-skew expiry on fresh grant halts refresh loop', async () => {
     const { site } = await live()
     await pause()
     fromSite(site, { protocol: PROTOCOL, kind: 'ready', page: 'home' })
@@ -280,7 +280,7 @@ describe('the live delegated preview', () => {
     expect(issuePreviewGrant).toHaveBeenCalledTimes(issued)
   })
 
-  it('DRF-3, DRF-4: a browser clock ahead of the server does not loop over fresh grants', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: a browser clock ahead of the server does not loop over fresh grants', async () => {
     const issuedAt = Date.now() - 11 * 60_000
     issuePreviewGrant.mockImplementation(async () => grantContext({ issuedAt, expiresAt: issuedAt + 600_000 }))
     const { site } = await live()
@@ -294,7 +294,7 @@ describe('the live delegated preview', () => {
     expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
   })
 
-  it('DRF-3: a grant is refreshed by the time since it was received', async () => {
+  it('COMPONENTS.PREVIEW-3: a grant is refreshed by the time since it was received', async () => {
     const issuedAt = Date.now() - 3_600_000
     let receive = (_context: unknown): void => undefined
     issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
@@ -311,7 +311,7 @@ describe('the live delegated preview', () => {
     }
   })
 
-  it('DRF-3, DRF-4: a stored link to a page that does not exist reports Preview unavailable', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: a stored link to a page that does not exist reports Preview unavailable', async () => {
     const linking = header(section.uid, 'Section', [attribute.link('links-uid', 'links')])
     resolvePreviewLinkURL.mockRejectedValue({ status: 404, body: { message: 'No page named "ghost"' } })
     const { props, site } = await live()
@@ -326,7 +326,7 @@ describe('the live delegated preview', () => {
     expect(sentOf(site, 'draft')).toEqual([])
   })
 
-  it('DRF-4: a failing grant request shows Preview unavailable and posts no draft', async () => {
+  it('COMPONENTS.PREVIEW-4: a failing grant request shows Preview unavailable and posts no draft', async () => {
     issuePreviewGrant.mockRejectedValue(new Error('pages/invalid-preview-key'))
 
     const { site } = await live()
@@ -336,7 +336,7 @@ describe('the live delegated preview', () => {
     expect(sentOf(site, 'draft')).toEqual([])
   })
 
-  it('DRF-3, DRF-4: a slot below minItems reports Preview unavailable and posts no broken draft', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: a slot below minItems reports Preview unavailable and posts no broken draft', async () => {
     const strict = header(section.uid, 'Section', [attribute.string('heading-uid', 'heading'), attribute.components('children-uid', 'children', undefined, { minItems: 2 })])
     const { props, site } = await live()
     fromSite(site, { protocol: PROTOCOL, kind: 'ready', page: 'home' })
@@ -403,7 +403,7 @@ describe('the lifetime of a preview grant', () => {
     issuePreviewGrant.mockImplementation(async () => grantContext({ grant: grantNumbered(++issued) }))
   })
 
-  it('DRF-3: a grant that ran out while the computer slept is renewed', async () => {
+  it('COMPONENTS.PREVIEW-3: a grant that ran out while the computer slept is renewed', async () => {
     const clocks = movableClocks()
     const { site } = await opened()
 
@@ -414,7 +414,7 @@ describe('the lifetime of a preview grant', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it('DRF-3: an old grant is renewed also when the wall clock was set back', async () => {
+  it('COMPONENTS.PREVIEW-3: an old grant is renewed also when the wall clock was set back', async () => {
     const clocks = movableClocks()
     const { site } = await opened()
 
@@ -425,7 +425,7 @@ describe('the lifetime of a preview grant', () => {
     await vi.waitFor(() => expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2)))
   })
 
-  it('DRF-3: a grant is renewed a minute before its own end, and a draft posted with the new one', async () => {
+  it('COMPONENTS.PREVIEW-3: a grant is renewed a minute before its own end, and a draft posted with the new one', async () => {
     issuePreviewGrant.mockImplementationOnce(async () => grantContext({ grant: grantNumbered(1), expiresAt: Date.now() + 300_000 }))
     issuePreviewGrant.mockImplementation(async () => grantContext({ grant: grantNumbered(2) }))
     await withFakeTimers(async () => {
@@ -438,7 +438,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it('DRF-3, DRF-4: after a renewal that failed, no grant is asked for until Reload', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: after a renewal that failed, no grant is asked for until Reload', async () => {
     await withFakeTimers(async () => {
       await live()
       await vi.advanceTimersByTimeAsync(1_000)
@@ -457,7 +457,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it('DRF-2, DRF-3: a reloaded frame keeps the grant, and its renewal', async () => {
+  it('COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3: a reloaded frame keeps the grant, and its renewal', async () => {
     await withFakeTimers(async () => {
       await live()
       await vi.advanceTimersByTimeAsync(1_000)
@@ -474,7 +474,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it('DRF-3: a draft refused while a new grant is on its way does not stop the preview', async () => {
+  it('COMPONENTS.PREVIEW-3: a draft refused while a new grant is on its way does not stop the preview', async () => {
     const clocks = movableClocks()
     let receive = (_context: unknown): void => undefined
     await withFakeTimers(async () => {
@@ -499,7 +499,7 @@ describe('the lifetime of a preview grant', () => {
     })
   })
 
-  it('DRF-3, DRF-4: a stopped preview posts nothing more, until Reload starts it with a new grant', async () => {
+  it('COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4: a stopped preview posts nothing more, until Reload starts it with a new grant', async () => {
     const { props, site } = await opened()
     refuseLatest(site)
     await expect.element(page.getByText(`Preview unavailable: ${EXPIRED}`)).toBeVisible()
@@ -520,7 +520,7 @@ describe('the lifetime of a preview grant', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it('DRF-3: an editor closed while its grant is on the way asks for no other', async () => {
+  it('COMPONENTS.PREVIEW-3: an editor closed while its grant is on the way asks for no other', async () => {
     let receive = (_context: unknown): void => undefined
     issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
     await withFakeTimers(async () => {
@@ -550,7 +550,7 @@ describe('the drafts of the live preview', () => {
     issuePreviewGrant.mockResolvedValue(grantContext())
   })
 
-  it('DRF-3: a change is posted 80 ms after the last one', async () => {
+  it('COMPONENTS.PREVIEW-3: a change is posted 80 ms after the last one', async () => {
     await withFakeTimers(async () => {
       const { props, site } = await live()
       await vi.advanceTimersByTimeAsync(1_000)
@@ -567,7 +567,7 @@ describe('the drafts of the live preview', () => {
     })
   })
 
-  it('DRF-3: each draft is signed later than the one before it, also when the clock stands still', async () => {
+  it('COMPONENTS.PREVIEW-3: each draft is signed later than the one before it, also when the clock stands still', async () => {
     const { props, site } = await opened()
     vi.spyOn(Date, 'now').mockReturnValue(drafts(site)[0].draft.payload.signedAt)
     for (const heading of ['one', 'two']) {
@@ -580,7 +580,7 @@ describe('the drafts of the live preview', () => {
     expect(second.signedAt).toBeGreaterThan(first.signedAt)
   })
 
-  it('DRF-3: an older draft that becomes ready or fails after a newer one is dropped', async () => {
+  it('COMPONENTS.PREVIEW-3: an older draft that becomes ready or fails after a newer one is dropped', async () => {
     const waiting: Record<string, { resolve: (url: string) => void, reject: (cause: Error) => void }> = {}
     resolvePreviewLinkURL.mockImplementation(async (name: string) => await new Promise((resolve, reject) => { waiting[name] = { resolve, reject } }))
     const { props, site } = await opened()
@@ -601,7 +601,7 @@ describe('the drafts of the live preview', () => {
     expect(document.body.textContent).not.toContain('Preview unavailable')
   })
 
-  it('DRF-1, DRF-3: a link typed while an older draft waits is never posted without its URL', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-3: a link typed while an older draft waits is never posted without its URL', async () => {
     let resolveSlow = (_url: string): void => undefined
     resolvePreviewLinkURL.mockImplementationOnce(async () => await new Promise(resolve => { resolveSlow = resolve }))
     resolvePreviewLinkURL.mockRejectedValue(new Error('No page named "ghost"'))
@@ -617,7 +617,7 @@ describe('the drafts of the live preview', () => {
     expect(drafts(site).map(message => message.draft.payload.root.data.links)).not.toContainEqual([''])
   })
 
-  it('DRF-3: an editor opened without a preview URL highlights the shown node once it has one', async () => {
+  it('COMPONENTS.PREVIEW-3: an editor opened without a preview URL highlights the shown node once it has one', async () => {
     const props = await show('')
     props.previewURL = SITE_URL
     flushSync()

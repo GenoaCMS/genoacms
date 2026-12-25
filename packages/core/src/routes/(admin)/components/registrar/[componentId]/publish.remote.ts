@@ -19,13 +19,13 @@ const validate = validator(componentPublicationOrderSchema as Schema, { formats 
  * A refusal is **returned**, not thrown. Nothing has changed, the code does not compile, or the
  * principal may not release code they cannot read — all of these are things a person did, and the
  * page reports them and stays where it is. A denial is the exception: it is thrown, so the boundary
- * records it once and answers 403 (PUB-6).
+ * records it once and answers 403 (COMPONENTS.PUBLICATION-6).
  */
 export const publishComponentRemote = form('unchecked', async (data: { componentId: string, note: string }) => {
   const isValid = validate(data)
   if (!isValid) return { status: 'fail', text: 'Invalid data' }
 
-  const ctx = requireAuthContext(getRequestEvent().locals) // ENF-2
+  const ctx = requireAuthContext(getRequestEvent().locals) // ACCESS.CHECK-2
 
   try {
     const { record, warnings } = await publishUserComponent(ctx, data)
@@ -43,7 +43,7 @@ export const publishComponentRemote = form('unchecked', async (data: { component
       }))
     }
   } catch (e) {
-    if (e instanceof PermissionDeniedError) throw e // PUB-6, ACT-4, GRT-5
+    if (e instanceof PermissionDeniedError) throw e // COMPONENTS.PUBLICATION-6, ACTIVITY.RECORD-4, ACCESS.GRANT-5
     return { status: 'fail', text: e instanceof Error ? e.message : String(e) }
   }
 })

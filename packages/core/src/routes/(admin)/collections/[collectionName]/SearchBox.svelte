@@ -25,7 +25,7 @@
   }
 </script>
 
-<!-- LST-7 -->
+<!-- COLLECTIONS.LIST-7 -->
 <form bind:this={form} class="relative basis-full md:basis-72 md:grow" onsubmit={submit}>
   <button type="submit" aria-label="Search" class="absolute start-1 top-1 size-8 cursor-pointer text-surface-600-400">
     <i class="bi bi-search" aria-hidden="true"></i>

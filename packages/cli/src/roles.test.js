@@ -43,7 +43,7 @@ const promptCall = (prompt, message) => prompt.mock.calls.find(([options]) => op
 beforeEach(() => { vi.clearAllMocks() })
 
 describe('roles', () => {
-  test('CLI-11: offers the declared roles for an assignment', async () => {
+  test('CLI.COMMAND-11: offers the declared roles for an assignment', async () => {
     loadConfig.mockResolvedValue(manifest)
     const rolesPrompt = 'Which roles? (comma separated; declared today: Editor, Administrator)'
     answering({
@@ -60,7 +60,7 @@ describe('roles', () => {
     assert.match(note.mock.calls[0][0], /"array:e0d5a1c4"/)
   })
 
-  test('CLI-11: offers the declared buckets and *, or free text without a config', async () => {
+  test('CLI.COMMAND-11: offers the declared buckets and *, or free text without a config', async () => {
     loadConfig.mockResolvedValue(manifest)
     answering({
       'What would you like to compose?': 'role',
@@ -94,7 +94,7 @@ describe('roles', () => {
     assert.match(note.mock.calls[0][0], /id: "uploads"/)
   })
 
-  test('CLI-11: a config without roles still offers its buckets', async () => {
+  test('CLI.COMMAND-11: a config without roles still offers its buckets', async () => {
     const withoutRoles = { ...manifest.config }
     delete withoutRoles.authorization
     loadConfig.mockResolvedValue({ config: withoutRoles })
@@ -114,7 +114,7 @@ describe('roles', () => {
     assert.match(note.mock.calls[0][0], /id: "assets"/)
   })
 
-  test('CLI-11: a role name that is not an identifier is printed quoted', async () => {
+  test('CLI.COMMAND-11: a role name that is not an identifier is printed quoted', async () => {
     const compose = async (name) => {
       vi.clearAllMocks()
       loadConfig.mockResolvedValue(manifest)
@@ -140,7 +140,7 @@ describe('roles', () => {
     assert.ok(padded.includes('\n  Copywriter: ['), padded)
   })
 
-  test('CLI-11: an assignment offers passkey after the providers of the config', async () => {
+  test('CLI.COMMAND-11: an assignment offers passkey after the providers of the config', async () => {
     const offeredWith = async (authentication, provider) => {
       vi.clearAllMocks()
       loadConfig.mockResolvedValue({ config: { ...manifest.config, authentication } })

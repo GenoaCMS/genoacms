@@ -15,11 +15,11 @@ const collectionsDirectoryOf = (database: string): string => `.genoacms/database
 const definitionPath = (database: string, name: string): string => `${collectionsDirectoryOf(database)}${name}`
 
 const configuredCollections = getCollections()
-// COL-4
+// COLLECTIONS.CATALOG-4
 if (building) configuredCollections.forEach(requireSearchableFields)
 const isConfigured = (name: string): boolean => configuredCollections.some(collection => collection.name === name)
 
-// COL-1, OD12
+// COLLECTIONS.CATALOG-1, COLLECTIONS.D-12
 async function listDynamicCollections (): Promise<Map<string, string>> {
   const listings = await Promise.all(getDatabaseNames().map(async database => ({
     database,
@@ -34,21 +34,21 @@ async function listDynamicCollections (): Promise<Map<string, string>> {
   }
   return dynamic
 }
-// COL-1
+// COLLECTIONS.CATALOG-1
 const dynamicCollections = building ? new Map<string, string>() : await listDynamicCollections()
 
 function getCollectionReferences (): string[] {
   return [...configuredCollections.map(collection => collection.name), ...dynamicCollections.keys()]
 }
 
-// COL-2, COL-4
+// COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-4
 async function getCollectionReference (name: string): Promise<CollectionReference> {
   const reference = await resolveDefinition(name)
   requireSearchableFields(reference)
   return reference
 }
 
-// COL-2
+// COLLECTIONS.CATALOG-2
 async function resolveDefinition (name: string): Promise<CollectionReference> {
   const configured = configuredCollections.find(collection => collection.name === name)
   if (configured !== undefined) return configured
@@ -57,7 +57,7 @@ async function resolveDefinition (name: string): Promise<CollectionReference> {
   return await readDefinition(database, name)
 }
 
-// COL-2, OD13
+// COLLECTIONS.CATALOG-2, COLLECTIONS.D-13
 async function readDefinition (database: string, name: string): Promise<CollectionReference> {
   const candidate: unknown = await getObjectJSON({ name: definitionPath(database, name), bucket: defaultBucketId })
     .catch((error: unknown) => { throw isNotFound(error) || error instanceof SyntaxError ? new Error('collection/not-found') : error })
@@ -68,7 +68,7 @@ async function readDefinition (database: string, name: string): Promise<Collecti
 
 const PAYLOAD_FIELDS = ['database', 'definition']
 
-// COL-7, OF22
+// COLLECTIONS.CATALOG-7, COLLECTIONS.F-22
 function definitionOf (payload: JsonValue, database: string, name: string): CollectionReference {
   if (!isJsonObject(payload) || !hasExactly(payload, PAYLOAD_FIELDS)) throw unverifiable(name, 'not a definition payload')
   if (payload.database !== database) throw unverifiable(name, `not signed for the database ${database}`)
@@ -86,19 +86,19 @@ const isJsonObject = (value: unknown): value is Record<string, JsonValue> =>
 const hasExactly = (object: Record<string, JsonValue>, fields: string[]): boolean =>
   Object.keys(object).length === fields.length && fields.every(field => Object.hasOwn(object, field))
 
-// COL-6
+// COLLECTIONS.CATALOG-6
 async function adapterOf (collection: string): Promise<Adapter> {
   const database = dynamicCollections.get(collection)
   return database === undefined ? await adapterForCollection(collection) : await adapterForDatabase(database)
 }
 
-// MCP-4, TD10
+// AGENT.ENDPOINT-4, AGENT.D-10
 async function inDatabase<T> (collection: string, call: (adapter: Adapter) => Promise<T>): Promise<T> {
   const adapter = await callingService('configuration', async () => await adapterOf(collection))
   return await callingService('database', async () => await call(adapter))
 }
 
-// DATA-13
+// CONTRACT.DATABASE-13
 const getTextSearch = async (reference: CollectionReference, field: string): Promise<TextSearch> =>
   await inDatabase(reference.name, async adapter => adapter.textSearch(reference, field))
 

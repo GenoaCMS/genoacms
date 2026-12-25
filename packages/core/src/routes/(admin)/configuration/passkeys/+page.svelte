@@ -6,7 +6,7 @@
 
   const { data } = $props()
 
-  // PKY-12
+  // PASSKEYS.KEY-12
   let adding = $state(false)
   let removing = $state<string | undefined>()
   const busy = $derived(adding || removing !== undefined)

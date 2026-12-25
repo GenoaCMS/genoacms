@@ -82,14 +82,14 @@ afterEach(() => {
 })
 
 describe('the words of signing in and out', () => {
-  it('AUTHN-17: the start page offers to sign in', async () => {
+  it('CONTRACT.SIGNIN-17: the start page offers to sign in', async () => {
     await show(StartPage as Component)
 
     expect(linksTo('/login')).toEqual(['Sign in'])
     expect(document.body.textContent).not.toContain('Login')
   })
 
-  it('AUTHN-17: signing out is called so', async () => {
+  it('CONTRACT.SIGNIN-17: signing out is called so', async () => {
     let answer!: (result: unknown) => void
     app.answer = new Promise(resolve => { answer = resolve })
     await show(Logout as Component)
@@ -108,7 +108,7 @@ describe('the words of signing in and out', () => {
     expect(app.waits).toEqual([{ message: 'Signing out', open: false }])
   })
 
-  it('AUTHN-17: a sign-out that fails is called so', async () => {
+  it('CONTRACT.SIGNIN-17: a sign-out that fails is called so', async () => {
     app.answer = { type: 'error', status: 500, error: {} }
 
     await pressSignOut()

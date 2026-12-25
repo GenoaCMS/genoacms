@@ -11,7 +11,7 @@ import { defineRuntime } from '@genoacms/contracts'
 import { clientConfig } from '../shared.js'
 import type { AwsLoggingOptions } from './descriptor.js'
 
-// CWL-3
+// AWS.LOGGING-3
 const streamNameAt = (date: Date): string => {
   const [year, month, day] = date.toISOString().slice(0, 10).split('-')
   return `${year}/${month}/${day}/${randomUUID()}`
@@ -19,12 +19,12 @@ const streamNameAt = (date: Date): string => {
 
 export default defineRuntime<AwsLoggingOptions, Adapter>({
   create ({ region, credentials, logGroup, retentionDays }): Adapter {
-    // AWS-4
+    // AWS.SHARED-4
     const client = new CloudWatchLogsClient(clientConfig(region, credentials))
     let stream: string | undefined
     let initializing: Promise<string> | undefined
 
-    // CWL-4
+    // AWS.LOGGING-4
     async function applyRetentionIfNone (days: number): Promise<void> {
       const { logGroups } = await client.send(new DescribeLogGroupsCommand({ logGroupNamePrefix: logGroup }))
       const group = logGroups?.find(candidate => candidate.logGroupName === logGroup)
@@ -32,7 +32,7 @@ export default defineRuntime<AwsLoggingOptions, Adapter>({
       await client.send(new PutRetentionPolicyCommand({ logGroupName: logGroup, retentionInDays: days }))
     }
 
-    // CWL-3, CWL-4
+    // AWS.LOGGING-3, AWS.LOGGING-4
     async function initialize (): Promise<string> {
       if (retentionDays !== undefined) await applyRetentionIfNone(retentionDays)
       const name = streamNameAt(new Date())
@@ -41,19 +41,19 @@ export default defineRuntime<AwsLoggingOptions, Adapter>({
       return name
     }
 
-    // CWL-3
+    // AWS.LOGGING-3
     async function ready (): Promise<string> {
       if (stream !== undefined) return stream
       initializing ??= initialize().finally(() => { initializing = undefined })
       return await initializing
     }
 
-    // CWL-2
+    // AWS.LOGGING-2
     const eventOf = (record: LogRecord): { timestamp: number, message: string } =>
       ({ timestamp: record.at, message: JSON.stringify(record) })
 
     return {
-      // CWL-5, LOGS-2, LOGS-3
+      // AWS.LOGGING-5, CONTRACT.LOGGING-2, CONTRACT.LOGGING-3
       async write (record) {
         const logStreamName = await ready()
         const response = await client.send(new PutLogEventsCommand({ logGroupName: logGroup, logStreamName, logEvents: [eventOf(record)] }))

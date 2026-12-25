@@ -90,7 +90,7 @@ afterEach(() => {
 })
 
 describe('saving the page', () => {
-  it('PGE-4, PGE-19: savePage rebuilds added nodes from headers and returns componentSchemas', async () => {
+  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: savePage rebuilds added nodes from headers and returns componentSchemas', async () => {
     const version = versionOf('home')
     const contents = withChild(contentsOf('home'), node(NEW_CARD, card))
 
@@ -104,12 +104,12 @@ describe('saving the page', () => {
     expect(storedPage('home').contents.nodes[NEW_CARD]).toBeDefined()
   })
 
-  it('PGE-4: missing inputs answer no-diff', async () => {
+  it('COMPONENTS.PAGE-4: missing inputs answer no-diff', async () => {
     expect(await call('savePage', { page: 'home', version: versionOf('home') }))
       .toEqual({ ok: false, status: 400, reason: 'no-diff' })
   })
 
-  it('PGE-4, PGE-19, HIS-2: stale version returns 409 before diffing or checking permissions', async () => {
+  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.HISTORY-2: stale version returns 409 before diffing or checking permissions', async () => {
     const stale = versionOf('home')
     const staleContents = contentsOf('home')
     await call('savePage', { page: 'home', version: stale, contents: withChild(contentsOf('home'), node(NEW_CARD, card)) })
@@ -120,7 +120,7 @@ describe('saving the page', () => {
     expect(answer).toMatchObject({ ok: false, status: 409, reason: expect.stringMatching(/^conflict\/modified-since/) })
   })
 
-  it('PGE-4, PGE-19, DRF-5: buildPage checks publish before write and returns saved on any build failure', async () => {
+  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.PREVIEW-5: buildPage checks publish before write and returns saved on any build failure', async () => {
     storePage(pageEntry('constrained', 'root', [node('root', strict, { 'title-uid': 'a' })]))
     storePage(pageEntry('linked', 'root', [node('root', linky, { 'title-uid': 'a', 'link-uid': [{ isExternal: false, pageName: 'nowhere' }] })]))
 
@@ -142,7 +142,7 @@ describe('saving the page', () => {
     }
   })
 
-  it('PGE-4, PGE-19, TRE-6: buildPage succeeds with webhooks and built true', async () => {
+  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.TREE-6: buildPage succeeds with webhooks and built true', async () => {
     const version = versionOf('home')
 
     const answer = await call('buildPage', { page: 'home', version, contents: withChild(contentsOf('home'), node(NEW_CARD, card)) })
@@ -151,7 +151,7 @@ describe('saving the page', () => {
     expect(answer.webhooks).toBeDefined()
   })
 
-  it('PGE-21, PGE-10, PGE-14: savePage requires content_edit for non-default pasted nodes and db:collection:read for new references', async () => {
+  it('COMPONENTS.PAGE-21, COMPONENTS.PAGE-10, COMPONENTS.PAGE-14: savePage requires content_edit for non-default pasted nodes and db:collection:read for new references', async () => {
     const version = versionOf('home')
     const pasted = withChild(contentsOf('home'), node(NEW_CARD, card, { [HEADING]: 'pasted text' }))
     const referencing = withChild(contentsOf('home'), node(NEW_REFS, refs, { 'refs-uid': [{ collection: 'secret', id: '1' }] }))
@@ -165,7 +165,7 @@ describe('saving the page', () => {
     expect(versionOf('home')).toBe(version)
   })
 
-  it('PGE-10: saving contents that change nothing requires one of the two edit permissions', async () => {
+  it('COMPONENTS.PAGE-10: saving contents that change nothing requires one of the two edit permissions', async () => {
     const unchanged = async (...permissions: string[]): Promise<Parsed> => {
       request.locals = { auth: principal(['pages:read', ...permissions] as Parameters<typeof principal>[0]) }
       return await call('savePage', { page: 'home', version: versionOf('home'), contents: contentsOf('home') })
@@ -186,7 +186,7 @@ describe('the activity of saving', () => {
     return result.payload
   }))
 
-  it('ACT-1, PGE-19: saveUserPageContents records page.edit with sorted changed nodes on success and page alone on failure', async () => {
+  it('ACTIVITY.RECORD-1, COMPONENTS.PAGE-19: saveUserPageContents records page.edit with sorted changed nodes on success and page alone on failure', async () => {
     request.locals = { auth: withRequestIdentity(principal(['*'], 'u1'), { email: 'editor@example.com', address: '203.0.113.7' }) }
     const stale = versionOf('home')
     const contents = withChild(contentsOf('home'), node(NEW_CARD, card))
@@ -206,7 +206,7 @@ describe('the activity of saving', () => {
 })
 
 describe('the page metadata commands', () => {
-  it('PGE-6, PGE-18, PGE-19: setPreviewURL and setWebhookURLs update metadata conditionally and return new version', async () => {
+  it('COMPONENTS.PAGE-6, COMPONENTS.PAGE-18, COMPONENTS.PAGE-19: setPreviewURL and setWebhookURLs update metadata conditionally and return new version', async () => {
     const version = versionOf('home')
 
     const preview = await call('setPreviewURL', { page: 'home', version, value: 'https://site.example/home' })
@@ -228,7 +228,7 @@ describe('the page metadata commands', () => {
 })
 
 describe('undoing and redoing', () => {
-  it('PGE-7, PGE-19: undoPage and redoPage rebuild headers and return updated flags', async () => {
+  it('COMPONENTS.PAGE-7, COMPONENTS.PAGE-19: undoPage and redoPage rebuild headers and return updated flags', async () => {
     const saved = await call('savePage', { page: 'home', version: versionOf('home'), contents: withChild(contentsOf('home'), node(NEW_CARD, card)) })
     expect(saved.ok).toBe(true)
 
@@ -246,7 +246,7 @@ describe('undoing and redoing', () => {
 })
 
 describe('the referenced documents of a node', () => {
-  it('PGE-15, PGE-19: nodeReferencedDocuments reads stored references by version with pages:read alone', async () => {
+  it('COMPONENTS.PAGE-15, COMPONENTS.PAGE-19: nodeReferencedDocuments reads stored references by version with pages:read alone', async () => {
     storePage(pageEntry('authors-page', 'root', [node('root', refs, { 'refs-uid': [{ collection: 'unreadable', id: '1' }] })]))
     request.locals = { auth: principal(['pages:read']) }
 

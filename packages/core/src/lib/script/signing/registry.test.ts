@@ -38,18 +38,18 @@ const parsed = (payload: unknown): KeyManifest => {
 const refusal = (payload: unknown) => parseKeyManifest(payload)
 
 describe('the key manifest', () => {
-  it('REG-1: accepts a manifest of one current key', () => {
+  it('SIGNING.REGISTRY-1: accepts a manifest of one current key', () => {
     const manifest = manifestOf(first())
     expect(parseKeyManifest(structuredClone(manifest))).toEqual({ ok: true, manifest })
   })
 
-  it('REG-1: refuses a v1 entry that still carries its public key', () => {
+  it('SIGNING.REGISTRY-1: refuses a v1 entry that still carries its public key', () => {
     const entry = { ...first(), publicKey: toBase64(keypairOf(1).publicKey) }
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [entry] }))
       .toEqual({ ok: false, reason: 'keys[0] has unexpected fields: publicKey' })
   })
 
-  it('REG-1: refuses a digest that is not 64 lowercase hexadecimal characters', () => {
+  it('SIGNING.REGISTRY-1: refuses a digest that is not 64 lowercase hexadecimal characters', () => {
     const entry = first()
     for (const digest of [entry.digest.slice(0, 63), `${entry.digest}0`, entry.digest.toUpperCase()]) {
       expect(refusal({ sequence: 1, current: entry.keyId, keys: [{ ...entry, digest }] }))
@@ -57,19 +57,19 @@ describe('the key manifest', () => {
     }
   })
 
-  it('REG-1: refuses a key id that is not the beginning of the digest', () => {
+  it('SIGNING.REGISTRY-1: refuses a key id that is not the beginning of the digest', () => {
     const entry = { ...first(), digest: second().digest }
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [entry] }))
       .toEqual({ ok: false, reason: 'keys[0].digest does not begin with its keyId' })
   })
 
-  it('REG-1: refuses any algorithm but ML-DSA-65', () => {
+  it('SIGNING.REGISTRY-1: refuses any algorithm but ML-DSA-65', () => {
     const entry = { ...first(), alg: 'SLH-DSA-SHA2-128s' }
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [entry] }))
       .toEqual({ ok: false, reason: 'keys[0].alg must be ML-DSA-65, not SLH-DSA-SHA2-128s' })
   })
 
-  it('REG-1: refuses null for an unset moment', () => {
+  it('SIGNING.REGISTRY-1: refuses null for an unset moment', () => {
     const entry = first()
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [{ ...entry, supersededAt: null }] }))
       .toEqual({ ok: false, reason: 'keys[0].supersededAt must be a timestamp or omitted' })
@@ -77,18 +77,18 @@ describe('the key manifest', () => {
       .toEqual({ ok: false, reason: 'keys[0].revokedAt must be a timestamp or omitted' })
   })
 
-  it('REG-1: refuses an empty key list', () => {
+  it('SIGNING.REGISTRY-1: refuses an empty key list', () => {
     expect(refusal({ sequence: 1, current: first().keyId, keys: [] }))
       .toEqual({ ok: false, reason: 'registry.keys is empty' })
   })
 
-  it('REG-1: refuses a key listed twice', () => {
+  it('SIGNING.REGISTRY-1: refuses a key listed twice', () => {
     const entry = first()
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [entry, entry] }))
       .toEqual({ ok: false, reason: `registry lists ${entry.keyId} twice` })
   })
 
-  it('REG-1: refuses a current key that is superseded or revoked', () => {
+  it('SIGNING.REGISTRY-1: refuses a current key that is superseded or revoked', () => {
     const entry = first()
     expect(refusal({ sequence: 1, current: entry.keyId, keys: [{ ...entry, supersededAt: 5_000 }] }))
       .toEqual({ ok: false, reason: `registry.current ${entry.keyId} is marked superseded` })
@@ -96,7 +96,7 @@ describe('the key manifest', () => {
       .toEqual({ ok: false, reason: `registry.current ${entry.keyId} is revoked` })
   })
 
-  it('REG-1: refuses a sequence below 1', () => {
+  it('SIGNING.REGISTRY-1: refuses a sequence below 1', () => {
     const entry = first()
     for (const sequence of [0, -1]) {
       expect(refusal({ sequence, current: entry.keyId, keys: [entry] }))
@@ -104,14 +104,14 @@ describe('the key manifest', () => {
     }
   })
 
-  it('REG-1: refuses an unexpected member of the manifest', () => {
+  it('SIGNING.REGISTRY-1: refuses an unexpected member of the manifest', () => {
     expect(refusal({ ...manifestOf(first()), rootOverride: 'x' }))
       .toEqual({ ok: false, reason: 'registry has unexpected fields: rootOverride' })
   })
 })
 
 describe('changing the key manifest', () => {
-  it('REG-1: a rotation supersedes the current key and keeps every entry', () => {
+  it('SIGNING.REGISTRY-1: a rotation supersedes the current key and keeps every entry', () => {
     const once = withRotatedKey(parsed(manifestOf(first())), second(), 2_000)
 
     expect(once.current).toBe(second().keyId)
@@ -128,7 +128,7 @@ describe('changing the key manifest', () => {
     expect(twice.keys.map(entry => entry.keyId)).toEqual([first().keyId, second().keyId, third().keyId])
   })
 
-  it('REG-1: a revocation keeps the entry and refuses the current key', () => {
+  it('SIGNING.REGISTRY-1: a revocation keeps the entry and refuses the current key', () => {
     const rotated = withRotatedKey(parsed(manifestOf(first())), second(), 2_000)
     const revoked = withRevokedKey(rotated, first().keyId, 3_000)
 

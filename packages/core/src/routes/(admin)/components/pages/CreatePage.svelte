@@ -14,7 +14,7 @@
      * Empty is an ordinary state rather than a fault, and it is stated instead of shown as a blank
      * select — an author cannot tell a select with no options from one that failed to load.
      *
-     * `null` when the principal may not list components, and then no page can be created here (PGE-10).
+     * `null` when the principal may not list components, and then no page can be created here (COMPONENTS.PAGE-10).
      */
     components: Promise<Array<ComponentHeader>> | null
   }
@@ -63,7 +63,7 @@
     {/if}
 {/snippet}
 
-<!-- PGE-10 -->
+<!-- COMPONENTS.PAGE-10 -->
 {#if components !== null}
     <button class="h-full flex items-center px-3" onclick={toggleModal} aria-label="Create page">
         <i class="bi bi-window-plus text-2xl hover:text-warning-800-200 transition-all"></i>

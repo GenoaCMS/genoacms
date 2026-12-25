@@ -55,7 +55,7 @@ afterEach(async () => {
 })
 
 describe('the delivery record', () => {
-  it('DLV-2: the record lists every URL as pending before the first request', async () => {
+  it('WEBHOOKS.DELIVERY-2: the record lists every URL as pending before the first request', async () => {
     const receiver = await listedReceiver(204)
     const read: Parsed[] = []
     receiver.answer(() => {
@@ -75,7 +75,7 @@ describe('the delivery record', () => {
     })
   })
 
-  it('DLV-2: a delivery that reached every URL leaves no record, and one that did not keeps only its failures', async () => {
+  it('WEBHOOKS.DELIVERY-2: a delivery that reached every URL leaves no record, and one that did not keeps only its failures', async () => {
     const first = await startReceiver({ status: 200 })
     const second = await startReceiver({ status: 503 })
     storeWebhookPolicy([first.origin, second.origin])
@@ -94,7 +94,7 @@ describe('the delivery record', () => {
     expect(recordNames()).toEqual([])
   })
 
-  it('DLV-2: a record that cannot be written sends nothing', async () => {
+  it('WEBHOOKS.DELIVERY-2: a record that cannot be written sends nothing', async () => {
     const receiver = await listedReceiver(204)
     refuseStorage('uploadObject', DELIVERIES_PATH, 'storage/refused')
     const urls = [receiver.url, `${receiver.url}/2`]
@@ -105,7 +105,7 @@ describe('the delivery record', () => {
     expect(receiver.requests).toEqual([])
   })
 
-  it('DLV-2: a record that cannot be settled leaves the answer as it is', async () => {
+  it('WEBHOOKS.DELIVERY-2: a record that cannot be settled leaves the answer as it is', async () => {
     const receiver = await listedReceiver(200)
     refuseStorage('deleteObject', DELIVERIES_PATH, 'storage/refused')
 
@@ -117,7 +117,7 @@ describe('the delivery record', () => {
     expect(console.warn).toHaveBeenCalledWith(`[genoacms:webhooks] delivery ${kept.deliveryId} ended but its record was not updated: storage/refused`)
   })
 
-  it('DLV-2: a record listing one URL twice does not match', async () => {
+  it('WEBHOOKS.DELIVERY-2: a record listing one URL twice does not match', async () => {
     storeRecord(deliveryRecord(['https://hooks.test/h', 'https://hooks.test/h']))
 
     const listed = await (await records()).listDeliveryRecords()
@@ -127,7 +127,7 @@ describe('the delivery record', () => {
 })
 
 describe('resending a delivery', () => {
-  it('DLV-3: a resend signs the same event and deliveryId with a new sentAt, to the record\'s URLs only', async () => {
+  it('WEBHOOKS.DELIVERY-3: a resend signs the same event and deliveryId with a new sentAt, to the record\'s URLs only', async () => {
     const receiver = await listedReceiver(204)
     const record = deliveryRecord([receiver.url])
     storeRecord(record)
@@ -142,7 +142,7 @@ describe('resending a delivery', () => {
     expect(recordNames()).toEqual([])
   })
 
-  it('DLV-3: a resend that fails again keeps the record with the new reasons and its createdAt', async () => {
+  it('WEBHOOKS.DELIVERY-3: a resend that fails again keeps the record with the new reasons and its createdAt', async () => {
     const receiver = await listedReceiver(500)
     storeRecord(deliveryRecord([receiver.url]))
 
@@ -155,7 +155,7 @@ describe('resending a delivery', () => {
     })
   })
 
-  it('DLV-3: an absent, unreadable or changed record is refused', async () => {
+  it('WEBHOOKS.DELIVERY-3: an absent, unreadable or changed record is refused', async () => {
     const receiver = await listedReceiver(500)
     const unreadable = [
       'not json',
@@ -183,7 +183,7 @@ describe('resending a delivery', () => {
     expect(memory.text(recordPath(DELIVERY))).toBe(rewritten)
   })
 
-  it('DLV-3: an id that is not a version 4 UUID is refused before anything is read', async () => {
+  it('WEBHOOKS.DELIVERY-3: an id that is not a version 4 UUID is refused before anything is read', async () => {
     const receiver = await listedReceiver(204)
     storeRecord(deliveryRecord([receiver.url]))
     const reads = vi.spyOn(memoryProviders, 'getObject')
@@ -196,7 +196,7 @@ describe('resending a delivery', () => {
     expect(receiver.requests).toEqual([])
   })
 
-  it('DLV-3: a resend that delivered everywhere does not delete a record changed or gone since it was read', async () => {
+  it('WEBHOOKS.DELIVERY-3: a resend that delivered everywhere does not delete a record changed or gone since it was read', async () => {
     const receiver = await listedReceiver(200)
     storeRecord(deliveryRecord([receiver.url]))
     const rewritten = JSON.stringify(deliveryRecord([receiver.url, `${receiver.url}/2`]))
@@ -220,7 +220,7 @@ describe('resending a delivery', () => {
     expect(memory.has(recordPath(DELIVERY))).toBe(false)
   })
 
-  it('DLV-3: a resend checks the origins again', async () => {
+  it('WEBHOOKS.DELIVERY-3: a resend checks the origins again', async () => {
     const receiver = await startReceiver({ status: 204 })
     storeWebhookPolicy([])
     storeRecord(deliveryRecord([receiver.url]))
@@ -235,7 +235,7 @@ describe('resending a delivery', () => {
 })
 
 describe('deleting a delivery', () => {
-  it('DLV-4: deleting removes the record and sends nothing', async () => {
+  it('WEBHOOKS.DELIVERY-4: deleting removes the record and sends nothing', async () => {
     const receiver = await listedReceiver(204)
     storeRecord(deliveryRecord([receiver.url]))
 
@@ -245,7 +245,7 @@ describe('deleting a delivery', () => {
     expect(receiver.requests).toEqual([])
   })
 
-  it('DLV-4: an unreadable file is deleted too, and an absent one is not an error', async () => {
+  it('WEBHOOKS.DELIVERY-4: an unreadable file is deleted too, and an absent one is not an error', async () => {
     memory.set(recordPath(DELIVERY), '{}')
 
     await remove(DELIVERY)
@@ -258,7 +258,7 @@ describe('deleting a delivery', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('DLV-4: an id that is not a version 4 UUID touches nothing', async () => {
+  it('WEBHOOKS.DELIVERY-4: an id that is not a version 4 UUID touches nothing', async () => {
     const receiver = await listedReceiver(204)
     storeRecord(deliveryRecord([receiver.url]))
     const before = memory.snapshot()

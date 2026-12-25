@@ -8,7 +8,7 @@ import { holderOfLink, isToken, setupChallengeOf, tokenHashOf } from './links'
 import { knownPerson, type KnownPerson } from './people.server'
 import { changePasskeys, readPasskeys } from './store.server'
 
-// PKY-8, PKY-9
+// PASSKEYS.KEY-8, PASSKEYS.KEY-9
 
 type SetupPage =
   | { kind: 'open', person: string, options: PublicKeyCredentialCreationOptionsJSON }
@@ -25,7 +25,7 @@ function logFailure (error: unknown): void {
   console.error(`[genoacms:passkeys] the setup page failed: ${messageOf(error)}`)
 }
 
-// PKY-8
+// PASSKEYS.KEY-8
 async function validLink (token: unknown): Promise<ValidLink | undefined> {
   if (!isToken(token)) return undefined
   const document = await readPasskeys()
@@ -37,7 +37,7 @@ async function validLink (token: unknown): Promise<ValidLink | undefined> {
 
 const shownNameOf = ({ subject, email }: KnownPerson): string => email || subject
 
-// PKY-8
+// PASSKEYS.KEY-8
 const optionsOf = ({ token, document, person }: ValidLink): PublicKeyCredentialCreationOptionsJSON =>
   creationOptions({
     subject: person.subject,
@@ -49,7 +49,7 @@ const optionsOf = ({ token, document, person }: ValidLink): PublicKeyCredentialC
 const openPage = (link: ValidLink): SetupPage =>
   ({ kind: 'open', person: shownNameOf(link.person), options: optionsOf(link) })
 
-/** PKY-8 */
+/** PASSKEYS.KEY-8 */
 async function openSetup (token: unknown): Promise<SetupPage> {
   try {
     const link = await validLink(token)
@@ -60,13 +60,13 @@ async function openSetup (token: unknown): Promise<SetupPage> {
   }
 }
 
-// PKY-9
+// PASSKEYS.KEY-9
 function withoutLink (document: PasskeyDocument, subject: string): PasskeyDocument {
   const { link: _used, ...person } = personOf(document, subject)!
   return { ...document, people: { ...document.people, [subject]: person } }
 }
 
-// PKY-2, PKY-9
+// PASSKEYS.KEY-2, PASSKEYS.KEY-9
 function withPasskeyOfLink (document: PasskeyDocument, { token, person: { subject } }: ValidLink, passkey: Passkey): PasskeyDocument {
   if (holderOfLink(document, tokenHashOf(token), Date.now()) !== subject) throw new Refused('invalid-link')
   return withoutLink(withPasskey(document, subject, passkey), subject)
@@ -88,7 +88,7 @@ async function storedUnlessRefused (link: ValidLink, submitted: Submitted): Prom
   }
 }
 
-// ACT-1, ACT-6
+// ACTIVITY.RECORD-1, ACTIVITY.RECORD-6
 async function recordAddition ({ subject, email }: KnownPerson, address: string, refusal?: SetupRefusal): Promise<void> {
   if (refusal === 'invalid-link') return
   const account = formatHumanPrincipal(PASSKEY_PROVIDER, subject)
@@ -107,7 +107,7 @@ async function addThrough (link: ValidLink, submitted: Submitted, address: strin
   return refusal
 }
 
-/** PKY-9, ACT-1. `undefined` when the passkey was added. */
+/** PASSKEYS.KEY-9, ACTIVITY.RECORD-1. `undefined` when the passkey was added. */
 async function addPasskey (submitted: Submitted, address: string): Promise<SetupRefusal | undefined> {
   try {
     const link = await validLink(submitted.token)

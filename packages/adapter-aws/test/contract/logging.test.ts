@@ -44,7 +44,7 @@ describe.runIf(enabled)('CloudWatch Logs, against AWS', { timeout: INGESTION_MS 
     await deleteRunLogGroup(retainedGroup)
   }, ONE_MINUTE)
 
-  it('CWL-2, CWL-3, CWL-5: a record is written to CloudWatch Logs and reads back', async () => {
+  it('AWS.LOGGING-2, AWS.LOGGING-3, AWS.LOGGING-5: a record is written to CloudWatch Logs and reads back', async () => {
     const logging = await runtime.create({ region, logGroup: loggingLogGroup }, { name: 'contract', resources: [] })
     const written = record()
 
@@ -55,7 +55,7 @@ describe.runIf(enabled)('CloudWatch Logs, against AWS', { timeout: INGESTION_MS 
     expect(stored?.logStreamName).toMatch(STREAM_NAME)
   })
 
-  it('CWL-4, LOGS-4: retention is set on a group without one, and kept on a group with one', async () => {
+  it('AWS.LOGGING-4, CONTRACT.LOGGING-4: retention is set on a group without one, and kept on a group with one', async () => {
     const withoutRetention = await runtime.create({ region, logGroup: loggingLogGroup, retentionDays: 1 }, { name: 'contract', resources: [] })
     const withRetention = await runtime.create({ region, logGroup: retainedGroup, retentionDays: 1 }, { name: 'contract', resources: [] })
 

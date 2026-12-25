@@ -21,7 +21,7 @@ function authenticationProviderKeys (ctx: PrincipalRuleContext): string[] {
 const hasPasskeys = (ctx: PrincipalRuleContext): boolean =>
   isPlainObject(ctx.config.authentication) && Object.hasOwn(ctx.config.authentication, 'passkeys')
 
-// TIR-1
+// ACCESS.DECLARATION-1
 const peopleProviderKeys = (ctx: PrincipalRuleContext): string[] =>
   [...authenticationProviderKeys(ctx), ...(hasPasskeys(ctx) ? [PASSKEY_PROVIDER_KEY] : [])]
 
@@ -47,7 +47,7 @@ function providerOfHumanKey (key: string): string | undefined {
   return key.slice(0, separator)
 }
 
-// TIR-1, RES-1
+// ACCESS.DECLARATION-1, ACCESS.RESOLUTION-1
 function providerKeyIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
   return authenticationProviderKeys(ctx)
     .filter(isReservedProviderKey)
@@ -55,13 +55,13 @@ function providerKeyIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
       `authentication/provider-key: ${key} must not be 'agent' or contain ':'; it prefixes every principal key of its people.`))
 }
 
-// TIR-1
+// ACCESS.DECLARATION-1
 const passkeyKeyIssues = (ctx: PrincipalRuleContext): ConfigIssue[] => authenticationProviderKeys(ctx)
   .filter(key => key === PASSKEY_PROVIDER_KEY)
   .map(key => issue('authentication/provider-key', `authentication.providers.${key}`,
     `authentication/provider-key: ${key} is reserved for the passkeys of GenoaCMS itself; rename the provider.`))
 
-// TIR-1
+// ACCESS.DECLARATION-1
 function humanAssignmentIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
   const providers = new Set(peopleProviderKeys(ctx))
   return declaredAssignments(ctx)
@@ -78,7 +78,7 @@ function humanAssignmentIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
     })
 }
 
-// TIR-1
+// ACCESS.DECLARATION-1
 function undeclaredRoleIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
   const roles = new Set(declaredRoleNames(ctx))
   return declaredAssignments(ctx).flatMap(([key, names]) => (Array.isArray(names) ? names : [])
@@ -87,7 +87,7 @@ function undeclaredRoleIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
       `authorization/undeclared-role: ${key} is assigned ${String(name)}, which is not a key of authorization.roles.`)))
 }
 
-/** The rules of `authorization.md` TIR-1 and RES-1 that the config alone decides. */
+/** The rules of `authorization.md` ACCESS.DECLARATION-1 and ACCESS.RESOLUTION-1 that the config alone decides. */
 function principalIssues (ctx: PrincipalRuleContext): ConfigIssue[] {
   return [...providerKeyIssues(ctx), ...passkeyKeyIssues(ctx), ...humanAssignmentIssues(ctx), ...undeclaredRoleIssues(ctx)]
 }

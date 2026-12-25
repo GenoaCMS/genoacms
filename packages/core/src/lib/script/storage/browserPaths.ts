@@ -1,19 +1,19 @@
 import type { ObjectReference } from '@genoacms/contracts/storage'
 
-// BRW-2
+// STORAGE.BROWSER-2
 const levelsOf = (directory: string): string[] => directory.match(/[^/]*\//g) ?? []
 
-// BRW-2
+// STORAGE.BROWSER-2
 const directoryOfRoute = (path: string, delimiter: string): string =>
   path.split(delimiter).filter(level => level !== '').join('')
 
-// BRW-2
+// STORAGE.BROWSER-2
 const routeOfDirectory = (bucket: string, directory: string, delimiter: string): string =>
   directory === ''
     ? `/storage/${bucket}/contents`
     : `/storage/${bucket}/${levelsOf(directory).map(level => `${delimiter}${level}`).join('')}/contents`
 
-// BRW-13
+// STORAGE.BROWSER-13
 const isAcceptedName = (name: string, delimiter: string): boolean =>
   name !== '' && name !== '.' && name !== '..' && !name.includes('/') && !name.includes(delimiter)
 
@@ -29,7 +29,7 @@ const parseJSON = (text: string): unknown => {
   }
 }
 
-// BRW-11
+// STORAGE.BROWSER-11
 const parseContents = (value: FormDataEntryValue | null): ObjectReference[] | undefined => {
   if (typeof value !== 'string') return undefined
   const parsed = parseJSON(value)

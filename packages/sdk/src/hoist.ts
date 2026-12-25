@@ -59,7 +59,7 @@ interface ReadingGenoa extends Genoa {
   preview: (options: PreviewOptions) => () => void
 }
 
-// INI-2
+// SDK.INIT-2
 const passthroughFor = (
   hoisted: Record<string, unknown> = {}, call?: Record<string, unknown>
 ): Record<string, unknown> => call === undefined ? hoisted : { ...hoisted, ...call }
@@ -89,13 +89,13 @@ const renderingGenoa = (
   view: (page, call) => viewPage(page, settingsFor(options, call))
 })
 
-// FD6
+// SDK.D-6
 const requireTrustedRegistry = async (verifier: Verifier): Promise<void> => {
   const registry = await verifier.registry()
   if (!registry.valid) throw new Error(registry.reason)
 }
 
-// PRV-2, PRV-5
+// SDK.PREVIEW-2, SDK.PREVIEW-5
 const previewing = (accepting: Omit<Accepting, 'isOpen'> & { selection: SelectionBoard }) => {
   let channel: OpenChannel | undefined
   const preview: ReadingGenoa['preview'] = options => {
@@ -140,7 +140,7 @@ const isHalfConfigured = ({ rootPublicKey, storage }: Partial<ReadingOptions>): 
 function hoistGenoa (options: ReadingOptions): Promise<ReadingGenoa>
 function hoistGenoa (options: RenderingOptions): Promise<Genoa>
 async function hoistGenoa (options: ReadingOptions | RenderingOptions): Promise<Genoa> {
-  // INI-1
+  // SDK.INIT-1
   if (isHalfConfigured(options as Partial<ReadingOptions>)) {
     throw new TypeError('rootPublicKey and storage are given together or not at all')
   }

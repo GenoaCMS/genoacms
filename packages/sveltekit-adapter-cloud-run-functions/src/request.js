@@ -1,6 +1,6 @@
-// GD5
+// GCP.D-5
 
-// ADP-7
+// GCP.SVELTEKIT-7
 /**
  * @param {string | undefined} value
  * @returns {number}
@@ -11,7 +11,7 @@ export function parseXffDepth(value) {
 	throw new Error(`XFF_DEPTH must be a positive integer, not '${value}'`);
 }
 
-// ADP-7, ADP-8
+// GCP.SVELTEKIT-7, GCP.SVELTEKIT-8
 /**
  * @param {Record<string, string | undefined>} env
  * @param {string} prefix
@@ -50,7 +50,7 @@ function refuseUnknownPrefixed(env, prefix) {
 	}
 }
 
-// ADP-5
+// GCP.SVELTEKIT-5
 /**
  * @param {import('http').IncomingMessage} req
  * @param {string | undefined} origin
@@ -78,7 +78,7 @@ function withoutTrailingSlash(origin) {
 	return origin.endsWith('/') ? origin.slice(0, -1) : origin;
 }
 
-// ADP-6
+// GCP.SVELTEKIT-6
 /**
  * @param {import('http').IncomingMessage} req
  * @param {number} depth

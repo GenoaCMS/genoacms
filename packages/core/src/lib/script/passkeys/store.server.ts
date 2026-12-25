@@ -12,14 +12,14 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { emptyDocument, parsePasskeyDocument, type PasskeyDocument } from './document'
 import { getPasskeyKey } from './key.server'
 
-// PKY-1 to PKY-3, PKY-14, PKY-15
+// PASSKEYS.KEY-1 to PASSKEYS.KEY-3, PASSKEYS.KEY-14, PASSKEYS.KEY-15
 
 const DOCUMENT_PATH = join('.genoacms', 'security', 'passkeys.json')
 const PASSKEY_DOCUMENT: DocumentType = 'genoacms.passkeys.v1'
 const ATTEMPTS = 3
 const ENDS_AHEAD_MS = 10_000
 
-/** `message` is `passkeys/damaged: <reason>` (PKY-3). */
+/** `message` is `passkeys/damaged: <reason>` (PASSKEYS.KEY-3). */
 class PasskeysDamagedError extends Error {
   constructor (reason: string) {
     super(`passkeys/damaged: ${reason}`)
@@ -64,7 +64,7 @@ async function storedText (): Promise<StoredText | undefined> {
   }
 }
 
-// PKY-1
+// PASSKEYS.KEY-1
 async function signedPayload (candidate: unknown): Promise<JsonValue> {
   const verified = verify(candidate, PASSKEY_DOCUMENT, await getPasskeyKey())
   if (!verified.valid) throw new PasskeysDamagedError(`signature: ${verified.reason}`)
@@ -91,7 +91,7 @@ function absentDocument (mark: number): ReadDocument {
   return { document: emptyDocument() }
 }
 
-// PKY-2
+// PASSKEYS.KEY-2
 async function readStored (): Promise<ReadDocument> {
   const mark = await seenSequence()
   const stored = await storedText()
@@ -101,7 +101,7 @@ async function readStored (): Promise<ReadDocument> {
   return { document, version: stored.version }
 }
 
-/** PKY-2, PKY-3. Rejects with PasskeysDamagedError, or with what storage or the secrets store threw. */
+/** PASSKEYS.KEY-2, PASSKEYS.KEY-3. Rejects with PasskeysDamagedError, or with what storage or the secrets store threw. */
 async function readPasskeys (): Promise<PasskeyDocument> {
   return (await readStored()).document
 }
@@ -127,7 +127,7 @@ async function writtenUnlessOutrun (document: PasskeyDocument, version?: string)
   }
 }
 
-// PKY-2
+// PASSKEYS.KEY-2
 async function recordChange (sequence: number): Promise<void> {
   try {
     await recordSequence(sequence)
@@ -146,7 +146,7 @@ async function attemptChange (change: (document: PasskeyDocument) => PasskeyDocu
   return changed
 }
 
-/** PKY-2. `change` gets the document as read and gives the changed one, or throws to refuse. The store sets `sequence`. */
+/** PASSKEYS.KEY-2. `change` gets the document as read and gives the changed one, or throws to refuse. The store sets `sequence`. */
 async function changePasskeys (change: (document: PasskeyDocument) => PasskeyDocument): Promise<PasskeyDocument> {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const changed = await attemptChange(change)
@@ -155,7 +155,7 @@ async function changePasskeys (change: (document: PasskeyDocument) => PasskeyDoc
   throw new Error('passkeys/busy')
 }
 
-// PKY-14
+// PASSKEYS.KEY-14
 async function markOrZero (): Promise<number> {
   try {
     return await seenSequence()
@@ -165,7 +165,7 @@ async function markOrZero (): Promise<number> {
   }
 }
 
-// PKY-14
+// PASSKEYS.KEY-14
 async function trustedSequence (stored: StoredText | undefined): Promise<number> {
   if (stored === undefined) return 0
   try {
@@ -179,7 +179,7 @@ async function trustedSequence (stored: StoredText | undefined): Promise<number>
 const documentOfNobody = (sequence: number): PasskeyDocument =>
   ({ sequence, endedAt: Date.now() + ENDS_AHEAD_MS, people: {} })
 
-// PKY-14
+// PASSKEYS.KEY-14
 async function markReset (sequence: number): Promise<void> {
   try {
     await recordSequence(sequence)
@@ -198,7 +198,7 @@ async function attemptReset (): Promise<boolean> {
   return true
 }
 
-/** PKY-14. Replaces whatever is stored by a document with nobody. Rejects when the mark cannot be written. */
+/** PASSKEYS.KEY-14. Replaces whatever is stored by a document with nobody. Rejects when the mark cannot be written. */
 async function resetPasskeys (): Promise<void> {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (await attemptReset()) return
@@ -206,7 +206,7 @@ async function resetPasskeys (): Promise<void> {
   throw new Error('passkeys/busy')
 }
 
-/** PKY-15. As `resetPasskeys`, signed by `key` and whatever is stored. */
+/** PASSKEYS.KEY-15. As `resetPasskeys`, signed by `key` and whatever is stored. */
 async function resetPasskeysUnder (key: SigningKey): Promise<void> {
   const sequence = await markOrZero() + 1
   await upload(documentOfNobody(sequence), key, {})
