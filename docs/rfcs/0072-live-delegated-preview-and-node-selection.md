@@ -3,7 +3,7 @@ type: rfc
 number: 72
 title: Live delegated preview and interactive node selection
 status: auditing
-commits: [2f8b37a6, 52b315c8, 49a3a8b9, 1bf468cb]
+commits: [2f8b37a6, 52b315c8, 49a3a8b9, 1bf468cb, 7611f15f, 0402b88f]
 audit: []
 depends: [68, 69, 70, 71]
 architecture: [architecture/signing.md, architecture/sdk.md, architecture/components.md]

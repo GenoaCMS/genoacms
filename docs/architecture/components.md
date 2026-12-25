@@ -3,7 +3,7 @@ type: architecture
 title: Components and pages
 prefix: N
 codes: [CMP, SRC, HIS, PUB, PGE, TRE, DRF]
-verified: 49a3a8b9
+verified: 0402b88f
 ---
 
 # Components and pages
@@ -1826,7 +1826,7 @@ without re-running layout load or discarding unsaved edits. Referenced documents
 lazily via `nodeReferencedDocuments({ page, nodeUid, version })` only for nodes holding
 `documentReference` attributes.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status

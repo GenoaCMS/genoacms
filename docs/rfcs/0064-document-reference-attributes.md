@@ -3,7 +3,7 @@ type: rfc
 number: 64
 title: Document reference attributes, and the SDK's initialization
 status: auditing
-commits: [1d785600, 87c78564, 031388aa, 0bf6d1d4]
+commits: [1d785600, 87c78564, 031388aa, 0bf6d1d4, 7611f15f, 0402b88f]
 audit: []
 depends: [59]
 architecture: [architecture/components.md, architecture/sdk.md, architecture/agent-access.md, architecture/collections.md]
