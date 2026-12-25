@@ -33,7 +33,7 @@ publish ───PUB──▶ .genoacms/components/public/<uid>/<publicationId>.
 pages ─────PGE──▶ .genoacms/pages/entries/<name>                         draft tree, with history
 build ─────TRE──▶ .genoacms/pages/readables/<name>                       signed tree, pins publications
                   .genoacms/pages/builds/<name>                          digest of the contents built (DRF-5)
-preview ───DRF──▶ nothing stored: a signed draft of the saved page, posted to the site in the editor's frame
+preview ───DRF──▶ nothing stored: a draft of the working copy, signed in the browser, posted to the site in the editor's frame
                                          ▲
 consumer (@genoacms/sdk) reads the two signed documents, verifies, renders
 ```
@@ -122,7 +122,7 @@ sequenceDiagram
   R-->>U: card with Label and empty Prop name (CMP-15)
   alt user enters a non-qualifying prop name and submits
     U->>R: updateComponent with invalid, reserved, or duplicate prop name (CMP-8)
-    R-->>U: visible error toast; nothing written (CMP-15, CMP-8)
+    R-->>U: visible error toast, nothing written (CMP-15, CMP-8)
   else user leaves prop name empty or enters a qualifying prop name and submits
     U->>R: updateComponent with version (CMP-8)
     R->>S: write the header if its version still matches (HIS-2)
@@ -193,7 +193,7 @@ sequenceDiagram
   U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
   P->>S: read header and pointer (PUB-1)
   P->>P: check every attribute's prop name before analysis and signing (PUB-1, PUB-4, CMP-15)
-  P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
+  P-->>U: visible error toast naming the refusal, nothing written (PUB-4, PUB-6)
   U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
   U->>P: publishComponentRemote again (PUB-1)
   P->>S: write signed publication and pointer (PUB-2, PUB-4, PUB-5)
@@ -241,12 +241,11 @@ sequenceDiagram
   actor U as User
   participant G as Node editor
   participant S as Default bucket
-  U->>G: addChildNode componentUID, attributeUID, version (PGE-5)
-  G->>S: write the entry if its version still matches (HIS-2)
-  U->>G: a nested node (PGE-3)
-  U->>G: update componentNode, version, with values and a reordered slot (PGE-4)
-  G->>S: write the entry, record the step (PGE-4, HIS-1)
-  U->>G: changePreviewURL value, version (PGE-6)
+  U->>G: add a child (PGE-5), open it (PGE-3), type values, reorder a slot
+  Note over G: only the working copy changes (PGE-19)
+  U->>G: Save: savePage page, version, contents (PGE-4)
+  G->>S: write the entry if its version still matches, record one step (HIS-2, HIS-1)
+  U->>G: setPreviewURL page, version, value (PGE-6)
   G-->>U: kept across a reload (PGE-3)
 ```
 
@@ -268,7 +267,7 @@ sequenceDiagram
   G-->>L: the room left, and the references of that collection (PGE-16)
   U->>L: select, Confirm selection
   L->>G: selectionDone (PGE-16)
-  U->>G: update componentNode, version (PGE-4)
+  U->>G: Save: savePage page, version, contents (PGE-4)
   G->>G: each new reference: accepted, known, readable by the user (PGE-14)
   G->>D: read each referenced document whole (PGE-15)
   G-->>U: the references, each with its document or a warning (PGE-17)
@@ -288,7 +287,7 @@ sequenceDiagram
   A->>E: press Ctrl+S (PGE-20)
   E->>E: show alertPending
   E->>S: savePage({ page, version, contents }) (PGE-19)
-  S->>B: validate diff, permissions, and publications; write conditionally (HIS-2)
+  S->>B: validate diff, permissions, and publications, write conditionally (HIS-2)
   S-->>E: { ok: true, version, page, componentSchemas, canUndo, canRedo, built } (PGE-19)
   E->>E: close alertPending, update state in place
 ```
@@ -350,7 +349,7 @@ sequenceDiagram
     C-->>G: 503
   end
   G->>S: rewrite the record with the URL and status 503 (DLV-2)
-  G-->>U: built; a warning naming the URL and its reason, and that an administrator can resend it on /configuration/webhooks (TRE-6)
+  G-->>U: built, a warning naming the URL and its reason, and that an administrator can resend it on /configuration/webhooks (TRE-6)
 ```
 
 **NJ7a. A user deletes pages.** PGE-8. `deleteSelected` removes each entry, then its tree.
@@ -364,7 +363,7 @@ sequenceDiagram
   participant S as Default bucket
   U->>G: Webhooks, for a holder of pages:publish (PGE-18)
   G-->>U: the dialog Webhook URLs, with the page's URLs (PGE-18)
-  U->>G: add a URL, remove one, Save: changeWebhookURLs urls, version (PGE-18)
+  U->>G: add a URL, remove one, Save: setWebhookURLs page, version, urls (PGE-18)
   G->>S: read the security policy: each URL's origin is in webhookOrigins (PGE-18)
   G->>S: write the entry's webhookURLs if its version still matches, recording no step (PGE-18)
   G-->>U: kept across a reload (PGE-18)
@@ -375,51 +374,47 @@ dialog shows `pages/webhook-origin-not-allowed: <origin>`, and nothing is writte
 holding `config:security:manage` adds the origin to `Webhook origins` on `/configuration/security`
 first.
 
-**NJ9a. A user sees the saved page in the consuming site.** DRF-1, DRF-2, DRF-3, DRF-4, DRF-5,
-PGE-10, `sdk.md` PRV-2, PRV-3.
+**NJ9a. A user sees the page in the consuming site while editing it.** DRF-1, DRF-2, DRF-3, DRF-4,
+PGE-10, `sdk.md` PRV-1, PRV-2, PRV-3, PRV-4.
 
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant G as Page editor
-  participant K as Current subordinate key
-  participant S as Default bucket
+  participant E as Page editor, in the browser
+  participant K as Core
   participant C as Consuming site, in the frame
-  U->>G: open the page, holding pages:read (PGE-3, PGE-10)
-  G-->>U: the site, framed at its http: or https: preview URL (DRF-2)
-  G->>S: read the entry, its headers and pointers, and its build record (DRF-1, DRF-5)
-  G->>K: sign the draft of the saved page, with the time (DRF-1)
-  C-->>G: ready, with the page's name (PRV-2)
-  opt the entry's contents differ from those its last build recorded (DRF-3, DRF-5)
-    G->>C: the draft, to the preview URL's origin only (DRF-3)
-    C-->>U: the saved page, in place of the published one (PRV-3)
+  U->>E: open the page, holding pages:read (PGE-3, PGE-10)
+  E-->>U: the site, framed at its http: or https: preview URL (DRF-2)
+  E->>K: issuePreviewGrant: the page, and a public key just made (DRF-1)
+  K-->>E: the grant, for 10 minutes, and what the page names (DRF-1)
+  C-->>E: ready, with the page's name (PRV-2)
+  E->>C: the draft and the grant, to the preview URL's origin only (DRF-3)
+  C-->>U: the working copy, in place of the published page (PRV-3)
+  loop each edit, typing included
+    U->>E: edit
+    E->>C: a new draft, signed in the browser (DRF-3)
+    C-->>E: accepted (PRV-3)
   end
-  loop each save, build, added node, undo or redo
-    U->>G: save
-    G->>K: sign the draft of the saved page, with the time (DRF-1)
-    G->>C: the draft, also when the contents equal those built (DRF-3)
-    C-->>G: accepted (PRV-3)
-  end
-  C-->>G: ready again, after the site reloads or shows the page again (PRV-2)
-  G->>C: the latest draft (DRF-3)
-  Note over G,S: nothing is written for a draft, and no webhook is told (DRF-1)
-  Note over U,G: typing sends nothing; the editor shows nothing while the site accepts (DRF-4)
+  C-->>E: ready again, after the site reloads or shows the page again (PRV-2)
+  E->>C: the latest draft (DRF-3)
+  Note over E,K: nothing is written for a draft, and no webhook is told (DRF-1)
+  Note over U,E: the editor shows nothing while the site accepts (DRF-4)
 ```
 
-**NJ9b. No draft can be built, or the site refuses one.** DRF-1, DRF-4, `sdk.md` PRV-3.
+**NJ9b. No draft can be built, or the site refuses one.** DRF-1, DRF-3, DRF-4, `sdk.md` PRV-3.
 
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant G as Page editor
+  participant E as Page editor, in the browser
   participant C as Consuming site, in the frame
-  U->>G: save
-  alt a slot under its minimum, or another failure of building (DRF-1)
-    G-->>U: Preview unavailable: <reason> (DRF-4)
+  U->>E: edit
+  alt a slot under its minimum, or a grant or a lookup that fails (DRF-1)
+    E-->>U: Preview unavailable: <reason> (DRF-4)
   else the site refuses the draft: a component it lacks, or a node with no publication (node-unpublished)
-    G->>C: the draft (DRF-3)
-    C-->>G: refused, with the reason (PRV-3)
-    G-->>U: Preview refused: <reason> (DRF-4)
+    E->>C: the draft and the grant (DRF-3)
+    C-->>E: refused, with the reason (PRV-3)
+    E-->>U: Preview refused: <reason> (DRF-4)
   end
   Note over C: what the site shows stays (PRV-3)
 ```
@@ -428,7 +423,7 @@ sequenceDiagram
 PGE-6, DRF-2, `agent-access.md` TOL-14. Saving one in the dialog `Edit preview URL:` shows
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
-an http: or https: URL without credentials` in its place, and obtains and posts no draft.
+an http: or https: URL without credentials` in its place, obtains no grant and posts no draft.
 
 **NJ10a. An author duplicates and moves a node through the tree outline.** PGE-19, PGE-21, PGE-23.
 
@@ -469,6 +464,7 @@ sequenceDiagram
 | NU22 | 2026-12-15, RFC-0070: The page editor uses a unified client-side working copy of `page.contents` where adding, removing, reordering, and editing values all happen locally at 0 ms and commit atomically through typed remote commands (`savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL`, `setWebhookURLs`) keeping `alertPending`. Node switching stays client-side via shallow routing without losing unsaved edits; leaving the page guards unsaved changes, shortcuts save/undo/redo, Build flags unbuilt changes, and the layout fixes NF37 (`pages` list for link pickers). | ND37, ND38, ND39; PGE-3, PGE-4, PGE-5, PGE-6, PGE-7, PGE-13, PGE-15, PGE-16, PGE-18, PGE-19, PGE-20, NF37 |
 | NU23 | 2026-12-15, RFC-0071 (issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a tabbed searchable tree outline with breadcrumbs and automatic node summaries, and uniform leading-handle drag sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | ND40, ND41, ND42; PGE-5, PGE-10, PGE-12, PGE-16, PGE-17, PGE-19, PGE-21, PGE-22, PGE-23 |
 | NU24 | 2026-12-15, RFC-0072: Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | ND43, ND44, ND45; PGE-10, DRF-1, DRF-2, DRF-3, DRF-4, DRF-5, `sdk.md` FU10, `signing.md` YU9 |
+| NU25 | 2026-12-25: when renewing a preview grant fails, the editor waits for the next edit or `Reload` instead of trying again by itself. Saving a page without a change still needs an edit permission. | DRF-3, PGE-10 |
 
 **ND1. One catalog holds both kinds, and the kind decides what is stored (CMP-2, CMP-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
@@ -747,7 +743,7 @@ what it shows.
 *Why:* If built pages skipped the initial draft, click-to-select would not work until the author made an edit.
 *Cost:* Framing a built page always renders the initial draft once on load.
 
-**ND45. Responsive viewport presets and drag resizing adjust the preview frame without altering the preview protocol (DRF-2).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets, a drag handle on the preview box edge for free pixel resizing, and a frame reload control that re-signs with a valid grant on `ready`.
+**ND45. Responsive viewport presets and drag resizing adjust the preview frame without altering the preview protocol (DRF-2).** The editor toolbar offers Desktop (100%), Tablet (768px), and Mobile (375px) width presets, a drag handle on the preview box edge for free pixel resizing, and a frame reload control (DRF-3).
 *Why:* Lets authors verify responsive layouts directly beside the node editor with no SDK changes.
 *Cost:* Small toolbar addition above the preview frame.
 
@@ -797,6 +793,17 @@ otherwise.
 | NF37 | **The internal link picker in the page editor is empty (PGE-12).** `Links.svelte` passes `page.data.pages` to `Link.svelte`, but `[pageName]/+layout.server.ts` does not return `pages` (only `/components/pages/+page.server.ts` does). Found 2026-12-15 during adversarial review of RFC-0070. | fixed (`52b315c8`) |
 | NF38 | *History.* **Somebody who may register components and upload files can delete the security data of the CMS.** The identifier of a component goes into storage paths as it comes, through a path library. They upload a component header outside `.genoacms/` whose `uid` is `../../security`, and delete the component `../../../<its place>`. Core then deletes the folder `.genoacms/security/`, with roles, users, agents and sessions. An agent can do the same with `delete_component`. Reading and changing go through the same paths. Shown 2026-12-23 against memory storage. | fixed, RFC-0084 (`eb50a142`) |
 | NF39 | *History.* **The path of a published page tree goes through a path library.** Breaks PGE-11. A name with `..` would address another object. Nothing reaches it today, because a page's entry is read or deleted first, and its path is built as given. Found 2026-12-23. | fixed, RFC-0084 (`eb50a142`) |
+| NF40 | *History.* **After a computer slept for longer than a grant lives, the preview stopped.** Breaks DRF-3. The grant's age came from `performance.now()` alone, which may stand still during sleep. The site refused the draft as expired, and the editor took the grant for a new one. Found 2026-12-25 by NS5, in the first fix of NF50, before it was committed. | fixed by amending RFC-0072: the longer of two clocks counts |
+| NF41 | *History.* **After `Reload`, the grant was not renewed again before it expired, and a stopped preview started only with the grant the site had refused.** Breaks DRF-2 and DRF-3. Closing the channel cleared the renewal timer, and the new channel took over the grant without setting it. Found 2026-12-25 by NS5. | fixed by amending RFC-0072 |
+| NF42 | *History.* **A draft refused while a new grant was on its way stopped the preview.** Breaks DRF-3. The refusal was judged by the grant being fetched, which is always new, and not by the one the draft was posted with. Found 2026-12-25 by NS5. | fixed by amending RFC-0072 |
+| NF43 | *History.* **A stopped preview went on answering `ready`.** Breaks DRF-3. It kept its draft, and posted it again with the grant the site had just refused. Found 2026-12-25 by NS5. | fixed by amending RFC-0072: stopping drops the draft |
+| NF44 | *History.* **A draft could show a link without its URL.** Breaks DRF-1. The lookups ran for the working copy as it was, and the draft was then built from the working copy as it had become, so a link typed in between was posted as `''`. Found 2026-12-25 while writing the tests of NF40 to NF43. | fixed by amending RFC-0072: a draft is built from one state |
+| NF45 | *History.* **An editor opened without a preview URL did not highlight the next node shown after a URL was set.** Breaks DRF-3. Found 2026-12-25 while writing the tests of NF40 to NF43. | fixed by amending RFC-0072 |
+| NF46 | *History.* **A linked page that storage failed to give was previewed as an empty link.** Breaks DRF-1. Every failed read of a linked page was taken for a page without a preview URL, and later for one that does not exist, so an outage was hidden. The lookup of a page that does not exist named its storage object instead of the page. Found 2026-12-25 by NS5. | fixed by amending RFC-0072: only an absent page is left out, and any other failure fails the grant |
+| NF47 | *History.* **A link to a page named like a member of every object, such as `constructor`, was never looked up.** Breaks DRF-1. The browser found the inherited member in `pageURLs` and took it for the URL. Found 2026-12-25 by NS5. | fixed by amending RFC-0072 |
+| NF48 | *History.* **A document picked and not yet saved showed `Loading <collection>/<id>…` for good, once another node had been shown and then this one again.** Breaks PGE-17. The editor looked for it among the documents of the stored node only. Found 2026-12-25 by NS5. | fixed by amending RFC-0064 |
+| NF49 | *History.* **A command of the dialogs `Edit preview URL:` and `Webhook URLs` that threw showed no reason.** Breaks PGE-19. Found 2026-12-25 by NS5. | fixed by amending RFC-0070 |
+| NF50 | *History.* **With a browser clock more than 10 minutes ahead of the server's, the editor asked for grants without end.** Breaks DRF-3. It compared its own clock with `issuedAt` and `expiresAt`, so it took every new grant for an old one. Corrected before NS5. | fixed by amending RFC-0072: a grant's age is measured in the browser alone |
 
 ### History
 
@@ -874,6 +881,13 @@ unreadable (`CMP-10`, `PGE-8`). Fixed in `8f3747a9` and closed the surviving tes
 **NS4.** 2026-12-14, falsification audit of every statement RFC-0064 adds or changes here, at
 `8c10c2f4`, by an agent that wrote none of the code, with throwaway unit tests. Counterexample:
 NF35. NJ1c and NJ5d are tested only at `e2e`, and were not audited for scenarios.
+
+**NS5.** 2026-12-25, falsification audit of the first corrections of DRF-1, DRF-3, DRF-4, PGE-4, PGE-17
+and PGE-19, not yet committed, on top of `815b2995`. Claude Opus wrote the corrections. Gemini Neon, a
+model of another family that had written none of them, attacked them. Counterexamples: NF40 to NF43 and
+NF46 to NF49, each reproduced by a failing test before it was fixed. NF44 and NF45 were found while those
+tests were written. Claude Opus then made 35 mutations of the corrected code, and a test failed for each.
+The statements as amended after this audit have not been audited again.
 
 ## Specification
 
@@ -1282,7 +1296,7 @@ version cannot be saved: the save fails with an error whose message starts with
 | Surface | Carries the version | On a conflict |
 | :-- | :-- | :-- |
 | `updateComponent` (CMP-8), `saveComponentRemote` (SRC-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
-| the page form actions (PGE-4 to PGE-7) | the form field `version`; the page reloads after a success | 409 `{ reason }` with the message; the screen shows the same text |
+| the page commands `savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL` and `setWebhookURLs` (PGE-4, PGE-6, PGE-7, PGE-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
 | the undo and redo actions of the registrar and the editor | the form field `version` | 409 `{ reason }` with the message |
 
 - Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/e2e/components.test.ts`
@@ -1496,50 +1510,78 @@ header no longer has are dropped. An entry whose read fails with `ObjectNotFound
 a node whose component has no header (`NoSuchComponentError`), answers 404 `No page named "<name>"`.
 A permission denial propagates (GRT-5), and any other storage failure propagates as a server error.
 
+Once the page is open, going to another node of it changes the address without opening the page again,
+and keeps unsaved edits. A node uid the working copy (PGE-19) lacks shows the root node.
+
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-4 · Editing a node
 
-The form actions `update` and `updateAndGenerateTree` of `/components/pages/<name>/<nodeUid>` read
-`componentNode`, a JSON node, and `version`; without them they fail with 400
-`{ reason: 'no-diff' }`. Of the node sent, only `data[<attribute uid>].value` is read, for the
-attributes of the stored node; any other field is ignored. Each value of a non-slot attribute is
-checked as TOL-11 (Setting values) checks it, and a `documentReference` value as PGE-14 (Saving
-document references) says. A value that fails fails the action with 400
-`{ reason: 'pages/invalid-value: <attribute uid>: <what does not match>' }`. A permission denial
-from PGE-14 (Saving document references) fails the action with 403. A slot's value may
-only be a reordering of the stored slot's node uids with some removed; another fails with 400
-`{ reason: 'pages/invalid-slot: <attribute uid>' }`. A change to a value of a non-slot attribute
-requires `pages:content_edit`, a change to a slot `pages:structure_edit`. A node removed from a
-slot is removed from the page with every node below it. The action records one step (HIS-1), writes
-the entry conditionally on `version` (HIS-2), and `updateAndGenerateTree` then builds the page
-(TRE-1). A node uid the page lacks fails with 404 `{ reason: 'pages/no-such-node' }`.
+The remote commands `savePage` and `buildPage` take `{ page, version, contents }`, where `contents` is the
+whole working copy (PGE-19). Without `version` or `contents`, they answer
+`{ ok: false, status: 400, reason: 'no-diff' }`. `buildPage` requires `pages:content_edit` and
+`pages:publish` before anything else.
+
+The page's entry is read, and a `version` that is no longer current is refused first (HIS-2). The shape of
+`contents` is checked next, before any header is read. Contents that break one of
+these rules are refused with `pages/invalid-contents: <what is wrong>`:
+
+- it is one tree from the stored `rootNodeUid`: every node is in it, and none twice;
+- it adds at most 200 nodes;
+- each node's `uid` is its key, and the `uid` of an added node is a UUID;
+- the `entryReference` of an added node is a component identifier (CMP-16) of at most 128 characters;
+- a stored node keeps its `entryReference`.
+
+Of a node, only its `uid`, `entryReference` and the `value` of each attribute are read. The rest comes from
+the component's current header (PGE-3). What differs from the stored entry is then checked:
+
+| Difference | Rule | Refusal |
+| :-- | :-- | :-- |
+| a value of a non-slot attribute, or one of an added node that is not its default | TOL-11 (setting values), and PGE-14 (saving document references) for a `documentReference` | `pages/invalid-value: <attribute uid>: <what does not match>` |
+| an added node | its component is stored and published | `pages/unpublished-component: <component uid>` |
+| a slot that gained a child | its `items.enum` accepts every child | `pages/not-accepted: <component name>` |
+| a slot that gained a child | it holds at most `maxItems` | `pages/slot-full: <attribute uid>` |
+
+A value of an added node that equals its default is not checked, so an unfinished node can be saved. A slot
+that gained no child is not checked either, so a header narrowed since does not stop other edits. A node
+taken out of a slot leaves the page with every node below it. What each change requires is PGE-10's.
+
+A refusal is answered as `{ ok: false, status, reason }`, with nothing written: 404 when the page does not
+exist, 409 for a conflict, and 400 otherwise. A permission denial is answered with HTTP 403.
+
+On success, one step is recorded (HIS-1), the entry is written conditionally on `version` (HIS-2), and the
+answer is PGE-19's snapshot of the saved page. `buildPage` then builds the page (TRE-1) and adds
+`webhooks`, the outcome of TRE-6. When the entry is written and building fails, it answers
+`{ ok: false, status: 400, reason, saved }`, with `saved` the snapshot of the saved page.
 
 - Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-5 · Adding a child node
 
-The form action `addChildNode` of `/components/pages/<name>/<nodeUid>` reads `componentUID`,
-`attributeUID` and `version`; without them it fails with 400 `{ reason: 'no-component' }`,
-`{ reason: 'no-target-attribute' }` or `{ reason: 'no-version' }`. It adds a node of the component
-as TOL-10 adds one at the end of the slot, with TOL-10's refusals as 400 `{ reason }` (404 for
-`pages/no-such-node`), records the step and writes the entry conditionally on `version`.
+Adding a child puts a node of the chosen component into a slot of the working copy (PGE-19). The node takes
+its `name` and each attribute's `schema` from the component's header, and holds the default value of each
+attribute (PGE-2). TOL-10's refusals of a slot apply, and are shown.
+
+The node is inserted at a 0-based `position`, limited to the slot's length, or at the end without one. A
+node offers `Add child`, `Add above` and `Add below` (PGE-23). Removing a child also removes every node
+below it. Both are stored by the next save (PGE-4).
 
 - Test: `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-6 · The preview URL and files
 
-The form action `changePreviewURL` reads `value` and `version` and writes `value` as the entry's
-`previewURL` conditionally on `version`, without recording a step; without them, it fails with 400
-`{ reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as stored, and it
-succeeds on an entry with a node whose component has no header.
+The remote command `setPreviewURL` takes `{ page, version, value }` and writes `value` as the entry's
+`previewURL` conditionally on `version`, without recording a step. Without them, it answers
+`{ ok: false, status: 400, reason: 'no-diff' }`. It changes only `previewURL`: the nodes are written back as
+stored, and it succeeds on an entry with a node whose component has no header. It answers
+`{ ok: true, version, previewURL }`, and the editor keeps its unsaved edits.
 
 A `value` is accepted when it is `''`, meaning no preview. It is also accepted when a URL parser reads
-it as an absolute `http:` or `https:` URL with no user name or password. Any other fails with 400
-`{ reason: 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials' }`,
+it as an absolute `http:` or `https:` URL with no user name or password. Any other is refused with status 400
+and the reason `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`,
 before the entry is read, and nothing is written. The dialog `Edit preview URL:` shows the reason. A
 preview URL stored already is not checked again: other actions write it back as stored, and DRF-2
 decides whether it is framed.
@@ -1549,9 +1591,11 @@ decides whether it is framed.
 
 #### PGE-7 · Undoing and redoing a page
 
-The form actions `undo` and `redo` of `/components/pages/<name>/<nodeUid>` read `version`, step the
-entry's history (HIS-1) over `contents`, and write the entry conditionally on `version` (HIS-2),
-also when there was nothing to step.
+The remote commands `undoPage` and `redoPage` take `{ page, version }`, step the entry's history (HIS-1) over
+`contents`, and write the entry conditionally on `version` (HIS-2), also when there was nothing to step.
+Without `version`, they answer `{ ok: false, status: 400, reason: 'no-version' }`. On success they answer
+PGE-19's snapshot, its nodes rebuilt from the current headers (PGE-3). PGE-20 says when the editor steps its
+own unsaved edits instead.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -1589,20 +1633,22 @@ Each operation requires its permission before writing:
 | Operation | Permission |
 | :-- | :-- |
 | listing pages, reading an entry | `pages:read` |
-| creating a page, PGE-2 (creating a page), or adding a child node, PGE-5 (adding a child node) | `pages:structure_edit` |
-| editing a node's values, PGE-4 (editing a node), or preview URL, PGE-6 (preview URL) | `pages:content_edit` |
-| changing a slot of a node, PGE-4 (editing a node) | `pages:structure_edit` |
+| creating a page, PGE-2 (creating a page) | `pages:structure_edit` |
+| saving added, moved, reordered or removed nodes, PGE-4 (editing a node) and PGE-21 (moving, duplicating and pasting) | `pages:structure_edit` |
+| saving a changed value, or an added node with a value that is not its default, PGE-4 (editing a node) | `pages:content_edit`, besides `pages:structure_edit` for the added node |
+| saving contents that change nothing, PGE-4 (editing a node) | `pages:content_edit` or `pages:structure_edit` |
+| changing the preview URL, PGE-6 (preview URL) | `pages:content_edit` |
 | undo and redo, PGE-7 (undo and redo) | `pages:content_edit` and `pages:structure_edit` |
 | building, TRE-1 (building a page), and telling its webhooks, TRE-6 (building tells webhooks) | `pages:content_edit` and `pages:publish` |
 | setting the webhook URLs, PGE-18 (a page's webhook URLs) | `pages:publish` |
-| adding a collection reference, PGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
+| saving a new document reference, also on an added, duplicated or pasted node, PGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
 | reading the documents a node references, PGE-15 (reading referenced documents) | `pages:read` alone |
-| obtaining a draft of the saved page, DRF-1 (a draft of the saved page) | `pages:read` alone |
+| obtaining a preview grant, and looking up what a draft names, DRF-1 (the preview grant) | `pages:read` alone |
 | deleting, PGE-8 (deleting a page) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, PUB-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACT-4 (denials), and offers no component to create a page from.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
 - Level: unit
 
 #### PGE-11 · Page names
@@ -1623,7 +1669,8 @@ In the node editor, each link of a `link` attribute switches between a page of t
 external URL. Its value holds the member of the kind selected and no other: `{ isExternal: false,
 pageName }` with the page chosen, or `{ isExternal: true, url }` with the URL typed, each `''` until
 one is given. The other kind's member is kept while the editor is open, so switching back restores
-it. Choosing a page, typing a URL and switching the kind each change the attribute's value.
+it. Choosing a page, typing a URL and switching the kind each change the attribute's value. The links of an
+attribute can be reordered by a drag handle, and each has a button to remove it (PGE-22).
 
 - Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Link.browser.test.ts`
 - Level: unit
@@ -1631,7 +1678,13 @@ it. Choosing a page, typing a URL and switching the kind each change the attribu
 #### PGE-13 · Opening a page reads each object once
 
 Opening `/components/pages/<name>` reads the entry once and each component header at most once, the
-composable components (PUB-7) included, and answers without waiting for the composable components.
+composable components (PUB-7) included, and answers without waiting for the composable components. The
+answer is PGE-19's snapshot, and beside it:
+
+- `readableCollections`: the collections the user can pick documents from (PGE-16);
+- `pages`: the names of all entries, for the internal links of PGE-12.
+
+Nothing the user does in the editor afterwards opens the page again or lists the composable components again.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit
@@ -1652,20 +1705,22 @@ the save, with nothing written:
 | the user holds `db:collection:read` on the collection of each new reference | a permission denial |
 | the collection of each new reference resolves (`collections.md` COL-2) | `pages/invalid-value: <attribute uid>: no collection <collection>` for `collection/not-found`; any other failure propagates |
 
-Whether a document of that `id` exists is not checked. The form actions answer a refusal as 400
-`{ reason }`, and a permission denial as 403.
+Every reference on a node that a save adds is new, also when the node was duplicated or pasted (PGE-21).
+Whether a document of that `id` exists is not checked. PGE-4 says how a refusal is answered.
 
 - Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/references.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
 #### PGE-15 · Reading the referenced documents
 
-Opening a node reads each document that the stored values of the node's `documentReference`
-attributes reference, and nothing a request names otherwise. It reads them with no permission
-beyond the `pages:read` that opening the page needs, and does not apply the field restrictions of
-`collections.md` DOC-2 (ND25). It reads them after the node answers, so opening a page reads what
-PGE-13 says and no more before it answers. Each read answers the document, its absence, the
-collection's absence (`collection/not-found`, COL-2), or the failure's message. A stored value that
+When the editor shows a node that has `documentReference` attributes, it asks for the documents that the
+node's stored values reference, with the remote query `nodeReferencedDocuments({ page, nodeUid, version })`.
+The server reads them from the stored entry, and nothing else the request holds decides what is read. It
+needs `pages:read` alone, and does not apply the field restrictions of `collections.md` DOC-2 (ND25). A page
+or a node that does not exist is answered with 404.
+
+Opening a page therefore reads what PGE-13 says and no more. Each read answers the document, its absence,
+the collection's absence (`collection/not-found`, COL-2), or the failure's message. A stored value that
 is not an array references nothing, and neither does an entry of one that is not an object whose
 `collection` and `id` are strings.
 
@@ -1685,9 +1740,10 @@ opens the picker of `collections.md` PCK-1 at `/collections/<collection>?selecti
   or `0` (no limit) when it has none;
 - the current value: the `id` of each reference into `<collection>`, in order.
 
-A non-empty `selectionDone` replaces the attribute's value with its references into other
-collections, in order, followed by `{ collection: <collection>, id }` for each `id` selected, in the
-order selected. An empty one changes nothing.
+A non-empty `selectionDone` keeps the references into other collections, and those into `<collection>` still
+selected, in their places. It removes those into `<collection>` no longer selected, and adds
+`{ collection: <collection>, id }` at the end for each `id` newly selected, in the order selected. An empty
+one changes nothing.
 
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -1698,9 +1754,9 @@ The node editor shows each reference of a `documentReference` attribute with its
 `id` in a monospace font, and a remove button named `Remove <collection>/<id>`. Below them it shows
 `Loading <collection>/<id>…` until its document is read, and then the document: each field it holds, in
 the collection's field order (`collections.md` COL-4), a field it lacks left out, each labelled with its name and shown as a cell of
-the listing shows it (LST-8). A stored reference shows the document PGE-15 read. A reference picked
-and not yet saved shows the document read as the user, through the document service (DOC-1,
-DOC-2). A link named `Open <id>`, opening the document's page in a new tab, shows only to a user
+the listing shows it (LST-8). A stored reference shows the document PGE-15 read. A reference not yet
+saved, whether picked or on a node added since, shows the document read as the user, through the document
+service (DOC-1, DOC-2). The references can be reordered by a drag handle (PGE-22). A link named `Open <id>`, opening the document's page in a new tab, shows only to a user
 holding `db:collection:read` on the collection.
 
 In place of the document, a reference shows a warning:
@@ -1719,24 +1775,25 @@ longer accepted by this attribute`.
 
 #### PGE-18 · A page's webhook URLs
 
-A page entry MAY hold `webhookURLs`, a list of strings; an entry without it has none. The form
-action `changeWebhookURLs` of `/components/pages/<name>/<nodeUid>` reads `urls`, a JSON array of
-strings, and `version`; without either it fails with 400 `{ reason: 'no-diff' }`, and with `urls`
-not a JSON array of strings, with 400 `{ reason: 'pages/invalid-webhook-urls' }`. The list holds at
+A page entry MAY hold `webhookURLs`, a list of strings; an entry without it has none. The remote command
+`setWebhookURLs` takes `{ page, version, urls }`. Each refusal answers `{ ok: false, status: 400, reason }`:
+`no-diff` without `version` or `urls`, and `pages/invalid-webhook-urls` when `urls` is not an array of
+strings. The list holds at
 most 16 URLs, no two the same; each has at most 2048 characters, parses as an absolute URL whose
 scheme is `https:` or `http:` and which has no user name or password, and has an origin listed in
 the `webhookOrigins` of the governing security policy (`signing.md` POL-1). The first rule a list
-breaks, in that order, fails the action with 400 `{ reason }`: `pages/too-many-webhook-urls: at most
+breaks, in that order, is the reason: `pages/too-many-webhook-urls: at most
 16`, `pages/duplicate-webhook-url: <url>`, `pages/invalid-webhook-url: <url>` or
-`pages/webhook-origin-not-allowed: <origin>`; while the policy is damaged (POL-3), it fails with 400
-`{ reason: 'security-policy/damaged: <reason>' }`. Otherwise it writes `urls` as the entry's
+`pages/webhook-origin-not-allowed: <origin>`. While the policy is damaged (POL-3), the reason is
+`security-policy/damaged: <reason>`. Otherwise it writes `urls` as the entry's
 `webhookURLs`, conditionally on `version` (HIS-2), without recording a step and changing nothing
-else, as PGE-6 does. An empty list removes every URL.
+else, as PGE-6 does, and answers `{ ok: true, version, webhookURLs }`. The editor keeps its unsaved edits. An
+empty list removes every URL.
 
 The page screens give a page's webhook URLs only to a principal holding `pages:publish`. To that
 principal alone, the node editor's top panel offers `Webhooks`, which opens the dialog `Webhook
-URLs`: the URLs, each with `Remove`, an input to add one, and `Save`, which submits
-`changeWebhookURLs` and shows `Webhook URLs saved` or the reason.
+URLs`: the URLs, each with `Remove`, an input to add one, and `Save`, which calls
+`setWebhookURLs` and shows `Webhook URLs saved` or the reason.
 
 - Test: `packages/core/src/lib/script/components/page/webhookURLs.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
@@ -1747,9 +1804,8 @@ All content and structural edits inside `/components/pages/<name>` (attribute va
 removing, and reordering children) mutate an in-memory working copy of `page.contents` at 0 ms
 latency, backed by a local undo/redo stack for unsaved edits. Persistence runs through typed
 SvelteKit remote `command` endpoints (`savePage`, `buildPage`, `setPreviewURL`, `setWebhookURLs`,
-`undoPage`, `redoPage`) while displaying `alertPending`, replacing the per-node form actions of
-PGE-4 (editing a node), PGE-5 (adding a child node), PGE-6 (preview URL), PGE-7 (undo and redo),
-and PGE-18 (webhook URLs).
+`undoPage`, `redoPage`) while displaying `alertPending`: PGE-4 (editing a node), PGE-6 (preview URL), PGE-7
+(undo and redo) and PGE-18 (webhook URLs).
 
 `savePage` and `buildPage` submit `{ page, version, contents }`, diff against the stored entry on
 the server, validate all changed or added nodes, slots, publications, and PGE-14 references, enforce
@@ -1758,6 +1814,12 @@ and write conditionally on `version` (HIS-2). Every successful mutation rebuilds
 (PGE-3) and returns `{ version, page, componentSchemas, canUndo, canRedo, built, webhooks? }` in one
 round trip without invalidating `composableComponents`. When `buildPage` writes the entry and then
 fails building, it still returns `saved` so the client advances `version` cleanly.
+
+A command that throws, for a permission denial or a lost connection for example, shows an error toast
+with the failure. The working copy and its undo steps stay as they are.
+
+The local undo stack keeps the last 50 steps. Changes of the value of one attribute of one node are one
+step when each is made less than 1000 ms after the one before, with no other edit, undo or redo between.
 
 Navigating between nodes of the same page uses shallow routing (`goto(url, { shallow: true })`)
 without re-running layout load or discarding unsaved edits. Referenced documents (PGE-15) are loaded
@@ -1926,33 +1988,46 @@ naming each URL that failed with its reason.
 
 ### Page preview
 
-#### DRF-1 · A draft of the saved page
+#### DRF-1 · The preview grant
 
-Obtaining a draft of a page builds, from the page's stored entry, the tree that building would write
-now (TRE-1, TRE-2, TRE-3, TRE-5), with TRE-1's refusal of a slot under its minimum. It signs the tree
-with the current subordinate key (`signing.md` REG-7) as an envelope of the type
-`genoacms.pageDraft.v1`, whose payload is [`sdk.md`](sdk.md) PRV-1's:
+The browser signs drafts itself, with a key pair the server vouches for. The command
+`issuePreviewGrant({ page, publicKey })` answers:
 
 ```ts
-{
-  draft: true,
-  name: string,       // the entry's name
-  signedAt: number,   // when it was signed, ms since the Unix epoch
-  root: ReadablePageNode
+interface PreviewGrantContext {
+  grant: SignedEnvelope    // genoacms.previewGrant.v1, sdk.md PRV-4
+  issuedAt: number
+  expiresAt: number        // issuedAt + 600_000
+  publications: Record<string, { type: 'prebuilt' | 'dynamic', uid?: string, publicationId?: string }>   // by component uid
+  pageURLs: Record<string, string>      // page name -> its preview URL, for internal links to pages that exist
+  storageURLs: Record<string, string>   // JSON.stringify([bucket, name]) -> public URL
 }
 ```
 
-A request names the page, and nothing else it carries goes into the draft. A node of a component with
-no publication is signed without a pin (TRE-2): the site refuses such a draft with `node-unpublished`
-(`sdk.md` RSL-1), and DRF-4 shows it. Obtaining a draft writes no draft, no tree, no build record and
-no delivery record, and tells no webhook (TRE-6). A draft is never read as a
-published tree: stored at a tree's path, reading it fails with `pages/tree-unverifiable:` (TRE-1).
+The grant names the page and `publicKey`, and the current subordinate key signs it (`signing.md` REG-7). The
+three records hold what the stored page names, so that a draft of it needs no further read. Three more
+commands answer the same for one component, one page or one storage object that an edit has named since:
+`resolvePreviewComponentPin`, `resolvePreviewLinkURL` and `resolvePreviewStorageURL`.
 
-| Case | Outcome |
+A page does not exist when no entry has its name, or when a node of it is of a component without a header
+(PGE-3). A linked page that does not exist is left out of `pageURLs`, and one without a preview URL is in it
+with `''`. When a linked page cannot be read for any other reason, such as a storage failure, no grant is
+issued, and the failure propagates.
+
+| Case | Answer |
 | :-- | :-- |
-| No entry has the name, or a node's component has no header | Refused with `No page named "<name>"` |
-| Building fails (TRE-1, TRE-3) | Refused with the failure's message, such as `pages/slot-under-minimum: …` |
+| `publicKey` is not the canonical padded base64 of a 1952-byte ML-DSA-65 public key | 400 `pages/invalid-preview-key`, followed by what is wrong |
+| `page`, or the page that `resolvePreviewLinkURL` is asked for, does not exist | 404 `No page named "<name>"` |
 | The principal lacks `pages:read` | A permission denial (PGE-10) |
+
+A draft is an envelope of the type `genoacms.pageDraft.v1` (`sdk.md` PRV-1). Its tree is the one that building
+would write for the working copy (TRE-2, TRE-3, TRE-5), and each node also carries its `nodeUid`. A slot
+under its minimum is refused as TRE-1 refuses it, and so is an internal link to a page that does not exist
+(TRE-3): no draft is posted, and DRF-4 says why. A node of a component with no
+publication has no pin, and the site refuses such a draft with `node-unpublished` (`sdk.md` RSL-1).
+
+None of these commands writes anything, records an activity or tells a webhook (TRE-6). A draft is never read
+as a published tree: stored at a tree's path, reading it fails with `pages/tree-unverifiable:` (TRE-1).
 
 - Test: `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
@@ -1969,9 +2044,17 @@ The page editor shows the consuming site beside the node editor:
 
 The second row is the rule by which PGE-6 refuses to store a preview URL. A preview URL stored before
 that rule held is not framed either, and nothing migrates it. The preview URL's **origin** is the
-origin of that URL, as a URL parser writes it. Without a frame, the editor obtains no draft and posts
+origin of that URL, as a URL parser writes it. Without a frame, the editor obtains no grant and posts
 nothing. A changed preview URL is framed once the editor holds
 the entry that has it.
+
+Above the frame stands a toolbar. The frame's place is as wide as the area below the toolbar, less 16 px.
+
+| Control | Effect |
+| :-- | :-- |
+| `Desktop`, `Tablet`, `Mobile` | The frame is as wide as its place, 768 px or 375 px, and centered |
+| A drag handle at the frame's edge | The frame takes any width from 280 px to its place's, and the toolbar shows it |
+| `Reload` | The frame loads the preview URL again, and the editor posts a draft to it, also after it had stopped (DRF-3) |
 
 - Test: `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
@@ -1979,25 +2062,39 @@ the entry that has it.
 #### DRF-3 · Sending drafts
 
 While a page is open in the editor with a frame (DRF-2), the editor speaks `sdk.md` PRV-2's protocol
-with the frame:
+with the frame. It makes an ML-DSA-65 key pair, kept in memory only, and signs each draft with it (DRF-1):
 
 | When | The editor |
 | :-- | :-- |
-| It opens the page, also by navigating from another page | Obtains a draft (DRF-1), holding nothing from before. It holds and posts it only when the entry's contents differ from those its last build recorded (DRF-5) |
-| It holds an entry of another version than before, as after any save, build, added node, undo or redo | Obtains a draft, holds it and posts it, also when the contents equal those built |
-| The frame sends `ready` whose `page` is the page's name | Posts the draft it holds, when it holds one |
+| It opens the page | Obtains a grant and posts a draft, also when the contents equal those built |
+| The working copy changes, by typing or otherwise | Looks up what is missing (DRF-1), and posts a draft 80 ms after the last change |
+| `Reload` is pressed, or the preview URL changes to one of another origin | Posts a draft with the grant it holds, whose renewal goes on. After a stop, it obtains a new grant first |
+| The frame sends `ready` whose `page` is the page's name | Posts the latest draft it holds, if any |
 | The frame sends `ready` of another page | Nothing |
-| The user types in the node editor | Nothing |
+| The grant's age is a minute short of its lifetime, `expiresAt - issuedAt` | Obtains a new one for the same key, and posts a draft with it |
+| The site refuses a draft with `preview-grant-expired`, under a grant less than a minute old | Stops, and DRF-4 says so |
+| The site refuses a draft with `preview-grant-expired`, under an older grant | Obtains a new one, unless one is on its way already, and posts a draft with it |
+| Obtaining a grant fails, also when renewing one | Asks for none, until the working copy changes, `Reload` is pressed, or the preview URL changes to one of another origin |
+| The frame sends `select` with the page's name and a `nodeUid` of the working copy | Shows that node (PGE-3) |
+| Another node is shown, or the site accepts a draft | Posts `highlight` with the shown node's uid |
 
-The contents differ when their digest (DRF-5) is not the build record's `contentsDigest`. They also
-differ when the page has no build record, or one that is not a JSON object holding a `contentsDigest`
-of 64 lowercase hex digits. Of the drafts it obtains, the editor holds the one signed last: a draft obtained later but signed earlier is neither held nor posted.
-Once a request for a draft is answered, the answer to a request made before it, a draft or a failure,
-is ignored.
+A grant's age is the time since the browser received it, by the browser's monotonic clock or by its wall
+clock, whichever says longer. The first may stand still while the computer sleeps, and the second may be set
+back. Neither is ever compared with `issuedAt` or `expiresAt`, which the server's clock sets. A refusal is
+judged by the grant the refused draft was posted with, also when a newer one is on its way.
 
-A posted draft is `{ protocol: 'genoacms.preview.v1', kind: 'draft', id, draft }`, with `draft` the
-envelope and `id` a new random UUID for each post. The editor posts only to the frame's window, with
-the preview URL's origin as the target origin. It reads a message only when it comes from the frame's
+A stopped editor drops the draft it holds. It answers no `ready`, posts nothing when the working copy
+changes, and asks for no grant, until `Reload` or a preview URL of another origin starts it again. A closed
+editor asks for no grant either.
+
+Each draft shows the working copy as it was at one moment. An edit made while the lookups of a draft run is
+in the next draft, never in part in this one. Each draft's `signedAt` is later than that of the draft before
+it. When a newer draft is asked for before an older one is ready, the older one is dropped, and so is its
+failure.
+
+A posted draft is `{ protocol: 'genoacms.preview.v1', kind: 'draft', id, draft, grant }`, with `draft` and
+`grant` the envelopes and `id` a new random UUID for each post. The editor posts only to the frame's window,
+with the preview URL's origin as the target origin. It reads a message only when it comes from the frame's
 window, its origin equals the preview URL's origin, and its `protocol` is `genoacms.preview.v1`. It
 ignores every other message.
 
@@ -2010,13 +2107,14 @@ Below the frame, the editor shows at most one line about the preview:
 
 | Case | Shown |
 | :-- | :-- |
-| Obtaining a draft is refused (DRF-1) or fails | `Preview unavailable: <reason>`, the refusal's reason or the failure's message |
-| The frame answers the `id` of the latest posted draft with `refused` | `Preview refused: <reason>` |
+| Obtaining a grant or a lookup fails, or the working copy cannot be built, such as `pages/slot-under-minimum: …` (DRF-1) | `Preview unavailable: <reason>`, the refusal's reason or the failure's message |
+| The site refuses a draft with `preview-grant-expired`, under a grant less than a minute old (DRF-3) | `Preview unavailable: preview-grant-expired` |
+| The frame answers the `id` of the latest posted draft with `refused`, for any other reason | `Preview refused: <reason>` |
 | The frame answers that `id` with `accepted` | Nothing |
-| A draft is obtained | Nothing, until the frame answers it |
+| A draft is posted | Nothing, until the frame answers it |
 | The frame answers an earlier `id`, or sends an answer without the `id` of a posted draft | No change |
-| The frame answers after obtaining a draft was refused or failed, and before one is obtained | No change |
-| The preview URL changes to another origin | Nothing, until a draft is refused, fails or is answered |
+| The frame answers after `Preview unavailable` was shown, and before the next draft is posted | No change |
+| `Reload` is pressed, or the preview URL changes to one of another origin | Nothing, until a draft fails or is answered |
 
 - Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
@@ -2053,9 +2151,11 @@ as the build read them (PGE-3), in this form, with no other member:
 | 3. The record is written | `[genoacms:pages] built <name> but did not record what it built: <message>` is logged, and the build succeeds |
 | 4. The webhooks are told (TRE-6) | As TRE-6 says |
 
-Removing an absent record succeeds. The record is not signed, and nothing but DRF-3 reads it. Obtaining a draft reads it. An absent
-record, or one DRF-3 cannot use, is no record. Any other failure to read it fails obtaining the
-draft (DRF-1).
+Removing an absent record succeeds. The record is not signed, and nothing but the page editor reads it, for
+the member `built` of PGE-19's snapshot and the `Build` button (PGE-20). `built` is `true` when the record's
+`contentsDigest` is the digest of the stored contents. It is `false` when there is no record, when the record
+is not a JSON object with a `contentsDigest` of 64 lowercase hex digits, and when it cannot be read. A page
+opens all the same.
 
 - Test: `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e

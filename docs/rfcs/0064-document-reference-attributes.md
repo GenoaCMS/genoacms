@@ -335,6 +335,7 @@ The audits NS4 and FS1 found NF35, FF2 and FF3, fixed as follows:
 | :-- | :-- |
 | NF35 | `referencesOf` takes only array values, and from them only objects whose `collection` and `id` are strings. |
 | FF2 | The test `INI-1: hoisting verifies the key manifest before it answers` carries FJ1b in its title. No assertion changes. |
+| NF48 | `DocumentReference.svelte` reads a reference that is not among the stored documents of the node as the user, through `pickedDocument` (PGE-17). NS5 found it. |
 | FF3 | The test `RSL-3: every document is resolved once and all at once, with the publications` carries FJ1b in its title. No assertion changes. |
 
 ## Files
@@ -370,6 +371,7 @@ The audits NS4 and FS1 found NF35, FF2 and FF3, fixed as follows:
 | Tests | As listed under Tests and Implementation (existing SDK test retitling). |
 | `docs/architecture/components.md`, `sdk.md`, `agent-access.md`, `collections.md`, `docs/README.md`, `docs/MAP.md` | Updated to current after the code (Steps 6). |
 | `packages/core/src/lib/script/components/page/references.server.ts`, `references.server.test.ts` | **Audit amendment.** A damaged stored value references nothing (NF35). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.svelte`, `DocumentReference.browser.test.ts` | **Audit amendment.** A reference not yet saved is read as the user after the node is shown again (NF48). |
 | `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/execute/resolve.test.ts` | **Audit amendment.** One title each gains FJ1b (FF2, FF3). |
 
 ## Tests
@@ -472,6 +474,7 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 | `PGE-16: each button has its own selectionId` | Two Choose buttons | Their `href` attributes are compared | Their `selectionId` query values differ |
 | `PGE-17: a reference shows loading, then its document, or a warning` | Pending `referencedDocuments` promise | Before settling | Shows `Loading a/1…` |
 | `PGE-17: a reference shows loading, then its document, or a warning` | Four `ReferencedDocument` states settled | After settling | Shows `cellOf` fields (list as count), monospace `id`, `Document 2 not found in a`, `Collection c no longer exists`, `Could not load a/4: boom` |
+| `PGE-17: a reference picked before the node was shown again shows its document, though it is not saved` | References `a/1`, saved, and `a/2`, picked, with only `a/1` among the stored documents | Control renders | Both documents show, and `pickedDocument` is called for `a/2` alone |
 | `PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `b`, `enum: ['a']`, user reads `b` only | Control renders | `Open <id>` has `target="_blank"` and warning `b is no longer accepted by this attribute` shows |
 | `PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `a`, user does not read `a` | Control renders | Shows no `Open` link |
 | `PGE-17: Remove takes one reference out` | References `a/1`, `b/2`, `a/3` | `Remove a/1` is pressed | Value becomes `[b/2, a/3]` |

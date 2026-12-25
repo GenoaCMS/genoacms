@@ -27,6 +27,11 @@ Implements `signing.md` YU9 (delegated preview grants), `sdk.md` FU10 (delegated
 verification and interactive selection), and `components.md` NU24 (browser-side live preview and
 responsive viewports), with YD16, FD25, FD26, FD27, FD28, ND43, ND44, and ND45.
 
+Amended after the audit NS5. It now fixes the findings about a grant's lifetime: NF40 (sleeping
+computer), NF41 (`Reload`), NF42 (refusal while renewing), NF43 (stopped preview), and NF50 (clock
+ahead). It also fixes those about a draft's lookups and highlight: NF44 (link without its URL), NF45
+(highlight), NF46 (storage failure), and NF47 (page named like an object member).
+
 ```ts
 // Preview channel protocol (genoacms.preview.v1, breaking: `grant` is required on `draft`)
 // editor -> site (live while typing, signed by browser's ephemeral ML-DSA-65 key)
@@ -64,12 +69,12 @@ otherwise.
 #### TRD-2 · Reading a page tree (`sdk.md`)
 
 `ReadablePageNode` gains an optional `nodeUid?: string` member. In the ordered refusal table, right
-after `node-half-pinned`, `readNode` checks `nodeUid`:
+after `node-half-pinned`, `readNode` checks `nodeUid` in this order:
 
 | Rule | Reason |
 | :-- | :-- |
-| `nodeUid` is absent, or a non-empty string when allowed (drafts only) | `node-uid-invalid` when present and not a non-empty string |
-| Published tree (`readPageTree` / `genoacms.pageTree.v1`) has `nodeUid` | `node-uid-unexpected` |
+| A node of a published tree (`readPageTree` / `genoacms.pageTree.v1`) has no `nodeUid` | `node-uid-unexpected` |
+| `nodeUid`, which only a draft holds, is absent or a non-empty string | `node-uid-invalid` |
 
 #### RSL-1 · Resolving a page (`sdk.md`)
 
@@ -160,7 +165,7 @@ interface PreviewGrantContext {
   issuedAt: number
   expiresAt: number
   publications: Record<string, { type: 'prebuilt' | 'dynamic', uid?: string, publicationId?: string }>
-  pageURLs: Record<string, string>      // pageName -> previewURL for internal links
+  pageURLs: Record<string, string>      // pageName -> previewURL for internal links, without pages that do not exist
   storageURLs: Record<string, string>   // JSON.stringify([bucket, name]) -> publicURL
 }
 ```
@@ -174,18 +179,32 @@ with 400 `pages/invalid-preview-key`. The server derives `keyId` (`signing.md` E
 
 Three read-only lookup queries (`resolvePreviewComponentPin`, `resolvePreviewLinkURL`, and
 `resolvePreviewStorageURL`, all `pages:read`) resolve missing pins, links, or storage URLs before
-building a draft. This covers added, pasted, and redone nodes. `documentReference` values pass
-through verbatim (TRE-5).
+building a draft. This covers added, pasted, and redone nodes. `documentReference` values pass through
+verbatim (TRE-5).
+
+A page does not exist when no entry has its name, or when a node of it is of a component without a
+header (PGE-3).
+
+| Case | Outcome |
+| :-- | :-- |
+| A linked page of the stored page does not exist | The grant is issued, and `pageURLs` lacks the page |
+| A linked page has no preview URL | `pageURLs` holds it with `''` |
+| A linked page cannot be read for another reason, such as a storage failure | No grant is issued, and the failure propagates |
+| `page`, or the page `resolvePreviewLinkURL` is asked for, does not exist | 404 `No page named "<name>"` |
+
+The editor looks up a stored link to a page that does not exist, because `pageURLs` lacks it. The
+lookup fails, and the editor says why (DRF-4).
 
 #### DRF-2 · The preview frame (`components.md`)
 
-Adds a compact toolbar above the preview iframe when framed:
+Adds a compact toolbar above the preview iframe when framed. The frame's place is as wide as the area
+below the toolbar, less 16 px.
 
 | Control | Behavior |
 | :-- | :-- |
 | Viewport preset (`Desktop`, `Tablet`, `Mobile`) | Sets preview container width to `100%` (default), `768px`, or `375px` centered |
-| Preview resize handle | Drags preview container edge freely in pixels (min `280px`), showing current width in the toolbar |
-| Reload preview | Reloads the iframe at `previewURL`; on `ready`, ensures a valid grant before re-signing and posting |
+| Preview resize handle | Drags preview container edge freely in pixels, from `280px` to the width of the frame's place, showing current width in the toolbar |
+| Reload preview | Reloads the iframe at `previewURL` and posts a draft to it, also after the preview had stopped (DRF-3) |
 
 #### DRF-3 · Sending drafts (`components.md`)
 
@@ -195,22 +214,39 @@ Breaking: replaces server-signed draft sending with live browser-signed drafting
 | When | The editor |
 | :-- | :-- |
 | Page opens with a framed `previewURL` | Generates an ephemeral `ML-DSA-65` keypair in memory, calls `issuePreviewGrant`, and posts an initial locally-signed draft (even when `built` is `true`, so click-to-select works immediately) |
-| `workingContents` changes (typing or tree edit) | Resolves missing lookup keys, rebuilds `ReadablePageNode` locally with `nodeUid`, checks `minItems`, signs, and posts `{ draft, grant }` (`80 ms` debounce on typing, immediate on tree edits) |
-| Frame sends `ready` for the current page | Refreshes the grant if locally expired, re-signs the current working tree, posts `draft`, and re-posts `highlight` for the active node |
-| Local receipt timer reaches `receivedAt + (expiresAt - issuedAt) - 60_000` | Silently requests a fresh grant for the ephemeral public key; if the SDK refuses a fresh grant with `preview-grant-expired` (clock skew), stops refreshing and shows DRF-4 status instead of looping |
+| `workingContents` changes (typing or tree edit) | Resolves missing lookup keys, rebuilds `ReadablePageNode` locally with `nodeUid`, checks `minItems`, signs, and posts `{ draft, grant }` `80 ms` after the last change |
+| Frame sends `ready` for the current page | Posts the latest draft it holds, if any. It signs nothing anew |
+| `Reload` is pressed, or `previewURL` changes to another origin | Posts a draft with the grant it holds, whose renewal goes on. After a stop, it requests a fresh grant first |
+| The grant's age reaches `expiresAt - issuedAt - 60_000` | Requests a fresh grant for the ephemeral public key, and posts a draft with it |
+| SDK refuses with `preview-grant-expired` a draft under a grant less than `60_000` ms old (clock skew) | Stops, and shows DRF-4 status instead of looping |
+| SDK refuses with `preview-grant-expired` a draft under an older grant | Requests a fresh grant, unless one is on its way already, and posts a draft with it |
+| `issuePreviewGrant` fails, also when renewing | Shows DRF-4 status, and asks for no grant until `workingContents` changes, `Reload` is pressed, or `previewURL` changes to another origin |
 | Frame sends `select` for the current page | Checks `Object.hasOwn(workingContents.nodes, message.nodeUid)` and switches active node via shallow routing (PGE-19) |
-| Active node changes in editor or tree | Posts `{ protocol: 'genoacms.preview.v1', kind: 'highlight', page, nodeUid }` to the frame |
+| Active node changes in editor or tree, or the site accepts a draft | Posts `{ protocol: 'genoacms.preview.v1', kind: 'highlight', page, nodeUid }` to the frame |
+
+A grant's age is the time since the browser received it, by the browser's monotonic clock or by its
+wall clock, whichever says longer. The first may stand still while the computer sleeps, and the second
+may be set back. Neither is ever compared with `issuedAt` or `expiresAt`, which the server's clock sets.
+A refusal is judged by the grant the refused draft was posted with, also when a newer one is on its way.
+
+A stopped editor drops the draft it holds. It answers no `ready`, posts nothing when the working copy
+changes, and asks for no grant, until `Reload` or a preview URL of another origin starts it again. A
+closed editor asks for no grant either.
+
+Each draft shows the working copy as it was at one moment. An edit made while the lookups of a draft
+run is in the next draft, never in part in this one.
 
 If local tree assembly finds a slot below `minItems` (TRE-1) or an internal link to a missing page,
 the editor reports `Preview unavailable: <reason>` (DRF-4) and posts no broken draft.
 
 #### DRF-4 · What the editor says about the preview (`components.md`)
 
-Adds one row to the status table:
+Adds these rows to the status table:
 
 | Case | Shown |
 | :-- | :-- |
 | Issuing or refreshing a grant fails, local tree validation fails (such as `pages/slot-under-minimum`), or clock skew causes `preview-grant-expired` on a fresh grant | `Preview unavailable: <reason>` |
+| `Reload` is pressed, or `previewURL` changes to another origin | Nothing, until a draft fails or is answered |
 
 #### DRF-5 · The build record (`components.md`)
 
@@ -328,7 +364,7 @@ sequenceDiagram
   C-->>E: { grant (10m), publications, pageURLs, storageURLs }
   E->>S: postMessage({ kind: 'draft', id, draft, grant }) (PRV-2, DRF-3)
   S->>S: verify grant (cached) and draft signature, cache publications/docs (PRV-4)
-  S-->>A: render live draft with data-genoa-node wrappers (PRV-5)
+  S-->>A: render live draft, data-genoa-node set on the components' own elements (PRV-5)
   A->>E: type in attribute (80 ms debounce)
   E->>S: postMessage({ kind: 'draft', id, draft, grant }) (0 network reads)
   A->>S: click Hero component in preview (capture phase)
@@ -359,6 +395,8 @@ sequenceDiagram
 
 **Blindspots & missed edge cases**
 - If a client's system clock is more than 10 minutes ahead of the CMS server, `now >= expiresAt` refuses the grant. Timing refresh from receipt and halting refresh when a fresh grant returns `preview-grant-expired` prevents an infinite loop.
+- When the computer's clock is set forward past a grant's end while the editor is open, the site refuses the grant and the editor renews it once. The site refuses the new one too, and the preview stops and says why.
+- A renewal that fails, such as right after a computer wakes without a network, shows `Preview unavailable`. Nothing asks again until the next edit, `Reload` or change of origin.
 - If a component is republished in another tab while the editor is open, `publications` keeps the pin current at grant issuance until the next 9-minute refresh or Reload click.
 - Reusing a cached grant MUST check `now < cached.expiresAt` and manifest revocation of `cached.issuerKeyId` (respecting `TRD-4` 60 s refresh). Keying on the full envelope SHA-256 digest (signature included) prevents unverified grants from colliding.
 - `fromBase64` in the SDK must verify canonical re-encoding equality (`btoa` round trip) so non-canonical trailing bits cannot pass `PRV-4`.
@@ -387,6 +425,13 @@ async function signPreviewGrant (
 ```
 
 - Update `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.ts`: replace `savedPageDraft` with `issuePreviewGrant`, `resolvePreviewComponentPin`, `resolvePreviewLinkURL`, and `resolvePreviewStorageURL`.
+- `PreviewFrame.svelte` stamps each grant on receipt with `{ running: performance.now(), wall: Date.now() }`. `ageOf(grant)` is the larger of the two times elapsed since, and both renewal and freshness use it.
+- `PreviewFrame.svelte` keeps the grant of the last posted draft in `postedGrant`, and judges a refusal by it. `startAgain` runs for each new channel: it drops the grant after a stop, and otherwise sets its renewal timer again.
+- `draftFor` takes `workingContents` and the headers once, before its lookups, and builds the draft from them.
+- `EditorChannel` gains `halted(reason: string): void`, which drops the held draft and reports `unavailable`.
+- Create `packages/core/src/lib/script/components/page/absentPage.ts` with `isAbsentPage(cause)` and `ofExistingPage(name, read)`, which throws `pages/no-such-page` for an absent page.
+- `signPreviewGrant` leaves a linked page out of `pageURLs` only when `isAbsentPage` says so, and rethrows every other failure.
+- `clientDraft.ts` reads `publications`, `pageURLs` and `storageURLs` through `Object.hasOwn`.
 - Register `issueUserPreviewGrant`, `resolveUserPreviewComponentPin`, `resolveUserPreviewLinkURL`, and `resolveUserPreviewStorageURL` in `packages/core/evidence/permissionMatrix.ts` and `permissionMatrix.test.ts`.
 
 ### Browser-side live tree builder & ephemeral ML-DSA-65 signer
@@ -439,15 +484,16 @@ async function buildClientReadableTree (
 | `packages/core/src/lib/script/components/page/draft.server.ts` | Delete (replaced by `preview/grant.server.ts`). |
 | `packages/core/src/lib/script/components/page/draft.server.test.ts` | Delete (replaced by `preview/grant.server.test.ts`). |
 | `packages/core/src/lib/script/components/page/preview/grant.server.ts` | New `signPreviewGrant` issuing 10-minute `genoacms.previewGrant.v1` + lookup context. |
+| `packages/core/src/lib/script/components/page/absentPage.ts` | **Audit amendment.** New `isAbsentPage` and `ofExistingPage`, shared by the grant and the link lookup (NF46). |
 | `packages/core/src/lib/script/components/page/preview/clientDraft.ts` | New browser `createEphemeralPreviewSigner` (`ML-DSA-65`) and `buildClientReadableTree` with `nodeUid`. |
-| `packages/core/src/lib/script/components/page/preview/channel.ts` | Require `grant` on `draft`, add `onselect` handler and `highlight(nodeUid)` sender. |
+| `packages/core/src/lib/script/components/page/preview/channel.ts` | Require `grant` on `draft`, add `onselect` handler, `highlight(nodeUid)` sender, and `halted(reason)` (NF43). |
 | `packages/core/src/lib/script/components/page/user.server.ts` | Replace `signUserPageDraft` with `issueUserPreviewGrant`, `resolveUserPreviewComponentPin`, `resolveUserPreviewLinkURL`, `resolveUserPreviewStorageURL`. |
 | `packages/core/evidence/permissionMatrix.ts` | Replace `signUserPageDraft` with the four new preview service exports. |
 | `packages/core/evidence/permissionMatrix.test.ts` | Update permission matrix expectations for preview services. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Wire `PreviewFrame` to live `workingContents`, `select` shallow navigation, and `highlight` updates. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.ts` | Replace `savedPageDraft` with `issuePreviewGrant`, `resolvePreviewComponentPin`, `resolvePreviewLinkURL`, `resolvePreviewStorageURL`. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.svelte.ts` | Expose non-proxied `workingContents` and `componentSchemas` for live preview assembly. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.svelte` | Acquire/refresh 10m grant on local receipt timer, post debounced live drafts, handle `select`/`highlight`, add Desktop/Tablet/Mobile presets, free-resize drag handle, and Reload. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.svelte` | Acquire/refresh 10m grant by its age on two clocks, post debounced live drafts, handle `select`/`highlight`, add Desktop/Tablet/Mobile presets, free-resize drag handle, and Reload. |
 | `packages/sdk/src/verify/envelope.ts` | Enforce canonical base64 re-encoding check in `fromBase64`. |
 | `packages/sdk/src/verify/previewGrant.ts` | New `PREVIEW_GRANT_DOCUMENT` and `readPreviewGrant`. |
 | `packages/sdk/src/verify/pageTree.ts` | Support optional `nodeUid` in `readNode`; refuse `nodeUid` on `readPageTree` (`node-uid-unexpected`). |
@@ -545,12 +591,29 @@ async function buildClientReadableTree (
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `DRF-1, PGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages` | A page with published component, internal link, and storage file | `signPreviewGrant` runs with valid 1952-byte key vs bad base64; `issueUserPreviewGrant` runs without `pages:read` | Returns 10m grant plus `publications`, `pageURLs`, `storageURLs` (JSON pair keys); rejects bad key with `pages/invalid-preview-key` and missing permission with denial |
+| `DRF-1: a linked page that does not exist is left out of the lookups` | A page linking to `about` and to `ghost`, which has no entry | `signPreviewGrant` runs | `pageURLs` holds `about` alone |
+| `DRF-1: a linked page without a preview URL is in the lookups, with an empty one` | A page linking to `plain`, whose `previewURL` is `''` | `issueUserPreviewGrant` runs | `pageURLs` is `{ plain: '' }` |
+| `DRF-1: a linked page that cannot be read fails the grant` | A page linking to `about`, whose entry storage refuses to give | `issueUserPreviewGrant` runs | Rejects with the storage failure |
+| `DRF-1: a key in another spelling of the same bytes is refused` | A valid key with a line break, a leading space, no padding, or in the URL alphabet | `issueUserPreviewGrant` runs with each | Each rejects with `pages/invalid-preview-key` |
+
+### `packages/core/src/lib/script/components/page/preview/channel.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `DRF-3, DRF-4: a halted channel says why and answers no ready` | An open channel holding a posted draft | `halted('preview-grant-expired')`, then the frame sends `ready` | Status is `unavailable` with that reason, and nothing is posted |
+
+### `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `DRF-1: looking up a page that does not exist answers 404 and names it` | No entry named `ghost` | `resolvePreviewLinkURL('ghost')`, and `issuePreviewGrant` for `ghost` | Each rejects with status 404 and `No page named "ghost"` |
 
 ### `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `DRF-3, PRV-4: browser ephemeral ML-DSA-65 signer produces drafts verified by SDK Verifier` | A server-signed `PreviewGrant` for an ephemeral key | `buildClientReadableTree` + `signer.signDraft` then SDK `verifier.pageDraft(draft, grant)` | SDK accepts draft, preserves `nodeUid`, sanitizes markdown, and passes `documentReference` verbatim |
+| `DRF-1: a page or component named like an object member is looked up, not taken from the record` | A node of a component `constructor`, linking to a page `constructor`, neither in the lookups | `unresolvedReferences` and `buildClientReadableTree` run | Both names are unresolved, and the link's URL is `''` |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts` (unit)
 
@@ -558,6 +621,23 @@ async function buildClientReadableTree (
 | :-- | :-- | :-- | :-- |
 | `DRF-2, DRF-3: live typing posts debounced draft, presets resize, and select switches node` | Mounted `PreviewFrame` with active grant | Working text changes, Mobile preset clicked, and frame posts `select` | Debounced draft posts without server call, width sets `375px`, and node switches |
 | `DRF-3, DRF-4: clock-skew expiry on fresh grant halts refresh loop` | Mounted `PreviewFrame` after fresh grant issue | Frame answers `refused` with `preview-grant-expired` | Shows `Preview unavailable: preview-grant-expired` and makes no further `issuePreviewGrant` calls |
+| `DRF-3, DRF-4: a browser clock ahead of the server does not loop over fresh grants` | Browser clock 11 minutes ahead of the grant's `issuedAt` | Frame answers every draft `refused` with `preview-grant-expired` | Shows `Preview unavailable: preview-grant-expired` after one `issuePreviewGrant` call |
+| `DRF-3: a grant is refreshed by the time since it was received` | Browser clock an hour ahead of the grant's `issuedAt` | 539 s pass, then 2 s more | One `issuePreviewGrant` call after 539 s, two after 541 s |
+| `DRF-3, DRF-4: a stored link to a page that does not exist reports Preview unavailable` | A link to `ghost`, absent from `pageURLs`, whose lookup fails | The working copy gets the link | Shows `Preview unavailable:` with the lookup's message and posts no draft |
+| `DRF-3: a grant that ran out while the computer slept is renewed` | A posted draft, then 11 minutes on the wall clock alone | The site refuses it with `preview-grant-expired` | A draft is posted with a second grant, and nothing says `Preview unavailable` |
+| `DRF-3: an old grant is renewed also when the wall clock was set back` | A posted draft, then 11 minutes on the monotonic clock, the wall clock an hour back | The site refuses it with `preview-grant-expired` | A draft is posted with a second grant |
+| `DRF-3: a grant is renewed a minute before its own end, and a draft posted with the new one` | A grant that lives 300 s | 239 s pass, then 2 s more | One grant after 239 s. After 241 s a second one, and a draft posted with it |
+| `DRF-3, DRF-4: after a renewal that failed, no grant is asked for until Reload` | A grant that lives 600 s, whose renewal fails with `storage is down` | 1200 s pass, then `Reload` is pressed | `Preview unavailable: storage is down` and no third request, then a third request, a draft and nothing shown |
+| `DRF-2, DRF-3: a reloaded frame keeps the grant, and its renewal` | An open preview | `Reload` is pressed, the frame sends `ready`, then 540 s pass | `ready` is answered under the first grant. A second grant follows, and a draft posted with it |
+| `DRF-3: a draft refused while a new grant is on its way does not stop the preview` | A grant 541 s old, whose renewal is not answered yet | The site refuses the last draft as expired, then the new grant arrives | No third grant is asked for, a draft is posted under the second, and nothing says `Preview unavailable` |
+| `DRF-3, DRF-4: a stopped preview posts nothing more, until Reload starts it with a new grant` | A preview stopped by a refusal of a new grant | The frame sends `ready` and the text changes, then `Reload` is pressed | Nothing is posted or asked before `Reload`. After it, a draft is posted under a second grant |
+| `DRF-3: an editor closed while its grant is on the way asks for no other` | A grant not answered yet | The editor closes, then the grant arrives | No timer is left |
+| `DRF-3: a change is posted 80 ms after the last one` | An open preview | Text changes twice, 79 ms apart | Nothing is posted for 79 ms after the second change, and one draft with the second text at 80 ms |
+| `DRF-3: each draft is signed later than the one before it, also when the clock stands still` | A wall clock that stands still | Two changes are posted | The second `signedAt` is larger |
+| `DRF-3: an older draft that becomes ready or fails after a newer one is dropped` | Three edits, each waiting for a link lookup | The last lookup answers first, then the first answers and the second fails | Only the last draft is posted, and no failure is shown |
+| `DRF-1, DRF-3: a link typed while an older draft waits is never posted without its URL` | A draft waiting for the lookup of `slow` | A link to `ghost` is typed, then `slow` answers | `Preview unavailable` names `ghost`, and no posted draft holds an empty link |
+| `DRF-3: an editor opened without a preview URL highlights the shown node once it has one` | An editor opened with `previewURL: ''` | The URL is set, then another node is shown | `highlight` is posted with that node |
+| `DRF-2: the edge can be dragged to 16 px less than the area below the toolbar, and no further` | An area 600 px wide, and the `Mobile` preset | The handle is dragged 4500 px to the right | The frame is 584 px wide |
 
 ### `packages/core/e2e/preview.test.ts` (e2e)
 
