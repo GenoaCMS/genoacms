@@ -1,5 +1,13 @@
 # @genoacms/sdk
 
+## 0.5.0
+
+### Minor Changes
+
+- [#72](https://github.com/GenoaCMS/genoacms/pull/72) [`5dc9854`](https://github.com/GenoaCMS/genoacms/commit/5dc985452f04361f663c0ad080bdbda409b5ec34) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A previewed site can follow the node selected in the page editor: `genoa.selectedNode(page)` reads it, and `genoa.onselection(page, listener)` is called when it changes. A renderer without DOM elements, such as a 3D scene, can then move to it.
+
+  Breaking for code that implements the `Genoa` interface itself: it needs both new members.
+
 ## 0.4.0
 
 ### Minor Changes

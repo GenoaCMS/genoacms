@@ -1,5 +1,18 @@
 # @genoacms/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`da5e755`](https://github.com/GenoaCMS/genoacms/commit/da5e755d7fad00eceb9279eb8671b3b5a6ce4acc) Thanks [@Hejtmus](https://github.com/Hejtmus)! - People set up a passkey from a setup link and sign in with it, so an instance with `authentication.passkeys` needs no other way to sign in. `genoa passkey-link <subject>` makes the link, which works once and for 24 hours. `genoa passkey-reset` ends every passkey, setup link and session signed in with a passkey, and `genoa rotate-root` now does the same. People add and remove their own passkeys in Configuration, and a manager adds a person and makes their setup link in Roles and access.
+
+### Patch Changes
+
+- [#72](https://github.com/GenoaCMS/genoacms/pull/72) [`5dc9854`](https://github.com/GenoaCMS/genoacms/commit/5dc985452f04361f663c0ad080bdbda409b5ec34) Thanks [@Hejtmus](https://github.com/Hejtmus)! - `genoa init` works with pnpm 9 to 12 and with Yarn. In an empty directory it runs `pnpm init` without the option pnpm refuses, and Yarn adds packages with `yarn add`. On pnpm 11 and later it refuses the build scripts of `esbuild` and `protobufjs` in `pnpm-workspace.yaml`, which otherwise fail the install; entries you already have are kept.
+
+- Updated dependencies [[`9b9854d`](https://github.com/GenoaCMS/genoacms/commit/9b9854dc4747ec34ef0f36ebce8283851edf8621), [`f361fcd`](https://github.com/GenoaCMS/genoacms/commit/f361fcdd5cd1f3fe7a5de52628be33606243ad5b)]:
+  - @genoacms/config@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

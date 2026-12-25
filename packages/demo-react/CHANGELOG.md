@@ -1,5 +1,14 @@
 # @genoacms/demo-react
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [[`5dc9854`](https://github.com/GenoaCMS/genoacms/commit/5dc985452f04361f663c0ad080bdbda409b5ec34)]:
+  - @genoacms/sdk@0.5.0
+  - @genoacms/demo-support@0.0.5
+  - @genoacms/react@0.2.0
+
 ## 0.0.5
 
 ### Patch Changes
