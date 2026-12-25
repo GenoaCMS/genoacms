@@ -48,9 +48,11 @@ function createEphemeralPreviewSigner () {
 
 const markdownToHTML = async (markdown: string): Promise<string> => DOMPurify.sanitize(await parse(markdown))
 
+const known = <T>(record: Record<string, T>, key: string): T | undefined => Object.hasOwn(record, key) ? record[key] : undefined
+
 const linkURL = (link: LinkAttributeValue, context: DraftContext): string => {
   if (link.isExternal) return link.url || ''
-  return link.pageName ? context.pageURLs[link.pageName] ?? '' : ''
+  return link.pageName ? known(context.pageURLs, link.pageName) ?? '' : ''
 }
 
 function requireSlotAtMinimum (node: Node, header: ComponentHeader): void {
@@ -69,7 +71,7 @@ async function attributeValue (data: Node['data'][string], read: (uid: string) =
     case 'boolean': case 'number': case 'string': case 'text': return data.value as string
     case 'markdown': return await markdownToHTML(data.value as string)
     case 'link': return (data.value as LinkAttributeValue[]).map(link => linkURL(link, context))
-    case 'storageResource': return (data.value as Array<{ bucket: string, name: string }>).map(resource => context.storageURLs[resourceKey(resource)] ?? '')
+    case 'storageResource': return (data.value as Array<{ bucket: string, name: string }>).map(resource => known(context.storageURLs, resourceKey(resource)) ?? '')
     case 'documentReference': return data.value as ReadableAttributeValue
     case 'components': return await Promise.all((data.value as string[]).map(read))
   }
@@ -84,7 +86,7 @@ async function buildClientReadableTree (contents: Contents, headers: Headers, co
   const read = async (uid: string): Promise<ReadablePageNode> => {
     const node = contents.nodes[uid]
     const header = headers.get(node.entryReference)
-    const pin = context.publications[node.entryReference] ?? { type: header?.type ?? 'prebuilt' }
+    const pin = known(context.publications, node.entryReference) ?? { type: header?.type ?? 'prebuilt' }
     const attributes = Object.values(node.data)
     const values = await Promise.all(attributes.map(async data => await attributeValue(data, read, context)))
     const readable: ReadablePageNode = { component: header?.name ?? node.name, ...pin, nodeUid: node.uid, data: {} }
@@ -100,12 +102,12 @@ function unresolvedReferences (contents: Contents, headers: Headers, context: Dr
   const pages = new Set<string>()
   const resources = new Map<string, { bucket: string, name: string }>()
   for (const node of Object.values(contents.nodes)) {
-    if (context.publications[node.entryReference] === undefined && headers.has(node.entryReference)) components.add(node.entryReference)
-    for (const name of pagesLinkedBy(node)) if (context.pageURLs[name] === undefined) pages.add(name)
+    if (known(context.publications, node.entryReference) === undefined && headers.has(node.entryReference)) components.add(node.entryReference)
+    for (const name of pagesLinkedBy(node)) if (known(context.pageURLs, name) === undefined) pages.add(name)
     for (const data of Object.values(node.data)) {
       if (data.type !== 'storageResource') continue
       for (const resource of data.value as Array<{ bucket: string, name: string }>) {
-        if (context.storageURLs[resourceKey(resource)] === undefined) resources.set(resourceKey(resource), resource)
+        if (known(context.storageURLs, resourceKey(resource)) === undefined) resources.set(resourceKey(resource), resource)
       }
     }
   }

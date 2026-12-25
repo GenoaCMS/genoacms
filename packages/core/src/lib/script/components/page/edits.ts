@@ -406,7 +406,8 @@ function submittedNodeOf (key: string, sent: unknown, stored: Node | undefined):
   if (!isObject(sent) || sent.uid !== key) return invalidContents(`${key}: uid does not match its key`)
   if (typeof sent.entryReference !== 'string') return invalidContents(`${key}: has no component`)
   if (stored !== undefined && stored.entryReference !== sent.entryReference) return invalidContents(`${key}: component cannot change`)
-  if (stored === undefined && !(UUID_PATTERN.test(key) && REFERENCE_PATTERN.test(sent.entryReference))) return invalidContents(`${key}: a new node needs a uuid`)
+  if (stored === undefined && !UUID_PATTERN.test(key)) return invalidContents(`${key}: a new node needs a uuid`)
+  if (stored === undefined && !REFERENCE_PATTERN.test(sent.entryReference)) return invalidContents(`${key}: a new node needs a component identifier`)
   const data = isObject(sent.data) ? sent.data : {}
   const values: Record<string, unknown> = {}
   const slots: Record<string, string[]> = {}
@@ -547,8 +548,8 @@ function gainedSlotRefusal (stored: Contents, nodes: Record<string, Node>, heade
   return undefined
 }
 
-const parentsOf = (nodes: Record<string, Node>): Map<string, string> => new Map(
-  Object.values(nodes).flatMap(node => Object.values(slotsOfNode(node)).flat().map((child): [string, string] => [child, node.uid]))
+const slotKeysOf = (nodes: Record<string, Node>): Map<string, string> => new Map(
+  Object.values(nodes).flatMap(node => Object.entries(slotsOfNode(node)).flatMap(([slot, children]) => children.map((child): [string, string] => [child, JSON.stringify([node.uid, slot])])))
 )
 
 function sameStructure (stored: Contents, nodes: Record<string, Node>): boolean {
@@ -558,8 +559,8 @@ function sameStructure (stored: Contents, nodes: Record<string, Node>): boolean 
 }
 
 function changedUids (stored: Contents, nodes: Record<string, Node>): string[] {
-  const before = parentsOf(stored.nodes)
-  const after = parentsOf(nodes)
+  const before = slotKeysOf(stored.nodes)
+  const after = slotKeysOf(nodes)
   const added = Object.keys(nodes).filter(uid => !Object.hasOwn(stored.nodes, uid))
   const removed = Object.keys(stored.nodes).filter(uid => !Object.hasOwn(nodes, uid))
   const kept = Object.keys(nodes).filter(uid => Object.hasOwn(stored.nodes, uid))

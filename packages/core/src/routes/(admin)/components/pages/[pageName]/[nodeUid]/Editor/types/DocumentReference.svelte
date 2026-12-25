@@ -49,7 +49,7 @@
     } catch {
       return await readAsUser(reference)
     }
-    return documents.find(document => keyOf(document) === keyOf(reference))
+    return documents.find(document => keyOf(document) === keyOf(reference)) ?? await readAsUser(reference)
   }
 
   async function readAsUser ({ collection, id }: DocumentReferenceValue): Promise<Read> {

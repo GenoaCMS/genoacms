@@ -18,6 +18,7 @@ interface EditorChannel {
   saved: (draft: SavedPageDraft) => void
   highlight: (nodeUid: string | null) => void
   unavailable: (reason: string) => void
+  halted: (reason: string) => void
   close: () => void
 }
 
@@ -247,6 +248,18 @@ describe('what the channel says about the preview', () => {
     receive({ protocol: PROTOCOL, kind: 'refused', reason: 'superseded' })
 
     expect(onstatus).not.toHaveBeenCalled()
+  })
+
+  it('DRF-3, DRF-4: a halted channel says why and answers no ready', async () => {
+    const channel = await open()
+    channel.saved(draftSignedAt(1))
+    frame.postMessage.mockClear()
+
+    channel.halted('preview-grant-expired')
+    receive(ready())
+
+    expect(posted()).toEqual([])
+    expect(status()).toEqual({ kind: 'unavailable', reason: 'preview-grant-expired' })
   })
 
   it('DRF-3: without a frame no message is read', async () => {

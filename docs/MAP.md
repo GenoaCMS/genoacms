@@ -511,11 +511,11 @@ flowchart LR
 | DOC-7 · Deleting several documents | unit, e2e | OJ4a | [architecture/collections.md](architecture/collections.md) |
 | DOC-8 · Documents are validated against the schema | unit | OJ2a, OJ3a | [architecture/collections.md](architecture/collections.md) |
 | DOC-9 · Queries name readable fields only | unit | OJ1b | [architecture/collections.md](architecture/collections.md) |
-| DRF-1 · A draft of the saved page | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
+| DRF-1 · The preview grant | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
 | DRF-2 · The preview frame | unit, e2e | NJ9a, NJ9c | [architecture/components.md](architecture/components.md) |
 | DRF-3 · Sending drafts | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
 | DRF-4 · What the editor says about the preview | unit, e2e | NJ9a, NJ9b | [architecture/components.md](architecture/components.md) |
-| DRF-5 · The build record | unit, e2e | NJ6a, NJ9a | [architecture/components.md](architecture/components.md) |
+| DRF-5 · The build record | unit, e2e | NJ6a | [architecture/components.md](architecture/components.md) |
 | DST-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | DST-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
@@ -711,7 +711,7 @@ flowchart LR
 | PGE-16 · Picking documents | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-17 · The referenced documents in the node editor | unit, e2e | NJ5d | [architecture/components.md](architecture/components.md) |
 | PGE-18 · A page's webhook URLs | unit, e2e | NJ8a, NJ8b | [architecture/components.md](architecture/components.md) |
-| PGE-19 · Page editor remote commands and unified working draft | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
+| PGE-19 · Page editor remote commands and unified working draft | unit, e2e | NJ5b, NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | NJ5e, NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | NJ10a | [architecture/components.md](architecture/components.md) |
 | PGE-22 · Ordered list editing parity | unit | — | [architecture/components.md](architecture/components.md) |
@@ -735,10 +735,10 @@ flowchart LR
 | POL-2 · The policy's sequence and mark | unit | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-3 · A damaged policy | unit, e2e | YJ4, YJ4a, YJ4b | [architecture/signing.md](architecture/signing.md) |
 | POL-4 · What root rotation writes to the policy | unit | — | [architecture/signing.md](architecture/signing.md) |
-| PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, FJ2d, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-4 · Delegated preview grant | unit | FJ2a, FJ2b, FJ2c, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-6 · Observing the editor's selection | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |

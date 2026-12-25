@@ -22,8 +22,7 @@ import {
   setWebhookURLs,
   type PageSummary
 } from './page.server'
-import { isNotFound } from '@genoacms/contracts/storage'
-import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
+import { ofExistingPage } from './absentPage'
 import { signPreviewGrant, type PreviewGrantContext } from './preview/grant.server'
 import { getStorageResourceURL, publishedReference, readsOfOneBuild } from './tree/index'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
@@ -81,22 +80,11 @@ const openUserPageEntry = async (ctx: AuthContext, name: string, readHeader?: Co
   return { ...opened, built: await isPageBuilt(opened.page) } // PGE-13, DRF-5
 }
 
-const isAbsentPage = (error: unknown): boolean => isNotFound(error) || error instanceof NoSuchComponentError
-
-const openPageOfPreview = async (name: string, readHeader: ComponentHeaderReader) => {
-  try {
-    return await openPageEntry(name, readHeader)
-  } catch (error) {
-    if (isAbsentPage(error)) throw new PageEditError('pages/no-such-page', `No page named "${name}"`)
-    throw error
-  }
-}
-
 /** DRF-1, PGE-10: a grant for the editor's ephemeral preview key, which records no activity. */
 const issueUserPreviewGrant = async (ctx: AuthContext, name: string, publicKey: string): Promise<PreviewGrantContext> => {
   requirePermission(ctx, 'pages:read')
   const readHeader = sharedHeaderReader()
-  const { page } = await openPageOfPreview(name, readHeader)
+  const { page } = await ofExistingPage(name, async () => await openPageEntry(name, readHeader))
   return await signPreviewGrant(page, publicKey, readHeader)
 }
 
@@ -109,7 +97,7 @@ const resolveUserPreviewComponentPin = async (ctx: AuthContext, componentUID: st
 /** DRF-1, PGE-10: the preview URL of a page a link now names. */
 const resolveUserPreviewLinkURL = async (ctx: AuthContext, pageName: string): Promise<string> => {
   requirePermission(ctx, 'pages:read')
-  return (await getPageEntry(pageName)).previewURL
+  return (await ofExistingPage(pageName, async () => await getPageEntry(pageName))).previewURL
 }
 
 /** DRF-1, PGE-10: the public URL of a file a storage resource now names. */

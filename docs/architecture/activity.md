@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 prefix: A
 codes: [ACT, LOG]
-verified: 52b315c8
+verified: 0402b88f
 ---
 
 # The activity record
@@ -262,6 +262,7 @@ those limits or after them.
 | AF11 | **A request that fails leaves nothing in the server log: no unexpected error, its causes or a remote function's invalid arguments are logged.** Breaks ACT-4: the request is answered as it would be without the record, and the e2e tests of `collections.md` COL-2 and COL-7, which find `collection/not-found` and `collection/unverifiable` in the server's output. Cause: RFC-0052 defines `handleError` in `packages/core/src/hooks.server.ts` to record a denial, and a defined hook replaces SvelteKit's default one, which logged the stack of each unknown error and of its causes, and each validation failure's issues. Found 2026-12-04 in CI run 46297246660 at `9fd3e83f`. ACT-4. | fixed, RFC-0052 (ACT-4 amended, `995d411e`) |
 | AF12 | **The e2e test of a denied page load fails whatever is recorded: it expects 403 where the page answers 500.** Breaks nothing in the code, and leaves a denial in a `load` outside storage unchecked end to end. Cause: RFC-0052's amendment has `AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry` expect `/collections/authors` to answer 403, but outside storage a denial propagates and SvelteKit answers 500 (`authorization.md` ZF6, open), which ACT-4 leaves as it is. Found 2026-12-04 in CI run 46297246660 at `9fd3e83f`. ACT-4; AJ1d. | fixed, RFC-0052 (`aecbd3e0`) |
 | AF13 | **The e2e test of an agent's denied operation fails whatever is recorded: it expects the denial of `db:collection:write` where the agent is denied `db:collection:read`.** Breaks nothing in the code, and leaves an agent's denial unchecked end to end. Cause: RFC-0052's amendment has `AJ1d, ACT-4: a denied operation records a verified permission.denied entry` call `create_document` as an agent holding neither permission on `test`, and `create_document` checks `db:collection:read` first, to resolve the definition (`agent-access.md`). Found 2026-12-04 by running the e2e tests locally at `9fd3e83f`; CI run 46297246660 failed earlier in that test, on reading the log. ACT-4; AJ1d. | fixed, RFC-0052 (`aecbd3e0`) |
+| AF14 | *History.* **A node moved to another slot of the same parent was not among the `nodes` of its `page.edit`.** Breaks ACT-1. Only a change of the parent counted as a move, so the entry named the parent alone. Found 2026-12-25 while the statement was corrected. | fixed by amending RFC-0070 |
 
 ### History
 
@@ -300,7 +301,8 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `component.publish` | `{ component }` | PUB-1 (publishing), TOL-6 (publishing a component) |
 | `component.delete` | `{ component }` | CMP-9 (deleting a component), TOL-7 (deleting a component) |
 | `page.create` | `{ page }` | PGE-2 (creating a page), TOL-9 (creating a page) |
-| `page.edit` | `{ page, node }` | PGE-4 (edit values), PGE-5 (add node), PGE-12 (edit link), TOL-10 (add node), TOL-11 (set values), TOL-12 (move node), TOL-13 (remove node) |
+| `page.edit` | `{ page, [nodes] }` on `succeeded`; `{ page }` on `failed` | PGE-4 (saving or building the page in the editor) |
+| `page.edit` | `{ page, node }` | TOL-10 (add node), TOL-11 (set values), TOL-12 (move node), TOL-13 (remove node) |
 | `page.preview-url` | `{ page }` | PGE-6 (the preview URL), TOL-14 (the preview URL) |
 | `page.webhook-urls` | `{ page }` | PGE-18 (a page's webhook URLs), TOL-30 (the webhook URLs) |
 | `page.undo`, `page.redo` | `{ page }` | PGE-7 (undo and redo) |
@@ -328,7 +330,7 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `session.sign-in`, `session.sign-out`, `mcp.token-refused` | ACT-3 (sessions and MCP auth), ACT-7 (failed sign-ins and refused tokens) | |
 | `permission.denied` | ACT-4 (denials) | |
 
-`items` are object names, and directory names ending in `/`. A `page.edit` `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`. `passkey` is a passkey's `name`.
+`items` are object names, and directory names ending in `/`. The `nodes` of a `page.edit` are the sorted uids of every node added, changed, moved or removed, and are left out when there are none. Its `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`. `passkey` is a passkey's `name`.
 
 Nothing else writes an entry:
 
@@ -340,7 +342,7 @@ Nothing else writes an entry:
 
 Without a logging provider, no operation writes anything and every operation behaves as it would without this document.
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
 - Level: unit, e2e
 
 #### ACT-2 · Post-write recording in the service layer

@@ -196,6 +196,27 @@ describe('the resizable preview box', () => {
       expect(box.style.width).toBe(width)
     }
   })
+
+  it('DRF-2: the edge can be dragged to 16 px less than the area below the toolbar, and no further', async () => {
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => undefined)
+    await show(SITE_URL)
+    const box = frames()[0].parentElement as HTMLElement
+    const area = box.parentElement as HTMLElement
+    const handle = page.getByRole('separator', { name: 'Resize preview width' }).element()
+    const pointer = (type: string, clientX: number): void => {
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX }))
+      flushSync()
+    }
+    area.style.width = '600px'
+    await vi.waitFor(() => expect(area.clientWidth).toBe(600))
+    await pause()
+
+    await page.getByRole('button', { name: 'Mobile' }).click()
+    pointer('pointerdown', 500)
+    pointer('pointermove', 5_000)
+
+    expect(box.style.width).toBe('584px')
+  })
 })
 
 describe('the live delegated preview', () => {
@@ -259,6 +280,52 @@ describe('the live delegated preview', () => {
     expect(issuePreviewGrant).toHaveBeenCalledTimes(issued)
   })
 
+  it('DRF-3, DRF-4: a browser clock ahead of the server does not loop over fresh grants', async () => {
+    const issuedAt = Date.now() - 11 * 60_000
+    issuePreviewGrant.mockImplementation(async () => grantContext({ issuedAt, expiresAt: issuedAt + 600_000 }))
+    const { site } = await live()
+    site.postMessage.mockImplementation(({ kind, id }: { kind: string, id: string }) => {
+      if (kind === 'draft') setTimeout(() => { fromSite(site, { protocol: PROTOCOL, kind: 'refused', id, reason: 'preview-grant-expired' }) }, 0)
+    })
+    fromSite(site, { protocol: PROTOCOL, kind: 'ready', page: 'home' })
+
+    await expect.element(page.getByText('Preview unavailable: preview-grant-expired')).toBeVisible()
+    await pause()
+    expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
+  })
+
+  it('DRF-3: a grant is refreshed by the time since it was received', async () => {
+    const issuedAt = Date.now() - 3_600_000
+    let receive = (_context: unknown): void => undefined
+    issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
+    await live()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      receive(grantContext({ issuedAt, expiresAt: issuedAt + 600_000 }))
+      await vi.advanceTimersByTimeAsync(539_000)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('DRF-3, DRF-4: a stored link to a page that does not exist reports Preview unavailable', async () => {
+    const linking = header(section.uid, 'Section', [attribute.link('links-uid', 'links')])
+    resolvePreviewLinkURL.mockRejectedValue({ status: 404, body: { message: 'No page named "ghost"' } })
+    const { props, site } = await live()
+    await pause()
+    site.postMessage.mockClear()
+
+    props.componentSchemas = { [section.uid]: linking }
+    props.workingContents = { rootNodeUid: 'root', nodes: { root: node('root', linking, { 'links-uid': [{ isExternal: false, pageName: 'ghost' }] }) } }
+    flushSync()
+
+    await expect.element(page.getByText('Preview unavailable: No page named "ghost"')).toBeVisible()
+    expect(sentOf(site, 'draft')).toEqual([])
+  })
+
   it('DRF-4: a failing grant request shows Preview unavailable and posts no draft', async () => {
     issuePreviewGrant.mockRejectedValue(new Error('pages/invalid-preview-key'))
 
@@ -281,5 +348,285 @@ describe('the live delegated preview', () => {
 
     await expect.element(page.getByText(/Preview unavailable: pages\/slot-under-minimum/)).toBeVisible()
     expect(sentOf(site, 'draft').length).toBe(before)
+  })
+})
+
+const GRANT_LIFETIME_MS = 600_000
+const EXPIRED = 'preview-grant-expired'
+
+const drafts = (site: { postMessage: ReturnType<typeof vi.fn> }) => sentOf(site, 'draft')
+const ready = (site: unknown): void => { fromSite(site, { protocol: PROTOCOL, kind: 'ready', page: 'home' }) }
+const refuseLatest = (site: { postMessage: ReturnType<typeof vi.fn> }, reason = EXPIRED): void => {
+  fromSite(site, { protocol: PROTOCOL, kind: 'refused', id: drafts(site).at(-1)?.id, reason })
+}
+
+const opened = async () => {
+  const shown = await live()
+  await pause()
+  ready(shown.site)
+  await vi.waitFor(() => expect(drafts(shown.site).length).toBeGreaterThan(0))
+  return shown
+}
+
+const reload = (): { postMessage: ReturnType<typeof vi.fn> } => {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Reload"]')?.click()
+  flushSync()
+  const site = { postMessage: vi.fn() }
+  Object.defineProperty(frames()[0], 'contentWindow', { configurable: true, get: () => site })
+  return site
+}
+
+const movableClocks = (): { running: number, wall: number } => {
+  const moved = { running: 0, wall: 0 }
+  const running = performance.now.bind(performance)
+  const wall = Date.now.bind(Date)
+  vi.spyOn(performance, 'now').mockImplementation(() => running() + moved.running)
+  vi.spyOn(Date, 'now').mockImplementation(() => wall() + moved.wall)
+  return moved
+}
+
+const grantNumbered = (count: number) => ({ ...grantContext().grant, signature: `grant-${count}` })
+
+const withFakeTimers = async (run: () => Promise<void>): Promise<void> => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await run()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+describe('the lifetime of a preview grant', () => {
+  beforeEach(() => {
+    for (const mock of [issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, goto]) mock.mockReset()
+    let issued = 0
+    issuePreviewGrant.mockImplementation(async () => grantContext({ grant: grantNumbered(++issued) }))
+  })
+
+  it('DRF-3: a grant that ran out while the computer slept is renewed', async () => {
+    const clocks = movableClocks()
+    const { site } = await opened()
+
+    clocks.wall += 11 * 60_000
+    refuseLatest(site)
+
+    await vi.waitFor(() => expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2)))
+    expect(document.body.textContent).not.toContain('Preview unavailable')
+  })
+
+  it('DRF-3: an old grant is renewed also when the wall clock was set back', async () => {
+    const clocks = movableClocks()
+    const { site } = await opened()
+
+    clocks.running += 11 * 60_000
+    clocks.wall -= 3_600_000
+    refuseLatest(site)
+
+    await vi.waitFor(() => expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2)))
+  })
+
+  it('DRF-3: a grant is renewed a minute before its own end, and a draft posted with the new one', async () => {
+    issuePreviewGrant.mockImplementationOnce(async () => grantContext({ grant: grantNumbered(1), expiresAt: Date.now() + 300_000 }))
+    issuePreviewGrant.mockImplementation(async () => grantContext({ grant: grantNumbered(2) }))
+    await withFakeTimers(async () => {
+      const { site } = await live()
+      await vi.advanceTimersByTimeAsync(239_000)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+      expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2))
+    })
+  })
+
+  it('DRF-3, DRF-4: after a renewal that failed, no grant is asked for until Reload', async () => {
+    await withFakeTimers(async () => {
+      await live()
+      await vi.advanceTimersByTimeAsync(1_000)
+      issuePreviewGrant.mockImplementationOnce(async () => { throw new Error('storage is down') })
+      await vi.advanceTimersByTimeAsync(GRANT_LIFETIME_MS)
+      expect(document.body.textContent).toContain('Preview unavailable: storage is down')
+      await vi.advanceTimersByTimeAsync(2 * GRANT_LIFETIME_MS)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+
+      const site = reload()
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(3)
+      expect(drafts(site)).toHaveLength(1)
+      expect(document.body.textContent).not.toContain('Preview unavailable')
+    })
+  })
+
+  it('DRF-2, DRF-3: a reloaded frame keeps the grant, and its renewal', async () => {
+    await withFakeTimers(async () => {
+      await live()
+      await vi.advanceTimersByTimeAsync(1_000)
+      const site = reload()
+      await vi.advanceTimersByTimeAsync(1_000)
+      ready(site)
+      expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(1))
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(GRANT_LIFETIME_MS - 60_000)
+
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+      expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2))
+    })
+  })
+
+  it('DRF-3: a draft refused while a new grant is on its way does not stop the preview', async () => {
+    const clocks = movableClocks()
+    let receive = (_context: unknown): void => undefined
+    await withFakeTimers(async () => {
+      const { site } = await live()
+      ready(site)
+      await vi.advanceTimersByTimeAsync(100)
+      ready(site)
+      issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
+      clocks.running += 541_000
+      clocks.wall += 541_000
+      await vi.advanceTimersByTimeAsync(541_000)
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+
+      refuseLatest(site)
+      await vi.advanceTimersByTimeAsync(0)
+      receive(grantContext({ grant: grantNumbered(2) }))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(issuePreviewGrant).toHaveBeenCalledTimes(2)
+      expect(drafts(site).at(-1)?.grant).toEqual(grantNumbered(2))
+      expect(document.body.textContent).not.toContain('Preview unavailable')
+    })
+  })
+
+  it('DRF-3, DRF-4: a stopped preview posts nothing more, until Reload starts it with a new grant', async () => {
+    const { props, site } = await opened()
+    refuseLatest(site)
+    await expect.element(page.getByText(`Preview unavailable: ${EXPIRED}`)).toBeVisible()
+    const posted = drafts(site).length
+
+    ready(site)
+    props.workingContents = workingWith('typed after the stop')
+    flushSync()
+    await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS * 3))
+    expect(drafts(site)).toHaveLength(posted)
+    expect(issuePreviewGrant).toHaveBeenCalledTimes(1)
+
+    const reloaded = reload()
+    await pause()
+    ready(reloaded)
+
+    expect(drafts(reloaded).at(-1)?.grant).toEqual(grantNumbered(2))
+    expect(document.body.textContent).not.toContain('Preview unavailable')
+  })
+
+  it('DRF-3: an editor closed while its grant is on the way asks for no other', async () => {
+    let receive = (_context: unknown): void => undefined
+    issuePreviewGrant.mockImplementation(async () => await new Promise(resolve => { receive = resolve }))
+    await withFakeTimers(async () => {
+      await live()
+      if (mounted !== undefined) unmount(mounted)
+      mounted = undefined
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      receive(grantContext())
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+})
+
+describe('the drafts of the live preview', () => {
+  const linking = header(section.uid, 'Section', [attribute.link('links-uid', 'links')])
+  const linkingTo = (pageName: string): Record<string, unknown> => ({ rootNodeUid: 'root', nodes: { root: node('root', linking, { 'links-uid': [{ isExternal: false, pageName }] }) } })
+  const type = (props: LiveProps, workingContents: Record<string, unknown>): void => {
+    props.workingContents = workingContents
+    flushSync()
+  }
+
+  beforeEach(() => {
+    for (const mock of [issuePreviewGrant, resolvePreviewComponentPin, resolvePreviewLinkURL, resolvePreviewStorageURL, goto]) mock.mockReset()
+    issuePreviewGrant.mockResolvedValue(grantContext())
+  })
+
+  it('DRF-3: a change is posted 80 ms after the last one', async () => {
+    await withFakeTimers(async () => {
+      const { props, site } = await live()
+      await vi.advanceTimersByTimeAsync(1_000)
+      const before = drafts(site).length
+
+      type(props, workingWith('t'))
+      await vi.advanceTimersByTimeAsync(79)
+      type(props, workingWith('ty'))
+      await vi.advanceTimersByTimeAsync(79)
+      expect(drafts(site)).toHaveLength(before)
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(drafts(site).slice(before).map(message => message.draft.payload.root.data.heading)).toEqual(['ty'])
+    })
+  })
+
+  it('DRF-3: each draft is signed later than the one before it, also when the clock stands still', async () => {
+    const { props, site } = await opened()
+    vi.spyOn(Date, 'now').mockReturnValue(drafts(site)[0].draft.payload.signedAt)
+    for (const heading of ['one', 'two']) {
+      type(props, workingWith(heading))
+      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS * 2))
+    }
+
+    const [first, second] = drafts(site).slice(-2).map(message => message.draft.payload)
+    expect([first.root.data.heading, second.root.data.heading]).toEqual(['one', 'two'])
+    expect(second.signedAt).toBeGreaterThan(first.signedAt)
+  })
+
+  it('DRF-3: an older draft that becomes ready or fails after a newer one is dropped', async () => {
+    const waiting: Record<string, { resolve: (url: string) => void, reject: (cause: Error) => void }> = {}
+    resolvePreviewLinkURL.mockImplementation(async (name: string) => await new Promise((resolve, reject) => { waiting[name] = { resolve, reject } }))
+    const { props, site } = await opened()
+    props.componentSchemas = { [section.uid]: linking }
+    for (const name of ['slow', 'failing', 'newest']) {
+      type(props, linkingTo(name))
+      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS * 2))
+    }
+    site.postMessage.mockClear()
+
+    waiting.newest.resolve('https://site.example/newest')
+    await pause()
+    waiting.slow.resolve('https://site.example/slow')
+    waiting.failing.reject(new Error('dropped'))
+    await pause()
+
+    expect(drafts(site).map(message => message.draft.payload.root.data.links)).toEqual([['https://site.example/newest']])
+    expect(document.body.textContent).not.toContain('Preview unavailable')
+  })
+
+  it('DRF-1, DRF-3: a link typed while an older draft waits is never posted without its URL', async () => {
+    let resolveSlow = (_url: string): void => undefined
+    resolvePreviewLinkURL.mockImplementationOnce(async () => await new Promise(resolve => { resolveSlow = resolve }))
+    resolvePreviewLinkURL.mockRejectedValue(new Error('No page named "ghost"'))
+    const { props, site } = await opened()
+    props.componentSchemas = { [section.uid]: linking }
+    type(props, linkingTo('slow'))
+    await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS * 2))
+
+    type(props, linkingTo('ghost'))
+    resolveSlow('https://site.example/slow')
+    await expect.element(page.getByText('Preview unavailable: No page named "ghost"')).toBeVisible()
+
+    expect(drafts(site).map(message => message.draft.payload.root.data.links)).not.toContainEqual([''])
+  })
+
+  it('DRF-3: an editor opened without a preview URL highlights the shown node once it has one', async () => {
+    const props = await show('')
+    props.previewURL = SITE_URL
+    flushSync()
+    const site = { postMessage: vi.fn() }
+    Object.defineProperty(frames()[0], 'contentWindow', { configurable: true, get: () => site })
+
+    props.activeNodeUid = 'c1'
+    flushSync()
+
+    expect(sentOf(site, 'highlight').at(-1)).toMatchObject({ nodeUid: 'c1' })
   })
 })

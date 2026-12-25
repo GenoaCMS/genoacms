@@ -3,7 +3,7 @@ type: rfc
 number: 70
 title: Page editor unified working draft, remote commands, and editing safety
 status: auditing
-commits: [2f8b37a6, 52b315c8]
+commits: [2f8b37a6, 52b315c8, 7611f15f, 0402b88f]
 audit: []
 depends: [69]
 architecture: [architecture/components.md, architecture/activity.md]
@@ -22,7 +22,8 @@ removing, and reordering children all happen at 0 ms latency. Saves commit atomi
 remote commands while keeping `alertPending`. Switching nodes uses shallow routing with lazy
 referenced-document queries and never discards unsaved work. Leaving the page guards unsaved
 changes, shortcuts save or undo/redo, Build flags unpublished changes, and internal link pickers
-receive the page list (fixing NF37).
+receive the page list (fixing NF37). A command of the preview URL or webhook dialogs that throws now
+says why (fixing NF49, found by the audit NS5).
 
 Implements `components.md` NU22 (page editor speed and safety), with ND37 (unified working draft
 and remote commands), ND38 (shallow client-side node switching), and ND39 (exit guard, shortcuts,
@@ -78,8 +79,10 @@ The server then validates `contents` against the stored entry before reading any
 - `contents` must be an acyclic single-parent tree rooted at `stored.contents.rootNodeUid` with at
   most 200 newly added nodes (`pages/invalid-contents`).
 - Every entry must satisfy `nodes[key].uid === key`. Existing node UIDs must keep their stored
-  `entryReference`, and every new node UID and `entryReference` must be a UUID
-  (`pages/invalid-contents`).
+  `entryReference`. Every new node UID must be a UUID, and its `entryReference` a component
+  identifier (CMP-16) of at most 128 characters (`pages/invalid-contents`).
+- The refusal of a new node ends in `<key>: a new node needs a uuid` or in
+  `<key>: a new node needs a component identifier`.
 - For every changed attribute value on an existing node, TOL-11 (setting values) and PGE-14
   (document references) apply; any changed non-slot value requires `pages:content_edit`.
 - For every newly added node, its component must be stored and published
@@ -137,6 +140,7 @@ As it stands, with this clarification for whole-page saves (PGE-4, PGE-19):
 - Adding default-valued nodes, removing, moving, or reordering requires `pages:structure_edit`.
 - Editing attribute values or introducing new nodes with non-default values requires
   `pages:content_edit` (plus `pages:structure_edit` if structure also changed).
+- Saving contents that change nothing requires `pages:content_edit` or `pages:structure_edit`.
 - Introducing any `documentReference` on a new node or adding one to an existing node requires
   `db:collection:read` on that collection (PGE-14).
 
@@ -169,8 +173,8 @@ catalog order. The editor computes pickable collections per attribute by filteri
 
 #### PGE-17 · The referenced documents in the node editor (`components.md`)
 
-As it stands, with this note: stored references on a node added in the working draft before save
-read through `pickedDocument` (the user's own collection permissions), while saved references read
+As it stands, with this note. References not yet saved, on a stored node or on an added one, read
+through `pickedDocument` (the user's own collection permissions), while saved references read
 through `nodeReferencedDocuments` (PGE-15).
 
 #### PGE-18 · A page's webhook URLs (`components.md`)
@@ -192,7 +196,8 @@ writing the build record fails during `buildPage`, `built` is reported as `false
 
 Amends the `page.edit` row for whole-page saves from the page editor (PGE-4, PGE-19):
 - On `succeeded`: records `{ page, [nodes] }` with the sorted UIDs of every added, changed, moved,
-  or removed node (omitting `nodes` if empty).
+  or removed node (omitting `nodes` if empty). A node put in another slot is moved, also when its parent
+  stays the same.
 - On `failed`: records `{ page }`.
 - Single-node MCP tools (TOL-10, TOL-11, TOL-12, TOL-13) keep `{ page, node }`.
 
@@ -261,7 +266,7 @@ sequenceDiagram
   A->>E: press Ctrl+S (PGE-20)
   E->>E: show alertPending
   E->>S: savePage({ page, version, contents }) (PGE-19)
-  S->>B: validate diff, permissions, and publications; write conditionally (HIS-2)
+  S->>B: validate diff, permissions, and publications, write conditionally (HIS-2)
   S-->>E: { ok: true, version, page, componentSchemas, canUndo, canRedo, built } (PGE-19)
   E->>E: close alertPending, update state in place
 ```
@@ -291,7 +296,7 @@ sequenceDiagram
 - Holding `savedPage` in a deep `$state` proxy would let typing mutate the saved baseline and break `dirty` detection; `savedPage` and `workingContents` MUST use `$state.raw` with cloned working updates.
 - In SvelteKit 3.1.1, `pushState` is deprecated in favor of `goto(url, { shallow: true })`, and `page.shallow?.params?.nodeUid` carries the shallow target; browser Back across shallow entries updates `page.shallow` without losing `workingContents`.
 - `PermissionGate` treats an array as logical AND, so the Save button MUST check `isPermitted(ctx, 'pages:content_edit') || isPermitted(ctx, 'pages:structure_edit')` rather than passing an array.
-- If `savePage` receives a `contents` snapshot referencing a component header that was deleted concurrently or never published, the server must validate UUID format and node cap before hitting storage, then refuse with `pages/unpublished-component`.
+- A `contents` snapshot can name a component that was deleted concurrently or never published. The server checks the uids of new nodes, their component identifiers (CMP-16) and the node cap before it reads storage. Only then does it refuse with `pages/unpublished-component`.
 - `buildPage` can write the entry and then fail building (`pages/slot-under-minimum`); returning `saved` inside the failure payload guarantees the client updates its `version` and never hits a false 409 on the next save.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
@@ -305,6 +310,7 @@ Add `hydrateNode`, `precheckSubmittedContents`, and `applyPageContentsEdit` in `
 ```ts
 const MAX_ADDED_NODES_PER_SAVE = 200
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const REFERENCE_PATTERN = /^[\w-]{1,128}$/
 
 function hydrateNode (node: ComponentNode<boolean>, header: ComponentHeader): ComponentNode
 
@@ -335,8 +341,9 @@ function applyPageContentsEdit (
 
 `precheckSubmittedContents` runs **before** any storage header reads. It checks plain object shape,
 `rootNodeUid === storedRootUid`, `nodes[key].uid === key`, and unchanged `entryReference` on
-existing UIDs. It also enforces UUID format for new UIDs and `entryReference`, an acyclic
-single-parent tree with zero orphans, and at most `MAX_ADDED_NODES_PER_SAVE` new nodes.
+existing UIDs. It also enforces UUID format for new UIDs, `REFERENCE_PATTERN` for the
+`entryReference` of new nodes, an acyclic single-parent tree with zero orphans, and at most
+`MAX_ADDED_NODES_PER_SAVE` new nodes.
 
 `applyPageContentsEdit` checks:
 - Every new node's `entryReference` is in `published` (`pages/unpublished-component`) and has a header.
@@ -404,6 +411,8 @@ Active node UID is derived in `+layout.svelte` from `page.shallow?.params?.nodeU
 
 Create `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.ts` exporting `savePage`, `buildPage`, `setPreviewURL`, `setWebhookURLs`, `undoPage`, `redoPage` (`command`), and `nodeReferencedDocuments` (`query`, accepting `{ page, nodeUid, version }`).
 
+`editorCommands.ts` runs every remote command through `attempt`, which shows `<fallback>: <message>` as an error toast when the command throws. The fallbacks of `savePreviewURL` and `saveWebhookURLs` are `Edit failed` and `Webhook URLs not saved`.
+
 ### Shortcut helper
 
 Create `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.ts`:
@@ -430,6 +439,9 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.ts` | New remote commands (`savePage`, `buildPage`, `setPreviewURL`, `setWebhookURLs`, `undoPage`, `redoPage`) and `nodeReferencedDocuments` query. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.svelte.ts` | New `PageEditorState` context rune with `$state.raw` snapshots, coalesced capped local undo/redo, `revision`, and schema cache. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.ts` | Pure shortcut matcher and editable-target guard. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.ts` | **Audit amendment.** `savePreviewURL` and `saveWebhookURLs` show why a command threw (NF49). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts` | **Audit amendment.** New unit test of a command that throws (NF49). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts` | **Audit amendment.** New test of the local undo steps. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Provide `PageEditorState`, shallow active-node routing, `UnsavedChangesGuard` with same-page exemption, shortcuts, and top-panel commands. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/SavePageContents.svelte` | Trigger `savePage`, show for either edit role, render dirty badge (`data-dirty`). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/Build.svelte` | Trigger `buildPage`, display TRE-6 webhook warnings, render unpublished-changes badge (`data-unpublished`). |
@@ -477,7 +489,9 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `PGE-4, PGE-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids` | Cyclic, orphan, oversized, key-mismatched, swapped-component, and non-UUID `contents` | `precheckSubmittedContents` runs on each | Refuses every invalid shape with `pages/invalid-contents` before reading headers |
+| `PGE-4, CMP-16: a new node may name a component whose identifier is not a UUID, and no other text` | A new node with a UUID | Its `entryReference` is `Hero_card-2`, then `../hero`, `''`, 129 letters, and `hero` followed by one other character | The first is accepted and listed in `addedComponentUids`, each other is refused with `pages/invalid-contents`, naming `component identifier` |
 | `PGE-4, PGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content` | A page with an over-limit legacy slot and a new `Card` with `minLength: 1` default `''` | Adds default `Card`, then edits `heading` | Default new `Card` succeeds (`structure: true, content: false`), untouched legacy slot does not block, and edited `heading` sets `content: true` |
+| `ACT-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not` | A `root` with two slots, `c1` and `c2` in the first | `applyPageContentsEdit` runs with `c1` in the second slot | `changedNodeUids` is `['c1', 'root']` |
 | `PGE-4, PGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes` | New node with unpublished component, full slot, or new `documentReference` | `applyPageContentsEdit` runs on each | Refuses unpublished/full slot and collects `addedReferences` from new nodes for `PGE-14` |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` (unit)
@@ -487,10 +501,25 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | `PGE-4, PGE-19: savePage rebuilds added nodes from headers and returns componentSchemas` | A page with `Section`; working copy adds a `Card` node | `savePage` runs with current `version` | Returns `{ ok: true, version, page, componentSchemas, canUndo: true, canRedo: false, built: false }` where the new `Card` has `name: 'Card'` and populated `schema` |
 | `PGE-4, PGE-19, HIS-2: stale version returns 409 before diffing or checking permissions` | A page modified by another editor adding a node | Structure-lacking content editor submits old `version` with old node list | Returns `{ ok: false, status: 409, reason: 'conflict/modified-since...' }` instead of 403 |
 | `PGE-4, PGE-19, DRF-5: buildPage checks publish before write and returns saved on any build failure` | A page with a deleted internal link or slot under `minItems` | `buildPage` runs without `pages:publish`, then with `pages:publish` | Without `pages:publish` writes nothing and throws 403; with `pages:publish` saves entry and returns `{ ok: false, status: 400, reason, saved }` |
+| `PGE-10: saving contents that change nothing requires one of the two edit permissions` | The stored contents of `home` | `savePage` runs with `pages:read` alone, then with either edit permission besides | The first throws `PermissionDeniedError`, the others answer `ok: true` |
 | `ACT-1, PGE-19: saveUserPageContents records page.edit with sorted changed nodes on success and page alone on failure` | A page with two edited nodes | `saveUserPageContents` succeeds, then fails on stale version | Activity log receives `{ page, nodes: [...] }` on success and `{ page }` on failure |
 | `PGE-6, PGE-18, PGE-19: setPreviewURL and setWebhookURLs update metadata conditionally and return new version` | A page with headerless node and allowed webhook policy | `setPreviewURL` and `setWebhookURLs` run with valid, invalid, and stale inputs | Valid updates return new `version`, invalid inputs return 400, and stale version returns 409 |
 | `PGE-7, PGE-19: undoPage and redoPage rebuild headers and return updated flags` | A page with one saved edit | `undoPage` then `redoPage` run | Returns rebuilt `page`, `componentSchemas`, and toggled `canUndo`/`canRedo` |
 | `PGE-15, PGE-19: nodeReferencedDocuments reads stored references by version with pages:read alone` | A node referencing a document in an unreadable collection | `nodeReferencedDocuments({ page, nodeUid, version })` runs with `pages:read` | Returns stored `ReferencedDocument[]` and 404s on missing page or node |
+
+### `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `PGE-6, PGE-18, PGE-19: a command that throws is shown, and the unsaved edits stay` | `setPreviewURL` and `setWebhookURLs` throw `the server is gone` | `savePreviewURL` and `saveWebhookURLs` run | Each answers `false`, shows its fallback with the message, closes the progress, and applies nothing to the editor |
+
+### `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `PGE-19: changes of one value less than 1000 ms apart are one undo step` | Three changes of one value 999 ms apart, and a fourth 1000 ms after the third | Every step is undone | The third value shows, then the first one before all changes |
+| `PGE-19: another edit, an undo or a redo between two changes of a value makes them two undo steps` | Two changes of one value, with a change of another value, or an undo and a redo, between them | Every step is undone | Each change is a step of its own |
+| `PGE-19: the last 50 undo steps are kept` | 60 edits | Every step is undone | 50 steps are undone, back to the state after the tenth edit |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.browser.test.ts` (unit)
 

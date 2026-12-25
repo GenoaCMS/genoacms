@@ -42,6 +42,7 @@
     grant: PreviewDraft['grant']
     issuedAt: number
     expiresAt: number
+    received: { running: number, wall: number }
   }
 
   const origin = $derived(previewOrigin(previewURL))
@@ -58,6 +59,7 @@
   let channel: EditorChannel | undefined
   const signer = createEphemeralPreviewSigner()
   let grant: Promise<Grant> | undefined
+  let postedGrant: Grant | undefined
   let halted = false
   let lastSignedAt = 0
   let latestRequest = 0
@@ -69,11 +71,19 @@
     return cause instanceof Error ? cause.message : String(cause)
   }
 
-  const requestGrant = async (): Promise<Grant> => await issuePreviewGrant({ page, publicKey: signer.publicKeyBase64 }) as Grant
+  // DRF-3
+  const requestGrant = async (): Promise<Grant> => {
+    const issued = await issuePreviewGrant({ page, publicKey: signer.publicKeyBase64 })
+    return { ...issued, received: { running: performance.now(), wall: Date.now() } } as Grant
+  }
+
+  // DRF-3, NF40
+  const ageOf = ({ received }: Grant): number => Math.max(performance.now() - received.running, Date.now() - received.wall)
 
   function scheduleRefresh (held: Grant): void {
     clearTimeout(refreshTimer)
-    const wait = Math.max(MINIMUM_REFRESH_MS, held.expiresAt - REFRESH_MARGIN_MS - Date.now())
+    if (channel === undefined) return
+    const wait = Math.max(MINIMUM_REFRESH_MS, held.expiresAt - held.issuedAt - REFRESH_MARGIN_MS - ageOf(held))
     refreshTimer = setTimeout(() => { renewGrant() }, wait)
   }
 
@@ -89,8 +99,8 @@
 
   const knownIn = (held: Grant, key: keyof DraftContext, name: string): boolean => Object.hasOwn(held[key], name)
 
-  async function resolveMissing (held: Grant): Promise<void> {
-    const missing = unresolvedReferences(workingContents, headersOf(componentSchemas), held)
+  async function resolveMissing (held: Grant, contents: PageContents, headers: ReturnType<typeof headersOf>): Promise<void> {
+    const missing = unresolvedReferences(contents, headers, held)
     await Promise.all([
       ...missing.components.filter(uid => !knownIn(held, 'publications', uid)).map(async uid => { held.publications[uid] = await resolvePreviewComponentPin(uid) }),
       ...missing.pages.filter(name => !knownIn(held, 'pageURLs', name)).map(async name => { held.pageURLs[name] = await resolvePreviewLinkURL(name) }),
@@ -99,8 +109,10 @@
   }
 
   async function draftFor (held: Grant): Promise<PreviewDraft> {
-    await resolveMissing(held)
-    const tree = await buildClientReadableTree(workingContents, headersOf(componentSchemas), held)
+    const contents = workingContents
+    const headers = headersOf(componentSchemas)
+    await resolveMissing(held, contents, headers)
+    const tree = await buildClientReadableTree(contents, headers, held)
     lastSignedAt = Math.max(Date.now(), lastSignedAt + 1)
     return { envelope: signer.signDraft(page, tree, lastSignedAt) as PreviewDraft['envelope'], grant: held.grant, signedAt: lastSignedAt, built: false }
   }
@@ -109,25 +121,41 @@
     if (halted || channel === undefined) return
     const request = ++latestRequest
     try {
-      const draft = await draftFor(await obtainGrant())
+      const held = await obtainGrant()
+      const draft = await draftFor(held)
       if (request !== latestRequest || halted) return
+      postedGrant = held
       if (renewing) channel?.opened(draft)
       else channel?.saved(draft)
     } catch (cause) {
-      if (request === latestRequest) channel?.unavailable(messageOf(cause))
+      if (request === latestRequest && !halted) channel?.unavailable(messageOf(cause))
     }
   }
 
+  function halt (reason: string): void {
+    halted = true
+    clearTimeout(refreshTimer)
+    channel?.halted(reason)
+  }
+
+  // DRF-3, NF41
+  function startAgain (): void {
+    if (halted) grant = undefined
+    halted = false
+    grant?.then(scheduleRefresh, () => undefined)
+    produce(true)
+  }
+
+  // DRF-3, NF42
   async function onExpired (reason: string): Promise<void> {
-    const held = await grant?.catch(() => undefined)
-    const isFresh = held !== undefined && Date.now() - held.issuedAt < FRESH_GRANT_MS
-    if (isFresh) {
-      halted = true
-      clearTimeout(refreshTimer)
-      channel?.unavailable(reason)
+    const refused = postedGrant
+    if (refused === undefined) return
+    if (ageOf(refused) < FRESH_GRANT_MS) {
+      halt(reason)
       return
     }
-    await renewGrant()
+    const current = await grant?.catch(() => undefined)
+    if (current === refused) await renewGrant()
   }
 
   function onstatus (next: PreviewStatus): void {
@@ -161,7 +189,6 @@
     if (currentOrigin === undefined || frame === null) return
     const target = frame
     status = { kind: 'quiet' }
-    halted = false
     const opened = openEditorChannel({
       page,
       origin: currentOrigin,
@@ -171,7 +198,7 @@
       onselect: select
     })
     channel = opened
-    untrack(() => { produce(true) })
+    untrack(startAgain)
     return () => {
       opened.close()
       channel = undefined
@@ -192,7 +219,8 @@
   })
 
   $effect(() => {
-    channel?.highlight(activeNodeUid)
+    const shown = activeNodeUid
+    channel?.highlight(shown)
   })
 </script>
 

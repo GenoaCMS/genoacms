@@ -59,11 +59,11 @@ function refuse (editor: PageEditorState, answer: Refused, fallback: string): fa
   return false
 }
 
-async function attempt<T extends Answer> (editor: PageEditorState, fallback: string, run: () => Promise<T>): Promise<T | undefined> {
+async function attempt<T extends { ok: true } | Refused> (editor: PageEditorState, fallback: string, run: () => Promise<T>): Promise<Exclude<T, Refused> | undefined> {
   try {
     const answer = await run()
-    if (answer.ok) return answer
-    refuse(editor, answer, fallback)
+    if (answer.ok) return answer as Exclude<T, Refused>
+    refuse(editor, answer as Refused, fallback)
   } catch (cause) {
     toastError(failureMessage(cause instanceof Error ? cause.message : '', fallback))
   }
@@ -116,8 +116,8 @@ async function step (editor: PageEditorState, pageName: string, direction: 'undo
 
 /** PGE-6 */
 async function savePreviewURL (editor: PageEditorState, pageName: string, value: string): Promise<boolean> {
-  const answer = await pending(editor, 'Editing', async () => await setPreviewURL({ page: pageName, version: editor.version, value }))
-  if (!answer.ok) return refuse(editor, answer as Refused, 'Edit failed')
+  const answer = await pending(editor, 'Editing', async () => await attempt(editor, 'Edit failed', async () => await setPreviewURL({ page: pageName, version: editor.version, value })))
+  if (answer === undefined) return false
   editor.applyPreviewURL(answer.version, answer.previewURL)
   toastSuccess('Edit successful')
   return true
@@ -125,8 +125,8 @@ async function savePreviewURL (editor: PageEditorState, pageName: string, value:
 
 /** PGE-18 */
 async function saveWebhookURLs (editor: PageEditorState, pageName: string, urls: string[]): Promise<boolean> {
-  const answer = await pending(editor, 'Saving', async () => await setWebhookURLs({ page: pageName, version: editor.version, urls }))
-  if (!answer.ok) return refuse(editor, answer as Refused, 'Webhook URLs not saved')
+  const answer = await pending(editor, 'Saving', async () => await attempt(editor, 'Webhook URLs not saved', async () => await setWebhookURLs({ page: pageName, version: editor.version, urls })))
+  if (answer === undefined) return false
   editor.applyWebhookURLs(answer.version, answer.webhookURLs)
   toastSuccess('Webhook URLs saved')
   return true

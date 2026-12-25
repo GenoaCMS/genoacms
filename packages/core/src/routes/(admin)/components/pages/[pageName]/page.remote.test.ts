@@ -164,6 +164,17 @@ describe('saving the page', () => {
 
     expect(versionOf('home')).toBe(version)
   })
+
+  it('PGE-10: saving contents that change nothing requires one of the two edit permissions', async () => {
+    const unchanged = async (...permissions: string[]): Promise<Parsed> => {
+      request.locals = { auth: principal(['pages:read', ...permissions] as Parameters<typeof principal>[0]) }
+      return await call('savePage', { page: 'home', version: versionOf('home'), contents: contentsOf('home') })
+    }
+
+    await expect(unchanged()).rejects.toBeInstanceOf(PermissionDeniedError)
+    expect(await unchanged('pages:content_edit')).toMatchObject({ ok: true })
+    expect(await unchanged('pages:structure_edit')).toMatchObject({ ok: true })
+  })
 })
 
 describe('the activity of saving', () => {

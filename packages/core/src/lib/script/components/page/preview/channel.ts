@@ -30,6 +30,7 @@ interface EditorChannel {
   saved: (draft: PreviewDraft) => void
   highlight: (nodeUid: string | null) => void
   unavailable: (reason: string) => void
+  halted: (reason: string) => void
   close: () => void
 }
 
@@ -79,6 +80,11 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: Previe
     options.onstatus({ kind: 'unavailable', reason })
   }
 
+  const halted = (reason: string): void => {
+    held = undefined
+    unavailable(reason)
+  }
+
   const isAnswerToLatest = (message: Record<string, unknown>): boolean =>
     !isUnavailable && latestId !== undefined && message.id === latestId
 
@@ -119,6 +125,7 @@ const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: Previe
       options.frame()?.postMessage({ protocol: PROTOCOL, kind: 'highlight', page: options.page, nodeUid }, options.origin)
     },
     unavailable,
+    halted,
     close: () => {
       closed = true
       options.host.removeEventListener('message', onmessage)

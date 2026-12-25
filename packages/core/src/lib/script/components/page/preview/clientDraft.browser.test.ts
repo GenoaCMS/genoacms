@@ -93,6 +93,15 @@ const contents = (): Parsed => ({
 })
 
 describe('the live draft of the browser', () => {
+  it('DRF-1: a page or component named like an object member is looked up, not taken from the record', async () => {
+    const { unresolvedReferences, buildClientReadableTree } = await clientDraft()
+    const linking = { rootNodeUid: 'c1', nodes: { c1: node('c1', { ...card, uid: 'constructor' }, { 'links-uid': [{ isExternal: false, pageName: 'constructor' }] }) } }
+    const known = new Map([['constructor', { ...card, uid: 'constructor' }]])
+
+    expect(unresolvedReferences(linking, known, context)).toMatchObject({ pages: ['constructor'], components: ['constructor'] })
+    expect((await buildClientReadableTree(linking, known, context)).data.links).toEqual([''])
+  })
+
   it('DRF-3, PRV-4: browser ephemeral ML-DSA-65 signer produces drafts verified by SDK Verifier', async () => {
     const { createEphemeralPreviewSigner, buildClientReadableTree } = await clientDraft()
     const signer = createEphemeralPreviewSigner()

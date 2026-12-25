@@ -83,7 +83,7 @@ sequenceDiagram
   participant S as Default bucket
   A->>C: GET /configuration/webhooks
   C->>S: read the stored settings (HKS-3)
-  C-->>A: each setting, its bounds and its value; declared ones locked (HKS-4, HKS-2)
+  C-->>A: each setting, its bounds and its value, declared ones locked (HKS-4, HKS-2)
   A->>C: Save, with the settings not declared, and version (HKS-5)
   C->>S: write them, signed, if the version still matches (HKS-5)
   C-->>A: Settings saved
@@ -109,7 +109,7 @@ sequenceDiagram
   C->>R: POST the event to each outstanding URL (DLV-1)
   R-->>C: 2xx
   C->>S: delete the record (DLV-3)
-  C-->>A: Delivered to every URL; the card leaves the list (HKS-6)
+  C-->>A: Delivered to every URL, the card leaves the list (HKS-6)
 ```
 
 **WHJ2b. A resend fails again.** DLV-3, DLV-1, HKS-6.
@@ -140,7 +140,7 @@ sequenceDiagram
   C-->>A: Delivery failed for 1 of 1 URLs, the card showing origin-not-allowed (HKS-6)
   A->>C: Delete (?/delete deliveryId) (HKS-6)
   C->>S: delete the record's file (DLV-4)
-  C-->>A: Delivery deleted; the card leaves the list (HKS-6)
+  C-->>A: Delivery deleted, the card leaves the list (HKS-6)
 ```
 
 **WHJ3a. A consuming site receives an event and rebuilds.** VFY-4, EVT-2.
@@ -155,7 +155,7 @@ sequenceDiagram
   R-->>C: 2xx
   R->>S: verifier.pageTree(page), then pageTreeDigest(tree) (VFY-4, EVT-2)
   R->>R: the digest equals treeDigest: render the page
-  Note over R: a digest that differs means the page was built again since; the newer event follows
+  Note over R: a digest that differs means the page was built again since, the newer event follows
 ```
 
 **WHJ3b. A forged or altered event is refused.** VFY-4. An envelope that a subordinate key of the

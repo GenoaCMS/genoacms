@@ -8,6 +8,7 @@ import type { StorageResourcesAttributeValue, LinksAttributeValue } from '#lib/s
 import type { PageEntry } from '../entry/types'
 import type { ComponentHeaderReader } from '../entry'
 import { PageEditError } from '../edits'
+import { isAbsentPage } from '../absentPage'
 import { getStorageResourceURL, publishedReference, readsOfOneBuild, type BuildReads } from '../tree/index'
 
 const PREVIEW_GRANT_DOCUMENT: DocumentType = 'genoacms.previewGrant.v1'
@@ -44,10 +45,20 @@ async function publicationsOf (page: PageEntry, reads: BuildReads): Promise<Prev
   return Object.fromEntries(pins)
 }
 
+const previewURLOf = async (name: string, reads: BuildReads): Promise<Array<[string, string]>> => {
+  try {
+    return [[name, (await reads.page(name)).previewURL ?? '']]
+  } catch (cause) {
+    if (isAbsentPage(cause)) return []
+    throw cause
+  }
+}
+
+// DRF-1
 async function pageURLsOf (page: PageEntry, reads: BuildReads): Promise<Record<string, string>> {
   const names = new Set(valuesOfType<LinksAttributeValue[number]>(page, 'link').flat().flatMap(link => link.isExternal || !link.pageName ? [] : [link.pageName]))
-  const urls = await Promise.all([...names].map(async name => [name, (await reads.page(name).catch(() => undefined))?.previewURL ?? ''] as const))
-  return Object.fromEntries(urls)
+  const urls = await Promise.all([...names].map(async name => await previewURLOf(name, reads)))
+  return Object.fromEntries(urls.flat())
 }
 
 async function storageURLsOf (page: PageEntry): Promise<Record<string, string>> {

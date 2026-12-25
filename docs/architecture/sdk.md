@@ -194,7 +194,7 @@ sequenceDiagram
   E-->>C: the page (RSL-4)
 ```
 
-**FJ2a. A site shows the saved draft of a page.** INI-1, PRV-1, PRV-2, PRV-3, RSL-1, FWK-2.
+**FJ2a. A site shows the draft of a page.** INI-1, PRV-1, PRV-2, PRV-3, PRV-4, RSL-1, FWK-2.
 
 ```mermaid
 sequenceDiagram
@@ -208,12 +208,10 @@ sequenceDiagram
   C->>E: hoistGenoa, then genoa.preview({ origin }) (INI-1, PRV-2)
   C->>E: show the page, with GenoaPage or genoa.ondraft(name) (FWK-2, PRV-2)
   E-->>P: ready, with the page's name (PRV-2)
-  opt the saved page differs from the published one
-    P->>E: the signed draft of the saved page (PRV-1, PRV-2)
-  end
-  loop each later save
-    A->>P: save the page
-    P->>E: the signed draft of the saved page (PRV-1, PRV-2)
+  P->>E: the draft and its grant (PRV-1, PRV-2, PRV-4)
+  loop each later edit
+    A->>P: edit the page
+    P->>E: the draft and its grant (PRV-1, PRV-2, PRV-4)
   end
   Note over P,E: the editor answers each ready with its latest draft (PRV-2)
   E->>S: read the signing key's file and the pinned publications (PRV-3, RSL-1)
@@ -222,15 +220,15 @@ sequenceDiagram
   E-->>P: accepted (PRV-3)
 ```
 
-**FJ2b. A site refuses a draft.** PRV-1, PRV-2, PRV-3.
+**FJ2b. A site refuses a draft.** PRV-1, PRV-2, PRV-3, PRV-4.
 
 ```mermaid
 sequenceDiagram
   participant P as Page editor
   participant E as SDK
   P->>E: a draft message (PRV-2)
-  alt not signed by this instance, or not a draft
-    E-->>P: refused, with the reason (PRV-1)
+  alt no valid grant of this instance, or not a draft it covers
+    E-->>P: refused, with the reason (PRV-1, PRV-4)
   else another page than the one shown, or an older draft
     E-->>P: refused, preview-page-not-shown or preview-draft-superseded (PRV-3)
   else a component the site lacks, or a publication it cannot use
@@ -253,7 +251,7 @@ sequenceDiagram
   A->>E: edit an attribute while typing
   E->>S: postMessage({ kind: 'draft', id, draft, grant }) (PRV-2)
   S->>S: verify grant and delegated draft signature (PRV-4)
-  S-->>A: render live draft with data-genoa-node wrappers (PRV-5)
+  S-->>A: render live draft, data-genoa-node set on the components' own elements (PRV-5)
   A->>S: click a component in preview
   S->>E: postMessage({ kind: 'select', page, nodeUid }) (PRV-5)
   E->>S: postMessage({ kind: 'highlight', page, nodeUid }) (PRV-5)
@@ -746,6 +744,8 @@ shown:
 | `type` is `prebuilt` or `dynamic` | `node-unknown-type` |
 | `publicationId` and `uid` are each a string or absent | `node-publication-id-not-a-string`, `node-uid-not-a-string` |
 | `uid` and `publicationId` are both present or both absent | `node-half-pinned` |
+| a node of a published tree has no `nodeUid` | `node-uid-unexpected` |
+| `nodeUid`, which only a draft holds (PRV-1), is absent or a non-empty string | `node-uid-invalid` |
 | `data` is an object | `node-missing-data` |
 | every value of `data` is a boolean, a number, a string, an array of strings, an array of references — TRD-3 (References in a tree) — or an array of nodes | `node-attribute-not-a-value (at '<name>')`, or a child's reason followed by ` (at '<name>')` |
 
@@ -851,6 +851,7 @@ interface ResolvedNodeBase {
   name: string                      // what the publication calls it
   uid: string
   publicationId: string
+  nodeUid?: string                  // the tree's, only in a draft (PRV-5)
 }
 
 interface ResolvedPrebuiltNode extends ResolvedNodeBase {
@@ -996,6 +997,9 @@ A function of a record is called with one props object keyed by its attributes' 
 every other prop holds the node's value. A dynamic component is called positionally with its values
 in parameter order, slots rendered the same way, followed by the reserved arguments (RND-2).
 
+When a node carries `nodeUid` and renders to a DOM `Element`, that element gets the attribute
+`data-genoa-node` with its value. Nothing is wrapped around it, and without `nodeUid` nothing is added.
+
 The SDK itself calls a record's functions and dynamic components. Such a node is left out, with
 nothing in its place, when its component:
 
@@ -1102,7 +1106,8 @@ nested ones included.
 Each factory takes the framework's components by publication name and returns a renderer (RND-3).
 Its `mount` renders the component into the host with the node's `values` as its props, so that
 `<Children>` works inside it, and its `Unmount` removes it. Each package declares the SDK and its
-framework as peer dependencies. The Svelte package is for Svelte 5, with runes and snippets.
+framework as peer dependencies. The Svelte package is for Svelte 5, with runes and snippets. Each also
+exports `useGenoaNode` and `useGenoaNodeUid` (PRV-5).
 
 A component that `mount` mounted may throw, itself or in a child it renders with `<Children>`:
 
@@ -1138,6 +1143,7 @@ and `onfailure` are passed to `genoa.view` (RND-3), and act as on a `render` cal
 | A slot prop | The child nodes, which the component renders with `<Children>` |
 | A dynamic node, in a browser | Rendered by `view.render`, its DOM nodes placed in an element styled `display: contents` |
 | A dynamic node, rendered on a server | An empty element, filled in the browser |
+| A node with a `nodeUid`, only in a draft | Its component gets it from the node's context (PRV-5), with nothing wrapped around it. A dynamic node's element gets it as `data-genoa-node` |
 | Another `page` is passed, with no draft shown | The new page replaces the old |
 | A draft of `page.name` is handed over (PRV-3) | It is shown in place of `page`, as another page would be |
 | A `page` of the same name is passed while a draft is shown | The draft stays |
@@ -1167,7 +1173,7 @@ server render says nothing.
 #### PRV-1 · A signed page draft
 
 A page draft is a signed envelope (`signing.md` ENV-1) of the type `genoacms.pageDraft.v1`, signed by
-a subordinate key. Its payload has exactly these members:
+the key that a preview grant delegates (PRV-4). Its payload has exactly these members:
 
 ```ts
 interface PageDraft {
@@ -1178,13 +1184,13 @@ interface PageDraft {
 }
 ```
 
-`root` is the tree that building the saved page would write ([`components.md`](components.md) TRE-2,
-TRE-3, TRE-5). A draft is never a published page: `verifier.pageTree`, and so `genoa.page`, refuses one with
+`root` is the tree that building the page as it stands in the editor would write
+([`components.md`](components.md) TRE-2, TRE-3, TRE-5), each node with its `nodeUid` (TRD-2). A draft is never a published page: `verifier.pageTree`, and so `genoa.page`, refuses one with
 `envelope-wrong-type: expected genoacms.pageTree.v1, found genoacms.pageDraft.v1` (TRD-2).
 
-`verifier.pageDraft(candidate: unknown): Promise<Verdict<PageDraft>>`, exported from
-`@genoacms/sdk/verify`, verifies the envelope (`signing.md` VFY-1, ENV-5, ENV-6) and then refuses
-with the first of these. A draft has no expiry, and its age is not judged.
+`verifier.pageDraft(candidate: unknown, grant: unknown, now?: number): Promise<Verdict<PageDraft>>`,
+exported from `@genoacms/sdk/verify`, verifies the grant and then the envelope with the grant's key (PRV-4).
+It then refuses with the first of these. A draft is valid as long as its grant is.
 
 | Case | Reason |
 | :-- | :-- |
@@ -1203,12 +1209,14 @@ with the first of these. A draft has no expiry, and its age is not judged.
 interface PreviewOptions { origin: string }   // the origin of the page editor's window
 
 type PreviewMessage =
-  // the editor to the site; `draft` is the envelope of PRV-1
-  | { protocol: 'genoacms.preview.v1', kind: 'draft', id: string, draft: unknown }
+  // the editor to the site; `draft` is the envelope of PRV-1, `grant` that of PRV-4
+  | { protocol: 'genoacms.preview.v1', kind: 'draft', id: string, draft: unknown, grant: unknown }
+  | { protocol: 'genoacms.preview.v1', kind: 'highlight', page: string, nodeUid: string | null }
   // the site to the editor
   | { protocol: 'genoacms.preview.v1', kind: 'ready', page: string }
   | { protocol: 'genoacms.preview.v1', kind: 'accepted', id: string }
   | { protocol: 'genoacms.preview.v1', kind: 'refused', id: string, reason: string }
+  | { protocol: 'genoacms.preview.v1', kind: 'select', page: string, nodeUid: string }   // PRV-5
 ```
 
 `genoa.preview({ origin })` (INI-1) opens the channel, and returns a function that closes it.
@@ -1220,6 +1228,7 @@ no longer is. No channel is open until `preview` is called.
 | `origin` does not parse, or is not an `http:` or `https:` origin as a URL parser writes it | `preview` throws `TypeError: preview origin must be an origin such as https://cms.example.com` |
 | There is no window, or the window has no parent window | Nothing is listened to and nothing is sent |
 | A `message` event from the parent window, its `origin` exactly equal to `origin`, holding a `draft` message with a string `id` | Handled by PRV-3 |
+| The same, holding a `highlight` message with a string `page` and a `nodeUid` that is a string or `null` | Handled by PRV-5 and PRV-6 |
 | Any other `message` event, whatever its `data` | Ignored, with no reply |
 | `preview` is called again, with a valid `origin` | The earlier channel is closed, as in the next row, and the new one opened |
 | The channel is closed | Later messages are ignored, a draft still being resolved is dropped with no reply, and each listener holding a draft is given `undefined` |
@@ -1243,7 +1252,7 @@ answers.
 #### PRV-3 · Showing a draft
 
 ```pseudo
-draft = verifier.pageDraft(message.draft)                 // PRV-1
+draft = verifier.pageDraft(message.draft, message.grant)  // PRV-1, PRV-4
 require a listener of draft.name
 require draft.signedAt is not older than the one shown for draft.name
 page = resolve draft.root with the hoisted documents      // RSL-1, RSL-3
@@ -1260,13 +1269,16 @@ requirement sends `refused` with the message's `id` and this reason:
 
 | Case | Reason |
 | :-- | :-- |
-| PRV-1 refuses the draft | PRV-1's, or the envelope's |
+| PRV-1 or PRV-4 refuses the draft or its grant | that refusal's, or the envelope's |
 | No listener has the draft's name | `preview-page-not-shown: '<name>'` |
 | A draft signed later is already shown for the name | `preview-draft-superseded: '<name>'` |
 | Resolution refuses it (RSL-1, RSL-3) | that refusal's |
 | `genoa.view` refuses it (RND-3) | `genoa.view`'s |
 | Reading fails as RSL-4 answers `unreachable` | the `unreachable` reason of RSL-4 |
 | Anything else is thrown | `preview-failed: <error>`, and the error goes to `console.error` |
+
+So that typing causes no reads, a verified publication is kept in memory while the key that signed it is
+trusted (TRD-4), and a document read for a draft until the channel closes. A read that failed is not kept.
 
 A refused draft changes neither what is shown nor its time. A draft of a name with no listener is
 refused before any publication it pins is read.

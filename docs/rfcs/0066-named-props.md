@@ -357,7 +357,7 @@ sequenceDiagram
     R-->>U: card with Label and empty Prop name (CMP-15)
     alt user enters a non-qualifying prop name and submits
       U->>R: updateComponent with invalid, reserved, or duplicate prop name (CMP-8)
-      R-->>U: visible error toast; nothing written (CMP-15, CMP-8)
+      R-->>U: visible error toast, nothing written (CMP-15, CMP-8)
     else user leaves prop name empty or enters a qualifying prop name and submits
       U->>R: updateComponent with version (CMP-8)
       R->>S: write the header if its version still matches (HIS-2)
@@ -378,7 +378,7 @@ sequenceDiagram
     U->>P: publishComponentRemote on a component with an empty or unqualified prop name (PUB-1)
     P->>S: read header and pointer (PUB-1)
     P->>P: check every attribute's prop name before analysis and signing (PUB-1, PUB-4, CMP-15)
-    P-->>U: visible error toast naming the refusal; nothing written (PUB-4, PUB-6)
+    P-->>U: visible error toast naming the refusal, nothing written (PUB-4, PUB-6)
     U->>R: fill a qualifying Prop name and save (CMP-15, CMP-8)
     U->>P: publishComponentRemote again (PUB-1)
     P->>S: write signed publication and pointer (PUB-2, PUB-4, PUB-5)

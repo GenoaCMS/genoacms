@@ -299,7 +299,7 @@ sequenceDiagram
   C-->>G: ready again, after the site reloads or shows the page again (PRV-2)
   G->>C: the latest draft (DRF-3)
   Note over G,S: nothing is written for a draft, and no webhook is told (DRF-1)
-  Note over U,G: typing sends nothing; the editor shows nothing while the site accepts (DRF-4)
+  Note over U,G: typing sends nothing, the editor shows nothing while the site accepts (DRF-4)
   end
 ```
 
