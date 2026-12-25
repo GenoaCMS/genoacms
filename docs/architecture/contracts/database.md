@@ -21,7 +21,7 @@ permissions, field restrictions and validation on top ([`collections.md`](../col
 ```mermaid
 flowchart LR
   service[Core document service] -->|"getCollection(ref, { where, search, limit, pageToken })<br/>createDocument, getDocument,<br/>updateDocument, deleteDocument"| adapter[Adapter]
-  adapter -.->|"{ documents, next }"| service
+  adapter -.->|"getCollection answers<br/>{ documents, next }"| service
   adapter --> firestore[("Firestore<br/>adapter-gcp")]
   adapter --> dynamo[("DynamoDB<br/>adapter-aws")]
   adapter --> postgres[("Postgres<br/>adapter-postgres")]

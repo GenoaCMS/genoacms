@@ -30,7 +30,7 @@ The screens:
 ```mermaid
 flowchart LR
   buckets["/storage<br/>buckets"] --> browser["/storage/&lt;bucket&gt;/&lt;path&gt;/contents<br/>(BROWSER)"]
-  field["a files field<br/>(COLLECTIONS.PICKER)"] -->|"opens it in picker mode,<br/>?selectionId"| browser
+  field["a files field<br/>(COLLECTIONS.PICKER)"] -->|"opens it in picker mode,<br/>?selectionId"| buckets
   browser -.->|"what was picked, over a<br/>BroadcastChannel"| field
   click field "collections.md"
 ```

@@ -40,7 +40,10 @@ needed: the static demos worked, and the SvelteKit one answered 500 to every req
 
 **A missing credential means the environment's identity (ARTIFACT-3, DEPLOYMENT-2).**
 *Why:* a function has an identity of its own, and a key file would have to be put into its bundle. Access
-is a grant on the bucket, so it is revoked without deploying.
+is a grant on the bucket, so it is revoked without deploying. In the project `genoacms` the functions run as
+the default compute service account, which could already read the bucket, so no grant was added.
+`build.sh` writes the functions' `.env`, because the repository ignores every `.env`: a committed one would be
+missing from a fresh clone, and the functions would run without a bucket's name.
 *Cost:* a developer who forgot the credential is told that storage cannot be reached, not that it is missing.
 
 ### D-5
@@ -94,6 +97,9 @@ itself.
   in a browser.
 - **S-2, the leak check, when it was written.** With a key planted in `public/react`, `firebase deploy` stopped
   with `hosting predeploy error` and uploaded nothing. Recorded in the README of `demo-deploy`, without a date.
+
+- **S-3, an independent check, 2026-12-25.** Another model compared the document with the code. It found F-6, and that
+  ARTIFACT-2, SITE-3 and CONTENT-2 left out behavior or claimed more than the tests check. The statements were corrected.
 
 ## History
 

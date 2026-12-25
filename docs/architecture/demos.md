@@ -87,6 +87,7 @@ Found 2026-12-25 by reading the code, unless the row says otherwise.
 | F-3 | **What the deployed demos read the bucket with is not what the tests run.** `demo-deploy/functions/package.json` installs `@google-cloud/storage` 7, while `demo-support`, whose compiled reader it runs, is tested with version 8. RFC-0073 raised the version in the packages it named, and this one was not among them. | open |
 | F-4 | **A storage failure shows its raw message to every visitor.** The body of the answer 502 ends with the error as the storage client words it (ARTIFACT-2), which may name the bucket or the service account. | open |
 | F-5 | **The two functions run on Node.js 22, whose support ends on 2027-04-30** (the Node.js release schedule). RFC-0063 moved the CMS's own deployments to 24 and left the demos out. | open |
+| F-6 | **A path with a malformed `%` sequence gets no 404 from three of the four sites.** Breaks ARTIFACT-1. The function `artifacts`, and the development server of the same three sites, decode the path before they check it and do not catch the error, so `/artifacts/%` makes them throw instead of answering `Not a published document`. No document leaves the bucket. | open |
 
 ## Specification
 
@@ -105,9 +106,9 @@ A site's `/artifacts/<path>` serves `<path>` only when it is one of these, match
 
 A segment is a letter or a digit, then any number of letters, digits, `.`, `_` and `-`. Letters are
 those of ASCII. Any other path is answered 404 with `Not a published document`, and storage is not
-asked for it.
+asked for it. The SvelteKit site words the 404 as ARTIFACT-2 says.
 
-- Test: `packages/demo-support/src/artifacts.test.ts` (unverified: the answer 404, and that storage is not asked)
+- Test: `packages/demo-support/src/artifacts.test.ts` (unverified: the answer 404, and that storage is not asked; F-6)
 - Level: unit
 
 #### DEMOS.ARTIFACT-2 · What a published path answers
@@ -123,7 +124,10 @@ asked for it.
 A read is not retried, and a failed one does not stop the process. The document is neither parsed nor
 verified on the way.
 
-- Test: `packages/demo-support/src/bucket.test.ts` (unverified: the answers 200, 404 and 500)
+The body of an error is plain text, except on the SvelteKit site. It answers the same status and text in
+SvelteKit's own form: `{ "message": "<text>" }`, or an error page for a request that prefers HTML.
+
+- Test: `packages/demo-support/src/bucket.test.ts` (unverified: the answers 200, 404 and 500, the `cache-control` header itself, a page tree's caching, that a read is not retried, that a document passes unparsed, and SvelteKit's form)
 - Level: unit
 
 #### DEMOS.ARTIFACT-3 · The identity that reads the bucket
@@ -180,7 +184,9 @@ A site that cannot show its page shows a heading and, below it, the detail:
 | The page is `unreachable` | `The instance's storage could not be reached.` | the SDK's reason |
 | The page verified, and the site cannot show it | `This application cannot show the published page.` | the SDK's reason |
 
-The plain JavaScript site shows `The page could not be rendered.` when rendering alone fails.
+The plain JavaScript site shows `The page could not be rendered.` when rendering alone fails. When the page renders
+without some of its components, it shows below the page `<n> component(s) did not run: <component> (<reason>)`,
+with `; ` between components.
 
 - Test: unverified (F-1)
 - Level: unit, e2e
@@ -237,8 +243,11 @@ It then creates and builds three pages, each with a `demoPage` as its root:
 #### DEMOS.CONTENT-2 · The voyage site
 
 `pnpm --filter @genoacms/core run demo:site` publishes the components below and builds the page `siteHome` from
-them, through the CMS's MCP endpoint at `GENOACMS_DEMO_ORIGIN`, with the agent token in the file
-`GENOACMS_AGENT_TOKEN_FILE` names. An attribute without a type is a string. Running it again updates the
+them, through the CMS's MCP endpoint at `GENOACMS_DEMO_ORIGIN`, by default `http://localhost:5173`, with the
+agent token in the file `GENOACMS_AGENT_TOKEN_FILE` names. Without that variable it fails with
+`demo/missing-variable: set GENOACMS_AGENT_TOKEN_FILE`. The `background` of `siteHero` is the object
+`sagittarius-line/pillars-of-creation.webp` of the bucket `GENOACMS_DEMO_MEDIA_BUCKET`, by default
+`genoacms-public`, which the script does not upload. An attribute without a type is a string. Running it again updates the
 components and replaces the page. `demo:site:clean` deletes the page, then the components.
 
 | Prebuilt | Attributes |
