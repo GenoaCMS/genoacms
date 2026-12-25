@@ -24,9 +24,15 @@ This document specifies what every adapter promises. Each adapter specifies its 
 [`adapter-minio.md`](../adapter-minio.md) (any S3-compatible server, tested against RustFS). What core does with the contract for users, the permission-checked layer and the storage
 browser, is [`storage.md`](../storage.md).
 
-```
-core ── host.storageForBucket(bucket) ──▶ provider ──▶ Cloud Storage | S3 | MinIO
-          one provider per bucket            Adapter: 10 methods (STORAGE-2)
+```mermaid
+flowchart LR
+  core[Core] -->|"host.storageForBucket(bucket)"| provider["the bucket's one provider<br/>Adapter: 10 methods (STORAGE-2)"]
+  provider --> gcs[(Cloud Storage)]
+  provider --> s3[(S3)]
+  provider --> minio[(MinIO)]
+  click gcs "../adapter-gcp/storage.md"
+  click s3 "../adapter-aws/storage.md"
+  click minio "../adapter-minio.md"
 ```
 
 Not part of the contract: cross-object atomicity, which no object store offers (D-8); creating or

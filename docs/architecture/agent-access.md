@@ -17,15 +17,22 @@ the CMS through the Model Context Protocol (MCP). It exists so that the clicking
 components and pages, registering a component, describing its attributes, writing its code,
 composing a page node by node, can be done by an agent.
 
-```
-genoa.config authentication.agents ─┐
-.genoacms/security/agents.json ─────┴─▶ agent subjects `agent:<name>`, token hashes (ACCOUNT)
-                                                  │
-MCP client ──POST /mcp, Authorization: Bearer <token>──▶ endpoint (MCP) ──AuthContext──▶ tools (TOOL)
-                                                                                         │
-                                       the permission-checked services of components/ ◀┤
-                                       the document service (collections.md COLLECTIONS.DOCUMENT) ◀───────┤
-                                       the storage user layer (storage.md STORAGE.BUCKET) ◀─────────┘
+```mermaid
+flowchart LR
+  config["genoa.config<br/>authentication.agents"] --> subjects
+  stored[(".genoacms/security/agents.json")] --> subjects
+  subjects["agent subjects agent:&lt;name&gt;<br/>and token hashes (ACCOUNT)"] --> endpoint
+  client[MCP client] -->|"POST /mcp with a bearer token"| endpoint["endpoint (ENDPOINT)"]
+  endpoint -->|AuthContext| tools["tools (TOOL)"]
+  tools --> components["the permission-checked services<br/>of components and pages"]
+  tools --> documents["the document service<br/>(COLLECTIONS.DOCUMENT)"]
+  tools --> objects["the storage user layer<br/>(STORAGE.BUCKET)"]
+  components -->|document references| documents
+  documents -->|picked files| objects
+  click config "configuration.md"
+  click components "components/README.md"
+  click documents "collections.md"
+  click objects "storage.md"
 ```
 
 An agent has its own account, declared like everything else in Tier 1 or created in Tier 2. It

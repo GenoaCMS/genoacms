@@ -48,12 +48,13 @@ and is not yet specified anywhere.
 The roles screen, and how its grant editor turns what an administrator switches on into the grants a
 role stores:
 
-```
-/configuration (index card, gated) ─▶ /configuration/iam
-                                        New role ─▶ dialog: name + grant editor ─▶ ?/createRole
-                                        Edit     ─▶ dialog: grant editor ───────▶ ?/updateRole
-                                        Delete   ─▶ confirmation ───────────────▶ ?/deleteRole
-grant editor: rows ──(SCREEN-3)──▶ hidden field `grants` (JSON of Grant[])
+```mermaid
+flowchart LR
+  card["/configuration<br/>index card, gated"] --> iam["/configuration/iam"]
+  iam -->|New role| creating["dialog: name<br/>and grant editor"] --> createRole["?/createRole"]
+  iam -->|Edit| editing["dialog:<br/>grant editor"] --> updateRole["?/updateRole"]
+  iam -->|Delete| confirming[confirmation] --> deleteRole["?/deleteRole"]
+  creating & editing -.->|"rows (SCREEN-3)"| field["hidden field grants<br/>JSON of Grant[]"]
 ```
 
 ### Use cases

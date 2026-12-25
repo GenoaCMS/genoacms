@@ -17,23 +17,37 @@ permission-checked document service, the collection listing with its selection a
 the document page and its schema-driven editor, and the pickers through which a document field
 references storage objects or other documents.
 
+```mermaid
+flowchart LR
+  config["genoa.config<br/>collections"] --> hostCollections[host.collections]
+  hostCollections --> catalog["catalog (CATALOG)"]
+  stored[("default bucket, signed:<br/>.genoacms/databases/&lt;db&gt;/collections/&lt;name&gt;")] --> catalog
+  catalog --> service
+  route[route] -->|AuthContext| service["document service (DOCUMENT)<br/>read: project fields<br/>write: merge fields<br/>create: drop fields"]
+  service --> routing["host.databaseForCollection<br/>host.databaseNamed"]
+  routing --> adapter[database adapter]
+  click config "configuration.md"
+  click hostCollections "host.md"
+  click routing "host.md"
 ```
-genoa.config  ──collections──▶ host.collections ────────────────────┐
-default bucket .genoacms/databases/<db>/collections/<name>, signed ─┴─▶ catalog (CATALOG)
-                                                                    │
-route  ──AuthContext──▶ document service (DOCUMENT) ──▶ host.databaseForCollection / databaseNamed ──▶ adapter
-                          read: project fields · write: merge fields · create: drop fields
-                                                        │
-UI: /collections ─▶ /collections/<name> (LIST) ─▶ /collections/<name>/<id> (EDITOR)
-                       ▲ picker mode (?selectionId)        │ reference / file field
-                       └──────── BroadcastChannel (PICKER) ◀───┘
+
+The screens:
+
+```mermaid
+flowchart LR
+  index["/collections"] --> list["/collections/&lt;name&gt;<br/>(LIST)"]
+  list --> editor["/collections/&lt;name&gt;/&lt;id&gt;<br/>(EDITOR)"]
+  editor -->|"a reference field opens it<br/>in picker mode, ?selectionId"| list
+  editor -->|"a file field opens it<br/>in picker mode"| browser[Storage browser]
+  list & browser -.->|"what was picked, over a<br/>BroadcastChannel (PICKER)"| editor
+  click browser "storage.md"
 ```
 
 Out of scope, and specified elsewhere or not yet at all: the configuration format that declares
 collections ([`configuration.md`](configuration.md)), how the host routes a collection to a
 database provider ([`host.md`](host.md)), what each database adapter stores
 ([`adapter-gcp/`](adapter-gcp/README.md), [`adapter-aws/`](adapter-aws/README.md)), and the grant
-model behind the permissions this document names (no document yet). The storage browser, which
+model behind the permissions this document names ([`authorization.md`](authorization.md)). The storage browser, which
 answers the file pickers of PICKER, is [`storage.md`](storage.md).
 
 ### Use cases

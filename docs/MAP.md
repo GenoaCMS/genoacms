@@ -87,10 +87,14 @@ flowchart LR
 ```mermaid
 flowchart LR
   actor["Author"]
-  subgraph doc1 ["Consumer SDK"]
+  subgraph doc1 ["Consumer demos"]
+    DEMOS.J-2(["Preview a page in a demo"])
+  end
+  subgraph doc2 ["Consumer SDK"]
     SDK.J-2(["Preview a saved page"])
   end
-  actor --- SDK.J-2
+  actor --- DEMOS.J-2 & SDK.J-2
+  click DEMOS.J-2 "architecture/demos.md"
   click SDK.J-2 "architecture/sdk.md"
 ```
 
@@ -176,14 +180,18 @@ flowchart LR
     CLI.J-6(["Delete a dynamic collection"])
     CLI.J-7(["Let people in with passkeys (`passkeys.md` PASSKEYS.J-1, PASSKEYS.J-5)"])
   end
-  subgraph doc3 ["Passkeys"]
+  subgraph doc3 ["Consumer demos"]
+    DEMOS.J-3(["Publish the demo pages"])
+    DEMOS.J-4(["Deploy the demos"])
+  end
+  subgraph doc4 ["Passkeys"]
     PASSKEYS.J-1(["Let the first administrator in"])
     PASSKEYS.J-5(["Start again after damage"])
   end
-  subgraph doc4 ["Secret references and the secrets provider"]
+  subgraph doc5 ["Secret references and the secrets provider"]
     SECRETS.J-1(["Run several instances on one store"])
   end
-  actor --- GCP.J-1 & GCP.J-2 & CLI.J-1 & CLI.J-2 & CLI.J-3 & CLI.J-4 & CLI.J-5 & CLI.J-6 & CLI.J-7 & PASSKEYS.J-1 & PASSKEYS.J-5 & SECRETS.J-1
+  actor --- GCP.J-1 & GCP.J-2 & CLI.J-1 & CLI.J-2 & CLI.J-3 & CLI.J-4 & CLI.J-5 & CLI.J-6 & CLI.J-7 & DEMOS.J-3 & DEMOS.J-4 & PASSKEYS.J-1 & PASSKEYS.J-5 & SECRETS.J-1
   click GCP.J-1 "architecture/adapter-gcp/deployment.md"
   click GCP.J-2 "architecture/adapter-gcp/deployment.md"
   click CLI.J-1 "architecture/cli.md"
@@ -193,6 +201,8 @@ flowchart LR
   click CLI.J-5 "architecture/cli.md"
   click CLI.J-6 "architecture/cli.md"
   click CLI.J-7 "architecture/cli.md"
+  click DEMOS.J-3 "architecture/demos.md"
+  click DEMOS.J-4 "architecture/demos.md"
   click PASSKEYS.J-1 "architecture/passkeys.md"
   click PASSKEYS.J-5 "architecture/passkeys.md"
   click SECRETS.J-1 "architecture/secrets.md"
@@ -292,8 +302,12 @@ flowchart LR
   subgraph doc1 ["GCP deployment: Cloud Run functions"]
     GCP.J-3(["Serve a request"])
   end
-  actor --- GCP.J-3
+  subgraph doc2 ["Consumer demos"]
+    DEMOS.J-1(["See the demo page"])
+  end
+  actor --- GCP.J-3 & DEMOS.J-1
   click GCP.J-3 "architecture/adapter-gcp/deployment.md"
+  click DEMOS.J-1 "architecture/demos.md"
 ```
 
 ## Statements
@@ -664,6 +678,20 @@ flowchart LR
 | CONTRACT.STORAGE-15 · Failures propagate | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | CONTRACT.STORAGE-16 · A missing object | unit, conformance, contract | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
 | CONTRACT.STORAGE-17 · Access denied by the storage service | unit | — | [architecture/contracts/storage.md](architecture/contracts/storage.md) |
+| DEMOS.ARTIFACT-1 · Only published documents leave the bucket | unit | DEMOS.J-1a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.ARTIFACT-2 · What a published path answers | unit | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.ARTIFACT-3 · The identity that reads the bucket | unit | — | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-1 · The small pages | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-2 · The voyage site | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-1 · Four sites and two functions | e2e | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential | e2e | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-3 · Building the deployment | integration | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-4 · A payload with a service account is not deployed | integration | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-1 · Settings | unit | — | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-2 · What each site gives the SDK | e2e | DEMOS.J-1a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-3 · Why nothing is shown | unit, e2e | DEMOS.J-1a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-4 · Previewing a draft | e2e | DEMOS.J-2a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-5 · The SvelteKit site renders twice | e2e | DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
 | GCP.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | GCP.DATABASE-2 · One client per provider | unit | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
 | GCP.DATABASE-3 · Collections by name | unit, contract | — | [architecture/adapter-gcp/database.md](architecture/adapter-gcp/database.md) |
@@ -916,6 +944,18 @@ flowchart LR
 | BUILD.RUN-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CONFIG.FILE-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
 | CONTRACT.SIGNIN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
+| DEMOS.ARTIFACT-3 · The identity that reads the bucket | unverified |  |  |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-1 · The small pages |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-2 · The voyage site |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-1 · Four sites and two functions |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-3 · Building the deployment |  | unverified |  |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.DEPLOYMENT-4 · A payload with a service account is not deployed |  | unverified |  |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-1 · Settings | unverified |  |  |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-2 · What each site gives the SDK |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-3 · Why nothing is shown | unverified |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-4 · Previewing a draft |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.SITE-5 · The SvelteKit site renders twice |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | GCP.DEPLOYMENT-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
 | SDK.PREVIEW-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |

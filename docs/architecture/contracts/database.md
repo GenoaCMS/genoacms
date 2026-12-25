@@ -18,10 +18,15 @@ searched text (RFC-0077). A collection is a Firestore collection, a DynamoDB tab
 Postgres table; core routes each collection to its adapter ([`host.md`](../host.md)) and adds
 permissions, field restrictions and validation on top ([`collections.md`](../collections.md) COLLECTIONS.DOCUMENT).
 
-```
-core document service ──▶ Adapter ──▶ Firestore (adapter-gcp)
-  getCollection(ref, { where, search, limit, pageToken }) ─▶ { documents, next }   DynamoDB (adapter-aws)
-  createDocument · getDocument · updateDocument · deleteDocument            Postgres (adapter-postgres)
+```mermaid
+flowchart LR
+  service[Core document service] -->|"getCollection(ref, { where, search, limit, pageToken })<br/>createDocument, getDocument,<br/>updateDocument, deleteDocument"| adapter[Adapter]
+  adapter -.->|"{ documents, next }"| service
+  adapter --> firestore[("Firestore<br/>adapter-gcp")]
+  adapter --> dynamo[("DynamoDB<br/>adapter-aws")]
+  adapter --> postgres[("Postgres<br/>adapter-postgres")]
+  click firestore "../adapter-gcp/database.md"
+  click dynamo "../adapter-aws/database.md"
 ```
 
 Out of scope: defining or creating collections, which the operator does in each store; transactions

@@ -14,11 +14,14 @@ What every page core serves has in common, whatever screen it shows: the hydrati
 the page is interactive (PAGE-1), and the root error boundary that renders status, message and
 correlation ID on server faults and storage access denials (PAGE-2).
 
-```
-server HTML ── <html> without data-hydrated
-                 │ SvelteKit starts, every component of the page mounts
-                 ▼
-               <html data-hydrated="">   (until the document is replaced)
+```mermaid
+stateDiagram-v2
+  state "html without data-hydrated" as served
+  state "html data-hydrated=''" as hydrated
+  [*] --> served: the server's HTML
+  served --> hydrated: SvelteKit starts, every component of the page mounts
+  hydrated --> hydrated: navigation inside the application
+  hydrated --> [*]: the document is replaced
 ```
 
 Out of scope, and not yet specified: the layouts, the navigation bar and its mobile variant, the

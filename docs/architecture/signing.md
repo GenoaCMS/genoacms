@@ -31,11 +31,13 @@ flowchart LR
 
 The key registry screen:
 
-```
-/configuration (index card, gated) ─▶ /configuration/keys
-   load ──▶ registry + root anchor + rotation due   (503 when unreadable)
-   Rotate ─────────────────▶ ?/rotate
-   Revoke (per key) ─ confirm ─▶ ?/revoke keyId
+```mermaid
+flowchart LR
+  card["/configuration<br/>index card, gated"] --> keys["/configuration/keys"]
+  keys -->|load| shown["registry, root anchor,<br/>whether rotation is due"]
+  keys -->|load, unreadable| failed[503]
+  keys -->|Rotate| rotate["?/rotate"]
+  keys -->|Revoke, per key| confirming[confirmation] --> revoke["?/revoke with keyId"]
 ```
 
 Out of scope, and not yet specified: root rotation as a whole (`genoa rotate-root`, `cli.md`

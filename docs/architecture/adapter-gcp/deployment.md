@@ -17,11 +17,17 @@ make that:
 - `@genoacms/sveltekit-adapter-cloud-run-functions` shapes the SvelteKit build into something a function can serve (S3);
 - `@genoacms/adapter-gcp/deployment` is the target's descriptor and deploy procedure (S1, S2).
 
-```
-genoa build gcp                          genoa deploy gcp
-  vite build ──SvelteKit adapter──▶ .genoacms/build/   ──procedure──▶ Cloud Functions API
-                                    + package.json, vendor/          ──▶ Cloud Build (buildpacks: npm install)
-                                    (build.md BUILD.D-6, BUILD.D-9)                ──▶ Cloud Run service
+```mermaid
+flowchart LR
+  subgraph building [genoa build gcp]
+    vite[vite build with the SvelteKit adapter] --> staged[".genoacms/build/<br/>with package.json and vendor/<br/>(BUILD.D-6, BUILD.D-9)"]
+  end
+  subgraph deploying [genoa deploy gcp]
+    functions[Cloud Functions API] --> cloudbuild["Cloud Build<br/>buildpacks: npm install"]
+  end
+  staged -->|deploy procedure| functions
+  cloudbuild --> service[Cloud Run service]
+  click staged "../build.md"
 ```
 
 The SvelteKit adapter is a fork of `@sveltejs/adapter-node`'s shape for a function, which has no

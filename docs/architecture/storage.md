@@ -15,13 +15,24 @@ every user operation on a bucket goes, and the storage browser at `/storage`, wh
 buckets and directories, open, upload, rename, move and delete files, and pick files for a document
 field.
 
+```mermaid
+flowchart LR
+  route[route] -->|AuthContext| user["user layer (BUCKET)<br/>read, write, delete, per bucket"]
+  user --> service["storage service<br/>unchecked, also used for CMS state (D-1)"]
+  service --> routing[host.storageForBucket]
+  routing --> adapter[storage adapter]
+  click routing "host.md"
+  click adapter "contracts/storage.md"
 ```
-route ──AuthContext──▶ user layer (BUCKET) ──▶ storage service ──▶ host.storageForBucket ──▶ adapter
-                        read · write · delete                      (CMS state, unchecked: D-1)
-                        per bucket
 
-UI: /storage (buckets) ─▶ /storage/<bucket>/<path>/contents (BROWSER)
-       ▲ picker mode (?selectionId) ── BroadcastChannel ──▶ a files field (collections.md COLLECTIONS.PICKER)
+The screens:
+
+```mermaid
+flowchart LR
+  buckets["/storage<br/>buckets"] --> browser["/storage/&lt;bucket&gt;/&lt;path&gt;/contents<br/>(BROWSER)"]
+  field["a files field<br/>(COLLECTIONS.PICKER)"] -->|"opens it in picker mode,<br/>?selectionId"| browser
+  browser -.->|"what was picked, over a<br/>BroadcastChannel"| field
+  click field "collections.md"
 ```
 
 Out of scope, and specified elsewhere or not yet at all: the storage contract every adapter
@@ -29,7 +40,7 @@ implements ([`contracts/storage.md`](contracts/storage.md)); how the host routes
 provider and declares the default bucket ([`host.md`](host.md)); the field that opens a picker and
 the picker protocol ([`collections.md`](collections.md) COLLECTIONS.PICKER-1 to COLLECTIONS.PICKER-4); the layout of the CMS's own
 state under `.genoacms/`, written by the services that own it; the grant model behind the permissions
-named here (no document yet); the dashboard's list of recent directories.
+named here ([`authorization.md`](authorization.md)); the dashboard's list of recent directories.
 
 ### Use cases
 

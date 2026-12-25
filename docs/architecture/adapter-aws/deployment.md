@@ -14,11 +14,18 @@ Part of the [AWS adapter architecture](README.md). Markers, IDs and test referen
 The `aws` deployment target runs GenoaCMS as one **Lambda function**, reached by its **function
 URL** (U-1). `@genoacms/adapter-aws/deployment` is the target's descriptor and deploy procedure.
 
-```
-genoa build aws                               genoa deploy aws
-  vite build ──adapter-node──▶ .genoacms/build/   ──procedure──▶ npm install (linux x64)
-                               + package.json, vendor/           ──▶ zip ──▶ S3 artifact bucket
-                               (build.md BUILD.D-6, BUILD.D-9)                 ──▶ Lambda: function, URL, permission
+```mermaid
+flowchart LR
+  subgraph building [genoa build aws]
+    vite[vite build with adapter-node] --> staged[".genoacms/build/<br/>with package.json and vendor/<br/>(BUILD.D-6, BUILD.D-9)"]
+  end
+  subgraph deploying [genoa deploy aws]
+    install["npm install<br/>for Linux x64"] --> zip[zip]
+  end
+  staged -->|deploy procedure| install
+  zip --> bucket[(S3 artifact bucket)]
+  bucket --> lambda["Lambda: function,<br/>function URL, permission"]
+  click staged "../build.md"
 ```
 
 At runtime, the Lambda Web Adapter, a layer running as a Lambda extension, starts the staged entry

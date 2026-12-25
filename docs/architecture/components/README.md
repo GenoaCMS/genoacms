@@ -89,26 +89,28 @@ flowchart LR
 
 ### Where things are stored
 
-```
-registrar ──CATALOG──▶ .genoacms/components/headers/<uid>.json (+ .history)
-editor ────CODE──▶ .genoacms/components/dynamic/<uid>/data.json (+ history.json)
-                          │ header + body ── language adapter: analyze, compile (PUBLICATION-3)
-publish ───PUBLICATION──▶ .genoacms/components/public/<uid>/<publicationId>.json   signed, written once
-                  .genoacms/components/publications/<uid>.json            pointer, rewritten
-pages ─────PAGE──▶ .genoacms/pages/entries/<name>                         draft tree, with history
-build ─────TREE──▶ .genoacms/pages/readables/<name>                       signed tree, pins publications
-                  .genoacms/pages/builds/<name>                          digest of the contents built (PREVIEW-5)
-preview ───PREVIEW──▶ nothing stored: a draft of the working copy, signed in the browser, posted to the site in the editor's frame
-                                         ▲
-consumer (@genoacms/sdk) reads the two signed documents, verifies, renders
+```mermaid
+flowchart LR
+  registrar[Registrar] -->|CATALOG| headers[("components/headers/&lt;uid&gt;.json<br/>and its .history")]
+  editor[Code editor] -->|CODE| dynamic[("components/dynamic/&lt;uid&gt;/data.json<br/>and history.json")]
+  headers & dynamic --> publish["Publish: the language adapter analyzes<br/>and compiles a dynamic body (PUBLICATION-3)"]
+  publish -->|PUBLICATION| publications[("components/public/&lt;uid&gt;/&lt;publicationId&gt;.json<br/>signed, written once")]
+  publish -->|PUBLICATION| pointer[("components/publications/&lt;uid&gt;.json<br/>pointer, rewritten")]
+  pages[Page editor] -->|PAGE| entries[("pages/entries/&lt;name&gt;<br/>draft tree, with history")]
+  entries --> build[Build]
+  pointer -->|current publications| build
+  build -->|TREE| readables[("pages/readables/&lt;name&gt;<br/>signed tree, pins publications")]
+  build -->|TREE| builds[("pages/builds/&lt;name&gt;<br/>digest of the contents built (PREVIEW-5)")]
+  publications & readables --> consumer["Consumer: @genoacms/sdk<br/>verifies both, renders"]
+  pages -.->|"PREVIEW: a draft signed in the browser,<br/>posted to the site in the editor's frame,<br/>stored nowhere"| consumer
 ```
 
-Every path is in the default bucket. Out of scope, and specified elsewhere or not yet at all: the
+Every path is under `.genoacms/` in the default bucket. Out of scope, and specified elsewhere or not yet at all: the
 attribute vocabulary's types, which `@genoacms/internal/attributes` declares and this document
 quotes; the language adapter contract and the static analysis ruleset (`@genoacms/internal`,
 RFC-0011); the security policy that supplies the guard ceilings and the allowed origins; signing
-keys, the key registry and the envelope (no document yet; [`collections.md`](../collections.md) COLLECTIONS.CATALOG-7
-uses the same envelope); the grant model behind the permissions named here (no document yet); the
+keys, the key registry and the envelope ([`signing.md`](../signing.md)); the grant model behind the
+permissions named here ([`authorization.md`](../authorization.md)); the
 consumer SDK's verification and rendering, and how a site receives a draft ([`sdk.md`](../sdk.md) SDK.PREVIEW); the storage browser that answers file
 pickers ([`storage.md`](../storage.md)).
 

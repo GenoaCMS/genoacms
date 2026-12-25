@@ -51,6 +51,7 @@ flowchart LR
   minio[MinIO adapter]
   sdk[SDK]
   frameworks[Framework packages]
+  demos[Consumer demos]
   user --> shell
   shell --> signin & authz & signing & collections & storage & components & webhooks
   components -->|on build| webhooks
@@ -83,6 +84,7 @@ flowchart LR
   site --> sdk
   site --> frameworks
   frameworks -->|renderer contract| sdk
+  demos -->|show pages with| sdk & frameworks
   sdk -->|signed trees and publications| components
   click shell "architecture/shell.md"
   click signin "architecture/contracts/authentication.md"
@@ -94,6 +96,7 @@ flowchart LR
   click components "architecture/components/README.md"
   click sdk "architecture/sdk.md"
   click frameworks "architecture/sdk.md"
+  click demos "architecture/demos.md"
   click webhooks "architecture/webhooks.md"
   click mcp "architecture/agent-access.md"
   click activity "architecture/activity.md"
@@ -109,7 +112,8 @@ flowchart LR
   click minio "architecture/adapter-minio.md"
 ```
 
-The SDK and its framework packages are [`architecture/sdk.md`](architecture/sdk.md); the demos have no document (see Coverage).
+The SDK and its framework packages are [`architecture/sdk.md`](architecture/sdk.md). The four demo
+sites that use them are [`architecture/demos.md`](architecture/demos.md).
 
 ## Placement
 
@@ -146,7 +150,7 @@ flowchart LR
 
 The production instance is the one function above. Every package is published to npm from CI
 (Testing and release). The demos read the instance's published documents through the two demo
-functions and verify every signature in the browser (`packages/demo-deploy/README.md`). The SDK and the
+functions and verify every signature in the browser ([`architecture/demos.md`](architecture/demos.md)). The SDK and the
 framework packages own nothing: they run inside the process of the site that links them.
 
 ## Documents
@@ -172,6 +176,7 @@ framework packages own nothing: they run inside the process of the site that lin
 | [`architecture/signing.md`](architecture/signing.md) | `SIGNING` | `ENVELOPE`, `REGISTRY`, `VERIFY`, `POLICY`, `SCREEN` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: SIGNING.SCREEN at `e2e` (RFC-0045), SIGNING.ENVELOPE, SIGNING.REGISTRY and SIGNING.VERIFY at `unit` (RFC-0048; SIGNING.VERIFY-4 in RFC-0065 `auditing`), SIGNING.POLICY at `unit` and `e2e` (RFC-0049, RFC-0065 `auditing`), SIGNING.REGISTRY-7 at `unit` (RFC-0053 `auditing`). |
 | [`architecture/shell.md`](architecture/shell.md) | `SHELL` | `PAGE` | the page shell in core: the mark that a page is interactive only | yes. 1 statement, naming a test at `e2e` (RFC-0046 `auditing`). |
 | [`architecture/sdk.md`](architecture/sdk.md) | `SDK` | `INIT`, `READ`, `PUBLICATION`, `RESOLVE`, `RENDER`, `FRAMEWORK`, `PREVIEW` | the consumer SDK and its framework packages: initialization, reading a page and the publications it pins, resolving and rendering it, previewing its draft | yes. 23 current statements, all naming a test (RFC-0064, RFC-0066, RFC-0067, RFC-0068, RFC-0075 `auditing`). |
+| [`architecture/demos.md`](architecture/demos.md) | `DEMOS` | `ARTIFACT`, `SITE`, `CONTENT`, `DEPLOYMENT` | the four consumer demos: serving published documents from the private bucket, the sites, the pages they show, their deployment | yes. 14 current statements, 2 of them naming tests, both partly; 12 `unverified` (DEMOS.F-1) |
 | [`architecture/agent-access.md`](architecture/agent-access.md) | `AGENT` | `ACCOUNT`, `ENDPOINT`, `TOOL` | agents: their declaration, tokens and ceiling, the MCP endpoint, and the tools for components, pages, documents and objects | yes. 39 current statements, all naming a test (RFC-0039; AGENT.TOOL-18 to AGENT.TOOL-29 RFC-0041 `auditing`; AGENT.TOOL-30 RFC-0065 `auditing`; AGENT.TOOL-2, AGENT.TOOL-4 and AGENT.TOOL-6 as changed by RFC-0066 `auditing`; AGENT.TOOL-14 as changed by RFC-0069 `auditing`; AGENT.ENDPOINT-4, AGENT.TOOL-8, AGENT.TOOL-18, AGENT.TOOL-24 and AGENT.TOOL-30 as changed by RFC-0078 `auditing`); AGENT.ENDPOINT-3 is **New** (no RFC yet). |
 | [`architecture/activity.md`](architecture/activity.md) | `ACTIVITY` | `RECORD`, `LOG` | the activity record: what is recorded post-write in the service layer and written as signed entries through the logging contract | yes. 11 statements: 10 naming tests (ACTIVITY.LOG-4 in RFC-0051; ACTIVITY.RECORD-1 to ACTIVITY.RECORD-6 and ACTIVITY.LOG-1 to ACTIVITY.LOG-3 in RFC-0052, `auditing`; their e2e level not yet run); ACTIVITY.RECORD-7, failed sign-ins and refused tokens, is **New** (no RFC yet). |
 | [`rfcs/`](rfcs/README.md) | — | — | implementation specifications, in implementation order. RFC-0001 to RFC-0024 predate the workflow (`sections: legacy`). | — |
@@ -203,7 +208,8 @@ What the Specifications cover, measured against the reproducibility principle
 | Core: pages, components, publication, editor | `core` (`components/`, routes) | `components/` | specified from the code; all 57 statements name tests; open findings COMPONENTS.F-3, COMPONENTS.F-9, COMPONENTS.F-10, COMPONENTS.F-12 to COMPONENTS.F-16, COMPONENTS.F-18 and COMPONENTS.F-21; COMPONENTS.F-1, COMPONENTS.F-2, COMPONENTS.F-4 to COMPONENTS.F-8, COMPONENTS.F-11 and COMPONENTS.F-17 fixed (RFC-0039), COMPONENTS.F-36 fixed (RFC-0069) |
 | Core: page webhooks | `core` (`webhooks/`, routes), `config`, `sdk` | `webhooks.md`; `components/` COMPONENTS.PAGE-18, COMPONENTS.TREE-6; `signing.md` SIGNING.POLICY-1, SIGNING.VERIFY-4 | specified and tested at `unit` and `e2e` (RFC-0065 `auditing`) |
 | Core: the activity record | `core`, `contracts` | `activity.md`, `contracts/logging.md` | specified, **New**: write-only signed forensic trail over the `logging` contract; dashboard keeps its client-side recent-items list |
-| Consumer SDK and demos | `sdk`, `svelte`, `react`, `vue`, `demo-*` | `sdk.md` (SDK.INIT, SDK.READ, SDK.PUBLICATION, SDK.RESOLVE, SDK.RENDER, SDK.FRAMEWORK, SDK.PREVIEW); `signing.md`: verification by a consumer (SIGNING.VERIFY); `demo-deploy/README.md` (deployment only) | specified: SIGNING.VERIFY at `unit` (RFC-0048, RFC-0065 `auditing`); `sdk.md` at `unit` (RFC-0064, RFC-0066 to RFC-0068 `auditing`), the preview channel's `e2e` wanted |
+| Consumer SDK | `sdk`, `svelte`, `react`, `vue` | `sdk.md` (SDK.INIT, SDK.READ, SDK.PUBLICATION, SDK.RESOLVE, SDK.RENDER, SDK.FRAMEWORK, SDK.PREVIEW); `signing.md`: verification by a consumer (SIGNING.VERIFY) | specified: SIGNING.VERIFY at `unit` (RFC-0048, RFC-0065 `auditing`); `sdk.md` at `unit` (RFC-0064, RFC-0066 to RFC-0068 `auditing`), the preview channel's `e2e` wanted |
+| Consumer demos | `demo-*`, `core` (`demo/`) | `demos.md` (DEMOS.ARTIFACT, DEMOS.SITE, DEMOS.CONTENT, DEMOS.DEPLOYMENT) | specified, written from the code; what may leave the bucket is tested at `unit`, the rest `unverified` (DEMOS.F-1) |
 
 ## Testing and release
 
