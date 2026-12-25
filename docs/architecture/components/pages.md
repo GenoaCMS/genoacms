@@ -492,6 +492,15 @@ component for one-click navigation.
 - Test: `packages/core/src/lib/script/components/page/summary.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/treeDrag.test.ts`
 - Level: unit, e2e
 
+#### COMPONENTS.PAGE-24 · Editing a markdown attribute
+
+`Open markdown editor` opens a dialog with the source on the left and a preview on the right, at any width. The preview is as
+high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collections.md`) says. Each change of the source changes the attribute's value.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0091)
+
 ## Decisions
 
 Read a decision's reasons before changing a statement it names.

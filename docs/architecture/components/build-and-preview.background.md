@@ -128,6 +128,13 @@ Superseded by D-44.
 to the published state, or building, must show that state.
 *Cost:* the site resolves a draft equal to the page it has published.
 
+### D-47
+
+**Markdown on a page keeps inline styles, and loses `style` and `form` elements (TREE-3).** RFC-0091.
+*Why:* F-51. Both act beyond the text they stand in: one restyles the page, the other sends what a visitor types elsewhere.
+Inline styles are how authors colour a word, and taking them away would cost more than it saves.
+*Cost:* an inline `position: fixed` can still cover the page. It runs no code, and it takes the permission to publish a page.
+
 ## Closed findings
 
 | # | Finding | State |

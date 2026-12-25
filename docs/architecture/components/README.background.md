@@ -30,6 +30,7 @@ type: background
 | U-24 | 2026-12-15, RFC-0072: Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | D-43, D-44, D-45; PAGE-10, PREVIEW-1, PREVIEW-2, PREVIEW-3, PREVIEW-4, PREVIEW-5, `sdk.md` SDK.U-10, `signing.md` SIGNING.U-9 |
 | U-25 | 2026-12-25: when renewing a preview grant fails, the editor waits for the next edit or `Reload` instead of trying again by itself. Saving a page without a change still needs an edit permission. | PREVIEW-3, PAGE-10 |
 | U-26 | 2026-12-01: one instance may hold components in several languages. A component's language is chosen when it is created and never changes. | D-46; CODE-6 |
+| U-27 | 2026-12-25: markdown on a page loses `style` and `form` elements, and keeps inline styles. | D-47; TREE-3 |
 
 ## Closed findings
 

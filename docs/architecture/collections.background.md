@@ -213,6 +213,16 @@ marks a field, only the document id can be searched. The searched text appears i
 access log. The developer has to look up the reference in the log, on their own machine too. A
 combination of fields that needs an index is found out by the first search that uses it.
 
+### D-20
+
+**The markdown preview is a sandboxed frame (EDITOR-10).** RFC-0091.
+*Why:* F-38. Whatever a document holds stays inside the frame, so its styles need not be taken away, and it still holds if the
+sanitizer misses something. The CMS writes into the frame instead of loading it again on each change, which would flicker and
+lose the scroll position. In a trial in Chromium on 2026-12-25, unsanitized markdown with styles, handlers and a form
+reached nothing outside, except through links: one with `rel="opener"` gave its tab the CMS's window, and one in an SVG image loaded
+in the frame. So the preview sets `target` and `rel` of every link itself.
+*Cost:* the preview scrolls in a box of its own. The frame has the CMS's origin, so it must never be allowed to run scripts.
+
 ## Author decisions
 
 | # | Decision | Where |
@@ -231,6 +241,7 @@ combination of fields that needs an index is found out by the first search that 
 | U-12 | 2026-12-21, RFC-0076. The collection listing reads 50 documents per page and appends further pages through a `Show more` button matching the storage browser (F-8; issue #42). | D-18; LIST-1, LIST-3, LIST-5, LIST-7, LIST-9 |
 | U-13 | 2026-12-21, RFC-0077: the listing's filter is replaced by a search the database runs. The developer marks the searchable fields in the collection's definition, the listing shows one input for each, and the search is kept in the address. | D-19; CATALOG-4, DOCUMENT-9, LIST-7; `contracts/database.md` CONTRACT.U-23 |
 | U-15 | 2026-12-22, RFC-0077: the search form leads with one search box for the first text field, a choice is a button that searches as soon as an option is picked, and the other inputs stand under `More`. A search without a match and a missing index explain themselves. The first form, all inputs side by side, was not user friendly: on a phone it took half the screen. | D-19; LIST-7 |
+| U-16 | 2026-12-25: the preview of markdown is a sandboxed frame, so that authors keep their styles and nothing reaches the CMS. | D-20; EDITOR-10 |
 | U-14 | 2026-12-22, RFC-0077: when the database lacks an index a search needs, the listing shows a message of its own and a reference, and the store's error stays in the server log, as `storage.md` STORAGE.D-9 and `shell.md` SHELL.D-2 decide for other failures. Agents get the same (`agent-access.md` AGENT.U-20). | D-19; LIST-7 |
 
 ## Closed findings

@@ -576,6 +576,7 @@ flowchart LR
 | COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-24 · Editing a markdown attribute (new) | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |

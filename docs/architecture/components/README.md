@@ -50,7 +50,7 @@ flowchart LR
 | :-- | :-- | :-- |
 | [Component catalog](catalog.md) | CATALOG | 15 |
 | [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 15 |
-| [Pages and the page editor](pages.md) | PAGE | 23 |
+| [Pages and the page editor](pages.md) | PAGE | 24 |
 | [Building and previewing a page](build-and-preview.md) | TREE, PREVIEW | 10 |
 
 ### Use cases
