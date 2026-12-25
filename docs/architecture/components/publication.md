@@ -28,7 +28,7 @@ flowchart LR
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open |
+| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open; CODE-6 is **New** |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 
@@ -117,6 +117,30 @@ the browser's `beforeunload` prompt. The guard is the one COLLECTIONS.EDITOR-3 d
 
 - Test: `packages/core/e2e/components.test.ts`
 - Level: e2e
+
+#### COMPONENTS.CODE-6 · A component's language
+
+Registering a dynamic component (CATALOG-6) takes its `language`, one of the languages the host has configured
+(`host.md` HOST.SERVICE-10). Nothing changes it afterwards. `createComponent({ name, type, language })` and the agent
+tool `create_component` (`agent-access.md` AGENT.TOOL-3) take it alike:
+
+| `type` | `language` | Outcome |
+| :-- | :-- | :-- |
+| `dynamic` | a configured one | the definition is created with it (CODE-1) |
+| `dynamic` | absent, and one is configured | that one |
+| `dynamic` | absent, and none is configured | refused with the message of `language/not-configured` (HOST.SERVICE-5) |
+| `dynamic` | absent, and several are configured | refused with `components/language-required: choose one of <names, comma-separated>.` |
+| `dynamic` | one that is not configured | refused with the message of `language/not-configured` (HOST.SERVICE-5) |
+| `dynamic` | the empty text | refused as an invalid argument |
+| `prebuilt` | any | refused as an invalid argument |
+
+Checking it constructs no adapter. A refusal writes nothing, and to an agent it is a refusal, not an unexpected failure
+(`agent-access.md` AGENT.ENDPOINT-4). The dialog that creates a dynamic component offers the languages to choose from when several
+are configured, with none chosen beforehand, and does not ask when there is one. The code editor shows the component's language.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
 
 ### History
 
@@ -314,6 +338,7 @@ Read a decision's reasons before changing a statement it names.
 | D-8 | No change, no publication | PUBLICATION-2 | [why](publication.background.md#d-8) |
 | D-9 | The language adapter assembles and compiles; core never sees assembled source | PUBLICATION-3, CODE-3 | [why](publication.background.md#d-9) |
 | D-30 | A dynamic component's parameter is its prop name, or nothing | CODE-3, PUBLICATION-1 | [why](publication.background.md#d-30) |
+| D-46 | A dynamic component's language is chosen when it is created, and never changes | CODE-6 | [why](publication.background.md#d-46) |
 
 ## Scenarios
 

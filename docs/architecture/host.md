@@ -158,6 +158,15 @@ provider is allowed, found <n>`.
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
 
+#### HOST.SERVICE-10 · Configured languages
+
+`languages` is the list of the keys of `languages.providers`, in key order, read from the manifest as SERVICE-6
+says. Reading it constructs no adapter.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
 ## Decisions
 
 Read a decision's reasons before changing a statement it names.

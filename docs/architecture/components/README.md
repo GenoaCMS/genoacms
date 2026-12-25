@@ -32,12 +32,16 @@ flowchart LR
   pages --> build
   publication -->|pinned publications| build
   build -->|signed documents, drafts| site[Consuming site]
+  publication -->|a body, for its code| liquid[Liquid language adapter]
+  publication -->|signed code| site
+  liquid -.->|modules that run there| site
   click catalog "catalog.md"
   click publication "publication.md"
   click pages "pages.md"
   click build "build-and-preview.md"
   click agent "../agent-access.md"
   click site "../sdk.md"
+  click liquid "../language-adapter-liquid.md"
 ```
 
 ### Documents
@@ -45,7 +49,7 @@ flowchart LR
 | Document | Covers | Statements |
 | :-- | :-- | :-- |
 | [Component catalog](catalog.md) | CATALOG | 15 |
-| [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 14 |
+| [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 15 |
 | [Pages and the page editor](pages.md) | PAGE | 23 |
 | [Building and previewing a page](build-and-preview.md) | TREE, PREVIEW | 10 |
 

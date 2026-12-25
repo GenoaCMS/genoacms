@@ -71,6 +71,13 @@ language; a second emitter in core would drift from the one that compiles.
 *Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
 *Cost:* CATALOG-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
 
+### D-46
+
+**A dynamic component's language is chosen when it is created, and never changes (CODE-6).**
+*Why:* a body in one language is no body in another, and neither is any step of its history. The kind of a component is
+fixed for the same reason.
+*Cost:* whoever chose the wrong language creates the component again, and places it again on its pages.
+
 ## Closed findings
 
 | # | Finding | State |

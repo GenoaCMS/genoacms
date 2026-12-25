@@ -46,6 +46,7 @@ flowchart LR
   build[Build and targets]
   contracts[Service contracts]
   identities[Identity stores]
+  liquid[Liquid language adapter]
   gcp[GCP adapters]
   aws[AWS adapters]
   minio[MinIO adapter]
@@ -63,6 +64,8 @@ flowchart LR
   collections -->|file pickers| storage
   collections -->|query: database contract| contracts
   components -->|document references| collections
+  components -->|templates, for their code| liquid
+  liquid -->|modules it runs| sdk
   collections & components & authz -->|verify, sign| signing
   signin -->|sign-ins under way| signing
   signin -->|"core's own provider"| passkeys
@@ -94,6 +97,7 @@ flowchart LR
   click collections "architecture/collections.md"
   click storage "architecture/storage.md"
   click components "architecture/components/README.md"
+  click liquid "architecture/language-adapter-liquid.md"
   click sdk "architecture/sdk.md"
   click frameworks "architecture/sdk.md"
   click demos "architecture/demos.md"
@@ -171,6 +175,7 @@ framework packages own nothing: they run inside the process of the site that lin
 | [`architecture/storage.md`](architecture/storage.md) | `STORAGE` | `BUCKET`, `BROWSER` | storage in core: the permission-checked user layer, the storage browser and its picker mode | yes. 23 current statements, all naming a test (RFC-0038, RFC-0040, RFC-0041 `auditing`). |
 | [`architecture/collections.md`](architecture/collections.md) | `COLLECTIONS` | `CATALOG`, `DOCUMENT`, `LIST`, `EDITOR`, `PICKER` | collections in core: the catalog, the document service with field masking, the listing and its selection, the document page and editor, the pickers | yes. 41 current statements, all naming a test (RFC-0041, RFC-0076, RFC-0077 `auditing`). |
 | [`architecture/components/`](architecture/components/README.md) | `COMPONENTS` | `CATALOG`, `CODE`, `HISTORY`, `PUBLICATION`, `PAGE`, `TREE`, `PREVIEW` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries, the published page tree and the preview of a saved page | yes. 57 current statements, all naming a test; RFC-0045 gave the screens' statements `e2e` tests; COMPONENTS.CATALOG-13, COMPONENTS.CATALOG-14, COMPONENTS.PAGE-14 to COMPONENTS.PAGE-17 and COMPONENTS.TREE-5 in RFC-0064 `auditing`; COMPONENTS.PAGE-18 and COMPONENTS.TREE-6 in RFC-0065 `auditing`; COMPONENTS.CATALOG-15 and the changes of RFC-0066 in RFC-0066 `auditing`; COMPONENTS.PREVIEW-1 to COMPONENTS.PREVIEW-5 in RFC-0069 `auditing`. |
+| [`architecture/language-adapter-liquid.md`](architecture/language-adapter-liquid.md) | `LIQUID` | `ADAPTER`, `TEMPLATE`, `VALUE`, `OUTPUT`, `FILTER` | dynamic components written as Liquid templates: the translation to a JavaScript module, the tags, values, output and filters | yes. 25 statements, all **New** (no RFC yet). |
 | [`architecture/authorization.md`](architecture/authorization.md) | `ACCESS` | `SCREEN`, `GRANT`, `MANIFEST`, `DECLARATION`, `RESOLUTION`, `CHANGE`, `CHECK` | authorization in core: the permission model, the signed manifests, Tier-1 declarations, resolution, administration, enforcement, the roles screen | yes. ACCESS.SCREEN's 5 statements name a test at `e2e` (RFC-0045); the other 26, written from the code on 2026-11-20, are `unverified`; ACCESS.F-3 to ACCESS.F-13 open. |
 | [`architecture/webhooks.md`](architecture/webhooks.md) | `WEBHOOKS` | `EVENT`, `DELIVERY`, `SETTINGS` | page webhooks: the signed page event, its delivery inside the build, the record of a failed delivery and resending it, the delivery settings and their screen | yes. 13 current statements, all naming a test (RFC-0065 `auditing`). |
 | [`architecture/signing.md`](architecture/signing.md) | `SIGNING` | `ENVELOPE`, `REGISTRY`, `VERIFY`, `POLICY`, `SCREEN` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: SIGNING.SCREEN at `e2e` (RFC-0045), SIGNING.ENVELOPE, SIGNING.REGISTRY and SIGNING.VERIFY at `unit` (RFC-0048; SIGNING.VERIFY-4 in RFC-0065 `auditing`), SIGNING.POLICY at `unit` and `e2e` (RFC-0049, RFC-0065 `auditing`), SIGNING.REGISTRY-7 at `unit` (RFC-0053 `auditing`). |
@@ -195,7 +200,7 @@ What the Specifications cover, measured against the reproducibility principle
 | GCP | `adapter-gcp`, `sveltekit-adapter-cloud-run-functions` | `adapter-gcp/` | covered; open findings: GCP.F-9 (needs paging in the contract first), GCP.F-31 (the database conformance suite, CONTRACT.F-7); GCP.F-47 fixed (RFC-0077, `auditing`); GCP.F-43 to GCP.F-45 fixed (RFC-0073, `auditing`); GCP.F-40 fixed (RFC-0063, `auditing`) |
 | AWS | `adapter-aws` | `adapter-aws/` | covered; open finding AWS.F-28 (AWS.F-1 to AWS.F-26 fixed, RFC-0026; AWS.F-29, RFC-0063 `auditing`) |
 | Other adapters | `adapter-postgres`, `authentication-adapter-array` | `contracts/adapter-model.md` (the adapter model only), RFC-0009, RFC-0010 | partial: behavior per service is in RFCs only. |
-| Language adapter and script sandbox | `language-adapter-ts`, `internal` | RFC-0011 | partial |
+| Language adapters and script sandbox | `language-adapter-ts`, `internal`; `language-adapter-liquid`, not written yet | `language-adapter-liquid.md` (**New**), RFC-0011 | Liquid specified; the TypeScript adapter partial, in RFC-0011 only |
 | Core: authentication and sessions | `core` (`auth/`) | `contracts/authentication.md`: the login page, sign-in in steps and its failure limits (RFC-0079 `auditing`), session revalidation and the admin area's guard (CONTRACT.SIGNIN-12); which session the cookie may name (CONTRACT.SIGNIN-19); the session family, tokens and the rest of the cookie: none | partial |
 | Core: passkeys | `core`, `config`, `cli` | `passkeys.md` (PASSKEYS.KEY); `configuration.md` CONFIG.LOADER-25; `cli.md` CLI.COMMAND-23, CLI.COMMAND-24 | specified and tested at `unit` and `e2e` (RFC-0086 to RFC-0090 `auditing`) |
 | Core: authorization, roles, grants | `core` (`authorization/`) | `authorization.md` (ACCESS.SCREEN, ACCESS.GRANT, ACCESS.MANIFEST, ACCESS.DECLARATION, ACCESS.RESOLUTION, ACCESS.CHANGE, ACCESS.CHECK) | specified, mostly `unverified`: no test carries the new IDs; the security policy document: none |

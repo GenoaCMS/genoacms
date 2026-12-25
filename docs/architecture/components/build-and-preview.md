@@ -31,6 +31,7 @@ flowchart LR
 | # | Finding | State |
 | :-- | :-- | :-- |
 | F-26 | **An older page tree verifies once it is put back (TREE-1).** Building writes the tree to `.genoacms/pages/readables/<name>`, replacing the tree there, and the tree carries no sequence number, time or other mark of which build it came from. Whoever can write the bucket can put back an earlier tree, and it verifies for as long as the key that signed it is not revoked; the publications it pins are still in the bucket, because a publication is never deleted while its component exists (CATALOG-9). The SDK refuses a registry below the highest sequence it has seen, but has nothing to compare a tree with, so it renders the earlier page with the earlier revisions. Only revoking the key refuses the tree, and that refuses everything else the key signed. No statement says an older tree is refused, so none is contradicted. Found 2026-11-20 by reading TREE-1 against `pageTree` in `packages/sdk/src/verify/client.ts`. | open |
+| F-51 | **A content editor can restyle or hide a visitor's whole page, or put a form on it that sends elsewhere.** Breaks nothing stated: TREE-3 says only that a `markdown` value is sanitized by DOMPurify. With its default settings, DOMPurify keeps `<style>` inside other content and `<form>` with any `action`, and Markdown lets both through. A dynamic component may not build a `style` for this very reason (SDK.D-18). Found 2026-12-25 by the check of the Liquid adapter's draft, and reproduced on the sanitizer alone, not on a page. | open |
 
 ## Specification
 

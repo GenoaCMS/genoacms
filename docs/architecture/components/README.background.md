@@ -29,6 +29,7 @@ type: background
 | U-23 | 2026-12-15, RFC-0071 (issues #57, #58): The page editor adds client-side moving, duplicating, and cross-page copy/pasting of node subtrees (validated on Save), insert-at-position, a tabbed searchable tree outline with breadcrumbs and automatic node summaries, and uniform leading-handle drag sorting and item removal across `components`, `documentReference`, `storageResource`, and `link` attributes while preserving picker order. | D-40, D-41, D-42; PAGE-5, PAGE-10, PAGE-12, PAGE-16, PAGE-17, PAGE-19, PAGE-21, PAGE-22, PAGE-23 |
 | U-24 | 2026-12-15, RFC-0072: Replaces server-signed page drafts entirely with 10-minute delegated `ML-DSA-65` preview grants (`genoacms.previewGrant.v1`, issued under `pages:read`) and browser-side live draft assembly and signing while typing (breaking change to preview). Adds capture-phase click-to-select, editor-to-preview highlight, and responsive viewport presets. | D-43, D-44, D-45; PAGE-10, PREVIEW-1, PREVIEW-2, PREVIEW-3, PREVIEW-4, PREVIEW-5, `sdk.md` SDK.U-10, `signing.md` SIGNING.U-9 |
 | U-25 | 2026-12-25: when renewing a preview grant fails, the editor waits for the next edit or `Reload` instead of trying again by itself. Saving a page without a change still needs an edit permission. | PREVIEW-3, PAGE-10 |
+| U-26 | 2026-12-01: one instance may hold components in several languages. A component's language is chosen when it is created and never changes. | D-46; CODE-6 |
 
 ## Closed findings
 
