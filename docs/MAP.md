@@ -738,7 +738,7 @@ flowchart LR
 | PRV-1 · A signed page draft | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-2 · The preview channel | unit | FJ2a, FJ2b, FJ2c, FJ2d, NJ9a | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-3 · Showing a draft | unit | FJ2a, FJ2b, FJ2c, NJ9a, NJ9b | [architecture/sdk.md](architecture/sdk.md) |
-| PRV-4 · Delegated preview grant | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
+| PRV-4 · Delegated preview grant | unit | FJ2a, FJ2b, FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-5 · Interactive node selection and highlight | unit | FJ2c | [architecture/sdk.md](architecture/sdk.md) |
 | PRV-6 · Observing the editor's selection | unit | FJ2d | [architecture/sdk.md](architecture/sdk.md) |
 | PUB-1 · Publishing | unit, e2e | NJ3a, NJ3c, NJ3d, TJ2a | [architecture/components.md](architecture/components.md) |

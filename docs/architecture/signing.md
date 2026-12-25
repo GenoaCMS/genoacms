@@ -112,7 +112,7 @@ sequenceDiagram
   participant C as Core
   participant S as Storage
   A->>C: Revoke a key
-  C-->>A: what revoking costs; for the current key, that a new one is minted first (KEY-4)
+  C-->>A: what revoking costs, and for the current key that a new one is minted first (KEY-4)
   A->>C: Yes (?/revoke keyId)
   opt the key is current
     C->>S: rotate first (KEY-3)
@@ -367,8 +367,8 @@ interface SignedEnvelope {
 ```
 
 `keyId` is not empty. `type` is the versioned type of the document, defined with the document, such
-as `genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`) or
-`genoacms.activityEntry.v1` (`activity.md`). `signature` is standard base64 (RFC 4648 §4) with
+as `genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`),
+`genoacms.previewGrant.v1` (`sdk.md`) or `genoacms.activityEntry.v1` (`activity.md`). `signature` is standard base64 (RFC 4648 §4) with
 padding, and is read strictly: a value that does not re-encode to the same string is not base64. An
 envelope is refused, before its signature is checked, when it is not an object
 (`envelope-not-an-object`), names another algorithm (`envelope-unknown-algorithm: <alg>`), has no

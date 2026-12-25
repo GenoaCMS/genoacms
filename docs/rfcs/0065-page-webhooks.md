@@ -469,7 +469,7 @@ sequenceDiagram
       C-->>G: 503
     end
     G->>S: rewrite the record with the URL and status 503 (DLV-2)
-    G-->>U: built; a warning naming the URL and its reason, and /configuration/webhooks (TRE-6)
+    G-->>U: built, a warning naming the URL and its reason, and /configuration/webhooks (TRE-6)
   end
 ```
 

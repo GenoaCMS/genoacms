@@ -47,7 +47,7 @@ sequenceDiagram
   C-->>B: HTML whose <html> has no data-hydrated (SHL-1)
   B->>B: wait for data-hydrated, set once every component is mounted (SHL-1)
   B->>C: follow a link inside the application
-  C-->>B: the next page's data; data-hydrated stays (SHL-1)
+  C-->>B: the next page's data, data-hydrated stays (SHL-1)
 ```
 
 ### Decisions
