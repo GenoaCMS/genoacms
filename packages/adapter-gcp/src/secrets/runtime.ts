@@ -10,7 +10,7 @@ import type { GcpSecretsOptions } from './descriptor.js'
  * Secret Manager is versioned; this contract is not. Writes add a version and reads always take
  * `latest`, so version history exists but is never consulted. That is deliberate — building the
  * contract on a provider-specific behavior would leave the abstraction unimplementable elsewhere.
- * `setSecret` therefore destroys the versions it supersedes (architecture GD4). Secrets created here
+ * `setSecret` therefore destroys the versions it supersedes (architecture GCP.D-4). Secrets created here
  * keep a destroyed version disabled for seven days before it is gone, so a bad overwrite can be undone
  * by hand.
  */
@@ -29,20 +29,20 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
     const secretName = (key: string): string => `${parent}/secrets/${key}`
     const latestVersionName = (key: string): string => `${secretName(key)}/versions/latest`
 
-    // SEC-7, GD4
+    // GCP.SECRETS-7, GCP.D-4
     const VERSION_DESTROY_TTL = { seconds: 7 * 24 * 60 * 60 }
 
-    // SEC-7
+    // GCP.SECRETS-7
     const newSecret = () => ({ replication: { automatic: {} }, versionDestroyTtl: VERSION_DESTROY_TTL })
 
-    // SEC-8, SEC-9
+    // GCP.SECRETS-8, GCP.SECRETS-9
     function versionNumber (name: string): number {
       const number = Number(name.split('/').at(-1))
       if (!Number.isInteger(number) || number < 1) throw new Error(`secrets/unexpected-version-name: ${name}`)
       return number
     }
 
-    // SEC-8
+    // GCP.SECRETS-8
     async function destroySuperseded (key: string, added: string): Promise<void> {
       const addedNumber = versionNumber(added)
       const [versions] = await client.listSecretVersions({ parent: secretName(key), filter: 'state:ENABLED' })
@@ -53,7 +53,7 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
       }
     }
 
-    // SEC-9, GD4
+    // GCP.SECRETS-9, GCP.D-4
     async function cleanUp (key: string, added: string): Promise<void> {
       try {
         await destroySuperseded(key, added)
@@ -66,7 +66,7 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
       return typeof error === 'object' && error !== null && (error as { code?: number }).code === code
     }
 
-    // SEC-5
+    // GCP.SECRETS-5
     async function ensureSecretExists (key: string): Promise<void> {
       try {
         await client.getSecret({ name: secretName(key) })
@@ -84,7 +84,7 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
       }
     }
 
-    // SEC-3, SEC-4
+    // GCP.SECRETS-3, GCP.SECRETS-4
     const getSecret: Adapter.getSecret = async (key: string) => {
       assertValidSecretKey(key)
       try {
@@ -109,7 +109,7 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
       return true
     }
 
-    // SEC-6, SEC-10
+    // GCP.SECRETS-6, GCP.SECRETS-10
     const setSecretIfAbsent: Adapter.setSecretIfAbsent = async (key: string, value: string) => {
       assertValidSecretKey(key)
       try {
@@ -129,7 +129,7 @@ export default defineRuntime<GcpSecretsOptions, Adapter>({
       return true
     }
 
-    // SEC-11
+    // GCP.SECRETS-11
     const deleteSecret: Adapter.deleteSecret = async (key: string) => {
       assertValidSecretKey(key)
       try {

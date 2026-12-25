@@ -35,13 +35,13 @@ async function renderedOnServer (): Promise<Document> {
 }
 
 describe('the setup page without JavaScript', () => {
-  it('PKY-8: without JavaScript the page does not say that it checks the link', async () => {
+  it('PASSKEYS.KEY-8: without JavaScript the page does not say that it checks the link', async () => {
     const document = await renderedOnServer()
 
     expect(document.body.textContent).not.toContain('Checking the link…')
   })
 
-  it('PKY-8: without JavaScript the page says that it needs it', async () => {
+  it('PASSKEYS.KEY-8: without JavaScript the page says that it needs it', async () => {
     const document = await renderedOnServer()
 
     const said = [...document.querySelectorAll('noscript')].map(element => element.textContent?.trim()).join(' ')

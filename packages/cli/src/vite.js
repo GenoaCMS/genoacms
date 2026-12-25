@@ -13,7 +13,7 @@ function viteBin (coreDir) {
 
 const isGenoaVariable = (name) => name.startsWith('GENOA_')
 
-/** The process's environment without its `GENOA_*` variables (CLI-5, LF12). */
+/** The process's environment without its `GENOA_*` variables (CLI.COMMAND-5, CLI.F-12). */
 const inheritedEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !isGenoaVariable(name)))
 
 function replaceGenoaVariables (env) {

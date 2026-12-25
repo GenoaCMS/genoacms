@@ -5,7 +5,7 @@ import type { AdapterDescriptor, LoggingAdapter, LoggingAdapters, OptionsOf } fr
 declare const defineLogging: typeof import('@genoacms/contracts').defineLoggingAdapter<{ a: string }>
 
 describe('the types that cross the contract', () => {
-  it('LOGS-1: the logging adapter and record types', () => {
+  it('CONTRACT.LOGGING-1: the logging adapter and record types', () => {
     expectTypeOf<LogSeverity>().toEqualTypeOf<'debug' | 'info' | 'notice' | 'warning' | 'error'>()
     expectTypeOf<LoggingAdapter>().toEqualTypeOf<Adapter>()
     const adapter: Adapter = { write: async (_record: LogRecord) => {} }
@@ -19,7 +19,7 @@ describe('the types that cross the contract', () => {
     expectTypeOf([withoutPayload, unknownSeverity, numericCategory]).items.toEqualTypeOf<LogRecord>()
   })
 
-  it('LOGS-1: the record\'s members are read-only and typed', () => {
+  it('CONTRACT.LOGGING-1: the record\'s members are read-only and typed', () => {
     expectTypeOf<LogRecord>().toEqualTypeOf<{
       readonly at: number
       readonly severity: LogSeverity
@@ -36,7 +36,7 @@ describe('the types that cross the contract', () => {
     expectTypeOf([withoutAt, numericLabel, textPayload]).items.toEqualTypeOf<LogRecord>()
   })
 
-  it('MOD-4, MOD-5: defineLoggingAdapter is typed by the logging registry', () => {
+  it('CONTRACT.ADAPTER-4, CONTRACT.ADAPTER-5: defineLoggingAdapter is typed by the logging registry', () => {
     expectTypeOf<ReturnType<typeof defineLogging>>().toEqualTypeOf<AdapterDescriptor<'logging', { a: string }>>()
     expectTypeOf<OptionsOf<LoggingAdapters & { 'x/log': { a: string } }, 'x/log'>>().toEqualTypeOf<{ a: string }>()
     expectTypeOf<OptionsOf<LoggingAdapters, 'x/unregistered'>>().toEqualTypeOf<Record<string, unknown>>()

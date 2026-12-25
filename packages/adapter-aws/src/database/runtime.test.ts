@@ -43,7 +43,7 @@ beforeEach(() => {
 })
 
 describe('the DynamoDB runtime', () => {
-  it('DDB-2: refuses a collection without a string key before any request, in every method', async () => {
+  it('AWS.DATABASE-2: refuses a collection without a string key before any request, in every method', async () => {
     const numbered = { ...collection, primaryKey: { key: 'id', schema: { type: 'number' } } }
     const reference = { collection: numbered, id: 'x' }
     const database = await provider()
@@ -60,7 +60,7 @@ describe('the DynamoDB runtime', () => {
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DATA-3, DATA-4, DDB-4: puts the document under a new UUID that overrides a key field, only if absent', async () => {
+  it('CONTRACT.DATABASE-3, CONTRACT.DATABASE-4, AWS.DATABASE-4: puts the document under a new UUID that overrides a key field, only if absent', async () => {
     dynamo.on(PutItemCommand).resolves({})
     const database = await provider()
     const data = { id: 'x', t: 'a' }
@@ -80,7 +80,7 @@ describe('the DynamoDB runtime', () => {
     expect((created as any).reference.collection).toBe(collection)
   })
 
-  it('DDB-5: scans every page consistently and keeps the key in data', async () => {
+  it('AWS.DATABASE-5: scans every page consistently and keeps the key in data', async () => {
     dynamo.on(ScanCommand)
       .resolvesOnce({ Items: [{ id: { S: '1' }, t: { S: 'a' } }], LastEvaluatedKey: { id: { S: '1' } } })
       .resolvesOnce({ Items: [{ id: { S: '2' }, t: { S: 'b' } }] })
@@ -97,7 +97,7 @@ describe('the DynamoDB runtime', () => {
     ])
   })
 
-  it('DDB-6: reads consistently and keeps the key in data', async () => {
+  it('AWS.DATABASE-6: reads consistently and keeps the key in data', async () => {
     dynamo.on(GetItemCommand).resolves({ Item: { id: { S: 'x' }, t: { S: 'a' } } })
     const database = await provider()
     const snapshot = await database.getDocument(document)
@@ -105,13 +105,13 @@ describe('the DynamoDB runtime', () => {
     expect(snapshot).toEqual({ reference: document, data: { id: 'x', t: 'a' } })
   })
 
-  it('DDB-6: resolves undefined for a missing item', async () => {
+  it('AWS.DATABASE-6: resolves undefined for a missing item', async () => {
     dynamo.on(GetItemCommand).resolves({})
     const database = await provider()
     expect(await database.getDocument(document)).toBeUndefined()
   })
 
-  it('DDB-7: updates only the given fields, only if the document exists', async () => {
+  it('AWS.DATABASE-7: updates only the given fields, only if the document exists', async () => {
     dynamo.on(UpdateItemCommand).resolves({})
     const database = await provider()
     const data = { a: 1, b: undefined, c: 'x' }
@@ -131,7 +131,7 @@ describe('the DynamoDB runtime', () => {
     expect((updated as any).reference).toBe(document)
   })
 
-  it('DATA-6, DDB-7: a missing document is DocumentNotFoundError even with no field to set', async () => {
+  it('CONTRACT.DATABASE-6, AWS.DATABASE-7: a missing document is DocumentNotFoundError even with no field to set', async () => {
     const missingDocument = new ConditionalCheckFailedException({ message: 'no document', $metadata: {} })
     dynamo.on(UpdateItemCommand).rejects(missingDocument)
     const database = await provider()
@@ -142,27 +142,27 @@ describe('the DynamoDB runtime', () => {
     expect(updates[0].UpdateExpression).toBeUndefined()
   })
 
-  it('DDB-4: overrides a key field whatever its value', async () => {
+  it('AWS.DATABASE-4: overrides a key field whatever its value', async () => {
     dynamo.on(PutItemCommand).resolves({})
     const database = await provider()
     await database.createDocument(collection, { id: Number.NaN, t: 'a' })
     expect(inputs(PutItemCommand)[0].Item.id.S).toMatch(UUID)
   })
 
-  it('DDB-7: refuses to change the key', async () => {
+  it('AWS.DATABASE-7: refuses to change the key', async () => {
     const database = await provider()
     await expect(database.updateDocument(document, { id: 'y', a: 1 })).rejects.toThrow(/^database\/key-immutable: id$/)
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DDB-7: deletes by key', async () => {
+  it('AWS.DATABASE-7: deletes by key', async () => {
     dynamo.on(DeleteItemCommand).resolves({})
     const database = await provider()
     await database.deleteDocument(document)
     expect(inputs(DeleteItemCommand)).toEqual([{ TableName: 'articles', Key: { id: { S: 'x' } } }])
   })
 
-  it('DDB-3, DDB-7: propagates SDK errors unchanged, but a failed condition on update is DocumentNotFoundError', async () => {
+  it('AWS.DATABASE-3, AWS.DATABASE-7: propagates SDK errors unchanged, but a failed condition on update is DocumentNotFoundError', async () => {
     const missingTable = new ResourceNotFoundException({ message: 'no table', $metadata: {} })
     const missingDocument = new ConditionalCheckFailedException({ message: 'no document', $metadata: {} })
     dynamo.on(GetItemCommand).rejects(missingTable)
@@ -172,7 +172,7 @@ describe('the DynamoDB runtime', () => {
     await expect(database.updateDocument(document, { a: 1 })).rejects.toMatchObject({ name: 'DocumentNotFoundError' })
   })
 
-  it('AWS-4: passes the region, credentials only when given, and keeps providers apart', async () => {
+  it('AWS.SHARED-4: passes the region, credentials only when given, and keeps providers apart', async () => {
     const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
     await runtime.create({ region: 'eu-central-1', credentials }, { name: 'one', resources: [] })
     await runtime.create({ region: 'us-east-1' }, { name: 'two', resources: [] })
@@ -182,7 +182,7 @@ describe('the DynamoDB runtime', () => {
     expect(constructed[1].config).toEqual({ region: 'us-east-1' })
   })
 
-  it('DDB-2: refuses every key type other than string, and a missing one, before any request', async () => {
+  it('AWS.DATABASE-2: refuses every key type other than string, and a missing one, before any request', async () => {
     const database = await provider()
     const schemas = [{ type: 'boolean' }, { type: 'array' }, { type: 'integer' }, { type: 'object' }, {}, undefined]
     for (const schema of schemas) {
@@ -202,20 +202,20 @@ describe('the DynamoDB runtime', () => {
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DDB-3, DDB-7: an unsupported value in an update reports its path before any request', async () => {
+  it('AWS.DATABASE-3, AWS.DATABASE-7: an unsupported value in an update reports its path before any request', async () => {
     const database = await provider()
     await expect(database.updateDocument(document, { a: 1, b: { c: Number.NaN } })).rejects.toThrow(/^database\/unsupported-value: b\.c$/)
     await expect(database.updateDocument(document, { d: new Date(0) })).rejects.toThrow(/^database\/unsupported-value: d$/)
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DDB-3, DDB-4: an unsupported value nested in a create reports its path before any request', async () => {
+  it('AWS.DATABASE-3, AWS.DATABASE-4: an unsupported value nested in a create reports its path before any request', async () => {
     const database = await provider()
     await expect(database.createDocument(collection, { a: [1, { b: new Date(0) }] })).rejects.toThrow(/^database\/unsupported-value: a\.1\.b$/)
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DATA-3, DDB-7: an undefined key field is ignored', async () => {
+  it('CONTRACT.DATABASE-3, AWS.DATABASE-7: an undefined key field is ignored', async () => {
     dynamo.on(UpdateItemCommand).resolves({})
     const database = await provider()
     await database.updateDocument(document, { id: undefined, a: 1 })
@@ -225,14 +225,14 @@ describe('the DynamoDB runtime', () => {
     expect(updates[0].ExpressionAttributeValues).toEqual({ ':v0': { N: '1' } })
   })
 
-  it('DDB-7: propagates delete errors unchanged', async () => {
+  it('AWS.DATABASE-7: propagates delete errors unchanged', async () => {
     const missingTable = new ResourceNotFoundException({ message: 'no table', $metadata: {} })
     dynamo.on(DeleteItemCommand).rejects(missingTable)
     const database = await provider()
     await expect(database.deleteDocument(document)).rejects.toBe(missingTable)
   })
 
-  it('DATA-9, DDB-5: conditions become a typed FilterExpression', async () => {
+  it('CONTRACT.DATABASE-9, AWS.DATABASE-5: conditions become a typed FilterExpression', async () => {
     dynamo.on(ScanCommand).resolves({ Items: [] })
     const database = await provider()
     await database.getCollection(collection, { where: [{ field: 'a', operator: '==', value: 'x' }, { field: 'b', operator: '<', value: 2 }] })
@@ -243,7 +243,7 @@ describe('the DynamoDB runtime', () => {
     expect(scans[0].ExpressionAttributeValues).toEqual({ ':t0': { S: 'S' }, ':v0': { S: 'x' }, ':t1': { S: 'N' }, ':v1': { N: '2' } })
   })
 
-  it('DATA-10, DDB-5: scanning continues until the limit and resumes after the last returned item', async () => {
+  it('CONTRACT.DATABASE-10, AWS.DATABASE-5: scanning continues until the limit and resumes after the last returned item', async () => {
     const item = (id: string) => ({ id: { S: id }, t: { S: 'a' } })
     dynamo.on(ScanCommand)
       .resolvesOnce({ Items: [item('1'), item('2')], LastEvaluatedKey: { id: { S: '2' } } })
@@ -260,7 +260,7 @@ describe('the DynamoDB runtime', () => {
     expect(rest.next).toBeUndefined()
   })
 
-  it('DATA-3, DDB-6: the key attribute stays in data', async () => {
+  it('CONTRACT.DATABASE-3, AWS.DATABASE-6: the key attribute stays in data', async () => {
     dynamo.on(GetItemCommand).resolves({ Item: { id: { S: 'x' }, t: { S: 'a' } } })
     dynamo.on(ScanCommand).resolves({ Items: [{ id: { S: '1' }, t: { S: 'a' } }] })
     const database = await provider()
@@ -268,7 +268,7 @@ describe('the DynamoDB runtime', () => {
     expect((await database.getCollection(collection)).documents[0].data).toEqual({ id: '1', t: 'a' })
   })
 
-  it('DATA-9, CF59: a query that cannot match sends no empty ExpressionAttributeValues', async () => {
+  it('CONTRACT.DATABASE-9, CONTRACT.F-59: a query that cannot match sends no empty ExpressionAttributeValues', async () => {
     dynamo.on(ScanCommand).resolves({ Items: [] })
     const database = await provider()
     const cannotMatch = [
@@ -283,14 +283,14 @@ describe('the DynamoDB runtime', () => {
     }
   })
 
-  it('DATA-5, DATA-7, CF60: the empty ID, which DynamoDB cannot hold as a key, reads as absent and deletes nothing', async () => {
+  it('CONTRACT.DATABASE-5, CONTRACT.DATABASE-7, CONTRACT.F-60: the empty ID, which DynamoDB cannot hold as a key, reads as absent and deletes nothing', async () => {
     const database = await provider()
     expect(await database.getDocument({ collection, id: '' })).toBeUndefined()
     expect(await database.deleteDocument({ collection, id: '' })).toBeUndefined()
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DATA-13, DDB-5: a search term filters by type and contains', async () => {
+  it('CONTRACT.DATABASE-13, AWS.DATABASE-5: a search term filters by type and contains', async () => {
     dynamo.on(ScanCommand).resolves({ Items: [] })
     const database = await provider() as any
     await database.getCollection(collection, {
@@ -309,7 +309,7 @@ describe('the DynamoDB runtime', () => {
     ])
   })
 
-  it('DATA-13, DDB-5: a search without a condition is filtered too', async () => {
+  it('CONTRACT.DATABASE-13, AWS.DATABASE-5: a search without a condition is filtered too', async () => {
     dynamo.on(ScanCommand).resolves({ Items: [] })
     const database = await provider() as any
     await database.getCollection(collection, { search: [{ field: 'title', text: 'Hel' }, { field: 'body', text: 'lo' }] })
@@ -325,14 +325,14 @@ describe('the DynamoDB runtime', () => {
     ])
   })
 
-  it('DATA-8, DDB-5: a term on the key field is refused', async () => {
+  it('CONTRACT.DATABASE-8, AWS.DATABASE-5: a term on the key field is refused', async () => {
     const database = await provider() as any
     await expect(database.getCollection(collection, { search: [{ field: 'id', text: 'a' }] }))
       .rejects.toThrow(new Error('database/invalid-query: search[0].field is the key'))
     expect(dynamo.calls()).toHaveLength(0)
   })
 
-  it('DATA-13, DDB-5: textSearch declares a case-sensitive contains', async () => {
+  it('CONTRACT.DATABASE-13, AWS.DATABASE-5: textSearch declares a case-sensitive contains', async () => {
     const database = await provider() as any
     for (const field of ['title', 'body']) expect(database.textSearch(collection, field)).toEqual({ match: 'contains', ignoresCase: false })
     expect(dynamo.calls()).toHaveLength(0)

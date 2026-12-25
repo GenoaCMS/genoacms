@@ -21,7 +21,7 @@ type RegistryLoader = () => Promise<KeyManifest>
 /** Reads a key file: `undefined` when none is stored, and throws when storage cannot answer. */
 type KeyFileReader = (keyId: string) => Promise<unknown>
 
-/** VFY-1 */
+/** SIGNING.VERIFY-1 */
 type KeyResolution =
   | { ok: true, key: VerificationKey }
   | { ok: false, reason: string }
@@ -43,10 +43,10 @@ interface KeyResolverOptions {
   missTtlMs?: number
   /** Bound on the negative cache, so unlimited distinct ids cannot grow it without limit. */
   maxMisses?: number
-  /** VFY-1: a cached manifest this old is read again, so a revocation elsewhere takes effect within it. */
+  /** SIGNING.VERIFY-1: a cached manifest this old is read again, so a revocation elsewhere takes effect within it. */
   manifestMaxAgeMs?: number
   /**
-   * VFY-1: refreshes driven by unknown ids coalesce and wait until this long after the last
+   * SIGNING.VERIFY-1: refreshes driven by unknown ids coalesce and wait until this long after the last
    * reload, so a burst of distinct ids cannot amplify reads, and a newly rotated key is never refused.
    */
   minRefreshIntervalMs?: number
@@ -85,7 +85,7 @@ class KeyResolver {
   #invalidations = 0
   /** Shared so concurrent misses cause one read, not one each. */
   #inFlight: Promise<KeyManifest> | undefined
-  /** VFY-1 */
+  /** SIGNING.VERIFY-1 */
   readonly #resolutions = new Map<string, Promise<KeyResolution>>()
   /** keyId -> when it was shown absent by a freshly loaded registry. */
   readonly #misses = new Map<string, number>()
@@ -162,7 +162,7 @@ class KeyResolver {
     return await this.#loadOnce()
   }
 
-  /** VFY-1: every unknown id waiting at once is answered by the same, rate-limited reload. */
+  /** SIGNING.VERIFY-1: every unknown id waiting at once is answered by the same, rate-limited reload. */
   async #coalescedRefresh (): Promise<KeyManifest> {
     if (this.#scheduledRefresh !== undefined) return await this.#scheduledRefresh
     const scheduled: Promise<KeyManifest> = this.#waitThenLoad().finally(() => {
@@ -178,7 +178,7 @@ class KeyResolver {
     return parseKeyFile(entry, candidate)
   }
 
-  /** VFY-1: one read per key and digest, a verdict remembered and a failure to read not. */
+  /** SIGNING.VERIFY-1: one read per key and digest, a verdict remembered and a failure to read not. */
   async #keyFor (entry: RegisteredKey): Promise<KeyResolution> {
     const key = resolutionKey(entry)
     const remembered = this.#resolutions.get(key)
@@ -208,7 +208,7 @@ class KeyResolver {
     for (const entry of manifest.keys.filter(isRevoked)) this.#resolutions.delete(resolutionKey(entry))
   }
 
-  /** VFY-1: the verification key for a `keyId`, re-reading the manifest when it does not list it. */
+  /** SIGNING.VERIFY-1: the verification key for a `keyId`, re-reading the manifest when it does not list it. */
   async resolve (keyId: string): Promise<KeyResolution> {
     const manifest = await this.getRegistry()
     this.#forgetRevoked(manifest)

@@ -230,7 +230,7 @@ function developmentOnlyProject () {
 }
 
 describe('genoa', () => {
-  test('CLI-14: prints the usage with -h and --help, and exits 0, outside any project', () => {
+  test('CLI.COMMAND-14: prints the usage with -h and --help, and exits 0, outside any project', () => {
     for (const flag of ['-h', '--help']) {
       const cwd = directory()
       assert.deepEqual(genoa(cwd, flag), { status: 0, stdout: `${USAGE}\n`, stderr: '' }, flag)
@@ -238,7 +238,7 @@ describe('genoa', () => {
     }
   }, 30000)
 
-  test('CLI-15: prints a command\'s usage, with run as dev, without running it', () => {
+  test('CLI.COMMAND-15: prints a command\'s usage, with run as dev, without running it', () => {
     const cwd = directory()
     assert.deepEqual(genoa(cwd, 'deploy', '--help'), { status: 0, stdout: `${DEPLOY_USAGE}\n`, stderr: '' })
     assert.deepEqual(genoa(cwd, '--help', 'deploy'), { status: 0, stdout: `${DEPLOY_USAGE}\n`, stderr: '' })
@@ -254,7 +254,7 @@ describe('genoa', () => {
     assert.deepEqual(readdirSync(cwd), [])
   }, 30000)
 
-  test('CLI-16: prints the version alone, and help wins over it', () => {
+  test('CLI.COMMAND-16: prints the version alone, and help wins over it', () => {
     const cwd = directory()
     assert.deepEqual(genoa(cwd, '-v'), { status: 0, stdout: `${version}\n`, stderr: '' })
     assert.deepEqual(genoa(cwd, '--version'), { status: 0, stdout: `${version}\n`, stderr: '' })
@@ -262,22 +262,22 @@ describe('genoa', () => {
     assert.deepEqual(genoa(cwd, '-v', 'deploy', '-h'), { status: 0, stdout: `${DEPLOY_USAGE}\n`, stderr: '' })
   }, 30000)
 
-  test('CLI-17: fails on an unknown command with the usage on standard error', () => {
+  test('CLI.COMMAND-17: fails on an unknown command with the usage on standard error', () => {
     const cwd = directory()
     assert.deepEqual(genoa(cwd, 'deplyo'), { status: 1, stdout: '', stderr: `cli/unknown-command: deplyo\n${USAGE}\n` })
   }, 30000)
 
-  test('CLI-18: fails without a command when not in a terminal', () => {
+  test('CLI.COMMAND-18: fails without a command when not in a terminal', () => {
     const cwd = directory()
     assert.deepEqual(genoa(cwd), { status: 1, stdout: '', stderr: `cli/no-command\n${USAGE}\n` })
   }, 30000)
 
-  test('CLI-4: prints a command\'s error alone and exits 1', () => {
+  test('CLI.COMMAND-4: prints a command\'s error alone and exits 1', () => {
     const cwd = directory({ 'package.json': JSON.stringify({ name: 'site' }) })
     assert.deepEqual(genoa(cwd, 'build'), { status: 1, stdout: '', stderr: `cli/core-not-installed: install @genoacms/core in ${cwd}\n` })
   }, 30000)
 
-  test('CLI-19: a production build of the default development config names it and the production config', () => {
+  test('CLI.COMMAND-19: a production build of the default development config names it and the production config', () => {
     const cwd = developmentOnlyProject()
     assert.deepEqual(genoa(cwd, 'build'), {
       status: 1,
@@ -292,7 +292,7 @@ describe('genoa', () => {
     })
   }, 30000)
 
-  test('CLI-14: help and version import neither a command nor the config loader', () => {
+  test('CLI.COMMAND-14: help and version import neither a command nor the config loader', () => {
     const cwd = directory()
     const hooks = forbiddingImports()
     const build = genoaUnder(cwd, hooks, 'build')
@@ -303,7 +303,7 @@ describe('genoa', () => {
     assert.deepEqual(genoaUnder(cwd, hooks, '-v'), { status: 0, stdout: `${version}\n`, stderr: '' })
   }, 30000)
 
-  test('CLI-15: prints every command\'s usage as the table gives it', () => {
+  test('CLI.COMMAND-15: prints every command\'s usage as the table gives it', () => {
     const cwd = directory()
     assert.equal(commandUsageText(COMMAND_TABLE.find(command => command.name === 'deploy')), DEPLOY_USAGE)
     for (const command of COMMAND_TABLE) {
@@ -312,7 +312,7 @@ describe('genoa', () => {
     assert.deepEqual(readdirSync(cwd), [])
   }, 30000)
 
-  test('CLI-16: prints the version of the CLI\'s package.json', () => {
+  test('CLI.COMMAND-16: prints the version of the CLI\'s package.json', () => {
     const cwd = directory()
     const fromFile = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8')).version
     const printed = genoa(cwd, '--version')
@@ -321,7 +321,7 @@ describe('genoa', () => {
     assert.equal(printed.stdout, `${fromFile}\n`)
   }, 30000)
 
-  test.skipIf(!hasScript)('CLI-17: fails on an unknown command in a terminal', () => {
+  test.skipIf(!hasScript)('CLI.COMMAND-17: fails on an unknown command in a terminal', () => {
     const cwd = directory()
     assert.equal(inTerminal(cwd, TTY_PROBE).status, 13)
     const { status, output } = inTerminal(cwd, genoaLine('deplyo'))
@@ -329,7 +329,7 @@ describe('genoa', () => {
     assert.match(output, /cli\/unknown-command: deplyo/)
   }, 30000)
 
-  test.skipIf(!hasScript)('CLI-18: opens the menu only when both standard input and output are terminals', () => {
+  test.skipIf(!hasScript)('CLI.COMMAND-18: opens the menu only when both standard input and output are terminals', () => {
     const cwd = directory()
     assert.equal(inTerminal(cwd, `${TTY_PROBE} > probe.txt`).status, 11)
     assert.equal(inTerminal(cwd, `${TTY_PROBE} < /dev/null`).status, 12)
@@ -344,7 +344,7 @@ describe('genoa', () => {
     assert.match(noInput.output, /cli\/no-command/)
   }, 30000)
 
-  test('CLI-19: names the command and target of a refused deploy, with nothing on standard output but its progress', () => {
+  test('CLI.COMMAND-19: names the command and target of a refused deploy, with nothing on standard output but its progress', () => {
     const cwd = developmentOnlyProject()
     const { status, stdout, stderr } = genoa(cwd, 'deploy', 'local')
     assert.equal(status, 1)
@@ -358,7 +358,7 @@ describe('genoa', () => {
     assert.doesNotMatch(stdout, /Canceled/)
   }, 30000)
 
-  test('CLI-19: gives no hint with --config, or for a command other than build and deploy', () => {
+  test('CLI.COMMAND-19: gives no hint with --config, or for a command other than build and deploy', () => {
     const cwd = developmentOnlyProject()
     for (const args of [['build', '--config', 'genoa.config/development.ts'], ['database', '-m', 'prod']]) {
       const { status, stderr } = genoa(cwd, ...args)
@@ -368,7 +368,7 @@ describe('genoa', () => {
     }
   }, 30000)
 
-  test('CLI-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies', () => {
+  test('CLI.COMMAND-20: an npm install of the packed package links genoa alone, and genoa runs the CLI with its declared dependencies', () => {
     const cwd = projectInstalling(packCli())
     assert.deepEqual(commandsOf(cwd, '@genoacms/cli'), ['genoa'])
     assert.deepEqual(installedGenoa(cwd, '--version'), { status: 0, stdout: `${version}\n`, stderr: '' })

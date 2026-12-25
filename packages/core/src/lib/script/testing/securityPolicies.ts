@@ -7,7 +7,7 @@ const POLICY_PATH = '.genoacms/security/policy.json'
 const POLICY_DOCUMENT_TYPE = 'genoacms.securityPolicy.v2'
 const POLICY_MARK = 'GENOACMS_SECURITY_POLICY_SEQUENCE'
 
-/** A policy within every POL-1 bound, without its sequence. */
+/** A policy within every SIGNING.POLICY-1 bound, without its sequence. */
 const testPolicy = {
   subordinateKeyRotationDays: 30,
   accessTokenMinutes: 15,
@@ -22,7 +22,7 @@ const testPolicy = {
   fetchOrigins: [] as string[]
 }
 
-/** Stores `testPolicy`, changed by `over`, at sequence 1 and its mark, as a written policy leaves them (POL-2). */
+/** Stores `testPolicy`, changed by `over`, at sequence 1 and its mark, as a written policy leaves them (SIGNING.POLICY-2). */
 const storeTestPolicy = (over: Partial<typeof testPolicy & { webhookOrigins: string[] }> = {}): void => {
   const payload = { ...testPolicy, ...over, sequence: 1 }
   memory.set(POLICY_PATH, JSON.stringify(rootSigned(POLICY_DOCUMENT_TYPE, payload as unknown as JsonValue)))

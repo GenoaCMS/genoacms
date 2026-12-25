@@ -15,7 +15,7 @@ declare module '@genoacms/contracts' {
 
 const LOG_NAME_PATTERN = /^[A-Za-z0-9_\-./]{1,512}$/
 
-// CLG-1
+// GCP.LOGGING-1
 function invalidLogName (options: unknown): string[] {
   const logName = (options as Partial<GcpLoggingOptions> | undefined)?.logName
   if (logName === undefined || (typeof logName === 'string' && LOG_NAME_PATTERN.test(logName))) return []

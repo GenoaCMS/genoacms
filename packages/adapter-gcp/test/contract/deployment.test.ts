@@ -60,7 +60,7 @@ describe.runIf(enabled)('Cloud Run functions deploy, against the real service', 
     for (const root of roots) rmSync(root, { recursive: true, force: true })
   }, TEN_MINUTES)
 
-  it("DEP-8, DEP-9, DEP-10, DEP-12, DEP-13: creates a function that does not exist, with the operator's ADC, and prints its URL", async () => {
+  it("GCP.DEPLOYMENT-8, GCP.DEPLOYMENT-9, GCP.DEPLOYMENT-10, GCP.DEPLOYMENT-12, GCP.DEPLOYMENT-13: creates a function that does not exist, with the operator's ADC, and prints its URL", async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     await procedure({ projectId, region, functionName }, deployContext(artifactDir))
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/^Function URL: https:\/\//))
@@ -77,21 +77,21 @@ describe.runIf(enabled)('Cloud Run functions deploy, against the real service', 
     expect(deployed.serviceConfig?.ingressSettings).toBe('ALLOW_ALL')
   })
 
-  it('DEP-15: serves an anonymous request to the deployed function', async () => {
+  it('GCP.DEPLOYMENT-15: serves an anonymous request to the deployed function', async () => {
     const url = (await deployedFunction()).url as string
     const anonymousGet = async (): Promise<Response> => await fetch(url)
     await expect.poll(async () => (await anonymousGet()).status, { timeout: IAM_PROPAGATION_MS, interval: 5000 }).toBe(200)
     expect(await (await anonymousGet()).text()).toBe('genoacms contract artifact')
   })
 
-  it('DEP-9, DEP-10: updates the function that exists', async () => {
+  it('GCP.DEPLOYMENT-9, GCP.DEPLOYMENT-10: updates the function that exists', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     await procedure({ projectId, region, functionName, maxInstances: 2 }, deployContext(artifactDir))
     vi.restoreAllMocks()
     expect((await deployedFunction()).serviceConfig?.maxInstanceCount).toBe(2)
   })
 
-  it('DEP-11: fails with deploy/function-failed when the platform cannot build the artifact, and keeps the previous revision', async () => {
+  it('GCP.DEPLOYMENT-11: fails with deploy/function-failed when the platform cannot build the artifact, and keeps the previous revision', async () => {
     const failed = procedure({ projectId, region, functionName, maxInstances: 2 }, deployContext(brokenArtifact()))
     await expect(failed).rejects.toThrow(/^deploy\/function-failed: /)
     const deployed = await deployedFunction()

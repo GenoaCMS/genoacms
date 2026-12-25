@@ -86,14 +86,14 @@ function hostWithStoreBuiltBy (create: () => unknown) {
 }
 
 describe('host construction', () => {
-  it('HST-1: performs no I/O when created', () => {
+  it('HOST.SERVICE-1: performs no I/O when created', () => {
     const { load, creates } = runtimes()
     createHost({ manifest: manifest(), load })
     expect(load).not.toHaveBeenCalled()
     expect(creates).toEqual([])
   })
 
-  it('HST-2, HST-3: builds two instances of one adapter, each with its own options and resources, and caches by name', async () => {
+  it('HOST.SERVICE-2, HOST.SERVICE-3: builds two instances of one adapter, each with its own options and resources, and caches by name', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     const a = await host.storage('a') as any
@@ -106,14 +106,14 @@ describe('host construction', () => {
     expect(b.ctx).toMatchObject({ name: 'b', resources: ['archive'] })
   })
 
-  it('HST-2: shares one construction between concurrent first calls', async () => {
+  it('HOST.SERVICE-2: shares one construction between concurrent first calls', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     await Promise.all([host.storage('a'), host.storage('a'), host.storage('a')])
     expect(creates.filter(c => c.specifier === 'mem/storage/runtime')).toHaveLength(1)
   })
 
-  it('HST-2: retries a construction that failed', async () => {
+  it('HOST.SERVICE-2: retries a construction that failed', async () => {
     const { load, modules } = runtimes()
     const create = modules['mem/database/runtime'].create
     let attempts = 0
@@ -128,7 +128,7 @@ describe('host construction', () => {
     expect(attempts).toBe(2)
   })
 
-  it('HST-6: webhooks is the manifest\'s stanza, or {} when absent', () => {
+  it('HOST.SERVICE-6: webhooks is the manifest\'s stanza, or {} when absent', () => {
     const { load } = runtimes()
     const declaring = manifest()
     const config = declaring.config as unknown as Record<string, unknown>
@@ -143,7 +143,7 @@ describe('host construction', () => {
     expect(webhooksOf(declared)).toEqual({ attempts: 4 })
   })
 
-  it('HST-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
+  it('HOST.SERVICE-6: passkeys is the manifest\'s stanza, or undefined when absent', () => {
     const { load } = runtimes()
     const declaring = manifest()
     const authentication = declaring.config.authentication as unknown as Record<string, unknown>
@@ -158,7 +158,7 @@ describe('host construction', () => {
     expect(passkeysOf(declared)).toEqual({ origin: 'https://admin.example.com', label: 'Security key' })
   })
 
-  it('HST-7: close() forgets constructed providers', async () => {
+  it('HOST.SERVICE-7: close() forgets constructed providers', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     await host.storage('a')
@@ -169,7 +169,7 @@ describe('host construction', () => {
 })
 
 describe('reference resolution', () => {
-  it('REF-2, REF-3: passes inline values through, reads env() and secret(), and decodes declared JSON only', async () => {
+  it('SECRETS.REFERENCE-2, SECRETS.REFERENCE-3: passes inline values through, reads env() and secret(), and decodes declared JSON only', async () => {
     const { load, getSecret } = runtimes({ SHARED_SA: '{"k":"v"}', PLAIN: '{"not":"decoded"}' })
     const host = createHost({ manifest: manifest(), load, environment: { JSON_VAR: '{"from":"env"}', TEXT_VAR: '{"raw"' } })
     expect(await host.resolve({ credentials: { $inline: '{"stays":"a string"}' } }, { credentials: 'json' }, 'x')).toEqual({ credentials: '{"stays":"a string"}' })
@@ -179,7 +179,7 @@ describe('reference resolution', () => {
     expect(getSecret).toHaveBeenCalledWith('PLAIN')
   })
 
-  it('REF-2, REF-3, REF-6: reports missing values and invalid JSON without echoing the value', async () => {
+  it('SECRETS.REFERENCE-2, SECRETS.REFERENCE-3, SECRETS.REFERENCE-6: reports missing values and invalid JSON without echoing the value', async () => {
     const sentinel = 'SENTINEL-do-not-print'
     const { load } = runtimes({ BAD_JSON: `{${sentinel}` })
     const host = createHost({ manifest: manifest(), load, environment: {} })
@@ -190,7 +190,7 @@ describe('reference resolution', () => {
     expect(error.message).not.toContain(sentinel)
   })
 
-  it('REF-4, REF-5: times out a slow secret store, and does not cache that failure', async () => {
+  it('SECRETS.REFERENCE-4, SECRETS.REFERENCE-5: times out a slow secret store, and does not cache that failure', async () => {
     const { load, getSecret } = runtimes()
     getSecret.mockImplementationOnce(async () => await new Promise(() => {}))
     const host = createHost({ manifest: manifest(), load, secretTimeoutMs: 20 })
@@ -198,7 +198,7 @@ describe('reference resolution', () => {
     await expect(host.storage('a')).resolves.toBeDefined()
   })
 
-  it('REF-5: a missing secret is not cached and a later resolution sees a secret added afterwards', async () => {
+  it('SECRETS.REFERENCE-5: a missing secret is not cached and a later resolution sees a secret added afterwards', async () => {
     const held: Record<string, string> = {}
     const { load, getSecret } = runtimes(held)
     const host = createHost({ manifest: manifest(), load })
@@ -211,7 +211,7 @@ describe('reference resolution', () => {
     expect(getSecret).toHaveBeenCalledTimes(2)
   })
 
-  it('REF-4: slow store construction does not consume secretTimeoutMs while a hung store fails with provider/secrets-unavailable', async () => {
+  it('SECRETS.REFERENCE-4: slow store construction does not consume secretTimeoutMs while a hung store fails with provider/secrets-unavailable', async () => {
     vi.useFakeTimers()
     const slow = hostWithStoreBuiltBy(async () => await after(800, { getSecret: async () => await after(800, '{"k":"v"}') }))
     const built = expect(slow.storage('a')).resolves.toBeDefined()
@@ -234,14 +234,14 @@ describe('reference resolution', () => {
     await unanswered
   })
 
-  it('REF-5: fetches a secret shared by two providers once', async () => {
+  it('SECRETS.REFERENCE-5: fetches a secret shared by two providers once', async () => {
     const { load, getSecret } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     await Promise.all([host.storage('a'), host.storage('b')])
     expect(getSecret).toHaveBeenCalledTimes(1)
   })
 
-  it('REF-7: refuses secret() in the secrets provider without asking any store', async () => {
+  it('SECRETS.REFERENCE-7: refuses secret() in the secrets provider without asking any store', async () => {
     const { load, getSecret } = runtimes()
     const m = manifest()
     ;(m.config.secrets.providers.store.options as any).credentials = { $secret: 'STORE_SA' }
@@ -260,20 +260,20 @@ function prefixed (prefix: string | undefined): RuntimeManifest {
 }
 
 describe('the secrets prefix', () => {
-  it('REF-9: with a prefix, host.secrets() asks the store for the prefixed key', async () => {
+  it('SECRETS.REFERENCE-9: with a prefix, host.secrets() asks the store for the prefixed key', async () => {
     const { load } = runtimes({ SHOP__X: 'a', X: 'b' })
     const host = createHost({ manifest: prefixed('SHOP'), load })
     expect(await (await host.secrets()).getSecret('X')).toBe('a')
   })
 
-  it('REF-9, REF-2: a secret() option resolves the prefixed key', async () => {
+  it('SECRETS.REFERENCE-9, SECRETS.REFERENCE-2: a secret() option resolves the prefixed key', async () => {
     const { load } = runtimes({ SHOP__DB: 'p', DB: 'q' })
     const host = createHost({ manifest: prefixed('SHOP'), load })
     const a = await host.storage('a') as unknown as { options: { credentials: unknown } }
     expect(a.options.credentials).toBe('p')
   })
 
-  it('REF-9, REF-2: a missing secret names its stored name', async () => {
+  it('SECRETS.REFERENCE-9, SECRETS.REFERENCE-2: a missing secret names its stored name', async () => {
     const { load } = runtimes({})
     const host = createHost({ manifest: prefixed('SHOP'), load })
     await expect(host.storage('a')).rejects.toMatchObject({
@@ -282,13 +282,13 @@ describe('the secrets prefix', () => {
     })
   })
 
-  it('REF-9: env() is never prefixed', async () => {
+  it('SECRETS.REFERENCE-9: env() is never prefixed', async () => {
     const { load } = runtimes({})
     const host = createHost({ manifest: prefixed('SHOP'), load, environment: { VAR: 'v' } })
     expect(await host.resolve({ token: { $env: 'VAR' } }, { token: 'string' }, 'x')).toEqual({ token: 'v' })
   })
 
-  it('REF-9: without a prefix, keys reach the store as given', async () => {
+  it('SECRETS.REFERENCE-9: without a prefix, keys reach the store as given', async () => {
     const { load, getSecret } = runtimes({})
     const host = createHost({ manifest: prefixed(undefined), load })
     await (await host.secrets()).getSecret('X')
@@ -306,14 +306,14 @@ describe('the logging provider', () => {
     return { ...configured, config: { ...configured.config, logging: { providers } } as RuntimeManifest['config'] }
   }
 
-  it('HST-9: logging() is undefined without the stanza', async () => {
+  it('HOST.SERVICE-9: logging() is undefined without the stanza', async () => {
     const { load } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     expect(await host.logging()).toBeUndefined()
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('HST-9: logging() constructs the one adapter once', async () => {
+  it('HOST.SERVICE-9: logging() constructs the one adapter once', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: {} } }), load })
     const [first, second] = await Promise.all([host.logging(), host.logging()])
@@ -323,7 +323,7 @@ describe('the logging provider', () => {
     ])
   })
 
-  it('HST-9: logging() refuses a provider count other than one', async () => {
+  it('HOST.SERVICE-9: logging() refuses a provider count other than one', async () => {
     const { load } = runtimes()
     const two = { a: { adapter: 'mem/logging', options: {} }, b: { adapter: 'mem/logging', options: {} } }
     const host = createHost({ manifest: withLogging(two), load })
@@ -332,7 +332,7 @@ describe('the logging provider', () => {
     })
   })
 
-  it('HST-9: a logging stanza or providers that is not an object counts as no provider', async () => {
+  it('HOST.SERVICE-9: a logging stanza or providers that is not an object counts as no provider', async () => {
     const { load } = runtimes()
     const configured = manifest()
     for (const logging of [null, 'audit', { providers: null }, { providers: 'audit' }, { providers: ['audit'] }]) {
@@ -344,14 +344,14 @@ describe('the logging provider', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it("HST-9: a logging provider's credentials resolve through the secrets store", async () => {
+  it("HOST.SERVICE-9: a logging provider's credentials resolve through the secrets store", async () => {
     const { load, creates } = runtimes({ LOG_KEY: '{"client_email":"e"}' })
     const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: { credentials: { $secret: 'LOG_KEY' } } } }), load })
     await host.logging()
     expect(creates.find(create => create.specifier === 'mem/logging/runtime')?.options).toEqual({ credentials: { client_email: 'e' } })
   })
 
-  it('HST-9, HST-2: a logging construction that rejects is tried again', async () => {
+  it('HOST.SERVICE-9, HOST.SERVICE-2: a logging construction that rejects is tried again', async () => {
     const { load, modules } = runtimes()
     const create = modules['mem/logging/runtime'].create
     let attempts = 0
@@ -366,7 +366,7 @@ describe('the logging provider', () => {
     expect(attempts).toBe(2)
   })
 
-  it('HST-9, HST-7: close() discards the logging adapter', async () => {
+  it('HOST.SERVICE-9, HOST.SERVICE-7: close() discards the logging adapter', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: {} } }), load })
     await host.logging()
@@ -375,7 +375,7 @@ describe('the logging provider', () => {
     expect(creates.filter(create => create.specifier === 'mem/logging/runtime')).toHaveLength(2)
   })
 
-  it('HST-9, HST-3: a failing logging option reports its path', async () => {
+  it('HOST.SERVICE-9, HOST.SERVICE-3: a failing logging option reports its path', async () => {
     const { load } = runtimes({})
     const host = createHost({ manifest: withLogging({ audit: { adapter: 'mem/logging', options: { credentials: { $secret: 'LOG_KEY' } } } }), load })
     await expect(host.logging()).rejects.toMatchObject({
@@ -384,7 +384,7 @@ describe('the logging provider', () => {
     })
   })
 
-  it('REF-5: a stale in-flight miss or failure does not evict a newer cached value after clear()', async () => {
+  it('SECRETS.REFERENCE-5: a stale in-flight miss or failure does not evict a newer cached value after clear()', async () => {
     const cache = createSecretCache()
     let finishFirst!: (value: string | undefined) => void
     const first = cache.get('K', async () => await new Promise(resolve => { finishFirst = resolve }))
@@ -399,7 +399,7 @@ describe('the logging provider', () => {
 })
 
 describe('routing and reads', () => {
-  it('HST-4: routes buckets and collections to providers', async () => {
+  it('HOST.SERVICE-4: routes buckets and collections to providers', async () => {
     const { load } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     expect(((await host.storageForBucket('archive')) as any).ctx.name).toBe('b')
@@ -408,7 +408,7 @@ describe('routing and reads', () => {
     await expect(host.databaseForCollection('nowhere')).rejects.toMatchObject({ code: 'database/not-found' })
   })
 
-  it('HST-4: databaseNamed constructs the provider of the named database, and refuses a name the config lacks', async () => {
+  it('HOST.SERVICE-4: databaseNamed constructs the provider of the named database, and refuses a name the config lacks', async () => {
     const { load, creates } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     const adapter = await host.databaseNamed('archive')
@@ -418,7 +418,7 @@ describe('routing and reads', () => {
     expect(creates.map(c => c.specifier)).toEqual(['mem/database/runtime'])
   })
 
-  it('HST-5: explains an unconfigured language as core always has, and refuses a mismatch', async () => {
+  it('HOST.SERVICE-5: explains an unconfigured language as core always has, and refuses a mismatch', async () => {
     const { load, modules } = runtimes()
     const host = createHost({ manifest: manifest(), load })
     await expect(host.language('kotlin')).rejects.toThrow("No language adapter is configured for 'kotlin'. Configured languages: typescript.")
@@ -430,7 +430,7 @@ describe('routing and reads', () => {
     await expect(createHost({ manifest: manifest(), load }).language('typescript')).rejects.toMatchObject({ code: 'language/mismatch' })
   })
 
-  it('HST-6: reads data stanzas from the manifest on every access', () => {
+  it('HOST.SERVICE-6: reads data stanzas from the manifest on every access', () => {
     const { load } = runtimes()
     const m = manifest()
     const host = createHost({ manifest: m, load })
@@ -445,7 +445,7 @@ describe('routing and reads', () => {
     expect(host.authorization.roles).toEqual({ Editor: [] })
   })
 
-  it('HST-6: a provider\'s label is the config\'s, or its key', async () => {
+  it('HOST.SERVICE-6: a provider\'s label is the config\'s, or its key', async () => {
     const { load, creates } = runtimes()
     const loaded: string[] = []
     const m = manifest()
@@ -458,7 +458,7 @@ describe('routing and reads', () => {
     expect(creates).toEqual([])
   })
 
-  it('HST-6: lists the authentication provider keys in config key order, constructing nothing', async () => {
+  it('HOST.SERVICE-6: lists the authentication provider keys in config key order, constructing nothing', async () => {
     const { load } = runtimes()
     const loaded: string[] = []
     const m = manifest()
@@ -472,7 +472,7 @@ describe('routing and reads', () => {
 })
 
 describe('import hygiene', () => {
-  it('HST-8: the host imports nothing that cannot ship inside a server bundle', () => {
+  it('HOST.SERVICE-8: the host imports nothing that cannot ship inside a server bundle', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const sources = readdirSync(here).filter(file => file.endsWith('.ts') && !file.endsWith('.test.ts'))
     for (const file of sources) {

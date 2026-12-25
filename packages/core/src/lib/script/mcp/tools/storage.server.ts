@@ -57,20 +57,20 @@ async function directoryHoldsAnything (ctx: AuthContext, bucket: string, path: s
   return files.length + directories.length > 0
 }
 
-// TOL-24, MCP-4
+// AGENT.TOOL-24, AGENT.ENDPOINT-4
 const absentBucketRefusal: Translation = error =>
   error instanceof HostError && error.code === 'bucket/not-found' ? new StorageToolError(error.code, error.message) : error
 
-// TOL-27, MCP-4
+// AGENT.TOOL-27, AGENT.ENDPOINT-4
 const absentObjectRefusal: Translation = error =>
   isNotFound(error) ? new StorageToolError('storage/not-found', (error as Error).message) : error
 
-/** TOL-24 */
+/** AGENT.TOOL-24 */
 async function listBucketsTool (ctx: AuthContext) {
   return getUserBucketReferences(ctx).map(({ name }) => ({ name }))
 }
 
-/** TOL-24 */
+/** AGENT.TOOL-24 */
 async function listDirectoryTool (ctx: AuthContext, { bucket, path, pageToken, limit }: Args) {
   const directory = (path as string | undefined) ?? ''
   requireDirectoryPath(directory)
@@ -85,14 +85,14 @@ async function listDirectoryTool (ctx: AuthContext, { bucket, path, pageToken, l
   return next === undefined ? listing : { ...listing, next }
 }
 
-/** TOL-25 */
+/** AGENT.TOOL-25 */
 async function getObjectTool (ctx: AuthContext, { bucket, name }: Args) {
   requireObjectName(name as string)
   const { url, expiresAt } = await getUserSignedURL(ctx, { bucket: bucket as string, name: name as string })
   return { url, expiresAt: expiresAt.toISOString() }
 }
 
-/** TOL-26 */
+/** AGENT.TOOL-26 */
 async function uploadObjectTool (ctx: AuthContext, { bucket, name, content, encoding, overwrite }: Args) {
   const reference = { bucket: bucket as string, name: name as string }
   requireObjectName(reference.name)
@@ -101,13 +101,13 @@ async function uploadObjectTool (ctx: AuthContext, { bucket, name, content, enco
   try {
     await uploadUserObject(ctx, reference, bytes, overwrite === true ? {} : { ifAbsent: true })
   } catch (error) {
-    if (isPreconditionFailed(error)) throw exists(reference.bucket, reference.name) // CD11
+    if (isPreconditionFailed(error)) throw exists(reference.bucket, reference.name) // CONTRACT.D-11
     throw error
   }
   return { name: reference.name }
 }
 
-/** TOL-27 */
+/** AGENT.TOOL-27 */
 async function moveObjectTool (ctx: AuthContext, { bucket, name, destination, overwrite }: Args) {
   requireObjectName(name as string)
   requireObjectName(destination as string)
@@ -116,21 +116,21 @@ async function moveObjectTool (ctx: AuthContext, { bucket, name, destination, ov
   return {}
 }
 
-/** TOL-27 */
+/** AGENT.TOOL-27 */
 async function deleteObjectTool (ctx: AuthContext, { bucket, name }: Args) {
   requireObjectName(name as string)
   await deleteUserObject(ctx, { bucket: bucket as string, name: name as string })
   return {}
 }
 
-/** TOL-28 */
+/** AGENT.TOOL-28 */
 async function createDirectoryTool (ctx: AuthContext, { bucket, path }: Args) {
   requireSubdirectoryPath(path as string)
   await createUserDirectory(ctx, { bucket: bucket as string, name: path as string })
   return {}
 }
 
-/** TOL-28 */
+/** AGENT.TOOL-28 */
 async function moveDirectoryTool (ctx: AuthContext, { bucket, path, destination, overwrite }: Args) {
   requireSubdirectoryPath(path as string)
   requireDirectoryPath(destination as string)
@@ -140,7 +140,7 @@ async function moveDirectoryTool (ctx: AuthContext, { bucket, path, destination,
   return {}
 }
 
-/** TOL-28 */
+/** AGENT.TOOL-28 */
 async function deleteDirectoryTool (ctx: AuthContext, { bucket, path }: Args) {
   requireSubdirectoryPath(path as string)
   await deleteUserDirectory(ctx, { bucket: bucket as string, name: path as string })

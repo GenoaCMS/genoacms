@@ -28,7 +28,7 @@ function logErrorChain (error: unknown): void {
 
 const tagOf = (errorId: string): string => `[genoacms:error] [${errorId}]`
 
-/** Logs an error and each of its causes under the correlation ID the user is shown (SHL-2). */
+/** Logs an error and each of its causes under the correlation ID the user is shown (SHELL.PAGE-2). */
 function logErrorWithId (error: unknown, errorId: string): void {
   console.error(tagOf(errorId))
   logErrorChain(error)
@@ -44,7 +44,7 @@ function logFault (error: unknown, errorId?: string): void {
   else logErrorWithId(error, errorId)
 }
 
-/** Logs a caught error as SvelteKit's default `handleError` does, under its correlation ID (ACT-4, SHL-2). */
+/** Logs a caught error as SvelteKit's default `handleError` does, under its correlation ID (ACTIVITY.RECORD-4, SHELL.PAGE-2). */
 function logServerError (caught: CaughtError, errorId?: string): void {
   if (caught.kind === 'validation') logIssues(caught.issues, errorId)
   if (caught.kind === 'unknown') logFault(caught.error, errorId)

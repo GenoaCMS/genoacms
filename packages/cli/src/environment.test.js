@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { genoaEnvironment } from './environment.js'
 
 describe('genoaEnvironment', () => {
-  test('CLI-5: sets only the facts that are defined', () => {
+  test('CLI.COMMAND-5: sets only the facts that are defined', () => {
     assert.deepEqual(genoaEnvironment({ root: '/p', mode: 'development' }), { GENOA_PROJECT: '/p', GENOA_MODE: 'development' })
   })
 
-  test('CLI-5: passes every value through unchanged', () => {
+  test('CLI.COMMAND-5: passes every value through unchanged', () => {
     assert.deepEqual(genoaEnvironment({ root: '/p', file: '/p/genoa.config/production.ts', target: 'gcp', mode: 'production' }), {
       GENOA_PROJECT: '/p', GENOA_MODE: 'production', GENOA_CONFIG: '/p/genoa.config/production.ts', GENOA_TARGET: 'gcp'
     })
   })
 
-  test('CLI-5: genoaEnvironment sets GENOA_NO_INLINE only when noInline is true and GENOA_SILENT_INLINE only when silentInline is true', () => {
+  test('CLI.COMMAND-5: genoaEnvironment sets GENOA_NO_INLINE only when noInline is true and GENOA_SILENT_INLINE only when silentInline is true', () => {
     assert.equal(genoaEnvironment({ root: '/p', mode: 'production', noInline: true }).GENOA_NO_INLINE, '1')
     assert.equal(genoaEnvironment({ root: '/p', mode: 'production', silentInline: true }).GENOA_SILENT_INLINE, '1')
     for (const value of [false, undefined]) {
@@ -22,7 +22,7 @@ describe('genoaEnvironment', () => {
     }
   })
 
-  test('CLI-5: never sets an empty value', () => {
+  test('CLI.COMMAND-5: never sets an empty value', () => {
     const facts = [
       { root: '/p', mode: 'development' },
       { root: '/p', file: undefined, target: undefined, mode: 'production' },

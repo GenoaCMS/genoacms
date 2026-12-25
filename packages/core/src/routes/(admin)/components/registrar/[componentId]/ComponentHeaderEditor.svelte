@@ -33,7 +33,7 @@
   interface Props {
     id: string
     entry: ComponentHeader
-    /** HIS-2: the version the header was read at, advanced by each save. */
+    /** COMPONENTS.HISTORY-2: the version the header was read at, advanced by each save. */
     version: string
     historyLength: number
     futureLength: number

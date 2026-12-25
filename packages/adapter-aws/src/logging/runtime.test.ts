@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 describe('the CloudWatch Logs runtime', () => {
-  it('CWL-2: a record becomes one log event', async () => {
+  it('AWS.LOGGING-2: a record becomes one log event', async () => {
     const written = record(Date.UTC(2026, 10, 28, 12))
     await (await provider()).write(written)
 
@@ -55,7 +55,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(JSON.parse(put.logEvents[0].message)).toEqual(written)
   })
 
-  it('CWL-3: one stream per instance, deduplicated across concurrent first writes', async () => {
+  it('AWS.LOGGING-3: one stream per instance, deduplicated across concurrent first writes', async () => {
     const logging = await provider()
     await Promise.all([logging.write(record(1)), logging.write(record(2))])
 
@@ -70,7 +70,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(second).not.toBe(first)
   })
 
-  it('CWL-3: a failed stream creation is retried with a new name', async () => {
+  it('AWS.LOGGING-3: a failed stream creation is retried with a new name', async () => {
     const failure = new Error('throttled')
     cloudWatch.on(CreateLogStreamCommand).rejectsOnce(failure).resolves({})
     const logging = await provider()
@@ -83,7 +83,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(streamsWritten()).toEqual([retried])
   })
 
-  it('CWL-4, LOGS-4: retention is set only on a group without one', async () => {
+  it('AWS.LOGGING-4, CONTRACT.LOGGING-4: retention is set only on a group without one', async () => {
     cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
     const withoutRetention = await provider({ retentionDays: 30 })
     await withoutRetention.write(record(1))
@@ -102,7 +102,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(inputs(PutRetentionPolicyCommand)).toEqual([])
   })
 
-  it('CWL-4: the group is matched by its exact name', async () => {
+  it('AWS.LOGGING-4: the group is matched by its exact name', async () => {
     cloudWatch.on(DescribeLogGroupsCommand).resolves({
       logGroups: [{ logGroupName: '/a/b' }, { logGroupName: '/a', retentionInDays: 7 }]
     })
@@ -112,7 +112,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(inputs(PutRetentionPolicyCommand)).toEqual([])
   })
 
-  it('CWL-4: a failed retention step rejects and is retried', async () => {
+  it('AWS.LOGGING-4: a failed retention step rejects and is retried', async () => {
     const failure = new Error('describe failed')
     cloudWatch.on(DescribeLogGroupsCommand).rejectsOnce(failure).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
     const logging = await provider({ retentionDays: 30 })
@@ -126,7 +126,7 @@ describe('the CloudWatch Logs runtime', () => {
     expect(inputs(PutLogEventsCommand)).toHaveLength(1)
   })
 
-  it('CWL-4: retention is set before the stream is created', async () => {
+  it('AWS.LOGGING-4: retention is set before the stream is created', async () => {
     cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
     await (await provider({ retentionDays: 30 })).write(record(1))
 
@@ -134,7 +134,7 @@ describe('the CloudWatch Logs runtime', () => {
       .toEqual(['DescribeLogGroupsCommand', 'PutRetentionPolicyCommand', 'CreateLogStreamCommand', 'PutLogEventsCommand'])
   })
 
-  it('CWL-4: a failed PutRetentionPolicy rejects the write and is retried', async () => {
+  it('AWS.LOGGING-4: a failed PutRetentionPolicy rejects the write and is retried', async () => {
     const failure = new Error('retention denied')
     cloudWatch.on(DescribeLogGroupsCommand).resolves({ logGroups: [{ logGroupName: LOG_GROUP }] })
     cloudWatch.on(PutRetentionPolicyCommand).rejectsOnce(failure).resolves({})
@@ -149,14 +149,14 @@ describe('the CloudWatch Logs runtime', () => {
     expect(inputs(PutLogEventsCommand)).toHaveLength(1)
   })
 
-  it('CWL-2: a record without labels has none in its message', async () => {
+  it('AWS.LOGGING-2: a record without labels has none in its message', async () => {
     const { labels, ...unlabelled } = record(1)
     await (await provider()).write(unlabelled)
 
     expect(Object.keys(JSON.parse(inputs(PutLogEventsCommand)[0].logEvents[0].message))).not.toContain('labels')
   })
 
-  it('CWL-1: the client takes the region and credentials', async () => {
+  it('AWS.LOGGING-1: the client takes the region and credentials', async () => {
     const credentials = { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }
     await (await provider({ region: 'us-west-2', credentials })).write(record(1))
 
@@ -165,12 +165,12 @@ describe('the CloudWatch Logs runtime', () => {
     expect(await client.config.credentials()).toMatchObject(credentials)
   })
 
-  it('CWL-5: discarded events fail the write', async () => {
+  it('AWS.LOGGING-5: discarded events fail the write', async () => {
     cloudWatch.on(PutLogEventsCommand).resolves({ rejectedLogEventsInfo: { tooOldLogEventEndIndex: 0 } })
     await expect((await provider()).write(record(1))).rejects.toThrow('logging/rejected: {"tooOldLogEventEndIndex":0}')
   })
 
-  it('CWL-5, LOGS-3: a failed call rejects with its error', async () => {
+  it('AWS.LOGGING-5, CONTRACT.LOGGING-3: a failed call rejects with its error', async () => {
     const failure = new Error('denied')
     cloudWatch.on(PutLogEventsCommand).rejects(failure)
     await expect((await provider()).write(record(1))).rejects.toBe(failure)

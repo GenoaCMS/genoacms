@@ -1,14 +1,14 @@
 import { slh_dsa_sha2_128s as slhDsaSha2128s } from '@noble/post-quantum/slh-dsa.js'
 import { ml_dsa65 as mlDsa65 } from '@noble/post-quantum/ml-dsa.js'
 
-// ENV-1, ENV-3, ENV-6, FD22
+// SIGNING.ENVELOPE-1, SIGNING.ENVELOPE-3, SIGNING.ENVELOPE-6, SDK.D-22
 
 interface VerificationAlgorithm {
   readonly name: string
   readonly verify: (signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array) => boolean
 }
 
-// ENV-5
+// SIGNING.ENVELOPE-5
 const guarded = (
   name: string,
   scheme: { verify: (sig: Uint8Array, msg: Uint8Array, key: Uint8Array) => boolean }

@@ -84,7 +84,7 @@ const checkList = (list, name, checkItem) => {
 }
 
 /**
- * DATA-8: throws Error('database/invalid-query: <reason>') unless params match the types.
+ * CONTRACT.DATABASE-8: throws Error('database/invalid-query: <reason>') unless params match the types.
  *
  * @param {import('./types.d.ts').QueryParams | undefined} params
  * @param {string} [key] the key field, which no search term may name
@@ -165,7 +165,7 @@ function checkFields (fields, prefix, ancestors) {
 }
 
 /**
- * DATA-2: throws Error('database/unsupported-value: <path>') for the first value that is not
+ * CONTRACT.DATABASE-2: throws Error('database/unsupported-value: <path>') for the first value that is not
  * held by every store.
  *
  * @param {Record<string, unknown>} data
@@ -214,7 +214,7 @@ const matchesCondition = (data, { field, operator, value }) => {
 }
 
 /**
- * DATA-9: whether data (with its key field) matches every condition. For adapters that filter in
+ * CONTRACT.DATABASE-9: whether data (with its key field) matches every condition. For adapters that filter in
  * process.
  *
  * @param {Record<string, unknown>} data
@@ -278,7 +278,7 @@ const matchesTerm = (data, { field, text }, textSearch) => {
 }
 
 /**
- * DATA-13: whether data matches every search term as textSearch says. For adapters that filter in
+ * CONTRACT.DATABASE-13: whether data matches every search term as textSearch says. For adapters that filter in
  * process.
  *
  * @param {Record<string, unknown>} data
@@ -315,7 +315,7 @@ const boundOfPrefix = (text) => {
 }
 
 /**
- * DATA-13: the conditions a prefix term means: `>= text`, and `<` the string after every string
+ * CONTRACT.DATABASE-13: the conditions a prefix term means: `>= text`, and `<` the string after every string
  * that starts with it.
  *
  * @param {import('./types.d.ts').SearchTerm} term
@@ -329,7 +329,7 @@ function prefixConditions ({ field, text }) {
 }
 
 /**
- * DATA-10: an opaque page token, base64url of the JSON of a value.
+ * CONTRACT.DATABASE-10: an opaque page token, base64url of the JSON of a value.
  *
  * @param {unknown} value
  * @returns {string}
@@ -339,7 +339,7 @@ function encodeToken (value) {
 }
 
 /**
- * DATA-8: throws Error('database/invalid-query: unknown page token') for what encodeToken did not
+ * CONTRACT.DATABASE-8: throws Error('database/invalid-query: unknown page token') for what encodeToken did not
  * issue.
  *
  * @param {unknown} token

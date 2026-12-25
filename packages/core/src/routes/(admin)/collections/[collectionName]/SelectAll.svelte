@@ -12,7 +12,7 @@
   const selection = documentSelectionOfCollection()
 
   interface Props {
-    /** The ids of the rows shown. LST-3, LST-7 */
+    /** The ids of the rows shown. COLLECTIONS.LIST-3, COLLECTIONS.LIST-7 */
     documentIds: Array<string | number>
   }
   const { documentIds }: Props = $props()

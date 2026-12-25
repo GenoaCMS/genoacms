@@ -68,7 +68,7 @@ async function render (name: string, active = 'root'): Promise<void> {
 }
 
 describe('the page tree outline', () => {
-  it('PGE-23: tree outline renders summaries, filters by search, shows multi-slot submenus, and navigates via breadcrumbs', async () => {
+  it('COMPONENTS.PAGE-23: tree outline renders summaries, filters by search, shows multi-slot submenus, and navigates via breadcrumbs', async () => {
     await render('PageTree')
     await expect.element(page.getByRole('tree', { name: 'Page structure' })).toBeVisible()
 
@@ -92,7 +92,7 @@ describe('the page tree outline', () => {
     expect(onselect).toHaveBeenCalledOnce()
   })
 
-  it('PGE-23: dragging a component onto the top of a sibling moves it before that sibling', async () => {
+  it('COMPONENTS.PAGE-23: dragging a component onto the top of a sibling moves it before that sibling', async () => {
     await render('PageTree')
     const row = (text: string): HTMLElement => page.getByText(text).element().closest('[draggable="true"]') as HTMLElement
     const dataTransfer = new DataTransfer()
@@ -112,7 +112,7 @@ describe('the page tree outline', () => {
     expect(moveNode).toHaveBeenCalledWith('w2', 'root', MAIN, 0)
   })
 
-  it('PGE-23: touch-dragging a component grip handle onto a sibling moves it before that sibling', async () => {
+  it('COMPONENTS.PAGE-23: touch-dragging a component grip handle onto a sibling moves it before that sibling', async () => {
     await render('PageTree')
     const row = (text: string): HTMLElement => page.getByText(text).element().closest('[data-tree-row]') as HTMLElement
     const handle = row('projects/northwind').querySelector('.touch-none') as HTMLElement
@@ -132,7 +132,7 @@ describe('the page tree outline', () => {
     expect(moveNode).toHaveBeenCalledWith('w2', 'root', MAIN, 0)
   })
 
-  it('PGE-23: breadcrumbs show the path from the root to the active node and navigate by shallow routing', async () => {
+  it('COMPONENTS.PAGE-23: breadcrumbs show the path from the root to the active node and navigate by shallow routing', async () => {
     await render('Breadcrumbs', 'w2')
 
     await expect.element(page.getByRole('link', { name: /Section/ })).toBeVisible()

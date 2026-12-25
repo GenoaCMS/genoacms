@@ -32,11 +32,11 @@ const scene = (dragged: string): DragScene => ({
 const main = (position: number): object => ({ parentUid: 'root', slotUid: MAIN, position })
 
 describe('outline drop targets', () => {
-  it('PGE-23: the pointer picks before, into or after, and only into on the root', () => {
+  it('COMPONENTS.PAGE-23: the pointer picks before, into or after, and only into on the root', () => {
     expect([zoneOf(1, 40, false), zoneOf(20, 40, false), zoneOf(39, 40, false), zoneOf(1, 40, true)]).toEqual(['before', 'into', 'after', 'into'])
   })
 
-  it('PGE-23: before and after count positions without the dragged node', () => {
+  it('COMPONENTS.PAGE-23: before and after count positions without the dragged node', () => {
     expect(siblingTarget(scene('w1'), 'w3', 'before')).toEqual(main(1))
     expect(siblingTarget(scene('w1'), 'w3', 'after')).toEqual(main(2))
     expect(siblingTarget(scene('w3'), 'w1', 'before')).toEqual(main(0))
@@ -44,12 +44,12 @@ describe('outline drop targets', () => {
     expect(siblingTarget(scene('held'), 'w2', 'before')).toEqual(main(1))
   })
 
-  it('PGE-23: a drop that would leave the outline as it is offers no target', () => {
+  it('COMPONENTS.PAGE-23: a drop that would leave the outline as it is offers no target', () => {
     expect(siblingTarget(scene('w1'), 'w1', 'after')).toBeUndefined()
     expect(siblingTarget(scene('w1'), 'w2', 'before')).toBeUndefined()
   })
 
-  it('PGE-23: into takes the only accepting slot and leaves several to the slot targets', () => {
+  it('COMPONENTS.PAGE-23: into takes the only accepting slot and leaves several to the slot targets', () => {
     expect(rowTarget(scene('held'), 'root', 'into')).toBeUndefined()
     expect(acceptingSlots(scene('held'), 'inner').map(slot => slot.title)).toEqual(['Main', 'Aside'])
     expect(rowTarget(scene('held'), 'inner', 'into')).toBeUndefined()
@@ -58,7 +58,7 @@ describe('outline drop targets', () => {
     expect(slotTarget(scene('w1'), 'inner', ASIDE)).toEqual({ parentUid: 'inner', slotUid: ASIDE, position: 0 })
   })
 
-  it('PGE-23: cycles, the root, unaccepted components and full slots are refused', () => {
+  it('COMPONENTS.PAGE-23: cycles, the root, unaccepted components and full slots are refused', () => {
     expect(slotTarget(scene('inner'), 'inner', MAIN)).toBeUndefined()
     expect(siblingTarget(scene('box'), 'held', 'before')).toBeUndefined()
     expect(rowTarget(scene('root'), 'inner', 'into')).toBeUndefined()

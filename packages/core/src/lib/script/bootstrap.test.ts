@@ -236,7 +236,7 @@ describe('rotating the root trust anchor', () => {
     expect(policy.keyId).toBe(result.keyId)
   })
 
-  it('POL-4: root rotation writes the configured policy under the new root at the policy mark plus 1', async () => {
+  it('SIGNING.POLICY-4: root rotation writes the configured policy under the new root at the policy mark plus 1', async () => {
     const policy = JSON.parse(objects.get(policyPath) as string)
     expect(policy).toMatchObject({
       type: 'genoacms.securityPolicy.v2',
@@ -304,7 +304,7 @@ describe('rotating the root with passkeys', () => {
 
   afterAll(() => { declaredPasskeys.value = undefined })
 
-  it('PKY-15, POL-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
+  it('PASSKEYS.KEY-15, SIGNING.POLICY-4: rotating the root replaces the passkey document, signed by the passkey key of the new root', async () => {
     await useThePasskeyKey()
     const oldSeed = await storedSeed()
     await storeOldPasskeys()
@@ -327,7 +327,7 @@ describe('rotating the root with passkeys', () => {
     expect(conditions).toEqual([{}])
   }, 60_000)
 
-  it('PKY-15: a rotation replaces the document whatever the mark holds', async () => {
+  it('PASSKEYS.KEY-15: a rotation replaces the document whatever the mark holds', async () => {
     await storeOldPasskeys()
     secrets.set(passkeysMark, 'x')
 
@@ -338,7 +338,7 @@ describe('rotating the root with passkeys', () => {
     expect(result.passkeys).toBe('reset')
   }, 60_000)
 
-  it('PKY-15: a reset that fails does not fail the rotation', async () => {
+  it('PASSKEYS.KEY-15: a reset that fails does not fail the rotation', async () => {
     const storage = await import('#lib/script/storage/storage.server.js')
     const upload = storage.uploadInternalObjectJSON
     vi.spyOn(storage, 'uploadInternalObjectJSON').mockImplementation(async (...args) => {
@@ -353,7 +353,7 @@ describe('rotating the root with passkeys', () => {
     expect(objects.has(passkeysPath)).toBe(false)
   }, 60_000)
 
-  it('PKY-15: without the stanza a rotation leaves the passkeys alone', async () => {
+  it('PASSKEYS.KEY-15: without the stanza a rotation leaves the passkeys alone', async () => {
     declaredPasskeys.value = undefined
 
     const result = await rotate()

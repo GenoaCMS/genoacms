@@ -23,14 +23,14 @@ const loadRequest = (call) => {
 }
 
 describe('chooseTarget', () => {
-  test('CLI-7: chooses the given target, else deployment.default, else the first', () => {
+  test('CLI.COMMAND-7: chooses the given target, else deployment.default, else the first', () => {
     const targets = { aws: { adapter: 'a', options: {} }, gcp: { adapter: 'g', options: {} } }
     assert.equal(chooseTarget(manifestWith({ targets, default: 'gcp' }), 'aws'), 'aws')
     assert.equal(chooseTarget(manifestWith({ targets, default: 'gcp' }), undefined), 'gcp')
     assert.equal(chooseTarget(manifestWith({ targets }), undefined), 'aws')
   })
 
-  test('CLI-7: fails with config/no-deployment-target and config/unknown-target', () => {
+  test('CLI.COMMAND-7: fails with config/no-deployment-target and config/unknown-target', () => {
     assert.throws(() => chooseTarget(manifestWith(undefined), undefined), (error) => {
       assert.equal(error.code, 'config/no-deployment-target')
       assert.deepEqual(error.issues.map(issue => issue.code), ['config/no-deployment-target'])
@@ -49,7 +49,7 @@ describe('chooseTarget', () => {
 })
 
 describe('build', () => {
-  test('CLI-7: loads with the mode and forbids inline with --no-inline, then runs vite build and writes the runtime package', async () => {
+  test('CLI.COMMAND-7: loads with the mode and forbids inline with --no-inline, then runs vite build and writes the runtime package', async () => {
     const manifest = manifestWith({ targets: { gcp: { adapter: 'g', options: {} } } })
     const order = []
     loadConfig.mockImplementation(async () => { order.push('load'); return manifest })
@@ -76,7 +76,7 @@ describe('build', () => {
     assert.deepEqual(spawnVite.mock.calls[1][2], { GENOA_PROJECT: root, GENOA_MODE: 'development', GENOA_TARGET: 'gcp', GENOA_SILENT_INLINE: '1' })
   })
 
-  test('CLI-7, LDR-14: build prints inline warnings once on its own load and forwards GENOA_SILENT_INLINE=1 (and GENOA_NO_INLINE=1 with --no-inline)', async () => {
+  test('CLI.COMMAND-7, CONFIG.LOADER-14: build prints inline warnings once on its own load and forwards GENOA_SILENT_INLINE=1 (and GENOA_NO_INLINE=1 with --no-inline)', async () => {
     loadConfig.mockResolvedValue(manifestWith({ targets: { gcp: { adapter: 'g', options: {} } } }))
     createRuntimePackage.mockResolvedValue({ blind: [], vendored: [] })
 

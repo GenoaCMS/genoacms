@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 describe('opening the IAM screen', () => {
-  it('ENF-3, ADM-1: /configuration/iam answers 503 for unreadable manifests even when agents or resources fail', async () => {
+  it('ACCESS.CHECK-3, ACCESS.CHANGE-1: /configuration/iam answers 503 for unreadable manifests even when agents or resources fail', async () => {
     const unreadable = { status: 503, body: { message: 'The stored roles and accounts are damaged, and nothing was changed. An operator finds the reason in the log.' } }
 
     memory.set(AGENTS_PATH, 'not json')
@@ -64,7 +64,7 @@ describe('opening the IAM screen', () => {
 })
 
 describe('opening the IAM screen while the storage fails', () => {
-  it('ADM-1: the page says that roles and accounts cannot be read', async () => {
+  it('ACCESS.CHANGE-1: the page says that roles and accounts cannot be read', async () => {
     refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
     vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
@@ -83,7 +83,7 @@ describe('a form for an agent while the stored agents are damaged', () => {
     { name: 'updateAgent', fields: { subject: 'agent:writer' } },
     { name: 'reissueAgentToken', fields: { subject: 'agent:writer' } },
     { name: 'revokeAgent', fields: { subject: 'agent:writer' } }
-  ])('ADM-1: a form for an agent answers the reason: $name', async ({ name, fields }) => {
+  ])('ACCESS.CHANGE-1: a form for an agent answers the reason: $name', async ({ name, fields }) => {
     memory.set(AGENTS_PATH, 'not json')
     vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
@@ -96,7 +96,7 @@ describe('a form for an agent while the stored agents are damaged', () => {
 })
 
 describe('an account manager opening the IAM screen', () => {
-  it('ENF-3: a principal holding only config:users:manage can load the IAM screen and see accounts without grantable resources', async () => {
+  it('ACCESS.CHECK-3: a principal holding only config:users:manage can load the IAM screen and see accounts without grantable resources', async () => {
     memory.clear()
     const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
     await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }])
@@ -112,13 +112,13 @@ describe('an account manager opening the IAM screen', () => {
     expect(data.authProviders).toEqual(['array'])
   })
 
-  it('ENF-3: a principal holding neither permission is refused', async () => {
+  it('ACCESS.CHECK-3: a principal holding neither permission is refused', async () => {
     const denied = await thrownBy(async () => await load({ locals: { auth: principal(['config:keys:manage']) } } as never))
 
     expect(denied).toBeInstanceOf(PermissionDeniedError)
   })
 
-  it('TIR-4: when authorization.lockRoles is true, stored agents are listed as non-editable', async () => {
+  it('ACCESS.DECLARATION-4: when authorization.lockRoles is true, stored agents are listed as non-editable', async () => {
     memory.clear()
     const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
     const { createAgent } = await importModule('#lib/script/agents/administration.server.js')

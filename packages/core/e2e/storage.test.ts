@@ -142,7 +142,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await adaSession?.page.evaluate(() => { sessionStorage.clear() }).catch(() => {})
   })
 
-  it('BJ1a, STS-1, BRW-1: the bucket list shows the buckets the principal holds a grant on, and opens a bucket\'s root', async () => {
+  it('STORAGE.J-1a, STORAGE.BUCKET-1, STORAGE.BROWSER-1: the bucket list shows the buckets the principal holds a grant on, and opens a bucket\'s root', async () => {
     const { page } = adaSession
     await visit(page, '/storage')
     await shown(page.getByRole('heading', { name: 'Buckets', exact: true }))
@@ -158,7 +158,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await carolSession.page.locator(`a[href$="${BUCKET}/contents"]`).count()).toBe(0)
   })
 
-  it('BJ1a, BRW-1, BRW-2: links keep the query string, and the path names each level', async () => {
+  it('STORAGE.J-1a, STORAGE.BROWSER-1, STORAGE.BROWSER-2: links keep the query string, and the path names each level', async () => {
     const { page } = adaSession
     await visit(page, `/storage/${BUCKET}/contents?selectionId=x`)
     await page.getByRole('link', { name: ROOT.slice(0, -1), exact: true }).click()
@@ -176,7 +176,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await page.waitForURL('**/storage')
   })
 
-  it('BJ1a, BRW-3: directories, then files, each opening', async () => {
+  it('STORAGE.J-1a, STORAGE.BROWSER-3: directories, then files, each opening', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl(ROOT))
     await shown(page.getByRole('link', { name: 'sub', exact: true }))
@@ -193,13 +193,13 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await shown(page.getByRole('link', { name: 'c.png', exact: true }))
   })
 
-  it('BRW-3: the root of a bucket is titled with the bucket\'s name', async () => {
+  it('STORAGE.BROWSER-3: the root of a bucket is titled with the bucket\'s name', async () => {
     const { page } = adaSession
     await visit(page, `/storage/${BUCKET}/contents`)
     await shown(page.getByRole('heading', { name: BUCKET, exact: true }))
   })
 
-  it('BRW-1, BRW-3: a directory is titled with its own name under a trail linking each level above it with the query string', async () => {
+  it('STORAGE.BROWSER-1, STORAGE.BROWSER-3: a directory is titled with its own name under a trail linking each level above it with the query string', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl(`${ROOT}sub/`, '?selectionId=x'))
     await shown(page.getByRole('heading', { name: 'sub', exact: true }))
@@ -216,7 +216,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await shown(page.getByRole('heading', { name: BUCKET, exact: true }))
   })
 
-  it('BRW-3: in a narrow top panel the title and the trail are each cut to one line, and a control shows them whole; in a wide one they are whole', async () => {
+  it('STORAGE.BROWSER-3: in a narrow top panel the title and the trail are each cut to one line, and a control shows them whole; in a wide one they are whole', async () => {
     const { page } = adaSession
     const long = 'a-directory-whose-name-is-far-too-long-for-a-phone'
     await write([`${ROOT}${long}/${long}/d.png`])
@@ -249,7 +249,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     }
   })
 
-  it('BJ2a, BRW-4: the toolbar shows what the principal may use', async () => {
+  it('STORAGE.J-2a, STORAGE.BROWSER-4: the toolbar shows what the principal may use', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl(ROOT))
     await shown(checkbox(page, `${ROOT}a.png`))
@@ -271,7 +271,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await reader.getByRole('menuitem', { name: 'Rename', exact: true }).count()).toBe(0)
   })
 
-  it('BJ2d, BRW-5: select all, unselect all, and a selection that follows navigation', async () => {
+  it('STORAGE.J-2d, STORAGE.BROWSER-5: select all, unselect all, and a selection that follows navigation', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl(ROOT))
     await shown(checkbox(page, `${ROOT}a.png`))
@@ -291,7 +291,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await button(page, 'Unselect all').click()
   })
 
-  it('BJ2a, BRW-6, BRW-14: uploading two files lists both, and replaces one of the same name', async () => {
+  it('STORAGE.J-2a, STORAGE.BROWSER-6, STORAGE.BROWSER-14: uploading two files lists both, and replaces one of the same name', async () => {
     const { page } = adaSession
     const directory = `${ROOT}upload/`
     await write([`${directory}existing.txt`])
@@ -311,7 +311,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await contentOf(`${directory}existing.txt`)).toBe('replaced')
   })
 
-  it('BJ2b, BRW-7, BRW-13: a directory is created, and a name with / is refused', async () => {
+  it('STORAGE.J-2b, STORAGE.BROWSER-7, STORAGE.BROWSER-13: a directory is created, and a name with / is refused', async () => {
     const { page } = adaSession
     const directory = `${ROOT}creating/`
     await write([`${directory}keep.txt`])
@@ -329,7 +329,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await page.getByRole('link', { name: 'a', exact: true }).count()).toBe(0)
   })
 
-  it('BJ2c, BRW-8: renaming a directory leaves its sibling of a longer name in place', async () => {
+  it('STORAGE.J-2c, STORAGE.BROWSER-8: renaming a directory leaves its sibling of a longer name in place', async () => {
     const { page } = adaSession
     const directory = `${ROOT}renaming/`
     await write([`${directory}2024/x.txt`, `${directory}2024-old/y.txt`])
@@ -345,7 +345,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await exists(`${directory}2025-old/y.txt`)).toBe(false)
   })
 
-  it('BJ2d, BRW-9: moving here moves the selection, and leaves what is already here', async () => {
+  it('STORAGE.J-2d, STORAGE.BROWSER-9: moving here moves the selection, and leaves what is already here', async () => {
     const { page } = adaSession
     const source = `${ROOT}moving-from/`
     const target = `${ROOT}moving-to/`
@@ -367,7 +367,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await button(page, 'Move here').count()).toBe(0)
   })
 
-  it('BJ2e, BRW-10: deleting asks with the counts, and declining deletes nothing', async () => {
+  it('STORAGE.J-2e, STORAGE.BROWSER-10: deleting asks with the counts, and declining deletes nothing', async () => {
     const { page } = adaSession
     const directory = `${ROOT}deleting/`
     await write([`${directory}1.txt`, `${directory}2.txt`, `${directory}dir/3.txt`])
@@ -384,7 +384,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     for (const name of ['1.txt', '2.txt', 'dir/3.txt']) expect(await exists(`${directory}${name}`), name).toBe(false)
   })
 
-  it('BJ3a, BRW-12: as a picker, directories have no checkbox and Confirm selection returns the selection', async () => {
+  it('STORAGE.J-3a, STORAGE.BROWSER-12: as a picker, directories have no checkbox and Confirm selection returns the selection', async () => {
     const selectionId = randomUUID()
     const opener = await adaSession.context.newPage()
     await opener.goto('/dashboard')
@@ -417,7 +417,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await opener.close()
   })
 
-  it('BJ3a, BRW-12: a picker takes maxItems and the current value from the opener, and a full selection can still be undone', async () => {
+  it('STORAGE.J-3a, STORAGE.BROWSER-12: a picker takes maxItems and the current value from the opener, and a full selection can still be undone', async () => {
     const selectionId = randomUUID()
     const opener = await adaSession.context.newPage()
     await opener.goto('/dashboard')
@@ -441,7 +441,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     await opener.close()
   })
 
-  it('BJ2f, BRW-14: a partial failure names the failed items and keeps only them selected', async () => {
+  it('STORAGE.J-2f, STORAGE.BROWSER-14: a partial failure names the failed items and keeps only them selected', async () => {
     const { page } = adaSession
     const directory = `${ROOT}partial/`
     await write([`${directory}a.png`, `${directory}b.png`])
@@ -457,7 +457,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await checkbox(page, `${directory}a.png`).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('BJ1b, BRW-15: Show more loads the next page into the view', async () => {
+  it('STORAGE.J-1b, STORAGE.BROWSER-15: Show more loads the next page into the view', async () => {
     const { page } = adaSession
     const directory = `${ROOT}many/`
     await write(Array.from({ length: PAGE_OF_1000 + 1 }, (_, index) => `${directory}${String(index).padStart(4, '0')}.txt`))
@@ -476,7 +476,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await button(page, 'Show more').count()).toBe(0)
   }, 180_000)
 
-  it('BRW-15: a page that arrives after the directory was left is dropped', async () => {
+  it('STORAGE.BROWSER-15: a page that arrives after the directory was left is dropped', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl(`${ROOT}many/`))
     const held = await holdOnce(page, 'nextPage')
@@ -494,7 +494,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await toast(page, 'Failed to load more entries').count()).toBe(0)
   }, 180_000)
 
-  it('BJ2g, STS-2, BRW-16: a principal without a permission is refused with 403, and nothing changes', async () => {
+  it('STORAGE.J-2g, STORAGE.BUCKET-2, STORAGE.BROWSER-16: a principal without a permission is refused with 403, and nothing changes', async () => {
     const directory = `${ROOT}sts2/`
     await write([`${directory}x.txt`])
 
@@ -514,7 +514,7 @@ describe.skipIf(!enabled).sequential('the storage browser through the running se
     expect(await exists(`${directory}x.txt`)).toBe(true)
   })
 
-  it('BJ2h, STS-5, BRW-16: .genoacms/ opens for reading, and an upload into it is refused', async () => {
+  it('STORAGE.J-2h, STORAGE.BUCKET-5, STORAGE.BROWSER-16: .genoacms/ opens for reading, and an upload into it is refused', async () => {
     const { page } = adaSession
     await visit(page, contentsUrl('.genoacms/'))
     await shown(page.getByRole('heading', { name: '.genoacms', exact: true }))

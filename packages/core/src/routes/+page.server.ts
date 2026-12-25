@@ -4,7 +4,7 @@ import { clientAddressOf } from '#lib/script/authorization/context.js'
 import { formatHumanPrincipal } from '#lib/script/authorization/principals.js'
 import { redirect } from '@sveltejs/kit'
 
-// ACT-3, ACT-6
+// ACTIVITY.RECORD-3, ACTIVITY.RECORD-6
 function personOf (user: App.Locals['user'], address: string): Actor | undefined {
   if (!user || typeof user.sub !== 'string' || typeof user.provider !== 'string') return undefined
   const email = typeof user.email === 'string' ? user.email : ''

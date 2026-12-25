@@ -34,7 +34,7 @@ async function resolved (root: string, file: string, command: 'serve' | 'build')
 }
 
 describe('the genoa() plugin', () => {
-  it('LDR-20: serves the runtime manifest: no deployment stanza, no deployment adapters', async () => {
+  it('CONFIG.LOADER-20: serves the runtime manifest: no deployment stanza, no deployment adapters', async () => {
     const { root, file } = project()
     const plugin = await resolved(root, file, 'serve')
     const id = plugin.resolveId('virtual:genoa/manifest')
@@ -46,14 +46,14 @@ describe('the genoa() plugin', () => {
     expect(manifest.source).toEqual({ root, file })
   })
 
-  it('LDR-20: ignores other ids', async () => {
+  it('CONFIG.LOADER-20: ignores other ids', async () => {
     const { root, file } = project()
     const plugin = await resolved(root, file, 'build')
     expect(plugin.resolveId('virtual:other')).toBeNull()
     expect(plugin.load('/some/file.ts')).toBeNull()
   })
 
-  it('LDR-18: evaluates the config once however many times the Vite config is resolved', async () => {
+  it('CONFIG.LOADER-18: evaluates the config once however many times the Vite config is resolved', async () => {
     const { root, file } = project()
     const plugin = genoa({ root, file }) as any
     plugin.config({}, { command: 'build', mode: 'production' })
@@ -61,7 +61,7 @@ describe('the genoa() plugin', () => {
     expect(evaluateConfigModule).toHaveBeenCalledTimes(1)
   })
 
-  it('LDR-14, BLD-1: genoa plugin refuses inline credentials when GENOA_NO_INLINE=1 and suppresses inline warnings when GENOA_SILENT_INLINE=1', async () => {
+  it('CONFIG.LOADER-14, BUILD.RUN-1: genoa plugin refuses inline credentials when GENOA_NO_INLINE=1 and suppresses inline warnings when GENOA_SILENT_INLINE=1', async () => {
     vi.stubEnv('GENOA_NO_INLINE', '1')
     const { root, file } = project()
     await expect(resolved(root, file, 'build')).rejects.toMatchObject({
@@ -80,7 +80,7 @@ describe('the genoa() plugin', () => {
     }
   })
 
-  it('BLD-1, LDR-20: takes the mode from GENOA_MODE rather than from the Vite command', async () => {
+  it('BUILD.RUN-1, CONFIG.LOADER-20: takes the mode from GENOA_MODE rather than from the Vite command', async () => {
     vi.stubEnv('GENOA_MODE', 'development')
     const { root, file } = project()
     const plugin = await resolved(root, file, 'build')
@@ -103,14 +103,14 @@ describe('the genoa() plugin in a dev server', () => {
     return created
   }
 
-  it('LDR-20: makes the manifest importable on the server', async () => {
+  it('CONFIG.LOADER-20: makes the manifest importable on the server', async () => {
     const { root, file } = project()
     const dev = await server(root, file)
     const { manifest } = await dev.ssrLoadModule('virtual:genoa/manifest')
     expect(manifest.config.storage.defaultBucket).toBe('genoacms')
   })
 
-  it('LDR-21: restarts when the config changes, and the next load sees the edit', async () => {
+  it('CONFIG.LOADER-21: restarts when the config changes, and the next load sees the edit', async () => {
     const { root, file } = project()
     const dev = await server(root, file)
     const restart = vi.spyOn(dev, 'restart').mockResolvedValue()
@@ -123,7 +123,7 @@ describe('the genoa() plugin in a dev server', () => {
     expect(Object.keys(reloaded.config.storage.buckets)).toContain('extra')
   })
 
-  it('LDR-21: ignores changes to files the config does not import', async () => {
+  it('CONFIG.LOADER-21: ignores changes to files the config does not import', async () => {
     const { root, file } = project()
     const dev = await server(root, file)
     const restart = vi.spyOn(dev, 'restart').mockResolvedValue()

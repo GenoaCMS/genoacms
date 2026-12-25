@@ -31,10 +31,10 @@ interface FetchedDocument {
   data: () => Record<string, unknown>
 }
 
-// DATA-2
+// CONTRACT.DATABASE-2
 const asJson = <T>(data: T): T => JSON.parse(JSON.stringify(data))
 
-// DATA-3
+// CONTRACT.DATABASE-3
 const withKey = (collection: CollectionReference, id: string, data: Record<string, unknown>): Document<CollectionReference> => {
   const keyed = { ...data, [collection.primaryKey.key]: id }
   return keyed as Document<CollectionReference>
@@ -50,15 +50,15 @@ const isInequality = ({ operator }: Condition): boolean => operator !== '=='
 const isEqualKey = (collection: CollectionReference, { field, operator }: Condition): boolean =>
   field === collection.primaryKey.key && operator === '=='
 
-// DATA-5
+// CONTRACT.DATABASE-5
 const isStorableId = (id: string): boolean =>
   id !== '' && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id) && Buffer.byteLength(id) <= MAXIMUM_ID_BYTES
 
-// DATA-9
+// CONTRACT.DATABASE-9
 const isUnstorableKeyCondition = (collection: CollectionReference, { field, value }: Condition): boolean =>
   field === collection.primaryKey.key && typeof value === 'string' && !isStorableId(value)
 
-// DATA-9
+// CONTRACT.DATABASE-9
 const matchesNothing = (collection: CollectionReference, conditions: Condition[]): boolean =>
   conditions.some(condition => {
     const { field, operator, value } = condition
@@ -67,31 +67,31 @@ const matchesNothing = (collection: CollectionReference, conditions: Condition[]
       (isUnstorableKeyCondition(collection, condition) && operator === '==')
   })
 
-// DATA-9
+// CONTRACT.DATABASE-9
 const withoutVacuousConditions = (collection: CollectionReference, conditions: Condition[]): Condition[] =>
   conditions.filter(condition => !(isUnstorableKeyCondition(collection, condition) && condition.operator === '!='))
 
-// DATA-9
+// CONTRACT.DATABASE-9
 const storableConditions = (collection: CollectionReference, conditions: Condition[]): Condition[] =>
   conditions.filter(condition => !isUnstorableKeyCondition(collection, condition))
 
-// DATA-9, GF47
+// CONTRACT.DATABASE-9, GCP.F-47
 const sentToStore = (collection: CollectionReference, conditions: Condition[]): Condition[] => {
   const equalKey = conditions.find(condition => isEqualKey(collection, condition))
   return equalKey === undefined ? storableConditions(collection, conditions) : [equalKey]
 }
 
-// DATA-13, DB-5
+// CONTRACT.DATABASE-13, GCP.DATABASE-5
 const conditionsOf = ({ where = [], search = [] }: QueryParams): Condition[] =>
   [...where, ...search.flatMap(prefixConditions)]
 
-// DATA-13, DB-5
+// CONTRACT.DATABASE-13, GCP.DATABASE-5
 const textSearch = (): TextSearch => ({ match: 'prefix', ignoresCase: false })
 
 const fieldPathOf = (collection: CollectionReference, field: string): FieldPath =>
   field === collection.primaryKey.key ? FieldPath.documentId() : new FieldPath(field)
 
-// DB-5
+// GCP.DATABASE-5
 const inequalityFields = (collection: CollectionReference, conditions: Condition[]): string[] =>
   [...new Set(conditions.filter(isInequality).map(({ field }) => field))]
     .filter(field => field !== collection.primaryKey.key)
@@ -128,20 +128,20 @@ async function fetchBatch (query: Query): Promise<FetchedDocument[]> {
   return fetched
 }
 
-// DATA-11
+// CONTRACT.DATABASE-11
 function refuseUnservableQuery (error: unknown): never {
   if (errorCode(error) === FAILED_PRECONDITION && /index/i.test((error as Error).message)) throw new UnsupportedQueryError((error as Error).message)
   throw error
 }
 
-// DATA-8
+// CONTRACT.DATABASE-8
 function cursorValues (token: string, fields: string[]): unknown[] {
   const cursor = decodeToken(token) as Partial<PageCursor> | null
   if (typeof cursor?.id !== 'string' || !Array.isArray(cursor.values) || cursor.values.length !== fields.length) throw new Error('database/invalid-query: unknown page token')
   return [...cursor.values, cursor.id]
 }
 
-// DATA-10
+// CONTRACT.DATABASE-10
 function pageAtLimit (scan: Scan, batch: FetchedDocument[], documents: Array<DocumentSnapshot<CollectionReference>>): CollectionPage<CollectionReference> | undefined {
   for (const [index, document] of batch.entries()) {
     const snapshot = snapshotOf(scan.collection, document)
@@ -154,7 +154,7 @@ function pageAtLimit (scan: Scan, batch: FetchedDocument[], documents: Array<Doc
   return undefined
 }
 
-// DATA-10
+// CONTRACT.DATABASE-10
 async function pageOf (scan: Scan, firstToken: string | undefined): Promise<CollectionPage<CollectionReference>> {
   const documents: Array<DocumentSnapshot<CollectionReference>> = []
   let token = firstToken
@@ -171,20 +171,20 @@ async function requireExisting (document: FirestoreDocument, reference: Document
   if (!(await document.get()).exists) throw new DocumentNotFoundError(reference)
 }
 
-// DATA-3
+// CONTRACT.DATABASE-3
 function withoutKeyField (collection: CollectionReference, data: Record<string, unknown>): Record<string, unknown> {
   const { [collection.primaryKey.key]: _key, ...rest } = data
   return rest
 }
 
-// DATA-3
+// CONTRACT.DATABASE-3
 function withoutIgnoredKey (reference: DocumentReference<CollectionReference>, data: Record<string, unknown>): Record<string, unknown> {
   const key = reference.collection.primaryKey.key
   if (data[key] !== undefined && data[key] !== reference.id) throw new Error(`database/key-immutable: ${key}`)
   return withoutKeyField(reference.collection, data)
 }
 
-// DATA-6
+// CONTRACT.DATABASE-6
 const updateArguments = (fields: Record<string, unknown>): unknown[] =>
   Object.entries(fields)
     .filter(([, value]) => value !== undefined)

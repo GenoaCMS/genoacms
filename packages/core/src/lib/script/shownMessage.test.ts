@@ -11,11 +11,11 @@ function httpError (): unknown {
 }
 
 describe('what a user is told about a failed call', () => {
-  it('ENF-2: the message of an HTTP error, not its JSON', () => {
+  it('ACCESS.CHECK-2: the message of an HTTP error, not its JSON', () => {
     expect(shownMessageOf(httpError())).toBe('Try again in a moment.')
   })
 
-  it('ENF-2: the message of any other error, and the text of anything else', () => {
+  it('ACCESS.CHECK-2: the message of any other error, and the text of anything else', () => {
     expect(shownMessageOf(new Error('Failed to fetch'))).toBe('Failed to fetch')
     expect(shownMessageOf('gone')).toBe('gone')
   })

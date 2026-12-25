@@ -35,7 +35,7 @@ const CREDENTIAL = {
 }
 
 describe('the submitted form', () => {
-  it('AUTHN-5: a submission holds the form\'s fields and nothing else', async () => {
+  it('CONTRACT.SIGNIN-5: a submission holds the form\'s fields and nothing else', async () => {
     const { submissionOf } = await submissionModule()
     const form = posted({ 'field.email': 'ada@example.com', 'field.password': 'lovelace', 'field.role': 'Administrator', pending: 'ab12' })
 
@@ -46,7 +46,7 @@ describe('the submitted form', () => {
     expect('state' in submission).toBe(false)
   })
 
-  it('AUTHN-5: a code loses its whitespace, and every other value is passed as typed', async () => {
+  it('CONTRACT.SIGNIN-5: a code loses its whitespace, and every other value is passed as typed', async () => {
     const { submissionOf } = await submissionModule()
 
     const submission = submissionOf(EVERY_TYPE_FORM, postedFields(everyTypeValues(SPACED)))
@@ -54,7 +54,7 @@ describe('the submitted form', () => {
     expect(submission.values).toEqual({ ...everyTypeValues(SPACED), 'my-code': '123456' })
   })
 
-  it('AUTHN-5: a missing field makes no submission', async () => {
+  it('CONTRACT.SIGNIN-5: a missing field makes no submission', async () => {
     const { submissionOf } = await submissionModule()
     const file = new File(['lovelace'], 'password.txt')
     const incomplete = {
@@ -70,21 +70,21 @@ describe('the submitted form', () => {
     }
   })
 
-  it('AUTHN-8: the identifier is the normalized email or username', async () => {
+  it('CONTRACT.SIGNIN-8: the identifier is the normalized email or username', async () => {
     const { identifierIn } = await submissionModule()
     const step = formStep(field('secret', 'password'), field('handle', 'username'))
 
     expect(identifierIn(step, { secret: 'Lovelace', handle: ' Ada@Example.COM ' })).toBe('ada@example.com')
   })
 
-  it('AUTHN-8: a form that names nobody has no identifier', async () => {
+  it('CONTRACT.SIGNIN-8: a form that names nobody has no identifier', async () => {
     const { identifierIn } = await submissionModule()
 
     expect(identifierIn(formStep(field('code', 'code')), { code: '123456' })).toBeNull()
     expect(identifierIn(formStep(), {})).toBeNull()
   })
 
-  it('AUTHN-17: only an email and a username are kept', async () => {
+  it('CONTRACT.SIGNIN-17: only an email and a username are kept', async () => {
     const { keptValues } = await submissionModule()
 
     expect(keptValues(EVERY_TYPE_FORM.step, everyTypeValues('Typed'))).toEqual({ 'my-email': 'Typed', 'my-username': 'Typed' })
@@ -92,7 +92,7 @@ describe('the submitted form', () => {
 })
 
 describe('the submitted credential', () => {
-  it('AUTHN-18: a credential is passed on as it came, without values', async () => {
+  it('CONTRACT.SIGNIN-18: a credential is passed on as it came, without values', async () => {
     const { submissionOf } = await submissionModule()
     const form = posted({ credential: JSON.stringify(CREDENTIAL), 'field.email': 'ada@example.com', pending: 'ab12' })
 
@@ -101,7 +101,7 @@ describe('the submitted credential', () => {
     expect(submission).toStrictEqual({ option: 'passkey', values: {}, state: 'state-1', credential: CREDENTIAL })
   })
 
-  it('AUTHN-18: a credential that is missing or no JSON object makes no submission', async () => {
+  it('CONTRACT.SIGNIN-18: a credential that is missing or no JSON object makes no submission', async () => {
     const { submissionOf } = await submissionModule()
     const json = JSON.stringify(CREDENTIAL)
     const without = {
@@ -121,7 +121,7 @@ describe('the submitted credential', () => {
     }
   })
 
-  it('AUTHN-18, AUTHN-5: the submission of a form carries no credential', async () => {
+  it('CONTRACT.SIGNIN-18, CONTRACT.SIGNIN-5: the submission of a form carries no credential', async () => {
     const { submissionOf } = await submissionModule()
     const form = posted({ 'field.email': 'ada@example.com', 'field.password': 'lovelace', credential: JSON.stringify(CREDENTIAL) })
 
@@ -131,7 +131,7 @@ describe('the submitted credential', () => {
     expect('credential' in submission).toBe(false)
   })
 
-  it('AUTHN-18: a webauthn step names nobody, asks for no password and keeps nothing', async () => {
+  it('CONTRACT.SIGNIN-18: a webauthn step names nobody, asks for no password and keeps nothing', async () => {
     const { identifierIn, asksForPassword, keptValues } = await submissionModule()
 
     expect(identifierIn(PASSKEY_STEP, {})).toBeNull()

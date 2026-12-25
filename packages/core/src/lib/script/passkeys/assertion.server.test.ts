@@ -107,7 +107,7 @@ const oneMemberOfAnotherType = (right: AuthenticationResponseJSON) =>
 
 describe('the answer of a passkey', () => {
   it.each(Object.keys(passkeys).map(algorithm => ({ algorithm: algorithm as Algorithm })))(
-    'PKY-5: the answer of a stored passkey names its person: $algorithm',
+    'PASSKEYS.KEY-5: the answer of a stored passkey names its person: $algorithm',
     async ({ algorithm }) => {
       const subject = OWNERS[algorithm]
       const passkey = passkeys[algorithm]
@@ -115,19 +115,19 @@ describe('the answer of a passkey', () => {
       expect(await answering(passkey.answer(asked(subject)))).toEqual({ subject, passkey: stored(passkey) })
     })
 
-  it.each(BROKEN)('PKY-5: an answer that breaks one condition names nobody: $name', async ({ answer }) => {
+  it.each(BROKEN)('PASSKEYS.KEY-5: an answer that breaks one condition names nobody: $name', async ({ answer }) => {
     expect(await answering(adasAnswer())).toEqual(ADA)
 
     expect(await answering(answer())).toBeUndefined()
   })
 
-  it('PKY-5: the signature counter is not checked', async () => {
+  it('PASSKEYS.KEY-5: the signature counter is not checked', async () => {
     for (const counter of [0, 7, 3]) {
       expect(await answering(adasAnswer({ counter })), `counter ${counter}`).toEqual(ADA)
     }
   })
 
-  it('PKY-5: whatever the credential holds, it is refused without an error', async () => {
+  it('PASSKEYS.KEY-5: whatever the credential holds, it is refused without an error', async () => {
     const right = adasAnswer()
     expect(await answering(right)).toEqual(ADA)
     const anyCredential = fc.oneof(fc.jsonValue(), oneMemberOfAnotherType(right))

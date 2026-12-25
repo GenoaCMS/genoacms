@@ -1,7 +1,7 @@
-/** LOGS-1: how much a record says about the event it holds. */
+/** CONTRACT.LOGGING-1: how much a record says about the event it holds. */
 type LogSeverity = 'debug' | 'info' | 'notice' | 'warning' | 'error'
 
-/** LOGS-1: one durable event record. */
+/** CONTRACT.LOGGING-1: one durable event record. */
 interface LogRecord {
   /** Milliseconds since the Unix epoch. */
   readonly at: number
@@ -10,20 +10,20 @@ interface LogRecord {
   readonly category: string
   /** Labels the provider indexes and filters on. Never has the key `category`. */
   readonly labels?: Record<string, string>
-  /** An opaque JSON object, stored intact (LOGS-2). */
+  /** An opaque JSON object, stored intact (CONTRACT.LOGGING-2). */
   readonly payload: Record<string, unknown>
 }
 
-/** LOGS-1: a logging service. Write-only: it never signs, verifies, reads back or alters a record. */
+/** CONTRACT.LOGGING-1: a logging service. Write-only: it never signs, verifies, reads back or alters a record. */
 interface Adapter {
-  /** LOGS-2: resolves once the provider has stored the record durably; LOGS-3: rejects with the provider's error. */
+  /** CONTRACT.LOGGING-2: resolves once the provider has stored the record durably; CONTRACT.LOGGING-3: rejects with the provider's error. */
   readonly write: (record: LogRecord) => Promise<void>
 }
 
-/** LOGS-2: the largest record, as `recordBytes` measures it, that a caller may write. */
+/** CONTRACT.LOGGING-2: the largest record, as `recordBytes` measures it, that a caller may write. */
 declare const MAX_RECORD_BYTES: 65536
 
-/** LOGS-2: the UTF-8 length of `JSON.stringify(record)`. */
+/** CONTRACT.LOGGING-2: the UTF-8 length of `JSON.stringify(record)`. */
 declare function recordBytes (record: LogRecord): number
 
 export { MAX_RECORD_BYTES, recordBytes }

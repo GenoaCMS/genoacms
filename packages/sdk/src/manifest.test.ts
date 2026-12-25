@@ -19,7 +19,7 @@ const importsOf = (path: string): string[] =>
   [...readFileSync(path, 'utf-8').matchAll(SPECIFIER)].map(match => match[1])
 
 describe('the package', () => {
-  it('RND-3: the SDK depends on no framework and imports none', () => {
+  it('SDK.RENDER-3: the SDK depends on no framework and imports none', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8')) as Record<string, Record<string, string> | undefined>
     const dependencies = ['dependencies', 'peerDependencies', 'optionalDependencies']
       .flatMap(field => Object.keys(manifest[field] ?? {}))

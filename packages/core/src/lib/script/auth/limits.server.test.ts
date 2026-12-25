@@ -94,7 +94,7 @@ afterEach(() => {
 })
 
 describe('checking the limits', () => {
-  it('AUTHN-8: the pair is refused at signInFailuresPerPair failures, however the email is written', async () => {
+  it('CONTRACT.SIGNIN-8: the pair is refused at signInFailuresPerPair failures, however the email is written', async () => {
     storeTestPolicy()
     const { checkLimits } = await limits()
 
@@ -108,7 +108,7 @@ describe('checking the limits', () => {
     expect(await checkLimits(passwordAttempt('bob@example.com', ADDRESS), NOW)).toBe('allowed')
   })
 
-  it('AUTHN-8: the address is refused at signInFailuresPerAddress failures across emails', async () => {
+  it('CONTRACT.SIGNIN-8: the address is refused at signInFailuresPerAddress failures across emails', async () => {
     storeTestPolicy({ signInFailuresPerAddress: 3 })
     const { checkLimits } = await limits()
 
@@ -121,7 +121,7 @@ describe('checking the limits', () => {
     expect(await checkLimits(passwordAttempt(EMAIL, ELSEWHERE), NOW)).toBe('allowed')
   })
 
-  it('AUTHN-8, AUTHN-11: the window and the limits are the stored policy\'s', async () => {
+  it('CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-11: the window and the limits are the stored policy\'s', async () => {
     storeTestPolicy({ signInFailuresPerPair: 2, signInWindowMinutes: 1 })
     const { checkLimits } = await limits()
     await fail(2)
@@ -132,7 +132,7 @@ describe('checking the limits', () => {
   })
 
   it.each([['pair', PAIR], ['address', BY_ADDRESS]])(
-    'AUTHN-8: it rejects when the %s counter cannot be read', async (_key, path) => {
+    'CONTRACT.SIGNIN-8: it rejects when the %s counter cannot be read', async (_key, path) => {
       storeTestPolicy()
       failOn('read', name => name === path, () => new Error('storage/unavailable'))
       const { checkLimits } = await limits()
@@ -141,7 +141,7 @@ describe('checking the limits', () => {
     })
 
   it.each(['not json {', '{"failures":"many"}', '[1,2,3]', 'null', ''])(
-    'AUTHN-8: the malformed counter %j reads as empty and is overwritten by the next failure', async (text) => {
+    'CONTRACT.SIGNIN-8: the malformed counter %j reads as empty and is overwritten by the next failure', async (text) => {
       storeTestPolicy({ signInFailuresPerPair: 1, signInFailuresPerAddress: 1 })
       memory.set(PAIR, text)
       memory.set(BY_ADDRESS, text)
@@ -158,7 +158,7 @@ describe('checking the limits', () => {
 })
 
 describe('the counter objects', () => {
-  it('AUTHN-9, AUTHN-10: a failure is written to the pair\'s and the address\'s object, oldest first', async () => {
+  it('CONTRACT.SIGNIN-9, CONTRACT.SIGNIN-10: a failure is written to the pair\'s and the address\'s object, oldest first', async () => {
     storeTestPolicy()
     const { recordFailure } = await limits()
 
@@ -170,7 +170,7 @@ describe('the counter objects', () => {
     expect(memory.text(BY_ADDRESS)).toBe(`{"failures":[${NOW - 1},${NOW}]}`)
   })
 
-  it('AUTHN-10: a write keeps only the window\'s failures, and at most the key\'s limit', async () => {
+  it('CONTRACT.SIGNIN-10: a write keeps only the window\'s failures, and at most the key\'s limit', async () => {
     storeTestPolicy({ signInFailuresPerPair: 2, signInFailuresPerAddress: 3 })
     memory.set(PAIR, JSON.stringify({ failures: [NOW - WINDOW_MS, NOW - 3, NOW - 2, NOW - 1] }))
     memory.set(BY_ADDRESS, JSON.stringify({ failures: [NOW - WINDOW_MS, NOW - 3, NOW - 2, NOW - 1] }))
@@ -181,7 +181,7 @@ describe('the counter objects', () => {
     expect(memory.json(BY_ADDRESS)).toEqual({ failures: [NOW - 2, NOW - 1, NOW] })
   })
 
-  it('AUTHN-10: a write that lost its precondition reads the object again and keeps the other failure', async () => {
+  it('CONTRACT.SIGNIN-10: a write that lost its precondition reads the object again and keeps the other failure', async () => {
     storeTestPolicy()
     let raced = false
     storage.fault = (operation, name) => {
@@ -199,7 +199,7 @@ describe('the counter objects', () => {
     expect(warnings()).toEqual([])
   })
 
-  it('AUTHN-10: a write that lost its precondition on an existing counter reads it again and keeps the concurrent failure', async () => {
+  it('CONTRACT.SIGNIN-10: a write that lost its precondition on an existing counter reads it again and keeps the concurrent failure', async () => {
     storeTestPolicy()
     memory.set(PAIR, JSON.stringify({ failures: [NOW - 2] }))
     let raced = false
@@ -218,7 +218,7 @@ describe('the counter objects', () => {
     expect(warnings()).toEqual([])
   })
 
-  it('AUTHN-10: three failures recorded at once are all kept', async () => {
+  it('CONTRACT.SIGNIN-10: three failures recorded at once are all kept', async () => {
     storeTestPolicy()
     const { checkLimits, recordFailure } = await limits()
     await checkLimits(passwordAttempt(EMAIL, ADDRESS))
@@ -230,7 +230,7 @@ describe('the counter objects', () => {
     expect(warnings()).toEqual([])
   })
 
-  it('AUTHN-9, AUTHN-10: of four failures recorded at once, each is either written or logged as not recorded', async () => {
+  it('CONTRACT.SIGNIN-9, CONTRACT.SIGNIN-10: of four failures recorded at once, each is either written or logged as not recorded', async () => {
     storeTestPolicy()
     const { checkLimits, recordFailure } = await limits()
     await checkLimits(passwordAttempt(EMAIL, ADDRESS))
@@ -247,7 +247,7 @@ describe('the counter objects', () => {
     expectNoSecretsLogged()
   })
 
-  it('AUTHN-8, AUTHN-10: a parallel burst on one process records up to the limit without starving its own retries', async () => {
+  it('CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-10: a parallel burst on one process records up to the limit without starving its own retries', async () => {
     storeTestPolicy({ signInFailuresPerPair: 5, signInFailuresPerAddress: 50 })
     const { checkLimits, recordFailure } = await limits()
     await checkLimits(passwordAttempt(EMAIL, ADDRESS))
@@ -260,7 +260,7 @@ describe('the counter objects', () => {
     expect(warnings()).toEqual([])
   })
 
-  it('AUTHN-9, AUTHN-10: after three lost writes the failure is logged and the sign-in goes on', async () => {
+  it('CONTRACT.SIGNIN-9, CONTRACT.SIGNIN-10: after three lost writes the failure is logged and the sign-in goes on', async () => {
     storeTestPolicy()
     failOn('write', isCounter, () => new PreconditionFailedError({ bucket: memory.bucket, name: PAIR }, 'version mismatch'))
     const { recordFailure } = await limits()
@@ -280,7 +280,7 @@ describe('the counter objects', () => {
   })
 
   it.each(['read', 'write'] as const)(
-    'AUTHN-9: a failing %s is logged once, is not retried, and leaves the other counter recorded', async (operation) => {
+    'CONTRACT.SIGNIN-9: a failing %s is logged once, is not retried, and leaves the other counter recorded', async (operation) => {
       storeTestPolicy()
       failOn(operation, name => name === PAIR, () => new Error('storage/unavailable'))
       const { recordFailure } = await limits()
@@ -294,7 +294,7 @@ describe('the counter objects', () => {
 })
 
 describe('clearing the pair', () => {
-  it('AUTHN-9: removes the pair\'s failures and leaves the address\'s', async () => {
+  it('CONTRACT.SIGNIN-9: removes the pair\'s failures and leaves the address\'s', async () => {
     storeTestPolicy()
     await fail(2)
     const { clearFailures } = await limits()
@@ -305,7 +305,7 @@ describe('clearing the pair', () => {
     expect(memory.json(BY_ADDRESS)).toEqual({ failures: [NOW, NOW] })
   })
 
-  it('AUTHN-9: nothing to clear is silent', async () => {
+  it('CONTRACT.SIGNIN-9: nothing to clear is silent', async () => {
     const { clearFailures } = await limits()
 
     await expect(clearFailures(passwordAttempt(EMAIL, ADDRESS))).resolves.toBeUndefined()
@@ -313,7 +313,7 @@ describe('clearing the pair', () => {
     expect(warnings()).toEqual([])
   })
 
-  it('AUTHN-9: a failing delete is logged without the email and does not reject', async () => {
+  it('CONTRACT.SIGNIN-9: a failing delete is logged without the email and does not reject', async () => {
     failOn('delete', name => name === PAIR, () => new Error('storage/unavailable'))
     const { clearFailures } = await limits()
 
@@ -346,19 +346,19 @@ async function verdictFrom (changes: Partial<Attempt>): Promise<unknown> {
 describe('the account counter', () => {
   beforeEach(() => { storeTestPolicy() })
 
-  it('AUTHN-8: the account is refused at its limit, from any address', async () => {
+  it('CONTRACT.SIGNIN-8: the account is refused at its limit, from any address', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({})).toBe('too-many-attempts')
   })
 
-  it('AUTHN-8: the account\'s failures do not refuse a password', async () => {
+  it('CONTRACT.SIGNIN-8: the account\'s failures do not refuse a password', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({ passwordAccepted: false })).toBe('allowed')
   })
 
-  it('AUTHN-8, AUTHN-11: the account\'s window and limit are the stored policy\'s', async () => {
+  it('CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-11: the account\'s window and limit are the stored policy\'s', async () => {
     storeTestPolicy({ signInFailuresPerPair: 2, signInWindowMinutes: 1 })
     const { checkLimits, recordFailure } = await attemptLimits()
     const elsewhere = attemptFrom({ address: '198.51.100.6' })
@@ -371,20 +371,20 @@ describe('the account counter', () => {
     expect(await checkLimits(elsewhere, NOW + 60_000)).toBe('allowed')
   })
 
-  it('AUTHN-8: it rejects when the account counter cannot be read', async () => {
+  it('CONTRACT.SIGNIN-8: it rejects when the account counter cannot be read', async () => {
     failOn('read', name => name === BY_ACCOUNT, () => new Error('storage/unavailable'))
     const { checkLimits } = await attemptLimits()
 
     await expect(checkLimits(attemptFrom(), NOW)).rejects.toThrow('storage/unavailable')
   })
 
-  it('AUTHN-8: another provider\'s account with the same email is another account', async () => {
+  it('CONTRACT.SIGNIN-8: another provider\'s account with the same email is another account', async () => {
     await failAccountFromFiveAddresses()
 
     expect(await verdictFrom({ provider: 'b' })).toBe('allowed')
   })
 
-  it('AUTHN-8, AUTHN-9: a sign-in without an identifier has the address counter only', async () => {
+  it('CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-9: a sign-in without an identifier has the address counter only', async () => {
     const { recordFailure } = await attemptLimits()
 
     for (const passwordAccepted of [false, true]) {
@@ -397,7 +397,7 @@ describe('the account counter', () => {
     }
   })
 
-  it('AUTHN-9: a failure before an accepted password leaves the account\'s counter alone', async () => {
+  it('CONTRACT.SIGNIN-9: a failure before an accepted password leaves the account\'s counter alone', async () => {
     const { recordFailure } = await attemptLimits()
 
     await recordFailure(attemptFrom({ passwordAccepted: false }), NOW)
@@ -405,7 +405,7 @@ describe('the account counter', () => {
     expect(counters()).toEqual([BY_ADDRESS, PAIR])
   })
 
-  it('AUTHN-9, AUTHN-10: a completed sign-in clears the pair and the account', async () => {
+  it('CONTRACT.SIGNIN-9, CONTRACT.SIGNIN-10: a completed sign-in clears the pair and the account', async () => {
     const { recordFailure, clearFailures } = await attemptLimits()
 
     for (const passwordAccepted of [false, true]) {

@@ -16,7 +16,7 @@ const rootOf = (component: Component, node: ResolvedPrebuiltNode, view: VueView)
     }
   })
 
-// FWK-1
+// SDK.FRAMEWORK-1
 const mountInto = (
   component: Component, node: ResolvedPrebuiltNode, host: Element, view: VueView
 ): Unmount => {

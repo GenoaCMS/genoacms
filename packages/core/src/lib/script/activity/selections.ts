@@ -4,7 +4,7 @@ interface SelectionOutcome<T> {
   failed: Array<{ item: T, error: unknown }>
 }
 
-/** Acts on each item in turn and stops at the first failure: the items after it are in neither list (ACT-2). */
+/** Acts on each item in turn and stops at the first failure: the items after it are in neither list (ACTIVITY.RECORD-2). */
 async function untilFirstFailure<T> (items: T[], act: (item: T) => Promise<unknown>): Promise<SelectionOutcome<T>> {
   const done: T[] = []
   for (const item of items) {

@@ -19,7 +19,7 @@
 
   const { step, action, submitLabel, optionLabel, kept, pending, onsubmit }: Props = $props()
 
-  // AUTHN-17
+  // CONTRACT.SIGNIN-17
   const ATTRIBUTES: Record<Field['type'], HTMLInputAttributes> = {
     email: { type: 'text', inputmode: 'email', autocomplete: 'username', autocapitalize: 'none' },
     username: { type: 'text', autocomplete: 'username', autocapitalize: 'none' },
@@ -40,7 +40,7 @@
 
   const secretNames = (): string[] => step.fields.filter(field => !identifies(field)).map(field => field.name)
 
-  // AUTHN-17
+  // CONTRACT.SIGNIN-17
   function clear (names: string[]) {
     for (const name of names) values[name] = ''
   }

@@ -17,7 +17,7 @@ const MARKDOWN_RULES: Array<[RegExp, string]> = [
   [/\s+/g, ' ']
 ]
 
-/** PGE-23 */
+/** COMPONENTS.PAGE-23 */
 function stripMarkdown (text: string): string {
   return MARKDOWN_RULES.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), text).trim()
 }
@@ -53,7 +53,7 @@ function firstReference (attributes: Array<Node['data'][string]>): string | unde
   return undefined
 }
 
-/** PGE-23: the subtitle that tells nodes of one component apart. */
+/** COMPONENTS.PAGE-23: the subtitle that tells nodes of one component apart. */
 function summarizeNode (node: Node, attributeOrder?: string[]): string {
   const attributes = orderedAttributes(node, attributeOrder)
   const summary = firstText(attributes, ['string'], text => text.trim()) ??
@@ -78,12 +78,12 @@ function pathBelow (contents: Contents, uid: string, target: string, visited: Se
   return []
 }
 
-/** PGE-23: the nodes from the root to `targetUid`, or none when it is not in the tree. */
+/** COMPONENTS.PAGE-23: the nodes from the root to `targetUid`, or none when it is not in the tree. */
 function pathToNode (contents: Contents, targetUid: string): Node[] {
   return pathBelow(contents, contents.rootNodeUid, targetUid, new Set())
 }
 
-/** PGE-21 */
+/** COMPONENTS.PAGE-21 */
 function extractSubtreeSnapshot (contents: Contents, rootUid: string): SubtreeSnapshot | undefined {
   return contents.nodes[rootUid] === undefined ? undefined : snapshotOfSubtree(contents, rootUid)
 }

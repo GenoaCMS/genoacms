@@ -11,7 +11,7 @@ const EMAIL_TYPES = ['email', 'username']
 const CODE_TYPES = ['code']
 const SECRET_TYPES = [...PASSWORD_TYPES, ...CODE_TYPES]
 const PROOF_TYPES = [...SECRET_TYPES, 'text']
-/** A real provider answers each call over the network (CONF-4). */
+/** A real provider answers each call over the network (CONTRACT.CONFORMANCE-4). */
 const TEST_TIMEOUT = 120_000
 
 /** @param {string} text */
@@ -28,7 +28,7 @@ const shiftCodePoint = (/** @type {string} */ c) => [String.fromCodePoint(c.code
 const flipCase = (/** @type {string} */ c) => [c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()]
 
 /**
- * Every near miss of a text at its first, middle and last position, and with whitespace around it (CONF-4).
+ * Every near miss of a text at its first, middle and last position, and with whitespace around it (CONTRACT.CONFORMANCE-4).
  *
  * @param {string} text
  */
@@ -44,7 +44,7 @@ function nearMissesOf (text) {
 }
 
 /**
- * Transforms of a password: reversed, doubled, cut at either end, and followed by NUL or by another password (CONF-4).
+ * Transforms of a password: reversed, doubled, cut at either end, and followed by NUL or by another password (CONTRACT.CONFORMANCE-4).
  *
  * @param {string} password
  * @param {string[]} others
@@ -64,7 +64,7 @@ function transformsOf (password, others) {
 const FULLWIDTH_OFFSET = 0xFEE0
 
 /**
- * Variants of a subject that look like it, or normalize to it: an invisible prefix, a combining mark, a fullwidth letter (CONF-4).
+ * Variants of a subject that look like it, or normalize to it: an invisible prefix, a combining mark, a fullwidth letter (CONTRACT.CONFORMANCE-4).
  *
  * @param {string} subject
  */
@@ -79,7 +79,7 @@ function lookalikesOf (subject) {
 }
 
 /**
- * Emails a lenient provider would read as the given one: a tag, a suffix, a dot more or less in the local part, and lookalikes of it (CONF-4).
+ * Emails a lenient provider would read as the given one: a tag, a suffix, a dot more or less in the local part, and lookalikes of it (CONTRACT.CONFORMANCE-4).
  *
  * @param {string} email
  */
@@ -119,7 +119,7 @@ function nearMiss (text) {
 }
 
 /**
- * The right code with its first character replaced, so that it keeps its shape (CONF-4).
+ * The right code with its first character replaced, so that it keeps its shape (CONTRACT.CONFORMANCE-4).
  *
  * @param {string} code
  */
@@ -129,7 +129,7 @@ const wrongCodeOf = code => editAt([...code], 0, first => [/\d/.test(first) ? St
 const isThrottled = error => error instanceof Error && error.message.startsWith(THROTTLED)
 
 /**
- * True when a wrong input got one of its expected answers, false when the adapter refused to answer (AUTHN-3).
+ * True when a wrong input got one of its expected answers, false when the adapter refused to answer (CONTRACT.SIGNIN-3).
  *
  * @param {() => Promise<unknown>} call
  * @param {readonly unknown[]} expected
@@ -145,7 +145,7 @@ async function answersOrThrottles (call, expected) {
 }
 
 /**
- * A call to a right input passes its check, or is throttled inside a property (CONF-4).
+ * A call to a right input passes its check, or is throttled inside a property (CONTRACT.CONFORMANCE-4).
  *
  * @param {() => Promise<unknown>} call
  * @param {(answer: unknown) => void} check
@@ -161,7 +161,7 @@ async function answersAllowedOrThrottles (call, check) {
   check(answer)
 }
 
-/** The wrong sign-ins of one test: at least one must be rejected rather than throttled (CONF-4). */
+/** The wrong sign-ins of one test: at least one must be rejected rather than throttled (CONTRACT.CONFORMANCE-4). */
 function rejections () {
   let tried = 0
   let answered = 0
@@ -178,7 +178,7 @@ function rejections () {
 }
 
 /**
- * An answer copied with every own property it has, so that a strict comparison sees an extra one (CONF-4).
+ * An answer copied with every own property it has, so that a strict comparison sees an extra one (CONTRACT.CONFORMANCE-4).
  *
  * @param {unknown} answer
  */
@@ -285,7 +285,7 @@ async function signIn (adapter, who) {
 }
 
 /**
- * Takes the steps until one answers no challenge, and says whether a secret was entered by then (AUTHN-2).
+ * Takes the steps until one answers no challenge, and says whether a secret was entered by then (CONTRACT.SIGNIN-2).
  *
  * @param {Adapter} adapter
  * @param {FixtureIdentity} who
@@ -311,7 +311,7 @@ async function stepsUntilAnswered (adapter, who) {
 const secretsOf = (options, step, values) => fieldNamesOf(offeredOption(options, step.option), SECRET_TYPES).map(name => values[name])
 
 /**
- * Every step but the last offers the next one, and no state holds a password or a code (CONF-4).
+ * Every step but the last offers the next one, and no state holds a password or a code (CONTRACT.CONFORMANCE-4).
  *
  * @param {Adapter} adapter
  * @param {FixtureIdentity} who
@@ -372,7 +372,7 @@ async function expectWrongCodesRejected (adapter, who, refused) {
 const oneOf = (/** @type {unknown[]} */ ...allowed) => (/** @type {unknown} */ answer) => { expect(allowed).toContainEqual(answer) }
 
 /**
- * The right last step of several is given once in the whole run, so a sequence repeats the first one only (CONF-4).
+ * The right last step of several is given once in the whole run, so a sequence repeats the first one only (CONTRACT.CONFORMANCE-4).
  *
  * @param {Adapter} adapter
  * @param {FixtureIdentity} who
@@ -402,7 +402,7 @@ function wrongSignInOf (adapter, who) {
 }
 
 /**
- * The calls a generated sequence draws from, each with its allowed answers (CONF-4).
+ * The calls a generated sequence draws from, each with its allowed answers (CONTRACT.CONFORMANCE-4).
  *
  * @param {Adapter} adapter
  * @param {Fixture} fixture
@@ -435,7 +435,7 @@ async function answersEveryCall (sequence) {
 }
 
 /**
- * Registers the authentication conformance suite with vitest (CONF-4).
+ * Registers the authentication conformance suite with vitest (CONTRACT.CONFORMANCE-4).
  *
  * The fixture's identities exist before the suite runs: the contract cannot create them.
  *
@@ -524,7 +524,7 @@ function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
       expect(unknown.options).toEqual(answered.options)
     }
 
-    it('AUTHN-2: the first screen follows the contract and offers the fixture\'s first steps', async () => {
+    it('CONTRACT.SIGNIN-2: the first screen follows the contract and offers the fixture\'s first steps', async () => {
       expect(isChallenge({ options: adapter.signIn, state: '' })).toBe(true)
       expect(adapter.signIn.map(({ step }) => step.kind), 'a first screen offers forms only').not.toContain('webauthn')
       for (const who of known) {
@@ -536,55 +536,55 @@ function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
       }
     }, TEST_TIMEOUT)
 
-    it('AUTHN-2: the steps of the identity return exactly it', async () => {
+    it('CONTRACT.SIGNIN-2: the steps of the identity return exactly it', async () => {
       expect(ownPropertiesOf(await signIn(adapter, identity))).toStrictEqual(identityOf(identity))
     }, TEST_TIMEOUT)
 
-    it.skipIf(!completable.some(takesSeveralSteps))('AUTHN-2: every step but the last offers the next one', async () => {
+    it.skipIf(!completable.some(takesSeveralSteps))('CONTRACT.SIGNIN-2: every step but the last offers the next one', async () => {
       for (const who of completable.filter(takesSeveralSteps)) await expectEachStepToOfferTheNext(adapter, who)
     }, TEST_TIMEOUT)
 
-    it.skipIf(!completable.some(who => takesSeveralSteps(who) || !lacksField(adapter, who, CODE_TYPES)))('AUTHN-2: a wrong code and an empty one are rejected for credentials', async () => {
+    it.skipIf(!completable.some(who => takesSeveralSteps(who) || !lacksField(adapter, who, CODE_TYPES)))('CONTRACT.SIGNIN-2: a wrong code and an empty one are rejected for credentials', async () => {
       const refused = rejections()
       for (const who of completable) await expectWrongCodesRejected(adapter, who, refused)
       refused.expectSomeAnswered()
     }, TEST_TIMEOUT)
 
-    it.skipIf(severalSteps === undefined)('AUTHN-2: the steps of the identity in several steps return exactly it', async () => {
+    it.skipIf(severalSteps === undefined)('CONTRACT.SIGNIN-2: the steps of the identity in several steps return exactly it', async () => {
       expect(ownPropertiesOf(await signIn(adapter, severalSteps))).toStrictEqual(identityOf(severalSteps))
     }, TEST_TIMEOUT)
 
-    it.skipIf(!hasPasswordStep)('AUTHN-2: a wrong password is rejected for credentials', async () => {
+    it.skipIf(!hasPasswordStep)('CONTRACT.SIGNIN-2: a wrong password is rejected for credentials', async () => {
       await wrongPasswordsAreRejected(identity)
     }, TEST_TIMEOUT)
 
-    it.skipIf(!hasPasswordStep || !hasEmailStep)('AUTHN-2: an unknown email is rejected for credentials', async () => {
+    it.skipIf(!hasPasswordStep || !hasEmailStep)('CONTRACT.SIGNIN-2: an unknown email is rejected for credentials', async () => {
       await unknownEmailsAreRejected()
     }, TEST_TIMEOUT)
 
-    it.skipIf(hasPasswordStep || !hasEmailStep)('AUTHN-2: an unknown email is answered as a known one', async () => {
+    it.skipIf(hasPasswordStep || !hasEmailStep)('CONTRACT.SIGNIN-2: an unknown email is answered as a known one', async () => {
       await unknownEmailIsAnsweredAsKnown()
     }, TEST_TIMEOUT)
 
-    it.skipIf(disabled === undefined)('AUTHN-2: the steps of a disabled identity never sign it in', async () => {
+    it.skipIf(disabled === undefined)('CONTRACT.SIGNIN-2: the steps of a disabled identity never sign it in', async () => {
       const { answer, proved } = await stepsUntilAnswered(adapter, disabled)
       expect(isRejection(answer), 'no step of a disabled identity signs it in').toBe(true)
       expect(proved ? ['disabled', 'credentials'] : ['credentials']).toContain(answer.rejected)
     }, TEST_TIMEOUT)
 
-    it.skipIf(disabled === undefined || lacksField(adapter, disabled, PASSWORD_TYPES))('AUTHN-2: a disabled identity\'s wrong password is rejected for credentials', async () => {
+    it.skipIf(disabled === undefined || lacksField(adapter, disabled, PASSWORD_TYPES))('CONTRACT.SIGNIN-2: a disabled identity\'s wrong password is rejected for credentials', async () => {
       await wrongPasswordsAreRejected(disabled)
     }, TEST_TIMEOUT)
 
-    it.skipIf(severalSteps === undefined || lacksField(adapter, severalSteps, PASSWORD_TYPES))('AUTHN-2: a second-factor identity\'s wrong password is rejected for credentials', async () => {
+    it.skipIf(severalSteps === undefined || lacksField(adapter, severalSteps, PASSWORD_TYPES))('CONTRACT.SIGNIN-2: a second-factor identity\'s wrong password is rejected for credentials', async () => {
       await wrongPasswordsAreRejected(severalSteps)
     }, TEST_TIMEOUT)
 
-    it('AUTHN-4: getIdentity returns the fixture\'s identity', async () => {
+    it('CONTRACT.SIGNIN-4: getIdentity returns the fixture\'s identity', async () => {
       for (const who of completable) expect(ownPropertiesOf(await adapter.getIdentity(who.subject))).toStrictEqual(identityOf(who))
     }, TEST_TIMEOUT)
 
-    it('AUTHN-4: getIdentity returns null for an unknown subject', async () => {
+    it('CONTRACT.SIGNIN-4: getIdentity returns null for an unknown subject', async () => {
       const subjects = [unknownSubject, swapCase(identity.subject), ...nearMissesOf(identity.subject), ...lookalikesOf(identity.subject), ...known.map(({ email }) => email)]
       for (const subject of subjects.filter(isUnknownSubject)) {
         await answersOrThrottles(() => adapter.getIdentity(subject), [null])
@@ -595,11 +595,11 @@ function runAuthenticationConformance (adapter, fixture, { runs = 50 } = {}) {
       ), property)
     }, TEST_TIMEOUT)
 
-    it.skipIf(disabled === undefined)('AUTHN-4: getIdentity returns null for a disabled subject', async () => {
+    it.skipIf(disabled === undefined)('CONTRACT.SIGNIN-4: getIdentity returns null for a disabled subject', async () => {
       expect(await adapter.getIdentity(disabled.subject)).toBeNull()
     }, TEST_TIMEOUT)
 
-    it('AUTHN-2, AUTHN-4: the right answers do not change across calls', async () => {
+    it('CONTRACT.SIGNIN-2, CONTRACT.SIGNIN-4: the right answers do not change across calls', async () => {
       const calls = callsAbout(adapter, fixture)
       await fc.assert(fc.asyncProperty(fc.array(fc.constantFrom(...calls), { minLength: 1, maxLength: 12 }), answersEveryCall), property)
     }, TEST_TIMEOUT)

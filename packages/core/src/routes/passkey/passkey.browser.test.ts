@@ -262,7 +262,7 @@ afterEach(() => {
 })
 
 describe('the setup page', () => {
-  it('PKY-8: the page sends the token of the address and shows whose account it is', async () => {
+  it('PASSKEYS.KEY-8: the page sends the token of the address and shows whose account it is', async () => {
     await show(TOKEN)
 
     await vi.waitFor(expectForm)
@@ -275,7 +275,7 @@ describe('the setup page', () => {
     { name: 'the link is not valid', token: TOKEN, answer: { kind: 'invalid-link' }, message: INVALID_LINK },
     { name: 'passkeys are unavailable', token: TOKEN, answer: { kind: 'unavailable' }, message: UNAVAILABLE },
     { name: 'the address has no token', token: '', answer: { kind: 'invalid-link' }, message: INVALID_LINK }
-  ])('PKY-8: a link that is not valid, or passkeys that are unavailable, offer nothing: $name', async ({ token, answer, message }) => {
+  ])('PASSKEYS.KEY-8: a link that is not valid, or passkeys that are unavailable, offer nothing: $name', async ({ token, answer, message }) => {
     app.answers.open = () => answer
 
     await show(token)
@@ -283,7 +283,7 @@ describe('the setup page', () => {
     await vi.waitFor(() => expectNothingToPress(message))
   })
 
-  it('PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it('PASSKEYS.KEY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show(TOKEN)
@@ -293,7 +293,7 @@ describe('the setup page', () => {
     expect(createButton()).toBeUndefined()
   })
 
-  it('PKY-8: another token in the address starts the page again', async () => {
+  it('PASSKEYS.KEY-8: another token in the address starts the page again', async () => {
     app.answers.open = token => token === OTHER_TOKEN ? OPEN : { kind: 'invalid-link' }
     await show(TOKEN)
     await vi.waitFor(() => expect(pageText()).toContain(INVALID_LINK))
@@ -305,7 +305,7 @@ describe('the setup page', () => {
     expect(pageText()).not.toContain(INVALID_LINK)
   })
 
-  it('PKY-9: the button creates the passkey and submits it with its name', async () => {
+  it('PASSKEYS.KEY-9: the button creates the passkey and submits it with its name', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
     const adding = held<Result>()
@@ -347,7 +347,7 @@ describe('the setup page', () => {
   const CHECKING = 'Checking the link…'
   const statusTexts = (): string[] => [...document.querySelectorAll('[role="status"]')].map(textOf)
 
-  it('PKY-8: the page says that it checks the link until core answers', async () => {
+  it('PASSKEYS.KEY-8: the page says that it checks the link until core answers', async () => {
     const opening = held<unknown>()
     app.answers.open = () => opening.promise
 
@@ -367,7 +367,7 @@ describe('the setup page', () => {
     { name: 'spaces alone', wrong: '   ' },
     { name: '65 characters', wrong: 'a'.repeat(65) },
     { name: 'a line separator', wrong: 'Lap\u2028top' }
-  ])('PKY-9: a name that breaks its rule never reaches the device: $name', async ({ wrong }) => {
+  ])('PASSKEYS.KEY-9: a name that breaks its rule never reaches the device: $name', async ({ wrong }) => {
     const create = browserCreating(async () => credential())
     app.answers.add.push(redirect)
     await show(TOKEN)
@@ -400,7 +400,7 @@ describe('the setup page', () => {
     expect(textOf(element)).toBe(text)
   }
 
-  it('PKY-9: a screen reader is told that the passkey is being saved', async () => {
+  it('PASSKEYS.KEY-9: a screen reader is told that the passkey is being saved', async () => {
     const asking = held<Credential>()
     browserCreating(async () => await asking.promise)
     const adding = held<Result>()
@@ -436,7 +436,7 @@ describe('the setup page', () => {
     await settle()
   }
 
-  it('PKY-9: while core saves the passkey the button says so and cannot be pressed again', async () => {
+  it('PASSKEYS.KEY-9: while core saves the passkey the button says so and cannot be pressed again', async () => {
     browserCreating(async () => credential())
     const adding = held<Result>()
     app.answers.add.push(adding.promise)
@@ -455,7 +455,7 @@ describe('the setup page', () => {
     expect(buttonNamed(SAVING)).toBeUndefined()
   })
 
-  it('PKY-9: while the browser asks, the button cannot be pressed again', async () => {
+  it('PASSKEYS.KEY-9: while the browser asks, the button cannot be pressed again', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
     await show(TOKEN)
@@ -483,7 +483,7 @@ describe('the setup page', () => {
   it.each([
     { name: 'the browser gave no answer', refusal: 'NotAllowedError', message: NOT_CREATED },
     { name: 'the device holds one already', refusal: 'InvalidStateError', message: ALREADY_THERE }
-  ])('PKY-9: without an answer nothing is submitted, and the page says why: $name', async ({ refusal, message }) => {
+  ])('PASSKEYS.KEY-9: without an answer nothing is submitted, and the page says why: $name', async ({ refusal, message }) => {
     const create = browserCreating(refusedWith(refusal))
     await show(TOKEN)
     await vi.waitFor(expectForm)
@@ -503,7 +503,7 @@ describe('the setup page', () => {
     { name: 'invalid-name', message: INVALID_NAME },
     { name: 'not-accepted', message: NOT_ACCEPTED },
     { name: 'unavailable', message: UNAVAILABLE }
-  ])('PKY-9: a refusal is shown and the person can try again: $name', async ({ name, message }) => {
+  ])('PASSKEYS.KEY-9: a refusal is shown and the person can try again: $name', async ({ name, message }) => {
     const create = browserCreating(async () => credential())
     app.answers.add.push({ type: 'failure', status: 400, data: { reason: name } })
     await show(TOKEN)

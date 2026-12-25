@@ -34,11 +34,11 @@ interface RootRotationResult {
   /** The single key the new registry contains. */
   subordinateKeyId: string
   sequence: number
-  /** What became of the passkey document (PKY-15). */
+  /** What became of the passkey document (PASSKEYS.KEY-15). */
   passkeys: 'none' | 'reset' | 'failed'
 }
 
-// PKY-15
+// PASSKEYS.KEY-15
 async function resetPasskeyDocument (rootSeed: Uint8Array): Promise<RootRotationResult['passkeys']> {
   if (host.passkeys === undefined) return 'none'
   try {
@@ -79,17 +79,17 @@ async function rotateRootKey (): Promise<RootRotationResult> {
 
   // Unconditional: this replaces a document that exists and can no longer be verified, and the
   // procedure is a single operator running a single command.
-  // REG-5
+  // SIGNING.REGISTRY-5
   await publishKeyFile(subordinate)
   await uploadInternalObjectJSON(registryPath, sign(MANIFEST_DOCUMENT, toPayload(registry), signingKey), {})
   await recordPublished(sequence)
 
-  // POL-4
+  // SIGNING.POLICY-4
   const policySequence = await readMark(POLICY_SEQUENCE_SECRET, unreadableMark) + 1
   await uploadInternalObjectJSON(policyPath, await signedPolicy({ ...defaultPolicy(), sequence: policySequence }, signingKey), {})
   await recordMark(POLICY_SEQUENCE_SECRET, policySequence, unreadableMark)
 
-  const passkeys = await resetPasskeyDocument(seed) // POL-4, PKY-15
+  const passkeys = await resetPasskeyDocument(seed) // SIGNING.POLICY-4, PASSKEYS.KEY-15
 
   return {
     keyId,

@@ -16,7 +16,7 @@
   import Sortable from '#lib/components/Sortable.svelte'
 
   /**
-   * Choosing the files a storage-resource attribute holds (PGE-22).
+   * Choosing the files a storage-resource attribute holds (COMPONENTS.PAGE-22).
    *
    * A list, because the attribute is one. Selection happens in another window: the storage browser
    * opens as a separate page and answers over `ITC`, so the value arrives in a callback. The picker

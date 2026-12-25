@@ -121,7 +121,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
   describe('with both providers', () => {
     beforeAll(async () => { await serve({ primary: [ada, stranger], secondary: [adaElsewhere, bob], stepped: [grace] }) }, BUILD_TIMEOUT_MS)
 
-    it('CJ1a, AUTHN-5, AUTHN-6, AUTHN-15: the chosen provider signs the user in', async () => {
+    it('CONTRACT.J-1a, CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-15: the chosen provider signs the user in', async () => {
       await inBrowser(async session => {
         await visit(session.page, '/login')
         await submitPassword(formOf(session.page, 'primary'), ada)
@@ -133,7 +133,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect((await openLoginPage(server, viaPrimary)).signedIn).toBe(true)
     })
 
-    it('SJ1a, REF-9: the instance\'s own secrets are stored under its prefix, and env() credentials are not', async () => {
+    it('SECRETS.J-1a, SECRETS.REFERENCE-9: the instance\'s own secrets are stored under its prefix, and env() credentials are not', async () => {
       const { current } = await readManifestPayload()
       const keys = storedSecretKeys()
 
@@ -145,7 +145,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect(keys.filter(key => !key.startsWith('E2E__'))).toEqual([])
     })
 
-    it('CJ1e, AUTHN-5, AUTHN-15: only the picked provider is asked', async () => {
+    it('CONTRACT.J-1e, CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-15: only the picked provider is asked', async () => {
       const before = server.output().length
       const answer = await signIn(server, adaElsewhere.email, adaElsewhere.password, 'secondary')
 
@@ -156,7 +156,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect(await signIn(server, adaElsewhere.email, adaElsewhere.password, 'primary')).toEqual(INVALID)
     })
 
-    it('CJ1e, AUTHN-15: a browser remembers the way last used', async () => {
+    it('CONTRACT.J-1e, CONTRACT.SIGNIN-15: a browser remembers the way last used', async () => {
       await inBrowser(async session => {
         const { context, page } = session
         await visit(page, '/login')
@@ -172,7 +172,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       })
     })
 
-    it('CJ1e, CJ1f, AUTHN-15, AUTHN-16: signing in works without JavaScript', async () => {
+    it('CONTRACT.J-1e, CONTRACT.J-1f, CONTRACT.SIGNIN-15, CONTRACT.SIGNIN-16: signing in works without JavaScript', async () => {
       await inBrowser(async ({ page }) => {
         await page.goto('/login')
         await passwordStepIn(page, grace)
@@ -186,13 +186,13 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       }, { javaScriptEnabled: false })
     })
 
-    it('CJ1b, AUTHN-5: details the provider refuses fail as invalid-credentials', async () => {
+    it('CONTRACT.J-1b, CONTRACT.SIGNIN-5: details the provider refuses fail as invalid-credentials', async () => {
       expect(await signIn(server, ada.email, `${ada.password}-wrong`)).toEqual(INVALID)
       expect(await signIn(server, 'nobody@e2e.test', ada.password)).toEqual(INVALID)
       expect(await signIn(server, stranger.email, stranger.password)).toEqual(INVALID)
     })
 
-    it('CJ1f, AUTHN-5, AUTHN-6, AUTHN-16: a code completes the sign-in', async () => {
+    it('CONTRACT.J-1f, CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-16: a code completes the sign-in', async () => {
       await inBrowser(async session => {
         const { page } = session
         await visit(page, '/login')
@@ -213,7 +213,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       })
     })
 
-    it('CJ1f, AUTHN-17: the code field is shown as its type says', async () => {
+    it('CONTRACT.J-1f, CONTRACT.SIGNIN-17: the code field is shown as its type says', async () => {
       await inBrowser(async ({ page }) => {
         await visit(page, '/login')
         await passwordStepIn(page, grace)
@@ -227,7 +227,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       })
     })
 
-    it('AUTHN-12, AUTHN-16: a pending sign-in opens no page of the admin area', async () => {
+    it('CONTRACT.SIGNIN-12, CONTRACT.SIGNIN-16: a pending sign-in opens no page of the admin area', async () => {
       const cookie = await pendingSignInOf(grace)
 
       const response = await fetch(`${server.origin}/dashboard`, { headers: { cookie: `${COOKIE_NAME}=${cookie}` }, redirect: 'manual' })
@@ -236,7 +236,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect({ status: response.status, location: response.headers.get('location') }).toStrictEqual({ status: 303, location: '/' })
     })
 
-    it('CJ1h, AUTHN-16: starting again leads to the first screen', async () => {
+    it('CONTRACT.J-1h, CONTRACT.SIGNIN-16: starting again leads to the first screen', async () => {
       await inBrowser(async session => {
         const { page } = session
         await visit(page, '/login')
@@ -253,7 +253,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       })
     })
 
-    it('CJ1h, AUTHN-16: a step of a sign-in that is gone fails as expired', async () => {
+    it('CONTRACT.J-1h, CONTRACT.SIGNIN-16: a step of a sign-in that is gone fails as expired', async () => {
       const cookie = await pendingSignInOf(grace)
       await deleteObjects([pendingSignInName(cookie)])
 
@@ -263,7 +263,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect(submitted.cookie).toBeNull()
     })
 
-    it('CJ2a, AUTHN-7: a refresh revalidates with the recorded provider and carries the email it returned', async () => {
+    it('CONTRACT.J-2a, CONTRACT.SIGNIN-7: a refresh revalidates with the recorded provider and carries the email it returned', async () => {
       const page = await refreshed(viaSecondary)
 
       expect(page.signedIn).toBe(true)
@@ -276,7 +276,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
   describe('without a session', () => {
     beforeAll(async () => { await serve({ primary: [ada] }) }, BUILD_TIMEOUT_MS)
 
-    it('CJ3a, AUTHN-12: every page of the admin area redirects to / without a session, and / and /login answer 200', async () => {
+    it('CONTRACT.J-3a, CONTRACT.SIGNIN-12: every page of the admin area redirects to / without a session, and / and /login answer 200', async () => {
       for (const path of ['/dashboard', '/collections', '/components/registrar', '/components/pages', '/configuration', '/configuration/iam', '/configuration/keys', '/storage']) {
         const response = await fetch(`${server.origin}${path}`, { redirect: 'manual' })
         expect({ path, status: response.status, location: response.headers.get('location'), body: (await response.text()).trim() })
@@ -289,7 +289,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       }
     })
 
-    it('VJ1a, SHL-1: a page is served without data-hydrated, and has it once hydrated, after an in-app navigation too', async () => {
+    it('SHELL.J-1a, SHELL.PAGE-1: a page is served without data-hydrated, and has it once hydrated, after an in-app navigation too', async () => {
       const served = await (await fetch(`${server.origin}/`)).text()
       expect(served.match(/<html[^>]*>/)?.[0]).not.toContain('data-hydrated')
 
@@ -315,7 +315,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
   describe('with the second provider failing', () => {
     beforeAll(async () => { await serve({ primary: [ada] }) }, BUILD_TIMEOUT_MS)
 
-    it('CJ1c, AUTHN-5, AUTHN-15: a provider that fails is unavailable, and the others still work', async () => {
+    it('CONTRACT.J-1c, CONTRACT.SIGNIN-5, CONTRACT.SIGNIN-15: a provider that fails is unavailable, and the others still work', async () => {
       expect(await signIn(server, bob.email, bob.password, 'secondary')).toEqual({ outcome: 'failed', status: 400, reason: 'sign-in-unavailable' })
       expect(server.output()).toMatch(/\[genoacms:auth\] provider secondary failed: /)
       expect((await signIn(server, ada.email, ada.password)).outcome).toBe('signed-in')
@@ -325,7 +325,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect(page).not.toContain('provider=secondary')
     })
 
-    it('CJ2c, AUTHN-6, AUTHN-7: a refresh whose provider fails fails the request and leaves the cookie', async () => {
+    it('CONTRACT.J-2c, CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-7: a refresh whose provider fails fails the request and leaves the cookie', async () => {
       const page = await refreshed(viaSecondary)
 
       expect(page.status).toBe(500)
@@ -336,7 +336,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
   describe('with the user renamed at the second provider', () => {
     beforeAll(async () => { await serve({ primary: [ada], secondary: [adaRenamed, bob] }) }, BUILD_TIMEOUT_MS)
 
-    it('AUTHN-7: the renewed access token carries the email the provider now returns', async () => {
+    it('CONTRACT.SIGNIN-7: the renewed access token carries the email the provider now returns', async () => {
       const page = await refreshed(viaSecondary)
 
       expect(page.signedIn).toBe(true)
@@ -361,7 +361,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
 
     beforeAll(async () => { await serve({ primary: [ada], secondary: [bob], stepped: [hedy] }) }, BUILD_TIMEOUT_MS)
 
-    it('CJ1d, AUTHN-9: a successful sign-in clears the failures of its email and address', async () => {
+    it('CONTRACT.J-1d, CONTRACT.SIGNIN-9: a successful sign-in clears the failures of its email and address', async () => {
       await failTimes(4, bob, 'secondary')
       expect((await signIn(server, bob.email, bob.password, 'secondary')).outcome).toBe('signed-in')
       await failTimes(4, bob, 'secondary')
@@ -369,7 +369,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect((await signIn(server, bob.email, bob.password, 'secondary')).outcome).toBe('signed-in')
     })
 
-    it('CJ1d, AUTHN-8: after 5 failures of an email from an address, the right password is refused too', async () => {
+    it('CONTRACT.J-1d, CONTRACT.SIGNIN-8: after 5 failures of an email from an address, the right password is refused too', async () => {
       expect((await signIn(server, ada.email, ada.password)).outcome).toBe('signed-in')
       await failTimes(5, ada)
 
@@ -378,7 +378,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect((await signIn(server, bob.email, bob.password, 'secondary')).outcome).toBe('signed-in')
     })
 
-    it('CJ1g, AUTHN-8, AUTHN-9: codes guessed from several addresses are refused for the account', async () => {
+    it('CONTRACT.J-1g, CONTRACT.SIGNIN-8, CONTRACT.SIGNIN-9: codes guessed from several addresses are refused for the account', async () => {
       await guessTimes(3, '127.0.0.2')
       await guessTimes(2, '127.0.0.3')
       const cookie = await pendingSignInOf(hedy, '127.0.0.4')
@@ -390,7 +390,7 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
   describe('with the user gone from the second provider only', () => {
     beforeAll(async () => { await serve({ primary: [ada], secondary: [bob] }) }, BUILD_TIMEOUT_MS)
 
-    it('CJ2b, AUTHN-6, AUTHN-7: the session the second provider signed in ends, though the first still knows the user', async () => {
+    it('CONTRACT.J-2b, CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-7: the session the second provider signed in ends, though the first still knows the user', async () => {
       const page = await refreshed(viaSecondary)
 
       expect(page.signedIn).toBe(false)
@@ -398,14 +398,14 @@ describe.skipIf(!enabled).sequential('signing in and refreshing through the runn
       expect((await refreshed(viaSecondary)).signedIn).toBe(false)
     })
 
-    it('AUTHN-6, AUTHN-7: the session the first provider signed in goes on', async () => {
+    it('CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-7: the session the first provider signed in goes on', async () => {
       const page = await refreshed(viaPrimary)
 
       expect(page.signedIn).toBe(true)
       expect(accessClaims(page.cookie as string)).toMatchObject({ sub: ada.subject, email: ada.email, provider: 'primary' })
     })
 
-    it('AUTHN-5: no line the server wrote contains an email or a password', () => {
+    it('CONTRACT.SIGNIN-5: no line the server wrote contains an email or a password', () => {
       const output = [...written, server.output()].join('\n')
       const emails = [ada, adaRenamed, bob, stranger, grace, hedy].map(user => user.email)
       for (const secret of [...secrets, ...emails, ...pendingTokens, 'code:e2e-']) expect(output).not.toContain(secret)

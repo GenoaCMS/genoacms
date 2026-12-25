@@ -18,7 +18,7 @@
  * Exactly the four things the SDK fetches, and nothing else:
  *
  * - the **key manifest**, at one fixed path;
- * - a **key file**, by key id (REG-2);
+ * - a **key file**, by key id (SIGNING.REGISTRY-2);
  * - a **published page tree**, by name;
  * - a **publication**, by component and release.
  *

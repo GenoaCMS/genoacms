@@ -70,7 +70,7 @@ describe('a remote function without a known principal', () => {
     ['saveComponentRemote', 'components/editor/[componentId]/save.remote.ts', { uid: source.uid, body: 'return 1', version: 'v' }],
     ['publishComponentRemote', 'components/registrar/[componentId]/publish.remote.ts', { componentId: card.uid, note: 'n' }],
     ['pagesPinningComponent', '../../lib/script/components/dependents.remote.ts', card.uid]
-  ])('ENF-2: %s answers the status, not a failure of its own', async (name, path, argument) => {
+  ])('ACCESS.CHECK-2: %s answers the status, not a failure of its own', async (name, path, argument) => {
     const remote = (await route(path))[name]
 
     request.locals = { authUnavailable: true } as never
@@ -82,7 +82,7 @@ describe('a remote function without a known principal', () => {
 })
 
 describe('denials a route answers itself', () => {
-  it('ACT-4: saving code without components:code answers as before and records the denial', async () => {
+  it('ACTIVITY.RECORD-4: saving code without components:code answers as before and records the denial', async () => {
     const { saveComponentRemote } = await route('components/editor/[componentId]/save.remote.ts')
 
     const answer = await saveComponentRemote({ uid: source.uid, body: 'return 1', version: 'v' })
@@ -91,7 +91,7 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('GRT-5, ACT-4: publishing without components:modify throws the denial, which handleError records once', async () => {
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: publishing without components:modify throws the denial, which handleError records once', async () => {
     const { publishComponentRemote } = await route('components/registrar/[componentId]/publish.remote.ts')
     const { handleError } = await importModule('../../../hooks.server.ts')
 
@@ -104,7 +104,7 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('GRT-5, ACT-4: deleting selected code components without permission answers 403 and records the denial', async () => {
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: deleting selected code components without permission answers 403 and records the denial', async () => {
     const { actions } = await route('components/editor/+page.server.ts')
 
     const outcome = await runAction(actions, 'deleteSelected', selected(source.name, source.uid), { auth: reader, path: '/components/editor' })
@@ -114,7 +114,7 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('GRT-5, ACT-4: deleting selected components without permission answers 403 and records the denial', async () => {
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: deleting selected components without permission answers 403 and records the denial', async () => {
     const { actions } = await route('components/registrar/+page.server.ts')
 
     const outcome = await runAction(actions, 'deleteSelected', selected(card.name, card.uid), { auth: reader, path: '/components/registrar' })
@@ -124,7 +124,7 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('GRT-5, ACT-4: opening a page without pages:read throws the denial, which handleError records once', async () => {
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: opening a page without pages:read throws the denial, which handleError records once', async () => {
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')
     const { handleError } = await importModule('../../../hooks.server.ts')
 
@@ -136,7 +136,7 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('GRT-5: form actions on keys, security, iam, document, and editor routes answer 403 on denial', async () => {
+  it('ACCESS.GRANT-5: form actions on keys, security, iam, document, and editor routes answer 403 on denial', async () => {
     const cases: Array<{ file: string, action: string, fields: Record<string, string>, params?: Record<string, string>, path: string }> = [
       { file: 'configuration/keys/+page.server.ts', action: 'rotate', fields: {}, path: '/configuration/keys' },
       { file: 'configuration/security/+page.server.ts', action: 'save', fields: {}, path: '/configuration/security' },
@@ -154,7 +154,7 @@ describe('denials a route answers itself', () => {
 })
 
 describe('denials that end a request', () => {
-  it('ACT-4: a denial a selection recorded is not recorded again when the action answers 403', async () => {
+  it('ACTIVITY.RECORD-4: a denial a selection recorded is not recorded again when the action answers 403', async () => {
     const remover = principal(['db:collection:read', 'db:collection:delete'], 'u1')
     memoryDatabase.set('test', 'd1', { name: 'a' })
     memoryDatabase.set('test', 'd2', { name: 'b' })
@@ -180,14 +180,14 @@ describe('denials that end a request in handleError', () => {
     await hooks.handleError({ error, event: { locals: { auth } }, status: 500, message: 'Internal Error' })
   }
 
-  it('ACT-4: a denial that ends a request in handleError is recorded', async () => {
+  it('ACTIVITY.RECORD-4: a denial that ends a request in handleError is recorded', async () => {
     await handleError(new PermissionDeniedError('u2', 'db:collection:read', 'test'), nobody)
 
     expect(denials()).toHaveLength(1)
     expect(denials()[0].payload).toMatchObject({ payload: { target: { permission: 'db:collection:read', resource: 'test' }, outcome: 'denied' } })
   })
 
-  it('ACT-4: a denial in the storage page\'s load is recorded once', async () => {
+  it('ACTIVITY.RECORD-4: a denial in the storage page\'s load is recorded once', async () => {
     request.locals = { auth: nobody }
     const { load } = await route('storage/[bucketId]/[...path]/contents/+page.server.ts')
 
@@ -198,7 +198,7 @@ describe('denials that end a request in handleError', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4: a denial in nextPage is recorded once', async () => {
+  it('ACTIVITY.RECORD-4: a denial in nextPage is recorded once', async () => {
     request.locals = { auth: nobody }
     const { nextPage } = await route('storage/[bucketId]/[...path]/contents/listing.remote.ts')
 
@@ -209,7 +209,7 @@ describe('denials that end a request in handleError', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACT-4, PGE-10: opening a page editor without pages:read and components:read records both denials', async () => {
+  it('ACTIVITY.RECORD-4, COMPONENTS.PAGE-10: opening a page editor without pages:read and components:read records both denials', async () => {
     request.locals = { auth: nobody }
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')
 
@@ -224,7 +224,7 @@ describe('denials that end a request in handleError', () => {
     expect(permissions()).toEqual(['components:read', 'pages:read'])
   })
 
-  it('ACT-4: a request that meets two denials records two', async () => {
+  it('ACTIVITY.RECORD-4: a request that meets two denials records two', async () => {
     request.locals = { auth: nobody }
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')
 
@@ -245,7 +245,7 @@ describe('the error that ends a request', () => {
   const headerOf = (answer: unknown): string => `[genoacms:error] [${(answer as { errorId: string }).errorId}]`
   const unexpected = { status: 500, message: 'An unexpected error occurred.', errorId: expect.any(String) }
 
-  it('ACT-4, SHL-2: an unexpected error is logged under its correlation ID with the stack of each of its causes', async () => {
+  it('ACTIVITY.RECORD-4, SHELL.PAGE-2: an unexpected error is logged under its correlation ID with the stack of each of its causes', async () => {
     const log = logged()
     const cause = new Error('storage/unavailable')
     const error = new Error('collection/unverifiable', { cause })
@@ -256,7 +256,7 @@ describe('the error that ends a request', () => {
     expect(answer).toEqual(unexpected)
   })
 
-  it('ACT-4, SHL-2: a thrown value that is not an Error is logged as a string', async () => {
+  it('ACTIVITY.RECORD-4, SHELL.PAGE-2: a thrown value that is not an Error is logged as a string', async () => {
     const log = logged()
 
     const answer = await handleError({ kind: 'unknown', error: 42 })
@@ -264,7 +264,7 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([[headerOf(answer)], ['42']])
   })
 
-  it('ACT-4, SHL-2: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
+  it('ACTIVITY.RECORD-4, SHELL.PAGE-2: a cause that is not an Error ends the chain, logged as a string, and a stack empty or undefined is not logged', async () => {
     const log = logged()
     const unstacked = new Error('storage/unavailable', { cause: 42 })
     unstacked.stack = undefined
@@ -277,7 +277,7 @@ describe('the error that ends a request', () => {
     expect(log.mock.calls).toEqual([[headerOf(answer)], [error.stack], ['42']])
   })
 
-  it('GRT-5, ACT-4: handleError returns 403 Forbidden for an uncaught PermissionDeniedError, records once, and skips console.error', async () => {
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: handleError returns 403 Forbidden for an uncaught PermissionDeniedError, records once, and skips console.error', async () => {
     const log = logged()
     const error = new PermissionDeniedError('u2', 'db:collection:read', 'test')
 
@@ -288,7 +288,7 @@ describe('the error that ends a request', () => {
     expect(answer).toEqual({ status: 403, message: 'Forbidden' })
   })
 
-  it('ACT-4, SHL-2: a remote function\'s invalid arguments are logged with their correlation ID and issues', async () => {
+  it('ACTIVITY.RECORD-4, SHELL.PAGE-2: a remote function\'s invalid arguments are logged with their correlation ID and issues', async () => {
     const log = logged()
     const issues = [{ message: 'Expected string' }]
 
@@ -298,7 +298,7 @@ describe('the error that ends a request', () => {
     expect(answer).toEqual({ errorId: expect.any(String) })
   })
 
-  it('ACT-4: an app or framework error is not logged', async () => {
+  it('ACTIVITY.RECORD-4: an app or framework error is not logged', async () => {
     const log = logged()
 
     await handleError({ kind: 'app', error: { status: 403, message: 'permission-denied' } })

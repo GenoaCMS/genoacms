@@ -1,6 +1,6 @@
 export interface FunctionSettings {
   functionName?: string
-  /** The Lambda runtime, default `nodejs24.x` (architecture WD12). */
+  /** The Lambda runtime, default `nodejs24.x` (architecture AWS.D-12). */
   runtime?: string
   memory?: number
   timeoutSeconds?: number
@@ -28,10 +28,10 @@ const matches = (value: unknown, pattern: RegExp): boolean => typeof value === '
 interface Rule { key: string, applies: (value: unknown) => boolean, valid: (value: unknown) => boolean, reason: string }
 
 const isGiven = (value: unknown): boolean => value !== undefined
-// AWS-3
+// AWS.SHARED-3
 const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value !== ''
 
-// LMB-3
+// AWS.DEPLOYMENT-3
 const RULES: Rule[] = [
   { key: 'role', applies: isNonEmptyString, valid: value => matches(value, ROLE_ARN), reason: 'role must be an IAM role ARN' },
   { key: 'functionName', applies: isGiven, valid: value => matches(value, FUNCTION_NAME), reason: "functionName must be 1 to 64 letters, digits, '-' or '_'" },
@@ -44,7 +44,7 @@ const RULES: Rule[] = [
 const asRecord = (options: unknown): Record<string, unknown> =>
   typeof options === 'object' && options !== null ? options as Record<string, unknown> : {}
 
-// LMB-3
+// AWS.DEPLOYMENT-3
 export function validateSettings (options: unknown): string[] {
   const record = asRecord(options)
   return RULES
@@ -52,7 +52,7 @@ export function validateSettings (options: unknown): string[] {
     .map(rule => rule.reason)
 }
 
-// LMB-10, WD7
+// AWS.DEPLOYMENT-10, AWS.D-7
 export function functionEnvironment (options: { origin?: string }): Record<string, string> {
   const forwardedHeaders: Record<string, string> = options.origin === undefined
     ? { PROTOCOL_HEADER: 'x-forwarded-proto', HOST_HEADER: 'host' }

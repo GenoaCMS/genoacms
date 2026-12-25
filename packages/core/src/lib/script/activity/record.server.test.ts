@@ -44,13 +44,13 @@ afterEach(() => {
 })
 
 describe('recording an entry', () => {
-  it('ACT-1, LOG-3: without a logging provider nothing is signed or written', async () => {
+  it('ACTIVITY.RECORD-1, ACTIVITY.LOG-3: without a logging provider nothing is signed or written', async () => {
     await recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
 
     expect(keyResolution.getCurrentSigningKey).not.toHaveBeenCalled()
   })
 
-  it('LOG-1, LOG-2, LOG-3: recordActivity signs with the current subordinate key and awaits write', async () => {
+  it('ACTIVITY.LOG-1, ACTIVITY.LOG-2, ACTIVITY.LOG-3: recordActivity signs with the current subordinate key and awaits write', async () => {
     const { records } = recording()
     let release!: () => void
     setLoggingAdapter({ write: async (record) => { await new Promise<void>(resolve => { release = resolve }); records.push(record) } })
@@ -68,7 +68,7 @@ describe('recording an entry', () => {
     expect(records[0].labels).toEqual({ action: 'page.build', subject: 'u1' })
   })
 
-  it('ACT-5, LOG-3: a failing write logs to stderr without throwing or leaking email/token', async () => {
+  it('ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a failing write logs to stderr without throwing or leaking email/token', async () => {
     const lines = captureConsole()
     setLoggingAdapter({ write: async () => { throw new Error('logging/rejected: quota exceeded') } })
 
@@ -79,7 +79,7 @@ describe('recording an entry', () => {
     expect(lines.join('\n')).not.toContain(TOKEN)
   })
 
-  it('ACT-5, LOG-3: a write exceeding 3,000 ms times out cleanly without unhandled rejection', async () => {
+  it('ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a write exceeding 3,000 ms times out cleanly without unhandled rejection', async () => {
     const lines = captureConsole()
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
@@ -109,7 +109,7 @@ describe('recording an entry', () => {
     expect(unhandled).not.toHaveBeenCalled()
   })
 
-  it('LOG-3: a write is given 3000 ms', async () => {
+  it('ACTIVITY.LOG-3: a write is given 3000 ms', async () => {
     const lines = captureConsole()
     vi.useFakeTimers()
     for (const ms of [2_999, 3_000]) {
@@ -122,7 +122,7 @@ describe('recording an entry', () => {
     expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
   })
 
-  it('LOG-3: a fast write leaves no timer', async () => {
+  it('ACTIVITY.LOG-3: a fast write leaves no timer', async () => {
     vi.useFakeTimers()
     setLoggingAdapter(recording().adapter)
 
@@ -131,7 +131,7 @@ describe('recording an entry', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('ACT-5, LOG-3: signing that does not answer is cut at the timeout', async () => {
+  it('ACTIVITY.RECORD-5, ACTIVITY.LOG-3: signing that does not answer is cut at the timeout', async () => {
     const lines = captureConsole()
     vi.useFakeTimers()
     setLoggingAdapter(recording().adapter)
@@ -144,7 +144,7 @@ describe('recording an entry', () => {
     expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
   })
 
-  it('ACT-5: signing that rejects is logged, not thrown', async () => {
+  it('ACTIVITY.RECORD-5: signing that rejects is logged, not thrown', async () => {
     const lines = captureConsole()
     setLoggingAdapter(recording().adapter)
     vi.mocked(keyResolution.getCurrentSigningKey).mockRejectedValueOnce(new Error('signing/current-key-unavailable: k'))

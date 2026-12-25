@@ -237,7 +237,7 @@ const requireCodeMatchingType = (
   return requireDistinctPlatforms(executables.map(buildExecutable))
 }
 
-// PUB-4, CMP-15
+// COMPONENTS.PUBLICATION-4, COMPONENTS.CATALOG-15
 const requirePublishablePropNames = (header: ComponentHeader): void => {
   const violation = propNameViolation(header, { allowEmpty: false })
   if (violation === undefined) return

@@ -147,7 +147,7 @@ afterEach(async () => {
 })
 
 describe('reading object bytes from Cloud Storage', () => {
-  it('STO-14: bytes are requested lazily when reading starts', async () => {
+  it('GCP.STORAGE-14: bytes are requested lazily when reading starts', async () => {
     const server = await servedBy([answering])
     const storage = await adapterWith({ sleep: recordingSleep().resolving })
 
@@ -162,7 +162,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1', async () => {
+  it('GCP.STORAGE-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1', async () => {
     const statuses: Array<[label: string, failure: (status: number) => Reply, status: number]> = [
       ['503 plain', status => failingWith(status, 'unavailable'), 503],
       ['503 gzip', status => failingWithGzip(status, 'unavailable'), 503],
@@ -191,7 +191,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14: retries connection errors before byte 1', async () => {
+  it('GCP.STORAGE-14: retries connection errors before byte 1', async () => {
     const reset = await servedBy([resettingBeforeHeaders, resettingBeforeHeaders, answering])
     const resetSleep = recordingSleep()
     const resetStorage = await adapterWith({ sleep: resetSleep.resolving })
@@ -222,7 +222,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14, STOR-15: fails with service error unchanged after 3 retries or on non-retriable status', async () => {
+  it('GCP.STORAGE-14, CONTRACT.STORAGE-15: fails with service error unchanged after 3 retries or on non-retriable status', async () => {
     const exhausted = await servedBy([failingWith(503, 'still unavailable')])
     const exhaustedSleep = recordingSleep()
     const afterRetries = await readToTheEnd((await (await adapterWith({ sleep: exhaustedSleep.resolving })).getObject(REFERENCE)).data)
@@ -246,7 +246,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14, STOR-15: mid-body socket cut errors without retrying or truncating silently', async () => {
+  it('GCP.STORAGE-14, CONTRACT.STORAGE-15: mid-body socket cut errors without retrying or truncating silently', async () => {
     const partial = BODY.subarray(0, 5000)
     const server = await servedBy([cuttingMidBody(partial), answering])
     const sleep = recordingSleep()
@@ -261,7 +261,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14: reading an object over 64 KB emits no process warning', async () => {
+  it('GCP.STORAGE-14: reading an object over 64 KB emits no process warning', async () => {
     const warnings: Error[] = []
     const recordWarning = (warning: Error): void => { warnings.push(warning) }
     process.on('warning', recordWarning)
@@ -278,7 +278,7 @@ describe('reading object bytes from Cloud Storage', () => {
     await nothingRaisedOutsideData()
   })
 
-  it('STO-14: destroying data during retry backoff cancels further attempts', async () => {
+  it('GCP.STORAGE-14: destroying data during retry backoff cancels further attempts', async () => {
     const server = await servedBy([failingWith(503, 'unavailable')])
     const sleep = recordingSleep()
     const storage = await adapterWith({ sleep: sleep.waiting })

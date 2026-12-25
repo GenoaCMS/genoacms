@@ -96,7 +96,7 @@ const isReadableField = (ctx: AuthContext, collection: string, field: string): b
 const queriedFields = (queryParams: Parameters<typeof getCollection>[1]): string[] =>
   [...queryParams?.where ?? [], ...queryParams?.search ?? []].map(({ field }) => field)
 
-// DOC-9
+// COLLECTIONS.DOCUMENT-9
 const requireReadableQuery = (
   ctx: AuthContext,
   reference: CollectionRef,
@@ -110,7 +110,7 @@ const requireReadableQuery = (
 const withTextSearch = async (reference: CollectionRef, field: SearchableField): Promise<SearchableField> =>
   field.kind === 'text' ? { ...field, textSearch: await getTextSearch(reference, field.name) } : field
 
-// LST-7, DOC-1, DOC-2
+// COLLECTIONS.LIST-7, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2
 const getUserSearchableFields = async (ctx: AuthContext, reference: CollectionRef): Promise<SearchableField[]> => {
   requireRead(ctx, reference.name)
   const fields = searchableFieldsOf(reference).filter(({ name }) => isReadableField(ctx, reference.name, name))
@@ -230,7 +230,7 @@ const deleteUserDocument = async (ctx: AuthContext, reference: DocumentRef) => {
   return await recordChange(ctx, 'document.delete', target, target, async () => await remove(ctx, reference))
 }
 
-/** Deletes the documents all at once and records the selection (ACT-2). */
+/** Deletes the documents all at once and records the selection (ACTIVITY.RECORD-2). */
 const deleteUserDocuments = async (ctx: AuthContext, collection: DocumentRef['collection'], ids: string[]): Promise<SelectionOutcome<string>> => {
   const outcome = await allAtOnce(ids, async id => await remove(ctx, { collection, id }))
   await recordSelection(ctx, 'document.delete', documents => ({ collection: collection.name, documents }), outcome)

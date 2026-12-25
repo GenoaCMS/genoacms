@@ -2,7 +2,7 @@ import type { SignedEnvelope } from '#lib/script/signing/envelope.js'
 
 const PROTOCOL = 'genoacms.preview.v1'
 
-/** DRF-3: a locally signed draft with the grant that lets the frame verify it. */
+/** COMPONENTS.PREVIEW-3: a locally signed draft with the grant that lets the frame verify it. */
 interface PreviewDraft {
   envelope: SignedEnvelope
   grant: SignedEnvelope
@@ -43,7 +43,7 @@ const isSuperseded = (held: PreviewDraft | undefined, draft: PreviewDraft): bool
 
 const isHeldWhenObtained = (draft: PreviewDraft, obtained: Obtained): boolean => obtained === 'saved' || !draft.built
 
-/** DRF-3: the draft held once `draft` is obtained. */
+/** COMPONENTS.PREVIEW-3: the draft held once `draft` is obtained. */
 const heldAfter = (held: PreviewDraft | undefined, draft: PreviewDraft, obtained: Obtained): PreviewDraft | undefined =>
   !isSuperseded(held, draft) && isHeldWhenObtained(draft, obtained) ? draft : held
 
@@ -51,7 +51,7 @@ const isRecord = (data: unknown): data is Record<string, unknown> => typeof data
 
 const isPreviewMessage = (data: unknown): data is Record<string, unknown> => isRecord(data) && data.protocol === PROTOCOL
 
-/** DRF-3, DRF-4 */
+/** COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4 */
 const openEditorChannel = (options: EditorChannelOptions, initiallyHeld?: PreviewDraft): EditorChannel => {
   const newId = options.newId ?? (() => crypto.randomUUID())
   let held = initiallyHeld

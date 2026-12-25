@@ -12,10 +12,10 @@ interface PageDraft {
   root: ReadablePageNode
 }
 
-// PRV-1
+// SDK.PREVIEW-1
 const MEMBERS: ReadonlyArray<keyof PageDraft> = ['draft', 'name', 'signedAt', 'root']
 
-// PRV-1
+// SDK.PREVIEW-1
 const SCALARS: ReadonlyArray<[keyof PageDraft, (value: JsonValue) => boolean]> = [
   ['draft', value => value === true],
   ['name', value => typeof value === 'string' && value !== ''],

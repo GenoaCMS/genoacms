@@ -62,7 +62,7 @@ const linkToURL = async (link: LinkAttributeValue, reads: BuildReads): Promise<s
 const linksToURLs = async (links: LinksAttributeValue, reads: BuildReads): Promise<Array<string>> =>
   await Promise.all(links.map(async link => await linkToURL(link, reads)))
 
-/** DRF-1: the public URL of a stored object, empty when it has none. */
+/** COMPONENTS.PREVIEW-1: the public URL of a stored object, empty when it has none. */
 const getStorageResourceURL = async (reference: ObjectReference) => {
   let url: string
   try {
@@ -106,7 +106,7 @@ const attributeDataToNodeValue = async (
       return await linksToURLs(data.value as LinksAttributeValue, reads)
     case 'storageResource':
       return await storageResourcesToURLs(data.value as StorageResourcesAttributeValue)
-    case 'documentReference': // TRE-5
+    case 'documentReference': // COMPONENTS.TREE-5
       return data.value as DocumentReferencesAttributeValue
     case 'components':
       return await componentNodesToReadableNodes(data.value as Array<ComponentNodeReference>, componentNodes, reads)
@@ -143,7 +143,7 @@ const publishedReference = async (
   ])
   // A node referencing a header that is gone is one nothing can be said about. Read as prebuilt and
   // left unpinned, which is the shape a consumer refuses rather than renders.
-  if (header === null) return { type: 'prebuilt' } // TRE-2, ND14
+  if (header === null) return { type: 'prebuilt' } // COMPONENTS.TREE-2, COMPONENTS.D-14
   const published = settledValue(publication)
   if (published === null) return { type: header.type }
   return { type: header.type, uid: entryReference, publicationId: published.publicationId }
@@ -182,7 +182,7 @@ const requireSlotsAtMinimum = (node: ComponentNode, header: ComponentHeader): vo
   }
 }
 
-// TRE-1
+// COMPONENTS.TREE-1
 const requireEverySlotAtMinimum = async (componentNodes: ComponentNodes, reads: BuildReads): Promise<void> => {
   for (const node of Object.values(componentNodes)) {
     const header = await reads.header(node.entryReference)

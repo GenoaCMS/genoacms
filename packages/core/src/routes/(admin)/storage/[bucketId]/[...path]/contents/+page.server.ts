@@ -39,17 +39,17 @@ const delimiter = host.pathDelimiter
 
 const directoryOf = (path: string | undefined): string => directoryOfRoute(path ?? '', delimiter)
 
-// BRW-2
+// STORAGE.BROWSER-2
 const backLinkOf = (bucket: string, directory: string): string =>
   directory === '' ? '/storage' : routeOfDirectory(bucket, parentOf(directory), delimiter)
 
-// BRW-16
+// STORAGE.BROWSER-16
 const refusalByStorage = (caught: unknown) => {
   logErrorWithId(caught, randomUUID())
   return fail(403, { reason: 'storage-access-denied' })
 }
 
-// BRW-16, ACT-4
+// STORAGE.BROWSER-16, ACTIVITY.RECORD-4
 const refusalOf = async (ctx: AuthContext, caught: unknown) => {
   if (caught instanceof PermissionDeniedError) {
     await recordDenial(ctx, caught)
@@ -68,7 +68,7 @@ const refusingWith403 = async <T>(ctx: AuthContext, act: () => Promise<T>) => {
   }
 }
 
-// BRW-14
+// STORAGE.BROWSER-14
 const reported = <T>(outcome: SelectionOutcome<T>, nameOf: (item: T) => string) => {
   const result = bulkResultOf(outcome, nameOf)
   return result.failed.length === 0 ? undefined : fail(500, result)
@@ -100,7 +100,7 @@ export const load = async ({ params, locals }) => {
     }
   } catch (caught) {
     if (caught instanceof PermissionDeniedError) {
-      await recordDenial(ctx, caught) // ACT-4
+      await recordDenial(ctx, caught) // ACTIVITY.RECORD-4
       error(403, 'permission-denied')
     }
     throw caught
@@ -108,7 +108,7 @@ export const load = async ({ params, locals }) => {
 }
 
 export const actions = {
-  // BRW-7, BRW-13
+  // STORAGE.BROWSER-7, STORAGE.BROWSER-13
   createDirectory: async ({ params, request, locals }) => {
     const ctx = requireAuthContext(locals)
     const name = (await request.formData()).get('directoryName')
@@ -117,7 +117,7 @@ export const actions = {
     const reference = { bucket: params.bucketId, name: `${directoryOf(params.path)}${name}/` }
     return await refusingWith403(ctx, async () => { await createUserDirectory(ctx, reference) })
   },
-  // BRW-6, BRW-13, BRW-14
+  // STORAGE.BROWSER-6, STORAGE.BROWSER-13, STORAGE.BROWSER-14
   uploadObject: async ({ params, request, locals }) => {
     const ctx = requireAuthContext(locals)
     const files = (await request.formData()).getAll('files').filter((file): file is File => file instanceof File)
@@ -130,7 +130,7 @@ export const actions = {
       return reported(await uploadUserObjects(ctx, uploads), referenceName)
     })
   },
-  // BRW-9, BRW-11, BRW-14
+  // STORAGE.BROWSER-9, STORAGE.BROWSER-11, STORAGE.BROWSER-14
   move: async ({ params, request, locals }) => {
     const ctx = requireAuthContext(locals)
     const value = (await request.formData()).get('contents')
@@ -142,13 +142,13 @@ export const actions = {
       .filter(reference => reference.bucket === params.bucketId && parentOf(reference.name) !== directory)
       .map(reference => ({ reference, destination: `${directory}${lastLevelOf(reference.name)}` }))
     return await refusingWith403(ctx, async () => {
-      // BRW-9, ACT-4
+      // STORAGE.BROWSER-9, ACTIVITY.RECORD-4
       requireUserWrites(ctx, moves.flatMap(({ reference, destination }) => [reference, { bucket: reference.bucket, name: destination }]))
       return reported(await moveUserItems(ctx, directory, moves, ({ reference }) =>
         isBelowItself(reference, directory) ? new Error(`storage/below-itself: ${reference.name}`) : undefined), referenceName)
     })
   },
-  // BRW-8, BRW-13
+  // STORAGE.BROWSER-8, STORAGE.BROWSER-13
   rename: async ({ params, request, locals }) => {
     const ctx = requireAuthContext(locals)
     const data = await request.formData()
@@ -164,7 +164,7 @@ export const actions = {
     const destination = `${directory}${newName}${isDirectory ? '/' : ''}`
     return await refusingWith403(ctx, async () => { await moveOne(ctx, reference, destination) })
   },
-  // BRW-10, BRW-11, BRW-14
+  // STORAGE.BROWSER-10, STORAGE.BROWSER-11, STORAGE.BROWSER-14
   delete: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
     const value = (await request.formData()).get('contents')

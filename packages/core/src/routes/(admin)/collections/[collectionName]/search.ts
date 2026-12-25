@@ -41,7 +41,7 @@ const REQUIRED: Record<TextSearch['match'], string> = {
   words: 'have the words'
 }
 
-// LST-7
+// COLLECTIONS.LIST-7
 function searchValuesOf (address: URLSearchParams): SearchValues {
   const values = new Map<string, string>()
   for (const [name, value] of address) {
@@ -52,7 +52,7 @@ function searchValuesOf (address: URLSearchParams): SearchValues {
   return [...values].map(([field, value]) => ({ field, value }))
 }
 
-// LST-7
+// COLLECTIONS.LIST-7
 function filledIn (values: SearchValues, fields: SearchableField[]): SearchValues {
   const choices = new Set(fields.filter(field => field.kind === 'choice').map(field => field.name))
   return values
@@ -63,7 +63,7 @@ function filledIn (values: SearchValues, fields: SearchableField[]): SearchValue
 const searchParameterNames = (address: URLSearchParams): string[] =>
   [...address.keys()].filter(name => name.startsWith(PARAMETER_PREFIX))
 
-// LST-7
+// COLLECTIONS.LIST-7
 function addressWith (url: URL, values: SearchValues): string {
   const address = new URLSearchParams(url.searchParams)
   for (const name of searchParameterNames(address)) address.delete(name)
@@ -77,21 +77,21 @@ const matchesCase = ({ textSearch }: SearchableField): boolean => textSearch?.ig
 const matchedName = ({ name, textSearch }: SearchableField): string =>
   `${name} ${textSearch === undefined ? 'is' : MATCH_WORDING[textSearch.match]}`
 
-// LST-7
+// COLLECTIONS.LIST-7
 const labelOf = (field: SearchableField): string =>
   `${matchedName(field)}${matchesCase(field) ? ', case-sensitive' : ''}`
 
-// LST-7
+// COLLECTIONS.LIST-7
 const placeholderOf = (field: SearchableField): string => `${matchedName(field)}…`
 
-// LST-7
+// COLLECTIONS.LIST-7
 function hintOf (field: SearchableField): string {
   if (field.textSearch === undefined) return ''
   const found = `Finds a ${field.name} that ${HINTED[field.textSearch.match]}.`
   return `${found}${matchesCase(field) ? ' Capital letters matter.' : ''} Press Enter to search.`
 }
 
-// LST-7
+// COLLECTIONS.LIST-7
 function requirementOf (field: SearchableField, text: string): string {
   if (field.textSearch === undefined) return ''
   const required = `${field.name} has to ${REQUIRED[field.textSearch.match]} “${text}”`
@@ -105,7 +105,7 @@ const inputOf = (field: SearchableField): SearchInput => ({
   ...(field.textSearch === undefined ? {} : { textSearch: field.textSearch })
 })
 
-// LST-7
+// COLLECTIONS.LIST-7
 function layoutOf (fields: SearchableField[], idField: string): SearchLayout {
   const documentId: SearchInput = { field: idField, label: 'Document id', kind: 'value' }
   const choices = fields.filter(field => field.kind === 'choice')

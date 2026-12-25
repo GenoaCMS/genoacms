@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { fromBase64 } from './envelope.js'
 import type { JsonValue } from './canonical.js'
 
-// REG-1, REG-2
+// SIGNING.REGISTRY-1, SIGNING.REGISTRY-2
 
 /** A key the manifest lists. Its public key is in its key file, bound by `digest`. */
 interface RegistryKey {
@@ -21,7 +21,7 @@ interface KeyRegistry {
   keys: RegistryKey[]
 }
 
-/** A key file, `.genoacms/keys/public/<keyId>.json`, as it is stored (REG-2). */
+/** A key file, `.genoacms/keys/public/<keyId>.json`, as it is stored (SIGNING.REGISTRY-2). */
 interface KeyFile {
   keyId: string
   alg: 'ML-DSA-65'
@@ -48,7 +48,7 @@ const toHex = (bytes: Uint8Array): string =>
 const digestOf = (publicKey: Uint8Array): string => toHex(sha256(publicKey))
 
 /**
- * `keyId = SHA-256(publicKey)`, lowercase hex, first 16 characters (ENV-4).
+ * `keyId = SHA-256(publicKey)`, lowercase hex, first 16 characters (SIGNING.ENVELOPE-4).
  */
 const deriveKeyId = (publicKey: Uint8Array): string => digestOf(publicKey).slice(0, 16)
 
@@ -120,7 +120,7 @@ const rejectCurrent = (keys: RegistryKey[], current: string): string | undefined
   return undefined
 }
 
-/** VFY-3: a verified manifest payload by every rule of REG-1, or the first rule it breaks. */
+/** SIGNING.VERIFY-3: a verified manifest payload by every rule of SIGNING.REGISTRY-1, or the first rule it breaks. */
 const readRegistry = (payload: JsonValue): KeyRegistry | string => {
   if (!isPlainObject(payload)) return 'registry-not-an-object'
   const header = rejectHeader(payload)
@@ -150,7 +150,7 @@ const hasExactlyTheMembers = (candidate: unknown): candidate is Record<string, u
   Object.keys(candidate).length === KEY_FILE_MEMBERS.length &&
   KEY_FILE_MEMBERS.every(name => name in candidate)
 
-/** REG-2: the key a listed entry's file holds, or the first member that does not match. */
+/** SIGNING.REGISTRY-2: the key a listed entry's file holds, or the first member that does not match. */
 const readKeyFile = (entry: RegistryKey, candidate: unknown): ResolvedKey | string => {
   if (!hasExactlyTheMembers(candidate)) return keyFileMismatch(entry, 'shape')
   if (candidate.keyId !== entry.keyId) return keyFileMismatch(entry, 'keyId')

@@ -31,7 +31,7 @@ function exitingWith (code) {
 }
 
 describe('dev', () => {
-  test('CLI-6: runs vite dev --host with core\'s Vite, in core', async () => {
+  test('CLI.COMMAND-6: runs vite dev --host with core\'s Vite, in core', async () => {
     const coreDir = coreWithVite()
 
     exitingWith(0)

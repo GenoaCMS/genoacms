@@ -25,12 +25,12 @@ import { recordChange, recordSelection } from '#lib/script/activity/record.serve
 import { eachInTurn, type SelectionOutcome } from '#lib/script/activity/selections.js'
 import type { ActivityTarget } from '#lib/script/activity/entry.js'
 
-// BD1, BD2, BD4, STS-2, STS-3, STS-5
+// STORAGE.D-1, STORAGE.D-2, STORAGE.D-4, STORAGE.BUCKET-2, STORAGE.BUCKET-3, STORAGE.BUCKET-5
 
 const INTERNAL_STATE = '.genoacms/'
 const INTERNAL_STATE_NAME = '.genoacms'
 
-/** Raised when a user operation would change the CMS's own state (STS-5). */
+/** Raised when a user operation would change the CMS's own state (STORAGE.BUCKET-5). */
 class InternalReadOnlyError extends Error {
   readonly reference: ObjectReference
 
@@ -46,12 +46,12 @@ type UserPermission = 'read' | 'write' | 'delete'
 const requireOn = (ctx: AuthContext, permission: UserPermission, bucket: string): void =>
   requirePermission(ctx, `storage:bucket:${permission}`, bucket)
 
-// STS-5
+// STORAGE.BUCKET-5
 const isInternalState = ({ bucket, name }: ObjectReference): boolean =>
   bucket === defaultBucketId &&
   (name.startsWith(INTERNAL_STATE) || name === INTERNAL_STATE_NAME || (isDirectoryReference(name) && INTERNAL_STATE.startsWith(name)) || name === '')
 
-// STS-5
+// STORAGE.BUCKET-5
 const requireWritable = (...references: ObjectReference[]): void => {
   const internal = references.find(isInternalState)
   if (internal !== undefined) throw new InternalReadOnlyError(internal)
@@ -64,15 +64,15 @@ const requireChange = (ctx: AuthContext, permission: UserPermission, ...referenc
 
 const destinationOf = (reference: ObjectReference, name: string): ObjectReference => ({ bucket: reference.bucket, name })
 
-// STS-1, BD3
+// STORAGE.BUCKET-1, STORAGE.D-3
 const getUserBucketReferences = (ctx: AuthContext) =>
   getBucketReferences().filter(bucket => hasAnyPermissionOn(ctx, 'bucket', bucket.name))
 
-/** Checks every reference as a write would, the permission first, before any is written (BRW-16). */
+/** Checks every reference as a write would, the permission first, before any is written (STORAGE.BROWSER-16). */
 const requireUserWrites = (ctx: AuthContext, references: ObjectReference[]): void =>
   requireChange(ctx, 'write', ...references)
 
-/** Checks every reference as a delete would, the permission first, before any is deleted (BRW-16). */
+/** Checks every reference as a delete would, the permission first, before any is deleted (STORAGE.BROWSER-16). */
 const requireUserDeletes = (ctx: AuthContext, references: ObjectReference[]): void =>
   requireChange(ctx, 'delete', ...references)
 
@@ -98,7 +98,7 @@ const listUserDirectory = async (ctx: AuthContext, reference: ObjectReference, p
 
 const SIGNED_URL_LIFETIME_MS = 3_600_000
 
-// STS-7
+// STORAGE.BUCKET-7
 const getUserSignedURL = async (ctx: AuthContext, reference: ObjectReference): Promise<{ url: string, expiresAt: Date }> => {
   requireOn(ctx, 'read', reference.bucket)
   const expiresAt = new Date(Date.now() + SIGNED_URL_LIFETIME_MS)
@@ -161,7 +161,7 @@ const inBucket = <T> ({ done, failed }: SelectionOutcome<T>, bucket: string, ref
   failed: failed.filter(({ item }) => referenceOf(item).bucket === bucket)
 })
 
-/** Records a storage selection once per bucket it reached, in the order the buckets first appear (ACT-2, AU15). */
+/** Records a storage selection once per bucket it reached, in the order the buckets first appear (ACTIVITY.RECORD-2, ACTIVITY.U-15). */
 async function recordPerBucket<T> (
   ctx: AuthContext,
   action: string,
@@ -180,7 +180,7 @@ const uploadReference = ({ reference }: Upload): ObjectReference => reference
 const moveReference = ({ reference }: Move): ObjectReference => reference
 const itself = (reference: ObjectReference): ObjectReference => reference
 
-/** Uploads in turn, carrying on past a failure, and records the selection per bucket (ACT-2, AU15). */
+/** Uploads in turn, carrying on past a failure, and records the selection per bucket (ACTIVITY.RECORD-2, ACTIVITY.U-15). */
 const uploadUserObjects = async (ctx: AuthContext, uploads: Upload[]): Promise<SelectionOutcome<Upload>> => {
   const outcome = await eachInTurn(uploads, async ({ reference, data }) => await upload(ctx, reference, data))
   await recordPerBucket(ctx, 'storage.upload', uploads, uploadReference, outcome)
@@ -189,7 +189,7 @@ const uploadUserObjects = async (ctx: AuthContext, uploads: Upload[]): Promise<S
 
 /**
  * Moves into `directory` in turn, carrying on past a failure, and records the selection. A move
- * `refuse` answers with an error fails as an item (ACT-2).
+ * `refuse` answers with an error fails as an item (ACTIVITY.RECORD-2).
  */
 const moveUserItems = async (ctx: AuthContext, directory: string, moves: Move[], refuse: (move: Move) => Error | undefined): Promise<SelectionOutcome<Move>> => {
   const outcome = await eachInTurn(moves, async move => {
@@ -201,14 +201,14 @@ const moveUserItems = async (ctx: AuthContext, directory: string, moves: Move[],
   return outcome
 }
 
-/** Deletes in turn, carrying on past a failure, and records the selection per bucket (ACT-2, AU15). */
+/** Deletes in turn, carrying on past a failure, and records the selection per bucket (ACTIVITY.RECORD-2, ACTIVITY.U-15). */
 const deleteUserItems = async (ctx: AuthContext, references: ObjectReference[]): Promise<SelectionOutcome<ObjectReference>> => {
   const outcome = await eachInTurn(references, async reference => await deleteItem(ctx, reference))
   await recordPerBucket(ctx, 'storage.delete', references, itself, outcome)
   return outcome
 }
 
-// STS-4
+// STORAGE.BUCKET-4
 const processUserDirectoryContents = async (ctx: AuthContext, bucketId: string, contents: DirectoryContents) => {
   requireOn(ctx, 'read', bucketId)
   const processed = await processDirectoryContents(bucketId, contents)

@@ -30,7 +30,7 @@ async function resolveVerificationKey (keyId: string): Promise<KeyResolution> {
   return await resolver.resolve(keyId)
 }
 
-/** REG-7: how long signing keeps its copies of the manifest and the policy. */
+/** SIGNING.REGISTRY-7: how long signing keeps its copies of the manifest and the policy. */
 const SIGNING_STATE_MAX_AGE_MS = 60_000
 
 const resolver = new KeyResolver(
@@ -57,7 +57,7 @@ const state: SigningState = {
   derived: new Map()
 }
 
-/** REG-7: the next signing reads the manifest and the policy again. */
+/** SIGNING.REGISTRY-7: the next signing reads the manifest and the policy again. */
 function markSigningStateStale (): void {
   state.generation++
   state.readAt = undefined
@@ -90,7 +90,7 @@ async function refresh (): Promise<void> {
   await state.refreshing.done
 }
 
-// REG-7
+// SIGNING.REGISTRY-7
 async function readCopies (started: number): Promise<void> {
   resolver.invalidate()
   const registry = await registryUnlessSuperseded(started)
@@ -102,7 +102,7 @@ async function readCopies (started: number): Promise<void> {
   state.readAt = Date.now()
 }
 
-// REG-7
+// SIGNING.REGISTRY-7
 async function registryUnlessSuperseded (started: number): Promise<KeyManifest | undefined> {
   try {
     return await resolver.getRegistry()
@@ -124,7 +124,7 @@ function forgetRevoked (registry: KeyManifest): void {
   for (const entry of registry.keys.filter(isRevoked)) state.derived.delete(entry.keyId)
 }
 
-// REG-7, POL-3
+// SIGNING.REGISTRY-7, SIGNING.POLICY-3
 async function registryAfterDueRotation (): Promise<KeyManifest> {
   const registry = await resolver.getRegistry()
   const entry = currentKey(registry)
@@ -146,7 +146,7 @@ function isDueByStoredPolicy (createdAt: number): boolean {
   return isRotationDue(governing.policy, createdAt, Date.now())
 }
 
-// REG-7
+// SIGNING.REGISTRY-7
 async function derivedKey (keyId: string): Promise<SigningKey> {
   const known = state.derived.get(keyId)
   if (known !== undefined) return await known
@@ -171,7 +171,7 @@ async function getRegistry (): Promise<KeyManifest> {
   return await resolver.getRegistry()
 }
 
-// REG-7, YF12
+// SIGNING.REGISTRY-7, SIGNING.F-12
 function forgetSigningState (): void {
   resolver.invalidate()
   markSigningStateStale()

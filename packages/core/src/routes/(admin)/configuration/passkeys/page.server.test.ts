@@ -197,7 +197,7 @@ describe('the route of My passkeys', () => {
     { name: 'a config without passkeys', provider: 'passkey', configured: false, authorized: true }
   ]
 
-  it.each(ABSENT)('PKY-12: without a session of passkey the address does not exist: $name', async ({ provider, configured: present, authorized }) => {
+  it.each(ABSENT)('PASSKEYS.KEY-12: without a session of passkey the address does not exist: $name', async ({ provider, configured: present, authorized }) => {
     const session = await sessionOfAda(provider)
     if (!present) configured.passkeys = undefined
     const before = memory.text(PATH)
@@ -208,7 +208,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-12, ENF-2: a person who is not known any more gets nothing', async () => {
+  it('PASSKEYS.KEY-12, ACCESS.CHECK-2: a person who is not known any more gets nothing', async () => {
     const session = await sessionOfAda()
     const before = memory.text(PATH)
 
@@ -218,7 +218,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-12: the page needs no permission', async () => {
+  it('PASSKEYS.KEY-12: the page needs no permission', async () => {
     const session = await sessionOfAda()
 
     const page = await load({ session })
@@ -240,7 +240,7 @@ describe('the route of My passkeys', () => {
     { name: 'an old session', age: 11 * MINUTE_MS, members: {}, reason: 'sign-in-again' }
   ]
 
-  it.each(REFUSED_ADDITIONS)('PKY-12: the form gives the reason why a passkey was not added: $name', async ({ age, members, reason }) => {
+  it.each(REFUSED_ADDITIONS)('PASSKEYS.KEY-12: the form gives the reason why a passkey was not added: $name', async ({ age, members, reason }) => {
     const session = await sessionOfAda('passkey', age)
     const submitted = { name: 'Tablet', credential: await newPasskeyFor(session), ...members }
     const before = memory.text(PATH)
@@ -257,7 +257,7 @@ describe('the route of My passkeys', () => {
     expect(families()).toEqual([])
   }
 
-  it('PKY-12, PKY-11: removing signs the person out here too', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-11: removing signs the person out here too', async () => {
     const session = await sessionOfAda()
 
     await expectSignedOut(session, () => act({ session }, 'remove', { id: LAPTOP.id }))
@@ -277,7 +277,7 @@ describe('the route of My passkeys', () => {
     { name: 'the document cannot be written', fail: () => { mockedStorage.refuse('uploadObject', PATH, 'storage unreachable') }, cause: 'storage unreachable' }
   ]
 
-  it.each(OUTAGES)('PKY-3, PKY-11: during an outage removing says that passkeys are unavailable: $name', async ({ fail, cause }) => {
+  it.each(OUTAGES)('PASSKEYS.KEY-3, PASSKEYS.KEY-11: during an outage removing says that passkeys are unavailable: $name', async ({ fail, cause }) => {
     const session = await sessionOfAda()
     const before = memory.text(PATH)
     fail()
@@ -313,7 +313,7 @@ describe('the route of My passkeys', () => {
     { name: 'one that is gone', age: 0, arrange: () => {}, id: 'Z29uZQ', reason: 'passkeys/not-found' },
     { name: 'an old session', age: MINUTES_11, arrange: () => {}, id: LAPTOP.id, reason: 'passkeys/sign-in-again' },
     { name: 'a document that stays busy', age: 0, arrange: keepOutrunningWrites, id: LAPTOP.id, reason: 'passkeys/busy' }
-  ])('PKY-3, PKY-11: a refused removal keeps its reason: $name', async ({ age, arrange, id, reason }) => {
+  ])('PASSKEYS.KEY-3, PASSKEYS.KEY-11: a refused removal keeps its reason: $name', async ({ age, arrange, id, reason }) => {
     const session = await sessionOfAda('passkey', age)
     arrange()
     const before = memory.text(PATH)
@@ -325,7 +325,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-3, PKY-12: adding says that passkeys are unavailable while the session record cannot be read', async () => {
+  it('PASSKEYS.KEY-3, PASSKEYS.KEY-12: adding says that passkeys are unavailable while the session record cannot be read', async () => {
     const session = await sessionOfAda()
     const submitted = { name: 'Tablet', credential: await newPasskeyFor(session) }
     const before = memory.text(PATH)
@@ -340,7 +340,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-13: signing in again leaves the session', async () => {
+  it('PASSKEYS.KEY-13: signing in again leaves the session', async () => {
     const session = await sessionOfAda('passkey', 11 * MINUTE_MS)
     expect(await load({ session })).toMatchObject({ recent: false })
     const before = memory.text(PATH)
@@ -350,7 +350,7 @@ describe('the route of My passkeys', () => {
     expect(memory.text(PATH)).toBe(before)
   })
 
-  it('PKY-12, PKY-3: while the passkeys cannot be read the page says so', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-3: while the passkeys cannot be read the page says so', async () => {
     const session = await sessionOfAda()
     memory.set(PATH, 'not json {')
 
@@ -359,7 +359,7 @@ describe('the route of My passkeys', () => {
     expect(written.join('\n')).toContain('passkeys/damaged')
   })
 
-  it('PKY-12, PKY-3: while the session record cannot be read the page says so', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-3: while the session record cannot be read the page says so', async () => {
     const session = await sessionOfAda()
     mockedStorage.refuse('getObject', SESSIONS, 'storage unreachable')
 

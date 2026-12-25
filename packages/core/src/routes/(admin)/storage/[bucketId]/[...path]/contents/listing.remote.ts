@@ -11,7 +11,7 @@ interface NextPageRequest {
   pageToken: string
 }
 
-// BRW-15, STS-4, BRW-16, ACT-4
+// STORAGE.BROWSER-15, STORAGE.BUCKET-4, STORAGE.BROWSER-16, ACTIVITY.RECORD-4
 export const nextPage = query('unchecked', async ({ bucket, directory, pageToken }: NextPageRequest) => {
   const ctx = requireAuthContext(getRequestEvent().locals)
   try {

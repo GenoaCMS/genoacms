@@ -15,7 +15,7 @@ import {
 } from '#@genoacms/sveltekit-adapter-cloud-run-functions';
 import { requestUrl, clientAddress, readStartupEnvironment } from './request.js';
 
-// ADP-7, ADP-8
+// GCP.SVELTEKIT-7, GCP.SVELTEKIT-8
 const { xffDepth: xff_depth } = readStartupEnvironment(process.env, env_prefix);
 
 const asset_dir = `${dir}/client${base}`;
@@ -47,7 +47,7 @@ function serve(path, client = false) {
 	);
 }
 
-// ADP-5
+// GCP.SVELTEKIT-5
 /** @returns {import('polka').Middleware} */
 function serve_prerendered() {
 	const handler = serve(path.join(dir, 'prerendered'));
@@ -58,7 +58,7 @@ function serve_prerendered() {
 		try {
 			pathname = decodeURIComponent(pathname);
 		} catch {
-			// ADP-5
+			// GCP.SVELTEKIT-5
 		}
 
 		if (prerendered.has(pathname)) {
@@ -75,7 +75,7 @@ function serve_prerendered() {
 	};
 }
 
-// ADP-5
+// GCP.SVELTEKIT-5
 /**
  * @param {import('http').IncomingMessage & { rawBody?: Uint8Array<ArrayBuffer> }} cloudRunRequest
  * @returns {Request}

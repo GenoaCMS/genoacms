@@ -6,7 +6,7 @@ import type {
 } from '../verify/publication.js'
 import type { ReadablePageNode, DocumentReference } from '../verify/pageTree.js'
 
-// RSL-1, FD1, FD2
+// SDK.RESOLVE-1, SDK.D-1, SDK.D-2
 
 /** One value a resolved node carries. */
 type ResolvedValue =
@@ -37,14 +37,14 @@ interface ResolvedNodeBase {
   name: string
   uid: string
   publicationId: string
-  /** Which node of the editor's working tree this is, in a preview draft only (PRV-5). */
+  /** Which node of the editor's working tree this is, in a preview draft only (SDK.PREVIEW-5). */
   nodeUid?: string
 }
 
 /** A node of a component the consuming application supplies. */
 interface ResolvedPrebuiltNode extends ResolvedNodeBase {
   type: 'prebuilt'
-  /** Keyed by prop name (PBL-2). */
+  /** Keyed by prop name (SDK.PUBLICATION-2). */
   values: Record<string, ResolvedValue>
   /** The keys of `values` that hold child nodes. */
   slots: string[]
@@ -54,7 +54,7 @@ interface ResolvedPrebuiltNode extends ResolvedNodeBase {
 /** A node of a component written in the CMS. */
 interface ResolvedDynamicNode extends ResolvedNodeBase {
   type: 'dynamic'
-  /** In parameter order (PBL-2). */
+  /** In parameter order (SDK.PUBLICATION-2). */
   values: ResolvedValue[]
   /** The indices of `values` that hold child nodes. */
   slots: number[]
@@ -75,12 +75,12 @@ type Resolution =
   | { ok: true, value: ResolvedNode }
   | { ok: false, reason: string }
 
-// RSL-1
+// SDK.RESOLVE-1
 type BoundValues =
   | { ok: true, values: ResolvedValue[], slots: number[] }
   | { ok: false, reason: string }
 
-// PBL-1
+// SDK.PUBLICATION-1
 type Publication =
   | { ok: true, value: { publication: ComponentPublication, executable?: PublishedExecutable } }
   | { ok: false, reason: string }
@@ -89,11 +89,11 @@ const refuse = (reason: string): Resolution => ({ ok: false, reason })
 
 const ignoreUntilAwaited = (): void => {}
 
-// RSL-3
+// SDK.RESOLVE-3
 const documentList = (documents: unknown[]): readonly unknown[] =>
   Object.freeze(documents.filter(document => document !== undefined))
 
-// RSL-3
+// SDK.RESOLVE-3
 const missingResolvers = (tree: ReadablePageNode, documents: DocumentResolvers): string[] => {
   const referenced = [...walkTree(tree)]
     .flatMap(node => Object.values(node.data).filter(isReferenceList).flat())
@@ -102,7 +102,7 @@ const missingResolvers = (tree: ReadablePageNode, documents: DocumentResolvers):
     .filter(collection => !Object.hasOwn(documents, collection) || typeof documents[collection] !== 'function')
 }
 
-// RSL-3
+// SDK.RESOLVE-3
 const documentRequests = (documents: DocumentResolvers): (reference: DocumentReference) => Promise<unknown> => {
   const requests = new Map<string, Promise<unknown>>()
   return async ({ collection, id }) => {
@@ -113,7 +113,7 @@ const documentRequests = (documents: DocumentResolvers): (reference: DocumentRef
   }
 }
 
-// RSL-2
+// SDK.RESOLVE-2
 const slotValues = (node: ResolvedNode): ReadonlyArray<readonly ResolvedNode[]> =>
   node.type === 'prebuilt'
     ? node.slots.map(prop => node.values[prop] as readonly ResolvedNode[])
@@ -156,7 +156,7 @@ const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): stri
   return wanted.filter(name => !dynamic.has(name) && !available.has(name))
 }
 
-// RSL-1, FD3
+// SDK.RESOLVE-1, SDK.D-3
 const resolveTree = async (
   verifier: Verifier, tree: ReadablePageNode, documents: DocumentResolvers
 ): Promise<Resolution> => {
@@ -167,14 +167,14 @@ const resolveTree = async (
 
   const documentFor = documentRequests(documents)
 
-  // RSL-3
+  // SDK.RESOLVE-3
   const documentsFor = async (references: DocumentReference[]): Promise<readonly unknown[]> => {
     const answered: unknown[] = []
     for (const reference of references) answered.push(await documentFor(reference))
     return documentList(answered)
   }
 
-  // RSL-1, FD3
+  // SDK.RESOLVE-1, SDK.D-3
   const cache = new Map<string, Promise<Publication>>()
 
   const publicationFor = async (node: ReadablePageNode): Promise<Publication> => {
@@ -217,7 +217,7 @@ const resolveTree = async (
     return { ok: true, value: verdict.value }
   }
 
-  // RSL-1
+  // SDK.RESOLVE-1
   const valuesFor = async (node: ReadablePageNode, keys: readonly string[]): Promise<BoundValues> => {
     const values: ResolvedValue[] = []
     const slots: number[] = []
@@ -253,7 +253,7 @@ const resolveTree = async (
   const namedValues = (props: AttributeProp[], values: ResolvedValue[]): Record<string, ResolvedValue> =>
     Object.fromEntries(props.map((prop, index) => [prop.name, values[index]]))
 
-  // RSL-1
+  // SDK.RESOLVE-1
   const resolvePrebuilt = async (
     node: ReadablePageNode, identity: ResolvedNodeBase, publication: ComponentPublication
   ): Promise<Resolution> => {
@@ -268,7 +268,7 @@ const resolveTree = async (
     return { ok: true, value: { ...identity, type: 'prebuilt', values, slots } }
   }
 
-  // RSL-1
+  // SDK.RESOLVE-1
   const resolveDynamic = async (
     node: ReadablePageNode, identity: ResolvedNodeBase, publication: ComponentPublication,
     executable: PublishedExecutable

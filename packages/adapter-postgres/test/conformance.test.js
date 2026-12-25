@@ -15,10 +15,10 @@ if (process.env.GENOACMS_TEST_POSTGRES === '1') {
   }
   await recreateConformanceTable(connection)
   const database = runtime.create(connection, { name: 'conformance', resources: ['postgres'] })
-  describe('DATA-2, DATA-3, DATA-4, DATA-5, DATA-6, DATA-7, DATA-8, DATA-9, DATA-10, DATA-12, DATA-13: Postgres conformance', () => {
+  describe('CONTRACT.DATABASE-2, CONTRACT.DATABASE-3, CONTRACT.DATABASE-4, CONTRACT.DATABASE-5, CONTRACT.DATABASE-6, CONTRACT.DATABASE-7, CONTRACT.DATABASE-8, CONTRACT.DATABASE-9, CONTRACT.DATABASE-10, CONTRACT.DATABASE-12, CONTRACT.DATABASE-13: Postgres conformance', () => {
     runDatabaseConformance(database, { collection, prefix: `conformance-${randomUUID()}` })
 
-    it('DATA-13: a text column is searched on a real Postgres', async () => {
+    it('CONTRACT.DATABASE-13: a text column is searched on a real Postgres', async () => {
       const run = `search-${randomUUID()}`
       const created = []
       const titled = async (title) => {

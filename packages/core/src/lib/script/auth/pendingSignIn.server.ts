@@ -13,7 +13,7 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
 import { parsePending, pendingHash, pendingPath, type PendingSignIn } from './pendingSignIn'
 import { providerKeys } from './configuredProviders.server'
 
-// AUTHN-16, CD23
+// CONTRACT.SIGNIN-16, CONTRACT.D-23
 
 const PENDING_DOCUMENT: DocumentType = 'genoacms.pendingSignIn.v1'
 const TOKEN_BYTES = 32

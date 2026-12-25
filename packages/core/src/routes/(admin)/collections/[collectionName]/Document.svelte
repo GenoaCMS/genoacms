@@ -13,7 +13,7 @@
 </script>
 
 <Selectable id={reference.id}>
-  <!-- LST-1 -->
+  <!-- COLLECTIONS.LIST-1 -->
   <a href="{reference.collection.name}/{reference.id}"
     class="grid items-center text-sm group-hover:bg-surface-100-900"
     style:grid-template-columns={gridTemplate(columns)}>

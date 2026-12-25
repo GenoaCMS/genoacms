@@ -71,13 +71,13 @@
     return cause instanceof Error ? cause.message : String(cause)
   }
 
-  // DRF-3
+  // COMPONENTS.PREVIEW-3
   const requestGrant = async (): Promise<Grant> => {
     const issued = await issuePreviewGrant({ page, publicKey: signer.publicKeyBase64 })
     return { ...issued, received: { running: performance.now(), wall: Date.now() } } as Grant
   }
 
-  // DRF-3, NF40
+  // COMPONENTS.PREVIEW-3, COMPONENTS.F-40
   const ageOf = ({ received }: Grant): number => Math.max(performance.now() - received.running, Date.now() - received.wall)
 
   function scheduleRefresh (held: Grant): void {
@@ -138,7 +138,7 @@
     channel?.halted(reason)
   }
 
-  // DRF-3, NF41
+  // COMPONENTS.PREVIEW-3, COMPONENTS.F-41
   function startAgain (): void {
     if (halted) grant = undefined
     halted = false
@@ -146,7 +146,7 @@
     produce(true)
   }
 
-  // DRF-3, NF42
+  // COMPONENTS.PREVIEW-3, COMPONENTS.F-42
   async function onExpired (reason: string): Promise<void> {
     const refused = postedGrant
     if (refused === undefined) return
@@ -176,7 +176,7 @@
     if (box !== null) resizeStart = { x: event.clientX, width: box.offsetWidth }
   }
 
-  // DRF-2: the box is centred, so its right edge moves by half of what its width changes.
+  // COMPONENTS.PREVIEW-2: the box is centred, so its right edge moves by half of what its width changes.
   function resize (event: PointerEvent): void {
     if (resizeStart === undefined) return
     const next = resizeStart.width + 2 * (event.clientX - resizeStart.x)

@@ -81,7 +81,7 @@ vi.mock('#lib/script/storage/storage.server.js', async () => {
   }
 })
 
-/** The providers the real host answers with, for the renewal that runs end to end (AUTHN-7). */
+/** The providers the real host answers with, for the renewal that runs end to end (CONTRACT.SIGNIN-7). */
 const chainProviders: Record<string, { getIdentity: (subject: string) => Promise<{ subject: string, email: string } | null> }> = {}
 const chainCalls: string[][] = []
 
@@ -367,13 +367,13 @@ describe('revoking', () => {
 })
 
 describe('the provider and revalidation', () => {
-  it('AUTHN-6: records the provider in the family', async () => {
+  it('CONTRACT.SIGNIN-6: records the provider in the family', async () => {
     const { familyId } = await sessions.startSession(IDENTITY, 'b')
 
     expect((storedRecord(familyId).payload as { provider: string }).provider).toBe('b')
   })
 
-  it('AUTHN-6: the provider survives a rotation', async () => {
+  it('CONTRACT.SIGNIN-6: the provider survives a rotation', async () => {
     const started = await sessions.startSession(IDENTITY, 'b')
     const first = await sessions.refreshSession(started.familyId, started.token, stillKnown)
     if (first.outcome !== 'refreshed') throw new Error('unreachable')
@@ -387,7 +387,7 @@ describe('the provider and revalidation', () => {
     expect(providers).toEqual(['b'])
   })
 
-  it('AUTHN-6, RES-3: a family written without a provider cannot mint a token carrying one, so it ends and the user signs in again', async () => {
+  it('CONTRACT.SIGNIN-6, ACCESS.RESOLUTION-3: a family written without a provider cannot mint a token carrying one, so it ends and the user signs in again', async () => {
     const olderId = '3b241101-e2bb-4255-8caf-4136c566a962'
     const { sign } = await import('#lib/script/signing/envelope.js')
     const { getCurrentSigningKey } = await import('#lib/script/signing/keyResolution.server.js')
@@ -407,13 +407,13 @@ describe('the provider and revalidation', () => {
     expect(await sessions.loadFamily(olderId)).toBeUndefined()
   })
 
-  it('AUTHN-6, AUTHN-7: a refresh returns the family\'s provider', async () => {
+  it('CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-7: a refresh returns the family\'s provider', async () => {
     const started = await sessions.startSession(IDENTITY, 'b')
 
     expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toMatchObject({ outcome: 'refreshed', provider: 'b' })
   })
 
-  it('AUTHN-7: a gone identity ends the session', async () => {
+  it('CONTRACT.SIGNIN-7: a gone identity ends the session', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
 
     expect(await sessions.refreshSession(started.familyId, started.token, async () => null))
@@ -422,7 +422,7 @@ describe('the provider and revalidation', () => {
     expect((await sessions.refreshSession(started.familyId, started.token, stillKnown)).outcome).toBe('rejected')
   })
 
-  it('AUTHN-7: a gone identity whose family cannot be removed fails the refresh', async () => {
+  it('CONTRACT.SIGNIN-7: a gone identity whose family cannot be removed fails the refresh', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const storage = await import('#lib/script/storage/storage.server.js')
     vi.spyOn(storage, 'deleteInternalObject').mockImplementationOnce(async () => { throw new Error('storage/unavailable') })
@@ -433,7 +433,7 @@ describe('the provider and revalidation', () => {
       .toEqual({ outcome: 'rejected', reason: 'identity-gone' })
   })
 
-  it('AUTHN-7: every rotation is revalidated', async () => {
+  it('CONTRACT.SIGNIN-7: every rotation is revalidated', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const subjects: string[] = []
     let token = started.token
@@ -447,7 +447,7 @@ describe('the provider and revalidation', () => {
     expect(subjects).toEqual(Array(8).fill(SUBJECT))
   })
 
-  it('AUTHN-7: a lost race carries the email revalidation returned', async () => {
+  it('CONTRACT.SIGNIN-7: a lost race carries the email revalidation returned', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const storage = await import('#lib/script/storage/storage.server.js')
     vi.spyOn(storage, 'uploadObject').mockImplementationOnce(async () => { throw new PreconditionFailed('lost the race') })
@@ -457,7 +457,7 @@ describe('the provider and revalidation', () => {
     expect(result).toMatchObject({ outcome: 'concurrent', email: 'ada@new.example.com' })
   })
 
-  it('AUTHN-7: a renewal asks the recorded provider about the family\'s subject', async () => {
+  it('CONTRACT.SIGNIN-7: a renewal asks the recorded provider about the family\'s subject', async () => {
     for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
     chainCalls.length = 0
     chainProviders.a = { getIdentity: async subject => ({ subject, email: 'ada@a.example.com' }) }
@@ -478,7 +478,7 @@ describe('the provider and revalidation', () => {
     expect(payload?.email).toBe(' Ada@B.Example.com ')
   })
 
-  it('AUTHN-7: an unavailable provider keeps the session as it was', async () => {
+  it('CONTRACT.SIGNIN-7: an unavailable provider keeps the session as it was', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const before = objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)
 
@@ -499,7 +499,7 @@ describe('the provider and revalidation', () => {
     vi.spyOn(storage, 'getObject').mockImplementationOnce(object as never)
   }
 
-  it.each(OUTAGES)('AUTHN-7: a session that cannot be read fails the refresh and stays as it was: $name', async ({ object, message }) => {
+  it.each(OUTAGES)('CONTRACT.SIGNIN-7: a session that cannot be read fails the refresh and stays as it was: $name', async ({ object, message }) => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const before = objects.get(`${sessions.sessionsDirectory}/${started.familyId}.json`)
     const revalidate = vi.fn(stillKnown)
@@ -512,7 +512,7 @@ describe('the provider and revalidation', () => {
     expect((await sessions.refreshSession(started.familyId, started.token, stillKnown)).outcome).toBe('refreshed')
   })
 
-  it('AUTHN-7: a session whose signing key cannot be read fails the refresh and stays as it was', async () => {
+  it('CONTRACT.SIGNIN-7: a session whose signing key cannot be read fails the refresh and stays as it was', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const documents = await import('#lib/script/signing/signedDocument.server.js')
     vi.spyOn(documents, 'readSignedDocument').mockImplementationOnce(async () => { throw new Error('registry/unreachable') })
@@ -526,7 +526,7 @@ describe('the provider and revalidation', () => {
     { name: 'absent', stored: undefined },
     { name: 'no JSON', stored: '{"familyId":' },
     { name: 'not signed', stored: '{"familyId":"x"}' }
-  ])('AUTHN-7: a session that is $name is no session', async ({ stored }) => {
+  ])('CONTRACT.SIGNIN-7: a session that is $name is no session', async ({ stored }) => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     const path = `${sessions.sessionsDirectory}/${started.familyId}.json`
     if (stored === undefined) objects.delete(path)
@@ -535,7 +535,7 @@ describe('the provider and revalidation', () => {
     expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
   })
 
-  it('AUTHN-7: a signed session that is not a whole one is no session', async () => {
+  it('CONTRACT.SIGNIN-7: a signed session that is not a whole one is no session', async () => {
     const { sign } = await import('#lib/script/signing/envelope.js')
     const { getCurrentSigningKey } = await import('#lib/script/signing/keyResolution.server.js')
     const started = await sessions.startSession(IDENTITY, PROVIDER)
@@ -545,7 +545,7 @@ describe('the provider and revalidation', () => {
     expect(await sessions.refreshSession(started.familyId, started.token, stillKnown)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
   })
 
-  it('AUTHN-7: a request during a storage outage fails and keeps the cookie, and the next one is signed in', async () => {
+  it('CONTRACT.SIGNIN-7: a request during a storage outage fails and keeps the cookie, and the next one is signed in', async () => {
     for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
     chainProviders.b = { getIdentity: async subject => ({ subject, email: EMAIL }) }
     const started = await sessions.startSession(IDENTITY, 'b')
@@ -563,7 +563,7 @@ describe('the provider and revalidation', () => {
     expect((await authenticateRequest(cookies))?.sub).toBe(SUBJECT)
   })
 
-  it('AUTHN-7: the renewed session carries the current email', async () => {
+  it('CONTRACT.SIGNIN-7: the renewed session carries the current email', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
 
     const result = await sessions.refreshSession(started.familyId, started.token, async () => ({ subject: SUBJECT, email: 'ada@new.example.com' }))
@@ -572,7 +572,7 @@ describe('the provider and revalidation', () => {
     expect((storedRecord(started.familyId).payload as { email: string }).email).toBe('ada@new.example.com')
   })
 
-  it('AUTHN-7: a concurrent presentation calls no provider', async () => {
+  it('CONTRACT.SIGNIN-7: a concurrent presentation calls no provider', async () => {
     const started = await sessions.startSession(IDENTITY, PROVIDER)
     await sessions.refreshSession(started.familyId, started.token, stillKnown)
     const revalidate = vi.fn(stillKnown)
@@ -584,8 +584,8 @@ describe('the provider and revalidation', () => {
   })
 })
 
-describe('the cases CS6 found untested', () => {
-  it('AUTHN-6, AUTHN-7: the family keeps its provider across rotations, also when the email changes', async () => {
+describe('the cases CONTRACT.S-6 found untested', () => {
+  it('CONTRACT.SIGNIN-6, CONTRACT.SIGNIN-7: the family keeps its provider across rotations, also when the email changes', async () => {
     const started = await sessions.startSession(IDENTITY, 'b')
     const providers: Array<string | undefined> = []
     let token = started.token
@@ -603,7 +603,7 @@ describe('the cases CS6 found untested', () => {
     expect(providers).toEqual(Array(8).fill('b'))
   })
 
-  it('AUTHN-7: the grace window carries the family\'s email unchanged', async () => {
+  it('CONTRACT.SIGNIN-7: the grace window carries the family\'s email unchanged', async () => {
     const email = ' Ada@Example.com '
     const started = await sessions.startSession({ subject: SUBJECT, email }, PROVIDER)
     await sessions.refreshSession(started.familyId, started.token, stillKnown)
@@ -615,7 +615,7 @@ describe('the cases CS6 found untested', () => {
 })
 
 describe('a damaged security policy', () => {
-  it('POL-3: a session started while the policy is damaged lasts one day', async () => {
+  it('SIGNING.POLICY-3: a session started while the policy is damaged lasts one day', async () => {
     const policyPath = '.genoacms/security/policy.json'
     const healthy = objects.get(policyPath)
     const day = 24 * 60 * 60 * 1_000
@@ -634,14 +634,14 @@ describe('a damaged security policy', () => {
   })
 })
 
-describe('the cases CS4 found untested', () => {
+describe('the cases CONTRACT.S-4 found untested', () => {
   /** A subject and emails that any trimming, case folding, whitespace collapsing or Unicode normalization would change. */
   const subject = '  S-Ａdá  '
   const email = '  Ａda  Lóve\t@Example.COM '
   const renewed = '  Ｂob  Rénee\t@New.Example.COM '
   const answeringRenewed = async (): Promise<{ subject: string, email: string }> => ({ subject, email: renewed })
 
-  it('AUTHN-7: a renewed email is returned and stored as given', async () => {
+  it('CONTRACT.SIGNIN-7: a renewed email is returned and stored as given', async () => {
     const started = await sessions.startSession({ subject, email }, PROVIDER)
 
     const result = await sessions.refreshSession(started.familyId, started.token, answeringRenewed)
@@ -650,7 +650,7 @@ describe('the cases CS4 found untested', () => {
     expect(storedRecord(started.familyId).payload).toMatchObject({ subject, email: renewed })
   })
 
-  it('AUTHN-7: a lost race and the grace window carry the email and subject as given', async () => {
+  it('CONTRACT.SIGNIN-7: a lost race and the grace window carry the email and subject as given', async () => {
     const started = await sessions.startSession({ subject, email }, PROVIDER)
     const storage = await import('#lib/script/storage/storage.server.js')
     vi.spyOn(storage, 'uploadObject').mockImplementationOnce(async () => { throw new PreconditionFailed('lost the race') })
@@ -663,7 +663,7 @@ describe('the cases CS4 found untested', () => {
       .toMatchObject({ outcome: 'concurrent', subject, email })
   })
 
-  it('AUTHN-7: a renewal asks about the family\'s subject untrimmed, and renews with the email as returned', async () => {
+  it('CONTRACT.SIGNIN-7: a renewal asks about the family\'s subject untrimmed, and renews with the email as returned', async () => {
     for (const key of Object.keys(chainProviders)) Reflect.deleteProperty(chainProviders, key)
     chainCalls.length = 0
     chainProviders.a = { getIdentity: async asked => ({ subject: asked, email: renewed }) }

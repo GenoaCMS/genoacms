@@ -7,7 +7,7 @@ const FLAGS = {
   version: '-v, --version        Show the CLI\'s version.'
 }
 
-/** Every command, in the menu's order, with its default `mode` (LD1, CLI-2). */
+/** Every command, in the menu's order, with its default `mode` (CLI.D-1, CLI.COMMAND-2). */
 const COMMANDS = [
   {
     name: 'init',

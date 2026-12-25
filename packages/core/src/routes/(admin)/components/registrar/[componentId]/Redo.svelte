@@ -2,7 +2,7 @@
   import { enhance } from '$app/forms'
   interface Props {
     futureLength: number
-    /** HIS-2 */
+    /** COMPONENTS.HISTORY-2 */
     version: string
   }
   const { futureLength, version }: Props = $props()

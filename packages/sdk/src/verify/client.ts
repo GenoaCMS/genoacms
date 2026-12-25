@@ -63,12 +63,12 @@ interface VerifierOptions {
    * The value of the secret `GENOACMS_KEY_REGISTRY_SEQUENCE`, stored as
    * `<prefix>__GENOACMS_KEY_REGISTRY_SEQUENCE` under an instance prefix, read by the consumer where
    * it can be.
-   * A manifest with a lower sequence is refused (VFY-2).
+   * A manifest with a lower sequence is refused (SIGNING.VERIFY-2).
    */
   minimumRegistrySequence?: number
 }
 
-/** TRD-1 */
+/** SDK.READ-1 */
 const unreachableOnRejection = async <T>(path: string, request: () => Promise<T>): Promise<T> => {
   try {
     return await request()
@@ -108,7 +108,7 @@ class UnreachableError extends Error {
 /** Where the registry lives. Fixed by the specification, not configurable. */
 const REGISTRY_PATH = '.genoacms/keys/public.json'
 
-/** Where a key's public key lives (REG-2). Fetched only when a document it signed is verified. */
+/** Where a key's public key lives (SIGNING.REGISTRY-2). Fetched only when a document it signed is verified. */
 const keyFilePath = (keyId: string): string => `.genoacms/keys/public/${keyId}.json`
 
 /** Where a published page lives. The CMS's layout, which is why a consumer never assembles one. */
@@ -138,15 +138,15 @@ interface PublishedComponent {
 
 const ignoreUntilAwaited = (): void => {}
 
-/** PRV-4: how many verified grants a verifier remembers, oldest forgotten first. */
+/** SDK.PREVIEW-4: how many verified grants a verifier remembers, oldest forgotten first. */
 const GRANT_CACHE_SIZE = 32
 
-/** PRV-3: how many verified publications a verifier remembers, oldest forgotten first. */
+/** SDK.PREVIEW-3: how many verified publications a verifier remembers, oldest forgotten first. */
 const PUBLICATION_CACHE_SIZE = 256
 
 const hex = (bytes: Uint8Array): string => [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
 
-/** PRV-4: what a grant is remembered by: the digest of the whole envelope, signature included. */
+/** SDK.PREVIEW-4: what a grant is remembered by: the digest of the whole envelope, signature included. */
 const grantCacheKey = (candidate: unknown): string | undefined => {
   if (peekUnverifiedHeader(candidate) === undefined) return undefined
   const { alg, keyId, type, payload, signature } = candidate as Record<string, Json>
@@ -162,7 +162,7 @@ const rememberOldestFirst = <T>(cache: Map<string, T>, key: string, value: T, si
   if (cache.size > size) cache.delete(cache.keys().next().value as string)
 }
 
-// PRV-4
+// SDK.PREVIEW-4
 const lifetimeRefusal = ({ issuedAt, expiresAt }: VerifiedPreviewGrant, now: number): string | undefined => {
   if (expiresAt - issuedAt > MAX_PREVIEW_GRANT_TTL_MS) return 'preview-grant-ttl-exceeded'
   if (now >= expiresAt) return 'preview-grant-expired'
@@ -191,14 +191,14 @@ class Verifier {
   readonly #source: Source
   readonly #platforms: readonly string[]
 
-  // VFY-2
+  // SIGNING.VERIFY-2
   #highWaterMark: number
   readonly #manifest = new ManifestCache(async () => await this.#readRegistry())
-  // VFY-1
+  // SIGNING.VERIFY-1
   readonly #resolutions = new Map<string, Promise<ResolvedKey | string>>()
-  // PRV-4
+  // SDK.PREVIEW-4
   readonly #grants = new Map<string, VerifiedPreviewGrant>()
-  // PRV-3
+  // SDK.PREVIEW-3
   readonly #publications = new Map<string, RememberedPublication>()
 
   constructor (options: VerifierOptions) {
@@ -211,7 +211,7 @@ class Verifier {
     this.#highWaterMark = initialMark(options.minimumRegistrySequence)
   }
 
-  // TRD-1
+  // SDK.READ-1
   async #readJSON (path: string): Promise<unknown | undefined> {
     const text = await this.#source.read(path)
     if (text === undefined) return undefined
@@ -230,7 +230,7 @@ class Verifier {
 
   async #readRegistry (): Promise<Verdict<KeyRegistry>> {
     const candidate = await this.#readJSON(REGISTRY_PATH)
-    // TRD-1
+    // SDK.READ-1
     if (candidate === undefined) throw new UnreachableError('registry-absent', REGISTRY_PATH)
 
     const verified = verifyEnvelope(candidate, KEY_REGISTRY_DOCUMENT, { alg: ROOT_ALGORITHM, publicKey: this.#rootPublicKey })
@@ -255,7 +255,7 @@ class Verifier {
     return await this.#manifest.current()
   }
 
-  /** VFY-1, REG-2 */
+  /** SIGNING.VERIFY-1, SIGNING.REGISTRY-2 */
   async #keyFor (entry: RegistryKey): Promise<ResolvedKey | string> {
     const cacheKey = `${entry.keyId}:${entry.digest}`
     let resolution = this.#resolutions.get(cacheKey)
@@ -286,10 +286,10 @@ class Verifier {
   async verifyDocument (candidate: unknown, expectedType: string): Promise<Verdict<JsonValue>> {
     const header = peekUnverifiedHeader(candidate)
     if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
-    // ENV-1: a document of another type is refused without resolving the key that signed it.
+    // SIGNING.ENVELOPE-1: a document of another type is refused without resolving the key that signed it.
     if (header.type !== expectedType) return { valid: false, reason: `envelope-wrong-type: expected ${expectedType}, found ${header.type}` }
 
-    const registry = await this.#manifest.listing(header.keyId) // TRD-4
+    const registry = await this.#manifest.listing(header.keyId) // SDK.READ-4
     if (!registry.valid) return registry
 
     const entry = registry.value.keys.find(key => key.keyId === header.keyId)
@@ -320,7 +320,7 @@ class Verifier {
     return { valid: true, value: read.value }
   }
 
-  /** Why a key that signed something remembered is no longer trusted, or `undefined` while it is (TRD-4). */
+  /** Why a key that signed something remembered is no longer trusted, or `undefined` while it is (SDK.READ-4). */
   async #issuerRefusal (keyId: string): Promise<{ valid: false, reason: string } | undefined> {
     const registry = await this.#manifest.listing(keyId)
     if (!registry.valid) return registry
@@ -341,7 +341,7 @@ class Verifier {
 
   /**
    * A grant the CMS signed, delegating the signing of one page's drafts to a browser's ephemeral key
-   * (PRV-4): its signature verified, its payload read, and its lifetime judged against `now`.
+   * (SDK.PREVIEW-4): its signature verified, its payload read, and its lifetime judged against `now`.
    */
   async previewGrant (candidate: unknown, now: number = Date.now()): Promise<Verdict<VerifiedPreviewGrant>> {
     const key = grantCacheKey(candidate)
@@ -361,7 +361,7 @@ class Verifier {
   }
 
   /**
-   * A draft the editor's ephemeral key signed under a grant (PRV-1, PRV-4): the grant verified first,
+   * A draft the editor's ephemeral key signed under a grant (SDK.PREVIEW-1, SDK.PREVIEW-4): the grant verified first,
    * then the draft against the key the grant delegates, then the page the grant is scoped to.
    */
   async pageDraft (candidate: unknown, grant: unknown, now: number = Date.now()): Promise<Verdict<PageDraft>> {
@@ -426,7 +426,7 @@ class Verifier {
       valid: true,
       value: {
         publication: pinned.value,
-        // PBL-1
+        // SDK.PUBLICATION-1
         ...(runnable.value === undefined ? {} : { executable: runnable.value })
       }
     }
@@ -435,7 +435,7 @@ class Verifier {
 
   /**
    * The verified, read publication a pin names, from memory while the key that signed it is still
-   * trusted (PRV-3): a publication is immutable, so only that key can change the answer.
+   * trusted (SDK.PREVIEW-3): a publication is immutable, so only that key can change the answer.
    */
   async #publicationOf (
     pin: { uid: string, publicationId: string }
@@ -490,7 +490,7 @@ class Verifier {
     if (verified === undefined) return undefined
     if (!verified.valid) return verified
 
-    // TRD-2
+    // SDK.READ-2
     const tree = readPageTree(verified.value)
     if (!tree.ok) return { valid: false, reason: tree.reason }
     return { valid: true, value: tree.value }

@@ -88,7 +88,7 @@ const getComponentDefinitionHistory = async (
 /** A dynamic component, as the editor lists it. Derived from its header, which is where it lives. */
 const asComponent = (entry: ComponentHeader): Component => ({ uid: entry.uid, name: entry.name })
 
-/** SRC-2: the header of a dynamic component, or why the editor has nothing to open. */
+/** COMPONENTS.CODE-2: the header of a dynamic component, or why the editor has nothing to open. */
 const asDynamicComponent = (entry: ComponentHeader | null, reference: ComponentHeaderReference): ComponentHeader => {
   if (entry === null) {
     throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
@@ -120,7 +120,7 @@ async function getComponentDefiniton (reference: ComponentReference) {
   return validDefinition(await getInternalObjectFlatted(definitionPath(reference)), reference)
 }
 
-/** HIS-2: the definition with the version it was read at. */
+/** COMPONENTS.HISTORY-2: the definition with the version it was read at. */
 async function getComponentDefinitionVersioned (
   reference: ComponentReference
 ): Promise<{ definition: ComponentDefinition, version?: string }> {

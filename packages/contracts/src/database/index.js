@@ -1,5 +1,5 @@
 /**
- * Raised when `updateDocument` is given a document that does not exist (DATA-6, DATA-12).
+ * Raised when `updateDocument` is given a document that does not exist (CONTRACT.DATABASE-6, CONTRACT.DATABASE-12).
  */
 class DocumentNotFoundError extends Error {
   /**
@@ -13,7 +13,7 @@ class DocumentNotFoundError extends Error {
 }
 
 /**
- * Raised when the store refuses a query until it is configured for it (DATA-11, DATA-12).
+ * Raised when the store refuses a query until it is configured for it (CONTRACT.DATABASE-11, CONTRACT.DATABASE-12).
  */
 class UnsupportedQueryError extends Error {
   /**
@@ -28,7 +28,7 @@ class UnsupportedQueryError extends Error {
 
 /**
  * Matches on the name rather than with `instanceof`, so a caller still recognizes the error when
- * an adapter has resolved its own copy of this module (DATA-12).
+ * an adapter has resolved its own copy of this module (CONTRACT.DATABASE-12).
  *
  * @param {unknown} error
  * @returns {boolean}

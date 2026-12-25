@@ -38,7 +38,7 @@ interface IamPolicy {
   version?: number
 }
 
-// DEP-13
+// GCP.DEPLOYMENT-13
 function createFunctionsClient (credentials?: ServiceAccount): FunctionServiceClient {
   return new v2.FunctionServiceClient(credentials === undefined ? {} : { credentials })
 }
@@ -63,7 +63,7 @@ async function uploadArchive (client: FunctionServiceClient, projectId: string, 
   return storageSource
 }
 
-// DEP-9
+// GCP.DEPLOYMENT-9
 async function functionExists (client: FunctionServiceClient, name: string): Promise<boolean> {
   try {
     await client.getFunction({ name })
@@ -74,7 +74,7 @@ async function functionExists (client: FunctionServiceClient, name: string): Pro
   }
 }
 
-// DEP-11, GD1
+// GCP.DEPLOYMENT-11, GCP.D-1
 async function completeOperation (operation: { promise: () => Promise<unknown[]> }): Promise<ICloudFunction> {
   try {
     const [result] = await operation.promise()
@@ -84,13 +84,13 @@ async function completeOperation (operation: { promise: () => Promise<unknown[]>
   }
 }
 
-// DEP-15
+// GCP.DEPLOYMENT-15
 function backingService ({ projectId, region, functionName }: FunctionTarget, deployed: ICloudFunction): string {
   const service = deployed.serviceConfig?.service ?? ''
   return service === '' ? `projects/${projectId}/locations/${region}/services/${functionName}` : service
 }
 
-// DEP-10, DEP-12, DEP-15, GD1
+// GCP.DEPLOYMENT-10, GCP.DEPLOYMENT-12, GCP.DEPLOYMENT-15, GCP.D-1
 async function deployFunction (client: FunctionServiceClient, target: FunctionTarget, storageSource: IStorageSource, settings: FunctionSettings): Promise<DeployedFunction> {
   const { projectId, region, functionName } = target
   const name = client.functionPath(projectId, region, functionName)
@@ -106,20 +106,20 @@ async function deployFunction (client: FunctionServiceClient, target: FunctionTa
   return { url: result.url ?? result.serviceConfig?.uri ?? undefined, service: backingService(target, result) }
 }
 
-// DEP-13, DEP-15
+// GCP.DEPLOYMENT-13, GCP.DEPLOYMENT-15
 async function operatorToken (credentials?: ServiceAccount): Promise<string> {
   const auth = new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE], ...(credentials === undefined ? {} : { credentials }) })
   return await auth.getAccessToken() as string
 }
 
-// DEP-15
+// GCP.DEPLOYMENT-15
 async function iamFailure (method: string, response: Response): Promise<Error> {
   const body = await response.text()
   const detail = body === '' ? '' : `: ${body}`
   return new Error(`deploy/iam-failed: ${method} failed (${response.status} ${response.statusText})${detail}`)
 }
 
-// DEP-15
+// GCP.DEPLOYMENT-15
 async function getIamPolicy (service: string, token: string): Promise<IamPolicy> {
   const url = `${CLOUD_RUN_API}/${service}:getIamPolicy?options.requestedPolicyVersion=${CONDITIONAL_POLICY_VERSION}`
   const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
@@ -127,7 +127,7 @@ async function getIamPolicy (service: string, token: string): Promise<IamPolicy>
   return await response.json() as IamPolicy
 }
 
-// DEP-15
+// GCP.DEPLOYMENT-15
 async function setIamPolicy (service: string, token: string, policy: IamPolicy): Promise<void> {
   const response = await fetch(`${CLOUD_RUN_API}/${service}:setIamPolicy`, {
     method: 'POST',
@@ -148,14 +148,14 @@ function addPublicMember (bindings: IamBinding[]): IamBinding[] {
   return bindings.map(binding => binding === invoker ? { ...binding, members: [...binding.members ?? [], PUBLIC_MEMBER] } : binding)
 }
 
-// DEP-15
+// GCP.DEPLOYMENT-15
 function withPublicInvoker (policy: IamPolicy): { changed: boolean, policy: IamPolicy } {
   const bindings = policy.bindings ?? []
   if (isPublic(bindings)) return { changed: false, policy }
   return { changed: true, policy: { ...policy, bindings: addPublicMember(bindings) } }
 }
 
-// DEP-15, GD15
+// GCP.DEPLOYMENT-15, GCP.D-15
 async function ensurePublicAccess (service: string, credentials?: ServiceAccount): Promise<void> {
   const token = await operatorToken(credentials)
   const { changed, policy } = withPublicInvoker(await getIamPolicy(service, token))

@@ -32,7 +32,7 @@
   }
 </script>
 
-<!-- BRW-1, BRW-3 -->
+<!-- STORAGE.BROWSER-1, STORAGE.BROWSER-3 -->
 <div class="flex min-w-0 items-center gap-1">
   <div class="min-w-0 flex-1">
     {#if levels.length > 0}

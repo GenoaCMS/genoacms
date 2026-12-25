@@ -104,7 +104,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it('ZJ1e, YJ1b, ROL-1, KEY-1: the configuration index links an administrator to Roles and access and Signing keys, and shows neither to a reader', async () => {
+  it('ACCESS.J-1e, SIGNING.J-1b, ACCESS.SCREEN-1, SIGNING.SCREEN-1: the configuration index links an administrator to Roles and access and Signing keys, and shows neither to a reader', async () => {
     const { page } = session
     for (const [text, path] of [['Roles and access', '/configuration/iam'], ['Signing keys', '/configuration/keys']]) {
       await visit(page, '/configuration')
@@ -124,7 +124,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
   })
 
   describe('the grant editor', () => {
-    it('ROL-2: a permission is chosen by category and value, and leaves the row incomplete until a resource is on', async () => {
+    it('ACCESS.SCREEN-2: a permission is chosen by category and value, and leaves the row incomplete until a resource is on', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Storage', 'storage:bucket:read')
 
@@ -132,7 +132,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await grantsOf(dialog)).toStrictEqual([])
     })
 
-    it('ROL-3: a bucket switched on becomes one grant over that bucket', async () => {
+    it('ACCESS.SCREEN-3: a bucket switched on becomes one grant over that bucket', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Storage', 'storage:bucket:read')
       await switchNamed(dialog, BUCKET).click()
@@ -143,7 +143,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ROL-3: several collections switched on in one row become one grant each, in order', async () => {
+    it('ACCESS.SCREEN-3: several collections switched on in one row become one grant each, in order', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Database', 'db:collection:delete')
       await switchNamed(dialog, 'test').click()
@@ -155,7 +155,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ROL-3: Any bucket is off at first, and on becomes one grant over *', async () => {
+    it('ACCESS.SCREEN-3: Any bucket is off at first, and on becomes one grant over *', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Storage', 'storage:bucket:read')
       expect(await switchState(dialog, 'Any bucket').isChecked()).toBe(false)
@@ -164,14 +164,14 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await grantsOf(dialog)).toStrictEqual([{ permission: 'storage:bucket:read', resource: '*' }])
     })
 
-    it('ROL-3: an instance-scoped permission becomes one grant over *', async () => {
+    it('ACCESS.SCREEN-3: an instance-scoped permission becomes one grant over *', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Content', 'pages:read')
 
       expect(await grantsOf(dialog)).toStrictEqual([{ permission: 'pages:read', resource: '*' }])
     })
 
-    it('ROL-2, ROL-3: a collection read row shows its fields once the collection is on, and records the fields switched on', async () => {
+    it('ACCESS.SCREEN-2, ACCESS.SCREEN-3: a collection read row shows its fields once the collection is on, and records the fields switched on', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Database', 'db:collection:read')
       await switchNamed(dialog, 'test').click()
@@ -186,7 +186,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ROL-3: Every field records the grant without fields', async () => {
+    it('ACCESS.SCREEN-3: Every field records the grant without fields', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Database', 'db:collection:read')
       await switchNamed(dialog, 'test').click()
@@ -197,7 +197,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ROL-3: read and write rows over one collection keep their own field selections', async () => {
+    it('ACCESS.SCREEN-3: read and write rows over one collection keep their own field selections', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Database', 'db:collection:read')
       await switchNamed(dialog, 'test').click()
@@ -213,7 +213,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ROL-4: Add grant appends a row, and Remove grant removes it with its grants', async () => {
+    it('ACCESS.SCREEN-4: Add grant appends a row, and Remove grant removes it with its grants', async () => {
       const dialog = await openNewRole(session.page)
       await choose(dialog, 'Storage', 'storage:bucket:read')
       await switchNamed(dialog, BUCKET).click()
@@ -226,7 +226,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await grantsOf(dialog)).toStrictEqual([])
     })
 
-    it('ZJ1d, ROL-5: New role closed without creating reopens with one new row', async () => {
+    it('ACCESS.J-1d, ACCESS.SCREEN-5: New role closed without creating reopens with one new row', async () => {
       const { page } = session
       const dialog = await openNewRole(page)
       await choose(dialog, 'Storage', 'storage:bucket:read')
@@ -243,7 +243,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
   })
 
   describe('a role', () => {
-    it('ZJ1a, ROL-5: a created role reopens with its grants, without a reload', async () => {
+    it('ACCESS.J-1a, ACCESS.SCREEN-5: a created role reopens with its grants, without a reload', async () => {
       const { page } = session
       const dialog = await openNewRole(page)
       await dialog.getByPlaceholder('Copywriter').fill(ROLE)
@@ -257,7 +257,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       ])
     })
 
-    it('ZJ1b, ROL-5: a role saved again reopens with the grants of the second save', async () => {
+    it('ACCESS.J-1b, ACCESS.SCREEN-5: a role saved again reopens with the grants of the second save', async () => {
       const { page } = session
       await visit(page, '/configuration/iam')
       const first = await openRole(page)
@@ -268,7 +268,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await grantsOf(await openRole(page))).toStrictEqual([{ permission: 'storage:bucket:read', resource: '*' }])
     })
 
-    it('ZJ1c, ROL-5: Delete asks, and Yes removes the role', async () => {
+    it('ACCESS.J-1c, ACCESS.SCREEN-5: Delete asks, and Yes removes the role', async () => {
       const { page } = session
       await visit(page, '/configuration/iam')
       await button(roleCard(page), 'Delete').click()
@@ -281,7 +281,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
   })
 
   describe('the key registry', () => {
-    it('KEY-2: the root anchor shows its public key in full, and nothing on the screen rotates the root', async () => {
+    it('SIGNING.SCREEN-2: the root anchor shows its public key in full, and nothing on the screen rotates the root', async () => {
       const { page } = session
       await openKeys(page)
       const anchor = page.locator('.card', { has: page.getByRole('heading', { name: 'Root trust anchor' }) })
@@ -290,7 +290,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await page.getByRole('button', { name: /rotate.*root|root.*rotate/i }).count()).toBe(0)
     })
 
-    it('YJ1a, KEY-2: the registry shows its sequence, and exactly one current key, listed first', async () => {
+    it('SIGNING.J-1a, SIGNING.SCREEN-2: the registry shows its sequence, and exactly one current key, listed first', async () => {
       const { page } = session
       await openKeys(page)
       const summary = page.locator('.card', { has: page.getByRole('heading', { name: 'Registry' }) })
@@ -300,7 +300,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await keyIdOf(keyCards(page).first())).toBe(current)
     })
 
-    it('YJ2a, KEY-3: Rotate mints a new current key, and keeps the outgoing one as superseded', async () => {
+    it('SIGNING.J-2a, SIGNING.SCREEN-3: Rotate mints a new current key, and keeps the outgoing one as superseded', async () => {
       const { page } = session
       await openKeys(page)
       const before = await currentKeyId(page)
@@ -312,7 +312,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await currentKeyId(page)).not.toBe(before)
     })
 
-    it('YJ2a, KEY-3, REG-3: rotating publishes the new key\'s file', async () => {
+    it('SIGNING.J-2a, SIGNING.SCREEN-3, SIGNING.REGISTRY-3: rotating publishes the new key\'s file', async () => {
       const { page } = session
       await openKeys(page)
       const before = await currentKeyId(page)
@@ -329,7 +329,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(manifest.keys.find(entry => entry.keyId === rotated)).toMatchObject({ digest })
     })
 
-    it('YJ3a, KEY-4: Revoke states that earlier signatures stop verifying, and No changes nothing', async () => {
+    it('SIGNING.J-3a, SIGNING.SCREEN-4: Revoke states that earlier signatures stop verifying, and No changes nothing', async () => {
       const { page } = session
       await openKeys(page)
       const current = await currentKeyId(page)
@@ -343,7 +343,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await currentKeyId(page)).toBe(current)
     })
 
-    it('YJ3b, KEY-4: a revoked key stays listed as revoked, without Revoke, and one key stays current', async () => {
+    it('SIGNING.J-3b, SIGNING.SCREEN-4: a revoked key stays listed as revoked, without Revoke, and one key stays current', async () => {
       const { page } = session
       await openKeys(page)
       await rotate(page)
@@ -358,7 +358,7 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
       expect(await keyCards(page).filter({ has: page.getByText('current', { exact: true }) }).count()).toBe(1)
     })
 
-    it('YJ3b, KEY-4, REG-3: revoking deletes the key\'s file', async () => {
+    it('SIGNING.J-3b, SIGNING.SCREEN-4, SIGNING.REGISTRY-3: revoking deletes the key\'s file', async () => {
       const { page } = session
       await openKeys(page)
       const superseded = await currentKeyId(page)

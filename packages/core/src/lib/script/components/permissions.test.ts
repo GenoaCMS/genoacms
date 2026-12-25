@@ -59,7 +59,7 @@ const denied = async (run: () => Promise<unknown>): Promise<boolean> => {
 const isDenialAnswer = (outcome: Parsed): boolean =>
   outcome.status === 403 && outcome.data?.reason === 'permission-denied'
 
-/** A form action answers a denial as 403 (GRT-5); this puts it back to the error the operations below are judged by. */
+/** A form action answers a denial as 403 (ACCESS.GRANT-5); this puts it back to the error the operations below are judged by. */
 const throwingAnyRefusal = (outcome: Parsed): void => {
   if (outcome.thrown) throw outcome.thrown
   if (isDenialAnswer(outcome)) throw new PermissionDeniedError('test', 'components:register')
@@ -115,7 +115,7 @@ describe('component permissions', () => {
     ['publishing a dynamic component', ['components:modify', 'components:code'], async auth => await publication.publishUserComponent(auth, { componentId: hero.uid, note: '' })]
   ]
 
-  it.each(operations)('CMP-11: %s needs exactly its permission, which no other component permission implies', async (_name, needed, run) => {
+  it.each(operations)('COMPONENTS.CATALOG-11: %s needs exactly its permission, which no other component permission implies', async (_name, needed, run) => {
     for (const missing of needed) {
       const others = COMPONENT_PERMISSIONS.filter(permission => permission !== missing)
       const without = principal(others)
@@ -124,7 +124,7 @@ describe('component permissions', () => {
     expect(await denied(async () => await run(principal(needed))), `with ${needed.join(', ')}`).toBe(false)
   })
 
-  it('CMP-11: the permission is checked before the stored kind is read, so a principal without it learns nothing about the component', async () => {
+  it('COMPONENTS.CATALOG-11: the permission is checked before the stored kind is read, so a principal without it learns nothing about the component', async () => {
     const nobody = principal([])
 
     expect(await denied(async () => await headers.deleteUserComponentHeader(nobody, 'unknown'))).toBe(true)
@@ -183,7 +183,7 @@ describe('page permissions', () => {
       (answered?.status === 409 && String(answered.data?.reason).includes('permission-denied'))
   }
 
-  it.each(operations)('PGE-10: %s needs its permissions, and holding all the others is not enough', async (_name, needed, run) => {
+  it.each(operations)('COMPONENTS.PAGE-10: %s needs its permissions, and holding all the others is not enough', async (_name, needed, run) => {
     for (const missing of needed) {
       const others = [...PAGE_PERMISSIONS, 'components:read' as Permission].filter(permission => permission !== missing)
       expect(await refused(async () => await run(principal(others))), `without ${missing}`).toBe(true)
@@ -197,7 +197,7 @@ describe('page permissions', () => {
     expect(granted.returned?.thrown, 'with exactly its permissions').toBeUndefined()
   })
 
-  it('PGE-10: opening /components/pages/<name> requires components:read', async () => {
+  it('COMPONENTS.PAGE-10: opening /components/pages/<name> requires components:read', async () => {
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
     const openEditor = async (auth: ReturnType<typeof principal>) =>
       await pageLayout.load({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never)
@@ -206,7 +206,7 @@ describe('page permissions', () => {
     expect(await refused(async () => await openEditor(principal(['pages:read', 'components:read'])))).toBe(false)
   })
 
-  it('PGE-10, NF34: /components/pages opens with pages:read alone and offers no component', async () => {
+  it('COMPONENTS.PAGE-10, COMPONENTS.F-34: /components/pages opens with pages:read alone and offers no component', async () => {
     storePublishedComponent(card)
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
     const records: LogRecord[] = []

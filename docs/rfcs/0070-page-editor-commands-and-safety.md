@@ -6,8 +6,8 @@ status: auditing
 commits: [2f8b37a6, 52b315c8, 7611f15f, 0402b88f]
 audit: []
 depends: [69]
-architecture: [architecture/components.md, architecture/activity.md]
-changes: [HIS-2 compatible, PGE-3 compatible, PGE-4 breaking, PGE-5 breaking, PGE-6 breaking, PGE-7 breaking, PGE-10 compatible, PGE-13 compatible, PGE-14 compatible, PGE-15 compatible, PGE-16 compatible, PGE-17 compatible, PGE-18 breaking, PGE-19 added, PGE-20 added, DRF-5 compatible, ACT-1 compatible]
+architecture: [architecture/components/README.md, architecture/activity.md]
+changes: [COMPONENTS.HISTORY-2 compatible, COMPONENTS.PAGE-3 compatible, COMPONENTS.PAGE-4 breaking, COMPONENTS.PAGE-5 breaking, COMPONENTS.PAGE-6 breaking, COMPONENTS.PAGE-7 breaking, COMPONENTS.PAGE-10 compatible, COMPONENTS.PAGE-13 compatible, COMPONENTS.PAGE-14 compatible, COMPONENTS.PAGE-15 compatible, COMPONENTS.PAGE-16 compatible, COMPONENTS.PAGE-17 compatible, COMPONENTS.PAGE-18 breaking, COMPONENTS.PAGE-19 added, COMPONENTS.PAGE-20 added, COMPONENTS.PREVIEW-5 compatible, ACTIVITY.RECORD-1 compatible]
 commit-subject: "feat(core): unified page working draft, remote commands, and editing safety (RFC-0070)"
 ---
 
@@ -22,11 +22,11 @@ removing, and reordering children all happen at 0 ms latency. Saves commit atomi
 remote commands while keeping `alertPending`. Switching nodes uses shallow routing with lazy
 referenced-document queries and never discards unsaved work. Leaving the page guards unsaved
 changes, shortcuts save or undo/redo, Build flags unpublished changes, and internal link pickers
-receive the page list (fixing NF37). A command of the preview URL or webhook dialogs that throws now
-says why (fixing NF49, found by the audit NS5).
+receive the page list (fixing COMPONENTS.F-37). A command of the preview URL or webhook dialogs that throws now
+says why (fixing COMPONENTS.F-49, found by the audit COMPONENTS.S-5).
 
-Implements `components.md` NU22 (page editor speed and safety), with ND37 (unified working draft
-and remote commands), ND38 (shallow client-side node switching), and ND39 (exit guard, shortcuts,
+Implements `components/` COMPONENTS.U-22 (page editor speed and safety), with COMPONENTS.D-37 (unified working draft
+and remote commands), COMPONENTS.D-38 (shallow client-side node switching), and COMPONENTS.D-39 (exit guard, shortcuts,
 and build status).
 
 ```ts
@@ -40,24 +40,24 @@ const answer = await savePage({ page: 'home', version, contents: workingContents
 
 ## Specification
 
-This RFC adds PGE-19 (page editor remote commands and unified working draft) and PGE-20 (unsaved
-changes guard, keyboard shortcuts, and build status) to `components.md`. It also adds scenario NJ5e
-and updates NJ5b, NJ5c, and NJ5d when implemented. It amends HIS-2 (conditional saves), PGE-3
-(opening a page), PGE-4 (editing a node), PGE-5 (adding a child node), PGE-6 (preview URL), and
-PGE-7 (undo and redo). It also amends PGE-10 (page permissions), PGE-13 (reading once), PGE-14
-(document references), PGE-15 (referenced documents), PGE-16 (picking documents), PGE-17
-(referenced documents UI), PGE-18 (webhook URLs), DRF-5 (build record), and `activity.md` ACT-1
+This RFC adds COMPONENTS.PAGE-19 (page editor remote commands and unified working draft) and COMPONENTS.PAGE-20 (unsaved
+changes guard, keyboard shortcuts, and build status) to `components/`. It also adds scenario COMPONENTS.J-5e
+and updates COMPONENTS.J-5b, COMPONENTS.J-5c, and COMPONENTS.J-5d when implemented. It amends COMPONENTS.HISTORY-2 (conditional saves), COMPONENTS.PAGE-3
+(opening a page), COMPONENTS.PAGE-4 (editing a node), COMPONENTS.PAGE-5 (adding a child node), COMPONENTS.PAGE-6 (preview URL), and
+COMPONENTS.PAGE-7 (undo and redo). It also amends COMPONENTS.PAGE-10 (page permissions), COMPONENTS.PAGE-13 (reading once), COMPONENTS.PAGE-14
+(document references), COMPONENTS.PAGE-15 (referenced documents), COMPONENTS.PAGE-16 (picking documents), COMPONENTS.PAGE-17
+(referenced documents UI), COMPONENTS.PAGE-18 (webhook URLs), COMPONENTS.PREVIEW-5 (build record), and `activity.md` ACTIVITY.RECORD-1
 (what is recorded).
 
 ### Amended statements
 
-#### HIS-2 · Saves are conditional (`components.md`)
+#### COMPONENTS.HISTORY-2 · Saves are conditional (`components/`)
 
 As it stands, with this note: page editor remote commands (`savePage`, `buildPage`, `undoPage`,
 `redoPage`, `setPreviewURL`, `setWebhookURLs`) carry `version` and return
 `{ ok: false, status: 409, reason }` on conflict.
 
-#### PGE-3 · Opening a page (`components.md`)
+#### COMPONENTS.PAGE-3 · Opening a page (`components/`)
 
 As it stands, with this paragraph added:
 
@@ -65,10 +65,10 @@ Once `/components/pages/<name>/<nodeUid>` has opened, navigating to another `nod
 page uses shallow routing without re-running the page layout load or discarding unsaved edits. An
 unknown `nodeUid` falls back to `rootNodeUid`.
 
-#### PGE-4 · Editing a node (`components.md`)
+#### COMPONENTS.PAGE-4 · Editing a node (`components/`)
 
 Replaces the form actions `update` and `updateAndGenerateTree` with the remote commands `savePage`
-and `buildPage` (PGE-19, remote commands). Both accept `{ page, version, contents }`; missing
+and `buildPage` (COMPONENTS.PAGE-19, remote commands). Both accept `{ page, version, contents }`; missing
 inputs return `{ ok: false, status: 400, reason: 'no-diff' }`.
 
 The server checks `version` against the stored entry's current version first so stale saves always
@@ -80,25 +80,25 @@ The server then validates `contents` against the stored entry before reading any
   most 200 newly added nodes (`pages/invalid-contents`).
 - Every entry must satisfy `nodes[key].uid === key`. Existing node UIDs must keep their stored
   `entryReference`. Every new node UID must be a UUID, and its `entryReference` a component
-  identifier (CMP-16) of at most 128 characters (`pages/invalid-contents`).
+  identifier (COMPONENTS.CATALOG-16) of at most 128 characters (`pages/invalid-contents`).
 - The refusal of a new node ends in `<key>: a new node needs a uuid` or in
   `<key>: a new node needs a component identifier`.
-- For every changed attribute value on an existing node, TOL-11 (setting values) and PGE-14
+- For every changed attribute value on an existing node, AGENT.TOOL-11 (setting values) and COMPONENTS.PAGE-14
   (document references) apply; any changed non-slot value requires `pages:content_edit`.
 - For every newly added node, its component must be stored and published
   (`pages/unpublished-component`).
-- Attributes on a newly added node whose value equals its schema default skip TOL-11 (allowing
-  unfinished nodes to be saved, matching existing add-node behavior). Non-default values run TOL-11
-  and PGE-14 and require `pages:content_edit` plus `pages:structure_edit`.
+- Attributes on a newly added node whose value equals its schema default skip AGENT.TOOL-11 (allowing
+  unfinished nodes to be saved, matching existing add-node behavior). Non-default values run AGENT.TOOL-11
+  and COMPONENTS.PAGE-14 and require `pages:content_edit` plus `pages:structure_edit`.
 - Slot `items.enum` and `maxItems` are checked only on slots that gained at least one child
   compared to `stored` (including added and moved nodes), so older tightened headers do not block
   unrelated edits.
 - Any added, removed, moved, or reordered node requires `pages:structure_edit`.
 - Removed nodes leave the page with their entire descendant subtrees.
 
-On success, the server records one history step (HIS-1), writes conditionally on `version` (HIS-2),
-rebuilds nodes from current headers (PGE-3), and returns the snapshot of PGE-19 (remote commands).
-`buildPage` also includes `webhooks` (TRE-6, building tells webhooks) so the editor displays any
+On success, the server records one history step (COMPONENTS.HISTORY-1), writes conditionally on `version` (COMPONENTS.HISTORY-2),
+rebuilds nodes from current headers (COMPONENTS.PAGE-3), and returns the snapshot of COMPONENTS.PAGE-19 (remote commands).
+`buildPage` also includes `webhooks` (COMPONENTS.TREE-6, building tells webhooks) so the editor displays any
 failed-webhook warning. When `buildPage` writes the entry and building fails (slot under minimum, deleted internal link,
 signing error, or storage failure), it returns `{ ok: false, status: 400, reason, saved }`. The
 `saved` snapshot lets the client advance `version` and avoid a false 409 on the next save.
@@ -106,78 +106,78 @@ signing error, or storage failure), it returns `{ ok: false, status: 400, reason
 Breaking: the form actions `update` and `updateAndGenerateTree` on
 `/components/pages/<name>/<nodeUid>` are removed.
 
-#### PGE-5 · Adding a child node (`components.md`)
+#### COMPONENTS.PAGE-5 · Adding a child node (`components/`)
 
 Removes the `addChildNode` form action on `/components/pages/<name>/<nodeUid>`. Adding a child
 creates a node hydrated with `name` and `schema` from the component's header defaults and inserts
-it locally at 0 ms (PGE-19). Removing a child removes the node and its entire descendant subtree
-from the working copy (never leaving orphans). Both persist atomically on `savePage` (PGE-4).
+it locally at 0 ms (COMPONENTS.PAGE-19). Removing a child removes the node and its entire descendant subtree
+from the working copy (never leaving orphans). Both persist atomically on `savePage` (COMPONENTS.PAGE-4).
 
 Breaking: the form action `addChildNode` on `/components/pages/<name>/<nodeUid>` is removed.
 
-#### PGE-6 · The preview URL and files (`components.md`)
+#### COMPONENTS.PAGE-6 · The preview URL and files (`components/`)
 
 Replaces the form action `changePreviewURL` with the remote command `setPreviewURL` accepting
-`{ page, version, value }`. URL validation, ND15 raw-node preservation, and conditional writes
+`{ page, version, value }`. URL validation, COMPONENTS.D-15 raw-node preservation, and conditional writes
 without history steps are unchanged. On success, it returns `{ ok: true, version, previewURL }` and
 updates only `version` and `previewURL` in client state without touching `workingContents` or
 `dirty`.
 
 Breaking: the form action `changePreviewURL` on `/components/pages/<name>/<nodeUid>` is removed.
 
-#### PGE-7 · Undoing and redoing a page (`components.md`)
+#### COMPONENTS.PAGE-7 · Undoing and redoing a page (`components/`)
 
 Replaces the form actions `undo` and `redo` with remote commands `undoPage` and `redoPage`, each
-accepting `{ page, version }`. History stepping (HIS-1), dual edit permissions (PGE-10), and
-conditional writes (HIS-2) are unchanged. On success, each rebuilds nodes from headers (PGE-3) and
-returns the snapshot of PGE-19 (remote commands).
+accepting `{ page, version }`. History stepping (COMPONENTS.HISTORY-1), dual edit permissions (COMPONENTS.PAGE-10), and
+conditional writes (COMPONENTS.HISTORY-2) are unchanged. On success, each rebuilds nodes from headers (COMPONENTS.PAGE-3) and
+returns the snapshot of COMPONENTS.PAGE-19 (remote commands).
 
 Breaking: the form actions `undo` and `redo` on `/components/pages/<name>/<nodeUid>` are removed.
 
-#### PGE-10 · Page permissions (`components.md`)
+#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
 
-As it stands, with this clarification for whole-page saves (PGE-4, PGE-19):
+As it stands, with this clarification for whole-page saves (COMPONENTS.PAGE-4, COMPONENTS.PAGE-19):
 - Adding default-valued nodes, removing, moving, or reordering requires `pages:structure_edit`.
 - Editing attribute values or introducing new nodes with non-default values requires
   `pages:content_edit` (plus `pages:structure_edit` if structure also changed).
 - Saving contents that change nothing requires `pages:content_edit` or `pages:structure_edit`.
 - Introducing any `documentReference` on a new node or adding one to an existing node requires
-  `db:collection:read` on that collection (PGE-14).
+  `db:collection:read` on that collection (COMPONENTS.PAGE-14).
 
-#### PGE-13 · Opening a page reads each object once (`components.md`)
+#### COMPONENTS.PAGE-13 · Opening a page reads each object once (`components/`)
 
-As it stands, with this addition: the layout load also returns `built` (DRF-5), `readableCollections`
-(PGE-16), and `pages` (all entry names for PGE-12 internal links, fixing NF37) in parallel with
+As it stands, with this addition: the layout load also returns `built` (COMPONENTS.PREVIEW-5), `readableCollections`
+(COMPONENTS.PAGE-16), and `pages` (all entry names for COMPONENTS.PAGE-12 internal links, fixing COMPONENTS.F-37) in parallel with
 opening the entry. An unreadable or absent build record reads as `built: false` without failing page
 open. Subsequent edits inside the editor never re-run the layout load or re-list
 `composableComponents`.
 
-#### PGE-14 · Saving document references (`components.md`)
+#### COMPONENTS.PAGE-14 · Saving document references (`components/`)
 
-As it stands, with this clarification: on a whole-page save (PGE-4), every reference on a newly
-added node counts as a new reference and is checked under PGE-14.
+As it stands, with this clarification: on a whole-page save (COMPONENTS.PAGE-4), every reference on a newly
+added node counts as a new reference and is checked under COMPONENTS.PAGE-14.
 
-#### PGE-15 · Reading the referenced documents (`components.md`)
+#### COMPONENTS.PAGE-15 · Reading the referenced documents (`components/`)
 
 As it stands, with this addition: switching to another node in the editor fetches stored referenced
 documents lazily via the remote query `nodeReferencedDocuments({ page, nodeUid, version })` only
 when that node holds `documentReference` attributes. The server reads the stored entry's node
 (ignoring client values), requires `pages:read` alone, and returns `ReferencedDocument[]`.
 
-#### PGE-16 · Picking documents (`components.md`)
+#### COMPONENTS.PAGE-16 · Picking documents (`components/`)
 
 As it stands, with this clarification: the layout load also returns `readableCollections` in
 catalog order. The editor computes pickable collections per attribute by filtering
 `readableCollections` against `enum`, so client-side node switches always show the right
 `Choose from <collection>` buttons.
 
-#### PGE-17 · The referenced documents in the node editor (`components.md`)
+#### COMPONENTS.PAGE-17 · The referenced documents in the node editor (`components/`)
 
 As it stands, with this note. References not yet saved, on a stored node or on an added one, read
 through `pickedDocument` (the user's own collection permissions), while saved references read
-through `nodeReferencedDocuments` (PGE-15).
+through `nodeReferencedDocuments` (COMPONENTS.PAGE-15).
 
-#### PGE-18 · A page's webhook URLs (`components.md`)
+#### COMPONENTS.PAGE-18 · A page's webhook URLs (`components/`)
 
 Replaces the form action `changeWebhookURLs` with the remote command `setWebhookURLs` accepting
 `{ page, version, urls }`. Policy validation, `pages:publish` gating, raw-node preservation, and
@@ -186,45 +186,45 @@ conditional writes without history steps are unchanged. On success, it returns
 
 Breaking: the form action `changeWebhookURLs` on `/components/pages/<name>/<nodeUid>` is removed.
 
-#### DRF-5 · The build record (`components.md`)
+#### COMPONENTS.PREVIEW-5 · The build record (`components/`)
 
-As it stands, with this clarification: the layout load (PGE-13) and page mutation commands (PGE-19)
-also read the build record to compute `built: boolean` for the Build button status (PGE-20). If
+As it stands, with this clarification: the layout load (COMPONENTS.PAGE-13) and page mutation commands (COMPONENTS.PAGE-19)
+also read the build record to compute `built: boolean` for the Build button status (COMPONENTS.PAGE-20). If
 writing the build record fails during `buildPage`, `built` is reported as `false`.
 
-#### ACT-1 · What is recorded (`activity.md`)
+#### ACTIVITY.RECORD-1 · What is recorded (`activity.md`)
 
-Amends the `page.edit` row for whole-page saves from the page editor (PGE-4, PGE-19):
+Amends the `page.edit` row for whole-page saves from the page editor (COMPONENTS.PAGE-4, COMPONENTS.PAGE-19):
 - On `succeeded`: records `{ page, [nodes] }` with the sorted UIDs of every added, changed, moved,
   or removed node (omitting `nodes` if empty). A node put in another slot is moved, also when its parent
   stays the same.
 - On `failed`: records `{ page }`.
-- Single-node MCP tools (TOL-10, TOL-11, TOL-12, TOL-13) keep `{ page, node }`.
+- Single-node MCP tools (AGENT.TOOL-10, AGENT.TOOL-11, AGENT.TOOL-12, AGENT.TOOL-13) keep `{ page, node }`.
 
 ### New statements
 
-#### PGE-19 · Page editor remote commands and unified working draft (`components.md`)
+#### COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft (`components/`)
 
 ```ts
 interface PageSnapshot {
   version: string
-  page: PageEntry                        // history: [], future: [], webhookURLs gated by PGE-18
-  componentSchemas: ComponentHeader[]    // headers for every component on `page` (PGE-3)
+  page: PageEntry                        // history: [], future: [], webhookURLs gated by COMPONENTS.PAGE-18
+  componentSchemas: ComponentHeader[]    // headers for every component on `page` (COMPONENTS.PAGE-3)
   canUndo: boolean
   canRedo: boolean
-  built: boolean                         // DRF-5
+  built: boolean                         // COMPONENTS.PREVIEW-5
 }
 
 type PageMutationAnswer<Extra = Record<string, never>> =
   | ({ ok: true } & PageSnapshot & Extra)
   | { ok: false, status: 400 | 404 | 409, reason: string, saved?: PageSnapshot }
-// `buildPage` uses Extra = { webhooks: DeliveryOutcome } (TRE-6)
+// `buildPage` uses Extra = { webhooks: DeliveryOutcome } (COMPONENTS.TREE-6)
 ```
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
 | Local edit (text, add, remove, reorder) | Any edit in editor | Clones and mutates `workingContents` in `$state.raw` at 0 ms; pushes previous snapshot onto `localHistory` (coalescing typing on one attribute within 1000 ms, capped at 50) and clears `localFuture` |
-| `savePage` or `buildPage` succeeds | Command returns `ok: true` | Replaces `savedPage`, `workingContents`, `version`, `componentSchemas`, `canUndo`, `canRedo`, `built`; clears `localHistory`/`localFuture`, bumps `revision`, and shows TRE-6 webhook warning when present |
+| `savePage` or `buildPage` succeeds | Command returns `ok: true` | Replaces `savedPage`, `workingContents`, `version`, `componentSchemas`, `canUndo`, `canRedo`, `built`; clears `localHistory`/`localFuture`, bumps `revision`, and shows COMPONENTS.TREE-6 webhook warning when present |
 | `buildPage` writes entry then fails build | Command returns `ok: false` with `saved` | Applies `saved` to client state so `version` advances, clears local history, bumps `revision`, and shows build refusal toast |
 | Command throws 403 or server error | Permission denial or transport error | Closes `alertPending`, shows error toast with the server message, and preserves `workingContents` |
 | `setPreviewURL` or `setWebhookURLs` succeeds | Command returns `ok: true` | Updates `version` and `previewURL` or `webhookURLs` only; preserves `workingContents`, `localHistory`, `revision`, and `dirty` |
@@ -232,7 +232,7 @@ type PageMutationAnswer<Extra = Record<string, never>> =
 | Active node absent after undo or redo | `workingContents.nodes` lacks active `nodeUid` | Switches active node to `workingContents.rootNodeUid` via shallow `replace` |
 | Composable components catalog | Any mutation after page open | Reuses catalog loaded on page open; merges its headers into `componentSchemas` |
 
-#### PGE-20 · Unsaved changes guard, keyboard shortcuts, and build status (`components.md`)
+#### COMPONENTS.PAGE-20 · Unsaved changes guard, keyboard shortcuts, and build status (`components/`)
 
 `dirty` is derived by comparing canonical JSON of `workingContents` (node UIDs, `entryReference`,
 and attribute values) against `savedPage.contents`.
@@ -246,15 +246,15 @@ and attribute values) against `savedPage.contents`.
 | `Ctrl+Shift+Z`, `Cmd+Shift+Z`, or `Ctrl+Y` | Not busy; focus outside text inputs; when `dirty`, `localFuture` non-empty; when clean, `canRedo` with both edit permissions | Pops `localFuture` when `dirty` (0 ms); calls `redoPage` only when `dirty` is `false` |
 | Undo / Redo buttons | User holds `pages:content_edit` or `pages:structure_edit` | Rendered for either edit role; enabled by the same `dirty`/local vs clean/server rules so server undo/redo never discards unsaved work |
 | Save button | User holds `pages:content_edit` or `pages:structure_edit` | Rendered for either edit role; displays dirty badge (`data-dirty="true"`) when `dirty` |
-| Build button | `built` is `false` (DRF-5) | Displays unpublished-changes badge (`data-unpublished="true"`) |
+| Build button | `built` is `false` (COMPONENTS.PREVIEW-5) | Displays unpublished-changes badge (`data-unpublished="true"`) |
 
 A text input for shortcut gating is any `INPUT`, `TEXTAREA`, `SELECT`, `[contenteditable]`, or
 `.cm-content` element.
 
 ### Scenario
 
-**NJ5e. An author edits a working page draft across nodes and saves in one round trip.** PGE-3,
-PGE-4, PGE-19, PGE-20.
+**COMPONENTS.J-5e. An author edits a working page draft across nodes and saves in one round trip.** COMPONENTS.PAGE-3,
+COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.PAGE-20.
 
 ```mermaid
 sequenceDiagram
@@ -263,17 +263,17 @@ sequenceDiagram
   participant S as Remote command
   participant B as Default bucket
   A->>E: remove a child, add a child, switch nodes, edit text (0 ms local)
-  A->>E: press Ctrl+S (PGE-20)
+  A->>E: press Ctrl+S (COMPONENTS.PAGE-20)
   E->>E: show alertPending
-  E->>S: savePage({ page, version, contents }) (PGE-19)
-  S->>B: validate diff, permissions, and publications, write conditionally (HIS-2)
-  S-->>E: { ok: true, version, page, componentSchemas, canUndo, canRedo, built } (PGE-19)
+  E->>S: savePage({ page, version, contents }) (COMPONENTS.PAGE-19)
+  S->>B: validate diff, permissions, and publications, write conditionally (COMPONENTS.HISTORY-2)
+  S-->>E: { ok: true, version, page, componentSchemas, canUndo, canRedo, built } (COMPONENTS.PAGE-19)
   E->>E: close alertPending, update state in place
 ```
 
 ## Non-goals
 
-- Changing the storage contract's `uploadObject` to return a version (tracked separately as NF21).
+- Changing the storage contract's `uploadObject` to return a version (tracked separately as COMPONENTS.F-21).
 - Removing the `alertPending` progress overlay during server commands.
 - Tree outline, move/duplicate/paste UI, list sorting parity, and node summaries (RFC-0071).
 - Replacing `savedPageDraft` with browser-signed delegated preview grants (RFC-0072; under RFC-0070
@@ -285,7 +285,7 @@ sequenceDiagram
 **Pros**
 - Eliminates the remove-without-saving-then-add split-brain bug permanently by putting every content and structural edit on one unified working copy.
 - Makes adding, removing, reordering, node switching, and unsaved undo/redo instantaneous (0 ms), and cuts saving from three sequential round trips to one.
-- Fixes NF37 (empty internal link picker) and guarantees newly added components never crash `ComponentNode` or fail inline rebuilds.
+- Fixes COMPONENTS.F-37 (empty internal link picker) and guarantees newly added components never crash `ComponentNode` or fail inline rebuilds.
 - Keeps `PreviewFrame` decoupled from `savePage` so RFC-0072 can replace `savedPageDraft` cleanly without dual-clock conflicts.
 
 **Cons & trade-offs**
@@ -296,7 +296,7 @@ sequenceDiagram
 - Holding `savedPage` in a deep `$state` proxy would let typing mutate the saved baseline and break `dirty` detection; `savedPage` and `workingContents` MUST use `$state.raw` with cloned working updates.
 - In SvelteKit 3.1.1, `pushState` is deprecated in favor of `goto(url, { shallow: true })`, and `page.shallow?.params?.nodeUid` carries the shallow target; browser Back across shallow entries updates `page.shallow` without losing `workingContents`.
 - `PermissionGate` treats an array as logical AND, so the Save button MUST check `isPermitted(ctx, 'pages:content_edit') || isPermitted(ctx, 'pages:structure_edit')` rather than passing an array.
-- A `contents` snapshot can name a component that was deleted concurrently or never published. The server checks the uids of new nodes, their component identifiers (CMP-16) and the node cap before it reads storage. Only then does it refuse with `pages/unpublished-component`.
+- A `contents` snapshot can name a component that was deleted concurrently or never published. The server checks the uids of new nodes, their component identifiers (COMPONENTS.CATALOG-16) and the node cap before it reads storage. Only then does it refuse with `pages/unpublished-component`.
 - `buildPage` can write the entry and then fail building (`pages/slot-under-minimum`); returning `saved` inside the failure payload guarantees the client updates its `version` and never hits a false 409 on the next save.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
@@ -348,10 +348,10 @@ existing UIDs. It also enforces UUID format for new UIDs, `REFERENCE_PATTERN` fo
 `applyPageContentsEdit` checks:
 - Every new node's `entryReference` is in `published` (`pages/unpublished-component`) and has a header.
 - Slot `items.enum` and `maxItems` are checked **only** for slots that gained at least one child compared to `stored` (including newly added and moved nodes).
-- Existing node attribute values: unchanged values skip checks (`ND24`); changed values run `applyValueEdit` and set `outcome.content = true`.
-- New node attribute values: missing attributes seed from `defaultValueOf` and extra attributes drop. Values equal to `defaultValueOf` skip `TOL-11`; non-default values run `checkedValue` (`TOL-11` + `PGE-14`), collect `addedReferences`, and set `outcome.content = true`.
+- Existing node attribute values: unchanged values skip checks (`COMPONENTS.D-24`); changed values run `applyValueEdit` and set `outcome.content = true`.
+- New node attribute values: missing attributes seed from `defaultValueOf` and extra attributes drop. Values equal to `defaultValueOf` skip `AGENT.TOOL-11`; non-default values run `checkedValue` (`AGENT.TOOL-11` + `COMPONENTS.PAGE-14`), collect `addedReferences`, and set `outcome.content = true`.
 - Structural diff (`stored` vs `next` node set or any slot order) sets `outcome.structure = true`.
-- `changedNodeUids` collects sorted UIDs of all added, changed, moved, or removed nodes for `ACT-1`.
+- `changedNodeUids` collects sorted UIDs of all added, changed, moved, or removed nodes for `ACTIVITY.RECORD-1`.
 
 ### Rebuilt snapshot helper in `page.server.ts` and `user.server.ts`
 
@@ -435,16 +435,16 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | `packages/core/src/lib/script/components/page/editorData.ts` | Remove unused invalidation token once no page editor file calls `invalidate(pageEditorData)`. |
 | `packages/core/evidence/permissionMatrix.ts` | Register `saveUserPageContents` and `buildUserPageContents` permission coverage. |
 | `packages/core/evidence/permissionMatrix.test.ts` | Update permission matrix test for `saveUserPageContents` and `buildUserPageContents`. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | Return `built`, `readableCollections`, and `pages` (fixing NF37) in parallel with opening the page. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | Return `built`, `readableCollections`, and `pages` (fixing COMPONENTS.F-37) in parallel with opening the page. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.ts` | New remote commands (`savePage`, `buildPage`, `setPreviewURL`, `setWebhookURLs`, `undoPage`, `redoPage`) and `nodeReferencedDocuments` query. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.svelte.ts` | New `PageEditorState` context rune with `$state.raw` snapshots, coalesced capped local undo/redo, `revision`, and schema cache. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.ts` | Pure shortcut matcher and editable-target guard. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.ts` | **Audit amendment.** `savePreviewURL` and `saveWebhookURLs` show why a command threw (NF49). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts` | **Audit amendment.** New unit test of a command that throws (NF49). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.ts` | **Audit amendment.** `savePreviewURL` and `saveWebhookURLs` show why a command threw (COMPONENTS.F-49). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts` | **Audit amendment.** New unit test of a command that throws (COMPONENTS.F-49). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts` | **Audit amendment.** New test of the local undo steps. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Provide `PageEditorState`, shallow active-node routing, `UnsavedChangesGuard` with same-page exemption, shortcuts, and top-panel commands. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/SavePageContents.svelte` | Trigger `savePage`, show for either edit role, render dirty badge (`data-dirty`). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/Build.svelte` | Trigger `buildPage`, display TRE-6 webhook warnings, render unpublished-changes badge (`data-unpublished`). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/Build.svelte` | Trigger `buildPage`, display COMPONENTS.TREE-6 webhook warnings, render unpublished-changes badge (`data-unpublished`). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/Undo.svelte` | Migrate to Svelte 5 `$props`; visible to either edit role; pop local undo when dirty, else call `undoPage` when clean. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/Redo.svelte` | Migrate to Svelte 5 `$props`; visible to either edit role; pop local redo when dirty, else call `redoPage` when clean. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/UpdatePreviewURL.svelte` | Call `setPreviewURL` and update `version` + `previewURL` only. |
@@ -469,7 +469,7 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` | Update mocks for `readableCollections` and `nodeReferencedDocuments`. |
 | `packages/core/src/lib/script/components/page/edits.test.ts` | Unit tests for `hydrateNode`, `precheckSubmittedContents`, and `applyPageContentsEdit`. |
 | `packages/core/src/lib/script/components/page/user.server.test.ts` | Unit tests for `saveUserPageContents`, `buildUserPageContents`, stale-version 409-before-diff, and `stepUserPage`. |
-| `packages/core/src/lib/script/activity/services.server.test.ts` | Verify `saveUserPageContents` records `page.edit` with `{ page, nodes }` on success and `{ page }` on failure (ACT-1). |
+| `packages/core/src/lib/script/activity/services.server.test.ts` | Verify `saveUserPageContents` records `page.edit` with `{ page, nodes }` on success and `{ page }` on failure (ACTIVITY.RECORD-1). |
 | `packages/core/src/lib/script/components/page/pages.test.ts` | Update tests touching layout load (`built`, `readableCollections`, `pages`). |
 | `packages/core/src/lib/script/components/layout.test.ts` | Update references to removed node form actions if any. |
 | `packages/core/src/lib/script/components/permissions.test.ts` | Update references from node form actions to remote commands. |
@@ -478,7 +478,7 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 | `packages/core/src/routes/(admin)/components/pages/actions.test.ts` | Keep `createPage`/`deleteSelected` tests; remove migrated node action tests. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` | Unit tests for all remote commands, `saved` on any build failure, `webhooks`, and `nodeReferencedDocuments`. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.browser.test.ts` | Browser tests for shortcut matching, editable-target suppression, and dirty-state redo gating. |
-| `packages/core/e2e/pages.test.ts` | E2E tests for `NJ5e`: remove-then-add on `maxItems: 1`, multi-node edit + single save, local+server undo/redo safety, exit guard, shortcuts, Build badge, and NF37 link picker. |
+| `packages/core/e2e/pages.test.ts` | E2E tests for `COMPONENTS.J-5e`: remove-then-add on `maxItems: 1`, multi-node edit + single save, local+server undo/redo safety, exit guard, shortcuts, Build badge, and COMPONENTS.F-37 link picker. |
 | `packages/core/e2e/webhooks.test.ts` | Verify `setWebhookURLs` preserves dirty working edits and `buildPage` displays webhook warnings. |
 | `.changeset/page-editor-working-draft.md` | Changeset for `@genoacms/core` breaking form-action removal and working-draft editor. |
 
@@ -488,59 +488,59 @@ function matchEditorShortcut (event: KeyboardEvent): 'save' | 'undo' | 'redo' | 
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-4, PGE-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids` | Cyclic, orphan, oversized, key-mismatched, swapped-component, and non-UUID `contents` | `precheckSubmittedContents` runs on each | Refuses every invalid shape with `pages/invalid-contents` before reading headers |
-| `PGE-4, CMP-16: a new node may name a component whose identifier is not a UUID, and no other text` | A new node with a UUID | Its `entryReference` is `Hero_card-2`, then `../hero`, `''`, 129 letters, and `hero` followed by one other character | The first is accepted and listed in `addedComponentUids`, each other is refused with `pages/invalid-contents`, naming `component identifier` |
-| `PGE-4, PGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content` | A page with an over-limit legacy slot and a new `Card` with `minLength: 1` default `''` | Adds default `Card`, then edits `heading` | Default new `Card` succeeds (`structure: true, content: false`), untouched legacy slot does not block, and edited `heading` sets `content: true` |
-| `ACT-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not` | A `root` with two slots, `c1` and `c2` in the first | `applyPageContentsEdit` runs with `c1` in the second slot | `changedNodeUids` is `['c1', 'root']` |
-| `PGE-4, PGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes` | New node with unpublished component, full slot, or new `documentReference` | `applyPageContentsEdit` runs on each | Refuses unpublished/full slot and collects `addedReferences` from new nodes for `PGE-14` |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids` | Cyclic, orphan, oversized, key-mismatched, swapped-component, and non-UUID `contents` | `precheckSubmittedContents` runs on each | Refuses every invalid shape with `pages/invalid-contents` before reading headers |
+| `COMPONENTS.PAGE-4, COMPONENTS.CATALOG-16: a new node may name a component whose identifier is not a UUID, and no other text` | A new node with a UUID | Its `entryReference` is `Hero_card-2`, then `../hero`, `''`, 129 letters, and `hero` followed by one other character | The first is accepted and listed in `addedComponentUids`, each other is refused with `pages/invalid-contents`, naming `component identifier` |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content` | A page with an over-limit legacy slot and a new `Card` with `minLength: 1` default `''` | Adds default `Card`, then edits `heading` | Default new `Card` succeeds (`structure: true, content: false`), untouched legacy slot does not block, and edited `heading` sets `content: true` |
+| `ACTIVITY.RECORD-1: a node moved to another slot of the same parent is among the changed nodes, and one that stays is not` | A `root` with two slots, `c1` and `c2` in the first | `applyPageContentsEdit` runs with `c1` in the second slot | `changedNodeUids` is `['c1', 'root']` |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes` | New node with unpublished component, full slot, or new `documentReference` | `applyPageContentsEdit` runs on each | Refuses unpublished/full slot and collects `addedReferences` from new nodes for `COMPONENTS.PAGE-14` |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-4, PGE-19: savePage rebuilds added nodes from headers and returns componentSchemas` | A page with `Section`; working copy adds a `Card` node | `savePage` runs with current `version` | Returns `{ ok: true, version, page, componentSchemas, canUndo: true, canRedo: false, built: false }` where the new `Card` has `name: 'Card'` and populated `schema` |
-| `PGE-4, PGE-19, HIS-2: stale version returns 409 before diffing or checking permissions` | A page modified by another editor adding a node | Structure-lacking content editor submits old `version` with old node list | Returns `{ ok: false, status: 409, reason: 'conflict/modified-since...' }` instead of 403 |
-| `PGE-4, PGE-19, DRF-5: buildPage checks publish before write and returns saved on any build failure` | A page with a deleted internal link or slot under `minItems` | `buildPage` runs without `pages:publish`, then with `pages:publish` | Without `pages:publish` writes nothing and throws 403; with `pages:publish` saves entry and returns `{ ok: false, status: 400, reason, saved }` |
-| `PGE-10: saving contents that change nothing requires one of the two edit permissions` | The stored contents of `home` | `savePage` runs with `pages:read` alone, then with either edit permission besides | The first throws `PermissionDeniedError`, the others answer `ok: true` |
-| `ACT-1, PGE-19: saveUserPageContents records page.edit with sorted changed nodes on success and page alone on failure` | A page with two edited nodes | `saveUserPageContents` succeeds, then fails on stale version | Activity log receives `{ page, nodes: [...] }` on success and `{ page }` on failure |
-| `PGE-6, PGE-18, PGE-19: setPreviewURL and setWebhookURLs update metadata conditionally and return new version` | A page with headerless node and allowed webhook policy | `setPreviewURL` and `setWebhookURLs` run with valid, invalid, and stale inputs | Valid updates return new `version`, invalid inputs return 400, and stale version returns 409 |
-| `PGE-7, PGE-19: undoPage and redoPage rebuild headers and return updated flags` | A page with one saved edit | `undoPage` then `redoPage` run | Returns rebuilt `page`, `componentSchemas`, and toggled `canUndo`/`canRedo` |
-| `PGE-15, PGE-19: nodeReferencedDocuments reads stored references by version with pages:read alone` | A node referencing a document in an unreadable collection | `nodeReferencedDocuments({ page, nodeUid, version })` runs with `pages:read` | Returns stored `ReferencedDocument[]` and 404s on missing page or node |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: savePage rebuilds added nodes from headers and returns componentSchemas` | A page with `Section`; working copy adds a `Card` node | `savePage` runs with current `version` | Returns `{ ok: true, version, page, componentSchemas, canUndo: true, canRedo: false, built: false }` where the new `Card` has `name: 'Card'` and populated `schema` |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.HISTORY-2: stale version returns 409 before diffing or checking permissions` | A page modified by another editor adding a node | Structure-lacking content editor submits old `version` with old node list | Returns `{ ok: false, status: 409, reason: 'conflict/modified-since...' }` instead of 403 |
+| `COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.PREVIEW-5: buildPage checks publish before write and returns saved on any build failure` | A page with a deleted internal link or slot under `minItems` | `buildPage` runs without `pages:publish`, then with `pages:publish` | Without `pages:publish` writes nothing and throws 403; with `pages:publish` saves entry and returns `{ ok: false, status: 400, reason, saved }` |
+| `COMPONENTS.PAGE-10: saving contents that change nothing requires one of the two edit permissions` | The stored contents of `home` | `savePage` runs with `pages:read` alone, then with either edit permission besides | The first throws `PermissionDeniedError`, the others answer `ok: true` |
+| `ACTIVITY.RECORD-1, COMPONENTS.PAGE-19: saveUserPageContents records page.edit with sorted changed nodes on success and page alone on failure` | A page with two edited nodes | `saveUserPageContents` succeeds, then fails on stale version | Activity log receives `{ page, nodes: [...] }` on success and `{ page }` on failure |
+| `COMPONENTS.PAGE-6, COMPONENTS.PAGE-18, COMPONENTS.PAGE-19: setPreviewURL and setWebhookURLs update metadata conditionally and return new version` | A page with headerless node and allowed webhook policy | `setPreviewURL` and `setWebhookURLs` run with valid, invalid, and stale inputs | Valid updates return new `version`, invalid inputs return 400, and stale version returns 409 |
+| `COMPONENTS.PAGE-7, COMPONENTS.PAGE-19: undoPage and redoPage rebuild headers and return updated flags` | A page with one saved edit | `undoPage` then `redoPage` run | Returns rebuilt `page`, `componentSchemas`, and toggled `canUndo`/`canRedo` |
+| `COMPONENTS.PAGE-15, COMPONENTS.PAGE-19: nodeReferencedDocuments reads stored references by version with pages:read alone` | A node referencing a document in an unreadable collection | `nodeReferencedDocuments({ page, nodeUid, version })` runs with `pages:read` | Returns stored `ReferencedDocument[]` and 404s on missing page or node |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-6, PGE-18, PGE-19: a command that throws is shown, and the unsaved edits stay` | `setPreviewURL` and `setWebhookURLs` throw `the server is gone` | `savePreviewURL` and `saveWebhookURLs` run | Each answers `false`, shows its fallback with the message, closes the progress, and applies nothing to the editor |
+| `COMPONENTS.PAGE-6, COMPONENTS.PAGE-18, COMPONENTS.PAGE-19: a command that throws is shown, and the unsaved edits stay` | `setPreviewURL` and `setWebhookURLs` throw `the server is gone` | `savePreviewURL` and `saveWebhookURLs` run | Each answers `false`, shows its fallback with the message, closes the progress, and applies nothing to the editor |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-19: changes of one value less than 1000 ms apart are one undo step` | Three changes of one value 999 ms apart, and a fourth 1000 ms after the third | Every step is undone | The third value shows, then the first one before all changes |
-| `PGE-19: another edit, an undo or a redo between two changes of a value makes them two undo steps` | Two changes of one value, with a change of another value, or an undo and a redo, between them | Every step is undone | Each change is a step of its own |
-| `PGE-19: the last 50 undo steps are kept` | 60 edits | Every step is undone | 50 steps are undone, back to the state after the tenth edit |
+| `COMPONENTS.PAGE-19: changes of one value less than 1000 ms apart are one undo step` | Three changes of one value 999 ms apart, and a fourth 1000 ms after the third | Every step is undone | The third value shows, then the first one before all changes |
+| `COMPONENTS.PAGE-19: another edit, an undo or a redo between two changes of a value makes them two undo steps` | Two changes of one value, with a change of another value, or an undo and a redo, between them | Every step is undone | Each change is a step of its own |
+| `COMPONENTS.PAGE-19: the last 50 undo steps are kept` | 60 edits | Every step is undone | 50 steps are undone, back to the state after the tenth edit |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-20: Ctrl/Cmd+S matches everywhere while undo/redo ignore editable targets` | Keydown events on `document.body`, `<input>`, `<textarea>`, and `.cm-content` | `matchEditorShortcut` evaluates save, undo, and redo | Save matches everywhere; undo/redo match only outside editable targets |
-| `PGE-20: server redoPage is blocked while dirty after save -> server undo -> type` | Saved page stepped back once on server (`canRedo: true`), then user types (`dirty: true`, `localFuture: []`) | User presses `Ctrl+Shift+Z` | `redoPage` is NOT called and typed text stays intact |
+| `COMPONENTS.PAGE-20: Ctrl/Cmd+S matches everywhere while undo/redo ignore editable targets` | Keydown events on `document.body`, `<input>`, `<textarea>`, and `.cm-content` | `matchEditorShortcut` evaluates save, undo, and redo | Save matches everywhere; undo/redo match only outside editable targets |
+| `COMPONENTS.PAGE-20: server redoPage is blocked while dirty after save -> server undo -> type` | Saved page stepped back once on server (`canRedo: true`), then user types (`dirty: true`, `localFuture: []`) | User presses `Ctrl+Shift+Z` | `redoPage` is NOT called and typed text stays intact |
 
 ### `packages/core/e2e/pages.test.ts` (e2e)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `NJ5e, PGE-19, PGE-20, PGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker` | A page with `maxItems: 1` slot and a second page for internal links | Removes child and immediately adds a new one, switches to new child, picks internal link (NF37), presses `Ctrl+S`, tests Build badge, tests local and server undo, and verifies exit guard when dirty | Remove-then-add succeeds without error, internal link picker lists pages, save completes in 1 request, Build badge clears on build |
+| `COMPONENTS.J-5e, COMPONENTS.PAGE-19, COMPONENTS.PAGE-20, COMPONENTS.PAGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker` | A page with `maxItems: 1` slot and a second page for internal links | Removes child and immediately adds a new one, switches to new child, picks internal link (COMPONENTS.F-37), presses `Ctrl+S`, tests Build badge, tests local and server undo, and verifies exit guard when dirty | Remove-then-add succeeds without error, internal link picker lists pages, save completes in 1 request, Build badge clears on build |
 
 ## Steps
 
 1. Baseline: record current `pnpm --filter @genoacms/core run test:unit`, `check`, and `lint` counts.
 2. Tests: write the unit, browser, and e2e tests above from Specification as expected failures and commit before the code.
 3. Implementation: implement `edits.ts`, `page.server.ts`, `user.server.ts`, `page.remote.ts`, `editorState.svelte.ts`, `shortcuts.ts`, and update the page editor components; remove expected-failure markers without altering assertions.
-4. Run Verification, update `docs/architecture/components.md` to current (marking NF37 fixed and removing `State: new (RFC-0070)`), and set `status: auditing` with `commits`.
-5. Audit: run a falsification audit on every added/changed statement and scenario `NJ5e`; fix any findings by amending this RFC, then set `status: implemented` with `audit`.
+4. Run Verification, update `docs/architecture/components/` to current (marking COMPONENTS.F-37 fixed and removing `State: new (RFC-0070)`), and set `status: auditing` with `commits`.
+5. Audit: run a falsification audit on every added/changed statement and scenario `COMPONENTS.J-5e`; fix any findings by amending this RFC, then set `status: implemented` with `audit`.
 
 ## Verification
 
@@ -561,7 +561,7 @@ pnpm run docs:check
 # expected: 0 error(s)
 ```
 
-Run a falsification audit on each statement added or changed, and a scenario audit on `NJ5e`
+Run a falsification audit on each statement added or changed, and a scenario audit on `COMPONENTS.J-5e`
 (WORKFLOW §6.3), by an agent that did not write the code. Record the audit as a Verification entry
 and name it in `audit`. Until the audit finds nothing open, this RFC stays `auditing` and its
 findings are fixed by amending it (WORKFLOW §8.2).

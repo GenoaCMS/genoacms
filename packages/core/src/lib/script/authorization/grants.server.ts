@@ -7,7 +7,7 @@ import type { AuthContext } from './context'
  * The authorization context for a request.
  *
  * The session token carries identity only, so grants are resolved here and held per principal for the
- * window the security policy states, read live (RES-4). That window is how long a revoked permission
+ * window the security policy states, read live (ACCESS.RESOLUTION-4). That window is how long a revoked permission
  * is still honored, which is why it is policy rather than a constant.
  */
 
@@ -21,7 +21,7 @@ function getCache (): GrantCache {
 
 /**
  * The context for an authenticated principal key, `undefined` if it is not a principal here, or
- * `unavailable` while that cannot be told (ENF-2, TIR-3).
+ * `unavailable` while that cannot be told (ACCESS.CHECK-2, ACCESS.DECLARATION-3).
  */
 async function getAuthContext (subject: string): Promise<AuthContext | 'unavailable' | undefined> {
   const { grantCacheSeconds } = await cachedAccessPolicy()

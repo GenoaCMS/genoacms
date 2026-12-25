@@ -48,7 +48,7 @@ type AttributeType =
 interface AttributeBase {
   // stable identity, preserved across re-analysis so page relations survive
   uid: AttributeReference
-  /** The prop name: a prebuilt component's prop key, a dynamic component's parameter name (CMP-15). */
+  /** The prop name: a prebuilt component's prop key, a dynamic component's parameter name (COMPONENTS.CATALOG-15). */
   name: string
 }
 

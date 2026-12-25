@@ -58,7 +58,7 @@ function defaultValueOf (attribute: Attribute): AttributeValue {
   }
 }
 
-/** PGE-2: a node of a stored header, with a value for every one of its attributes. */
+/** COMPONENTS.PAGE-2: a node of a stored header, with a value for every one of its attributes. */
 function newNode (header: ComponentHeader): ComponentNode<IsSerializable> {
   const data: ComponentNodeData<IsSerializable> = {}
   for (const attribute of Object.values(header.attributes)) {
@@ -246,7 +246,7 @@ function newReferences (stored: unknown[], sent: DocumentReferenceValue[]): Docu
   return sent.filter(reference => !held.has(referenceKey(reference)))
 }
 
-/** PGE-14: what is wrong with a changed documentReference value, or the references it adds. */
+/** COMPONENTS.PAGE-14: what is wrong with a changed documentReference value, or the references it adds. */
 function referenceEdit (attributeUid: string, stored: unknown, sent: unknown, schema: Schema): ReferenceEdit {
   const malformed = shapeProblem(sent)
   if (malformed !== undefined) return { problem: malformed, added: [] }
@@ -258,7 +258,7 @@ function referenceEdit (attributeUid: string, stored: unknown, sent: unknown, sc
   return { added: added.map(({ collection, id }) => ({ attributeUid, collection, id })) }
 }
 
-/** TOL-11: what is wrong with a value for an attribute of a non-slot type, or `undefined`. */
+/** AGENT.TOOL-11: what is wrong with a value for an attribute of a non-slot type, or `undefined`. */
 function checkValue (attribute: Attribute, value: unknown): string | undefined {
   const schema = attribute.schema as unknown as Schema
   const type: AttributeType = attribute.type
@@ -275,7 +275,7 @@ function checkValue (attribute: Attribute, value: unknown): string | undefined {
 
 const sameValue = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right)
 
-// PGE-14
+// COMPONENTS.PAGE-14
 function changeOf (attribute: Attribute, stored: unknown, value: unknown): ReferenceEdit {
   if (attribute.type !== 'documentReference') return { problem: checkValue(attribute, value), added: [] }
   if (sameValue(stored, value)) return { added: [] }
@@ -343,7 +343,7 @@ function sentValues (sent: unknown): { uid: string, values: Record<string, unkno
   return { uid: sent.uid, values: Object.fromEntries(Object.entries(data).filter(([, item]) => isObject(item) && 'value' in item).map(([key, item]) => [key, (item as Record<string, unknown>).value])) }
 }
 
-/** PGE-4: only the values of the sent node are read; the result says whether content or structure changed. */
+/** COMPONENTS.PAGE-4: only the values of the sent node are read; the result says whether content or structure changed. */
 function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): EditResult & NodeEditOutcome {
   const outcome: NodeEditOutcome = { content: false, structure: false, addedReferences: [] }
   const read = sentValues(sent)
@@ -362,7 +362,7 @@ function applyNodeEdit (contents: Contents, sent: unknown, headers: Headers): Ed
   return { ok: true, contents: copy, ...outcome }
 }
 
-/** PGE-5: the node with a name and a schema from its header, and a value for each of its attributes. */
+/** COMPONENTS.PAGE-5: the node with a name and a schema from its header, and a value for each of its attributes. */
 function hydrateNode (node: Node, header: ComponentHeader): Node {
   const data: Node['data'] = {}
   for (const attribute of Object.values(header.attributes)) {
@@ -444,7 +444,7 @@ function treeProblem (rootNodeUid: string, nodes: Record<string, SubmittedNode>)
   return visited.size === Object.keys(nodes).length ? undefined : 'some nodes are not in the tree'
 }
 
-/** PGE-4: the shape of submitted contents, checked before any header is read. */
+/** COMPONENTS.PAGE-4: the shape of submitted contents, checked before any header is read. */
 function precheckSubmittedContents (storedRootUid: string, storedNodes: Record<string, Node>, submitted: unknown): ContentsPrecheck | Refusal {
   if (!isObject(submitted) || !isObject(submitted.nodes)) return invalidContents('contents must hold nodes')
   if (submitted.rootNodeUid !== storedRootUid) return invalidContents('the root cannot change')
@@ -572,7 +572,7 @@ function failure (refused: Refusal, outcome: NodeEditOutcome): ContentsEditResul
   return { ...refused, ...outcome, changedNodeUids: [] }
 }
 
-/** PGE-4, PGE-10, PGE-14: the whole-page diff of prechecked contents against the stored contents. */
+/** COMPONENTS.PAGE-4, COMPONENTS.PAGE-10, COMPONENTS.PAGE-14: the whole-page diff of prechecked contents against the stored contents. */
 function applyPageContentsEdit (stored: Contents, checked: ContentsPrecheck, headers: Headers, published: ReadonlySet<string>): ContentsEditResult {
   const outcome: NodeEditOutcome = { content: false, structure: false, addedReferences: [] }
   const nodes = nodesOfSubmission(stored, checked, headers, published, outcome)
@@ -677,7 +677,7 @@ function insertCloned (contents: Contents, cloned: ClonedSubtree, parent: string
   return { ok: true, contents: copy, node: cloned.root }
 }
 
-/** PGE-21: a subtree pasted into a slot, with fresh UIDs, from a snapshot that is checked end to end. */
+/** COMPONENTS.PAGE-21: a subtree pasted into a slot, with fresh UIDs, from a snapshot that is checked end to end. */
 function pasteSubtree (
   contents: Contents, parent: string, slot: string, snapshot: unknown, headers: Headers, published: ReadonlySet<string>, position?: number
 ): EditResult & { node?: string } {
@@ -711,7 +711,7 @@ function snapshotOfSubtree (contents: Contents, root: string): SubtreeSnapshot {
   return { version: 1, rootUid: root, nodes }
 }
 
-/** PGE-21: a deep clone of a node, inserted by default right after it. */
+/** COMPONENTS.PAGE-21: a deep clone of a node, inserted by default right after it. */
 function duplicateNode (
   contents: Contents, node: string, headers: Headers, published: ReadonlySet<string>, target?: Partial<DuplicateTarget>
 ): EditResult & { node?: string } {

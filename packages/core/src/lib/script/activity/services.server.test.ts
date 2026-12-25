@@ -129,7 +129,7 @@ afterEach(() => {
 })
 
 describe('changes', () => {
-  it('ACT-1, ACT-2: every change operation records succeeded with its documented action and target', async () => {
+  it('ACTIVITY.RECORD-1, ACTIVITY.RECORD-2: every change operation records succeeded with its documented action and target', async () => {
     const components = await headerService()
     const editor = await editorService()
     const pages = await pagesService()
@@ -197,7 +197,7 @@ describe('changes', () => {
     await expectSucceeded(async () => await agents.revokeAgent(person, 'agent:bot'), 'agent.revoke', { agent: 'agent:bot' })
   })
 
-  it('ACT-2: a failed change records failed with its error code and rethrows', async () => {
+  it('ACTIVITY.RECORD-2: a failed change records failed with its error code and rethrows', async () => {
     const pages = await pagesService()
     const configuration = await configurationService()
     const database = await databaseService()
@@ -221,7 +221,7 @@ describe('changes', () => {
     expect(missing).toMatchObject([{ action: 'document.update', target: { collection: 'test', document: 'x' }, outcome: 'failed', error: 'documents/not-found' }])
   })
 
-  it('ACT-2, ACT-4: a denied change records permission.denied once at the boundary, never as a failed change', async () => {
+  it('ACTIVITY.RECORD-2, ACTIVITY.RECORD-4: a denied change records permission.denied once at the boundary, never as a failed change', async () => {
     const reader = withRequestIdentity(principal(['pages:read', 'components:read'], 'agent:reader'), { address: '198.51.100.1' })
 
     const entries = await entriesOf(async () => {
@@ -241,7 +241,7 @@ describe('changes', () => {
 })
 
 describe('changes the audit found untested', () => {
-  it('ACT-1: deleting a component the user registered records component.delete', async () => {
+  it('ACTIVITY.RECORD-1: deleting a component the user registered records component.delete', async () => {
     const editor = await editorService()
     const uid = await editor.createUserComponent(person, 'Script')
     const component = await editor.getUserComponent(person, uid)
@@ -249,7 +249,7 @@ describe('changes the audit found untested', () => {
     await expectSucceeded(async () => await editor.deleteUserComponent(person, component), 'component.delete', { component: uid })
   })
 
-  it('ACT-1: a failed create records the target of a failure', async () => {
+  it('ACTIVITY.RECORD-1: a failed create records the target of a failure', async () => {
     const components = await headerService()
     const editor = await editorService()
     const pages = await pagesService()
@@ -268,7 +268,7 @@ describe('changes the audit found untested', () => {
       .toEqual([{ action: 'page.edit', target: { page: 'home', node: 'root' }, outcome: 'failed' }])
   })
 
-  it('ACT-1: a read writes no entry', async () => {
+  it('ACTIVITY.RECORD-1: a read writes no entry', async () => {
     const components = await headerService()
     const pages = await pagesService()
     const { listUserComposableComponents } = await service('#lib/script/components/publication/user.server.js')
@@ -284,7 +284,7 @@ describe('changes the audit found untested', () => {
 })
 
 describe('selections', () => {
-  it('ACT-2: a selection done whole writes one succeeded entry', async () => {
+  it('ACTIVITY.RECORD-2: a selection done whole writes one succeeded entry', async () => {
     for (const name of ['a', 'b', 'c']) storeSimplePage(name)
     const pages = await pagesService()
 
@@ -293,7 +293,7 @@ describe('selections', () => {
     expect(entries).toMatchObject([{ action: 'page.delete', outcome: 'succeeded', target: { pages: ['a', 'b', 'c'] } }])
   })
 
-  it('ACT-2: a partly failed selection writes one succeeded and one failed entry', async () => {
+  it('ACTIVITY.RECORD-2: a partly failed selection writes one succeeded and one failed entry', async () => {
     const names = ['1.txt', '2.txt', '3.txt', '4.txt']
     for (const name of names) memory.set(name, 'x')
     failWhen('deleteObject', name => name === '2.txt' || name === '4.txt', name => `storage/not-found: ${name}`)
@@ -311,7 +311,7 @@ describe('selections', () => {
     expect(bulkResultOf(outcome, ({ name }: { name: string }) => name)).toEqual({ done: 2, failed: ['2.txt', '4.txt'] })
   })
 
-  it('ACT-2: a storage selection across buckets writes the entries of each bucket under its name', async () => {
+  it('ACTIVITY.RECORD-2: a storage selection across buckets writes the entries of each bucket under its name', async () => {
     const other = 'other-bucket'
     memory.set('a.txt', 'x')
     memory.set('c.txt', 'x')
@@ -330,7 +330,7 @@ describe('selections', () => {
     ])
   })
 
-  it('ACT-2: uploading a selection records storage.upload per bucket', async () => {
+  it('ACTIVITY.RECORD-2: uploading a selection records storage.upload per bucket', async () => {
     const storage = await storageService()
 
     const entries = await entriesOf(async () => await storage.uploadUserObjects(person, [
@@ -340,7 +340,7 @@ describe('selections', () => {
     expect(entries).toMatchObject([{ action: 'storage.upload', outcome: 'succeeded', target: { bucket, items: ['u/1.txt', 'u/2.txt'] } }])
   })
 
-  it('ACT-2: moving a selection records storage.move with its destination', async () => {
+  it('ACTIVITY.RECORD-2: moving a selection records storage.move with its destination', async () => {
     memory.set('m/1.txt', 'x')
     memory.set('m/2.txt', 'y')
     const storage = await storageService()
@@ -352,7 +352,7 @@ describe('selections', () => {
     expect(entries).toMatchObject([{ action: 'storage.move', outcome: 'succeeded', target: { bucket, items: ['m/1.txt', 'm/2.txt'], destination: 'n/' } }])
   })
 
-  it('ACT-2: a selection with nothing done writes no succeeded entry', async () => {
+  it('ACTIVITY.RECORD-2: a selection with nothing done writes no succeeded entry', async () => {
     failWhen('deleteObject', () => true, name => `storage/not-found: ${name}`)
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const storage = await storageService()
@@ -362,7 +362,7 @@ describe('selections', () => {
     expect(entries.map(({ outcome }) => outcome)).toEqual(['failed'])
   })
 
-  it('ACT-2: a selection\'s failed entry carries the first failure\'s code', async () => {
+  it('ACTIVITY.RECORD-2: a selection\'s failed entry carries the first failure\'s code', async () => {
     memory.set('f/1.txt', 'x')
     memory.set('f/2.txt', 'y')
     failWhen('deleteObject', () => true, name => name === 'f/1.txt' ? `storage/unavailable: ${name}` : `storage/not-found: ${name}`)
@@ -374,7 +374,7 @@ describe('selections', () => {
     expect(entries).toMatchObject([{ outcome: 'failed', error: 'storage/unavailable' }])
   })
 
-  it('ACT-2: a selection that stops at a failure lists no item it never attempted', async () => {
+  it('ACTIVITY.RECORD-2: a selection that stops at a failure lists no item it never attempted', async () => {
     for (const name of ['a', 'b', 'c']) storeSimplePage(name)
     failWhen('deleteObject', name => name === entryPath('b'), name => `storage/unavailable: ${name}`)
     const pages = await pagesService()
@@ -387,7 +387,7 @@ describe('selections', () => {
     ])
   })
 
-  it('ACT-2, ACT-4: an item denied in a selection is a denial, not a failure', async () => {
+  it('ACTIVITY.RECORD-2, ACTIVITY.RECORD-4: an item denied in a selection is a denial, not a failure', async () => {
     memoryDatabase.set('test', 'd1', { name: 'a' })
     memoryDatabase.set('test', 'd2', { name: 'b' })
     const remove = memoryDatabase.deleteDocument
@@ -405,7 +405,7 @@ describe('selections', () => {
     ])
   })
 
-  it('ACT-2, LOG-1: a selection of 75 items writes its first 50 names and the total', async () => {
+  it('ACTIVITY.RECORD-2, ACTIVITY.LOG-1: a selection of 75 items writes its first 50 names and the total', async () => {
     const names = Array.from({ length: 75 }, (_, index) => `f/${index}.txt`)
     for (const name of names) memory.set(name, 'x')
     const storage = await storageService()
@@ -418,7 +418,7 @@ describe('selections', () => {
 })
 
 describe('webhook URLs of a page', () => {
-  it('ACT-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
+  it('ACTIVITY.RECORD-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
     const pages = await pagesService()
     const set = async (url: string): Promise<unknown> => await pages.setUserWebhookURLs(person, 'home', pageVersion('home'), [url])
 

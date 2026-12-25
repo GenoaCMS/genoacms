@@ -18,7 +18,7 @@ type Headers = Map<string, ComponentHeader>
 
 interface Publication { type: ComponentType, uid?: string, publicationId?: string }
 
-/** DRF-1: what the grant answer and the lookups since know, so a draft needs no further reads. */
+/** COMPONENTS.PREVIEW-1: what the grant answer and the lookups since know, so a draft needs no further reads. */
 interface DraftContext {
   publications: Record<string, Publication>
   pageURLs: Record<string, string>
@@ -31,7 +31,7 @@ function toBase64 (bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-/** PRV-4: a key that lives as long as the editor tab and signs only the drafts of the page it was granted for. */
+/** SDK.PREVIEW-4: a key that lives as long as the editor tab and signs only the drafts of the page it was granted for. */
 function createEphemeralPreviewSigner () {
   const { publicKey, secretKey } = mlDsa65.keygen()
   const keyId = deriveKeyId(publicKey)
@@ -77,7 +77,7 @@ async function attributeValue (data: Node['data'][string], read: (uid: string) =
   }
 }
 
-/** DRF-1, PRV-5: the tree building would write for these contents, each node carrying its editor uid. */
+/** COMPONENTS.PREVIEW-1, SDK.PREVIEW-5: the tree building would write for these contents, each node carrying its editor uid. */
 async function buildClientReadableTree (contents: Contents, headers: Headers, context: DraftContext): Promise<ReadablePageNode> {
   for (const node of Object.values(contents.nodes)) {
     const header = headers.get(node.entryReference)
@@ -96,7 +96,7 @@ async function buildClientReadableTree (contents: Contents, headers: Headers, co
   return await read(contents.rootNodeUid)
 }
 
-/** DRF-1: what a draft of these contents names that the context cannot yet answer. */
+/** COMPONENTS.PREVIEW-1: what a draft of these contents names that the context cannot yet answer. */
 function unresolvedReferences (contents: Contents, headers: Headers, context: DraftContext) {
   const components = new Set<string>()
   const pages = new Set<string>()

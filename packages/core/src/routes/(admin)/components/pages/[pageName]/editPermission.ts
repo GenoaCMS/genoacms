@@ -3,13 +3,13 @@ import type { Grant } from '#lib/script/authorization/grants.js'
 
 const contextOf = (grants: Grant[]) => ({ subject: '', grants, fromDeclarationsOnly: false })
 
-/** PGE-19: PermissionGate demands every permission of a list, and a page edit needs only one of these two. */
+/** COMPONENTS.PAGE-19: PermissionGate demands every permission of a list, and a page edit needs only one of these two. */
 function holdsEitherEdit (grants: Grant[] | undefined): boolean {
   const context = contextOf(grants ?? [])
   return isPermitted(context, 'pages:content_edit') || isPermitted(context, 'pages:structure_edit')
 }
 
-/** PGE-10 */
+/** COMPONENTS.PAGE-10 */
 function holdsStructureEdit (grants: Grant[] | undefined): boolean {
   return isPermitted(contextOf(grants ?? []), 'pages:structure_edit')
 }

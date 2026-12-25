@@ -36,7 +36,7 @@ function openState (components: Promise<Array<ComponentHeader>>): void {
 }
 
 describe('composable components picker state', () => {
-  it('PUB-7: shows Loading components... until the components arrive, then renders them', async () => {
+  it('COMPONENTS.PUBLICATION-7: shows Loading components... until the components arrive, then renders them', async () => {
     let finish!: (value: Array<ComponentHeader>) => void
     const pending = new Promise<Array<ComponentHeader>>(resolve => { finish = resolve })
 
@@ -47,7 +47,7 @@ describe('composable components picker state', () => {
     await expect.element(page.getByTestId('list')).toHaveTextContent('HeroCard')
   })
 
-  it('PUB-7: shows Could not load components with the error message when reading fails', async () => {
+  it('COMPONENTS.PUBLICATION-7: shows Could not load components with the error message when reading fails', async () => {
     const failed = Promise.reject(new Error('bucket unreachable'))
     failed.catch(() => {})
 

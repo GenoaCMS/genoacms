@@ -140,7 +140,7 @@ const getPublishedComponent = async (uid: string): Promise<PublishedComponent | 
 }
 
 /**
- * The stored publication envelope, unverified, or `null` when it is absent or not JSON (PUB-2).
+ * The stored publication envelope, unverified, or `null` when it is absent or not JSON (COMPONENTS.PUBLICATION-2).
  * Any other storage failure propagates.
  */
 const readPublicationEnvelope = async (uid: string, publicationId: string): Promise<unknown> => {

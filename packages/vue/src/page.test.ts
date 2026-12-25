@@ -70,7 +70,7 @@ const show = async (genoa: unknown, page: unknown, props: Record<string, unknown
 
 const unregistered = () => pageOf(prebuiltNode('Missing'))
 
-/** A page read by name that could not be shown (RSL-4). */
+/** A page read by name that could not be shown (SDK.RESOLVE-4). */
 const absent = () => ({ ok: false, name: 'home', kind: 'absent', reason: "page-absent: nothing is published as 'home'" })
 
 const pageNamed = (name: string, root: unknown) => ({ ok: true, name, root })
@@ -122,7 +122,7 @@ afterEach(() => {
 })
 
 describe('GenoaPage in Vue', () => {
-  it('FWK-1, FWK-2, FJ1d: GenoaPage renders components with their props and slots', async () => {
+  it('SDK.FRAMEWORK-1, SDK.FRAMEWORK-2, SDK.J-1d: GenoaPage renders components with their props and slots', async () => {
     const { target } = await show(await hoisted(), gallery())
 
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three'])
@@ -132,7 +132,7 @@ describe('GenoaPage in Vue', () => {
       .toEqual(['dark', 'dark', 'dark', 'dark'])
   })
 
-  it('FWK-1: genoa.render mounts and unmounts a Vue component', async () => {
+  it('SDK.FRAMEWORK-1: genoa.render mounts and unmounts a Vue component', async () => {
     const genoa = await hoisted()
 
     const rendered = await genoa.render(gallery())
@@ -146,7 +146,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(host.querySelector('section, article')).toBeNull())
   })
 
-  it('FWK-1: a component that throws while rendering is reported', async () => {
+  it('SDK.FRAMEWORK-1: a component that throws while rendering is reported', async () => {
     const Broken = defineComponent({ setup () { throw new Error('broken') } })
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -158,7 +158,7 @@ describe('GenoaPage in Vue', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Broken', reason: 'component-threw: Error: broken' })
   })
 
-  it('FWK-1: a child that throws is reported under the mounted node', async () => {
+  it('SDK.FRAMEWORK-1: a child that throws is reported under the mounted node', async () => {
     const { Children } = await entry()
     const Broken = defineComponent({ setup () { throw new Error('broken') } })
     const genoa = await hoisted({ ...componentsUsing(Children), Broken })
@@ -171,7 +171,7 @@ describe('GenoaPage in Vue', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Gallery', reason: 'component-threw: Error: broken' })
   })
 
-  it('FWK-2: a prebuilt component\'s own error is the framework\'s', async () => {
+  it('SDK.FRAMEWORK-2: a prebuilt component\'s own error is the framework\'s', async () => {
     const Broken = defineComponent({ setup () { throw new Error('broken') } })
     const genoa = await hoisted({ Broken })
     const onfailure = vi.fn()
@@ -184,7 +184,7 @@ describe('GenoaPage in Vue', () => {
     expect(onfailure).not.toHaveBeenCalled()
   })
 
-  it('FWK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
+  it('SDK.FRAMEWORK-2: a dynamic node is placed as DOM nodes, and a prebuilt child of it mounts', async () => {
     const genoa = await hoisted(undefined, { loader: asideLoader })
 
     const { target } = await show(genoa, pageOf(dynamicNode('Panel', [[card('inside')]], [0])))
@@ -194,7 +194,7 @@ describe('GenoaPage in Vue', () => {
     expect(placed.parentElement?.style.display).toBe('contents')
   })
 
-  it('FWK-2: a refused page renders nothing and calls onrefused', async () => {
+  it('SDK.FRAMEWORK-2: a refused page renders nothing and calls onrefused', async () => {
     const onrefused = vi.fn()
 
     const { target } = await show(await hoisted(), unregistered(), { onrefused })
@@ -204,7 +204,7 @@ describe('GenoaPage in Vue', () => {
     expect(target.querySelector('section, article')).toBeNull()
   })
 
-  it('FWK-2: a new page replaces the old', async () => {
+  it('SDK.FRAMEWORK-2: a new page replaces the old', async () => {
     const { target, current } = await show(await hoisted(), gallery())
 
     current.value = pageOf(card('fresh'))
@@ -214,7 +214,7 @@ describe('GenoaPage in Vue', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it('FWK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
+  it('SDK.FRAMEWORK-2: a server render has the prebuilt nodes and an empty element for a dynamic one', async () => {
     const genoa = await hoisted()
     const page = shallowRef(gallery([dynamicNode('Badge', ['x'])]))
 
@@ -227,7 +227,7 @@ describe('GenoaPage in Vue', () => {
     expect(placeholdersIn(start)).toHaveLength(1)
   })
 
-  it('FWK-2: outside a provided hoist the component fails', async () => {
+  it('SDK.FRAMEWORK-2: outside a provided hoist the component fails', async () => {
     const { GenoaPage } = await entry()
     const app = createApp(GenoaPage, { page: gallery() })
     const errors = errorsOf(app)
@@ -238,7 +238,7 @@ describe('GenoaPage in Vue', () => {
       .toContain('genoa-not-provided: GenoaPage is outside a provided hoist')
   })
 
-  it('FWK-2: without onrefused a refusal reaches console.error', async () => {
+  it('SDK.FRAMEWORK-2: without onrefused a refusal reaches console.error', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await show(await hoisted(), unregistered())
@@ -247,7 +247,7 @@ describe('GenoaPage in Vue', () => {
       .toContain('component-not-supplied: '))
   })
 
-  it('FWK-2: GenoaPage forwards passthrough and onfailure', async () => {
+  it('SDK.FRAMEWORK-2: GenoaPage forwards passthrough and onfailure', async () => {
     const genoa = await hoisted(undefined, {
       grants: { passthrough: { locale: 'en', site: 'voyage' } },
       loader: readingOrThrowingLoader
@@ -262,7 +262,7 @@ describe('GenoaPage in Vue', () => {
       .toHaveBeenCalledWith({ component: 'Thrower', reason: 'component-threw: Error: dynamic broke' }))
   })
 
-  it('FWK-2: Children outside a GenoaPage fails', async () => {
+  it('SDK.FRAMEWORK-2: Children outside a GenoaPage fails', async () => {
     const { provideGenoa, Children } = await entry()
     const genoa = await hoisted()
     const app = createApp(defineComponent({
@@ -279,7 +279,7 @@ describe('GenoaPage in Vue', () => {
       .toContain('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
   })
 
-  it('FWK-2, FJ2a: a draft of the shown page replaces it', async () => {
+  it('SDK.FRAMEWORK-2, SDK.J-2a: a draft of the shown page replaces it', async () => {
     const { target, ondraft, hand } = await showDrafting()
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
 
@@ -289,7 +289,7 @@ describe('GenoaPage in Vue', () => {
     expect(target.querySelector('section')).toBeNull()
   })
 
-  it('FWK-2: a discarded draft gives the page back', async () => {
+  it('SDK.FRAMEWORK-2: a discarded draft gives the page back', async () => {
     const { target, hand } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -299,7 +299,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it('FWK-2: a page of the same name keeps the draft', async () => {
+  it('SDK.FRAMEWORK-2: a page of the same name keeps the draft', async () => {
     const { target, follows, hand, pass } = await showDrafting()
     await hand(drafted())
 
@@ -312,7 +312,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['fresh']))
   })
 
-  it('FWK-2: a page of another name drops the draft', async () => {
+  it('SDK.FRAMEWORK-2: a page of another name drops the draft', async () => {
     const { target, ondraft, follows, hand, pass } = await showDrafting()
     await hand(drafted())
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
@@ -326,7 +326,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['Voyage', 'one', 'two', 'three']))
   })
 
-  it('FWK-2: a failed page shows a draft of its name', async () => {
+  it('SDK.FRAMEWORK-2: a failed page shows a draft of its name', async () => {
     const onrefused = vi.fn()
     const { target, ondraft, hand } = await showDrafting(absent(), { onrefused })
     expect(ondraft).toHaveBeenCalledWith('home', expect.any(Function))
@@ -336,7 +336,7 @@ describe('GenoaPage in Vue', () => {
     await vi.waitFor(() => expect(textsOf(target, PARTS)).toEqual(['drafted']))
   })
 
-  it('FWK-2: unmounting stops following', async () => {
+  it('SDK.FRAMEWORK-2: unmounting stops following', async () => {
     const shownPage = await showDrafting()
 
     apps.splice(apps.indexOf(shownPage.app), 1)
@@ -346,7 +346,7 @@ describe('GenoaPage in Vue', () => {
     expect(shownPage.follows[0].unfollow).toHaveBeenCalledTimes(1)
   })
 
-  it('FWK-2: a server render follows nothing', async () => {
+  it('SDK.FRAMEWORK-2: a server render follows nothing', async () => {
     const { genoa, ondraft } = followingSpy(await hoisted())
 
     const markup = await renderToString(createSSRApp(await shownBy(genoa, shallowRef(gallery()))))
@@ -373,7 +373,7 @@ describe('selecting a node in Vue', () => {
     }
   }
 
-  it('FWK-1, FWK-2, PRV-5: Vue useGenoaNode sets data-genoa-node only in preview with zero wrapper divs', async () => {
+  it('SDK.FRAMEWORK-1, SDK.FRAMEWORK-2, SDK.PREVIEW-5: Vue useGenoaNode sets data-genoa-node only in preview with zero wrapper divs', async () => {
     const genoa = await hoisted(await editableComponents())
 
     const published = await show(genoa, pageOf(draftNode()))

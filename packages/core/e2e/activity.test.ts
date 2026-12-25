@@ -27,7 +27,7 @@ let server: RunningServer
 const createdAuthors: string[] = []
 let nextId = 1
 
-/** ACT-6: a person's subject is the provider-scoped principal key; every user here signs in on the primary provider. */
+/** ACTIVITY.RECORD-6: a person's subject is the provider-scoped principal key; every user here signs in on the primary provider. */
 const principalOf = (user: User): string => `primary:${user.subject}`
 
 const bySubject = (subject: string) => (payload: ActivityPayload): boolean => payload.actor.subject === subject
@@ -48,7 +48,7 @@ async function callTool (name: string, args: unknown): Promise<{ isError: boolea
   return { isError: answer.result.isError === true, text: answer.result.content[0]?.text ?? '', output: answer.result.structuredContent }
 }
 
-/** OJ2a: creates an author through the New document dialog and returns its id. */
+/** COLLECTIONS.J-2a: creates an author through the New document dialog and returns its id. */
 async function createAuthorInBrowser (page: Page, name: string): Promise<string> {
   await visit(page, '/collections/authors')
   await page.getByRole('button', { name: 'New document', exact: true }).click()
@@ -91,7 +91,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     await removeInstance()
   }, SETUP_TIMEOUT_MS)
 
-  it('AJ2a, ACT-3: signing in records a verified session.sign-in entry', async () => {
+  it('ACTIVITY.J-2a, ACTIVITY.RECORD-3: signing in records a verified session.sign-in entry', async () => {
     const since = Date.now()
 
     const answer = await signIn(server, ada.email, ada.password)
@@ -107,7 +107,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expectRecordedFromTheRequest(entry)
   })
 
-  it('AJ1a, ACT-1, ACT-2, ACT-6, LOG-1, LOG-2: changes by a person and by an agent record verified entries', async () => {
+  it('ACTIVITY.J-1a, ACTIVITY.RECORD-1, ACTIVITY.RECORD-2, ACTIVITY.RECORD-6, ACTIVITY.LOG-1, ACTIVITY.LOG-2: changes by a person and by an agent record verified entries', async () => {
     const since = Date.now()
 
     const document = await createAuthorInBrowser(adaSession.page, `${run} recorded`)
@@ -129,7 +129,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     })
   })
 
-  it('AJ1b, ACT-2, LOG-1: a failed change records a verified failed entry', async () => {
+  it('ACTIVITY.J-1b, ACTIVITY.RECORD-2, ACTIVITY.LOG-1: a failed change records a verified failed entry', async () => {
     const created = await callTool('create_component', { name: `Stale${run}`, type: 'prebuilt' })
     const uid = created.output.uid as string
     const read = await callTool('get_component', { uid })
@@ -144,7 +144,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expect(failed).toMatchObject({ target: { component: uid }, outcome: 'failed', error: 'conflict/modified-since' })
   })
 
-  it('AJ1d, ACT-4: a denied operation records a verified permission.denied entry', async () => {
+  it('ACTIVITY.J-1d, ACTIVITY.RECORD-4: a denied operation records a verified permission.denied entry', async () => {
     const since = Date.now()
 
     const storageAnswer = await refusedStorageDelete(danSession.page)
@@ -160,7 +160,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expect(byAgent[0]).toMatchObject({ actor: { kind: 'agent', subject: AGENT }, outcome: 'denied', target: { permission: 'db:collection:read', resource: 'test' } })
   })
 
-  it('AJ1d, ACT-4: a page whose load is denied records a verified permission.denied entry', async () => {
+  it('ACTIVITY.J-1d, ACTIVITY.RECORD-4: a page whose load is denied records a verified permission.denied entry', async () => {
     const since = Date.now()
 
     const answer = await danSession.page.goto(`${server.origin}/collections/authors`)
@@ -172,7 +172,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expect(denied[0]).toMatchObject({ actor: { kind: 'person', subject: principalOf(dan) }, outcome: 'denied' })
   })
 
-  it('AJ2c, ACT-3: signing out records a verified session.sign-out entry', async () => {
+  it('ACTIVITY.J-2c, ACTIVITY.RECORD-3: signing out records a verified session.sign-out entry', async () => {
     const signedIn = await signIn(server, ada.email, ada.password)
     if (signedIn.outcome !== 'signed-in') throw new Error('e2e/sign-in failed')
     const since = Date.now()
@@ -186,7 +186,7 @@ describe.skipIf(!enabled).sequential('activity recorded through Cloud Logging', 
     expectRecordedFromTheRequest(entry)
   })
 
-  it('AJ1c, ACT-5, LOG-3: a failing logging provider does not block sign-in or changes', async () => {
+  it('ACTIVITY.J-1c, ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a failing logging provider does not block sign-in or changes', async () => {
     await server.stop()
     const failing = await startServer(users, inject('failingLoggingEntry'))
     try {

@@ -13,7 +13,7 @@ const failingService = async (): Promise<FailingService> => await importModule<F
 const rejecting = (failure: unknown) => async (): Promise<never> => { throw failure }
 
 describe('the failing service', () => {
-  it('MCP-4: a failed call is noted for its service and thrown unchanged', async () => {
+  it('AGENT.ENDPOINT-4: a failed call is noted for its service and thrown unchanged', async () => {
     const { callingService, failingServiceOf } = await failingService()
     const failure = new Error('write refused')
 
@@ -24,7 +24,7 @@ describe('the failing service', () => {
     expect(failure.message).toBe('write refused')
   })
 
-  it('MCP-4: an error keeps the first service it was noted for', async () => {
+  it('AGENT.ENDPOINT-4: an error keeps the first service it was noted for', async () => {
     const { callingService, failingServiceOf } = await failingService()
     const failure = new Error('no such secret')
 
@@ -33,7 +33,7 @@ describe('the failing service', () => {
     expect(failingServiceOf(failure)).toBe('configuration')
   })
 
-  it('MCP-4: a cyclic cause ends the search', async () => {
+  it('AGENT.ENDPOINT-4: a cyclic cause ends the search', async () => {
     const { failingServiceOf } = await failingService()
     const first = new Error('first')
     const second = new Error('second', { cause: first })
@@ -42,7 +42,7 @@ describe('the failing service', () => {
     expect(failingServiceOf(first)).toBeUndefined()
   })
 
-  it('MCP-4: a result and an error not noted name no service', async () => {
+  it('AGENT.ENDPOINT-4: a result and an error not noted name no service', async () => {
     const { callingService, failingServiceOf } = await failingService()
     const result = { found: true }
 

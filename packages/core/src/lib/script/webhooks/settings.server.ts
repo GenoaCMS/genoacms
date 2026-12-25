@@ -30,7 +30,7 @@ function parseJSON (text: string): unknown {
   }
 }
 
-// HKS-3
+// WEBHOOKS.SETTINGS-3
 async function judge (text: string, version?: string): Promise<StoredSettings> {
   const candidate = parseJSON(text)
   if (candidate === undefined) return damaged('not JSON', version)
@@ -41,7 +41,7 @@ async function judge (text: string, version?: string): Promise<StoredSettings> {
   return { state: 'stored', settings: parsed.settings, ...(version === undefined ? {} : { version }) }
 }
 
-/** HKS-3 */
+/** WEBHOOKS.SETTINGS-3 */
 async function readStoredSettings (): Promise<StoredSettings> {
   try {
     const { text, version } = await getInternalObjectStringVersioned(settingsPath)
@@ -59,7 +59,7 @@ function warnUnread (reason: string): void {
   )
 }
 
-/** HKS-2, HKS-3 */
+/** WEBHOOKS.SETTINGS-2, WEBHOOKS.SETTINGS-3 */
 async function deliverySettings (): Promise<WebhookSettings> {
   const stored = await readStoredSettings()
   if (stored.state === 'damaged' || stored.state === 'unreachable') warnUnread(stored.reason)
@@ -69,7 +69,7 @@ async function deliverySettings (): Promise<WebhookSettings> {
 const conditionOn = (version: string | undefined): UploadOptions =>
   version === undefined || version === '' ? { ifAbsent: true } : { ifVersion: version }
 
-/** HKS-5 */
+/** WEBHOOKS.SETTINGS-5 */
 async function writeStoredSettings (settings: Partial<WebhookSettings>, version: string | undefined): Promise<void> {
   const envelope = sign(SETTINGS_DOCUMENT, settings as unknown as JsonValue, await getCurrentSigningKey())
   try {

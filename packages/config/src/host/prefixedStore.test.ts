@@ -42,7 +42,7 @@ const extendedPrefixPairs = fc.tuple(prefixes, segments, keys, fc.constantFrom('
 const prefixPairsWithKeys = fc.oneof(independentPairs, extendedPrefixPairs)
 
 describe('prefixedStore', () => {
-  it('REF-9: each method calls the adapter with the prefixed key and passes the value unchanged', async () => {
+  it('SECRETS.REFERENCE-9: each method calls the adapter with the prefixed key and passes the value unchanged', async () => {
     const { adapter, calls } = recordingAdapter()
     const store = prefixedStore(adapter, 'SHOP')
     await store.getSecret('A')
@@ -57,7 +57,7 @@ describe('prefixedStore', () => {
     ])
   })
 
-  it("REF-9: each result and each rejection is the adapter's", async () => {
+  it("SECRETS.REFERENCE-9: each result and each rejection is the adapter's", async () => {
     const { adapter } = recordingAdapter({ get: undefined, set: false, setIfAbsent: true, delete: false })
     const store = prefixedStore(adapter, 'SHOP')
     expect(await store.getSecret('A')).toBeUndefined()
@@ -73,14 +73,14 @@ describe('prefixedStore', () => {
     await expect(failing.deleteSecret('A')).rejects.toBe(e)
   })
 
-  it('REF-9: different prefixes never give one stored name', async () => {
+  it('SECRETS.REFERENCE-9: different prefixes never give one stored name', async () => {
     fc.assert(fc.property(prefixPairsWithKeys, ([p, q, k, l]) => {
       expect(SECRETS_PREFIX_PATTERN.test(p) && SECRETS_PREFIX_PATTERN.test(q)).toBe(true)
       expect(storedSecretName(p, k)).not.toBe(storedSecretName(q, l))
     }), { numRuns: 1000 })
   })
 
-  it('REF-9: a stored name is a portable secret key', async () => {
+  it('SECRETS.REFERENCE-9: a stored name is a portable secret key', async () => {
     fc.assert(fc.property(prefixes, keys, (p, k) => {
       expect(isValidSecretKey(storedSecretName(p, k))).toBe(true)
     }), { numRuns: 1000 })

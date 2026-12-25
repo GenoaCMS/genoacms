@@ -15,7 +15,7 @@
     uid: string;
     body: string;
     unsaved: boolean;
-    /** HIS-2: the version this save is based on. */
+    /** COMPONENTS.HISTORY-2: the version this save is based on. */
     version: string;
     /** Called with the resulting depth and version, so the history controls answer without a reload. */
     onsaved: (saved: { historyLength: number, futureLength: number, version: string }) => void;

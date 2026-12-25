@@ -1,7 +1,7 @@
 import type { RejectionReason } from '@genoacms/contracts/authentication'
 import { messageOf } from '#lib/script/utils.js'
 
-// AUTHN-5
+// CONTRACT.SIGNIN-5
 
 function logProviderFailure (provider: string, error: unknown): void {
   console.error(`[genoacms:auth] provider ${provider} failed: ${messageOf(error)}`)

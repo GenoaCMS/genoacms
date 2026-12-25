@@ -23,7 +23,7 @@ interface StoredAgents {
   version?: string
 }
 
-// ADM-1
+// ACCESS.CHANGE-1
 function refusalOf (reason: string, cause?: unknown): Error {
   logRefusedManifest(reason, cause)
   if (cause === undefined) return new Error(reason)
@@ -56,7 +56,7 @@ async function verifiedAgents (text: string): Promise<AgentRecord[]> {
 }
 
 /**
- * AGT-2, MAN-2, ADM-1: the stored agents, for an administrator. An absent manifest is empty. One that
+ * AGENT.ACCOUNT-2, ACCESS.MANIFEST-2, ACCESS.CHANGE-1: the stored agents, for an administrator. An absent manifest is empty. One that
  * cannot be read or does not verify is refused, never replaced, as `authorization/administration.server.ts` does for users.
  */
 async function readStoredAgentsForAdministration (): Promise<StoredAgents> {
@@ -65,7 +65,7 @@ async function readStoredAgentsForAdministration (): Promise<StoredAgents> {
   return { agents: await verifiedAgents(raw.text), version: raw.version }
 }
 
-/** AGT-2, HIS-2: written on condition that the manifest still has `version`, or is still absent. */
+/** AGENT.ACCOUNT-2, COMPONENTS.HISTORY-2: written on condition that the manifest still has `version`, or is still absent. */
 async function writeStoredAgents (agents: AgentRecord[], version: string | undefined): Promise<void> {
   try {
     await writeSignedManifest(agentsManifestPath, AGENTS_DOCUMENT, serializeAgentsManifest(agents) as unknown as JsonValue, version)

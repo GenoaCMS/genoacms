@@ -125,7 +125,7 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('the provider passkey', () => {
-  it('PKY-4: the first screen is one button', async () => {
+  it('PASSKEYS.KEY-4: the first screen is one button', async () => {
     const { passkeyProvider } = await providerModule()
 
     expect(passkeyProvider.signIn).toEqual([
@@ -133,7 +133,7 @@ describe('the provider passkey', () => {
     ])
   })
 
-  it('PKY-5: pressing it asks for a passkey, with a new challenge each time', async () => {
+  it('PASSKEYS.KEY-5: pressing it asks for a passkey, with a new challenge each time', async () => {
     const { passkeyProvider } = await providerModule()
 
     const first = await passkeyProvider.respond({ option: 'passkey', values: {} })
@@ -156,33 +156,33 @@ describe('the provider passkey', () => {
     expect(first.state).not.toBe(second.state)
   })
 
-  it('PKY-5, PKY-4: a person with an account signs in with its email', async () => {
+  it('PASSKEYS.KEY-5, PASSKEYS.KEY-4: a person with an account signs in with its email', async () => {
     expect(await submit('ada')).toEqual({ subject: 'ada', email: 'ada@example.com' })
   })
 
-  it('PKY-5, PKY-4: a declared person signs in with the email of the document, or none', async () => {
+  it('PASSKEYS.KEY-5, PASSKEYS.KEY-4: a declared person signs in with the email of the document, or none', async () => {
     expect(await submit('filip')).toEqual({ subject: 'filip', email: 'filip@example.com' })
     expect(await submit('linus')).toEqual({ subject: 'linus', email: '' })
   })
 
-  it('PKY-5: a passkey whose person is not known signs nobody in', async () => {
+  it('PASSKEYS.KEY-5: a passkey whose person is not known signs nobody in', async () => {
     expect(await submit('mallory')).toEqual({ rejected: 'credentials' })
   })
 
-  it('PKY-4: while the accounts cannot be read, a declared person signs in and nobody else is judged', async () => {
+  it('PASSKEYS.KEY-4: while the accounts cannot be read, a declared person signs in and nobody else is judged', async () => {
     refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
 
     expect(await submit('filip')).toEqual({ subject: 'filip', email: 'filip@example.com' })
     await expect(submit('ada')).rejects.toThrow(UNAVAILABLE)
   })
 
-  it('PKY-5: a wrong answer is refused as wrong while the accounts cannot be read', async () => {
+  it('PASSKEYS.KEY-5: a wrong answer is refused as wrong while the accounts cannot be read', async () => {
     refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
 
     expect(await submit('ada', keys.mallory)).toEqual({ rejected: 'credentials' })
   })
 
-  it('PKY-3, PKY-5: a document that is damaged or cannot be read is never an answer', async () => {
+  it('PASSKEYS.KEY-3, PASSKEYS.KEY-5: a document that is damaged or cannot be read is never an answer', async () => {
     const faults = {
       damaged: () => { memory.set(PATH, 'not json {') },
       'storage fails': () => { refuseStorage('getObject', PATH, 'storage unreachable') },
@@ -203,7 +203,7 @@ describe('the provider passkey', () => {
     }
   })
 
-  it('PKY-6: only a known person with a passkey has an identity', async () => {
+  it('PASSKEYS.KEY-6: only a known person with a passkey has an identity', async () => {
     const { passkeyProvider } = await providerModule()
 
     expect(await passkeyProvider.getIdentity('ada')).toEqual({ subject: 'ada', email: 'ada@example.com' })
@@ -212,7 +212,7 @@ describe('the provider passkey', () => {
     expect(await passkeyProvider.getIdentity('nobody')).toBeNull()
   })
 
-  it('PKY-6: while the accounts cannot be read, a declared person keeps an identity and nobody else loses theirs', async () => {
+  it('PASSKEYS.KEY-6: while the accounts cannot be read, a declared person keeps an identity and nobody else loses theirs', async () => {
     refuseStorage('getObject', ROLES_PATH, 'storage unreachable')
     const { passkeyProvider } = await providerModule()
 
@@ -225,7 +225,7 @@ describe('the provider passkey', () => {
   it.each([
     { name: 'for everybody', people: PEOPLE, endedAt: ENDED_AT },
     { name: 'for its person', people: { ...PEOPLE, ada: { ...PEOPLE.ada, endedAt: ENDED_AT } }, endedAt: 0 }
-  ])('PKY-6: a session ends at the time stored for its person or for everybody: $name', async ({ people, endedAt }) => {
+  ])('PASSKEYS.KEY-6: a session ends at the time stored for its person or for everybody: $name', async ({ people, endedAt }) => {
     storePasskeys(people, endedAt)
     const { renewedIdentity } = await providerModule()
 
@@ -234,7 +234,7 @@ describe('the provider passkey', () => {
     expect(await renewedIdentity('ada', ENDED_AT + 1)).toEqual({ subject: 'ada', email: 'ada@example.com' })
   })
 
-  it('PKY-6: a renewal reads the document once', async () => {
+  it('PASSKEYS.KEY-6: a renewal reads the document once', async () => {
     const { renewedIdentity } = await providerModule()
 
     expect(await renewedIdentity('ada', Date.now())).toEqual({ subject: 'ada', email: 'ada@example.com' })

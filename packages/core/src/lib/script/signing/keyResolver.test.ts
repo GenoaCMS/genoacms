@@ -172,7 +172,7 @@ describe('the negative cache', () => {
 })
 
 describe('the refresh interval', () => {
-  it('VFY-1, COL-7: bursts of unknown key IDs coalesce and never refuse a newly rotated key', async () => {
+  it('SIGNING.VERIFY-1, COLLECTIONS.CATALOG-7: bursts of unknown key IDs coalesce and never refuse a newly rotated key', async () => {
     const { clock, sleep, now } = controlledClock()
     const interval = 5_000
     const source = controllableLoader(manifestOf(first))
@@ -188,7 +188,7 @@ describe('the refresh interval', () => {
     expect(clock.now).toBe(2 * interval)
   })
 
-  it('VFY-1: a refresh is made no sooner than the interval after the last reload, and then at once', async () => {
+  it('SIGNING.VERIFY-1: a refresh is made no sooner than the interval after the last reload, and then at once', async () => {
     const { clock, sleep, now } = controlledClock()
     const source = controllableLoader(manifestOf(first))
     const resolver = resolverOf(source.load, files(first, second).read, { minRefreshIntervalMs: 5_000, now, sleep })
@@ -204,7 +204,7 @@ describe('the refresh interval', () => {
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('VFY-1: a key the manifest lists as revoked is refused without a refresh', async () => {
+  it('SIGNING.VERIFY-1: a key the manifest lists as revoked is refused without a refresh', async () => {
     const source = controllableLoader(revoking(manifestOf(first, second), first.keyId))
     const resolver = resolverOf(source.load)
 
@@ -212,7 +212,7 @@ describe('the refresh interval', () => {
     expect(source.load).toHaveBeenCalledTimes(1)
   })
 
-  it('VFY-1: still serves known keys from cache while unknown ids are refused', async () => {
+  it('SIGNING.VERIFY-1: still serves known keys from cache while unknown ids are refused', async () => {
     const { load } = controllableLoader(manifestOf(first))
     const resolver = resolverOf(load, files(first).read)
 
@@ -224,7 +224,7 @@ describe('the refresh interval', () => {
 })
 
 describe('the age of the manifest', () => {
-  it('VFY-1, COL-7: a key revoked on another process stops resolving once 60 s pass', async () => {
+  it('SIGNING.VERIFY-1, COLLECTIONS.CATALOG-7: a key revoked on another process stops resolving once 60 s pass', async () => {
     const { clock, now } = controlledClock()
     const source = controllableLoader(manifestOf(first, second))
     const resolver = resolverOf(source.load, files(first, second).read, { manifestMaxAgeMs: 60_000, now })
@@ -239,7 +239,7 @@ describe('the age of the manifest', () => {
     expect(source.load).toHaveBeenCalledTimes(2)
   })
 
-  it('VFY-1, COL-7: default cache age is 60,000 ms and default refresh interval is 5,000 ms', async () => {
+  it('SIGNING.VERIFY-1, COLLECTIONS.CATALOG-7: default cache age is 60,000 ms and default refresh interval is 5,000 ms', async () => {
     const { clock, now, sleep } = controlledClock()
     clock.now = 100_000
     const source = controllableLoader(manifestOf(first))
@@ -257,7 +257,7 @@ describe('the age of the manifest', () => {
     expect(clock.now - start).toBe(5_000)
   })
 
-  it('VFY-1, COL-7: a newly rotated key arriving during an in-flight unknown-key refresh resolves instead of being cached absent', async () => {
+  it('SIGNING.VERIFY-1, COLLECTIONS.CATALOG-7: a newly rotated key arriving during an in-flight unknown-key refresh resolves instead of being cached absent', async () => {
     const { clock, now, sleep } = controlledClock()
     clock.now = 100_000
     let markSecondReadStarted: (() => void) | undefined
@@ -333,7 +333,7 @@ describe('a failing load', () => {
 })
 
 describe('the key files', () => {
-  it('VFY-1: a listed key\'s file is read once, and its resolution remembered', async () => {
+  it('SIGNING.VERIFY-1: a listed key\'s file is read once, and its resolution remembered', async () => {
     const { load } = controllableLoader(manifestOf(first))
     const { read } = files(first)
     const resolver = resolverOf(load, read)
@@ -345,7 +345,7 @@ describe('the key files', () => {
     expect(read.mock.calls).toEqual([[first.keyId]])
   })
 
-  it('VFY-1: a revoked key is refused without reading its file', async () => {
+  it('SIGNING.VERIFY-1: a revoked key is refused without reading its file', async () => {
     const { load } = controllableLoader(revoking(manifestOf(first, second), first.keyId))
     const { read } = files(first, second)
     const resolver = resolverOf(load, read)
@@ -354,14 +354,14 @@ describe('the key files', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
-  it('VFY-1: an absent key file is the verdict key-file-absent', async () => {
+  it('SIGNING.VERIFY-1: an absent key file is the verdict key-file-absent', async () => {
     const { load } = controllableLoader(manifestOf(first))
     const resolver = resolverOf(load, vi.fn<KeyFileReader>(async () => undefined))
 
     expect(await resolver.resolve(first.keyId)).toEqual({ ok: false, reason: `key-file-absent: ${first.keyId}` })
   })
 
-  it('VFY-1: a key file that does not match its entry is refused, and the refusal remembered', async () => {
+  it('SIGNING.VERIFY-1: a key file that does not match its entry is refused, and the refusal remembered', async () => {
     const { load } = controllableLoader(manifestOf(first))
     const { read, stored } = files(first)
     stored.set(first.keyId, { ...keyFileOf(second.keypair.publicKey), keyId: first.keyId })
@@ -373,7 +373,7 @@ describe('the key files', () => {
     expect(read).toHaveBeenCalledTimes(1)
   })
 
-  it('VFY-1: a key file read that throws is not remembered, and propagates', async () => {
+  it('SIGNING.VERIFY-1: a key file read that throws is not remembered, and propagates', async () => {
     const { load } = controllableLoader(manifestOf(first))
     const { read } = files(first)
     read.mockImplementationOnce(async () => { throw new Error(`storage down at ${keyFilePathOf(first.keyId)}`) })
@@ -384,7 +384,7 @@ describe('the key files', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
-  it('VFY-1: a manifest that revokes a key drops its remembered resolution', async () => {
+  it('SIGNING.VERIFY-1: a manifest that revokes a key drops its remembered resolution', async () => {
     const source = controllableLoader(manifestOf(first, second))
     const resolver = resolverOf(source.load)
 
@@ -395,7 +395,7 @@ describe('the key files', () => {
     expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
   })
 
-  it('VFY-1: a manifest read begun before a revocation by this instance does not answer after it', async () => {
+  it('SIGNING.VERIFY-1: a manifest read begun before a revocation by this instance does not answer after it', async () => {
     let answerStale = (): void => {}
     const stale = new Promise<KeyManifest>(resolve => { answerStale = () => { resolve(manifestOf(first, second)) } })
     const load = vi.fn<ManifestLoader>()
@@ -413,7 +413,7 @@ describe('the key files', () => {
     expect(await resolver.resolve(first.keyId)).toEqual(unresolvable(first.keyId))
   })
 
-  it('VFY-1: a read begun before an invalidation does not fill the cache after the read that replaced it', async () => {
+  it('SIGNING.VERIFY-1: a read begun before an invalidation does not fill the cache after the read that replaced it', async () => {
     let answerStale = (): void => {}
     const stale = new Promise<KeyManifest>(resolve => { answerStale = () => { resolve(manifestOf(first, second)) } })
     const load = vi.fn<ManifestLoader>()

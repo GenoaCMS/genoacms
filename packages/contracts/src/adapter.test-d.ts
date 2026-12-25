@@ -41,7 +41,7 @@ declare module '@genoacms/contracts' {
 interface Options { credentials?: Secret<{ private_key: string }>, projectId: string }
 
 describe('descriptors and runtimes', () => {
-  it('MOD-1: a service adapter\'s descriptor, context and runtime', () => {
+  it('CONTRACT.ADAPTER-1: a service adapter\'s descriptor, context and runtime', () => {
     expectTypeOf<AdapterDescriptor<'storage', Options>>().toEqualTypeOf<{
       readonly kind: 'storage'
       readonly runtime: string
@@ -59,13 +59,13 @@ describe('descriptors and runtimes', () => {
     }>()
   })
 
-  it('MOD-1: a secretOptions key that is not an option name is a type error', () => {
+  it('CONTRACT.ADAPTER-1: a secretOptions key that is not an option name is a type error', () => {
     defineStorageAdapter<Options>({ runtime: 'x', secretOptions: { credentials: 'json' } })
     // @ts-expect-error
     defineStorageAdapter<Options>({ runtime: 'x', secretOptions: { credential: 'json' } })
   })
 
-  it('MOD-2: a deployment target\'s descriptor, context and procedure', () => {
+  it('CONTRACT.ADAPTER-2: a deployment target\'s descriptor, context and procedure', () => {
     expectTypeOf<SvelteKitAdapterFactory>().toEqualTypeOf<(options?: Record<string, unknown>) => { name: string, adapt: (builder: never) => unknown }>()
     expectTypeOf<DeploymentDescriptor<Options>>().toEqualTypeOf<{
       readonly kind: 'deployment'
@@ -85,7 +85,7 @@ describe('descriptors and runtimes', () => {
     expectTypeOf<DeployProcedure<Options>>().toEqualTypeOf<(options: Resolved<Options>, ctx: DeployContext) => Promise<void>>()
   })
 
-  it('MOD-2: a real SvelteKit adapter, whose adapt takes a Builder, satisfies the factory type', () => {
+  it('CONTRACT.ADAPTER-2: a real SvelteKit adapter, whose adapt takes a Builder, satisfies the factory type', () => {
     const factory: SvelteKitAdapterFactory = () => ({ name: 'x', adapt: (builder: { log: () => void }) => { builder.log() } })
     expectTypeOf(factory).toEqualTypeOf<SvelteKitAdapterFactory>()
     const svelteKitAdapter = async () => ({ default: factory })
@@ -97,7 +97,7 @@ describe('descriptors and runtimes', () => {
 })
 
 describe('references and registries', () => {
-  it('MOD-3: the references and what a credential option accepts', () => {
+  it('CONTRACT.ADAPTER-3: the references and what a credential option accepts', () => {
     expectTypeOf<SecretRef>().toEqualTypeOf<{ readonly $secret: string }>()
     expectTypeOf<EnvRef>().toEqualTypeOf<{ readonly $env: string }>()
     expectTypeOf<InlineRef<number>>().toEqualTypeOf<{ readonly $inline: number }>()
@@ -108,7 +108,7 @@ describe('references and registries', () => {
     expectTypeOf<SecretEncoding>().toEqualTypeOf<'string' | 'json'>()
   })
 
-  it('MOD-3: resolved options hold values, at any depth, and optional ones stay optional', () => {
+  it('CONTRACT.ADAPTER-3: resolved options hold values, at any depth, and optional ones stay optional', () => {
     expectTypeOf<ResolvedValue<Secret<{ key: string }>>>().toEqualTypeOf<{ key: string }>()
     expectTypeOf<ResolvedValue<BootstrapSecret>>().toEqualTypeOf<string>()
     expectTypeOf<ResolvedValue<Array<Secret<number>>>>().toEqualTypeOf<number[]>()
@@ -122,7 +122,7 @@ describe('references and registries', () => {
     expectTypeOf(required).toEqualTypeOf<string>()
   })
 
-  it('MOD-4: every registry types a registered specifier and leaves any other unchecked', () => {
+  it('CONTRACT.ADAPTER-4: every registry types a registered specifier and leaves any other unchecked', () => {
     expectTypeOf<OptionsOf<StorageAdapters, 'x/storage'>>().toEqualTypeOf<{ a: number }>()
     expectTypeOf<OptionsOf<DatabaseAdapters, 'x/database'>>().toEqualTypeOf<{ a: number }>()
     expectTypeOf<OptionsOf<AuthenticationAdapters, 'x/authentication'>>().toEqualTypeOf<{ a: number }>()
@@ -138,11 +138,11 @@ describe('references and registries', () => {
 })
 
 describe('the bootstrap rule', () => {
-  it('MOD-6: a secrets adapter takes env() and inline() credentials', () => {
+  it('CONTRACT.ADAPTER-6: a secrets adapter takes env() and inline() credentials', () => {
     defineSecretsAdapter<{ credentials?: BootstrapSecret<object>, list: BootstrapSecret[], n: number }>({ runtime: 'x' })
   })
 
-  it('MOD-6: a secrets adapter whose options accept secret() at any depth does not compile', () => {
+  it('CONTRACT.ADAPTER-6: a secrets adapter whose options accept secret() at any depth does not compile', () => {
     // @ts-expect-error
     defineSecretsAdapter<{ token: Secret }>({ runtime: 'x' })
     // @ts-expect-error

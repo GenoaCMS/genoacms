@@ -116,7 +116,7 @@ interface ComponentSource extends HistoryDepth {
 }
 
 /**
- * SRC-2, CMP-11, ND14: everything the component editor opens with, read in one wave.
+ * COMPONENTS.CODE-2, COMPONENTS.CATALOG-11, COMPONENTS.D-14: everything the component editor opens with, read in one wave.
  *
  * Both permissions are checked before anything is read, and a missing or prebuilt component is
  * refused before a failure to read its source or history.
@@ -152,7 +152,7 @@ const getUserComponentDefinition = async (
   return await getComponentDefiniton(reference)
 }
 
-/** HIS-2: the definition with the version a later save must carry. */
+/** COMPONENTS.HISTORY-2: the definition with the version a later save must carry. */
 const getUserComponentDefinitionVersioned = async (
   ctx: AuthContext,
   reference: ComponentReference

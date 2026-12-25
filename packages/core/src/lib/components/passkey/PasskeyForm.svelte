@@ -24,7 +24,7 @@
 
   const id = $props.id()
 
-  // PKY-9, PKY-12
+  // PASSKEYS.KEY-9, PASSKEYS.KEY-12
   let problem = $state<SetupProblem | null>(null)
   let busy = $state(false)
   let saving = $state(false)
@@ -35,7 +35,7 @@
     onbusy?.(next)
   }
 
-  // PKY-1, PKY-9
+  // PASSKEYS.KEY-1, PASSKEYS.KEY-9
   function namesDevice (formData: FormData): boolean {
     const named = deviceNameOf(formData.get('name')) !== undefined
     if (!named) problem = 'invalid-name'
@@ -59,7 +59,7 @@
     }
   }
 
-  // PKY-9
+  // PASSKEYS.KEY-9
   const createThenSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
     problem = null
     if (!namesDevice(formData)) {

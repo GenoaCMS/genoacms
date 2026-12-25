@@ -33,7 +33,7 @@ export const actions = withPermissionActions({
       try {
         await deleteUserComponentByReference(ctx, uid)
       } catch (error) {
-        if (error instanceof PermissionDeniedError) throw error // GRT-5
+        if (error instanceof PermissionDeniedError) throw error // ACCESS.GRANT-5
         return fail(409, {
           reason: `selection/partial: removed ${index} of ${parsed.ids.length}; ${(error as Error).message}`
         })

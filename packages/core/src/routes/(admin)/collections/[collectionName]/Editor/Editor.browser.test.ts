@@ -51,7 +51,7 @@ describe('defaults on mount', () => {
     oneOf: [{ properties: { type: { const: 'hero' }, headline: { type: 'string' } } }]
   }
 
-  it('EDT-5: mounting Editor on a partial document does not write defaults or optional object consts', () => {
+  it('COLLECTIONS.EDITOR-5: mounting Editor on a partial document does not write defaults or optional object consts', () => {
     const reported: Data[] = []
     const value: Data = {}
     mounted = mount(Editor, {
@@ -77,14 +77,14 @@ describe('defaults on mount', () => {
     expect(value).toStrictEqual({})
   })
 
-  it('EDT-5: a field that has a value keeps it', () => {
+  it('COLLECTIONS.EDITOR-5: a field that has a value keeps it', () => {
     const stored = { string: 'kept', number: 7, boolean: true }
     const editor = openEditor({ string: { type: 'string' }, number: { type: 'number' }, boolean: { type: 'boolean' } }, { ...stored })
 
     expect(editor.latest()).toStrictEqual(stored)
   })
 
-  it('EDT-5: toggling an absent boolean stores true', async () => {
+  it('COLLECTIONS.EDITOR-5: toggling an absent boolean stores true', async () => {
     const editor = openEditor({ done: { type: 'boolean' } })
     await userEvent.click(page.getByLabelText('done', { exact: true }))
     expect(editor.latest()).toStrictEqual({ done: true })
@@ -92,7 +92,7 @@ describe('defaults on mount', () => {
 })
 
 describe('lists', () => {
-  it('EDT-11: adding an item to a scalar or discriminated-object list seeds a valid initial item', async () => {
+  it('COLLECTIONS.EDITOR-11: adding an item to a scalar or discriminated-object list seeds a valid initial item', async () => {
     const scalars = openEditor({ tags: { type: 'array', items: { type: 'string' } } })
     await userEvent.click(page.getByRole('button', { name: 'Add item' }))
     expect(scalars.latest()).toStrictEqual({ tags: [''] })
@@ -117,7 +117,7 @@ describe('lists', () => {
     expect(blocks.latest()).toStrictEqual({ blocks: [{ type: 'hero', headline: 'Welcome' }] })
   })
 
-  it('EDT-11: an added number or boolean item starts at 0 or false', async () => {
+  it('COLLECTIONS.EDITOR-11: an added number or boolean item starts at 0 or false', async () => {
     const numbers = openEditor({ sizes: { type: 'array', items: { type: 'number' } } })
     await userEvent.click(page.getByRole('button', { name: 'Add item' }))
     expect(numbers.latest()).toStrictEqual({ sizes: [0] })
@@ -130,7 +130,7 @@ describe('lists', () => {
     expect(flags.latest()).toStrictEqual({ flags: [false] })
   })
 
-  it('EDT-11: an added item applies schema.default and seeds nested arrays as []', async () => {
+  it('COLLECTIONS.EDITOR-11: an added item applies schema.default and seeds nested arrays as []', async () => {
     const defaulted = openEditor({ labels: { type: 'array', items: { type: 'string', default: 'untitled' } } })
     await userEvent.click(page.getByRole('button', { name: 'Add item' }))
     expect(defaulted.latest()).toStrictEqual({ labels: ['untitled'] })
@@ -145,13 +145,13 @@ describe('lists', () => {
 })
 
 describe('numbers', () => {
-  it('EDT-7: a number field stores the number typed, decimals included', async () => {
+  it('COLLECTIONS.EDITOR-7: a number field stores the number typed, decimals included', async () => {
     const editor = openEditor({ price: { type: 'number' } })
     await userEvent.fill(page.getByLabelText('price', { exact: true }), '13.9')
     expect(editor.latest()).toStrictEqual({ price: 13.9 })
   })
 
-  it('EDT-7: clearing a number field removes the key instead of storing 0', async () => {
+  it('COLLECTIONS.EDITOR-7: clearing a number field removes the key instead of storing 0', async () => {
     const editor = openEditor({ count: { type: 'number' } }, { count: 5 })
     await userEvent.clear(page.getByLabelText('count', { exact: true }))
     expect('count' in editor.raw()).toBe(false)
@@ -165,21 +165,21 @@ describe('choices', () => {
     await userEvent.click(page.getByRole('option', { name: option, exact: true }))
   }
 
-  it('EDT-8: a choice offers each option as text', async () => {
+  it('COLLECTIONS.EDITOR-8: a choice offers each option as text', async () => {
     openEditor({ size: { type: 'number', enum: [1, 2, 3] } })
     await userEvent.click(page.getByPlaceholder('Select an option...'))
     const options = page.getByRole('option').elements().map(option => option.textContent?.trim())
     expect(options).toEqual(['1', '2', '3'])
   })
 
-  it('EDT-8: clearing a chosen enum removes the key', async () => {
+  it('COLLECTIONS.EDITOR-8: clearing a chosen enum removes the key', async () => {
     const editor = openEditor({ status: { type: 'string', enum: ['draft', 'published'] } }, { status: 'draft' })
     await userEvent.click(page.getByRole('button', { name: 'Clear selection' }))
     expect('status' in editor.raw()).toBe(false)
     expect(editor.latest()).not.toHaveProperty('status')
   })
 
-  it('EDT-8: a choice stores the option of its original type', async () => {
+  it('COLLECTIONS.EDITOR-8: a choice stores the option of its original type', async () => {
     const editor = openEditor({ size: { type: 'number', enum: [1, 2, 3] }, flag: { type: 'boolean', enum: [true, false] } })
     await choose('size', '2')
     await choose('flag', 'false')
@@ -188,13 +188,13 @@ describe('choices', () => {
 })
 
 describe('the editor\'s document', () => {
-  it('EDT-9: fields the schema does not declare keep their stored values', async () => {
+  it('COLLECTIONS.EDITOR-9: fields the schema does not declare keep their stored values', async () => {
     const editor = openEditor({ title: { type: 'string' } }, { title: 'Old', legacy: { kept: true } })
     await userEvent.fill(page.getByLabelText('title', { exact: true }), 'New')
     expect(editor.latest()).toStrictEqual({ title: 'New', legacy: { kept: true } })
   })
 
-  it('EDT-9: every change is reported as the whole document', async () => {
+  it('COLLECTIONS.EDITOR-9: every change is reported as the whole document', async () => {
     const reported: Data[] = []
     mounted = mount(Editor, {
       target: document.body,
@@ -216,7 +216,7 @@ describe('the editor\'s document', () => {
 describe('the control of each field', () => {
   const group = (name: string) => page.getByRole('group', { name: new RegExp(`^${name}\\b`) })
 
-  it('EDT-4: each kind of schema gets its control, in the order of precedence', async () => {
+  it('COLLECTIONS.EDITOR-4: each kind of schema gets its control, in the order of precedence', async () => {
     const editor = openEditor({
       author: { type: 'string', title: 'reference', 'x-reference': 'authors' },
       id: { type: 'string', format: 'uuid' },
@@ -255,7 +255,7 @@ describe('the control of each field', () => {
 })
 
 describe('integer, nullable and reference schemas', () => {
-  it('EDT-4, EDT-6, EDT-7: integer, number, nullable type lists, and reference hints behave as specified', async () => {
+  it('COLLECTIONS.EDITOR-4, COLLECTIONS.EDITOR-6, COLLECTIONS.EDITOR-7: integer, number, nullable type lists, and reference hints behave as specified', async () => {
     openEditor({
       age: { type: 'integer' },
       optionalAge: { type: ['integer', 'null'] },
@@ -275,7 +275,7 @@ describe('integer, nullable and reference schemas', () => {
     await expect.element(page.getByText('0 documents · authors')).toBeVisible()
   })
 
-  it('EDT-6: a reference schema with only description and no x-reference is rejected rather than reading description', () => {
+  it('COLLECTIONS.EDITOR-6: a reference schema with only description and no x-reference is rejected rather than reading description', () => {
     expect(() => openEditor({
       untypedRef: { type: 'string', title: 'reference', description: 'Should not become target' }
     })).toThrow('For reference use helper function')
@@ -293,33 +293,33 @@ describe('objects and variants', () => {
     ]
   }
 
-  it('EDT-12: variants are listed by the constant of their discriminator, or by their index', async () => {
+  it('COLLECTIONS.EDITOR-12: variants are listed by the constant of their discriminator, or by their index', async () => {
     openEditor({ block })
 
     expect(page.getByRole('radio').elements().map(radio => radio.getAttribute('value'))).toEqual(['hero', 'rich', '2'])
   })
 
-  it('EDT-12: the variant shown is the one whose constant equals the discriminator of the value', async () => {
+  it('COLLECTIONS.EDITOR-12: the variant shown is the one whose constant equals the discriminator of the value', async () => {
     openEditor({ block }, { block: { type: 'rich', body: 'text' } })
 
     await expect.element(page.getByLabelText('body', { exact: true })).toHaveValue('text')
     expect(page.getByLabelText('headline', { exact: true }).elements()).toHaveLength(0)
   })
 
-  it('EDT-12: a value whose discriminator matches no variant shows the first', async () => {
+  it('COLLECTIONS.EDITOR-12: a value whose discriminator matches no variant shows the first', async () => {
     openEditor({ block }, { block: { type: 'unknown' } })
 
     await expect.element(page.getByLabelText('headline', { exact: true })).toBeVisible()
   })
 
-  it('EDT-12: choosing a variant removes the fields it does not declare and sets the discriminator', async () => {
+  it('COLLECTIONS.EDITOR-12: choosing a variant removes the fields it does not declare and sets the discriminator', async () => {
     const editor = openEditor({ block }, { block: { type: 'rich', body: 'text', stray: true } })
     await userEvent.click(page.getByText('hero', { exact: true }))
 
     expect(editor.latest()).toStrictEqual({ block: { type: 'hero' } })
   })
 
-  it('EDT-5, EDT-12: editing a field inside an absent discriminated object sets the displayed variant discriminator', async () => {
+  it('COLLECTIONS.EDITOR-5, COLLECTIONS.EDITOR-12: editing a field inside an absent discriminated object sets the displayed variant discriminator', async () => {
     const editor = openEditor({ block })
     await userEvent.fill(page.getByLabelText('headline', { exact: true }), 'Hello')
 

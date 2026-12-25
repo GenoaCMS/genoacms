@@ -5,7 +5,7 @@ import { digest, type JsonValue } from '../src/verify/canonical.js'
 
 /**
  * What a v2 instance publishes, built from the specification alone: a key manifest signed by the
- * root (REG-1), and one unsigned key file per key that is not revoked (REG-2).
+ * root (SIGNING.REGISTRY-1), and one unsigned key file per key that is not revoked (SIGNING.REGISTRY-2).
  */
 
 interface Keypair { publicKey: Uint8Array, secretKey: Uint8Array }

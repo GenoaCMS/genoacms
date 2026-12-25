@@ -4,7 +4,7 @@
 
   /**
    * A list of allowed origins: those a component's data bridge may reach, or those a page webhook
-   * may be sent to (POL-1).
+   * may be sent to (SIGNING.POLICY-1).
    *
    * A list rather than a text field, because an allowlist edited as free text is one where a stray
    * comma grants an origin nobody chose. Each entry is checked the way the parser checks it, so the

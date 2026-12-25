@@ -114,7 +114,7 @@ const hasChanged = async (subject: PublicationSubject): Promise<boolean> => {
 }
 
 /**
- * PUB-2: the latest publication is absent, unparseable, or signed by a key that no longer resolves.
+ * COMPONENTS.PUBLICATION-2: the latest publication is absent, unparseable, or signed by a key that no longer resolves.
  * The signer is read from the stored envelope; the unsigned pointer is never trusted for it.
  */
 const isLatestPublicationUnverifiable = async (uid: string, published: PublishedComponent): Promise<boolean> => {
@@ -141,7 +141,7 @@ interface BuiltPublication {
   warnings: Diagnostic[]
 }
 
-/** POL-3: the policy a publication is built under, or the refusal while it is damaged. */
+/** SIGNING.POLICY-3: the policy a publication is built under, or the refusal while it is damaged. */
 const policyToPublishUnder = async (): Promise<SecurityPolicy> => {
   const governing = await governingPolicy()
   if (!governing.ok) {
@@ -281,7 +281,7 @@ const publishComponent = async (
 ): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> => {
   const subject = await readSubject(order.componentId)
   await requireSomethingToPublish(subject)
-  requirePublishablePropNames(subject.header) // PUB-1
+  requirePublishablePropNames(subject.header) // COMPONENTS.PUBLICATION-1
 
   const publicationId = crypto.randomUUID()
   const publishedAt = Date.now()

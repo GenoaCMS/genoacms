@@ -40,7 +40,7 @@ describe('the permission table', () => {
     ]))
   })
 
-  it('GRT-1: config:adapters:manage is not a valid permission', () => {
+  it('ACCESS.GRANT-1: config:adapters:manage is not a valid permission', () => {
     expect(isPermission('config:adapters:manage')).toBe(false)
     expect(permissions).toHaveLength(20)
   })

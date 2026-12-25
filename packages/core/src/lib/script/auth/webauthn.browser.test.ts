@@ -73,7 +73,7 @@ afterEach(async () => {
 })
 
 describe('asking the browser for a passkey', () => {
-  it('AUTHN-18: the browser signs the challenge of the request, and its answer is JSON', async () => {
+  it('CONTRACT.SIGNIN-18: the browser signs the challenge of the request, and its answer is JSON', async () => {
     const { passkeyId } = await authenticatorWithPasskey()
     const { askForPasskey } = await webauthnModule()
 
@@ -87,7 +87,7 @@ describe('asking the browser for a passkey', () => {
     expect(JSON.parse(JSON.stringify(answer.credential))).toStrictEqual(answer.credential)
   })
 
-  it('AUTHN-18: Chromium takes a new request right after the one before was ended', async () => {
+  it('CONTRACT.SIGNIN-18: Chromium takes a new request right after the one before was ended', async () => {
     const { authenticatorId } = await authenticatorWithPasskey({ automaticPresenceSimulation: false })
     const { askForPasskey } = await webauthnModule()
     const first = endedAfterTheTest()
@@ -111,7 +111,7 @@ describe('asking the browser for a passkey', () => {
     { name: 'toJSON of the credential', remove: () => {}, asked: 1 }
   ]
 
-  it.each(LACKING)('AUTHN-18: a browser that lacks one of the functions is told apart: $name', async ({ remove, asked }) => {
+  it.each(LACKING)('CONTRACT.SIGNIN-18: a browser that lacks one of the functions is told apart: $name', async ({ remove, asked }) => {
     const { askForPasskey } = await webauthnModule()
     const get = browserAnswering(async () => credentialWithoutJson)
     remove()
@@ -130,7 +130,7 @@ describe('asking the browser for a passkey', () => {
     { name: 'the request cannot be converted', request: { ...REQUEST, challenge: 'not base64url!' }, get: async () => credentialWithoutJson, asked: 0 }
   ]
 
-  it.each(NO_CREDENTIAL)('AUTHN-18: when the browser gives no credential, no passkey was used: $name', async ({ request, get, asked }) => {
+  it.each(NO_CREDENTIAL)('CONTRACT.SIGNIN-18: when the browser gives no credential, no passkey was used: $name', async ({ request, get, asked }) => {
     const { askForPasskey } = await webauthnModule()
     const spy = browserAnswering(get)
 
@@ -156,7 +156,7 @@ const browserCreating = (answer: () => Promise<unknown>) =>
   vi.spyOn(navigator.credentials, 'create').mockImplementation(answer as () => Promise<Credential | null>)
 
 describe('asking the browser to create a passkey', () => {
-  it('PKY-9: the browser creates a passkey, and its answer is JSON', async () => {
+  it('PASSKEYS.KEY-9: the browser creates a passkey, and its answer is JSON', async () => {
     await authenticatorWithPasskey()
     const { createPasskey } = await webauthnModule()
 
@@ -169,7 +169,7 @@ describe('asking the browser to create a passkey', () => {
     expect(JSON.parse(JSON.stringify(answer.credential))).toStrictEqual(answer.credential)
   })
 
-  it('PKY-9: a device that holds one of the person\'s passkeys is told apart', async () => {
+  it('PASSKEYS.KEY-9: a device that holds one of the person\'s passkeys is told apart', async () => {
     const { passkeyId } = await authenticatorWithPasskey()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { createPasskey } = await webauthnModule()
@@ -186,7 +186,7 @@ describe('asking the browser to create a passkey', () => {
     { name: 'navigator.credentials.create', remove: () => { replaceMember(navigator.credentials, 'create', undefined) } }
   ]
 
-  it.each(LACKING_TO_CREATE)('PKY-8: a browser that cannot create one is told apart: $name', async ({ remove }) => {
+  it.each(LACKING_TO_CREATE)('PASSKEYS.KEY-8: a browser that cannot create one is told apart: $name', async ({ remove }) => {
     const { canCreatePasskey, createPasskey } = await webauthnModule()
     const create = browserCreating(async () => credentialWithoutJson)
     remove()
@@ -199,7 +199,7 @@ describe('asking the browser to create a passkey', () => {
   it.each([
     { name: 'the browser rejects', create: async () => { throw new DOMException('cancelled', 'NotAllowedError') } },
     { name: 'the browser answers null', create: async () => null }
-  ])('PKY-9: when the browser gives no answer, no passkey was created: $name', async ({ create }) => {
+  ])('PASSKEYS.KEY-9: when the browser gives no answer, no passkey was created: $name', async ({ create }) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { canCreatePasskey, createPasskey } = await webauthnModule()
     const spy = browserCreating(create)

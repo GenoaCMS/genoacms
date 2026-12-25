@@ -11,10 +11,10 @@ import type { AttributeData, ComponentNode, PageContents } from './entry/types'
 
 const pageBuildsPath = join('.genoacms', 'pages', 'builds/')
 
-// PGE-11: appended as given, never through a path library.
+// COMPONENTS.PAGE-11: appended as given, never through a path library.
 const pageBuildRecordPath = (name: string): string => `${pageBuildsPath}${name}`
 
-/** DRF-5 */
+/** COMPONENTS.PREVIEW-5 */
 interface PageBuildRecord {
   contentsDigest: string
 }
@@ -42,10 +42,10 @@ const contentsForm = (contents: PageContents<boolean>): JsonValue => ({
   nodes: Object.fromEntries(Object.entries(contents.nodes).map(([uid, node]) => [uid, nodeForm(node)]))
 })
 
-/** DRF-5 */
+/** COMPONENTS.PREVIEW-5 */
 const contentsDigest = (contents: PageContents<boolean>): string => bytesToHex(digest(contentsForm(contents)))
 
-/** DRF-5, TRE-1 */
+/** COMPONENTS.PREVIEW-5, COMPONENTS.TREE-1 */
 const removeBuildRecord = async (name: string): Promise<void> => {
   try {
     await deleteInternalObject(pageBuildRecordPath(name))
@@ -54,7 +54,7 @@ const removeBuildRecord = async (name: string): Promise<void> => {
   }
 }
 
-/** DRF-5 */
+/** COMPONENTS.PREVIEW-5 */
 const writeBuildRecord = async (name: string, contents: PageContents<boolean>): Promise<void> => {
   const record: PageBuildRecord = { contentsDigest: contentsDigest(contents) }
   await uploadInternalObjectJSON(pageBuildRecordPath(name), record)
@@ -65,7 +65,7 @@ const isUsableRecord = (candidate: unknown): candidate is PageBuildRecord =>
   typeof (candidate as PageBuildRecord).contentsDigest === 'string' &&
   DIGEST_PATTERN.test((candidate as PageBuildRecord).contentsDigest)
 
-/** DRF-5: an absent record, or one DRF-3 cannot use, is no record. */
+/** COMPONENTS.PREVIEW-5: an absent record, or one COMPONENTS.PREVIEW-3 cannot use, is no record. */
 const readBuildRecord = async (name: string): Promise<PageBuildRecord | null> => {
   let candidate: unknown
   try {

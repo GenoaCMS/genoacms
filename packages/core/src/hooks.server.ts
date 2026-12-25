@@ -17,7 +17,7 @@ import type { JWTPayload } from 'jose'
 // that a fresh instance has its signing keys and manifests in place before the first login, not
 // after whichever request first happens to need them — which, for an instance whose only
 // principals are declared in genoa.config, is never. Skipped while SvelteKit runs the app to analyse the build
-// (build.md PD8): a build must not bootstrap the instance it is built for.
+// (build.md BUILD.D-8): a build must not bootstrap the instance it is built for.
 if (!building) await ensureInstanceInitialized()
 
 /**
@@ -41,18 +41,18 @@ async function attachPrincipal (event: RequestEvent): Promise<void> {
 
   event.locals.user = payload
   if (typeof payload.sub !== 'string' || typeof payload.provider !== 'string') return
-  const context = await getAuthContext(formatHumanPrincipal(payload.provider, payload.sub)) // RES-1, RES-3
+  const context = await getAuthContext(formatHumanPrincipal(payload.provider, payload.sub)) // ACCESS.RESOLUTION-1, ACCESS.RESOLUTION-3
   if (context === undefined) return
   if (context === 'unavailable') {
-    event.locals.authUnavailable = true // ENF-2
+    event.locals.authUnavailable = true // ACCESS.CHECK-2
     return
   }
-  // ACT-6, AD4
+  // ACTIVITY.RECORD-6, ACTIVITY.D-4
   event.locals.auth = withRequestIdentity(context, { email: emailOf(payload), address: clientAddressOf(event) })
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  // MCP-2: cookies are ignored on /mcp, where an agent is admitted by its token alone.
+  // AGENT.ENDPOINT-2: cookies are ignored on /mcp, where an agent is admitted by its token alone.
   if (event.url.pathname !== AGENT_ENDPOINT) await attachPrincipal(event)
   return await resolve(event)
 }
@@ -63,21 +63,21 @@ const isDenial = (caught: CaughtError): boolean =>
 const isFault = (caught: CaughtError): caught is Fault =>
   caught.kind === 'unknown' || caught.kind === 'validation'
 
-// SHL-2, BRW-16
+// SHELL.PAGE-2, STORAGE.BROWSER-16
 function faultResponse (caught: Fault, errorId: string): App.Error | { errorId: string } {
   if (caught.kind === 'validation') return { errorId }
   if (isStorageAccessDenied(caught.error)) return { status: 403, message: STORAGE_REFUSED, errorId }
   return { status: 500, message: UNEXPECTED, errorId }
 }
 
-// SHL-2
+// SHELL.PAGE-2
 function reportFault (caught: Fault): App.Error | { errorId: string } {
   const errorId = randomUUID()
   logServerError(caught, errorId)
   return faultResponse(caught, errorId)
 }
 
-// ACT-4, GRT-5, SHL-2
+// ACTIVITY.RECORD-4, ACCESS.GRANT-5, SHELL.PAGE-2
 export const handleError: HandleServerError = async (caught) => {
   await recordIfDenied(caught.event.locals.auth, caught.error)
   if (isDenial(caught)) return { status: 403, message: 'Forbidden' }

@@ -10,7 +10,7 @@ import { hasEnded } from './provider.server'
 import type { SetupRefusal } from './setup.server'
 import { changePasskeys, ENDS_AHEAD_MS, readPasskeys } from './store.server'
 
-// PKY-11 to PKY-13, ACT-1, ACT-6
+// PASSKEYS.KEY-11 to PASSKEYS.KEY-13, ACTIVITY.RECORD-1, ACTIVITY.RECORD-6
 
 const RECENT_MS = 600_000
 
@@ -29,11 +29,11 @@ const ownerOf = (ctx: AuthContext): string => parsePrincipalKey(ctx.subject)!.su
 const passkeysOf = (document: PasskeyDocument, subject: string): Passkey[] =>
   personOf(document, subject)?.passkeys ?? []
 
-// PKY-13
+// PASSKEYS.KEY-13
 const begunLately = (session: OwnSession | undefined, now: number): OwnSession | undefined =>
   session !== undefined && now - session.beganAt < RECENT_MS ? session : undefined
 
-// PKY-13
+// PASSKEYS.KEY-13
 function recentSession (document: PasskeyDocument, subject: string, session: OwnSession | undefined): OwnSession | undefined {
   const begun = begunLately(session, Date.now())
   return begun !== undefined && !hasEnded(document, subject, begun.beganAt) ? begun : undefined
@@ -41,16 +41,16 @@ function recentSession (document: PasskeyDocument, subject: string, session: Own
 
 const signInAgain = (): Refused<AddRefusal> => new Refused('sign-in-again')
 
-// PKY-13
+// PASSKEYS.KEY-13
 function refuseUnlessRecent (document: PasskeyDocument, subject: string, session: OwnSession | undefined): void {
   if (recentSession(document, subject, session) === undefined) throw signInAgain()
 }
 
-// PKY-12
+// PASSKEYS.KEY-12
 const ownOptions = async (ctx: AuthContext, subject: string, held: Passkey[], session: OwnSession): Promise<PublicKeyCredentialCreationOptionsJSON> =>
   creationOptions({ subject, shownName: ctx.email || subject, held, challenge: await addChallengeOf(session.id) })
 
-/** PKY-12, PKY-13. Rejects when the document cannot be read. */
+/** PASSKEYS.KEY-12, PASSKEYS.KEY-13. Rejects when the document cannot be read. */
 async function readOwnPasskeys (ctx: AuthContext, session: OwnSession | undefined): Promise<OwnPasskeys> {
   const subject = ownerOf(ctx)
   const document = await readPasskeys()
@@ -61,7 +61,7 @@ async function readOwnPasskeys (ctx: AuthContext, session: OwnSession | undefine
   return { passkeys, recent: true, options: await ownOptions(ctx, subject, held, recent) }
 }
 
-// PKY-12, PKY-13
+// PASSKEYS.KEY-12, PASSKEYS.KEY-13
 async function storedOwnPasskey (subject: string, session: OwnSession | undefined, submitted: Submitted): Promise<void> {
   const begun = begunLately(session, Date.now())
   if (begun === undefined) throw signInAgain()
@@ -78,7 +78,7 @@ function refusalOf (error: unknown): AddRefusal {
   return 'unavailable'
 }
 
-/** PKY-12, PKY-13. `undefined` when the passkey was added. */
+/** PASSKEYS.KEY-12, PASSKEYS.KEY-13. `undefined` when the passkey was added. */
 async function addOwnPasskey (ctx: AuthContext, session: OwnSession | undefined, submitted: Submitted): Promise<AddRefusal | undefined> {
   const target = { account: ctx.subject }
   try {
@@ -90,7 +90,7 @@ async function addOwnPasskey (ctx: AuthContext, session: OwnSession | undefined,
   }
 }
 
-// PKY-11
+// PASSKEYS.KEY-11
 function removablePasskey (document: PasskeyDocument, subject: string, id: string): Passkey {
   const passkeys = passkeysOf(document, subject)
   const passkey = passkeys.find(candidate => candidate.id === id)
@@ -99,7 +99,7 @@ function removablePasskey (document: PasskeyDocument, subject: string, id: strin
   return passkey
 }
 
-// PKY-11, PKY-6
+// PASSKEYS.KEY-11, PASSKEYS.KEY-6
 function withoutPasskey (document: PasskeyDocument, subject: string, id: string): PasskeyDocument {
   const { link: _open, ...person } = personOf(document, subject)!
   const passkeys = person.passkeys.filter(passkey => passkey.id !== id)
@@ -107,7 +107,7 @@ function withoutPasskey (document: PasskeyDocument, subject: string, id: string)
   return { ...document, people: { ...document.people, [subject]: signedOut } }
 }
 
-// PKY-11, PKY-13
+// PASSKEYS.KEY-11, PASSKEYS.KEY-13
 async function removedName (subject: string, session: OwnSession | undefined, id: string): Promise<string> {
   let name = ''
   await changePasskeys(document => {
@@ -118,7 +118,7 @@ async function removedName (subject: string, session: OwnSession | undefined, id
   return name
 }
 
-/** PKY-11, PKY-13 */
+/** PASSKEYS.KEY-11, PASSKEYS.KEY-13 */
 async function removeOwnPasskey (ctx: AuthContext, session: OwnSession | undefined, id: string): Promise<void> {
   const account = ctx.subject
   await recordChange(ctx, 'passkey.remove', name => ({ account, passkey: name }), { account }, async () =>

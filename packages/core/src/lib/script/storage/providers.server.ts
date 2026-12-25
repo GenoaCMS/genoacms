@@ -4,7 +4,7 @@ import type { DirectoryListingParams, ObjectReference, ObjectPayload, UploadOpti
 
 type BucketAdapter = Awaited<ReturnType<typeof host.storageForBucket>>
 
-// MCP-4, TD10
+// AGENT.ENDPOINT-4, AGENT.D-10
 async function onBucket<T> (reference: ObjectReference, call: (provider: BucketAdapter) => Promise<T>): Promise<T> {
   const provider = await callingService('configuration', async () => await host.storageForBucket(reference.bucket))
   return await callingService('storage service', async () => await call(provider))

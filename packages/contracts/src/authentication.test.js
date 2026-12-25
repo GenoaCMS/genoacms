@@ -104,7 +104,7 @@ async function passwordSignInOver (answer) {
 }
 
 describe('the authentication contract', () => {
-  it('AUTHN-2: isRejection accepts the four reasons, and retry beside credentials only', () => {
+  it('CONTRACT.SIGNIN-2: isRejection accepts the four reasons, and retry beside credentials only', () => {
     for (const rejected of REASONS) {
       expect(isRejection({ rejected }), rejected).toBe(true)
       expect(isRejection({ rejected, retry: undefined }), `${rejected}, retry undefined`).toBe(true)
@@ -122,7 +122,7 @@ describe('the authentication contract', () => {
     expect(isRejection(Object.assign(() => {}, { rejected: 'credentials' }))).toBe(false)
   })
 
-  it('AUTHN-2: isChallenge accepts a challenge that follows every rule', async () => {
+  it('CONTRACT.SIGNIN-2: isChallenge accepts a challenge that follows every rule', async () => {
     const { isChallenge } = await contract()
 
     for (const [name, value] of Object.entries(VALID_CHALLENGES)) {
@@ -130,7 +130,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it('AUTHN-2: isChallenge refuses each broken rule', async () => {
+  it('CONTRACT.SIGNIN-2: isChallenge refuses each broken rule', async () => {
     const { isChallenge } = await contract()
 
     expect(isChallenge(oneOption({}))).toBe(true)
@@ -139,7 +139,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it('AUTHN-2: isChallenge never throws', async () => {
+  it('CONTRACT.SIGNIN-2: isChallenge never throws', async () => {
     const { isChallenge } = await contract()
     const fc = await propertyTesting()
 
@@ -148,7 +148,7 @@ describe('the authentication contract', () => {
     }), { numRuns: 1000 })
   })
 
-  it('AUTHN-18: isChallenge accepts a webauthn step, alone and beside a form', async () => {
+  it('CONTRACT.SIGNIN-18: isChallenge accepts a webauthn step, alone and beside a form', async () => {
     const { isChallenge } = await contract()
 
     for (const [name, value] of Object.entries(PASSKEY_CHALLENGES)) {
@@ -156,7 +156,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it('AUTHN-18: isChallenge refuses a webauthn step without a request that has a challenge', async () => {
+  it('CONTRACT.SIGNIN-18: isChallenge refuses a webauthn step without a request that has a challenge', async () => {
     const { isChallenge } = await contract()
 
     expect(isChallenge(PASSKEY_CHALLENGES.alone)).toBe(true)
@@ -166,7 +166,7 @@ describe('the authentication contract', () => {
     }
   })
 
-  it('AUTHN-14: passwordSignIn offers an email and a password', async () => {
+  it('CONTRACT.SIGNIN-14: passwordSignIn offers an email and a password', async () => {
     const { isChallenge } = await contract()
 
     const { signIn } = await passwordSignInOver({ rejected: 'credentials' })
@@ -175,7 +175,7 @@ describe('the authentication contract', () => {
     expect(isChallenge({ options: signIn, state: '' })).toBe(true)
   })
 
-  it('AUTHN-14: respond hands the values to authenticate unchanged and answers what it answers', async () => {
+  it('CONTRACT.SIGNIN-14: respond hands the values to authenticate unchanged and answers what it answers', async () => {
     const fc = await propertyTesting()
     const answers = [
       { subject: 's-ada', email: 'ada@example.com' },
@@ -193,7 +193,7 @@ describe('the authentication contract', () => {
     }))
   })
 
-  it('AUTHN-14: any other option throws', async () => {
+  it('CONTRACT.SIGNIN-14: any other option throws', async () => {
     const { respond, calls } = await passwordSignInOver({ rejected: 'credentials' })
 
     await expect(respond({ option: 'code', values: { code: '123456' } })).rejects.toThrow(/^authentication\/unknown-option: code$/)

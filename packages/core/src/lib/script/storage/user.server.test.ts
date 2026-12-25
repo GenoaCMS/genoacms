@@ -92,45 +92,45 @@ const expectDenied = async (operation: () => unknown): Promise<void> => {
 }
 
 describe('reading', () => {
-  it('STS-2: is denied without the read permission', async () => {
+  it('STORAGE.BUCKET-2: is denied without the read permission', async () => {
     await expectDenied(() => storage.listUserDirectory(nobody(), { bucket: 'media', name: 'folder' }))
   })
 
-  it('STS-2: is allowed with it', async () => {
+  it('STORAGE.BUCKET-2: is allowed with it', async () => {
     await storage.listUserDirectory(reader(), { bucket: 'media', name: 'folder' })
     expect(calls).toEqual(['listDirectory:media/folder'])
   })
 
-  it('STS-2, STS-3: does not carry from one bucket to another', async () => {
+  it('STORAGE.BUCKET-2, STORAGE.BUCKET-3: does not carry from one bucket to another', async () => {
     // The grant names `media`. A bucket-scoped permission is not an instance-wide one.
     await expectDenied(() => storage.listUserDirectory(reader(), { bucket: 'private', name: 'folder' }))
   })
 
-  it('STS-2: covers decorating a listing, which mints a URL per object', async () => {
+  it('STORAGE.BUCKET-2: covers decorating a listing, which mints a URL per object', async () => {
     // A signed URL is access to the object, so producing a decorated listing is a read.
     await expectDenied(() => storage.processUserDirectoryContents(nobody(), 'media', directoryContents))
   })
 })
 
 describe('writing', () => {
-  it('STS-2: is denied to a reader', async () => {
+  it('STORAGE.BUCKET-2: is denied to a reader', async () => {
     await expectDenied(() => storage.uploadUserObject(reader(), mediaObject, 'data'))
     await expectDenied(() => storage.createUserDirectory(reader(), { bucket: 'media', name: 'folder/' }))
   })
 
-  it('STS-2: is allowed with the write permission', async () => {
+  it('STORAGE.BUCKET-2: is allowed with the write permission', async () => {
     await storage.uploadUserObject(writer(), mediaObject, 'data')
     expect(calls).toEqual(['uploadObject:media/photo.jpg'])
   })
 
-  it('STS-2, STS-3: does not imply reading', async () => {
+  it('STORAGE.BUCKET-2, STORAGE.BUCKET-3: does not imply reading', async () => {
     // Write-only is a real role: an upload path that must not be able to browse the bucket.
     await expectDenied(() => storage.listUserDirectory(writer(), { bucket: 'media', name: 'folder' }))
   })
 })
 
 describe('moving', () => {
-  it('STS-2, STS-3: needs write rather than delete', async () => {
+  it('STORAGE.BUCKET-2, STORAGE.BUCKET-3: needs write rather than delete', async () => {
     await storage.moveUserObject(writer(), mediaObject, 'moved.jpg')
     expect(calls).toEqual(['moveObject:media/photo.jpg'])
 
@@ -139,28 +139,28 @@ describe('moving', () => {
     expect(calls).toEqual(['moveDirectory:media/folder/'])
   })
 
-  it('STS-2, STS-3: is denied to a principal holding only delete', async () => {
+  it('STORAGE.BUCKET-2, STORAGE.BUCKET-3: is denied to a principal holding only delete', async () => {
     await expectDenied(() => storage.moveUserObject(deleter(), mediaObject, 'moved.jpg'))
     await expectDenied(() => storage.moveUserDirectory(deleter(), { bucket: 'media', name: 'folder/' }, 'other/'))
   })
 })
 
 describe('deleting', () => {
-  it('STS-2: is denied to a writer', async () => {
+  it('STORAGE.BUCKET-2: is denied to a writer', async () => {
     // Otherwise write access would silently include destruction, and the third permission would
     // describe nothing.
     await expectDenied(() => storage.deleteUserObject(writer(), mediaObject))
     await expectDenied(() => storage.deleteUserDirectory(writer(), { bucket: 'media', name: 'folder/' }))
   })
 
-  it('STS-2: is allowed with the delete permission', async () => {
+  it('STORAGE.BUCKET-2: is allowed with the delete permission', async () => {
     await storage.deleteUserObject(deleter(), mediaObject)
     expect(calls).toEqual(['deleteObject:media/photo.jpg'])
   })
 })
 
 describe('getUserBucketReferences', () => {
-  it('STS-1: returns only buckets the principal holds a grant on', () => {
+  it('STORAGE.BUCKET-1: returns only buckets the principal holds a grant on', () => {
     const context = contextWith([
       bucketGrant('storage:bucket:read', 'media'),
       bucketGrant('storage:bucket:read', 'archive')
@@ -169,18 +169,18 @@ describe('getUserBucketReferences', () => {
     expect(storage.getUserBucketReferences(context).map(b => b.name)).toEqual(['media', 'archive'])
   })
 
-  it('STS-1: returns nothing to a principal with no grants', () => {
+  it('STORAGE.BUCKET-1: returns nothing to a principal with no grants', () => {
     // Filtering rather than denying: navigation offers nothing rather than offering a denial.
     expect(storage.getUserBucketReferences(nobody())).toEqual([])
   })
 
-  it('STS-1: shows a bucket the principal may write but not read', () => {
+  it('STORAGE.BUCKET-1: shows a bucket the principal may write but not read', () => {
     // The catalog is filtered over *any* bucket-scoped grant, not `read` alone. Filtering
     // on read would hide the destination of an upload this principal is permitted to perform.
     expect(storage.getUserBucketReferences(writer()).map(b => b.name)).toEqual(['media'])
   })
 
-  it('STS-1: returns every bucket to a wildcard grant', () => {
+  it('STORAGE.BUCKET-1: returns every bucket to a wildcard grant', () => {
     const superAdmin = contextWith([{ permission: WILDCARD, resource: WILDCARD }])
     expect(storage.getUserBucketReferences(superAdmin).map(b => b.name))
       .toEqual(['media', 'private', 'archive'])
@@ -188,7 +188,7 @@ describe('getUserBucketReferences', () => {
 })
 
 describe('the denial message', () => {
-  it('STS-2: a denial names the subject, the permission and the bucket, and calls no adapter', async () => {
+  it('STORAGE.BUCKET-2: a denial names the subject, the permission and the bucket, and calls no adapter', async () => {
     await expect(Promise.resolve().then(async () => await storage.listUserDirectory(nobody(), { bucket: 'media', name: 'folder/' })))
       .rejects.toMatchObject({ message: "permission-denied: 'subject-1' lacks storage:bucket:read on 'media'" })
     expect(calls).toEqual([])
@@ -215,7 +215,7 @@ describe('the CMS state under .genoacms/', () => {
     ['move of a directory into .genoacms/', '.genoacms/d/', () => storage.moveUserDirectory(context(), media('photos/d/'), '.genoacms/d/')]
   ]
 
-  it('STS-5: every change under .genoacms/ in the default bucket is refused, after the permission', async () => {
+  it('STORAGE.BUCKET-5: every change under .genoacms/ in the default bucket is refused, after the permission', async () => {
     for (const [operation, name, run] of refusedOperations(everything)) {
       await expect(Promise.resolve().then(run), operation).rejects.toMatchObject({ message: internal(name) })
       expect(calls, operation).toEqual([])
@@ -226,13 +226,13 @@ describe('the CMS state under .genoacms/', () => {
     }
   })
 
-  it("STS-5, BF13: the bare .genoacms is the CMS's state", async () => {
+  it("STORAGE.BUCKET-5, STORAGE.F-13: the bare .genoacms is the CMS's state", async () => {
     await expect(storage.uploadUserObject(everything(), media('.genoacms'), 'data')).rejects.toMatchObject({ message: internal('.genoacms') })
     await expect(storage.moveUserObject(everything(), media('photos/a'), '.genoacms')).rejects.toMatchObject({ message: internal('.genoacms') })
     expect(calls).toEqual([])
   })
 
-  it('STS-5: reads under .genoacms/, other buckets, and other names are not affected', async () => {
+  it('STORAGE.BUCKET-5: reads under .genoacms/, other buckets, and other names are not affected', async () => {
     await storage.listUserDirectory(reader(), media('.genoacms/'))
     expect(calls).toEqual(['listDirectory:media/.genoacms/'])
 
@@ -254,7 +254,7 @@ describe('signing one object', () => {
 
   afterEach(() => { vi.useRealTimers() })
 
-  it("STS-7: one object's URL is signed for an hour on read", async () => {
+  it("STORAGE.BUCKET-7: one object's URL is signed for an hour on read", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
 
@@ -264,7 +264,7 @@ describe('signing one object', () => {
     expect(result).toEqual({ url: 'signed://media/a.png', expiresAt: new Date(NOW + ONE_HOUR_MS) })
   })
 
-  it('STS-7: signing without read is denied and signs nothing', async () => {
+  it('STORAGE.BUCKET-7: signing without read is denied and signs nothing', async () => {
     await expectDenied(() => getUserSignedURL(writer(), { bucket: 'media', name: 'a.png' }))
     expect(signed).toEqual([])
   })
@@ -277,7 +277,7 @@ describe('a listing', () => {
 
   afterEach(() => { vi.useRealTimers() })
 
-  it('STS-4: a listing gives each file its filename and a URL signed for one hour, and carries next', async () => {
+  it('STORAGE.BUCKET-4: a listing gives each file its filename and a URL signed for one hour, and carries next', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     const adapter = {

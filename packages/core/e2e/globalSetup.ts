@@ -18,7 +18,7 @@ const BUILD = join(CORE, '.genoacms', 'build')
 const FAILING_LOGGING_BUILD = join(CORE, '.genoacms', 'build-failing-logging')
 const UNWRITABLE_LOGGING_PROJECT = 'genoacms-unwritable-e2e-000000'
 
-// AJ1c
+// ACTIVITY.J-1c
 async function buildFailingLogging (instance: Awaited<ReturnType<typeof freshInstance>>): Promise<string> {
   rmSync(FAILING_LOGGING_BUILD, { recursive: true, force: true })
   await buildCore(instance, { GENOACMS_E2E_LOGGING_PROJECT: UNWRITABLE_LOGGING_PROJECT })

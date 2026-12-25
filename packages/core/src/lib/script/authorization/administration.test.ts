@@ -82,7 +82,7 @@ describe('replacing a role', () => {
     expect(replaceRole(roles(), designer, none)).toMatchObject({ ok: false, reason: 'role/not-found' })
   })
 
-  it('ADM-2: SuperAdmin can be updated, being an ordinary role', () => {
+  it('ACCESS.CHANGE-2: SuperAdmin can be updated, being an ordinary role', () => {
     const narrowed: Role = { name: SUPER_ADMIN_ROLE_NAME, grants: [] }
     expect(unwrap(replaceRole(roles(), narrowed, none)).find(role => role.name === SUPER_ADMIN_ROLE_NAME)).toEqual(narrowed)
   })
@@ -111,7 +111,7 @@ describe('removing a role', () => {
     expect(result.reason).toContain('array:s-2')
   })
 
-  it('ADM-2: SuperAdmin can be deleted when nobody holds it, and deleting a role held by a stored agent is refused', () => {
+  it('ACCESS.CHANGE-2: SuperAdmin can be deleted when nobody holds it, and deleting a role held by a stored agent is refused', () => {
     expect(unwrap(removeRole(roles(), [], SUPER_ADMIN_ROLE_NAME, none)).map(role => role.name)).toEqual(['Editor'])
 
     const bot: Role = { name: 'Bot', grants: [{ permission: 'pages:read', resource: WILDCARD }] }
@@ -153,7 +153,7 @@ describe('adding and updating users', () => {
     expect(upsertUser([], roles(), user('', []), none)).toEqual({ ok: false, reason: 'user/subject-empty' })
   })
 
-  it.each(['s-1', ':s-1', 'array:'])('ADM-3: refuses the key %s, which is no <provider>:<subject>', (key) => {
+  it.each(['s-1', ':s-1', 'array:'])('ACCESS.CHANGE-3: refuses the key %s, which is no <provider>:<subject>', (key) => {
     expect(upsertUser([], roles(), user(key, []), none)).toEqual({ ok: false, reason: 'user/invalid-principal-key' })
     expect(setUserRoles([user(key, [])], roles(), key, [], none)).toEqual({ ok: false, reason: 'user/invalid-principal-key' })
   })
@@ -261,7 +261,7 @@ describe('the agent ceiling in administration', () => {
     `authorization/agent-ceiling: agent:writer is assigned ${role}, which grants permissions an agent cannot hold.`
   const replaceRoleHeldBy = replaceRole as unknown as (roles: Role[], role: Role, declared: Set<string>, users: UserRecord[]) => ReturnType<typeof replaceRole>
 
-  it('AGT-5: a role an agent holds cannot gain a configuration permission', () => {
+  it('AGENT.ACCOUNT-5: a role an agent holds cannot gain a configuration permission', () => {
     const gaining: Role = { name: 'Editor', grants: [...editor.grants, { permission: 'config:keys:manage', resource: WILDCARD }] }
 
     expect(replaceRoleHeldBy(roles(), gaining, none, [agent(['Editor']), user('person', ['Editor'])]))
@@ -274,12 +274,12 @@ describe('the agent ceiling in administration', () => {
 describe('accounts and agent subjects', () => {
   const agentAccount = (names: string[]): UserRecord => ({ subject: 'agent:writer', email: '', roles: names })
 
-  it('ADM-3, ZF15: an account is never created or given roles with an agent subject', () => {
+  it('ACCESS.CHANGE-3, ACCESS.F-15: an account is never created or given roles with an agent subject', () => {
     expect(upsertUser([], roles(), agentAccount([]), none)).toEqual({ ok: false, reason: 'user/agent-subject' })
     expect(setUserRoles([agentAccount(['Editor'])], roles(), 'agent:writer', [], none)).toEqual({ ok: false, reason: 'user/agent-subject' })
   })
 
-  it('ADM-3: a stored account with an agent subject can be removed', () => {
+  it('ACCESS.CHANGE-3: a stored account with an agent subject can be removed', () => {
     expect(unwrap(removeUser([agentAccount(['Editor']), user('array:s-1', [])], 'agent:writer', none))).toEqual([user('array:s-1', [])])
   })
 })
@@ -292,7 +292,7 @@ describe('reading for administration', () => {
     memory.clear()
   })
 
-  it('ADM-1: an unverifiable roles.json is refused before an agents.json failure', async () => {
+  it('ACCESS.CHANGE-1: an unverifiable roles.json is refused before an agents.json failure', async () => {
     const { loadAdministrationState } = await importModule('#lib/script/authorization/administration.server.js')
     memory.set(ROLES_PATH, JSON.stringify({ roles: {} }))
     memory.set(AGENTS_PATH, 'not json')
@@ -308,7 +308,7 @@ describe('changesRoles', () => {
   const rules = async (): Promise<Parsed> => await importModule('#lib/script/authorization/administration.js')
   const account = (subject: string, roles: string[]): UserRecord => ({ subject, email: `${subject}@example.com`, roles })
 
-  it('ENF-3, AGT-3: the same roles in another order are the same set', async () => {
+  it('ACCESS.CHECK-3, AGENT.ACCOUNT-3: the same roles in another order are the same set', async () => {
     const { sameRoleSet } = await rules()
 
     expect(sameRoleSet(['Editor', 'Publisher'], ['Publisher', 'Editor'])).toBe(true)
@@ -316,25 +316,25 @@ describe('changesRoles', () => {
     expect(sameRoleSet(['Editor'], [])).toBe(false)
   })
 
-  it('ENF-3: a new account with no roles changes no roles', async () => {
+  it('ACCESS.CHECK-3: a new account with no roles changes no roles', async () => {
     const { changesRoles } = await rules()
 
     expect(changesRoles([], account('array:s-1', []))).toBe(false)
   })
 
-  it('ENF-3: a new account with roles changes roles', async () => {
+  it('ACCESS.CHECK-3: a new account with roles changes roles', async () => {
     const { changesRoles } = await rules()
 
     expect(changesRoles([], account('array:s-1', ['Editor']))).toBe(true)
   })
 
-  it("ENF-3: a stored account's roles in another order change no roles", async () => {
+  it("ACCESS.CHECK-3: a stored account's roles in another order change no roles", async () => {
     const { changesRoles } = await rules()
 
     expect(changesRoles([account('array:s-1', ['Editor', 'Publisher'])], account('array:s-1', ['Publisher', 'Editor']))).toBe(false)
   })
 
-  it('ENF-3: a role added or removed changes roles', async () => {
+  it('ACCESS.CHECK-3: a role added or removed changes roles', async () => {
     const { changesRoles } = await rules()
     const stored = [account('array:s-1', ['Editor'])]
 
@@ -342,7 +342,7 @@ describe('changesRoles', () => {
     expect(changesRoles(stored, account('array:s-1', []))).toBe(true)
   })
 
-  it("ENF-3: another subject's roles do not count", async () => {
+  it("ACCESS.CHECK-3: another subject's roles do not count", async () => {
     const { changesRoles } = await rules()
 
     expect(changesRoles([account('array:s-2', ['Editor'])], account('array:s-1', ['Editor']))).toBe(true)

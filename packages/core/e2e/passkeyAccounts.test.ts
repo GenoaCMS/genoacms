@@ -152,7 +152,7 @@ async function untilTheRemovalHasPassed (removedAt: number): Promise<void> {
   while (Date.now() <= removedAt + ENDS_AHEAD_MS) await sleep(removedAt + ENDS_AHEAD_MS - Date.now() + 1)
 }
 
-/** Removes the passkey `name`, and waits until a session that begins next has not ended (PKY-11). */
+/** Removes the passkey `name`, and waits until a session that begins next has not ended (PASSKEYS.KEY-11). */
 async function remove ({ page }: Session, name: string): Promise<void> {
   await button(rowOf(page, name), 'Remove').click()
   await page.getByText(`Remove ${name}. You are signed out everywhere, here too.`).waitFor()
@@ -179,7 +179,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     await removeInstance()
   }, BUILD_TIMEOUT_MS)
 
-  it('XJ3a, PKY-10, PKY-7: a manager adds a person, who sets up a passkey from the link', async () => {
+  it('PASSKEYS.J-3a, PASSKEYS.KEY-10, PASSKEYS.KEY-7: a manager adds a person, who sets up a passkey from the link', async () => {
     await addAccount()
     const link = await createLink()
     laptop = await newDevice()
@@ -191,7 +191,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(claims.sub).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 
-  it('XJ4a, PKY-12, PKY-13: a person adds another device', async () => {
+  it('PASSKEYS.J-4a, PASSKEYS.KEY-12, PASSKEYS.KEY-13: a person adds another device', async () => {
     const { page } = laptop
     await visit(page, '/dashboard')
     await page.getByRole('link', { name: 'Configuration', exact: true }).click()
@@ -211,7 +211,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     await listed(phone.page, 'Phone').waitFor()
   })
 
-  it('XJ4b, PKY-11, PKY-12, PKY-13: a person removes a device and is signed out everywhere', async () => {
+  it('PASSKEYS.J-4b, PASSKEYS.KEY-11, PASSKEYS.KEY-12, PASSKEYS.KEY-13: a person removes a device and is signed out everywhere', async () => {
     const laptopCookie = await sessionCookie(laptop)
     await openOwnPasskeys(phone)
 
@@ -229,7 +229,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(await button(phone.page, 'Remove').count()).toBe(0)
   })
 
-  it('XJ3b, PKY-10, PKY-11: a person who lost their only device gets in again and removes it', async () => {
+  it('PASSKEYS.J-3b, PASSKEYS.KEY-10, PASSKEYS.KEY-11: a person who lost their only device gets in again and removes it', async () => {
     const link = await createLink()
     tablet = await newDevice()
     await setUpAndSignIn(tablet, link, 'Tablet')
@@ -243,7 +243,7 @@ describe.skipIf(!enabled).sequential('managing passkeys through the running serv
     expect(await listed(tablet.page, 'Phone').count()).toBe(0)
   })
 
-  it('XJ3c, PKY-6, PKY-10: a removed account ends', async () => {
+  it('PASSKEYS.J-3c, PASSKEYS.KEY-6, PASSKEYS.KEY-10: a removed account ends', async () => {
     const tabletCookie = await sessionCookie(tablet)
     const page = await openAccounts()
 

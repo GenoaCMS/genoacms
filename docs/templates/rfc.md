@@ -7,7 +7,8 @@ commits: []
 audit: []
 depends: []
 architecture: [<document>]
-changes: [<CODE>-1 <breaking|compatible|added|editorial>]
+changes: [<SUBJECT>.<WORD>-1 <breaking|compatible|added|editorial>]
+written-against: <the commit whose statements this RFC changes>
 commit-subject: <type(scope): subject>
 ---
 
@@ -28,13 +29,35 @@ fenced snippet when it clarifies the change immediately.
 
 ## Specification
 
+<!-- Only when the RFC changes more than two subsystems (WORKFLOW §5.4, Change map). Otherwise delete
+     this subsection. -->
+
+### Where the changes are
+
+Each block names the statements that change in it. Green is new, amber is changed, dashed red is removed.
+
+```mermaid
+flowchart TB
+  %% the labels are placeholders; <br/> starts a new line in one
+  a["Changed component: SUBJECT.WORD-1, SUBJECT.WORD-2"]
+  b["New component: SUBJECT.WORD-3"]
+  c[Unchanged component]
+  a --> b
+  b --> c
+  classDef new stroke:#1a7f37,stroke-width:3px
+  classDef changed stroke:#9a6700,stroke-width:3px
+  classDef removed stroke:#cf222e,stroke-dasharray:5 5
+  class a changed
+  class b new
+```
+
 Exact normative text of each statement added, changed, or removed. `changes` in the front matter
 classifies each change and removal (WORKFLOW §11.3). Use decision tables
 (`Case | Condition | Outcome`) for branching rules, fenced code blocks for public contracts,
 schemas, or concrete usage examples, and `ID (short label)` for cross-references. Show target
 Mermaid diagrams with changes marked when structure or a scenario changes (WORKFLOW §5.4).
 
-#### <CODE>-1 · <Short title>
+#### <SUBJECT>.<WORD>-1 · <Short title>
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
@@ -81,7 +104,7 @@ Group tests by file and declared level, with one scenario per row (`—` when `G
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `<CODE>-1: <title>` | <precondition or —> | <action> | <observable outcome> |
+| `<SUBJECT>.<WORD>-1: <title>` | <precondition or —> | <action> | <observable outcome> |
 
 ## Steps
 

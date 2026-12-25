@@ -153,12 +153,12 @@ describe('parseUsersManifest', () => {
     expect(result.ok).toBe(false)
   })
 
-  it.each(['subject-1', 'agent:ci', ':subject-1', 'array:'])('MAN-1: rejects the key %s, which is no <provider>:<subject>', (key) => {
+  it.each(['subject-1', 'agent:ci', ':subject-1', 'array:'])('ACCESS.MANIFEST-1: rejects the key %s, which is no <provider>:<subject>', (key) => {
     const result = parseUsersManifest(usersManifest({ [key]: { email: 'a@example.com', roles: [] } }))
     expect(result).toEqual({ ok: false, reason: `users-manifest-invalid-principal-key: ${key}` })
   })
 
-  it('MAN-1: keeps a colon inside the subject', () => {
+  it('ACCESS.MANIFEST-1: keeps a colon inside the subject', () => {
     const result = parseUsersManifest(usersManifest({ 'idp:sub:with:colon': { email: '', roles: [] } }))
     expect(result.ok).toBe(true)
   })

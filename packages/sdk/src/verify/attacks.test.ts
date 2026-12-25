@@ -408,7 +408,7 @@ describe('attacks on the key files and the manifest', () => {
     ...(minimumRegistrySequence === undefined ? {} : { minimumRegistrySequence })
   })
 
-  it('VFY-1, REG-2: a replaced key file under the same key id is refused', async () => {
+  it('SIGNING.VERIFY-1, SIGNING.REGISTRY-2: a replaced key file under the same key id is refused', async () => {
     bucket = {
       [REGISTRY_PATH]: manifestAt(1, { supersededAt: 2 }),
       [keys.keyFilePathOf(kId)]: keys.keyFileOf(attacker, kId),
@@ -422,7 +422,7 @@ describe('attacks on the key files and the manifest', () => {
     expect(loader).not.toHaveBeenCalled()
   }, 60_000)
 
-  it('VFY-2: a restored older manifest that un-revokes a key is refused with the consumer\'s mark', async () => {
+  it('SIGNING.VERIFY-2: a restored older manifest that un-revokes a key is refused with the consumer\'s mark', async () => {
     bucket = {
       [REGISTRY_PATH]: manifestAt(10, { supersededAt: 2 }),
       [keys.keyFilePathOf(kId)]: keys.keyFileOf(k),

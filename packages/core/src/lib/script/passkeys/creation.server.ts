@@ -3,7 +3,7 @@ import { deviceNameOf } from './deviceName'
 import { personOf, type Passkey, type PasskeyDocument } from './document'
 import { relyingParty, userHandleOf } from './relyingParty.server'
 
-// PKY-8, PKY-9, PKY-12
+// PASSKEYS.KEY-8, PASSKEYS.KEY-9, PASSKEYS.KEY-12
 
 const TIMEOUT_MS = 300_000
 
@@ -16,7 +16,7 @@ class Refused<Refusal extends string = string> extends Error {
   }
 }
 
-// PKY-8
+// PASSKEYS.KEY-8
 function creationOptions ({ subject, shownName, held, challenge }: Creation): PublicKeyCredentialCreationOptionsJSON {
   return {
     rp: { id: relyingParty().domain, name: 'GenoaCMS' },
@@ -30,14 +30,14 @@ function creationOptions ({ subject, shownName, held, challenge }: Creation): Pu
   }
 }
 
-// PKY-1
+// PASSKEYS.KEY-1
 function acceptedName (name: unknown): string {
   const accepted = deviceNameOf(name)
   if (accepted === undefined) throw new Refused('invalid-name')
   return accepted
 }
 
-// PKY-9, 2 to 4
+// PASSKEYS.KEY-9, 2 to 4
 async function submittedPasskey ({ name, credential }: { name: unknown, credential: unknown }, challenge: string): Promise<Passkey> {
   const label = acceptedName(name)
   const created = await createdPasskey(credential, challenge)
@@ -48,7 +48,7 @@ async function submittedPasskey ({ name, credential }: { name: unknown, credenti
 const isTaken = (document: PasskeyDocument, id: string): boolean =>
   Object.values(document.people).some(({ passkeys }) => passkeys.some(passkey => passkey.id === id))
 
-// PKY-9, 5
+// PASSKEYS.KEY-9, 5
 function withPasskey (document: PasskeyDocument, subject: string, passkey: Passkey): PasskeyDocument {
   if (isTaken(document, passkey.id)) throw new Refused('not-accepted')
   const person = personOf(document, subject) ?? { passkeys: [] }

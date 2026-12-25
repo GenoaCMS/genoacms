@@ -20,7 +20,7 @@
     { href: '/configuration/webhooks', icon: 'broadcast', text: 'Webhooks', permission: 'config:webhooks:manage' }
   ] satisfies Array<{ href: string, icon: string, text: string, permission: PermissionDemand }>
 
-  // PKY-12
+  // PASSKEYS.KEY-12
   const hasOwnPasskeys = $derived(page.data.user?.provider === 'passkey')
 </script>
 

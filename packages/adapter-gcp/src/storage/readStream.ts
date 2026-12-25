@@ -20,7 +20,7 @@ interface ReadError {
   response?: { status?: unknown }
 }
 
-// STO-14
+// GCP.STORAGE-14
 function isRetriableReadError (error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
   const { code, status, response } = error as ReadError
@@ -29,7 +29,7 @@ function isRetriableReadError (error: unknown): boolean {
 
 const sleepFor: Sleep = async (ms, signal) => { await delayFor(ms, undefined, { signal }) }
 
-// STO-14
+// GCP.STORAGE-14
 async function waitBeforeRetry (sleep: Sleep, ms: number, signal: AbortSignal): Promise<void> {
   try {
     await sleep(ms, signal)
@@ -40,19 +40,19 @@ async function waitBeforeRetry (sleep: Sleep, ms: number, signal: AbortSignal): 
 
 const ignoreLateError = (): void => {}
 
-// STO-14, GF45
+// GCP.STORAGE-14, GCP.F-45
 function raisingListenerLimit (source: Readable): Readable {
   return source.once('response', (response: EventEmitter) => { response.setMaxListeners(CLIENT_LISTENER_LIMIT) })
 }
 
-// STO-14
+// GCP.STORAGE-14
 function openAbortableAttempt (openAttempt: () => Readable, signal: AbortSignal): Readable {
   const source = raisingListenerLimit(openAttempt())
   source.on('error', ignoreLateError)
   return addAbortSignal(signal, source)
 }
 
-// STO-14
+// GCP.STORAGE-14
 async function * readWithRetries (
   openAttempt: () => Readable,
   delaysMs: readonly number[],
@@ -76,7 +76,7 @@ async function * readWithRetries (
   }
 }
 
-// STO-14
+// GCP.STORAGE-14
 function abortingOnDestroy (stream: Readable, controller: AbortController): Readable {
   const destroyStream = stream._destroy.bind(stream)
   stream._destroy = (error, callback) => {
@@ -86,7 +86,7 @@ function abortingOnDestroy (stream: Readable, controller: AbortController): Read
   return stream
 }
 
-// STO-14
+// GCP.STORAGE-14
 function createRetryingReadStream (
   openAttempt: () => Readable,
   { delaysMs = RETRY_DELAYS_MS, sleep = sleepFor }: ReadRetryOptions = {}

@@ -5,7 +5,7 @@ import type { PropNameIssue } from '@genoacms/internal/attributes'
 import type { JsonValue } from './canonical.js'
 import type { Read } from './pageTree.js'
 
-// PBL-1, PBL-2, ND7, FD24
+// SDK.PUBLICATION-1, SDK.PUBLICATION-2, COMPONENTS.D-7, SDK.D-24
 
 const PUBLICATION_DOCUMENT = 'genoacms.componentPublication.v1'
 
@@ -78,7 +78,7 @@ const nonEmptyString = (value: JsonValue | undefined): value is string =>
 const isStringArray = (value: JsonValue | undefined): value is string[] =>
   Array.isArray(value) && value.every(entry => typeof entry === 'string')
 
-// PBL-1
+// SDK.PUBLICATION-1
 const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
   if (!isRecord(candidate)) return failed('executable-not-an-object')
 
@@ -86,15 +86,15 @@ const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
 
   if (!nonEmptyString(platform)) return failed('executable-missing-platform')
   if (typeof compiledAt !== 'number') return failed('executable-missing-compiled-at')
-  // PBL-1
+  // SDK.PUBLICATION-1
   if (!nonEmptyString(executableCode)) return failed('executable-missing-code')
-  // PBL-1
+  // SDK.PUBLICATION-1
   if (!isGuardCeilings(ceilings)) return failed('executable-missing-ceilings')
 
   return { ok: true, value: { platform, executableCode, compiledAt, ceilings } }
 }
 
-// PBL-1
+// SDK.PUBLICATION-1
 const readExecutables = (
   type: ComponentType,
   candidate: JsonValue | undefined
@@ -119,7 +119,7 @@ const readExecutables = (
     executables.push(read.value)
   }
 
-  // PBL-1
+  // SDK.PUBLICATION-1
   const platforms = new Set(executables.map(executable => executable.platform))
   if (platforms.size !== executables.length) {
     return failed('publication-duplicate-platforms: several bundles claim the same target')
@@ -138,14 +138,14 @@ const readPublication = (payload: JsonValue): Read<ComponentPublication> => {
 
   if (!nonEmptyString(uid)) return failed('publication-missing-uid')
   if (!nonEmptyString(publicationId)) return failed('publication-missing-publication-id')
-  // PBL-1
+  // SDK.PUBLICATION-1
   if (!nonEmptyString(publisherId)) return failed('publication-missing-publisher-id')
   if (typeof publishedAt !== 'number') return failed('publication-missing-published-at')
   if (typeof note !== 'string') return failed('publication-missing-note')
   if (type !== 'prebuilt' && type !== 'dynamic') return failed('publication-unknown-type')
   if (!nonEmptyString(name)) return failed('publication-missing-name')
   if (!isRecord(attributes)) return failed('publication-missing-attributes')
-  // PBL-1, PBL-2
+  // SDK.PUBLICATION-1, SDK.PUBLICATION-2
   if (!isStringArray(attributeOrder)) return failed('publication-missing-attribute-order')
 
   const executables = readExecutables(type, payload.executables)
@@ -255,14 +255,14 @@ interface DescribedAttribute {
   title: string
 }
 
-// PBL-2
+// SDK.PUBLICATION-2
 const PROP_NAME_REFUSALS: Record<PropNameIssue, (reference: string, name: JsonValue | undefined) => string> = {
   missing: reference => `publication-attribute-missing-prop-name: ${reference}`,
   invalid: (reference, name) => `publication-attribute-invalid-prop-name: ${reference}: "${String(name)}"`,
   reserved: (reference, name) => `publication-attribute-reserved-prop-name: ${reference}: "${String(name)}"`
 }
 
-// PBL-2
+// SDK.PUBLICATION-2
 const describedAttribute = (
   publication: ComponentPublication,
   reference: string,
@@ -307,7 +307,7 @@ const readInOrder = <Value>(
   return { ok: true, value: values }
 }
 
-// PBL-2
+// SDK.PUBLICATION-2
 const propOf = ({ reference, attribute, title }: DescribedAttribute, taken: Set<string>): Read<AttributeProp> => {
   const name = attribute.name
   const issue = propNameIssue(name)

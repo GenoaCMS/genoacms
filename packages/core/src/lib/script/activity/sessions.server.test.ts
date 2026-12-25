@@ -81,9 +81,9 @@ describe('sessions', () => {
     logged.signIn = 'signed-in'
   })
 
-  it('ACT-3: sign-in and sign-out record succeeded entries', async () => {
+  it('ACTIVITY.RECORD-3: sign-in and sign-out record succeeded entries', async () => {
     const cookies = cookieJar()
-    const actor = { kind: 'person' as const, subject: `array:${IDENTITY.subject}`, email: IDENTITY.email, address: ADDRESS } // ACT-6
+    const actor = { kind: 'person' as const, subject: `array:${IDENTITY.subject}`, email: IDENTITY.email, address: ADDRESS } // ACTIVITY.RECORD-6
 
     await login(IDENTITY.email, 'password', cookies, ADDRESS)
     await logout(cookies, actor)
@@ -95,7 +95,7 @@ describe('sessions', () => {
     ])
   })
 
-  it('ACT-3: a failed sign-in writes no entry', async () => {
+  it('ACTIVITY.RECORD-3: a failed sign-in writes no entry', async () => {
     logged.signIn = 'failed'
 
     await expect(login(IDENTITY.email, 'wrong', cookieJar(), ADDRESS)).rejects.toThrow()
@@ -103,7 +103,7 @@ describe('sessions', () => {
     expect(logged.records).toEqual([])
   })
 
-  it('ACT-3: sign-in and sign-out wait for their entries', async () => {
+  it('ACTIVITY.RECORD-3: sign-in and sign-out wait for their entries', async () => {
     let release!: () => void
     logged.held = new Promise<void>(resolve => { release = resolve })
     const cookies = cookieJar()
@@ -124,7 +124,7 @@ describe('sessions', () => {
     await signingOut
   })
 
-  it('ACT-3, ACT-6: the sign-in route records the client\'s address', async () => {
+  it('ACTIVITY.RECORD-3, ACTIVITY.RECORD-6: the sign-in route records the client\'s address', async () => {
     const { actions } = await import('../../../routes/login/+page.server')
     const url = new URL('http://localhost/login?/submit&provider=array&option=password')
     const request = new Request(url, { method: 'POST', body: fieldsOf(IDENTITY.email, 'password') })

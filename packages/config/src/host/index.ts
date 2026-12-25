@@ -35,7 +35,7 @@ interface Host {
   authentication: (provider: string) => Promise<AuthenticationAdapter>
   language: (language: string) => Promise<LanguageAdapter>
   secrets: () => Promise<SecretsAdapter>
-  /** HST-9: the one logging provider, or `undefined` without the `logging` stanza. */
+  /** HOST.SERVICE-9: the one logging provider, or `undefined` without the `logging` stanza. */
   logging: () => Promise<LoggingAdapter | undefined>
 
   storageForBucket: (bucket: string) => Promise<StorageAdapter>
@@ -84,12 +84,12 @@ function languageNotConfigured (language: string, configured: string[]): HostErr
   return new HostError('language/not-configured', `No language adapter is configured for '${language}'. ${available}`)
 }
 
-// HST-6
+// HOST.SERVICE-6
 function labelsOf (providers: AuthenticationProviders): Record<string, string> {
   return Object.fromEntries(Object.entries(providers).map(([key, { label }]) => [key, label ?? key]))
 }
 
-// HST-9
+// HOST.SERVICE-9
 function loggingProvidersOf (stanza: unknown): Record<string, ProviderEntry> {
   if (!isPlainObject(stanza) || !isPlainObject(stanza.providers)) return {}
   return stanza.providers as Record<string, ProviderEntry>
@@ -150,12 +150,12 @@ function createHost (options: HostOptions): Host {
       if (names.length !== 1) throw new HostError('secrets/provider-count', `exactly one secrets provider is allowed, found ${names.length}`)
       const [name] = names
       const store = await instantiate<SecretsAdapter>(providersOf('secrets')[name], `secrets.providers.${name}`, name, [], refuseSecretReferences)
-      // REF-9, SD8
+      // SECRETS.REFERENCE-9, SECRETS.D-8
       return prefix === undefined ? store : prefixedStore(store, prefix)
     })
   }
 
-  // HST-9
+  // HOST.SERVICE-9
   async function logging (): Promise<LoggingAdapter | undefined> {
     if (config.logging === undefined) return undefined
     const providers = loggingProvidersOf(config.logging)

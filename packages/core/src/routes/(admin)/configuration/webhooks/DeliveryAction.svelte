@@ -18,7 +18,7 @@
 
   const shown = $derived(actions[action])
 
-  // HKS-6
+  // WEBHOOKS.SETTINGS-6
   const report = (outcome: DeliveryOutcome): void => {
     const { delivered, failed } = outcome
     if (failed.length === 0) toastSuccess('Delivered to every URL')

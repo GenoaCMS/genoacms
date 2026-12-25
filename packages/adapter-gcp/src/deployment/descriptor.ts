@@ -2,7 +2,7 @@ import { defineDeploymentTarget, type Secret } from '@genoacms/contracts'
 import { unknownOptions, requireString, type ServiceAccount } from '../shared/serviceAccount.js'
 import { SETTING_KEYS, validateSettings, type FunctionSettings } from './settings.js'
 
-/** The function's settings; each defaults to today's behavior except `runtime` (architecture GD3). */
+/** The function's settings; each defaults to today's behavior except `runtime` (architecture GCP.D-3). */
 export interface GcpDeploymentOptions extends FunctionSettings {
   projectId: string
   region: string

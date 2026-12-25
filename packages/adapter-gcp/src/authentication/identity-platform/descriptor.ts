@@ -20,13 +20,13 @@ declare module '@genoacms/contracts' {
 
 const OPTIONS = ['projectId', 'tenantId', 'apiKey', 'credentials'] as const
 
-// AUTH-1
+// GCP.SIGNIN-1
 function optionalString (options: unknown, key: string): string[] {
   const value = (options as Record<string, unknown> | null)?.[key]
   return value === undefined || (typeof value === 'string' && value !== '') ? [] : [`${key} must be a non-empty string`]
 }
 
-// AUTH-1, COM-2, COM-3
+// GCP.SIGNIN-1, GCP.SHARED-2, GCP.SHARED-3
 export default defineAuthenticationAdapter<GcpIdentityPlatformOptions>({
   runtime: '@genoacms/adapter-gcp/authentication/identity-platform/runtime',
   secretOptions: { apiKey: 'string', credentials: 'json' },

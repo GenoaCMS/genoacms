@@ -76,19 +76,19 @@ beforeEach(() => {
 })
 
 describe('finding the pages a deletion would break', () => {
-  it('CMP-10: names a page that pins the component', async () => {
+  it('COMPONENTS.CATALOG-10: names a page that pins the component', async () => {
     const { pages } = await listPagesPinning('component-1')
 
     expect(pages.map(page => page.name)).toEqual(['home'])
   })
 
-  it('CMP-10: says nothing about a page that pins a different component', async () => {
+  it('COMPONENTS.CATALOG-10: says nothing about a page that pins a different component', async () => {
     const { pages } = await listPagesPinning('component-9')
 
     expect(pages.map(page => page.name)).toEqual(['about'])
   })
 
-  it('CMP-10: counts every node that pins it, not every page', async () => {
+  it('COMPONENTS.CATALOG-10: counts every node that pins it, not every page', async () => {
     // One component may be placed in a page more than once, and an author deciding whether to delete
     // is better served by how much of the page goes than by how many pages are touched.
     trees.home = node({ data: { body: [node(), node()] } as never })
@@ -98,7 +98,7 @@ describe('finding the pages a deletion would break', () => {
     expect(pages[0]).toEqual({ name: 'home', nodes: 3 })
   })
 
-  it('CMP-10: finds a pin nested deep inside a slot', async () => {
+  it('COMPONENTS.CATALOG-10: finds a pin nested deep inside a slot', async () => {
     // The pin that matters is rarely the root's. A scan that read only the top node would report
     // nothing for most real pages and would look like it worked.
     trees.home = node({
@@ -111,13 +111,13 @@ describe('finding the pages a deletion would break', () => {
     expect(pages).toEqual([{ name: 'home', nodes: 1 }])
   })
 
-  it('CMP-10: does not mistake a list of URLs for nested nodes', async () => {
+  it('COMPONENTS.CATALOG-10: does not mistake a list of URLs for nested nodes', async () => {
     trees.home = node({ data: { links: ['https://example.com'], body: [node()] } as never })
 
     expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
   })
 
-  it('CMP-10, TRE-5: does not mistake a list of document references for nested nodes', async () => {
+  it('COMPONENTS.CATALOG-10, COMPONENTS.TREE-5: does not mistake a list of document references for nested nodes', async () => {
     trees.home = node({ data: { authors: [{ collection: 'authors', id: '1' }], body: [node()] } as never })
 
     expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
@@ -130,7 +130,7 @@ describe('finding the pages a deletion would break', () => {
     expect(pages.map(page => page.name)).not.toContain('unpublished')
   })
 
-  it('CMP-10: matches on the uid rather than the name', async () => {
+  it('COMPONENTS.CATALOG-10: matches on the uid rather than the name', async () => {
     // A name is a label an author may reuse or change. Matching on it would warn about a different
     // component that happens to share one, and miss this one published under an old one.
     trees.home = node({ component: 'Renamed', uid: 'component-1' })
@@ -139,7 +139,7 @@ describe('finding the pages a deletion would break', () => {
     expect((await listPagesPinning('component-1')).pages.map(page => page.name)).toEqual(['home'])
   })
 
-  it('CMP-10: reports nothing for a component no page uses', async () => {
+  it('COMPONENTS.CATALOG-10: reports nothing for a component no page uses', async () => {
     expect(await listPagesPinning('component-never-used')).toEqual({ pages: [], unreadable: [] })
   })
 })
@@ -156,7 +156,7 @@ describe('a page that cannot be answered for', () => {
     expect(unreadable).toEqual(['about'])
   })
 
-  it('CMP-10: does not stop the scan', async () => {
+  it('COMPONENTS.CATALOG-10: does not stop the scan', async () => {
     // One page in that state must not cost the answer about all the others.
     unverifiable.add('about')
 
@@ -165,7 +165,7 @@ describe('a page that cannot be answered for', () => {
     expect(pages.map(page => page.name)).toEqual(['home'])
   })
 
-  it('CMP-10: is kept out of the pages that definitely pin it', async () => {
+  it('COMPONENTS.CATALOG-10: is kept out of the pages that definitely pin it', async () => {
     unverifiable.add('home')
 
     const { pages, unreadable } = await listPagesPinning('component-1')
@@ -192,12 +192,12 @@ describe('refusing to break a published page', () => {
    * without a warning is the one that silently breaks a site, so the rule moved below all four.
    */
 
-  it('CMP-9: refuses a component a published page is built on', async () => {
+  it('COMPONENTS.CATALOG-9: refuses a component a published page is built on', async () => {
     await expect(requireNoPublishedDependents('component-1'))
       .rejects.toBeInstanceOf(ComponentInUseError)
   })
 
-  it('CMP-9: names the pages, so an author knows what to go and change', async () => {
+  it('COMPONENTS.CATALOG-9: names the pages, so an author knows what to go and change', async () => {
     // "This component is in use" is not something anyone can act on.
     await expect(requireNoPublishedDependents('component-1')).rejects.toThrow(/home/)
   })
@@ -214,7 +214,7 @@ describe('refusing to break a published page', () => {
     await expect(requireNoPublishedDependents('component-never-used')).resolves.toBeUndefined()
   })
 
-  it('CMP-10: does not block on a page whose tree cannot be read', async () => {
+  it('COMPONENTS.CATALOG-10: does not block on a page whose tree cannot be read', async () => {
     /*
      * **Deliberate, and the opposite of what the confirmation does.** A tree that fails verification
      * is already not being served — this CMS refuses to return it and a consumer refuses to render
@@ -277,7 +277,7 @@ const draftNode = (entryReference: string, data: Record<string, unknown> = {}) =
 const linkTo = (pageName: string) => ({ l: { uid: 'l', type: 'link', value: [{ isExternal: false, pageName }] } })
 
 describe('the draft entries a deletion would break', () => {
-  it('CMP-9, CMP-10: deleting a component referenced only by a current draft page is refused while unreadable drafts report under unreadable without blocking', async () => {
+  it('COMPONENTS.CATALOG-9, COMPONENTS.CATALOG-10: deleting a component referenced only by a current draft page is refused while unreadable drafts report under unreadable without blocking', async () => {
     drafts = { sketch: draft({ root: draftNode('c1') }), broken: new Error('not flatted') }
 
     await expect(requireNoPublishedDependents('c1')).rejects.toThrow(/^components\/in-use:.*sketch/)
@@ -285,32 +285,32 @@ describe('the draft entries a deletion would break', () => {
     expect(await listPagesPinning('c2')).toEqual({ pages: [], unreadable: ['broken'] })
   })
 
-  it('CMP-10: a draft entry is reported with the count of its current nodes that reference the component', async () => {
+  it('COMPONENTS.CATALOG-10: a draft entry is reported with the count of its current nodes that reference the component', async () => {
     drafts = { sketch: draft({ root: draftNode('c1'), other: draftNode('c1'), third: draftNode('c3') }) }
 
     expect((await listPagesPinning('c1')).pages).toEqual([{ name: 'sketch', nodes: 2 }])
   })
 
-  it('CMP-10: a page with a published tree and a draft is reported once, under its name', async () => {
+  it('COMPONENTS.CATALOG-10: a page with a published tree and a draft is reported once, under its name', async () => {
     drafts = { home: draft({ root: draftNode('component-1'), second: draftNode('component-1') }) }
 
     expect((await listPagesPinning('component-1')).pages).toEqual([{ name: 'home', nodes: 2 }])
   })
 
-  it('CMP-10: the history and future of a draft entry are not inspected', async () => {
+  it('COMPONENTS.CATALOG-10: the history and future of a draft entry are not inspected', async () => {
     const older = [{ kind: 'N', path: ['nodes', 'gone'], rhs: draftNode('c1') }]
     drafts = { sketch: draft({ root: draftNode('c2') }, { history: [older], future: [older] }) }
 
     expect((await listPagesPinning('c1')).pages).toEqual([])
   })
 
-  it('CMP-10: an entry without readable contents is unreadable', async () => {
+  it('COMPONENTS.CATALOG-10: an entry without readable contents is unreadable', async () => {
     drafts = { odd: { name: 'odd' }, empty: undefined }
 
     expect((await listPagesPinning('c1')).unreadable).toEqual(['odd', 'empty'])
   })
 
-  it('CMP-10, PGE-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
+  it('COMPONENTS.CATALOG-10, COMPONENTS.PAGE-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
     drafts = {
       nullNode: draft({ root: null }),
       nullAttr: draft({ root: draftNode('c1', { broken: null }) })
@@ -322,7 +322,7 @@ describe('the draft entries a deletion would break', () => {
 })
 
 describe('refusing to delete a page another draft links to', () => {
-  it('PGE-8: refuses a page an internal link of another page points to, naming the pages', async () => {
+  it('COMPONENTS.PAGE-8: refuses a page an internal link of another page points to, naming the pages', async () => {
     drafts = { home: draft({ root: draftNode('c1', linkTo('about')) }), news: draft({ root: draftNode('c1', linkTo('about')) }) }
 
     const raised = await requireNoLinkingPages('about').catch(error => error)
@@ -332,7 +332,7 @@ describe('refusing to delete a page another draft links to', () => {
     expect(raised.message).toBe('pages/in-use: linked by home, news')
   })
 
-  it('PGE-8: a page linking to itself and the siblings of its batch do not block it', async () => {
+  it('COMPONENTS.PAGE-8: a page linking to itself and the siblings of its batch do not block it', async () => {
     drafts = {
       about: draft({ root: draftNode('c1', linkTo('about')) }),
       home: draft({ root: draftNode('c1', linkTo('about')) })
@@ -343,7 +343,7 @@ describe('refusing to delete a page another draft links to', () => {
     await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
   })
 
-  it('PGE-8: an external link, a link to another page, the undo stacks and an unreadable entry do not block', async () => {
+  it('COMPONENTS.PAGE-8: an external link, a link to another page, the undo stacks and an unreadable entry do not block', async () => {
     const older = [{ kind: 'N', path: ['nodes', 'x'], rhs: draftNode('c1', linkTo('about')) }]
     drafts = {
       external: draft({ root: draftNode('c1', { l: { uid: 'l', type: 'link', value: [{ isExternal: true, url: 'about', pageName: 'about' }] } }) }),

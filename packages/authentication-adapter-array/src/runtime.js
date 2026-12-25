@@ -1,7 +1,7 @@
 import { defineRuntime } from '@genoacms/contracts'
 import { passwordSignIn } from '@genoacms/contracts/authentication'
 
-// AUTHN-3, AUTHN-13
+// CONTRACT.SIGNIN-3, CONTRACT.SIGNIN-13
 /**
  * @param {import('./config').credentialsArray} credentialsArray
  * @param {string} code
@@ -37,7 +37,7 @@ const isNonEmptyString = value => typeof value === 'string' && value.length > 0
  * This adapter has no provider-issued identifier to derive a subject from, so each entry
  * must declare one. Deriving it from the email would reintroduce the mutable-key problem
  * that `Identity.subject` exists to avoid, so an entry without a subject is a
- * configuration error rather than something to paper over at login time. AUTHN-4
+ * configuration error rather than something to paper over at login time. CONTRACT.SIGNIN-4
  *
  * @param {unknown} credentialsArray
  * @returns {asserts credentialsArray is import('./config').credentialsArray}
@@ -86,7 +86,7 @@ export default defineRuntime({
         assertValidCredentials(credentialsArray)
 
         return {
-            ...passwordSignIn(passwordCheckOf(credentialsArray)), // AUTHN-13, AUTHN-14
+            ...passwordSignIn(passwordCheckOf(credentialsArray)), // CONTRACT.SIGNIN-13, CONTRACT.SIGNIN-14
             /**
              * @type {import('@genoacms/contracts/authentication').Adapter['getIdentity']}
              */

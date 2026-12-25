@@ -27,18 +27,18 @@ async function referenceOf (ctx: AuthContext, collection: string) {
   }
 }
 
-/** TOL-18 */
+/** AGENT.TOOL-18 */
 async function listCollections (ctx: AuthContext) {
   return getUserCollectionReferences(ctx).map(name => ({ name }))
 }
 
-/** TOL-18 */
+/** AGENT.TOOL-18 */
 async function getCollection (ctx: AuthContext, { collection }: Args) {
   const { name, primaryKey, schema } = await referenceOf(ctx, collection as string)
   return { name, primaryKey, schema }
 }
 
-/** TOL-19 */
+/** AGENT.TOOL-19 */
 async function listDocuments (ctx: AuthContext, { collection, where, limit, pageToken }: Args) {
   const reference = await referenceOf(ctx, collection as string)
   const page = await getUserCollection(ctx, reference, {
@@ -50,7 +50,7 @@ async function listDocuments (ctx: AuthContext, { collection, where, limit, page
   return page.next === undefined ? { documents } : { documents, next: page.next }
 }
 
-/** TOL-20 */
+/** AGENT.TOOL-20 */
 async function getDocument (ctx: AuthContext, { collection, id }: Args) {
   const reference = await referenceOf(ctx, collection as string)
   const snapshot = await getUserDocument(ctx, { collection: reference, id: id as string })
@@ -58,21 +58,21 @@ async function getDocument (ctx: AuthContext, { collection, id }: Args) {
   return { id: snapshot.reference.id, data: snapshot.data }
 }
 
-/** TOL-21 */
+/** AGENT.TOOL-21 */
 async function createDocument (ctx: AuthContext, { collection, data }: Args) {
   const reference = await referenceOf(ctx, collection as string)
   const snapshot = await createUserDocument(ctx, reference, data as Record<string, never>)
   return { id: snapshot.reference.id }
 }
 
-/** TOL-22 */
+/** AGENT.TOOL-22 */
 async function updateDocument (ctx: AuthContext, { collection, id, data }: Args) {
   const reference = await referenceOf(ctx, collection as string)
   await updateUserDocument(ctx, { collection: reference, id: id as string }, data as Record<string, never>)
   return { id }
 }
 
-/** TOL-23 */
+/** AGENT.TOOL-23 */
 async function deleteDocument (ctx: AuthContext, { collection, id }: Args) {
   const reference = await referenceOf(ctx, collection as string)
   await deleteUserDocument(ctx, { collection: reference, id: id as string })

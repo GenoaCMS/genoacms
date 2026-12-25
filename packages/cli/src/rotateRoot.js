@@ -3,7 +3,7 @@ import { loadConfig } from '@genoacms/config/load'
 import { runCoreScript } from './vite.js'
 import { genoaEnvironment } from './environment.js'
 
-/** CLI-9: a config that cannot be loaded may have them. */
+/** CLI.COMMAND-9: a config that cannot be loaded may have them. */
 async function mayHavePasskeys ({ root, file, mode }) {
   try {
     const { config } = await loadConfig({ root, file, mode })

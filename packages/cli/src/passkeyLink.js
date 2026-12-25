@@ -9,7 +9,7 @@ async function chooseSubject (given) {
   return await text({ message: 'Whose setup link? (the subject, without passkey:)' })
 }
 
-/** CLI-23: `undefined` leaves the email as it is. */
+/** CLI.COMMAND-23: `undefined` leaves the email as it is. */
 async function chooseEmail ({ subject, email, declared }) {
   if (!declared || !inTerminal()) return undefined
   const answer = await text({ message: `Which email should GenoaCMS show for ${subject}?`, initialValue: email })

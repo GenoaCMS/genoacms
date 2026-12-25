@@ -35,13 +35,13 @@ function openCreatePage (components: Promise<Array<ComponentHeader>> | null): vo
 }
 
 describe('the create-page dialog', () => {
-  it('PGE-10: CreatePage renders no creation control when components is null', async () => {
+  it('COMPONENTS.PAGE-10: CreatePage renders no creation control when components is null', async () => {
     openCreatePage(null)
 
     await expect.element(page.getByRole('button', { name: 'Create page' })).not.toBeInTheDocument()
   })
 
-  it('PUB-7, NF29: CreatePage shows Loading components... while pending and lists components on resolve', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.F-29: CreatePage shows Loading components... while pending and lists components on resolve', async () => {
     let finish!: (value: Array<ComponentHeader>) => void
     const pending = new Promise<Array<ComponentHeader>>(resolve => { finish = resolve })
 
@@ -55,7 +55,7 @@ describe('the create-page dialog', () => {
     await expect.element(page.getByRole('option', { name: 'Card' })).toBeInTheDocument()
   })
 
-  it('PUB-7, NF29: CreatePage shows Could not load components with the message when reading fails', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.F-29: CreatePage shows Could not load components with the message when reading fails', async () => {
     const failed = Promise.reject(new Error('bucket down'))
     failed.catch(() => {})
 

@@ -5,7 +5,7 @@
   interface Props {
     futureLength: number
     unsaved: boolean
-    /** HIS-2 */
+    /** COMPONENTS.HISTORY-2 */
     version: string
   }
   const { futureLength, unsaved, version }: Props = $props()

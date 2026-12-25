@@ -8,7 +8,7 @@
   }
   const { preview, side }: Props = $props()
 
-  // PGE-23
+  // COMPONENTS.PAGE-23
   const MINIMUM_SHARE = 100 / 3
   const MAXIMUM_SHARE = 70
 

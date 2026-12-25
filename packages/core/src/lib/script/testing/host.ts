@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import type { Adapter as LoggingAdapter } from '@genoacms/contracts/logging'
 import type { Parsed } from './requests'
 
-/** What a test declares in Tier 1 on top of `genoa.config/test.ts` (AGT-1). */
+/** What a test declares in Tier 1 on top of `genoa.config/test.ts` (AGENT.ACCOUNT-1). */
 interface Declared {
   agents: Record<string, { label: string, token: unknown }>
   tokens: Record<string, string>
@@ -63,7 +63,7 @@ function withDeclarations<H extends object> (host: H): H {
   })
 }
 
-/** What `host.webhooks` declares (HKS-2). */
+/** What `host.webhooks` declares (WEBHOOKS.SETTINGS-2). */
 function declareWebhooks (settings: Record<string, number>): void {
   declared.webhooks = settings
 }

@@ -14,7 +14,7 @@
 
   const { options, open, pending, kept }: Props = $props()
 
-  // AUTHN-16
+  // CONTRACT.SIGNIN-16
   const opened = $derived(options.find(option => option.id === open) ?? options[0])
   const others = $derived(options.filter(option => option.id !== opened.id))
 

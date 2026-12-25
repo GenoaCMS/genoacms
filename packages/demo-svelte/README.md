@@ -106,7 +106,7 @@ browser reads `/artifacts`; the server, which cannot fetch a relative URL, reads
 that route (`src/lib/storage.server.ts`). An absolute `VITE_GENOACMS_ORIGIN` is read by both.
 
 A component written in the CMS is an empty element in the server's HTML, filled in the browser. A
-server whose storage is unreachable when it first hoists answers errors until it restarts (FF5 in
+server whose storage is unreachable when it first hoists answers errors until it restarts (SDK.F-5 in
 `docs/architecture/sdk.md`).
 
 ## The component contract

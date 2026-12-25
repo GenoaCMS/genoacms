@@ -106,26 +106,26 @@ const expectDenied = async (operation: () => unknown): Promise<void> => {
 }
 
 describe('reading', () => {
-  it('DOC-1: is denied without the read permission', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is denied without the read permission', async () => {
     await expectDenied(() => database.getUserCollection(nobody(), articles))
     await expectDenied(() => database.getUserDocument(nobody(), articleDocument))
     await expectDenied(() => database.getUserCollectionReference(nobody(), 'articles'))
   })
 
-  it('DOC-1: is allowed with it', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is allowed with it', async () => {
     await database.getUserCollection(reader(), articles)
     await database.getUserDocument(reader(), articleDocument)
     expect(calls).toEqual(['getCollection:articles', 'getDocument:articles/doc-1'])
   })
 
-  it('DOC-1: does not carry from one collection to another', async () => {
+  it('COLLECTIONS.DOCUMENT-1: does not carry from one collection to another', async () => {
     // The grant names `articles`. Reading `users` with it would make the scope decorative.
     await expectDenied(() => database.getUserCollection(reader(), { name: 'users' } as never))
     await expectDenied(() =>
       database.getUserDocument(reader(), { collection: { name: 'users' }, id: 'doc-1' } as never))
   })
 
-  it('DOC-1: resolves the collection from a document reference, not only a collection one', async () => {
+  it('COLLECTIONS.DOCUMENT-1: resolves the collection from a document reference, not only a collection one', async () => {
     // The two shapes carry the name in different places; reading the wrong one would check the
     // wrong resource, or nothing at all.
     await expectDenied(() =>
@@ -134,36 +134,36 @@ describe('reading', () => {
 })
 
 describe('writing', () => {
-  it('DOC-1: is denied to a reader', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is denied to a reader', async () => {
     await expectDenied(() => database.createUserDocument(reader(), articles, {}))
     await expectDenied(() => database.updateUserDocument(reader(), articleDocument, {}))
   })
 
-  it('DOC-1: is allowed with the write permission', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is allowed with the write permission', async () => {
     await database.createUserDocument(writer(), articles, {})
     await database.updateUserDocument(writer(), articleDocument, {})
     expect(calls).toEqual(['createDocument:articles', 'getDocument:articles/doc-1', 'updateDocument:articles/doc-1'])
   })
 
-  it('DOC-1: does not imply reading', async () => {
+  it('COLLECTIONS.DOCUMENT-1: does not imply reading', async () => {
     await expectDenied(() => database.getUserCollection(writer(), articles))
   })
 })
 
 describe('deleting', () => {
-  it('DOC-1: is denied to a writer', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is denied to a writer', async () => {
     // Otherwise write access would silently include destruction.
     await expectDenied(() => database.deleteUserDocument(writer(), articleDocument))
   })
 
-  it('DOC-1: is allowed with the delete permission', async () => {
+  it('COLLECTIONS.DOCUMENT-1: is allowed with the delete permission', async () => {
     await database.deleteUserDocument(deleter(), articleDocument)
     expect(calls).toEqual(['deleteDocument:articles/doc-1'])
   })
 })
 
 describe('getUserCollectionReferences', () => {
-  it('COL-3: returns only collections the principal holds a grant on', () => {
+  it('COLLECTIONS.CATALOG-3: returns only collections the principal holds a grant on', () => {
     const context = contextWith([
       collectionGrant('db:collection:read', 'articles'),
       collectionGrant('db:collection:read', 'products')
@@ -172,17 +172,17 @@ describe('getUserCollectionReferences', () => {
     expect(database.getUserCollectionReferences(context)).toEqual(['articles', 'products'])
   })
 
-  it('COL-3: returns nothing to a principal with no grants', () => {
+  it('COLLECTIONS.CATALOG-3: returns nothing to a principal with no grants', () => {
     expect(database.getUserCollectionReferences(nobody())).toEqual([])
   })
 
-  it('COL-3: shows a collection the principal may write but not read', () => {
+  it('COLLECTIONS.CATALOG-3: shows a collection the principal may write but not read', () => {
     // Matches the bucket catalog: a principal who may write a collection must still see where
     // their writes go. Every operation on it is demanded separately when it is attempted.
     expect(database.getUserCollectionReferences(writer())).toEqual(['articles'])
   })
 
-  it('COL-3: returns every collection to a wildcard grant', () => {
+  it('COLLECTIONS.CATALOG-3: returns every collection to a wildcard grant', () => {
     const superAdmin = contextWith([{ permission: WILDCARD, resource: WILDCARD }])
     expect(database.getUserCollectionReferences(superAdmin)).toEqual(['articles', 'users', 'products'])
   })
@@ -191,38 +191,38 @@ describe('getUserCollectionReferences', () => {
 describe('reading restricted fields', () => {
   const stored = { title: 'Hello', price: 10, draft: true }
 
-  it('DOC-2: a reader restricted to fields gets only those fields of a document', async () => {
+  it('COLLECTIONS.DOCUMENT-2: a reader restricted to fields gets only those fields of a document', async () => {
     storedDocument = stored
     const snapshot = await database.getUserDocument(contextWith([fieldGrant('db:collection:read', ['title'])]), articleDocument)
     expect(snapshot?.data).toEqual({ title: 'Hello' })
   })
 
-  it('DOC-2: a reader restricted to fields gets only those fields of every document of a collection', async () => {
+  it('COLLECTIONS.DOCUMENT-2: a reader restricted to fields gets only those fields of every document of a collection', async () => {
     storedCollection = [stored, { title: 'Other', price: 3 }]
     const { documents } = await database.getUserCollection(contextWith([fieldGrant('db:collection:read', ['title'])]), articles)
     expect(documents.map(snapshot => snapshot.data)).toEqual([{ title: 'Hello' }, { title: 'Other' }])
   })
 
-  it('DOC-2: a grant naming no fields, or the wildcard, reads every field', async () => {
+  it('COLLECTIONS.DOCUMENT-2: a grant naming no fields, or the wildcard, reads every field', async () => {
     storedDocument = stored
     expect((await database.getUserDocument(reader(), articleDocument))?.data).toEqual(stored)
     const wildcard = contextWith([{ ...collectionGrant('db:collection:read', 'articles'), fields: WILDCARD } as Grant])
     expect((await database.getUserDocument(wildcard, articleDocument))?.data).toEqual(stored)
   })
 
-  it('DOC-2: the fields named by several read grants add up', async () => {
+  it('COLLECTIONS.DOCUMENT-2: the fields named by several read grants add up', async () => {
     storedDocument = stored
     const context = contextWith([fieldGrant('db:collection:read', ['title']), fieldGrant('db:collection:read', ['price'])])
     expect((await database.getUserDocument(context, articleDocument))?.data).toEqual({ title: 'Hello', price: 10 })
   })
 
-  it('DOC-2: a named field the document does not have stays absent', async () => {
+  it('COLLECTIONS.DOCUMENT-2: a named field the document does not have stays absent', async () => {
     storedDocument = { title: 'Hello' }
     const context = contextWith([fieldGrant('db:collection:read', ['title', 'price'])])
     expect((await database.getUserDocument(context, articleDocument))?.data).toStrictEqual({ title: 'Hello' })
   })
 
-  it('DOC-2: write grants do not widen what is read', async () => {
+  it('COLLECTIONS.DOCUMENT-2: write grants do not widen what is read', async () => {
     storedDocument = stored
     const context = contextWith([fieldGrant('db:collection:read', ['title']), collectionGrant('db:collection:write', 'articles')])
     expect((await database.getUserDocument(context, articleDocument))?.data).toEqual({ title: 'Hello' })
@@ -253,7 +253,7 @@ describe('searching restricted fields', () => {
     await (database as unknown as { getUserSearchableFields: (ctx: AuthContext, reference: unknown) => Promise<Array<{ textSearch?: unknown }>> })
       .getUserSearchableFields(ctx, marked)
 
-  it('DOC-9: a condition or a search term on an unreadable field is refused', async () => {
+  it('COLLECTIONS.DOCUMENT-9: a condition or a search term on an unreadable field is refused', async () => {
     const where = [{ field: 'isA', operator: '==', value: true }]
     const search = [{ field: 'name', text: 'a' }, { field: 'markdown', text: 'a' }]
     const reading = async (params: object) => await database.getUserCollection(nameReader(), keyed, params as never)
@@ -264,7 +264,7 @@ describe('searching restricted fields', () => {
     expect(calls).toEqual([])
   })
 
-  it('LST-7, DOC-1, DOC-2: the searchable fields are the readable ones, with how their text is matched', async () => {
+  it('COLLECTIONS.LIST-7, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: the searchable fields are the readable ones, with how their text is matched', async () => {
     const fields = await searchableFields(contextWith([fieldGrant('db:collection:read', ['name', 'isA'])]))
 
     expect(fields).toEqual([
@@ -277,7 +277,7 @@ describe('searching restricted fields', () => {
     await expectDenied(async () => await searchableFields(nobody()))
   })
 
-  it('DOC-9, DATA-8: a malformed query is refused before its fields are read', async () => {
+  it('COLLECTIONS.DOCUMENT-9, CONTRACT.DATABASE-8: a malformed query is refused before its fields are read', async () => {
     const malformed = [{ search: null }, { search: [null] }, { where: 'x' }, { where: [null] }]
 
     for (const ctx of [reader(), nameReader()]) {
@@ -289,7 +289,7 @@ describe('searching restricted fields', () => {
     expect(calls).toEqual([])
   })
 
-  it('DOC-9, OF37: the key field is always allowed', async () => {
+  it('COLLECTIONS.DOCUMENT-9, COLLECTIONS.F-37: the key field is always allowed', async () => {
     storedCollection = [{ name: 'a', isA: true }]
     const slugged = { name: 'articles', primaryKey: { ...primaryKey, key: 'slug' }, schema: {} } as never
 
@@ -303,27 +303,27 @@ describe('searching restricted fields', () => {
 })
 
 describe('updating restricted fields', () => {
-  it('DOC-3: an unrestricted update reads the stored document, then stores the submission as given', async () => {
+  it('COLLECTIONS.DOCUMENT-3: an unrestricted update reads the stored document, then stores the submission as given', async () => {
     await database.updateUserDocument(writer(), articleDocument, { title: 'New' })
     expect(written).toEqual([{ title: 'New' }])
     expect(calls).toEqual(['getDocument:articles/doc-1', 'updateDocument:articles/doc-1'])
   })
 
-  it('DOC-3: a restricted update keeps the stored value of every field it may not write', async () => {
+  it('COLLECTIONS.DOCUMENT-3: a restricted update keeps the stored value of every field it may not write', async () => {
     storedDocument = { title: 'Old', price: 10 }
     const context = contextWith([fieldGrant('db:collection:write', ['title'])])
     await database.updateUserDocument(context, articleDocument, { title: 'New', price: 0 })
     expect(written).toEqual([{ title: 'New' }])
   })
 
-  it('DOC-3: a writable field the submission lacks keeps its stored value', async () => {
+  it('COLLECTIONS.DOCUMENT-3: a writable field the submission lacks keeps its stored value', async () => {
     storedDocument = { title: 'Old', price: 10 }
     const context = contextWith([fieldGrant('db:collection:write', ['title', 'price'])])
     await database.updateUserDocument(context, articleDocument, { title: 'New' })
     expect(written).toEqual([{ title: 'New' }])
   })
 
-  it('DOC-3: with nothing stored, a restricted update fails as not found and stores nothing', async () => {
+  it('COLLECTIONS.DOCUMENT-3: with nothing stored, a restricted update fails as not found and stores nothing', async () => {
     storedDocument = undefined
     const context = contextWith([fieldGrant('db:collection:write', ['title'])])
     await expect(database.updateUserDocument(context, articleDocument, { title: 'New', price: 0 })).rejects.toThrow('documents/not-found: articles/doc-1')
@@ -332,13 +332,13 @@ describe('updating restricted fields', () => {
 })
 
 describe('creating with restricted fields', () => {
-  it('DOC-4: creation drops the fields the writer may not write', async () => {
+  it('COLLECTIONS.DOCUMENT-4: creation drops the fields the writer may not write', async () => {
     const context = contextWith([fieldGrant('db:collection:write', ['title'])])
     await database.createUserDocument(context, articles, { title: 'New', price: 0 })
     expect(written).toStrictEqual([{ title: 'New' }])
   })
 
-  it('DOC-4: an unrestricted creation stores the whole submission', async () => {
+  it('COLLECTIONS.DOCUMENT-4: an unrestricted creation stores the whole submission', async () => {
     await database.createUserDocument(writer(), articles, { title: 'New', price: 0 })
     expect(written).toEqual([{ title: 'New', price: 0 }])
   })
@@ -351,31 +351,31 @@ describe('validating what is stored', () => {
     ({ permission, resource: { scope: 'collection', id: 'test' }, ...(fields === undefined ? {} : { fields }) } as Grant)
   const testWriter = (fields?: string[]) => contextWith([testGrant('db:collection:write', fields), testGrant('db:collection:read')])
 
-  it('DOC-8: a creation the schema refuses is not written', async () => {
+  it('COLLECTIONS.DOCUMENT-8: a creation the schema refuses is not written', async () => {
     await expect(database.createUserDocument(testWriter(), testCollection, { name: 5 }))
       .rejects.toThrow(/^documents\/invalid: \/name type/)
     expect(calls).not.toContain('createDocument:test')
   })
 
-  it('DOC-8: an update is validated with the stored fields it keeps', async () => {
+  it('COLLECTIONS.DOCUMENT-8: an update is validated with the stored fields it keeps', async () => {
     storedDocument = { name: 'a', isA: 'yes' }
     await expect(database.updateUserDocument(testWriter(), testDocument, { name: 'b' }))
       .rejects.toThrow('documents/invalid: /isA type')
     expect(calls).not.toContain('updateDocument:test/x')
   })
 
-  it('DOC-8: a restricted writer\'s update is validated as stored, without the fields it may not write', async () => {
+  it('COLLECTIONS.DOCUMENT-8: a restricted writer\'s update is validated as stored, without the fields it may not write', async () => {
     storedDocument = { name: 'a', isA: true }
     await database.updateUserDocument(testWriter(['name']), testDocument, { name: 'b', isA: 'yes' })
     expect(written).toEqual([{ name: 'b' }])
   })
 
-  it('DOC-8: the permission is checked before validation', async () => {
+  it('COLLECTIONS.DOCUMENT-8: the permission is checked before validation', async () => {
     await expect(database.createUserDocument(nobody(), testCollection, { id: 'not-a-uuid' })).rejects.toBeInstanceOf(PermissionDeniedError)
     expect(calls).toEqual([])
   })
 
-  it('DOC-3: an update of a missing document fails as not found and writes nothing', async () => {
+  it('COLLECTIONS.DOCUMENT-3: an update of a missing document fails as not found and writes nothing', async () => {
     storedDocument = undefined
     await expect(database.updateUserDocument(testWriter(), testDocument, { name: 'b' })).rejects.toThrow('documents/not-found: test/x')
     expect(calls).not.toContain('updateDocument:test/x')
@@ -390,7 +390,7 @@ describe('amendments of the audit (RFC-0041)', () => {
   const testWriter = (fields?: string[]) => contextWith([testGrant('db:collection:write', fields)])
   const withSchema = (schema: Data) => ({ ...(testCollection as Data), schema }) as never
 
-  it('DOC-8, OF30, OF31: the key is neither required nor validated, on create and update', async () => {
+  it('COLLECTIONS.DOCUMENT-8, COLLECTIONS.F-30, COLLECTIONS.F-31: the key is neither required nor validated, on create and update', async () => {
     const keyed = withSchema({
       type: 'object',
       required: ['id', 'name'],
@@ -403,7 +403,7 @@ describe('amendments of the audit (RFC-0041)', () => {
     expect(calls).toContain('createDocument:test')
   })
 
-  it('DOC-8, OF32: errors under hidden fields are not described', async () => {
+  it('COLLECTIONS.DOCUMENT-8, COLLECTIONS.F-32: errors under hidden fields are not described', async () => {
     const hidden = withSchema({
       type: 'object',
       properties: { name: { type: 'string' }, isA: { oneOf: [{ type: 'string' }, { type: 'number' }] } }
@@ -418,7 +418,7 @@ describe('amendments of the audit (RFC-0041)', () => {
     expect(calls).not.toContain('createDocument:test')
   })
 
-  it('DOC-8, OF33: a restricted creation is validated as stored', async () => {
+  it('COLLECTIONS.DOCUMENT-8, COLLECTIONS.F-33: a restricted creation is validated as stored', async () => {
     const required = withSchema({
       type: 'object',
       required: ['name', 'isA'],
@@ -430,13 +430,13 @@ describe('amendments of the audit (RFC-0041)', () => {
     expect(written).toEqual([])
   })
 
-  it('DOC-3, OF35: a restricted update writes only the writable fields', async () => {
+  it('COLLECTIONS.DOCUMENT-3, COLLECTIONS.F-35: a restricted update writes only the writable fields', async () => {
     storedDocument = { id: 'x', name: 'a', isA: true }
     await database.updateUserDocument(testWriter(['name']), testDocument, { name: 'b', isA: false })
     expect(written).toEqual([{ name: 'b' }])
   })
 
-  it('DOC-3, OF34: a document gone before the write is not found', async () => {
+  it('COLLECTIONS.DOCUMENT-3, COLLECTIONS.F-34: a document gone before the write is not found', async () => {
     storedDocument = { id: 'x', name: 'a' }
     updateFailure = new StoredDocumentNotFoundError({ collection: testCollection, id: 'x' } as never)
     await expect(database.updateUserDocument(testWriter(), testDocument, { name: 'b' })).rejects.toMatchObject({ message: 'documents/not-found: test/x' })
@@ -459,11 +459,11 @@ describe('the formats of validation', () => {
   const accepted = async (document: Data): Promise<boolean> =>
     await database.createUserDocument(contextWith([collectionGrant('db:collection:write', 'formatted')]), formatted, document).then(() => true, () => false)
 
-  it('DOC-8: reference, markdown and text accept any string', async () => {
+  it('COLLECTIONS.DOCUMENT-8: reference, markdown and text accept any string', async () => {
     expect(await accepted({ author: '', body: '# any', summary: 'x'.repeat(10_000) })).toBe(true)
   })
 
-  it('DOC-8: storageResource is not a registered format, its fields are validated as objects (COL-5)', async () => {
+  it('COLLECTIONS.DOCUMENT-8: storageResource is not a registered format, its fields are validated as objects (COLLECTIONS.CATALOG-5)', async () => {
     const { formats } = await import('./validators')
     expect(Object.keys(formats).sort()).toEqual(['markdown', 'reference', 'text'])
   })
@@ -472,7 +472,7 @@ describe('the formats of validation', () => {
 describe('the validator cache and x-reference', () => {
   const typo = { type: 'object', properties: { title: { type: 'string', maxLen: 5 } } }
 
-  it('DOC-8, COL-5: validateDocument accepts schemas with x-reference, caches by original schema, and still rejects unknown typo keywords', async () => {
+  it('COLLECTIONS.DOCUMENT-8, COLLECTIONS.CATALOG-5: validateDocument accepts schemas with x-reference, caches by original schema, and still rejects unknown typo keywords', async () => {
     const { validateDocument } = await import('./validation')
     const schema = { type: 'object', properties: { author: reference({ collection: 'authors' }) } } as never
     const compilationsBefore = compiled.calls.length
@@ -486,7 +486,7 @@ describe('the validator cache and x-reference', () => {
     expect(() => validateDocument(typo as never, { title: 'x' }, WILDCARD)).toThrow(/maxLen/)
   })
 
-  it('DOC-8: stripping x-reference preserves properties, dependentRequired, and enum/const/default values named x-reference', async () => {
+  it('COLLECTIONS.DOCUMENT-8: stripping x-reference preserves properties, dependentRequired, and enum/const/default values named x-reference', async () => {
     const { validateDocument } = await import('./validation')
     const schema = {
       type: 'object',

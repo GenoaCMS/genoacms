@@ -30,7 +30,7 @@ async function readSignedDocument (candidate: unknown, expectedType: DocumentTyp
   if (header === undefined) return { ok: false, reason: 'not a signed envelope' }
 
   // Throws when the registry cannot be read. That is deliberately not caught here.
-  // VFY-1, ENV-6
+  // SIGNING.VERIFY-1, SIGNING.ENVELOPE-6
   const resolution = await resolveVerificationKey(header.keyId)
   if (!resolution.ok) return { ok: false, reason: resolution.reason }
 

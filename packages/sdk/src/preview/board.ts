@@ -3,10 +3,10 @@ import type { Page } from '../page.js'
 /** A draft as a page. */
 type DraftPage = Extract<Page, { ok: true }>
 
-// PRV-2
+// SDK.PREVIEW-2
 type ShowDraft = (draft?: DraftPage) => void
 
-// PRV-2, PRV-3
+// SDK.PREVIEW-2, SDK.PREVIEW-3
 interface DraftBoard {
   follow: (name: string, show: ShowDraft) => () => void
   follows: (name: string) => boolean
@@ -15,9 +15,9 @@ interface DraftBoard {
   show: (page: DraftPage, signedAt: number) => void
   discard: () => void
   onfollow: (hook: (name: string) => void) => () => void
-  /** The names of the pages that have a draft on show (PRV-5). */
+  /** The names of the pages that have a draft on show (SDK.PREVIEW-5). */
   shown: () => string[]
-  /** Calls `hook` with the name of a page each time a draft of it is shown (PRV-5). */
+  /** Calls `hook` with the name of a page each time a draft of it is shown (SDK.PREVIEW-5). */
   onshow: (hook: (name: string) => void) => () => void
 }
 
@@ -28,7 +28,7 @@ interface FollowedPage {
   held?: { page: DraftPage, signedAt: number }
 }
 
-// PRV-3
+// SDK.PREVIEW-3
 const hand = (listener: Listener, draft?: DraftPage): void => {
   try {
     listener.show(draft)
@@ -52,7 +52,7 @@ const takeBack = (followed: FollowedPage): void => {
   for (const listener of [...followed.listeners]) hand(listener)
 }
 
-// PRV-2, PRV-3
+// SDK.PREVIEW-2, SDK.PREVIEW-3
 const createDraftBoard = (): DraftBoard => {
   const pages = new Map<string, FollowedPage>()
   const hooks = new Set<(name: string) => void>()

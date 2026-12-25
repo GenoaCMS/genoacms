@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 
 describe('the mark', () => {
-  it('REG-4: a mark of another form fails every load', async () => {
+  it('SIGNING.REGISTRY-4: a mark of another form fails every load', async () => {
     const { readHighWaterMark, checkAndAdvance } = await sequence()
 
     for (const value of ['1e3', ' 5', '05', '-1', '']) {
@@ -40,7 +40,7 @@ describe('the mark', () => {
     }
   })
 
-  it('REG-4: a manifest below the mark is refused and a higher one raises it', async () => {
+  it('SIGNING.REGISTRY-4: a manifest below the mark is refused and a higher one raises it', async () => {
     memorySecrets.set(REGISTRY_SEQUENCE_SECRET, '5')
     const { loadRegistry } = await registry()
 

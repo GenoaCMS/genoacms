@@ -17,7 +17,7 @@
 
   const progress = $derived(removing ? 'Removing…' : '')
 
-  // PKY-12
+  // PASSKEYS.KEY-12
   const askFirst: SubmitFunction = async ({ cancel }) => {
     const { isConfirmed } = await confirmationModal(`Remove ${name}. You are signed out everywhere, here too.`)
     if (!isConfirmed) {

@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { SUBORDINATE_ALGORITHM } from './algorithms'
 import type { JsonValue } from './canonical'
 
-/** A key the manifest lists (REG-1). */
+/** A key the manifest lists (SIGNING.REGISTRY-1). */
 interface RegisteredKey {
   keyId: string
   alg: 'ML-DSA-65'
@@ -13,7 +13,7 @@ interface RegisteredKey {
   revokedAt?: number
 }
 
-/** The payload of `.genoacms/keys/public.json` (REG-1). */
+/** The payload of `.genoacms/keys/public.json` (SIGNING.REGISTRY-1). */
 interface KeyManifest {
   sequence: number
   current: string
@@ -38,7 +38,7 @@ function toHex (bytes: Uint8Array): string {
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** REG-1 */
+/** SIGNING.REGISTRY-1 */
 function digestOf (publicKey: Uint8Array): string {
   return toHex(sha256(publicKey))
 }
@@ -121,7 +121,7 @@ function rejectHeader (payload: Record<string, unknown>): string | undefined {
   return undefined
 }
 
-/** REG-1: the manifest accepted whole, or the first rule it breaks. */
+/** SIGNING.REGISTRY-1: the manifest accepted whole, or the first rule it breaks. */
 function parseKeyManifest (payload: unknown): ManifestParseResult {
   if (!isPlainObject(payload)) return { ok: false, reason: 'registry is not an object' }
   const header = rejectHeader(payload)
@@ -150,7 +150,7 @@ function currentKey (manifest: KeyManifest): RegisteredKey {
   return entry
 }
 
-/** REG-3, REG-4 */
+/** SIGNING.REGISTRY-3, SIGNING.REGISTRY-4 */
 function withRotatedKey (manifest: KeyManifest, entry: Omit<RegisteredKey, 'supersededAt'>, at: number): KeyManifest {
   const keys = manifest.keys.map(existing => existing.keyId === manifest.current && existing.supersededAt === undefined
     ? { ...existing, supersededAt: at }
@@ -158,7 +158,7 @@ function withRotatedKey (manifest: KeyManifest, entry: Omit<RegisteredKey, 'supe
   return { sequence: manifest.sequence + 1, current: entry.keyId, keys: [...keys, entry] }
 }
 
-/** REG-3, REG-4, KEY-4 */
+/** SIGNING.REGISTRY-3, SIGNING.REGISTRY-4, SIGNING.SCREEN-4 */
 function withRevokedKey (manifest: KeyManifest, keyId: string, at: number): KeyManifest {
   if (keyId === manifest.current) {
     throw new Error(`registry/cannot-revoke-current: rotate away from ${keyId} before revoking it`)

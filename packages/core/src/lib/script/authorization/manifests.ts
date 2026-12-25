@@ -71,7 +71,7 @@ function parseRolesManifest (raw: unknown): ManifestParseResult<Role[]> {
   return { ok: true, value: names.map(name => ({ name, grants: roles[name] })) }
 }
 
-/** MAN-1: whether a key of the users manifest names a principal. */
+/** ACCESS.MANIFEST-1: whether a key of the users manifest names a principal. */
 type PrincipalKeyRule = (key: string) => boolean
 
 function parseUsersManifest (raw: unknown, acceptsKey: PrincipalKeyRule = isValidHumanPrincipalKey): ManifestParseResult<UserRecord[]> {

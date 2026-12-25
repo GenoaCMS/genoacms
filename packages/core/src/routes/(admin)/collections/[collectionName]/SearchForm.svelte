@@ -62,7 +62,7 @@
   }
 </script>
 
-<!-- LST-1, LST-7 -->
+<!-- COLLECTIONS.LIST-1, COLLECTIONS.LIST-7 -->
 <div class="flex flex-col gap-1.5 px-4 pt-3 pb-2">
   <div class="flex flex-wrap items-center gap-2">
     <SearchBox

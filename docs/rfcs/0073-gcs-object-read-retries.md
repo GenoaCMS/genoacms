@@ -7,7 +7,7 @@ commits: [80590bae, 787a768b, c27ffdf3, 7708ce8c]
 audit: []
 depends: []
 architecture: [architecture/adapter-gcp/storage.md, architecture/adapter-gcp/README.md]
-changes: [COM-4 editorial, STO-2 compatible, STO-4 editorial, STO-6 compatible, STO-14 added]
+changes: [GCP.SHARED-4 editorial, GCP.STORAGE-2 compatible, GCP.STORAGE-4 editorial, GCP.STORAGE-6 compatible, GCP.STORAGE-14 added]
 commit-subject: "fix(adapter-gcp): retry GCS object reads safely on transient failures (RFC-0073)"
 ---
 
@@ -19,8 +19,8 @@ commit-subject: "fix(adapter-gcp): retry GCS object reads safely on transient fa
 
 Object reads on Cloud Storage now survive transient HTTP and connection failures without crashing
 the Node process or hanging forever (issue #50). Upgrading `@google-cloud/storage` to `^8.4.0`
-and retrying before byte 1 on a dedicated `autoRetry: false` read client fixes GF43 (process crash
-on 503) and GF44 (mid-body hang).
+and retrying before byte 1 on a dedicated `autoRetry: false` read client fixes GCP.F-43 (process crash
+on 503) and GCP.F-44 (mid-body hang).
 
 ```text
 Before:
@@ -34,35 +34,35 @@ After:
 
 ## Specification
 
-This RFC amends STO-2 (ADC without credentials) and STO-4 (reads return the generation) and adds
-STO-14 (reading an object's bytes) in `architecture/adapter-gcp/storage.md`. It implements GU16
-(upgrade and read retries) and GD16 (dedicated read client).
+This RFC amends GCP.STORAGE-2 (ADC without credentials) and GCP.STORAGE-4 (reads return the generation) and adds
+GCP.STORAGE-14 (reading an object's bytes) in `architecture/adapter-gcp/storage.md`. It implements GCP.U-16
+(upgrade and read retries) and GCP.D-16 (dedicated read client).
 
 ### Amended statements
 
-#### COM-4 · One client per provider, ADC by default
+#### GCP.SHARED-4 · One client per provider, ADC by default
 
-Editorial: a storage provider creates two clients of its own (STO-2), still shared with no other
+Editorial: a storage provider creates two clients of its own (GCP.STORAGE-2), still shared with no other
 provider. `credentials` reaches each client only when given.
 
-#### STO-2 · ADC without credentials
+#### GCP.STORAGE-2 · ADC without credentials
 
 One provider owns two `Storage` clients with the same credentials: a general client
 `{ projectId, credentials? }` and a read client
-`{ projectId, credentials?, retryOptions: { autoRetry: false } }` (GD16, STO-14). Without
+`{ projectId, credentials?, retryOptions: { autoRetry: false } }` (GCP.D-16, GCP.STORAGE-14). Without
 `credentials`, neither client receives a `credentials` key and both use ADC.
 
-#### STO-4 · Reads return the generation
+#### GCP.STORAGE-4 · Reads return the generation
 
 `getObject({ bucket, name })` reads the object's metadata, then returns `{ data, version }`: `data`
-is the object's read stream (STO-14), and `version` its generation as a decimal string. A 404
-metadata failure rejects with `ObjectNotFoundError`. An HTTP 403 metadata failure (STO-13) rejects
+is the object's read stream (GCP.STORAGE-14), and `version` its generation as a decimal string. A 404
+metadata failure rejects with `ObjectNotFoundError`. An HTTP 403 metadata failure (GCP.STORAGE-13) rejects
 with `StorageAccessDeniedError` before creating a read stream; any other failure leaves `version`
 `undefined` and proceeds.
 
-#### STO-6 · Conditional writes
+#### GCP.STORAGE-6 · Conditional writes
 
-Added for conditional writes, whether the data is a string, a buffer or a stream (GF46). The rest stays
+Added for conditional writes, whether the data is a string, a buffer or a stream (GCP.F-46). The rest stays
 as it stands.
 
 | Case | Condition | Outcome |
@@ -72,20 +72,20 @@ as it stands.
 
 ### New statement
 
-#### STO-14 · Reading an object's bytes
+#### GCP.STORAGE-14 · Reading an object's bytes
 
 `getObject`'s `data` stream reads from the provider's read client (`retryOptions: { autoRetry: false }`,
-STO-2) and requests the object's bytes only when the consumer starts reading.
+GCP.STORAGE-2) and requests the object's bytes only when the consumer starts reading.
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
 | Retriable HTTP failure before byte 1 | Status `408`, `429`, `500`, `502`, `503`, or `504` before any byte reaches the reader | Retries up to 3 times after 500 ms, 1 s, and 2 s |
 | Retriable connection failure before byte 1 | Error code `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EPIPE`, or `EAI_AGAIN` before any byte reaches the reader | Retries up to 3 times after 500 ms, 1 s, and 2 s |
-| Non-retriable failure or retries exhausted | Any other status/error, or failure on the 4th attempt | Ends `data` with the service's error unchanged (STOR-15) |
+| Non-retriable failure or retries exhausted | Any other status/error, or failure on the 4th attempt | Ends `data` with the service's error unchanged (CONTRACT.STORAGE-15) |
 | Failure after byte 1 | Any error after at least one byte reached the reader | Does not retry; ends `data` with the service's error unchanged |
 | Reader gives up | `data` is destroyed while reading or while waiting to retry | Ends the request, and no further request is made |
 | Process safety | Any read, failure or retry | Nothing is raised outside `data`; bytes are never repeated or silently truncated |
-| Quiet logs | Any read, of any size | Emits no Node process warning (GF45) |
+| Quiet logs | Any read, of any size | Emits no Node process warning (GCP.F-45) |
 
 ## Non-goals
 
@@ -98,7 +98,7 @@ STO-2) and requests the object's bytes only when the consumer starts reading.
 ## Critique
 
 **Pros**
-- Eliminates the uncaught `ERR_STREAM_UNABLE_TO_PIPE` crash (GF43) and the mid-body hang (GF44)
+- Eliminates the uncaught `ERR_STREAM_UNABLE_TO_PIPE` crash (GCP.F-43) and the mid-body hang (GCP.F-44)
   with real client verification against a local HTTP server.
 - Keeps metadata, listing, delete, and upload retries intact on the general client.
 - Guarantees no duplicate bytes and no silent truncation by retrying only before byte 1.
@@ -121,7 +121,7 @@ STO-2) and requests the object's bytes only when the consumer starts reading.
 
 ### Retrying read stream helper (`packages/adapter-gcp/src/storage/readStream.ts`)
 
-Create a focused module for STO-14:
+Create a focused module for GCP.STORAGE-14:
 
 ```ts
 import { PassThrough, type Readable } from 'node:stream'
@@ -175,11 +175,11 @@ In `getObject`:
 
 - Each source passes through `raisingListenerLimit(source)` of `readStream.ts`. On the source's
   `response` event it calls `setMaxListeners(20)` on the response: the client library puts 12 listeners
-  on it, a constant number (GF45).
+  on it, a constant number (GCP.F-45).
 
 ### Conditional writes (`packages/adapter-gcp/src/storage/runtime.ts`)
 
-Added after the implementation (GF46). In `uploadObject`, a write with a precondition passes
+Added after the implementation (GCP.F-46). In `uploadObject`, a write with a precondition passes
 `unrepeatable(stream)` to `file.save`; an unconditional write passes `stream` as it is, which the client
 never repeats:
 
@@ -213,7 +213,7 @@ point the real client at a local HTTP server via `STORAGE_EMULATOR_HOST`.
 | `pnpm-lock.yaml` | Update lockfile for `@google-cloud/storage` `^8.4.0`. |
 | `packages/adapter-gcp/src/storage/readStream.ts` | Add `createRetryingReadStream`, `isRetriableReadError`, and `RETRY_DELAYS_MS`. |
 | `packages/adapter-gcp/src/storage/runtime.ts` | Construct general and `autoRetry: false` read `Storage` clients; use `createRetryingReadStream` in `getObject`. |
-| `packages/adapter-gcp/src/storage/runtime.test.ts` | Update `STO-2` and `COM-4` assertions for two `Storage` clients per provider. The two tests that compared `data` with the mocked client's stream compare the bytes read from it. |
+| `packages/adapter-gcp/src/storage/runtime.test.ts` | Update `GCP.STORAGE-2` and `GCP.SHARED-4` assertions for two `Storage` clients per provider. The two tests that compared `data` with the mocked client's stream compare the bytes read from it. |
 | `packages/adapter-gcp/src/storage/reads.test.ts` | New unit tests using real `@google-cloud/storage` against a local HTTP server (`STORAGE_EMULATOR_HOST`) with injected `sleep`. |
 | `packages/adapter-gcp/src/storage/writes.test.ts` | New unit tests of conditional writes with the real client against a local HTTP server. |
 | `packages/demo-support/src/bucket.ts` | Construct `Storage` with `retryOptions: { autoRetry: false }`. |
@@ -225,10 +225,10 @@ point the real client at a local HTTP server via `STORAGE_EMULATOR_HOST`.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COM-4, STO-2: passes the project, and the credentials only when given` | Provider created without and with `credentials` | `runtime.create` runs for each | General client has `{ projectId, credentials? }` and read client adds `retryOptions: { autoRetry: false }` |
-| `COM-4: builds isolated clients per provider: two providers on this adapter share nothing` | Two providers created for different projects | `runtime.create` runs twice | Four `Storage` instances exist (two per provider) and providers are distinct |
+| `GCP.SHARED-4, GCP.STORAGE-2: passes the project, and the credentials only when given` | Provider created without and with `credentials` | `runtime.create` runs for each | General client has `{ projectId, credentials? }` and read client adds `retryOptions: { autoRetry: false }` |
+| `GCP.SHARED-4: builds isolated clients per provider: two providers on this adapter share nothing` | Two providers created for different projects | `runtime.create` runs twice | Four `Storage` instances exist (two per provider) and providers are distinct |
 
-`STO-6, STOR-7: save receives only the precondition` compares the bytes a conditional `save` receives with
+`GCP.STORAGE-6, CONTRACT.STORAGE-7: save receives only the precondition` compares the bytes a conditional `save` receives with
 the data, because `save` now receives a stream. Its assertion on the options is unchanged.
 
 ### `packages/adapter-gcp/src/storage/writes.test.ts` (unit)
@@ -237,8 +237,8 @@ The real client against a local `node:http` server, with a fake `setTimeout` tha
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `STO-6: a conditional write asks an unavailable service 4 times, then rejects with its error` | The server answers every request with 503, or drops every connection; the data is a string, a buffer or a stream | `uploadObject` runs with `ifAbsent: true` | It rejects with code `503` or `ECONNRESET` after exactly 4 requests |
-| `STO-6: a conditional write that succeeds on a later attempt stores the data once, whole` | The server answers the first request with 503, then accepts; the data is a string with multibyte characters, a buffer, a stream, or empty | `uploadObject` runs with `ifAbsent: true` | It resolves, and the server stored exactly the data, once |
+| `GCP.STORAGE-6: a conditional write asks an unavailable service 4 times, then rejects with its error` | The server answers every request with 503, or drops every connection; the data is a string, a buffer or a stream | `uploadObject` runs with `ifAbsent: true` | It rejects with code `503` or `ECONNRESET` after exactly 4 requests |
+| `GCP.STORAGE-6: a conditional write that succeeds on a later attempt stores the data once, whole` | The server answers the first request with 503, then accepts; the data is a string with multibyte characters, a buffer, a stream, or empty | `uploadObject` runs with `ifAbsent: true` | It resolves, and the server stored exactly the data, once |
 
 ### `packages/adapter-gcp/src/storage/reads.test.ts` (unit)
 
@@ -247,13 +247,13 @@ Tests run the real `@google-cloud/storage` client against a local `node:http` se
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `STO-14: bytes are requested lazily when reading starts` | Local server recording media requests | `getObject` resolves before consumer reads `data` | Metadata was called once and zero media requests occurred until reading begins |
-| `STO-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1` | Local server returns 503 (plain and gzip), 500, 502, 504, 429, or 408 then 200 | Consumer reads `data` to completion | Full body arrives intact, recorded delays match `[500, 1000, 2000]` up to success, no uncaught error |
-| `STO-14: retries connection errors before byte 1` | Local server closes socket before headers (or refuses port) then answers 200 | Consumer reads `data` | Succeeds after retry with recorded backoff and delivers exact body once |
-| `STO-14, STOR-15: fails with service error unchanged after 3 retries or on non-retriable status` | Server returns four 503s, or one 404 on media | Consumer reads `data` | Four attempts with `[500, 1000, 2000]` for 503 and one attempt for 404; stream errors unchanged |
-| `STO-14, STOR-15: mid-body socket cut errors without retrying or truncating silently` | Server sends first chunk then destroys socket | Consumer reads `data` | Stream emits `ECONNRESET` after the partial chunk, no retry occurs, process stays alive |
-| `STO-14: reading an object over 64 KB emits no process warning` | Server answers 200 with 300,000 bytes | Consumer reads `data` to completion | The process emits no `warning` event |
-| `STO-14: destroying data during retry backoff cancels further attempts` | Server returns 503 and `sleep` stays pending | Consumer calls `data.destroy()` | Pending retry aborts and no second media request reaches the server |
+| `GCP.STORAGE-14: bytes are requested lazily when reading starts` | Local server recording media requests | `getObject` resolves before consumer reads `data` | Metadata was called once and zero media requests occurred until reading begins |
+| `GCP.STORAGE-14: retries transient HTTP statuses with 500 ms, 1 s, 2 s delays before byte 1` | Local server returns 503 (plain and gzip), 500, 502, 504, 429, or 408 then 200 | Consumer reads `data` to completion | Full body arrives intact, recorded delays match `[500, 1000, 2000]` up to success, no uncaught error |
+| `GCP.STORAGE-14: retries connection errors before byte 1` | Local server closes socket before headers (or refuses port) then answers 200 | Consumer reads `data` | Succeeds after retry with recorded backoff and delivers exact body once |
+| `GCP.STORAGE-14, CONTRACT.STORAGE-15: fails with service error unchanged after 3 retries or on non-retriable status` | Server returns four 503s, or one 404 on media | Consumer reads `data` | Four attempts with `[500, 1000, 2000]` for 503 and one attempt for 404; stream errors unchanged |
+| `GCP.STORAGE-14, CONTRACT.STORAGE-15: mid-body socket cut errors without retrying or truncating silently` | Server sends first chunk then destroys socket | Consumer reads `data` | Stream emits `ECONNRESET` after the partial chunk, no retry occurs, process stays alive |
+| `GCP.STORAGE-14: reading an object over 64 KB emits no process warning` | Server answers 200 with 300,000 bytes | Consumer reads `data` to completion | The process emits no `warning` event |
+| `GCP.STORAGE-14: destroying data during retry backoff cancels further attempts` | Server returns 503 and `sleep` stays pending | Consumer calls `data.destroy()` | Pending retry aborts and no second media request reaches the server |
 
 Additional non-statement test (no ID): in `packages/demo-support/src/bucket.test.ts`, point the real
 client at a local HTTP server answering 503 via `STORAGE_EMULATOR_HOST`. Assert `serveArtifact`

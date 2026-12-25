@@ -6,6 +6,6 @@ const identity = { subject: 's-ada', email: 'ada@example.com', password: 'lovela
 
 const signingIn = ({ subject, email, password }) => ({ subject, email, steps: [{ option: 'password', values: { email, password } }] })
 
-describe('CONF-4: array adapter conformance', () => {
+describe('CONTRACT.CONFORMANCE-4: array adapter conformance', () => {
   runAuthenticationConformance(runtime.create({ credentials: [identity] }, { name: 'conformance', resources: [] }), { identity: signingIn(identity) })
 })

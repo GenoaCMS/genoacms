@@ -69,7 +69,7 @@ function exitingWith (code) {
 }
 
 describe('spawnVite', () => {
-  test('CLI-5: runs core\'s Vite in core, and fails with cli/vite-failed on a non-zero exit', async () => {
+  test('CLI.COMMAND-5: runs core\'s Vite in core, and fails with cli/vite-failed on a non-zero exit', async () => {
     const coreDir = coreWithVite()
     const env = { GENOA_PROJECT: '/p', GENOA_MODE: 'production', GENOA_TARGET: 'gcp' }
 
@@ -87,7 +87,7 @@ describe('spawnVite', () => {
     await assert.rejects(spawnVite(coreDir, ['dev', '--host'], env), { message: 'cli/vite-failed: vite dev --host exited with 2' })
   })
 
-  test('CLI-5: removes the shell\'s GENOA_* variables that it does not set', async () => {
+  test('CLI.COMMAND-5: removes the shell\'s GENOA_* variables that it does not set', async () => {
     const env = { GENOA_PROJECT: '/p', GENOA_MODE: 'development' }
 
     const coreDir = coreWithVite()
@@ -111,7 +111,7 @@ describe('spawnVite', () => {
 })
 
 describe('runCoreScript', () => {
-  test('CLI-5: a script\'s module is used before the server closes', async () => {
+  test('CLI.COMMAND-5: a script\'s module is used before the server closes', async () => {
     const env = { GENOA_PROJECT: '/p', GENOA_MODE: 'development' }
     const events = []
     const coreDir = coreWithViteServerRecording(events)

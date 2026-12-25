@@ -38,18 +38,18 @@ const snapshot = (root) => Object.fromEntries([
 
 describe('the rendered templates', () => {
   for (const suite of ['gcp', 'aws', null]) {
-    test(`CLI-13: leave no placeholder for the ${suite ?? 'no'} suite`, () => {
+    test(`CLI.COMMAND-13: leave no placeholder for the ${suite ?? 'no'} suite`, () => {
       for (const name of TEMPLATE_NAMES) assert.doesNotMatch(rendered(name, suite), /%[a-z]+%/, name)
     })
   }
 
-  test('CLI-13: give GCP its secrets store and deployment target', () => {
+  test('CLI.COMMAND-13: give GCP its secrets store and deployment target', () => {
     const production = rendered('production.ts', 'gcp')
     assert.match(production, /'@genoacms\/adapter-gcp\/secrets'/)
     assert.match(production, /'@genoacms\/adapter-gcp\/deployment'/)
   })
 
-  test('CLI-13: the AWS suite scaffolds @genoacms/adapter-aws/secrets', () => {
+  test('CLI.COMMAND-13: the AWS suite scaffolds @genoacms/adapter-aws/secrets', () => {
     assert.equal(initTemplateValues('aws', 'array').secrets, '@genoacms/adapter-aws/secrets')
     const production = rendered('production.ts', 'aws')
     assert.match(production, /'@genoacms\/adapter-aws\/secrets'/)
@@ -57,13 +57,13 @@ describe('the rendered templates', () => {
     assert.doesNotMatch(production, /TODO: secrets adapter/)
   })
 
-  test('CLI-13: leave storage and database to do without a suite', () => {
+  test('CLI.COMMAND-13: leave storage and database to do without a suite', () => {
     const development = rendered('development.ts', null)
     assert.match(development, /'TODO: storage adapter'/)
     assert.match(development, /'TODO: database adapter'/)
   })
 
-  test('CLI-13: renders every value of the suites\' table', () => {
+  test('CLI.COMMAND-13: renders every value of the suites\' table', () => {
     const SUITE_VALUES = [
       ['gcp', { storage: '@genoacms/adapter-gcp/storage', database: '@genoacms/adapter-gcp/database', secrets: '@genoacms/adapter-gcp/secrets', deployment: '@genoacms/adapter-gcp/deployment', target: 'gcp' }],
       ['aws', { storage: '@genoacms/adapter-aws/storage', database: '@genoacms/adapter-aws/database', secrets: '@genoacms/adapter-aws/secrets', deployment: '@genoacms/adapter-aws/deployment', target: 'aws' }],
@@ -82,14 +82,14 @@ describe('the rendered templates', () => {
 })
 
 describe('prepareConfig', () => {
-  test('CLI-12: writes the six files and ignores .genoacms/ once', async () => {
+  test('CLI.COMMAND-12: writes the six files and ignores .genoacms/ once', async () => {
     const root = emptyDirectory()
     await prepareConfig(root, initTemplateValues('gcp', 'array'))
     assert.deepEqual(readdirSync(join(root, 'genoa.config')).sort(), [...TEMPLATE_NAMES].sort())
     assert.equal(readFileSync(join(root, '.gitignore'), 'utf-8').split('\n').filter(line => line === '.genoacms/').length, 1)
   })
 
-  test('CLI-12: refuses to run twice, and changes nothing', async () => {
+  test('CLI.COMMAND-12: refuses to run twice, and changes nothing', async () => {
     const root = emptyDirectory()
     await prepareConfig(root, initTemplateValues('gcp', 'array'))
     const before = snapshot(root)
@@ -97,7 +97,7 @@ describe('prepareConfig', () => {
     assert.deepEqual(snapshot(root), before)
   })
 
-  test('CLI-12: refuses with cli/config-exists before writing anything', async () => {
+  test('CLI.COMMAND-12: refuses with cli/config-exists before writing anything', async () => {
     const root = emptyDirectory()
     mkdirSync(join(root, 'genoa.config'))
     writeFileSync(join(root, 'genoa.config', 'security.ts'), '// mine\n')
@@ -113,7 +113,7 @@ describe('prepareConfig', () => {
     assert.deepEqual(readdirSync(single), ['genoa.config.ts'])
   })
 
-  test('CLI-12: appends .genoacms/ to .gitignore once', async () => {
+  test('CLI.COMMAND-12: appends .genoacms/ to .gitignore once', async () => {
     const unterminated = emptyDirectory()
     writeFileSync(join(unterminated, '.gitignore'), 'node_modules')
     await prepareConfig(unterminated, initTemplateValues(null, null))
@@ -127,7 +127,7 @@ describe('prepareConfig', () => {
 })
 
 describe('init', () => {
-  test('CLI-12: init refuses an existing config before any prompt or install', async () => {
+  test('CLI.COMMAND-12: init refuses an existing config before any prompt or install', async () => {
     exec.mockImplementation((command, options, callback) => (callback ?? options)(null, '', ''))
     for (const name of TEMPLATE_NAMES) {
       const root = emptyDirectory()
@@ -205,7 +205,7 @@ const installedPackages = (commands, pattern) => commands.filter(command => patt
 const readWorkspace = (directory) => parse(readFileSync(join(directory, WORKSPACE_FILE), 'utf-8'))
 
 describe('init with each package manager', () => {
-  test('CLI-12: runs manager-specific init and install commands for npm, pnpm, and yarn', async () => {
+  test('CLI.COMMAND-12: runs manager-specific init and install commands for npm, pnpm, and yarn', async () => {
     const expectations = [
       ['npm', 'npm init -y', 'npm install '],
       ['pnpm', 'pnpm init', 'pnpm add '],
@@ -221,7 +221,7 @@ describe('init with each package manager', () => {
 })
 
 describe('init and pnpm-workspace.yaml', () => {
-  test('CLI-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+', async () => {
+  test('CLI.COMMAND-22: creates pnpm-workspace.yaml with refused esbuild and protobufjs on pnpm 11+', async () => {
     const root = emptyDirectory()
     assertNoAncestorWorkspace(root)
     let atFirstInstall
@@ -230,7 +230,7 @@ describe('init and pnpm-workspace.yaml', () => {
     assert.deepEqual(readWorkspace(root), { allowBuilds: { esbuild: false, protobufjs: false } })
   })
 
-  test('CLI-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values', async () => {
+  test('CLI.COMMAND-22: updates nearest ancestor pnpm-workspace.yaml preserving comments and existing values', async () => {
     const parent = emptyDirectory()
     assertNoAncestorWorkspace(parent)
     const child = join(parent, 'child')
@@ -247,7 +247,7 @@ describe('init and pnpm-workspace.yaml', () => {
     assert.equal(existsSync(join(child, WORKSPACE_FILE)), false)
   })
 
-  test('CLI-22: does not rewrite pnpm-workspace.yaml when both entries already exist', async () => {
+  test('CLI.COMMAND-22: does not rewrite pnpm-workspace.yaml when both entries already exist', async () => {
     const root = emptyDirectory()
     assertNoAncestorWorkspace(root)
     const path = join(root, WORKSPACE_FILE)
@@ -261,7 +261,7 @@ describe('init and pnpm-workspace.yaml', () => {
     assert.equal(statSync(path).mtimeMs, before)
   })
 
-  test('CLI-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read', async () => {
+  test('CLI.COMMAND-22: writes no pnpm-workspace.yaml below pnpm 11 or when the version cannot be read', async () => {
     for (const pnpmVersion of ['9.15.0', '10.34.0', 'unknown', new Error('pnpm: command failed')]) {
       const root = emptyDirectory()
       assertNoAncestorWorkspace(root)
@@ -271,7 +271,7 @@ describe('init and pnpm-workspace.yaml', () => {
     }
   })
 
-  test('CLI-22: leaves a pnpm-workspace.yaml it cannot extend as it is', async () => {
+  test('CLI.COMMAND-22: leaves a pnpm-workspace.yaml it cannot extend as it is', async () => {
     const sources = ['packages: [a\nallowBuilds: {\n', '- esbuild\n- protobufjs\n', 'allowBuilds: [esbuild]\n']
     for (const source of sources) {
       const root = emptyDirectory()

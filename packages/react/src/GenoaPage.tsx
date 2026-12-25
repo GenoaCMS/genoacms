@@ -13,7 +13,7 @@ const useLatest = <T,>(value: T): RefObject<T> => {
   return latest
 }
 
-// FWK-2
+// SDK.FRAMEWORK-2
 const useDrafted = (page: Page): Page => {
   const genoa = useProvidedGenoa()
   const [draft, setDraft] = useState<DraftPage>()
@@ -27,7 +27,7 @@ const useDrafted = (page: Page): Page => {
   return draft?.name === page.name ? draft : page
 }
 
-// FWK-2
+// SDK.FRAMEWORK-2
 const useView = (
   page: GenoaPageProps['page'],
   passthrough: GenoaPageProps['passthrough'],
@@ -50,7 +50,7 @@ const useRefusal = (viewed: Viewed<ReactComponent>, onrefused: GenoaPageProps['o
   }, [viewed])
 }
 
-/** Shows a page in the application's own tree (FWK-2). */
+/** Shows a page in the application's own tree (SDK.FRAMEWORK-2). */
 const GenoaPage = ({ page, passthrough, onrefused, onfailure }: GenoaPageProps): ReactNode => {
   const { key, viewed } = useView(useDrafted(page), passthrough, onfailure)
   useRefusal(viewed, onrefused)

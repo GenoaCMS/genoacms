@@ -36,7 +36,7 @@
     component: { uid: string, name: string }
     definition: ComponentDefinition
     signature: SignaturePreview
-    /** HIS-2: the version the definition was read at, advanced by each save. */
+    /** COMPONENTS.HISTORY-2: the version the definition was read at, advanced by each save. */
     version: string
     historyLength: number
     futureLength: number

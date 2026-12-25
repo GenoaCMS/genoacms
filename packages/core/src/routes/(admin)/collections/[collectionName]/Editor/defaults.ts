@@ -30,7 +30,7 @@ const propertiesOf = (schema: SchemaObject): Array<[string, SchemaObject]> =>
 const withoutAbsent = (entries: Array<[string, InputValue]>): ObjectValue =>
   Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as ObjectValue
 
-// EDT-5
+// COLLECTIONS.EDITOR-5
 function seededField (schema: SchemaObject): InputValue {
   if (schema.default !== undefined) return cloned(schema.default as InputValue)
   if (schema.const !== undefined) return cloned(schema.const as InputValue)
@@ -39,14 +39,14 @@ function seededField (schema: SchemaObject): InputValue {
   return Object.keys(object).length === 0 ? undefined : object
 }
 
-// EDT-5, EDT-11
+// COLLECTIONS.EDITOR-5, COLLECTIONS.EDITOR-11
 function seededObject (schema: SchemaObject): ObjectValue {
   const variant = discriminatorOf(schema) === undefined ? undefined : firstVariant(schema)
   const source = variant ?? schema
   return withoutAbsent(propertiesOf(source).map(([name, property]) => [name, seededField(property)]))
 }
 
-// EDT-11
+// COLLECTIONS.EDITOR-11
 function seedItemValue (schema: SchemaObject): InputValue {
   if (schema.default !== undefined) return cloned(schema.default as InputValue)
   const kind = fieldKindOf(schema)
@@ -54,12 +54,12 @@ function seedItemValue (schema: SchemaObject): InputValue {
   return cloned(MINIMAL_SCALARS[kind])
 }
 
-// EDT-5
+// COLLECTIONS.EDITOR-5
 function seedDocumentDefaults (schema: CollectionReference['schema']): ObjectValue {
   return seededObject(schema as SchemaObject)
 }
 
-// EDT-5, EDT-7, EDT-8
+// COLLECTIONS.EDITOR-5, COLLECTIONS.EDITOR-7, COLLECTIONS.EDITOR-8
 function withField (record: ObjectValue, name: string, value: InputValue): ObjectValue {
   const next = { ...record }
   if (value === undefined) delete next[name]

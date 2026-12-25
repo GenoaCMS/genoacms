@@ -30,7 +30,7 @@ function mode (value: string | undefined, fallbackMode: Mode): Mode {
   return value
 }
 
-// BLD-1
+// BUILD.RUN-1
 function flag (name: string, value: string | undefined): boolean {
   if (value === undefined || value === '') return false
   if (value !== '1') throw new Error(`genoa/invalid-flag: ${name} must be 1 when set`)

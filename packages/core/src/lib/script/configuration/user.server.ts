@@ -70,12 +70,12 @@ const NOT_CONFIGURED: AdministrationResult<never> = { ok: false, reason: NOT_CON
 
 const LISTING_PERMISSIONS = ['config:roles:manage', 'config:users:manage'] as const
 
-/** ENF-3: either permission lists; a principal holding neither is refused as lacking `config:roles:manage`. */
+/** ACCESS.CHECK-3: either permission lists; a principal holding neither is refused as lacking `config:roles:manage`. */
 function requireListingPermission (ctx: AuthContext): void {
   if (!isPermitted(ctx, { anyOf: [...LISTING_PERMISSIONS] })) requirePermission(ctx, 'config:roles:manage')
 }
 
-/** RES-4, ZF10: this instance stops honoring the previous roles at once, not at the end of the window. */
+/** ACCESS.RESOLUTION-4, ACCESS.F-10: this instance stops honoring the previous roles at once, not at the end of the window. */
 function forgetOnSuccess (result: AdministrationResult<void>, forget: () => void): AdministrationResult<void> {
   if (result.ok) forget()
   return result
@@ -114,7 +114,7 @@ interface AdministrationView {
  * leave an administrator unable to see why a subject has authority.
  *
  * Roles are marked editable only for a principal who may manage them: one holding `config:users:manage`
- * alone sees them read-only (ENF-3).
+ * alone sees them read-only (ACCESS.CHECK-3).
  */
 const listUserRolesAndAccounts = async (
   ctx: AuthContext
@@ -222,7 +222,7 @@ const deleteUserRole = async (ctx: AuthContext, name: string): Promise<Administr
     return forgetOnSuccess(await deleteRole(name), forgetAllSubjects)
   })
 
-// ENF-3, ADM-3, PKY-10
+// ACCESS.CHECK-3, ACCESS.CHANGE-3, PASSKEYS.KEY-10
 const writeAccount = async (
   ctx: AuthContext,
   record: UserRecord,
@@ -243,14 +243,14 @@ const writeAccount = async (
 
 /**
  * Creates or replaces an account. Changing its roles, against the stored account the write
- * replaces, also needs `config:roles:manage` (ENF-3, ZU13).
+ * replaces, also needs `config:roles:manage` (ACCESS.CHECK-3, ACCESS.U-13).
  */
 const upsertUserAccount = async (
   ctx: AuthContext,
   record: UserRecord
 ): Promise<AdministrationResult<void>> => await writeAccount(ctx, record, 'request')
 
-/** PKY-10. Core makes the subject. */
+/** PASSKEYS.KEY-10. Core makes the subject. */
 const createUserPasskeyAccount = async (
   ctx: AuthContext,
   { email, roles }: { email: string, roles: string[] }
@@ -259,7 +259,7 @@ const createUserPasskeyAccount = async (
   return await writeAccount(ctx, { subject, email, roles }, 'core')
 }
 
-// PKY-10
+// PASSKEYS.KEY-10
 async function linkableSubject (account: string): Promise<string> {
   const principal = parsePrincipalKey(account)
   const person = principal?.provider === PASSKEY_PROVIDER
@@ -270,7 +270,7 @@ async function linkableSubject (account: string): Promise<string> {
   return person.subject
 }
 
-/** PKY-10. `account` is the principal key. Gives the address, or throws the refusal. */
+/** PASSKEYS.KEY-10. `account` is the principal key. Gives the address, or throws the refusal. */
 const createUserSetupLink = async (ctx: AuthContext, account: string): Promise<string> =>
   await recordChange(ctx, 'passkey.link', { account }, { account }, async () => {
     requirePermission(ctx, 'config:users:manage')

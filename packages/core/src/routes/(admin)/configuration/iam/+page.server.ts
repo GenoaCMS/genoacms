@@ -31,7 +31,7 @@ const listAgentsIfPermitted = async (ctx: AuthContext) =>
 
 const NO_RESOURCES: GrantableResources = { buckets: [], collections: [] }
 
-/** ENF-3: the catalog of grantable resources is for composing grants, which only `config:roles:manage` does. */
+/** ACCESS.CHECK-3: the catalog of grantable resources is for composing grants, which only `config:roles:manage` does. */
 const listGrantableResourcesIfPermitted = async (ctx: AuthContext): Promise<GrantableResources> =>
   hasPermission(ctx, 'config:roles:manage') ? await listGrantableResources(ctx) : NO_RESOURCES
 
@@ -45,7 +45,7 @@ export const load = async ({ locals }) => {
 
   // A read that failed is not an empty instance. Rendering empty lists would suggest the roles are
   // gone, when the manifests may simply be unreadable.
-  if (!result.ok) error(503, refusalMessage(result.reason, 'Roles and access cannot be shown')) // ADM-1, ZD14
+  if (!result.ok) error(503, refusalMessage(result.reason, 'Roles and access cannot be shown')) // ACCESS.CHANGE-1, ACCESS.D-14
 
   return {
     ...result.value,

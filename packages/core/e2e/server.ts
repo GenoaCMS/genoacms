@@ -18,7 +18,7 @@ export interface RunningServer {
 
 const SERVER_ENTRY = join(CORE, '.genoacms', 'build', 'index.js')
 const STARTUP_TIMEOUT_MS = 60_000
-// OF20
+// COLLECTIONS.F-20
 const STOP_TIMEOUT_MS = 5_000
 
 function usersOf (providers: Providers): Record<string, string> {

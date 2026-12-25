@@ -15,7 +15,7 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === '
 
 const contextOfRequest = () => requireAuthContext(getRequestEvent().locals)
 
-// DRF-1: a refusal of the preview is answered with its message, which the editor shows (DRF-4).
+// COMPONENTS.PREVIEW-1: a refusal of the preview is answered with its message, which the editor shows (COMPONENTS.PREVIEW-4).
 async function answering<T> (run: () => Promise<T>): Promise<T> {
   try {
     return await run()
@@ -26,26 +26,26 @@ async function answering<T> (run: () => Promise<T>): Promise<T> {
   }
 }
 
-// DRF-1, PRV-4, PGE-10
+// COMPONENTS.PREVIEW-1, SDK.PREVIEW-4, COMPONENTS.PAGE-10
 export const issuePreviewGrant = command('unchecked', async (input: { page: string, publicKey: string }) => {
   if (!isNonEmptyString(input?.page)) error(400, 'pages/invalid-page')
   if (typeof input.publicKey !== 'string') error(400, 'pages/invalid-preview-key')
   return await answering(async () => await issueUserPreviewGrant(contextOfRequest(), input.page, input.publicKey))
 })
 
-// DRF-1, PGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
 export const resolvePreviewComponentPin = command('unchecked', async (componentUID: string) => {
   if (!isNonEmptyString(componentUID)) error(400, 'pages/invalid-component')
   return await answering(async () => await resolveUserPreviewComponentPin(contextOfRequest(), componentUID))
 })
 
-// DRF-1, PGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
 export const resolvePreviewLinkURL = command('unchecked', async (pageName: string) => {
   if (!isNonEmptyString(pageName)) error(400, 'pages/invalid-page')
   return await answering(async () => await resolveUserPreviewLinkURL(contextOfRequest(), pageName))
 })
 
-// DRF-1, PGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
 export const resolvePreviewStorageURL = command('unchecked', async (resource: { bucket: string, name: string }) => {
   if (!isNonEmptyString(resource?.bucket) || !isNonEmptyString(resource.name)) error(400, 'pages/invalid-resource')
   return await answering(async () => await resolveUserPreviewStorageURL(contextOfRequest(), resource))

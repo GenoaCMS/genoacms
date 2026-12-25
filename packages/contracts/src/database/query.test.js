@@ -8,7 +8,7 @@ const condition = (operator, value, field = 'a') => ({ field, operator, value })
 const holdsFor = async (data, ...conditions) => (await load()).matches(data, conditions)
 
 describe('checkQuery', () => {
-  it('DATA-8: checkQuery refuses what the types do not allow', async () => {
+  it('CONTRACT.DATABASE-8: checkQuery refuses what the types do not allow', async () => {
     const { checkQuery } = await load()
     const valid = [
       undefined,
@@ -47,7 +47,7 @@ describe('checkQuery', () => {
 })
 
 describe('checkValues', () => {
-  it('DATA-2: checkValues names the first value that is not JSON by its dotted path', async () => {
+  it('CONTRACT.DATABASE-2: checkValues names the first value that is not JSON by its dotted path', async () => {
     const { checkValues } = await load()
     expect(() => checkValues({ a: 1, b: [null, 'x', { c: true }], d: undefined })).not.toThrow()
     expect(() => checkValues({ a: Number.NaN })).toThrow('database/unsupported-value: a')
@@ -65,7 +65,7 @@ describe('the subset of values and the strict parameters', () => {
   const circular = () => { const loop = {}; loop.self = loop; return { meta: loop } }
   const sparse = () => ({ tags: [1, , 3] }) // eslint-disable-line no-sparse-arrays
 
-  it('DATA-2, DATA-8, CF64, CF65: checkValues and checkQuery follow the subset and the strict parameters', async () => {
+  it('CONTRACT.DATABASE-2, CONTRACT.DATABASE-8, CONTRACT.F-64, CONTRACT.F-65: checkValues and checkQuery follow the subset and the strict parameters', async () => {
     const { checkValues, checkQuery } = await load()
     const shared = { a: 1 }
     const holdable = [
@@ -94,7 +94,7 @@ describe('the subset of values and the strict parameters', () => {
 })
 
 describe('matches', () => {
-  it('DATA-9: matches follows the type and order rules', async () => {
+  it('CONTRACT.DATABASE-9: matches follows the type and order rules', async () => {
     expect(await holdsFor({ a: 2 }, condition('<', 10))).toBe(true)
     expect(await holdsFor({ a: 10 }, condition('<', 9))).toBe(false)
     expect(await holdsFor({ a: 2 }, condition('==', 2))).toBe(true)
@@ -111,7 +111,7 @@ describe('matches', () => {
     expect(await holdsFor({ a: true }, condition('==', true))).toBe(true)
   })
 
-  it('DATA-9: matches treats null, missing fields, other types and compound values as matching nothing', async () => {
+  it('CONTRACT.DATABASE-9: matches treats null, missing fields, other types and compound values as matching nothing', async () => {
     expect(await holdsFor({ a: null }, condition('==', null))).toBe(true)
     expect(await holdsFor({ a: null }, condition('!=', null))).toBe(false)
     expect(await holdsFor({ a: 1 }, condition('!=', null))).toBe(false)
@@ -126,7 +126,7 @@ describe('matches', () => {
     expect(await holdsFor({ a: { b: 1 } }, condition('!=', 1))).toBe(false)
   })
 
-  it('DATA-9: matches combines conditions with AND, and compares the key field like any field', async () => {
+  it('CONTRACT.DATABASE-9: matches combines conditions with AND, and compares the key field like any field', async () => {
     expect(await holdsFor({ a: 5, b: 'x' })).toBe(true)
     expect(await holdsFor({ a: 5, b: 'x' }, condition('>', 1), condition('==', 'x', 'b'))).toBe(true)
     expect(await holdsFor({ a: 5, b: 'x' }, condition('>', 1), condition('==', 'y', 'b'))).toBe(false)
@@ -136,7 +136,7 @@ describe('matches', () => {
 })
 
 describe('page tokens', () => {
-  it('DATA-10: a token round-trips and a forged one is refused', async () => {
+  it('CONTRACT.DATABASE-10: a token round-trips and a forged one is refused', async () => {
     const { encodeToken, decodeToken } = await load()
     const values = [{ values: [1, 'a'], id: 'x' }, { id: 'ü/ \u{1F600}' }, null, [1, [2, { a: null }]], 'text', 5]
     for (const value of values) {
@@ -197,7 +197,7 @@ function prefixCases () {
 }
 
 describe('searching', () => {
-  it('DATA-8: checkQuery refuses what is not a search term', async () => {
+  it('CONTRACT.DATABASE-8: checkQuery refuses what is not a search term', async () => {
     const { checkQuery } = await load()
     const term = searchFor('x')
     for (const params of [{ search: [] }, { search: [term, searchFor(' ', 'b'), searchFor('%_\\ 😀')] }]) {
@@ -223,7 +223,7 @@ describe('searching', () => {
     expect(() => checkQuery({ search: [searchFor('x', 'slug')] }, 'slug')).toThrow(refusal('search[0].field is the key'))
   })
 
-  it('DATA-8: checkQuery refuses a function as a term, as it does as a condition', async () => {
+  it('CONTRACT.DATABASE-8: checkQuery refuses a function as a term, as it does as a condition', async () => {
     const { checkQuery } = await load()
     const callable = Object.assign(() => {}, { field: 'a', text: 'x', operator: '==', value: 1 })
 
@@ -231,7 +231,7 @@ describe('searching', () => {
     expect(() => checkQuery({ where: [callable] }, 'id')).toThrow(refusal('where[0] is not a condition'))
   })
 
-  it('DATA-13: matchesSearch matches as declared', async () => {
+  it('CONTRACT.DATABASE-13: matchesSearch matches as declared', async () => {
     const { matchesSearch } = await load()
     const data = { s: 'Hello World', n: 1, z: null, l: ['Hello'] }
     const texts = ['Hello', 'hello', 'Hel', 'hel', 'llo Wo', 'LLO wO', 'World', 'world', 'World Hello', 'Hello World', 'Help']
@@ -273,7 +273,7 @@ describe('searching', () => {
     expect(matchesSearch(both, [searchFor('Hel', 's'), searchFor('Help', 't')], perField)).toBe(false)
   })
 
-  it('DATA-13: words without a word match nothing', async () => {
+  it('CONTRACT.DATABASE-13: words without a word match nothing', async () => {
     for (const ignoresCase of [false, true]) {
       for (const text of ['!!!', ' ', '_-_', '—', '😀']) {
         for (const stored of ['!!!', 'Hello', '', `a ${text} b`]) {
@@ -283,7 +283,7 @@ describe('searching', () => {
     }
   })
 
-  it('DATA-13: a combining mark belongs to its word', async () => {
+  it('CONTRACT.DATABASE-13: a combining mark belongs to its word', async () => {
     const zlut = 'Žluť'.normalize('NFD')
     const hindi = 'हिन्दी'.normalize('NFD')
     expect([...zlut]).toHaveLength(6)
@@ -298,7 +298,7 @@ describe('searching', () => {
     }
   })
 
-  it('DATA-13: prefixConditions hold exactly for the strings that start with the text', async () => {
+  it('CONTRACT.DATABASE-13: prefixConditions hold exactly for the strings that start with the text', async () => {
     const { prefixConditions, matches } = await load()
     const atLeast = (value) => ({ field: 't', operator: '>=', value })
     const lessThan = (value) => ({ field: 't', operator: '<', value })

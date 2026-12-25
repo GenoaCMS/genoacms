@@ -47,7 +47,7 @@ function render (value, indent = 0) {
   return JSON.stringify(value)
 }
 
-/** RES-1: the key an assignment uses for a person, scoped by the provider that issued the subject. */
+/** ACCESS.RESOLUTION-1: the key an assignment uses for a person, scoped by the provider that issued the subject. */
 function principalKey (provider, subject) {
   return `${provider}:${subject}`
 }

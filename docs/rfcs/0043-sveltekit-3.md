@@ -7,7 +7,7 @@ commits: [8ca7b4ed, 71a947c3, 71b3e8d7, dd74c619]
 audit: []
 depends: [23, 33]
 architecture: [architecture/build.md, architecture/cli.md, architecture/contracts/conformance.md, architecture/configuration.md, architecture/contracts/adapter-model.md, architecture/adapter-gcp/deployment.md, architecture/adapter-aws/deployment.md]
-changes: [DEP-1 compatible, DEP-14 compatible, ADP-2 compatible, ADP-3 compatible, ADP-4 breaking, ADP-5 breaking, ADP-7 breaking, ADP-8 added, LMB-1 compatible, LMB-10 compatible, CONF-1 compatible, CLI-21 added]
+changes: [GCP.DEPLOYMENT-1 compatible, GCP.DEPLOYMENT-14 compatible, GCP.SVELTEKIT-2 compatible, GCP.SVELTEKIT-3 compatible, GCP.SVELTEKIT-4 breaking, GCP.SVELTEKIT-5 breaking, GCP.SVELTEKIT-7 breaking, GCP.SVELTEKIT-8 added, AWS.DEPLOYMENT-1 compatible, AWS.DEPLOYMENT-10 compatible, CONTRACT.CONFORMANCE-1 compatible, CLI.COMMAND-21 added]
 commit-subject: "feat!: SvelteKit 3, with the origin fixed at build time and the Cloud Run adapter 2.0.0 (RFC-0043)"
 ---
 
@@ -24,18 +24,18 @@ decisions are U15 to U19 (2026-10-30). This RFC:
    `resolveKitAdapter` becomes `resolveKitTarget`, which returns the adapter and the origin.
 2. **Fixes the origin at build time on every target** (D11, U16). Deployment descriptors gain an
    optional `origin(options)`. The `gcp` and `aws` descriptors return their `origin` option, and no
-   longer set `ORIGIN` on the function (DEP-1, DEP-14, LMB-1, LMB-10).
+   longer set `ORIGIN` on the function (GCP.DEPLOYMENT-1, GCP.DEPLOYMENT-14, AWS.DEPLOYMENT-1, AWS.DEPLOYMENT-10).
 3. **Rewrites the Cloud Run adapter for SvelteKit 3** as 2.0.0 (U18, U19): one bundling pass inside
    Vite's server build, as adapter-node 6 does, the server from `generateServerInstance`, the origin
-   from `paths.origin`, no polyfills, and a refusal to start when `ORIGIN` is set (ADP-2 to ADP-5,
-   ADP-7, ADP-8). It drops Rollup and its `files/` build step, which also removes `configuration.md` F17.
+   from `paths.origin`, no polyfills, and a refusal to start when `ORIGIN` is set (GCP.SVELTEKIT-2 to GCP.SVELTEKIT-5,
+   GCP.SVELTEKIT-7, GCP.SVELTEKIT-8). It drops Rollup and its `files/` build step, which also removes `configuration.md` F17.
 4. **Migrates core's imports**: `$lib` to `#lib` (U17), `$app/environment` to `$app/env` (D8), and
    what SvelteKit 3 moved or retyped (F28).
 5. **Raises the toolchain** in every package that builds or tests with SvelteKit or Vite: Node
    ≥ 22.17, TypeScript 6, Vite 8, `@sveltejs/vite-plugin-svelte` 7, Svelte ≥ 5.57.1, Vitest 4,
    `@sveltejs/adapter-node` 6 (F26).
 
-**Amendment, 2026-10-30: core builds from its published package (`cli.md` LF19, `build.md` D12,
+**Amendment, 2026-10-30: core builds from its published package (`cli.md` CLI.F-19, `build.md` D12,
 F31).** Core 0.5.0, released from this RFC, fails `genoa build` in every project that installs it.
 Its `vite.config.ts` imports `@vitest/browser-playwright`, a devDependency, for §3's browser
 provider; and it lists `@sveltejs/kit` only in `dependencies`, so SvelteKit 3 does not treat its
@@ -45,7 +45,7 @@ in place. The amendment:
 6. **Moves Vitest's configuration into `packages/core/vitest.config.ts`**, which extends the Vite
    config, so `vite.config.ts` keeps only what a build needs (§8).
 7. **Adds `@sveltejs/kit` to core's `peerDependencies`** (§8).
-8. **Adds CLI-21 and its end-to-end test**, which packs the packages, installs them with pnpm into a
+8. **Adds CLI.COMMAND-21 and its end-to-end test**, which packs the packages, installs them with pnpm into a
    fresh project without devDependencies, and runs `genoa deploy` and `genoa build` there. It runs
    in CI's `e2e` job. Released as `@genoacms/core` 0.5.1.
 
@@ -70,12 +70,12 @@ in place. The amendment:
 | `packages/core/package.json` | `imports` (`#lib`); versions (§Specification 6); `@vitest/browser` → `@vitest/browser-playwright`; the `adapters` script without the Cloud Run adapter (§Specification 5) |
 | `packages/core/eslint.config.js` | no `svelteConfig` import; no `svelte.config.js` ignore |
 | `packages/core/src/**`, `packages/core/evidence/**`, `packages/core/scripts/**`, `packages/core/tests/**`, `packages/core/e2e/**` | `$lib` → `#lib` with explicit extensions; `$app/environment` → `$app/env`; moved types, `resolve()` and `vitest/browser` (§Specification 4) |
-| `packages/adapter-gcp/src/deployment/descriptor.ts` | `origin` (DEP-1) |
-| `packages/adapter-gcp/src/deployment/settings.ts` | no `ORIGIN` (DEP-14) |
+| `packages/adapter-gcp/src/deployment/descriptor.ts` | `origin` (GCP.DEPLOYMENT-1) |
+| `packages/adapter-gcp/src/deployment/settings.ts` | no `ORIGIN` (GCP.DEPLOYMENT-14) |
 | `packages/adapter-gcp/src/deployment/descriptor.test.ts`, `settings.test.ts`, `procedure.test.ts` | tests |
 | `packages/adapter-gcp/package.json` | `vitest` `^4.1.12` |
-| `packages/adapter-aws/src/deployment/descriptor.ts` | `origin` (LMB-1) |
-| `packages/adapter-aws/src/deployment/settings.ts` | `functionEnvironment` without `ORIGIN` (LMB-10) |
+| `packages/adapter-aws/src/deployment/descriptor.ts` | `origin` (AWS.DEPLOYMENT-1) |
+| `packages/adapter-aws/src/deployment/settings.ts` | `functionEnvironment` without `ORIGIN` (AWS.DEPLOYMENT-10) |
 | `packages/adapter-aws/src/deployment/descriptor.test.ts`, `procedure.test.ts`, `test/contract/deployment.test.ts` | tests |
 | `packages/adapter-aws/package.json` | `@sveltejs/adapter-node` `^6.0.1`; `vitest` `^4.1.12`; `typescript` `^6.0.0`, the peer of SvelteKit 3 it installs |
 | `packages/adapter-aws/tsconfig.json` | `rootDir`: `./src`, which TypeScript 6 requires with `outDir` |
@@ -87,17 +87,17 @@ in place. The amendment:
 | `packages/sveltekit-adapter-cloud-run-functions/index.d.ts` | no `ENV_PREFIX` global |
 | `packages/sveltekit-adapter-cloud-run-functions/ambient.d.ts` | declares the hand-off module `#@genoacms/sveltekit-adapter-cloud-run-functions` |
 | `packages/sveltekit-adapter-cloud-run-functions/src/handler.js`, `src/index.js`, `src/env.js` | import from the hand-off module and `./handler.js` instead of placeholders |
-| `packages/sveltekit-adapter-cloud-run-functions/src/shims.js` | deleted (ADP-4, F28) |
+| `packages/sveltekit-adapter-cloud-run-functions/src/shims.js` | deleted (GCP.SVELTEKIT-4, F28) |
 | `packages/sveltekit-adapter-cloud-run-functions/tsconfig.json` | no `baseUrl` or `paths`, which TypeScript 6 deprecates and which name no existing file |
 | `packages/sveltekit-adapter-cloud-run-functions/.prettierignore` | no `files/` |
-| `packages/sveltekit-adapter-cloud-run-functions/src/request.js` | `readStartupEnvironment` (ADP-7, ADP-8) |
+| `packages/sveltekit-adapter-cloud-run-functions/src/request.js` | `readStartupEnvironment` (GCP.SVELTEKIT-7, GCP.SVELTEKIT-8) |
 | `packages/sveltekit-adapter-cloud-run-functions/rollup.config.js` | deleted |
 | `packages/sveltekit-adapter-cloud-run-functions/package.json` | §Specification 5 |
 | `packages/sveltekit-adapter-cloud-run-functions/tests/request.test.js` | tests |
 | `packages/sveltekit-adapter-cloud-run-functions/e2e/adapter.test.js` | tests |
 | `packages/sveltekit-adapter-cloud-run-functions/e2e/fixture/svelte.config.js` | deleted; its config moves into the fixture's `vite.config.js`, with `paths.origin` from `FIXTURE_ORIGIN` |
 | `packages/sveltekit-adapter-cloud-run-functions/e2e/fixture/vite.config.js` | as above |
-| `packages/sveltekit-adapter-cloud-run-functions/e2e/fixture/src/**` | a Svelte library imported, for ADP-3 (§Tests); `src/env.js` declares `FIXTURE_VALUE`, read from `$app/env/private` (F29); `$app/environment` → `$app/env` |
+| `packages/sveltekit-adapter-cloud-run-functions/e2e/fixture/src/**` | a Svelte library imported, for GCP.SVELTEKIT-3 (§Tests); `src/env.js` declares `FIXTURE_VALUE`, read from `$app/env/private` (F29); `$app/environment` → `$app/env` |
 | `packages/sveltekit-adapter-cloud-run-functions/README.md` | `paths.origin` replaces `ORIGIN`; migration from 1.x |
 | `packages/demo-svelte/svelte.config.js` | deleted; `vite.config.ts` passes `adapter: adapter(), preprocess: vitePreprocess()` to `sveltekit()` |
 | `packages/demo-svelte/package.json` | the versions of §Specification 6 |
@@ -110,7 +110,7 @@ in place. The amendment:
 | `packages/core/vitest.config.ts` | amendment, new: the test configuration, extending `vite.config.ts` (§8) |
 | `packages/core/tsconfig.json` | amendment: `include` adds `vitest.config.ts` |
 | `packages/core/package.json` | amendment: `peerDependencies` (§8) |
-| `packages/cli/e2e/publishedPackages.test.js` | amendment, new: the CLI-21 tests (§Tests) |
+| `packages/cli/e2e/publishedPackages.test.js` | amendment, new: the CLI.COMMAND-21 tests (§Tests) |
 | `.changeset/core-builds-from-published-packages.md` | amendment, new (§8) |
 
 ## Specification
@@ -215,8 +215,8 @@ and its `adapt(builder: never)` is not assignable to SvelteKit's `Adapter`.
 ### 5. The Cloud Run adapter 2.0.0
 
 The adapter follows `@sveltejs/adapter-node` 6.0.1's structure (`index.js`), with these differences:
-no `node:http` server, the polka middleware chain of ADP-5, the Functions Framework's `rawBody`, and
-the startup environment of ADP-7 and ADP-8.
+no `node:http` server, the polka middleware chain of GCP.SVELTEKIT-5, the Functions Framework's `rawBody`, and
+the startup environment of GCP.SVELTEKIT-7 and GCP.SVELTEKIT-8.
 
 **The Vite plugin** (`adapter.vite.plugins.post`, applied to `build`):
 - `ssr.external`: the `dependencies` of `package.json` in `process.cwd()`, without those matched by
@@ -246,12 +246,12 @@ the startup environment of ADP-7 and ADP-8.
 
 **The handler** imports `server`, `dir`, `base`, `app_path`, `prerendered`, `origin` and `env_prefix`
 from the hand-off module. It installs no polyfills: SvelteKit 3 removed
-`@sveltejs/kit/node/polyfills`, and `src/shims.js` is deleted (ADP-4, F28; the author's decision of
-2026-10-30). `manifest.appPath` (ADP-5's immutable prefix) becomes
+`@sveltejs/kit/node/polyfills`, and `src/shims.js` is deleted (GCP.SVELTEKIT-4, F28; the author's decision of
+2026-10-30). `manifest.appPath` (GCP.SVELTEKIT-5's immutable prefix) becomes
 `app_path`. It calls `readStartupEnvironment(process.env, env_prefix)` before `server.init`.
 
-**`readStartupEnvironment(env, prefix)`** in `src/request.js`, the one function behind ADP-7 and
-ADP-8, returns `{ xffDepth }` and throws, in this order:
+**`readStartupEnvironment(env, prefix)`** in `src/request.js`, the one function behind GCP.SVELTEKIT-7 and
+GCP.SVELTEKIT-8, returns `{ xffDepth }` and throws, in this order:
 1. `prefix + 'ORIGIN'` is a key of `env`: `ORIGIN is no longer read; set the origin at build time with
    paths.origin (the gcp target's origin option)`.
 2. With a non-empty `prefix`, a key starting with `prefix` other than `prefix + 'XFF_DEPTH'`: the
@@ -287,7 +287,7 @@ packages; `peerDependencies`: `@sveltejs/kit ^3.0.0`; devDependencies to §6's v
 
 | Package | Bump | Why |
 | :-- | :-- | :-- |
-| `@genoacms/sveltekit-adapter-cloud-run-functions` | major (2.0.0) | ADP-5, ADP-7 breaking; peer SvelteKit 3 |
+| `@genoacms/sveltekit-adapter-cloud-run-functions` | major (2.0.0) | GCP.SVELTEKIT-5, GCP.SVELTEKIT-7 breaking; peer SvelteKit 3 |
 | `@genoacms/core` | minor (below 1.0) | Node ≥ 22.17; SvelteKit 3 |
 | `@genoacms/config` | minor | `resolveKitAdapter` removed |
 | `@genoacms/contracts` | minor (below 1.0) | `origin` added, optional; the RFC's breaking statements reach every package of §Files (WORKFLOW §11.3) |
@@ -298,7 +298,7 @@ Every package whose `engines` or dependency ranges change gets at least a patch.
 
 ### 8. Core builds from its published package (amendment)
 
-CLI-21 is added to `cli.md`; its text is in that document. pnpm is the installer because its layout
+CLI.COMMAND-21 is added to `cli.md`; its text is in that document. pnpm is the installer because its layout
 exposes to each package only what that package declares, so it also catches an import of an
 undeclared package that npm's hoisting would hide.
 
@@ -388,31 +388,31 @@ implementation deletes the originals and the `resolveKitAdapter` import. New:
   `deployment`, then the result is `{ adapter: undefined, origin: undefined }`.
 
 `packages/adapter-gcp/src/deployment/descriptor.test.ts` (unit):
-- `DEP-1: origin returns the origin option` **(xfail)**: given options with
+- `GCP.DEPLOYMENT-1: origin returns the origin option` **(xfail)**: given options with
   `origin: 'https://cms.example.com'`, when `descriptor.origin` runs, then it returns that string;
   given options without `origin`, `undefined`.
 
 `packages/adapter-gcp/src/deployment/settings.test.ts` (unit):
-- `DEP-14: origin sets no environment variable` **(xfail)**: given settings with `origin` and
+- `GCP.DEPLOYMENT-14: origin sets no environment variable` **(xfail)**: given settings with `origin` and
   `xffDepth: 2`, when the function's environment is built, then it holds `XFF_DEPTH: '2'` and no
-  `ORIGIN` key. The existing `DEP-14: sets ORIGIN and XFF_DEPTH from origin and xffDepth` is
-  removed. In `DEP-10: sets IGNORED_ROUTES to the empty string`, the implementation removes
+  `ORIGIN` key. The existing `GCP.DEPLOYMENT-14: sets ORIGIN and XFF_DEPTH from origin and xffDepth` is
+  removed. In `GCP.DEPLOYMENT-10: sets IGNORED_ROUTES to the empty string`, the implementation removes
   `ORIGIN` from the two expected objects, and changes nothing else.
 
 `packages/adapter-gcp/src/deployment/procedure.test.ts` (unit):
-`DEP-10: the request carries exactly the environment of DEP-10 and DEP-14` no longer expects `ORIGIN`. Its `afterEach` adds `vi.clearAllMocks()` after `vi.restoreAllMocks()`,
+`GCP.DEPLOYMENT-10: the request carries exactly the environment of GCP.DEPLOYMENT-10 and GCP.DEPLOYMENT-14` no longer expects `ORIGIN`. Its `afterEach` adds `vi.clearAllMocks()` after `vi.restoreAllMocks()`,
 which in Vitest 4 no longer clears the call history of `vi.fn()` mocks; no assertion changes.
 
 `packages/adapter-aws/src/deployment/descriptor.test.ts` (unit):
-- `LMB-1: origin returns the origin option` **(xfail)**: as DEP-1's.
+- `AWS.DEPLOYMENT-1: origin returns the origin option` **(xfail)**: as GCP.DEPLOYMENT-1's.
 
 `packages/adapter-aws/src/deployment/procedure.test.ts` (unit):
-- `LMB-10: a set origin adds no variable` **(xfail)**: given `origin: 'https://cms.example.com'`,
+- `AWS.DEPLOYMENT-10: a set origin adds no variable` **(xfail)**: given `origin: 'https://cms.example.com'`,
   when the function is created, then `Environment.Variables` is exactly `NODE_ENV`,
   `AWS_LAMBDA_EXEC_WRAPPER`, `PORT` and `ADDRESS_HEADER`. Given no `origin`, it also holds
   `PROTOCOL_HEADER` and `HOST_HEADER` (unchanged). The existing
-  `LMB-10: sets ORIGIN instead of the forwarded headers when origin is given` is removed. In
-  `test/contract/deployment.test.ts`, `LMB-11: updates code and configuration` asserts
+  `AWS.DEPLOYMENT-10: sets ORIGIN instead of the forwarded headers when origin is given` is removed. In
+  `test/contract/deployment.test.ts`, `AWS.DEPLOYMENT-11: updates code and configuration` asserts
   `echo.env.ORIGIN` is `undefined` instead of `https://cms.example` (contract level, AWS credentials).
 
 `packages/adapter-node/src/descriptor.test.js` (unit), whose tests carry no statement ID, as the
@@ -423,8 +423,8 @@ target has no statements:
 - `refuses an origin that is not an absolute http(s) origin`: `validate({ origin: 'localhost' })` and
   `validate({ origin: 'https://a.example/path' })` each return the one reason of §Specification 2.
 
-`packages/conformance/test/package.test.js` (unit): `CONF-1: vitest is a peer dependency, ^3.0.0`
-becomes `CONF-1: vitest is a peer dependency, ^3.0.0 or ^4.0.0`, asserting `'^3.0.0 || ^4.0.0'`.
+`packages/conformance/test/package.test.js` (unit): `CONTRACT.CONFORMANCE-1: vitest is a peer dependency, ^3.0.0`
+becomes `CONTRACT.CONFORMANCE-1: vitest is a peer dependency, ^3.0.0 or ^4.0.0`, asserting `'^3.0.0 || ^4.0.0'`.
 
 `packages/language-adapter-ts/src/sast/harness.test.ts` (unit): `accepts a rule that supplies both
 halves` calls `describeRule` while collecting, with an analyzer that raises SAST-01 only for `eval`,
@@ -433,18 +433,18 @@ because Vitest 4 refuses a `describe` inside a test. Its assertion, that no erro
 `packages/core/e2e/*.test.ts` (e2e): unchanged; they pass again once the harness builds with the origin.
 
 `packages/sveltekit-adapter-cloud-run-functions/tests/request.test.js` (unit):
-- `ADP-7: reads XFF_DEPTH, default 1, with and without a prefix` **(xfail)**: given `{}`, then
+- `GCP.SVELTEKIT-7: reads XFF_DEPTH, default 1, with and without a prefix` **(xfail)**: given `{}`, then
   `readStartupEnvironment` returns `{ xffDepth: 1 }`; given `{ APP_XFF_DEPTH: '3' }` and prefix
   `APP_`, `{ xffDepth: 3 }`; given `{ XFF_DEPTH: '0' }`, it throws
   `XFF_DEPTH must be a positive integer, not '0'`.
-- `ADP-7: refuses another prefixed variable` **(xfail)**: given `{ APP_OTHER: 'x' }` and prefix
+- `GCP.SVELTEKIT-7: refuses another prefixed variable` **(xfail)**: given `{ APP_OTHER: 'x' }` and prefix
   `APP_`, it throws the `You should change envPrefix (APP_)` message naming `APP_OTHER`.
-- `ADP-8: refuses ORIGIN, even empty, before any other check` **(xfail)**: given `{ ORIGIN: '' }`,
+- `GCP.SVELTEKIT-8: refuses ORIGIN, even empty, before any other check` **(xfail)**: given `{ ORIGIN: '' }`,
   `{ ORIGIN: 'https://a.example' }`, and `{ APP_ORIGIN: 'x', APP_OTHER: 'y' }` with prefix `APP_`,
   each throws exactly `ORIGIN is no longer read; set the origin at build time with paths.origin (the
   gcp target's origin option)`. Given `{ ORIGIN: 'x' }` with prefix `APP_`, it does not throw (the
   unprefixed name is not the adapter's).
-- `under envPrefix › ADP-7: reads XFF_DEPTH under envPrefix`, which sets `globalThis.ENV_PREFIX` and
+- `under envPrefix › GCP.SVELTEKIT-7: reads XFF_DEPTH under envPrefix`, which sets `globalThis.ENV_PREFIX` and
   imports `src/env.js`, is removed: §5 removes that global, and the first test above covers the
   prefixed read. `readStartupEnvironment` is imported by name, without the wrapper the tests used
   while it did not exist.
@@ -452,37 +452,37 @@ because Vitest 4 refuses a `describe` inside a test. Its assertion, that no erro
 `packages/sveltekit-adapter-cloud-run-functions/e2e/adapter.test.js` (e2e). The fixture is built with
 SvelteKit 3 and served by the Functions Framework, as today. Its `beforeAll` no longer builds the
 adapter (2.0.0 has no `build` script). Changed:
-- `ADP-5, ADP-7: takes the request URL from ORIGIN over forwarded headers` becomes
-  `ADP-5: takes the request URL from the build's origin over forwarded headers` **(xfail)**: given
+- `GCP.SVELTEKIT-5, GCP.SVELTEKIT-7: takes the request URL from ORIGIN over forwarded headers` becomes
+  `GCP.SVELTEKIT-5: takes the request URL from the build's origin over forwarded headers` **(xfail)**: given
   the fixture built with `FIXTURE_ORIGIN=https://origin.example`, when a request carries
   `X-Forwarded-Host: cms.example`, then the app sees `https://origin.example/<path>`. Today it
   fails earlier, when it builds: SvelteKit 2 refuses `paths.origin`. The old test is removed.
-- `ADP-1, ADP-7: reads prefixed variables …` becomes
-  `ADP-1, ADP-7: reads the prefixed XFF_DEPTH with envPrefix, and fails at startup on an unknown prefixed one`:
+- `GCP.SVELTEKIT-1, GCP.SVELTEKIT-7: reads prefixed variables …` becomes
+  `GCP.SVELTEKIT-1, GCP.SVELTEKIT-7: reads the prefixed XFF_DEPTH with envPrefix, and fails at startup on an unknown prefixed one`:
   it passes today too, and guards the rewrite; the old test is removed. Given build B (`envPrefix: 'APP_'`), `APP_XFF_DEPTH=2` selects the second entry from
   the right; `APP_OTHER=x` makes the function exit non-zero at start.
-- New: `ADP-8: fails at startup when ORIGIN is set` **(xfail)**: given any build, when the
+- New: `GCP.SVELTEKIT-8: fails at startup when ORIGIN is set` **(xfail)**: given any build, when the
   framework starts with `ORIGIN=https://origin.example`, then the process exits non-zero and its
-  stderr holds the ADP-8 message.
-- New: `ADP-3: bundles Svelte libraries and keeps other dependencies external`, which passes today
+  stderr holds the GCP.SVELTEKIT-8 message.
+- New: `GCP.SVELTEKIT-3: bundles Svelte libraries and keeps other dependencies external`, which passes today
   too: vite-plugin-svelte already puts the library in `ssr.noExternal`, so SvelteKit's build bundles
   it before Rollup's pass. It guards §5's `ssr.external` filter. Given the
   fixture depending on a Svelte library (a local package with `"svelte"` in its exports, added to
   the fixture's `dependencies`) and on `genoacms-e2e-deep`, when built, then `<out>/server` contains
   no import of the Svelte library and still imports `genoacms-e2e-deep/deep`, the only path that
   package exports.
-- `ADP-1, ADP-2: writes client assets, prerendered pages and the runtime files into out` keeps its
+- `GCP.SVELTEKIT-1, GCP.SVELTEKIT-2: writes client assets, prerendered pages and the runtime files into out` keeps its
   title and asserts `index.js`, `handler.js`, `adapter.js` and `server/` instead of the four copied
   files **(xfail)**. The old test of that title is removed.
-- `ADP-1, ADP-2: defaults out, precompress and envPrefix, empties out, and honors base`: build C is
+- `GCP.SVELTEKIT-1, GCP.SVELTEKIT-2: defaults out, precompress and envPrefix, empties out, and honors base`: build C is
   built with `FIXTURE_ORIGIN=https://origin.example` and served without `ORIGIN`; `base` is
   imported from `<out>/adapter.js` instead of `server/manifest.js`. Its other assertions, the
   echoed `https://origin.example/base/echo` included, are unchanged.
-- `ADP-3: bundles the server, keeping the app's dependencies external`: `prerendered` and `base`
+- `GCP.SVELTEKIT-3: bundles the server, keeping the app's dependencies external`: `prerendered` and `base`
   are imported from `<out>/adapter.js` instead of `server/manifest.js`, and the `manifest` check
   becomes `server` having `init` and `respond` functions. The `@polka/url` assertion is unchanged.
-- `ADP-4: installs the shims and initializes with process.env` becomes
-  `ADP-4: initializes with process.env`: the function is started without the `NODE_OPTIONS` that
+- `GCP.SVELTEKIT-4: installs the shims and initializes with process.env` becomes
+  `GCP.SVELTEKIT-4: initializes with process.env`: the function is started without the `NODE_OPTIONS` that
   deleted `crypto` and `File`, and the assertions are unchanged. The fixture declares `FIXTURE_VALUE`
   in `src/env.js` and its `/runtime` route reads it from `$app/env/private` (F29).
 - Every other test is unchanged and passes against 2.0.0.
@@ -499,11 +499,11 @@ the repository's `packageManager`, and a `genoa.config/production.ts` with an ar
 provider (`inline([])` credentials), `adapter-gcp` secrets, storage and database providers, and two
 targets, `node` (`@genoacms/adapter-node`, `{}`) and `gcp` (`@genoacms/adapter-gcp/deployment` with
 `inline({})` credentials); and runs `pnpm install --prod`, which must exit 0. `afterAll` removes it all.
-- `CLI-21: genoa deploy deploys an adapter-node target from the packed packages, installed without devDependencies` **(xfail)**:
+- `CLI.COMMAND-21: genoa deploy deploys an adapter-node target from the packed packages, installed without devDependencies` **(xfail)**:
   when `genoa deploy node --config genoa.config/production.ts` runs in the project, then it exits 0,
   `<project>/build/package.json` exists, and `node_modules/.pnpm` holds no `@vitest+browser-playwright@`
   and no `@playwright+test@` entry, so the install had none of core's test tooling.
-- `CLI-21: genoa build builds an adapter-gcp target from the packed packages` **(xfail)**: when
+- `CLI.COMMAND-21: genoa build builds an adapter-gcp target from the packed packages` **(xfail)**: when
   `genoa build gcp --config genoa.config/production.ts` runs in the project, then it exits 0 and
   `<project>/.genoacms/build/package.json` exists.
 
@@ -519,7 +519,7 @@ Core's component browser tests are unchanged and keep running in Chromium throug
 3. Toolchain: the versions of §6 and the root `engines`, then `pnpm install`. Core is broken until
    step 5; this step is not committed on its own.
 4. `@genoacms/contracts`, `@genoacms/config`, `adapter-gcp`, `adapter-aws`, `adapter-node`: §1, §2,
-   DEP-1, DEP-14, LMB-1, LMB-10.
+   GCP.DEPLOYMENT-1, GCP.DEPLOYMENT-14, AWS.DEPLOYMENT-1, AWS.DEPLOYMENT-10.
 5. Core: §3, then §4 (`$lib`), then the `$app/env` change. The `$lib` migration MAY be delegated; it
    changes no behavior.
 6. The Cloud Run adapter: §5, the fixture moved to `vite.config.js`, `demo-svelte` moved likewise.
@@ -527,14 +527,14 @@ Core's component browser tests are unchanged and keep running in Chromium throug
    §Verification. Commit with the `commit-subject`, or, if the diff is too large to review, as two
    commits: `refactor(core): import #lib and $app/env (RFC-0043)` (§4 alone, which changes no
    behavior) first, then the rest.
-7. Update the documents: D10, D11 and U15 to U19 without "pending"; DEP-1, DEP-14, ADP-2 to ADP-8,
-   LMB-1, LMB-10 naming their tests, ADP-8's `State:` removed; `configuration.md` F17 fixed;
+7. Update the documents: D10, D11 and U15 to U19 without "pending"; GCP.DEPLOYMENT-1, GCP.DEPLOYMENT-14, GCP.SVELTEKIT-2 to GCP.SVELTEKIT-8,
+   AWS.DEPLOYMENT-1, AWS.DEPLOYMENT-10 naming their tests, GCP.SVELTEKIT-8's `State:` removed; `configuration.md` F17 fixed;
    `verified` in the two deployment documents; this RFC `auditing` with `commits`. Commit:
    `docs: SvelteKit 3 current (RFC-0043)`.
 8. Audit, then `implemented` (WORKFLOW §8.2).
-9. Amendment (LF19), in WORKFLOW §8.3's order: this RFC with `cli.md` LF19 and CLI-21 **New** and
-   `build.md` F31 and D12; then the CLI-21 tests as `test.fails`
-   (`test(cli): CLI-21, core builds from the packed packages (RFC-0043)`); then §8, the markers
+9. Amendment (CLI.F-19), in WORKFLOW §8.3's order: this RFC with `cli.md` CLI.F-19 and CLI.COMMAND-21 **New** and
+   `build.md` F31 and D12; then the CLI.COMMAND-21 tests as `test.fails`
+   (`test(cli): CLI.COMMAND-21, core builds from the packed packages (RFC-0043)`); then §8, the markers
    removed without changing an assertion
    (`fix(core): build from the published package, without devDependencies (RFC-0043)`); then
    `cli.md` and `build.md` current, and the two commits added to `commits`.
@@ -582,7 +582,7 @@ Live: the author deploys core to GCP with `origin` set and signs in. Expected: t
 without a CSRF 403, and `ORIGIN` is absent from the function's environment in the console. This also
 confirms the buildpack installs the new runtime `package.json`.
 
-A falsification audit of DEP-1, DEP-14, ADP-2 to ADP-8, LMB-1, LMB-10 and CLI-21 (WORKFLOW §6.3), by an
+A falsification audit of GCP.DEPLOYMENT-1, GCP.DEPLOYMENT-14, GCP.SVELTEKIT-2 to GCP.SVELTEKIT-8, AWS.DEPLOYMENT-1, AWS.DEPLOYMENT-10 and CLI.COMMAND-21 (WORKFLOW §6.3), by an
 agent that did not write the code, recorded as a Verification entry and named in `audit`. Until it
 finds nothing open, this RFC is `auditing`, and its findings are fixed by amending it (WORKFLOW §8.2).
 
@@ -596,7 +596,7 @@ finds nothing open, this RFC is `auditing`, and its findings are fixed by amendi
 - A leftover `ORIGIN` fails loudly on GCP instead of silently serving the wrong origin.
 - `resolveKitTarget` keeps all deployment knowledge in descriptors: core's Vite config stays free of
   target names.
-- Amendment: the build config holds nothing a build does not need, and CLI-21's test builds the
+- Amendment: the build config holds nothing a build does not need, and CLI.COMMAND-21's test builds the
   exact artifacts `changeset publish` uploads, installed as users install them, so it also catches a
   missing file, an undeclared import or an unbuilt `dist/`.
 
@@ -613,7 +613,7 @@ finds nothing open, this RFC is `auditing`, and its findings are fixed by amendi
   update of one of them needs a rebuild, as any bundled code does.
 - Amendment: two config files, and a test option placed in `vite.config.ts` is ignored by Vitest
   without an error. The peer makes package managers install or check `@sveltejs/kit` against the
-  project. CLI-21's test installs from the registry and builds core twice: minutes, with network.
+  project. CLI.COMMAND-21's test installs from the registry and builds core twice: minutes, with network.
 
 **Blindspots & missed edge cases**
 - S-1 (adapter runtimes stay external, loaded by a non-literal import) was verified under Rollup.
@@ -638,7 +638,7 @@ finds nothing open, this RFC is `auditing`, and its findings are fixed by amendi
   find its own, and no check here would notice one it missed.
 - Without polyfills, the Cloud Run adapter needs a runtime with the `crypto` and `File` globals. The
   gcp target deploys `nodejs22`; the adapter's own `engines` do not say so.
-- Amendment: CLI-21 runs no GCP or AWS deploy, no `genoa dev`, and only pnpm 10.6.1, the
+- Amendment: CLI.COMMAND-21 runs no GCP or AWS deploy, no `genoa dev`, and only pnpm 10.6.1, the
   repository's version; the reporting user runs pnpm 12. The test packs the working tree, so a stale
   local `dist/` tests stale code.
 - Amendment: that this RFC shipped a release no user could build shows §Verification ran only in

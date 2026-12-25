@@ -83,7 +83,7 @@ async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', ind
 }
 
 describe('ordering the files', () => {
-  it('PGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm', async () => {
+  it('COMPONENTS.PAGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm', async () => {
     const editor = await open([file('1.png'), file('2.png')])
 
     for (const handle of ['Drag 1.png', 'Drag 2.png']) {
@@ -105,7 +105,7 @@ describe('ordering the files', () => {
     expect(editor.sent().at(-1)).toEqual([file('3.png'), file('4.png')])
   })
 
-  it('PGE-22: the file list is not wrapped in the link, and Choose files is its own control', async () => {
+  it('COMPONENTS.PAGE-22: the file list is not wrapped in the link, and Choose files is its own control', async () => {
     await open([file('1.png')])
 
     expect(page.getByRole('link', { name: 'Choose files' }).element().getAttribute('target')).toBe('_blank')

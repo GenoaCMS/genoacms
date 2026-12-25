@@ -37,7 +37,7 @@ beforeEach(() => {
 })
 
 describe('the nextPage query', () => {
-  it('LST-9, DOC-1, DOC-2: nextPage reads with limit 50 and pageToken through getUserCollection', async () => {
+  it('COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: nextPage reads with limit 50 and pageToken through getUserCollection', async () => {
     const documents = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
     service.getUserCollection.mockResolvedValue({ documents, next: 't3' })
 
@@ -49,7 +49,7 @@ describe('the nextPage query', () => {
     expect(page).toEqual({ documents, next: 't3' })
   })
 
-  it('LST-9, DOC-1, DOC-2: nextPage answers the documents the service projected, and no next on the last page', async () => {
+  it('COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: nextPage answers the documents the service projected, and no next on the last page', async () => {
     const masked = [{ reference: { collection: articles, id: 'second' }, data: { title: 'Second' } }]
     service.getUserCollection.mockResolvedValue({ documents: masked })
 
@@ -59,7 +59,7 @@ describe('the nextPage query', () => {
     expect(page.next).toBeUndefined()
   })
 
-  it('LST-9, DOC-1, ACT-4: nextPage records permission denial and answers 403 permission-denied', async () => {
+  it('COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, ACTIVITY.RECORD-4: nextPage records permission denial and answers 403 permission-denied', async () => {
     const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
     service.getUserCollectionReference.mockRejectedValue(denial)
 
@@ -71,7 +71,7 @@ describe('the nextPage query', () => {
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it('LST-9, DOC-1, ACT-4: a denial raised by reading the page is recorded and answered 403 too', async () => {
+  it('COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, ACTIVITY.RECORD-4: a denial raised by reading the page is recorded and answered 403 too', async () => {
     const denial = new PermissionDeniedError('subject-1', 'db:collection:read', 'articles')
     service.getUserCollection.mockRejectedValue(denial)
 
@@ -90,21 +90,21 @@ describe('the nextPage query during a search', () => {
     service.getUserCollection.mockResolvedValue({ documents: [] })
   })
 
-  it('LST-7, LST-9: nextPage continues the same search', async () => {
+  it('COLLECTIONS.LIST-7, COLLECTIONS.LIST-9: nextPage continues the same search', async () => {
     await nextPage({ collectionName: 'articles', pageToken: 't2', search: [{ field: 'name', value: 'Ada' }] })
 
     expect(service.getUserSearchableFields).toHaveBeenCalledWith(request.locals.auth, articles)
     expect(service.getUserCollection).toHaveBeenCalledWith(request.locals.auth, articles, { search: [{ field: 'name', text: 'Ada' }], limit: 50, pageToken: 't2' })
   })
 
-  it('LST-7, LST-9: nextPage refuses a search the address would refuse', async () => {
+  it('COLLECTIONS.LIST-7, COLLECTIONS.LIST-9: nextPage refuses a search the address would refuse', async () => {
     await expect(nextPage({ collectionName: 'articles', pageToken: 't2', search: [{ field: 'secret', value: 'x' }] }))
       .rejects.toMatchObject({ status: 400, body: { message: 'unsearchable-field: secret' } })
 
     expect(service.getUserCollection).not.toHaveBeenCalled()
   })
 
-  it('LST-7, LST-9: nextPage reads the document id under the name of the key field', async () => {
+  it('COLLECTIONS.LIST-7, COLLECTIONS.LIST-9: nextPage reads the document id under the name of the key field', async () => {
     const slugged = { ...articles, primaryKey: { key: 'slug', schema: { type: 'string' } } }
     service.getUserCollectionReference.mockResolvedValue(slugged)
 
@@ -113,7 +113,7 @@ describe('the nextPage query during a search', () => {
     expect(service.getUserCollection).toHaveBeenCalledWith(request.locals.auth, slugged, { where: [{ field: 'slug', operator: '==', value: 'd1' }], limit: 50, pageToken: 't2' })
   })
 
-  it('LST-9: nextPage refuses a malformed search', async () => {
+  it('COLLECTIONS.LIST-9: nextPage refuses a malformed search', async () => {
     await expect(nextPage({ collectionName: 'articles', pageToken: 't2', search: null }))
       .rejects.toMatchObject({ status: 400, body: { message: 'invalid-search' } })
 

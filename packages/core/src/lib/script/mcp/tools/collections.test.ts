@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('collection tools', () => {
-  it('TOL-18: collections are listed from the catalog, and one is read with its schema', async () => {
+  it('AGENT.TOOL-18: collections are listed from the catalog, and one is read with its schema', async () => {
     const agent = createAuthContext('agent:editor', [onTest('db:collection:read')])
 
     expect(await useTool(agent, 'list_collections', {})).toEqual([{ name: 'test' }])
@@ -64,12 +64,12 @@ describe('collection tools', () => {
       .toEqual({ name: definition.name, primaryKey: definition.primaryKey, schema: definition.schema })
   })
 
-  it('TOL-18: an unknown collection fails as not found', async () => {
+  it('AGENT.TOOL-18: an unknown collection fails as not found', async () => {
     expect(await callTool(reader, 'get_collection', { collection: 'absent' }))
       .toMatchObject({ isError: true, text: 'collection/not-found: absent' })
   })
 
-  it('TOL-19: documents are listed a page at a time, filtered by conditions', async () => {
+  it('AGENT.TOOL-19: documents are listed a page at a time, filtered by conditions', async () => {
     for (let index = 0; index < 120; index++) memoryDatabase.set('test', idOf(index), { name: `n${index}`, isA: index % 4 === 0 })
 
     const first = await useTool(reader, 'list_documents', { collection: 'test' })
@@ -90,14 +90,14 @@ describe('collection tools', () => {
     expect(new Set(idsOf({ documents: listed })).size).toBe(30)
   })
 
-  it('TOL-19: a limit outside 1 to 200 is refused', async () => {
+  it('AGENT.TOOL-19: a limit outside 1 to 200 is refused', async () => {
     for (const limit of [0, 201]) {
       expect(await callTool(reader, 'list_documents', { collection: 'test', limit }), String(limit))
         .toMatchObject({ isError: true, text: expect.stringMatching(/^tools\/invalid-arguments: /) })
     }
   })
 
-  it('TOL-19: a condition on a field the agent may not read is refused', async () => {
+  it('AGENT.TOOL-19: a condition on a field the agent may not read is refused', async () => {
     memoryDatabase.set('test', 'd', { name: 'a', isA: true })
     const queried = vi.spyOn(memoryDatabase, 'getCollection')
 
@@ -107,7 +107,7 @@ describe('collection tools', () => {
     expect(queried).not.toHaveBeenCalled()
   })
 
-  it('TOL-19: a condition on the key field is allowed to a restricted agent', async () => {
+  it('AGENT.TOOL-19: a condition on the key field is allowed to a restricted agent', async () => {
     memoryDatabase.set('test', 'd', { name: 'a', isA: true })
     memoryDatabase.set('test', 'e', { name: 'b' })
 
@@ -116,7 +116,7 @@ describe('collection tools', () => {
     expect(page.documents).toEqual([{ id: 'd', data: { name: 'a' } }])
   })
 
-  it('TOL-19, TF7: a query that needs an index answers a reference and logs the error', async () => {
+  it('AGENT.TOOL-19, AGENT.F-7: a query that needs an index answers a reference and logs the error', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(memoryDatabase, 'getCollection').mockRejectedValue(new UnsupportedQueryError('SECRET-REASON'))
 
@@ -131,7 +131,7 @@ describe('collection tools', () => {
     expect(log).toContain('SECRET-REASON')
   })
 
-  it('TOL-19, TOL-20: only readable fields are returned', async () => {
+  it('AGENT.TOOL-19, AGENT.TOOL-20: only readable fields are returned', async () => {
     memoryDatabase.set('test', 'd', { name: 'a', isA: true })
 
     const page = await useTool(restrictedReader, 'list_documents', { collection: 'test' })
@@ -139,12 +139,12 @@ describe('collection tools', () => {
     expect(await useTool(restrictedReader, 'get_document', { collection: 'test', id: 'd' })).toEqual({ id: 'd', data: { name: 'a' } })
   })
 
-  it('TOL-20: a missing document fails as not found', async () => {
+  it('AGENT.TOOL-20: a missing document fails as not found', async () => {
     expect(await callTool(reader, 'get_document', { collection: 'test', id: 'x' }))
       .toMatchObject({ isError: true, text: 'documents/not-found: test/x' })
   })
 
-  it('TOL-21: a document is created, validated, and its id returned', async () => {
+  it('AGENT.TOOL-21: a document is created, validated, and its id returned', async () => {
     const created = await useTool(writer, 'create_document', { collection: 'test', data: { name: 'a', isA: true } })
     expect(memoryDatabase.get('test', created.id)).toEqual({ name: 'a', isA: true })
 
@@ -153,7 +153,7 @@ describe('collection tools', () => {
     expect(memoryDatabase.ids('test')).toEqual([created.id])
   })
 
-  it('TOL-22: an update sets only the given fields and the later save wins', async () => {
+  it('AGENT.TOOL-22: an update sets only the given fields and the later save wins', async () => {
     memoryDatabase.set('test', 'd', { name: 'a', isA: true })
 
     expect(await useTool(writer, 'update_document', { collection: 'test', id: 'd', data: { name: 'b' } })).toEqual({ id: 'd' })
@@ -161,13 +161,13 @@ describe('collection tools', () => {
     expect(memoryDatabase.get('test', 'd')).toEqual({ name: 'c', isA: true })
   })
 
-  it('TOL-22: an update of a missing document fails and writes nothing', async () => {
+  it('AGENT.TOOL-22: an update of a missing document fails and writes nothing', async () => {
     expect(await callTool(writer, 'update_document', { collection: 'test', id: 'x', data: { name: 'b' } }))
       .toMatchObject({ isError: true, text: 'documents/not-found: test/x' })
     expect(memoryDatabase.get('test', 'x')).toBeUndefined()
   })
 
-  it('TOL-23: a document is deleted, and a missing one is not an error', async () => {
+  it('AGENT.TOOL-23: a document is deleted, and a missing one is not an error', async () => {
     memoryDatabase.set('test', 'd', { name: 'a' })
 
     expect(await useTool(remover, 'delete_document', { collection: 'test', id: 'd' })).toEqual({})
@@ -175,7 +175,7 @@ describe('collection tools', () => {
     expect(memoryDatabase.get('test', 'd')).toBeUndefined()
   })
 
-  it('TOL-29: each collection tool demands its permission', async () => {
+  it('AGENT.TOOL-29: each collection tool demands its permission', async () => {
     memoryDatabase.set('test', 'd', { name: 'a' })
     const demands: Array<[string, Record<string, unknown>, Permission[]]> = [
       ['get_collection', { collection: 'test' }, ['db:collection:read']],
@@ -198,7 +198,7 @@ describe('collection tools', () => {
     expect(await useTool(principal([], 'agent:nobody'), 'list_collections', {})).toEqual([])
   })
 
-  it('MCP-4: a failing database is named as the likely cause', async () => {
+  it('AGENT.ENDPOINT-4: a failing database is named as the likely cause', async () => {
     const lines = captureConsole()
     vi.spyOn(memoryDatabase, 'getDocument').mockRejectedValue(new Error('duplicate key in people_email'))
 
@@ -211,14 +211,14 @@ describe('collection tools', () => {
     expect(lines.join('\n')).toContain('people_email')
   })
 
-  it('MCP-4: what the database contract refuses keeps its text', async () => {
+  it('AGENT.ENDPOINT-4: what the database contract refuses keeps its text', async () => {
     const pageToken = Buffer.from(JSON.stringify({ unknown: true })).toString('base64url')
 
     expect(await callTool(reader, 'list_documents', { collection: 'test', pageToken }))
       .toMatchObject({ isError: true, text: 'database/invalid-query: unknown page token' })
   })
 
-  it('TOL-18, TF9: a definition that does not verify says so, without the reason', async () => {
+  it('AGENT.TOOL-18, AGENT.F-9: a definition that does not verify says so, without the reason', async () => {
     const lines = captureConsole()
     catalogUnsigned('posts')
 

@@ -30,7 +30,7 @@ const anyProviders = fc.uniqueArray(
 )
 
 describe('the login page\'s entries', () => {
-  it('AUTHN-15: entries follow the providers\' order, then each one\'s options', async () => {
+  it('CONTRACT.SIGNIN-15: entries follow the providers\' order, then each one\'s options', async () => {
     const entries = await entriesOfProviders([
       provider('second', 'Second', CODE, PASSWORD),
       provider('first', 'First', PASSWORD, CODE)
@@ -40,22 +40,22 @@ describe('the login page\'s entries', () => {
     expect(entries).toMatchObject([{ step: CODE.step }, { step: PASSWORD.step }, { step: PASSWORD.step }, { step: CODE.step }])
   })
 
-  it('AUTHN-15: one configured provider names its entries by option', async () => {
+  it('CONTRACT.SIGNIN-15: one configured provider names its entries by option', async () => {
     expect(names(await entriesOfProviders([GUEST]))).toEqual(['Password', 'Code'])
   })
 
-  it('AUTHN-15: several name them by provider, and by both where it has several options', async () => {
+  it('CONTRACT.SIGNIN-15: several name them by provider, and by both where it has several options', async () => {
     const entries = await entriesOfProviders([STAFF, GUEST])
 
     expect(names(entries)).toEqual(['Staff', 'Guest: Password', 'Guest: Code'])
     expect(entries.map(entry => entry.label)).toEqual(['Password', 'Password', 'Code'])
   })
 
-  it('AUTHN-15: a provider left out still counts as configured', async () => {
+  it('CONTRACT.SIGNIN-15: a provider left out still counts as configured', async () => {
     expect(names(await entriesOfProviders([STAFF], 2))).toEqual(['Staff'])
   })
 
-  it('AUTHN-15: an entry\'s address is encoded and names it back', async () => {
+  it('CONTRACT.SIGNIN-15: an entry\'s address is encoded and names it back', async () => {
     const { entriesOf, namedEntry } = await entriesModule()
 
     fc.assert(fc.property(anyProviders, providers => {
@@ -71,14 +71,14 @@ describe('the login page\'s entries', () => {
     }))
   })
 
-  it('AUTHN-15: an address without an option names the provider\'s first', async () => {
+  it('CONTRACT.SIGNIN-15: an address without an option names the provider\'s first', async () => {
     const { namedEntry } = await entriesModule()
     const entries = await entriesOfProviders([STAFF, GUEST])
 
     expect(namedEntry(entries, 'guest', null)).toEqual(entries[1])
   })
 
-  it('AUTHN-15: an address that names nothing offered names no entry', async () => {
+  it('CONTRACT.SIGNIN-15: an address that names nothing offered names no entry', async () => {
     const { namedEntry } = await entriesModule()
     const entries = await entriesOfProviders([STAFF, GUEST])
 

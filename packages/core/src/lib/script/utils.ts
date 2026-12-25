@@ -30,7 +30,7 @@ type Settled<T> = { ok: true, value: T } | { ok: false, error: unknown }
 
 /**
  * Settles a dependent read started alongside a primary check, so that its failure cannot preempt
- * the check. The caller rethrows the error only once the check has passed (ND14).
+ * the check. The caller rethrows the error only once the check has passed (COMPONENTS.D-14).
  */
 const settle = async <T>(pending: Promise<T>): Promise<Settled<T>> =>
   await pending.then(

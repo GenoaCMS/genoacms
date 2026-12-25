@@ -65,7 +65,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('the S3 runtime', () => {
-  it('AWS-4: passes credentials only when given, and keeps providers apart', async () => {
+  it('AWS.SHARED-4: passes credentials only when given, and keeps providers apart', async () => {
     await runtime.create({ region: 'eu-central-1', credentials }, { name: 'one', resources: ['b'] })
     await runtime.create({ region: 'us-east-1' }, { name: 'two', resources: ['b'] })
     expect(constructed).toHaveLength(2)
@@ -74,7 +74,7 @@ describe('the S3 runtime', () => {
     expect(constructed[1].config).toEqual({ region: 'us-east-1' })
   })
 
-  it('OBJ-2, STOR-4: refuses an unregistered bucket before any request, in every method', async () => {
+  it('AWS.STORAGE-2, CONTRACT.STORAGE-4: refuses an unregistered bucket before any request, in every method', async () => {
     const storage = await provider(['a'])
     const other = { bucket: 'b', name: 'n/' }
     const calls: Array<() => unknown> = [
@@ -95,7 +95,7 @@ describe('the S3 runtime', () => {
     expect(s3.calls()).toHaveLength(0)
   })
 
-  it('OBJ-3, STOR-5: returns the body and the ETag', async () => {
+  it('AWS.STORAGE-3, CONTRACT.STORAGE-5: returns the body and the ETag', async () => {
     const body = Readable.from(['content'])
     s3.on(GetObjectCommand).resolves({ Body: body as never, ETag: '"e1"' })
     const storage = await provider()
@@ -105,19 +105,19 @@ describe('the S3 runtime', () => {
     expect(inputs(GetObjectCommand)).toEqual([expect.objectContaining({ Bucket: 'b', Key: 'n' })])
   })
 
-  it('OBJ-3: propagates other errors unchanged', async () => {
+  it('AWS.STORAGE-3: propagates other errors unchanged', async () => {
     const storage = await provider()
     const failure = awsError('InternalError', 500)
     s3.on(GetObjectCommand).rejectsOnce(failure)
     await expect(storage.getObject(ref)).rejects.toBe(failure)
   })
 
-  it("OBJ-4: builds the public URL from the provider's region, encoding the name", async () => {
+  it("AWS.STORAGE-4: builds the public URL from the provider's region, encoding the name", async () => {
     const storage = await provider()
     expect(await storage.getPublicURL({ bucket: 'b', name: 'd/a b.txt' })).toBe('https://b.s3.eu-central-1.amazonaws.com/d%2Fa%20b.txt')
   })
 
-  it('OBJ-5, STOR-9: presigns a GetObject for the whole seconds until expiry', async () => {
+  it('AWS.STORAGE-5, CONTRACT.STORAGE-9: presigns a GetObject for the whole seconds until expiry', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const now = Date.UTC(2026, 8, 30, 12, 0, 0)
     vi.setSystemTime(now)
@@ -128,7 +128,7 @@ describe('the S3 runtime', () => {
     expect(url.pathname).toBe('/d/a.txt')
   })
 
-  it('OBJ-6, STOR-7: ifAbsent sends IfNoneMatch and wins over ifVersion', async () => {
+  it('AWS.STORAGE-6, CONTRACT.STORAGE-7: ifAbsent sends IfNoneMatch and wins over ifVersion', async () => {
     s3.on(PutObjectCommand).resolves({})
     const storage = await provider()
     await storage.uploadObject(ref, 'data', { ifAbsent: true, ifVersion: '"e"' })
@@ -138,7 +138,7 @@ describe('the S3 runtime', () => {
     expect(puts[0].IfMatch).toBeUndefined()
   })
 
-  it('OBJ-6, STOR-7: ifVersion sends IfMatch', async () => {
+  it('AWS.STORAGE-6, CONTRACT.STORAGE-7: ifVersion sends IfMatch', async () => {
     s3.on(PutObjectCommand).resolves({})
     const storage = await provider()
     await storage.uploadObject(ref, 'data', { ifVersion: '"e"' })
@@ -148,7 +148,7 @@ describe('the S3 runtime', () => {
     expect(puts[0].IfNoneMatch).toBeUndefined()
   })
 
-  it('OBJ-6, STOR-7: maps 412 and 409 to PreconditionFailedError with the reason', async () => {
+  it('AWS.STORAGE-6, CONTRACT.STORAGE-7: maps 412 and 409 to PreconditionFailedError with the reason', async () => {
     const storage = await provider()
     s3.on(PutObjectCommand).rejectsOnce(awsError('PreconditionFailed', 412)).rejectsOnce(awsError('ConditionalRequestConflict', 409))
     const stale = storage.uploadObject(ref, 'data', { ifVersion: '"e"' })
@@ -159,14 +159,14 @@ describe('the S3 runtime', () => {
     await expect(conflict).rejects.toThrow(exactly('storage/precondition-failed: b/n: object already exists'))
   })
 
-  it('OBJ-6: propagates other errors of a conditional write unchanged', async () => {
+  it('AWS.STORAGE-6: propagates other errors of a conditional write unchanged', async () => {
     const storage = await provider()
     const failure = awsError('InternalError', 500)
     s3.on(PutObjectCommand).rejects(failure)
     await expect(storage.uploadObject(ref, 'data', { ifVersion: '"e"' })).rejects.toBe(failure)
   })
 
-  it('OBJ-6, STOR-7: writes unconditionally through the multipart uploader, propagating its errors', async () => {
+  it('AWS.STORAGE-6, CONTRACT.STORAGE-7: writes unconditionally through the multipart uploader, propagating its errors', async () => {
     const failure = new Error('upload failed')
     uploadSettles(async () => { throw failure })
     const storage = await provider()
@@ -177,7 +177,7 @@ describe('the S3 runtime', () => {
     expect(conditional).toEqual([])
   })
 
-  it('OBJ-7, STOR-10: moves by copy then delete, and deletes nothing when the copy fails', async () => {
+  it('AWS.STORAGE-7, CONTRACT.STORAGE-10: moves by copy then delete, and deletes nothing when the copy fails', async () => {
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
     const storage = await provider()
@@ -196,7 +196,7 @@ describe('the S3 runtime', () => {
     expect(s3.commandCalls(DeleteObjectCommand)).toHaveLength(0)
   })
 
-  it('OBJ-7: propagates delete errors unchanged', async () => {
+  it('AWS.STORAGE-7: propagates delete errors unchanged', async () => {
     const failure = awsError('InternalError', 500)
     s3.on(DeleteObjectCommand).rejects(failure)
     const storage = await provider()
@@ -204,7 +204,7 @@ describe('the S3 runtime', () => {
     expect(inputs(DeleteObjectCommand)).toEqual([expect.objectContaining({ Bucket: 'b', Key: 'n' })])
   })
 
-  it('OBJ-8, STOR-11: lists one level with the given limit and startAfter only', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: lists one level with the given limit and startAfter only', async () => {
     s3.on(ListObjectsV2Command).resolves({ Contents: [], CommonPrefixes: [], IsTruncated: true, NextContinuationToken: 'next' })
     const storage = await provider()
     await storage.listDirectory({ bucket: 'b', name: 'd/' }, { limit: 10, startAfter: 'd/a' })
@@ -215,7 +215,7 @@ describe('the S3 runtime', () => {
     expect(inputs(ListObjectsV2Command)).toEqual([{ Bucket: 'b', Prefix: 'd/', Delimiter: '/' }])
   })
 
-  it('OBJ-8, STOR-11: hides placeholders and the directory itself, and returns directories as references', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: hides placeholders and the directory itself, and returns directories as references', async () => {
     const lastModified = new Date('2026-09-30T12:00:00Z')
     s3.on(ListObjectsV2Command).resolves({
       Contents: [
@@ -235,7 +235,7 @@ describe('the S3 runtime', () => {
     expect(listing.directories).toEqual([{ bucket: 'b', name: 'd/s/' }])
   })
 
-  it('OBJ-8, STOR-11: returns directories when there are no files', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: returns directories when there are no files', async () => {
     s3.on(ListObjectsV2Command).resolves({ CommonPrefixes: [{ Prefix: 'd/s/' }, { Prefix: 'd/t/' }] })
     const storage = await provider()
     const listing = await storage.listDirectory({ bucket: 'b', name: 'd/' })
@@ -243,7 +243,7 @@ describe('the S3 runtime', () => {
     expect(listing.directories).toEqual([{ bucket: 'b', name: 'd/s/' }, { bucket: 'b', name: 'd/t/' }])
   })
 
-  it('OBJ-10, STOR-13: deletes every page of objects in batches of at most 1000', async () => {
+  it('AWS.STORAGE-10, CONTRACT.STORAGE-13: deletes every page of objects in batches of at most 1000', async () => {
     const keys = Array.from({ length: 2500 }, (_, index) => `f/${index}`)
     s3.on(ListObjectsV2Command)
       .resolvesOnce({ Contents: keys.slice(0, 1000).map(Key => ({ Key })), IsTruncated: true, NextContinuationToken: 't1' })
@@ -262,14 +262,14 @@ describe('the S3 runtime', () => {
     expect(deletes.flatMap(input => input.Delete.Objects)).toEqual(keys.map(Key => ({ Key })))
   })
 
-  it('OBJ-10, STOR-13: throws storage/delete-failed for a key the response reports', async () => {
+  it('AWS.STORAGE-10, CONTRACT.STORAGE-13: throws storage/delete-failed for a key the response reports', async () => {
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'f/1' }, { Key: 'f/2' }] })
     s3.on(DeleteObjectsCommand).resolves({ Errors: [{ Key: 'f/1', Code: 'InternalError' }] })
     const storage = await provider()
     await expect(storage.deleteDirectory({ bucket: 'b', name: 'f/' })).rejects.toThrow(exactly('storage/delete-failed: b/f/1: InternalError'))
   })
 
-  it('OBJ-11, STOR-14: moves every object to the new prefix, keeping the rest of each name', async () => {
+  it('AWS.STORAGE-11, CONTRACT.STORAGE-14: moves every object to the new prefix, keeping the rest of each name', async () => {
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'm/1' }, { Key: 'm/n/2' }, { Key: 'm/x$&y' }] })
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
@@ -283,7 +283,7 @@ describe('the S3 runtime', () => {
     expect(inputs(DeleteObjectCommand).map(input => input.Key).sort()).toEqual(['m/1', 'm/n/2', 'm/x$&y'].sort())
   })
 
-  it('OBJ-11, STOR-14: stops at the first failure', async () => {
+  it('AWS.STORAGE-11, CONTRACT.STORAGE-14: stops at the first failure', async () => {
     const failure = awsError('InternalError', 500)
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'm/1' }, { Key: 'm/2' }, { Key: 'm/3' }] })
     s3.on(CopyObjectCommand).resolvesOnce({}).rejectsOnce(failure).resolves({})
@@ -294,21 +294,21 @@ describe('the S3 runtime', () => {
     expect(inputs(DeleteObjectCommand).map(input => input.Key)).not.toContain('m/2')
   })
 
-  it('OBJ-3, STOR-3: reads the object by its name exactly as given', async () => {
+  it('AWS.STORAGE-3, CONTRACT.STORAGE-3: reads the object by its name exactly as given', async () => {
     s3.on(GetObjectCommand).resolves({ Body: Readable.from(['x']) as never, ETag: '"e"' })
     const storage = await provider()
     await storage.getObject({ bucket: 'b', name: ' Mixed Case/ä B.TXT ' })
     expect(inputs(GetObjectCommand)).toEqual([expect.objectContaining({ Bucket: 'b', Key: ' Mixed Case/ä B.TXT ' })])
   })
 
-  it('OBJ-5: signs only a GetObject of the object, with no other query parameter', async () => {
+  it('AWS.STORAGE-5: signs only a GetObject of the object, with no other query parameter', async () => {
     const storage = await provider()
     const url = new URL(await storage.getSignedURL({ bucket: 'b', name: 'd/a.txt' }, new Date(Date.now() + 60_000)))
     expect(url.searchParams.get('x-id')).toBe('GetObject')
     for (const key of url.searchParams.keys()) expect(key).toMatch(/^(x-amz-.+|x-id)$/i)
   })
 
-  it("OBJ-5: propagates the presigner's refusal of a lifetime over 604800 seconds", async () => {
+  it("AWS.STORAGE-5: propagates the presigner's refusal of a lifetime over 604800 seconds", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const now = Date.UTC(2026, 8, 30, 12, 0, 0)
     vi.setSystemTime(now)
@@ -318,7 +318,7 @@ describe('the S3 runtime', () => {
     expect(url.searchParams.get('X-Amz-Expires')).toBe('604800')
   })
 
-  it('OBJ-7: propagates the delete error of a move after a successful copy', async () => {
+  it('AWS.STORAGE-7: propagates the delete error of a move after a successful copy', async () => {
     const failure = awsError('InternalError', 500)
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).rejects(failure)
@@ -326,14 +326,14 @@ describe('the S3 runtime', () => {
     await expect(storage.moveObject({ bucket: 'b', name: 'd/a.txt' }, 'e/b.txt')).rejects.toBe(failure)
   })
 
-  it('OBJ-8, STOR-11: uses an empty name as given', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: uses an empty name as given', async () => {
     s3.on(ListObjectsV2Command).resolves({})
     const storage = await provider()
     await storage.listDirectory({ bucket: 'b', name: '' })
     expect(inputs(ListObjectsV2Command)).toEqual([{ Bucket: 'b', Prefix: '', Delimiter: '/' }])
   })
 
-  it('OBJ-8, STOR-11: hides only names that end in .folderPlaceholder', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: hides only names that end in .folderPlaceholder', async () => {
     const lastModified = new Date('2026-09-30T12:00:00Z')
     s3.on(ListObjectsV2Command).resolves({
       Contents: [
@@ -350,7 +350,7 @@ describe('the S3 runtime', () => {
     ])
   })
 
-  it('OBJ-10, STOR-13: sends no DeleteObjects for an empty directory', async () => {
+  it('AWS.STORAGE-10, CONTRACT.STORAGE-13: sends no DeleteObjects for an empty directory', async () => {
     s3.on(ListObjectsV2Command).resolves({})
     s3.on(DeleteObjectsCommand).resolves({})
     const storage = await provider()
@@ -358,7 +358,7 @@ describe('the S3 runtime', () => {
     expect(s3.commandCalls(DeleteObjectsCommand)).toHaveLength(0)
   })
 
-  it('OBJ-11, STOR-14: moves placeholders and the object named exactly name too', async () => {
+  it('AWS.STORAGE-11, CONTRACT.STORAGE-14: moves placeholders and the object named exactly name too', async () => {
     s3.on(ListObjectsV2Command).resolves({ Contents: [{ Key: 'm/' }, { Key: 'm/.folderPlaceholder' }, { Key: 'm/s/.folderPlaceholder' }, { Key: 'm/1' }] })
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
@@ -375,7 +375,7 @@ describe('the S3 runtime', () => {
 })
 
 describe('the storage contract on S3', () => {
-  it('OBJ-2, STOR-3, STOR-4: the directory methods check the name after the bucket', async () => {
+  it('AWS.STORAGE-2, CONTRACT.STORAGE-3, CONTRACT.STORAGE-4: the directory methods check the name after the bucket', async () => {
     const storage = await provider(['b'])
     const calls = (bucketName: string) => ({
       listDirectory: async () => await storage.listDirectory({ bucket: bucketName, name: 'x' }),
@@ -394,7 +394,7 @@ describe('the storage contract on S3', () => {
     expect(s3.calls()).toHaveLength(0)
   })
 
-  it('OBJ-3, STOR-16: NoSuchKey rejects with ObjectNotFoundError', async () => {
+  it('AWS.STORAGE-3, CONTRACT.STORAGE-16: NoSuchKey rejects with ObjectNotFoundError', async () => {
     const storage = await provider()
     s3.on(GetObjectCommand).rejects(new NoSuchKey({ message: 'missing', $metadata: { httpStatusCode: 404 } }))
     const error = await storage.getObject(ref).then(() => undefined, (caught: unknown) => caught)
@@ -402,7 +402,7 @@ describe('the storage contract on S3', () => {
     expect((error as Error).message).toBe('storage/not-found: b/n')
   })
 
-  it('OBJ-7, STOR-16: a delete heads first, and a 404 sends no DeleteObject', async () => {
+  it('AWS.STORAGE-7, CONTRACT.STORAGE-16: a delete heads first, and a 404 sends no DeleteObject', async () => {
     const storage = await provider()
     s3.on(HeadObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
@@ -423,7 +423,7 @@ describe('the storage contract on S3', () => {
     expect(s3.commandCalls(DeleteObjectCommand)).toHaveLength(0)
   })
 
-  it('OBJ-8, STOR-11: ContinuationToken in, NextContinuationToken out only when truncated', async () => {
+  it('AWS.STORAGE-8, CONTRACT.STORAGE-11: ContinuationToken in, NextContinuationToken out only when truncated', async () => {
     const storage = await provider()
     s3.on(ListObjectsV2Command).resolvesOnce({ IsTruncated: true, NextContinuationToken: 't2' })
       .resolvesOnce({ IsTruncated: false, NextContinuationToken: 'ignored' })
@@ -435,7 +435,7 @@ describe('the storage contract on S3', () => {
     expect((await storage.listDirectory({ bucket: 'b', name: 'd/' })).next).toBeUndefined()
   })
 
-  it('OBJ-9, STOR-12: a directory is its name and the placeholder', async () => {
+  it('AWS.STORAGE-9, CONTRACT.STORAGE-12: a directory is its name and the placeholder', async () => {
     s3.on(PutObjectCommand).resolves({})
     const storage = await provider()
     await storage.createDirectory({ bucket: 'b', name: 'e/' })
@@ -446,7 +446,7 @@ describe('the storage contract on S3', () => {
     expect(s3.calls()).toHaveLength(1)
   })
 
-  it('STOR-15: errors propagate unchanged', async () => {
+  it('CONTRACT.STORAGE-15: errors propagate unchanged', async () => {
     const consoleMethods = ['log', 'info', 'warn', 'error', 'debug'] as const
     const spies = consoleMethods.map(method => vi.spyOn(console, method).mockImplementation(() => {}))
     try {
@@ -472,14 +472,14 @@ describe('the storage contract on S3', () => {
 describe('the storage contract on S3, as every adapter keeps it', () => {
   const methods = ['getObject', 'getSignedURL', 'getPublicURL', 'uploadObject', 'moveObject', 'deleteObject', 'listDirectory', 'createDirectory', 'deleteDirectory', 'moveDirectory']
 
-  it('STOR-2: the adapter has the ten methods, for the buckets it was given', async () => {
+  it('CONTRACT.STORAGE-2: the adapter has the ten methods, for the buckets it was given', async () => {
     const storage = await provider()
     expect(Object.keys(storage).sort()).toEqual([...methods].sort())
     for (const method of methods) expect(storage[method as keyof typeof storage], method).toBeTypeOf('function')
     await expect(storage.getObject({ bucket: 'other', name: 'n' })).rejects.toThrow(exactly('bucket-unregistered'))
   })
 
-  it('STOR-3: names are used as given', async () => {
+  it('CONTRACT.STORAGE-3: names are used as given', async () => {
     s3.on(GetObjectCommand).resolves({ Body: Readable.from(['x']) as never })
     s3.on(HeadObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
@@ -499,7 +499,7 @@ describe('the storage contract on S3, as every adapter keeps it', () => {
     expect(inputs(CopyObjectCommand)).toEqual([expect.objectContaining({ Key: './a', CopySource: `b/${encodeURIComponent('a//b')}` })])
   })
 
-  it('STOR-7: a write resolves to undefined, whatever its condition', async () => {
+  it('CONTRACT.STORAGE-7: a write resolves to undefined, whatever its condition', async () => {
     s3.on(PutObjectCommand).resolves({})
     const storage = await provider()
     expect(await storage.uploadObject(ref, 'x', {})).toBeUndefined()
@@ -507,14 +507,14 @@ describe('the storage contract on S3, as every adapter keeps it', () => {
     expect(await storage.uploadObject(ref, 'x', { ifVersion: '"e"' })).toBeUndefined()
   })
 
-  it('STOR-9: neither URL sends a request, so neither needs the object to exist', async () => {
+  it('CONTRACT.STORAGE-9: neither URL sends a request, so neither needs the object to exist', async () => {
     const storage = await provider()
     await storage.getPublicURL({ bucket: 'b', name: 'never-written' })
     await storage.getSignedURL({ bucket: 'b', name: 'never-written' }, new Date(Date.now() + 60_000))
     expect(s3.calls()).toHaveLength(0)
   })
 
-  it('STOR-10: a move and a delete resolve to undefined', async () => {
+  it('CONTRACT.STORAGE-10: a move and a delete resolve to undefined', async () => {
     s3.on(CopyObjectCommand).resolves({})
     s3.on(DeleteObjectCommand).resolves({})
     s3.on(HeadObjectCommand).resolves({})
@@ -550,7 +550,7 @@ describe('a denial by S3', () => {
     ['moveDirectory copy', directory, failure => { listed(); s3.on(CopyObjectCommand).rejects(failure) }, async storage => await storage.moveDirectory(directory, 'e/')]
   ]
 
-  it('STOR-17, OBJ-3, OBJ-6, OBJ-7, OBJ-10, OBJ-11, OBJ-12: S3 403 and AccessDenied reject with StorageAccessDeniedError preserving cause', async () => {
+  it('CONTRACT.STORAGE-17, AWS.STORAGE-3, AWS.STORAGE-6, AWS.STORAGE-7, AWS.STORAGE-10, AWS.STORAGE-11, AWS.STORAGE-12: S3 403 and AccessDenied reject with StorageAccessDeniedError preserving cause', async () => {
     const storage = await provider()
     for (const [name, denied, arrange, call] of cases) {
       for (const failure of [awsError('Forbidden', 403), awsError('AccessDenied', 400)]) {
@@ -564,7 +564,7 @@ describe('a denial by S3', () => {
     }
   })
 
-  it('STOR-17, OBJ-10, OBJ-12: a key DeleteObjects denies rejects naming the key, with the failure as cause', async () => {
+  it('CONTRACT.STORAGE-17, AWS.STORAGE-10, AWS.STORAGE-12: a key DeleteObjects denies rejects naming the key, with the failure as cause', async () => {
     const storage = await provider()
     const failure = { Key: 'd/1', Code: 'AccessDenied', Message: 'denied' }
     listed()
@@ -578,7 +578,7 @@ describe('a denial by S3', () => {
     await expect(storage.deleteDirectory(directory)).rejects.toThrow(exactly('storage/access-denied: b/d/'))
   })
 
-  it('STOR-15, OBJ-12: an error that is not a denial propagates unchanged from every method', async () => {
+  it('CONTRACT.STORAGE-15, AWS.STORAGE-12: an error that is not a denial propagates unchanged from every method', async () => {
     const storage = await provider()
     const failure = awsError('InternalError', 500)
     for (const [name, , arrange, call] of cases) {

@@ -6,7 +6,7 @@ status: implemented
 commits: [035607d6, e21aecff, e0258434]
 audit: [NS1, NS2]
 depends: [39, 52]
-architecture: [architecture/components.md, architecture/authorization.md]
+architecture: [architecture/components/README.md, architecture/authorization.md]
 changes: [PUB-7 compatible, PGE-6 compatible, PGE-10 compatible, PGE-13 added]
 commit-subject: "perf(core): deduplicate and parallelize page and admin storage reads (RFC-0054)"
 ---

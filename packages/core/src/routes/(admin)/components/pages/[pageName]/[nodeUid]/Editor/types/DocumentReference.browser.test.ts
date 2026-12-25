@@ -142,7 +142,7 @@ const deferred = <T>(): { promise: Promise<T>, resolve: (value: T) => void } => 
 }
 
 describe('picking documents', () => {
-  it('PGE-16: one Choose button per accepted collection the user can read, none when it is full', async () => {
+  it('COMPONENTS.PAGE-16: one Choose button per accepted collection the user can read, none when it is full', async () => {
     await open({ value: [], pickable: ['a', 'b'], maxItems: 2 })
     expect(chooseLinks().map(link => link.textContent?.trim())).toEqual(['Choose from a', 'Choose from b'])
     for (const link of chooseLinks()) expect(link.getAttribute('href')).toMatch(/^\/collections\/[ab]\?selectionId=[0-9a-f-]{36}$/)
@@ -156,7 +156,7 @@ describe('picking documents', () => {
     expect(chooseLinks()).toEqual([])
   })
 
-  it('PGE-16: the picker gets the room left and that collection\'s ids; the selection replaces that collection\'s references', async () => {
+  it('COMPONENTS.PAGE-16: the picker gets the room left and that collection\'s ids; the selection replaces that collection\'s references', async () => {
     const value = [reference('a', '1'), reference('b', '2'), reference('a', '3')]
     pickedDocument.mockImplementation(async picked => ({ ...picked, state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Picked four' }] }))
     const editor = await open({ value, pickable: ['a', 'b'], maxItems: 3 })
@@ -177,7 +177,7 @@ describe('picking documents', () => {
     expect(untouched.sent()).toEqual([])
   })
 
-  it('PGE-16, PCK-2: a picker opened before its collection lost its room is closed, never given a limit', async () => {
+  it('COMPONENTS.PAGE-16, COLLECTIONS.PICKER-2: a picker opened before its collection lost its room is closed, never given a limit', async () => {
     await open({ value: [], pickable: ['a', 'b'], maxItems: 2 })
     const stale = new BroadcastChannel(selectionIdOf(page.getByRole('link', { name: 'Choose from b' }).element()))
     channels.push(stale)
@@ -196,7 +196,7 @@ describe('picking documents', () => {
     expect(answers.map(answer => answer.eventName)).toEqual(['selectionKill'])
   })
 
-  it('PGE-16: each button has its own selectionId', async () => {
+  it('COMPONENTS.PAGE-16: each button has its own selectionId', async () => {
     await open({ value: [], pickable: ['a', 'b'] })
 
     const ids = chooseLinks().map(selectionIdOf)
@@ -210,7 +210,7 @@ describe('picking documents', () => {
 const TAGS = ['x', 'y', 'z', 'w', 'v']
 
 describe('the referenced documents', () => {
-  it('PGE-17: a reference shows loading, then its document, or a warning', async () => {
+  it('COMPONENTS.PAGE-17: a reference shows loading, then its document, or a warning', async () => {
     const documents = deferred<ReferencedDocument[]>()
     await open({
       value: [reference('a', '1'), reference('a', '2'), reference('c', '3'), reference('a', '4')],
@@ -238,7 +238,7 @@ describe('the referenced documents', () => {
     expect(page.getByText('Loading a/1…').elements()).toHaveLength(0)
   })
 
-  it('PGE-17: a reference picked before the node was shown again shows its document, though it is not saved', async () => {
+  it('COMPONENTS.PAGE-17: a reference picked before the node was shown again shows its document, though it is not saved', async () => {
     pickedDocument.mockImplementation(async picked => ({ ...picked, state: 'found', fields: [{ name: 'title', kind: 'string', value: 'Picked' }] }))
 
     await open({
@@ -251,7 +251,7 @@ describe('the referenced documents', () => {
     expect(pickedDocument.mock.calls).toEqual([[{ collection: 'a', id: '2' }]])
   })
 
-  it('PGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked', async () => {
+  it('COMPONENTS.PAGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked', async () => {
     await open({
       value: [reference('b', '1'), reference('a', '2')],
       accepted: ['a'],
@@ -270,7 +270,7 @@ describe('the referenced documents', () => {
     expect(page.getByRole('link', { name: 'Open 2' }).elements()).toHaveLength(0)
   })
 
-  it('PGE-17: Remove takes one reference out', async () => {
+  it('COMPONENTS.PAGE-17: Remove takes one reference out', async () => {
     const editor = await open({ value: [reference('a', '1'), reference('b', '2'), reference('a', '3')] })
 
     await page.getByRole('button', { name: 'Remove a/1' }).click()
@@ -291,7 +291,7 @@ async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', ind
 }
 
 describe('ordering the references', () => {
-  it('PGE-16, PGE-17, PGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order', async () => {
+  it('COMPONENTS.PAGE-16, COMPONENTS.PAGE-17, COMPONENTS.PAGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order', async () => {
     const editor = await open({ value: [reference('a', '1'), reference('b', '1'), reference('a', '2')], pickable: ['a', 'b'] })
     for (const handle of ['Drag a/1', 'Drag b/1', 'Drag a/2']) {
       const button = page.getByRole('button', { name: handle }).element()

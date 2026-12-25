@@ -175,7 +175,7 @@ function verify<T extends JsonValue> (
     return { valid: false, reason: `envelope-wrong-type: expected ${expectedType}, found ${envelope.type}` }
   }
 
-  // ENV-6
+  // SIGNING.ENVELOPE-6
   if (envelope.alg !== key.alg) {
     return {
       valid: false,

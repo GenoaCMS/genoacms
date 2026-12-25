@@ -20,7 +20,7 @@ import { permissionOptions, principalKey, render, renderKey } from './declaratio
  * of a bucket that does not exist. Both are chosen from a list here, so neither is expressible.
  */
 
-/** CLI-11 */
+/** CLI.COMMAND-11 */
 function offeredProviders (authentication) {
   const declared = Object.keys(authentication?.providers ?? {})
   return authentication?.passkeys === undefined ? declared : [...declared, 'passkey']

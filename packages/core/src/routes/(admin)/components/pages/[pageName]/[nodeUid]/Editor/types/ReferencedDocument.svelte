@@ -18,7 +18,7 @@
 
   type Unread = Exclude<ReferencedDocument, { state: 'found' }>
 
-  // PGE-17
+  // COMPONENTS.PAGE-17
   function warningOf (read: Unread): string {
     switch (read.state) {
       case 'no-collection': return `Collection ${read.collection} no longer exists`

@@ -19,7 +19,7 @@ interface RuleContext {
   readonly slots: readonly ProviderSlot[]
 }
 
-/** A well-formed provider entry whose descriptor loaded; the only kind LDR-3 to LDR-7 and LDR-13 look at. */
+/** A well-formed provider entry whose descriptor loaded; the only kind CONFIG.LOADER-3 to CONFIG.LOADER-7 and CONFIG.LOADER-13 look at. */
 interface ResolvedSlot {
   readonly slot: ProviderSlot
   readonly entry: WellFormedEntry
@@ -71,36 +71,36 @@ const recordAt = (config: Record<string, unknown>, stanza: string, key: string):
 const providerCount = (config: Record<string, unknown>, stanza: string): number =>
   Object.keys(recordAt(config, stanza, 'providers') ?? {}).length
 
-// LDR-1
+// CONFIG.LOADER-1
 const missingStanzas = (ctx: RuleContext): ConfigIssue[] => REQUIRED_STANZAS
   .filter(stanza => !isPlainObject(ctx.config[stanza]))
   .map(stanza => issue('config/missing-stanza', stanza, 'is required and must be an object'))
 
-// LDR-1
+// CONFIG.LOADER-1
 function mayBeWithoutProviders (config: Record<string, unknown>, stanza: string): boolean {
   const authentication = config.authentication
   return stanza === 'authentication' && isPlainObject(authentication) &&
     Object.hasOwn(authentication, 'passkeys') && isPlainObject(authentication.providers)
 }
 
-// LDR-1
+// CONFIG.LOADER-1
 const missingProviders = (ctx: RuleContext): ConfigIssue[] => REQUIRED_PROVIDER_STANZAS
   .filter(stanza => isPlainObject(ctx.config[stanza]) && providerCount(ctx.config, stanza) === 0)
   .filter(stanza => !mayBeWithoutProviders(ctx.config, stanza))
   .map(stanza => issue('config/missing-providers', `${stanza}.providers`, 'at least one provider is required'))
 
-// LDR-1
+// CONFIG.LOADER-1
 const invalidProviderEntries = (ctx: RuleContext): ConfigIssue[] => ctx.slots
   .filter(slot => !isWellFormedEntry(slot.value))
   .map(slot => issue('config/invalid-provider-entry', slot.path, "must be { adapter: '<descriptor specifier>', options: { … } }"))
 
-// LDR-2
+// CONFIG.LOADER-2
 function numberProblem (value: number): string | undefined {
   if (Object.is(value, -0)) return 'is -0, which JSON cannot represent'
   return Number.isFinite(value) ? undefined : `is ${value}, which JSON cannot represent`
 }
 
-// LDR-2
+// CONFIG.LOADER-2
 function serializationProblem (value: unknown): string | undefined {
   if (value === undefined) return 'is undefined: remove the key or give it a value'
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return undefined
@@ -115,7 +115,7 @@ function serializationProblem (value: unknown): string | undefined {
 const symbolKeys = (value: unknown): symbol[] =>
   Array.isArray(value) || isPlainObject(value) ? Object.getOwnPropertySymbols(value) : []
 
-// LDR-2
+// CONFIG.LOADER-2
 function serializationIssues (value: unknown, path: string): ConfigIssue[] {
   const problem = serializationProblem(value)
   if (problem !== undefined) return [issue('config/not-serializable', path, problem)]
@@ -132,13 +132,13 @@ function unserializableValues (ctx: RuleContext): ConfigIssue[] {
   return found
 }
 
-// LDR-3
+// CONFIG.LOADER-3
 const kindMismatches = (ctx: RuleContext): ConfigIssue[] => resolvedSlots(ctx)
   .filter(({ slot, loaded }) => loaded.descriptor.kind !== slot.kind)
   .map(({ slot, loaded }) => issue('config/kind-mismatch', `${slot.path}.adapter`,
     `${loaded.specifier} is a ${loaded.descriptor.kind} adapter, configured under ${slot.stanza}`))
 
-// LDR-4
+// CONFIG.LOADER-4
 function validationReasons ({ entry, loaded }: ResolvedSlot): string[] {
   if (loaded.descriptor.validate === undefined) return []
   try {
@@ -152,14 +152,14 @@ const invalidOptions = (ctx: RuleContext): ConfigIssue[] => resolvedSlots(ctx)
   .flatMap(resolved => validationReasons(resolved)
     .map(reason => issue('config/invalid-options', `${resolved.slot.path}.options`, reason)))
 
-// LDR-5
+// CONFIG.LOADER-5
 const bareSecrets = (ctx: RuleContext): ConfigIssue[] => resolvedSlots(ctx)
   .flatMap(({ slot, entry, loaded }) => Object.keys(loaded.descriptor.secretOptions ?? {})
     .filter(key => Object.hasOwn(entry.options, key) && !isReference(entry.options[key]))
     .map(key => issue('config/bare-secret', `${slot.path}.options.${key}`,
       'is a credential field: use secret(), env() or inline(), not a bare value')))
 
-// LDR-6
+// CONFIG.LOADER-6
 function referencePlaces (ctx: RuleContext): { allowed: Set<string>, skipped: Set<string> } {
   const allowed = new Set<string>()
   const skipped = new Set(ctx.slots.map(slot => slot.path))
@@ -183,19 +183,19 @@ function misplacedReferences (ctx: RuleContext): ConfigIssue[] {
   return found
 }
 
-// LDR-7
+// CONFIG.LOADER-7
 const bootstrapSecrets = (ctx: RuleContext): ConfigIssue[] => resolvedSlots(ctx)
   .filter(({ slot }) => slot.stanza === 'secrets')
   .flatMap(({ slot, entry }) => collect(entry.options, `${slot.path}.options`, isSecretRef))
   .map(({ path }) => issue('config/bootstrap-secret', path,
     'the secrets provider cannot be configured with secret(): nothing exists yet to resolve it; use env() or inline()'))
 
-// LDR-8
+// CONFIG.LOADER-8
 const invalidSecretKeys = (ctx: RuleContext): ConfigIssue[] => collect(ctx.config, '', isSecretRef)
   .filter(({ value }) => !SECRET_KEY_PATTERN.test((value as { $secret: string }).$secret))
   .map(({ path }) => issue('config/invalid-secret-key', path, `secret key must match ${SECRET_KEY_PATTERN.source}`))
 
-// LDR-9
+// CONFIG.LOADER-9
 function secretsProviderCount (ctx: RuleContext): ConfigIssue[] {
   if (!isPlainObject(ctx.config.secrets)) return []
   const count = providerCount(ctx.config, 'secrets')
@@ -203,7 +203,7 @@ function secretsProviderCount (ctx: RuleContext): ConfigIssue[] {
   return [issue('config/secrets-provider-count', 'secrets.providers', `exactly one provider is allowed, found ${count}`)]
 }
 
-// LOG-4
+// ACTIVITY.LOG-4
 function loggingProviderCount (ctx: RuleContext): ConfigIssue[] {
   const logging = ctx.config.logging
   if (logging === undefined) return []
@@ -212,13 +212,13 @@ function loggingProviderCount (ctx: RuleContext): ConfigIssue[] {
   return [issue('config/logging-provider-count', 'logging.providers', `exactly one provider is allowed, found ${providers}`)]
 }
 
-// LDR-10
+// CONFIG.LOADER-10
 const SECRETS_PREFIX_MAX_LENGTH = 64
 
 const isSecretsPrefix = (value: unknown): boolean =>
   typeof value === 'string' && value.length <= SECRETS_PREFIX_MAX_LENGTH && SECRETS_PREFIX_PATTERN.test(value)
 
-// LDR-22
+// CONFIG.LOADER-22
 function invalidSecretsPrefix (ctx: RuleContext): ConfigIssue[] {
   const secrets = ctx.config.secrets
   if (!isPlainObject(secrets) || !Object.hasOwn(secrets, 'prefix') || isSecretsPrefix(secrets.prefix)) return []
@@ -245,7 +245,7 @@ function unknownProviders (ctx: RuleContext): ConfigIssue[] {
   ]
 }
 
-// LDR-11
+// CONFIG.LOADER-11
 function unknownDefaultBucket (ctx: RuleContext): ConfigIssue[] {
   const storage = ctx.config.storage
   if (!isPlainObject(storage)) return []
@@ -254,7 +254,7 @@ function unknownDefaultBucket (ctx: RuleContext): ConfigIssue[] {
   return known ? [] : [issue('config/unknown-bucket', 'storage.defaultBucket', 'must name a key of storage.buckets')]
 }
 
-// LDR-12
+// CONFIG.LOADER-12
 function integerKeys (ctx: RuleContext): ConfigIssue[] {
   const keyed = [
     ...ctx.slots.map(slot => ({ key: slot.key, path: slot.path })),
@@ -267,12 +267,12 @@ function integerKeys (ctx: RuleContext): ConfigIssue[] {
       'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'))
 }
 
-// LDR-24
+// CONFIG.LOADER-24
 const invalidProviderLabels = (ctx: RuleContext): ConfigIssue[] => ctx.slots
   .filter(({ stanza, value }) => stanza === 'authentication' && isPlainObject(value) && Object.hasOwn(value, 'label') && !isLabel(value.label))
   .map(({ path }) => issue('config/invalid-label', `${path}.label`, LABEL_RULE))
 
-// LDR-13
+// CONFIG.LOADER-13
 const developmentOnlyInProduction = (ctx: RuleContext): ConfigIssue[] => ctx.mode !== 'production'
   ? []
   : resolvedSlots(ctx)
@@ -280,7 +280,7 @@ const developmentOnlyInProduction = (ctx: RuleContext): ConfigIssue[] => ctx.mod
     .map(({ slot, loaded }) => issue('config/development-only', `${slot.path}.adapter`,
       `${loaded.specifier} is for development only; a production build cannot use it`))
 
-// LDR-14
+// CONFIG.LOADER-14
 function inlineValues (ctx: RuleContext): ConfigIssue[] {
   if (ctx.mode !== 'production') return []
   const code = ctx.forbidInline ? 'config/inline-forbidden' : 'config/inline'
@@ -289,16 +289,16 @@ function inlineValues (ctx: RuleContext): ConfigIssue[] {
     .map(({ path }) => issue(code, path, 'is inline: this value is written into the build'))
 }
 
-// AGT-1, AGT-5
+// AGENT.ACCOUNT-1, AGENT.ACCOUNT-5
 const agentRules = (ctx: RuleContext): ConfigIssue[] => agentIssues(ctx)
 
-// LDR-25
+// CONFIG.LOADER-25
 const passkeyRules = (ctx: RuleContext): ConfigIssue[] => passkeyIssues(ctx)
 
-// TIR-1, RES-1
+// ACCESS.DECLARATION-1, ACCESS.RESOLUTION-1
 const principalRules = (ctx: RuleContext): ConfigIssue[] => principalIssues(ctx)
 
-// LDR-23
+// CONFIG.LOADER-23
 const webhookRules = (ctx: RuleContext): ConfigIssue[] => webhookIssues(ctx)
 
 const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [

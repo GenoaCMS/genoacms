@@ -30,12 +30,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     settle(getUserComponentHeaderDepth(ctx, componentId)),
     settle(getUserPublishedComponent(ctx, componentId))
   ])
-  if (!read) error(404, 'No such component') // CMP-7, ND14
+  if (!read) error(404, 'No such component') // COMPONENTS.CATALOG-7, COMPONENTS.D-14
 
   return {
     id: componentId,
     componentHeader: read.header,
-    collections: getCollectionReferences(), // CMP-14
+    collections: getCollectionReferences(), // COMPONENTS.CATALOG-14
     version: read.version ?? '',
     publishedAt: settledValue(published)?.publishedAt,
     ...settledValue(depth)

@@ -107,7 +107,7 @@ beforeEach(() => {
 })
 
 describe('publishing', () => {
-  it('PUB-1: a prebuilt component writes the publication and then the pointer, and no definition', async () => {
+  it('COMPONENTS.PUBLICATION-1: a prebuilt component writes the publication and then the pointer, and no definition', async () => {
     storeComponent(prebuilt)
 
     const { record } = await publishComponent(order(prebuilt.uid), 'publisher-7')
@@ -117,13 +117,13 @@ describe('publishing', () => {
     expect(memory.has(definitionPath(prebuilt.uid))).toBe(false)
   })
 
-  it('PUB-1: a component with no header is refused with components/no-such-component and nothing is written', async () => {
+  it('COMPONENTS.PUBLICATION-1: a component with no header is refused with components/no-such-component and nothing is written', async () => {
     await expect(publishUserComponent(publisher, order(UUID))).rejects.toThrow(`components/no-such-component: ${UUID} does not exist.`)
 
     expect(memory.names()).toEqual([])
   })
 
-  it('PUB-1: the permissions are checked first, and nothing is written before the last step', async () => {
+  it('COMPONENTS.PUBLICATION-1: the permissions are checked first, and nothing is written before the last step', async () => {
     storeComponent(prebuilt)
     storeComponent(dynamic, 'return eval("1")')
     const before = memory.snapshot()
@@ -134,7 +134,7 @@ describe('publishing', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('PUB-1, PUB-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
+  it('COMPONENTS.PUBLICATION-1, COMPONENTS.PUBLICATION-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeComponent(header(dynamic.uid, 'Hero', [{ ...attribute.string('heading', 'heading'), name: '' }], 'dynamic'), 'return heading')
     memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake'))
@@ -146,7 +146,7 @@ describe('publishing', () => {
     expect(publicationsOf(dynamic.uid)).toEqual([])
   })
 
-  it('PUB-1: the publisher is the principal\'s subject, never a value of the request', async () => {
+  it('COMPONENTS.PUBLICATION-1: the publisher is the principal\'s subject, never a value of the request', async () => {
     storeComponent(prebuilt)
 
     const { record } = await publishUserComponent(publisher, { ...order(prebuilt.uid), publisherId: 'someone-else' } as never)
@@ -157,7 +157,7 @@ describe('publishing', () => {
     expect(readFlatted(pointerPath(prebuilt.uid)).publisherId).toBe('publisher-7')
   })
 
-  it('PUB-1: the publication id is a random UUID, and the time is milliseconds since epoch', async () => {
+  it('COMPONENTS.PUBLICATION-1: the publication id is a random UUID, and the time is milliseconds since epoch', async () => {
     storeComponent(prebuilt)
     const started = Date.now()
 
@@ -168,7 +168,7 @@ describe('publishing', () => {
     expect(record.publishedAt).toBeLessThanOrEqual(Date.now())
   })
 
-  it('PUB-1: the security policy is read once for a dynamic component', async () => {
+  it('COMPONENTS.PUBLICATION-1: the security policy is read once for a dynamic component', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeFake()
 
@@ -181,13 +181,13 @@ describe('publishing', () => {
 describe('no change, no publication', () => {
   const refusal = 'Nothing has changed since the last publication: neither the component\'s description nor, where it has one, its code.'
 
-  it('PUB-2: a component with no pointer may be published', async () => {
+  it('COMPONENTS.PUBLICATION-2: a component with no pointer may be published', async () => {
     storeComponent(prebuilt)
 
     await expect(publishComponent(order(prebuilt.uid), 'p')).resolves.toBeDefined()
   })
 
-  it('PUB-2: an unchanged component is refused with the stated message and nothing is written', async () => {
+  it('COMPONENTS.PUBLICATION-2: an unchanged component is refused with the stated message and nothing is written', async () => {
     storeComponent(prebuilt)
     await publishComponent(order(prebuilt.uid), 'p')
     const before = memory.snapshot()
@@ -196,7 +196,7 @@ describe('no change, no publication', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('PUB-2: a changed description may be published, a changed body of a dynamic component may be published', async () => {
+  it('COMPONENTS.PUBLICATION-2: a changed description may be published, a changed body of a dynamic component may be published', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeFake()
     await publishComponent(order(dynamic.uid), 'p')
@@ -212,14 +212,14 @@ describe('no change, no publication', () => {
     await expect(publishComponent(order(dynamic.uid), 'p')).resolves.toBeDefined()
   })
 
-  it('PUB-2: the digest is the lowercase hex of SHA-256 over the RFC 8785 form of type, name, attributes and attributeOrder', () => {
+  it('COMPONENTS.PUBLICATION-2: the digest is the lowercase hex of SHA-256 over the RFC 8785 form of type, name, attributes and attributeOrder', () => {
     const described = header(UUID, 'Card', [attribute.string('heading', 'heading'), attribute.number('n', 'count')])
     const form = canonical({ type: described.type, name: described.name, attributes: described.attributes, attributeOrder: described.attributeOrder })
 
     expect(describingDigest(described as never)).toBe(createHash('sha256').update(form).digest('hex'))
   })
 
-  it('PUB-2: a pointer whose digest differs allows publishing, whatever else it says', async () => {
+  it('COMPONENTS.PUBLICATION-2: a pointer whose digest differs allows publishing, whatever else it says', async () => {
     storeComponent(prebuilt)
     storePublication(prebuilt.uid)
 
@@ -228,7 +228,7 @@ describe('no change, no publication', () => {
 })
 
 describe('analysis and compilation', () => {
-  it('PUB-3: the adapter of the definition\'s language analyzes and compiles with the shape, the first platform and the one policy reading', async () => {
+  it('COMPONENTS.PUBLICATION-3: the adapter of the definition\'s language analyzes and compiles with the shape, the first platform and the one policy reading', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeFake()
 
@@ -252,7 +252,7 @@ describe('analysis and compilation', () => {
     ['analysis', { analysis: [{ type: 'language-rule', severity: 'fatal', rule: 'r', message: 'bad thing', line: 3, column: 9 }] }, 'bad thing (line 3, column 9)'],
     ['analysis', { analysis: [{ type: 'language-rule', severity: 'fatal', rule: 'r', message: 'bad thing' }] }, 'bad thing'],
     ['compilation', { compiled: { diagnostics: [{ type: 'language-rule', severity: 'fatal', rule: 'r', message: 'cannot build', line: 1 }] } }, 'cannot build (line 1)']
-  ])('PUB-3: the first fatal diagnostic of %s refuses the publication with its message and writes nothing', async (_stage, over, message) => {
+  ])('COMPONENTS.PUBLICATION-3: the first fatal diagnostic of %s refuses the publication with its message and writes nothing', async (_stage, over, message) => {
     fakes.adapters.fake = fakeAdapter(over as never)
     storeFake()
     const before = memory.snapshot()
@@ -261,7 +261,7 @@ describe('analysis and compilation', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('PUB-3: an adapter with no platform refuses, as does a compilation with no code and no fatal diagnostic', async () => {
+  it('COMPONENTS.PUBLICATION-3: an adapter with no platform refuses, as does a compilation with no code and no fatal diagnostic', async () => {
     fakes.adapters.fake = fakeAdapter({ platforms: [] })
     storeFake()
     await expect(publishComponent(order(dynamic.uid), 'p')).rejects.toThrow("The adapter for 'fake' declares no platform to compile for")
@@ -271,7 +271,7 @@ describe('analysis and compilation', () => {
     expect(publicationsOf(dynamic.uid)).toEqual([])
   })
 
-  it('PUB-3: the warnings of the analysis are returned to the publisher', async () => {
+  it('COMPONENTS.PUBLICATION-3: the warnings of the analysis are returned to the publisher', async () => {
     const warning = { type: 'language-rule', severity: 'warning', rule: 'w', message: 'careful', line: 2 }
     fakes.adapters.fake = fakeAdapter({ analysis: [warning] })
     storeFake()
@@ -283,7 +283,7 @@ describe('analysis and compilation', () => {
 })
 
 describe('the publication', () => {
-  it('PUB-4: is a genoacms.componentPublication.v1 envelope signed by the current subordinate key, with the stated fields', async () => {
+  it('COMPONENTS.PUBLICATION-4: is a genoacms.componentPublication.v1 envelope signed by the current subordinate key, with the stated fields', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeFake()
     const before = Date.now()
@@ -316,7 +316,7 @@ describe('the publication', () => {
     expect(verify(envelope, 'genoacms.componentPublication.v1', resolution.key).valid).toBe(true)
   })
 
-  it('PUB-4: a prebuilt component\'s publication has no executables key', async () => {
+  it('COMPONENTS.PUBLICATION-4: a prebuilt component\'s publication has no executables key', async () => {
     storeComponent(prebuilt)
 
     const { record } = await publishComponent(order(prebuilt.uid), 'p')
@@ -324,7 +324,7 @@ describe('the publication', () => {
     expect(memory.json(publishedPublicationPath(prebuilt.uid, record.publicationId)).payload).not.toHaveProperty('executables')
   })
 
-  it('PUB-4: refuses a blank uid or name, an infinite timestamp, and ceilings that are not three positive whole numbers', async () => {
+  it('COMPONENTS.PUBLICATION-4: refuses a blank uid or name, an infinite timestamp, and ceilings that are not three positive whole numbers', async () => {
     const { buildComponentPublication } = await import('./payload')
     const subject = { publicationId: 'p', publisherId: 'u', publishedAt: 1, note: '' }
     const bundle = (ceilings: Parsed) => ({ platform: 'web', executableCode: 'x', compiledAt: 1, ceilings })
@@ -345,7 +345,7 @@ describe('the publication', () => {
 })
 
 describe('writing a publication', () => {
-  it('PUB-5: the publication is written once at the path its uid and publicationId name; an existing object fails with components/publication-exists', async () => {
+  it('COMPONENTS.PUBLICATION-5: the publication is written once at the path its uid and publicationId name; an existing object fails with components/publication-exists', async () => {
     storeComponent(prebuilt)
     const { record } = await publishComponent(order(prebuilt.uid), 'p')
     const path = publishedPublicationPath(prebuilt.uid, record.publicationId)
@@ -355,7 +355,7 @@ describe('writing a publication', () => {
     expect(memory.json(path)).toEqual(envelope)
   })
 
-  it('PUB-5: the pointer names the latest publication, and a dynamic component\'s definition records what was compiled', async () => {
+  it('COMPONENTS.PUBLICATION-5: the pointer names the latest publication, and a dynamic component\'s definition records what was compiled', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeFake()
 
@@ -376,7 +376,7 @@ describe('writing a publication', () => {
     expect(publicationsOf(dynamic.uid)).toHaveLength(2)
   })
 
-  it('PUB-5: a pointer read failing with ObjectNotFoundError is no pointer; one that is not valid flatted or does not match fails the read', async () => {
+  it('COMPONENTS.PUBLICATION-5: a pointer read failing with ObjectNotFoundError is no pointer; one that is not valid flatted or does not match fails the read', async () => {
     expect(await getPublishedComponent(UUID)).toBeNull()
 
     memory.set(pointerPath(UUID), 'not flatted')
@@ -388,7 +388,7 @@ describe('writing a publication', () => {
 })
 
 describe('what publishing answers', () => {
-  it('PUB-6: success carries the publication id, the time and the warnings', async () => {
+  it('COMPONENTS.PUBLICATION-6: success carries the publication id, the time and the warnings', async () => {
     const warning = { type: 'language-rule', severity: 'warning', rule: 'w', message: 'careful', line: 2 }
     const unlocated = { type: 'language-rule', severity: 'warning', rule: 'v', message: 'elsewhere' }
     fakes.adapters.fake = fakeAdapter({ analysis: [warning, unlocated] })
@@ -405,14 +405,14 @@ describe('what publishing answers', () => {
     })
   })
 
-  it('PUB-6: an invalid argument is answered Invalid data', async () => {
+  it('COMPONENTS.PUBLICATION-6: an invalid argument is answered Invalid data', async () => {
     for (const argument of [{}, { componentId: 'not-a-uuid', note: '' }, { componentId: UUID, note: 3 }, { componentId: UUID }, { note: '' }]) {
       expect(await publishComponentRemote(argument), JSON.stringify(argument)).toEqual({ status: 'fail', text: 'Invalid data' })
     }
     expect(memory.names()).toEqual([])
   })
 
-  it('PUB-6: publishComponentRemote throws PermissionDeniedError without double-recording ACT-4', async () => {
+  it('COMPONENTS.PUBLICATION-6: publishComponentRemote throws PermissionDeniedError without double-recording ACTIVITY.RECORD-4', async () => {
     storeComponent(prebuilt)
     request.locals = { auth: principal(['components:read']) }
 
@@ -423,7 +423,7 @@ describe('what publishing answers', () => {
     expect(fakes.denialsRecorded).toBe(0)
   })
 
-  it('PUB-6: every other refusal is answered with the error\'s message', async () => {
+  it('COMPONENTS.PUBLICATION-6: every other refusal is answered with the error\'s message', async () => {
     storeComponent(prebuilt)
     request.locals = { auth: publisher }
     const missing = await publishComponentRemote({ componentId: '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', note: '' })

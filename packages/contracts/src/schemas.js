@@ -40,7 +40,7 @@ function globalReference ({ type = 'string', format }) {
   return refType
 }
 
-// Foreign key; the target collection is `x-reference`, leaving `description` for documentation (COL-5)
+// Foreign key; the target collection is `x-reference`, leaving `description` for documentation (COLLECTIONS.CATALOG-5)
 function reference ({ type = 'string', format, collection }) {
   const refType = {
     type,

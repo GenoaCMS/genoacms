@@ -73,7 +73,7 @@ const getComponentDefinitionDepth = async (
  */
 const objectOf = (reference: ComponentReference): string => `component source ${reference}`
 
-/** HIS-2: the version the stored definition has now, which is what a successful write has just made. */
+/** COMPONENTS.HISTORY-2: the version the stored definition has now, which is what a successful write has just made. */
 const currentVersion = async (reference: ComponentReference): Promise<string | undefined> =>
   (await getComponentDefinitionVersioned(reference)).version
 

@@ -10,14 +10,14 @@ import { loadModule, entryFunction } from './module.js'
  */
 
 describe('loading a module', () => {
-  it('RND-2: evaluates source and yields its exports', async () => {
+  it('SDK.RENDER-2: evaluates source and yields its exports', async () => {
     const loaded = await loadModule('export function Hero () { return "hi" }')
 
     expect(loaded.ok).toBe(true)
     expect(loaded.ok && typeof loaded.value.Hero).toBe('function')
   })
 
-  it('RND-2: reports a module that throws while evaluating, rather than raising', async () => {
+  it('SDK.RENDER-2: reports a module that throws while evaluating, rather than raising', async () => {
     // A verified artifact is still code that can be wrong. One component's mistake must not become
     // the whole page's exception.
     const loaded = await loadModule('throw new Error("boom")')
@@ -26,14 +26,14 @@ describe('loading a module', () => {
     expect(!loaded.ok && loaded.reason).toContain('module-evaluation-failed')
   })
 
-  it('RND-2: reports source that is not valid JavaScript', async () => {
+  it('SDK.RENDER-2: reports source that is not valid JavaScript', async () => {
     const loaded = await loadModule('export function (')
 
     expect(loaded.ok).toBe(false)
     expect(!loaded.ok && loaded.reason).toContain('module-evaluation-failed')
   })
 
-  it('RND-2: uses a loader the consumer supplies instead of choosing one', async () => {
+  it('SDK.RENDER-2: uses a loader the consumer supplies instead of choosing one', async () => {
     // The seam a pluggable loader needs: a consumer whose policy forbids both URL schemes, or who runs components
     // inside a worker, supplies its own way of turning source into a module.
     const loaded = await loadModule('ignored', async () => ({ Hero: () => 'from the consumer' }))
@@ -41,7 +41,7 @@ describe('loading a module', () => {
     expect(loaded.ok && (loaded.value.Hero as () => string)()).toBe('from the consumer')
   })
 
-  it('RND-2: does not leak a rejection from a consumer-supplied loader', async () => {
+  it('SDK.RENDER-2: does not leak a rejection from a consumer-supplied loader', async () => {
     const loaded = await loadModule('ignored', async () => { throw new Error('no') })
 
     expect(loaded.ok).toBe(false)
@@ -56,14 +56,14 @@ describe('reaching the entry function', () => {
    * the component's name.
    */
 
-  it('RND-2: finds the default export', async () => {
+  it('SDK.RENDER-2: finds the default export', async () => {
     const loaded = await loadModule('export default function component () { return "hi" }')
     const entry = loaded.ok ? entryFunction(loaded.value) : undefined
 
     expect(entry?.ok === true && (entry.value as () => string)()).toBe('hi')
   })
 
-  it('RND-2: refuses a bundle whose entry is declared but not exported', async () => {
+  it('SDK.RENDER-2: refuses a bundle whose entry is declared but not exported', async () => {
     // Still reachable, and still an artifact that is correctly signed and cannot be run. A body that
     // compiled is wrapped in the emitted declaration, so this is the shape of a bundle assembled by
     // something other than the CMS.
@@ -74,14 +74,14 @@ describe('reaching the entry function', () => {
     expect(entry?.ok === false && entry.reason).toContain('no default export')
   })
 
-  it('RND-2: refuses a default export that is not callable', async () => {
+  it('SDK.RENDER-2: refuses a default export that is not callable', async () => {
     const loaded = await loadModule('export default "not a component"')
     const entry = loaded.ok ? entryFunction(loaded.value) : undefined
 
     expect(entry?.ok === false && entry.reason).toContain('executable-export-not-a-function')
   })
 
-  it('RND-2: does not accept a named export in place of the default one', async () => {
+  it('SDK.RENDER-2: does not accept a named export in place of the default one', async () => {
     // A bundle exporting `component` without defaulting it is one the emitter did not produce.
     const loaded = await loadModule('export function component () { return "hi" }')
     const entry = loaded.ok ? entryFunction(loaded.value) : undefined

@@ -121,7 +121,7 @@ beforeEach(() => {
 })
 
 describe('passkey-link', () => {
-  test('CLI-23: prints the link as the last line, and the only one outside a terminal', async () => {
+  test('CLI.COMMAND-23: prints the link as the last line, and the only one outside a terminal', async () => {
     core.describePerson.mockResolvedValue(person('filip', '', true))
     answering({ [emailQuestion('filip')]: 'filip@example.com' })
 
@@ -144,7 +144,7 @@ describe('passkey-link', () => {
     assert.equal(process.exit.mock.calls.length, 0)
   })
 
-  test('CLI-23: asks for the subject only in a terminal', async () => {
+  test('CLI.COMMAND-23: asks for the subject only in a terminal', async () => {
     answering({ [SUBJECT_QUESTION]: 'ada' })
 
     await genoaPasskeyLink()
@@ -166,7 +166,7 @@ describe('passkey-link', () => {
     assert.equal(createdWith().length, 1)
   })
 
-  test('CLI-23: asks for the email of a declared person, offering the stored one', async () => {
+  test('CLI.COMMAND-23: asks for the email of a declared person, offering the stored one', async () => {
     const cases = [
       { found: person('filip', 'filip@example.com', true), offered: 'filip@example.com', answer: 'new@example.com' },
       { found: person('linus', '', true), offered: '', answer: 'linus@example.com' }
@@ -195,7 +195,7 @@ describe('passkey-link', () => {
     assert.equal(createdWith()[0][1], undefined)
   })
 
-  test('CLI-23: outside a terminal the email stays as it is', async () => {
+  test('CLI.COMMAND-23: outside a terminal the email stays as it is', async () => {
     inTerminal(false)
     core.describePerson.mockResolvedValue(person('filip', 'filip@example.com', true))
 
@@ -207,7 +207,7 @@ describe('passkey-link', () => {
     assert.equal(createdWith()[0][1], undefined)
   })
 
-  test('CLI-23: a cancelled question changes nothing', async () => {
+  test('CLI.COMMAND-23: a cancelled question changes nothing', async () => {
     core.describePerson.mockResolvedValue(person('filip', 'filip@example.com', true))
     const cases = [
       { args: [], question: SUBJECT_QUESTION },
@@ -225,7 +225,7 @@ describe('passkey-link', () => {
     }
   })
 
-  test('CLI-23: without passkeys in the config it fails before it asks', async () => {
+  test('CLI.COMMAND-23: without passkeys in the config it fails before it asks', async () => {
     loadConfig.mockResolvedValue(configWith({ providers: {} }))
 
     await genoaPasskeyLink('filip')

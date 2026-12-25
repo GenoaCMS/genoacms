@@ -6,7 +6,7 @@
   import { nodeReferencedDocuments } from '../page.remote.js'
 
   /**
-   * Editing one node of a page's working copy (PGE-19).
+   * Editing one node of a page's working copy (COMPONENTS.PAGE-19).
    *
    * Holds no state of its own: every edit is a new immutable working copy handed to the editor
    * state, which keeps the unsaved history. The route keys this component on the node and the

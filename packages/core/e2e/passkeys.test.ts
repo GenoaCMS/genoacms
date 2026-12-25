@@ -66,7 +66,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     await removeInstance()
   }, BUILD_TIMEOUT_MS)
 
-  it('XJ1a, CLI-23, PKY-7: the operator makes a setup link for a declared person', async () => {
+  it('PASSKEYS.J-1a, CLI.COMMAND-23, PASSKEYS.KEY-7: the operator makes a setup link for a declared person', async () => {
     const ran = await genoa('passkey-link', PERSON)
 
     expect(ran.code, ran.stderr).toBe(0)
@@ -77,21 +77,21 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     expect(firstLink.split('#')[1]).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })
 
-  it('AUTHN-12, PKY-8: the setup page is served without a session', async () => {
+  it('CONTRACT.SIGNIN-12, PASSKEYS.KEY-8: the setup page is served without a session', async () => {
     const response = await fetch(`${server.origin}/passkey`, { redirect: 'manual' })
     await response.arrayBuffer()
 
     expect(response.status).toBe(200)
   })
 
-  it('XJ2a, PKY-8, PKY-9: a person sets up a passkey from the link', async () => {
+  it('PASSKEYS.J-2a, PASSKEYS.KEY-8, PASSKEYS.KEY-9: a person sets up a passkey from the link', async () => {
     await setUpPasskey(device.page, firstLink, LAPTOP)
 
     await signInButton(device.page).waitFor()
     expect((await device.context.cookies()).find(({ name }) => name === COOKIE_NAME)).toBeUndefined()
   })
 
-  it('CJ1i, AUTHN-18, PKY-4, PKY-5: a person signs in with the passkey', async () => {
+  it('CONTRACT.J-1i, CONTRACT.SIGNIN-18, PASSKEYS.KEY-4, PASSKEYS.KEY-5: a person signs in with the passkey', async () => {
     await signInButton(device.page).click()
     await device.page.waitForURL('**/dashboard')
 
@@ -100,7 +100,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     expect(accessClaims(signedInCookie)).toMatchObject({ sub: PERSON, provider: 'passkey' })
   })
 
-  it('CJ2a, PKY-6: a session signed in with a passkey is renewed', async () => {
+  it('CONTRACT.J-2a, PASSKEYS.KEY-6: a session signed in with a passkey is renewed', async () => {
     const page = await refreshed(signedInCookie)
 
     expect(page.signedIn).toBe(true)
@@ -108,7 +108,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     expect(accessClaims(signedInCookie)).toMatchObject({ sub: PERSON, provider: 'passkey' })
   })
 
-  it('XJ2b, PKY-8: a used link is no longer valid', async () => {
+  it('PASSKEYS.J-2b, PASSKEYS.KEY-8: a used link is no longer valid', async () => {
     const stranger = await freshSession(server)
     try {
       await visit(stranger.page, firstLink)
@@ -121,7 +121,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     }
   })
 
-  it('PKY-3: while the document is damaged nobody signs in and nobody is signed out', async () => {
+  it('PASSKEYS.KEY-3: while the document is damaged nobody signs in and nobody is signed out', async () => {
     await writeObject(PASSKEYS_PATH, 'not a passkey document')
 
     await signInRefusal(UNAVAILABLE)
@@ -131,7 +131,7 @@ describe.skipIf(!enabled).sequential('passkeys through the running server and th
     expect(page.cookie).toBeUndefined()
   })
 
-  it('XJ5a, PKY-14: after a reset the old passkey is refused and a new link works', async () => {
+  it('PASSKEYS.J-5a, PASSKEYS.KEY-14: after a reset the old passkey is refused and a new link works', async () => {
     const reset = await resetPasskeys()
     expect(reset.code, reset.stderr).toBe(0)
 

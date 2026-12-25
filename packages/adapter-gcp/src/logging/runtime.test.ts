@@ -39,20 +39,20 @@ afterEach(() => {
 })
 
 describe('the Cloud Logging runtime', () => {
-  it('CLG-2, COM-4: one client per provider, ADC without credentials', async () => {
+  it('GCP.LOGGING-2, GCP.SHARED-4: one client per provider, ADC without credentials', async () => {
     await runtime.create({ projectId: 'p' }, context)
     await runtime.create({ projectId: 'p', credentials: { client_email: 'e' } as any }, context)
     expect(constructed).toStrictEqual([{ projectId: 'p' }, { projectId: 'p', credentials: { client_email: 'e' } }])
   })
 
-  it('CLG-1: the default log name', async () => {
+  it('GCP.LOGGING-1: the default log name', async () => {
     await (await runtime.create({ projectId: 'p' }, context)).write(record)
     await (await runtime.create({ projectId: 'p', logName: 'audit/x' }, context)).write(record)
     expect(writtenRequest(0).logName).toBe('projects/p/logs/genoacms')
     expect(writtenRequest(1).logName).toBe('projects/p/logs/audit%2Fx')
   })
 
-  it('CLG-3: a record becomes one log entry', async () => {
+  it('GCP.LOGGING-3: a record becomes one log entry', async () => {
     const logging = await runtime.create({ projectId: 'p' }, context)
     await logging.write(record)
     await logging.write({ ...record, labels: undefined })
@@ -66,14 +66,14 @@ describe('the Cloud Logging runtime', () => {
     expect(writtenRequest(1).entries[0].labels).toEqual({ genoacms_category: 'activity' })
   })
 
-  it('CLG-3: a time before 1970 keeps its nanoseconds within a second', async () => {
+  it('GCP.LOGGING-3: a time before 1970 keeps its nanoseconds within a second', async () => {
     const logging = await runtime.create({ projectId: 'p' }, context)
     await logging.write({ ...record, at: -1 })
 
     expect(writtenRequest(0).entries[0].timestamp).toEqual({ seconds: -1, nanos: 999_000_000 })
   })
 
-  it('CLG-3: each severity is written in uppercase', async () => {
+  it('GCP.LOGGING-3: each severity is written in uppercase', async () => {
     const logging = await runtime.create({ projectId: 'p' }, context)
     for (const severity of ['debug', 'info', 'notice', 'warning', 'error'] as const) await logging.write({ ...record, severity })
 
@@ -81,19 +81,19 @@ describe('the Cloud Logging runtime', () => {
       .toEqual(['DEBUG', 'INFO', 'NOTICE', 'WARNING', 'ERROR'])
   })
 
-  it('CLG-3: the payload is the entry\'s data, no more and no less', async () => {
+  it('GCP.LOGGING-3: the payload is the entry\'s data, no more and no less', async () => {
     const payload = { nested: { deep: { text: 'a' } }, list: [1, 'b', { c: true }], nothing: null, empty: {} }
     await (await runtime.create({ projectId: 'p' }, context)).write({ ...record, payload })
 
     expect(objectOf(writtenRequest().entries[0].jsonPayload)).toStrictEqual(payload)
   })
 
-  it('CLG-3: a label cannot replace the category', async () => {
+  it('GCP.LOGGING-3: a label cannot replace the category', async () => {
     await (await runtime.create({ projectId: 'p' }, context)).write({ ...record, labels: { category: 'other' } })
     expect(writtenRequest().entries[0].labels.genoacms_category).toBe('activity')
   })
 
-  it('CLG-4: one write per call, awaited', async () => {
+  it('GCP.LOGGING-4: one write per call, awaited', async () => {
     let finish!: () => void
     writeLogEntries.mockImplementationOnce(async () => await new Promise(resolve => { finish = () => { resolve([{}]) } }))
     const logging = await runtime.create({ projectId: 'p' }, context)
@@ -110,7 +110,7 @@ describe('the Cloud Logging runtime', () => {
     expect(Object.keys(writtenRequest()).sort()).toEqual(['entries', 'logName', 'resource'])
   })
 
-  it('CLG-4, LOGS-3: a failed write rejects with its error', async () => {
+  it('GCP.LOGGING-4, CONTRACT.LOGGING-3: a failed write rejects with its error', async () => {
     const failure = new Error('PERMISSION_DENIED')
     writeLogEntries.mockRejectedValueOnce(failure)
     const logging = await runtime.create({ projectId: 'p' }, context)

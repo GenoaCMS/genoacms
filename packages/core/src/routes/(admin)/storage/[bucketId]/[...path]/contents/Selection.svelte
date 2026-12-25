@@ -20,7 +20,7 @@
   }
 </script>
 
-<!-- BRW-5, BRW-12 -->
+<!-- STORAGE.BROWSER-5, STORAGE.BROWSER-12 -->
 {#if selectAction.isActive && !selection.isEmpty}
     <button type="button" aria-label="Confirm selection" onclick={confirmSelection}
     class="h-full flex items-center px-3">

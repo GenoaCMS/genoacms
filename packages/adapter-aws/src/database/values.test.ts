@@ -6,7 +6,7 @@ class Point {
 }
 
 describe('DynamoDB values', () => {
-  it('DDB-3: writes and reads back every JSON value', () => {
+  it('AWS.DATABASE-3: writes and reads back every JSON value', () => {
     const document = {
       text: 'a',
       integer: 42,
@@ -28,11 +28,11 @@ describe('DynamoDB values', () => {
     expect(fromItem(toItem(document))).toEqual(document)
   })
 
-  it('DDB-3: omits undefined fields', () => {
+  it('AWS.DATABASE-3: omits undefined fields', () => {
     expect(toItem({ a: 1, b: undefined })).toStrictEqual({ a: { N: '1' } })
   })
 
-  it('DDB-3: refuses every other value with its path', () => {
+  it('AWS.DATABASE-3: refuses every other value with its path', () => {
     const refused: Array<[Record<string, unknown>, string]> = [
       [{ a: NaN }, 'a'],
       [{ b: { c: Infinity } }, 'b.c'],
@@ -46,7 +46,7 @@ describe('DynamoDB values', () => {
     }
   })
 
-  it('DDB-3: writes an object without a prototype as a plain object', () => {
+  it('AWS.DATABASE-3: writes an object without a prototype as a plain object', () => {
     const bare = Object.assign(Object.create(null), { a: 1, nested: Object.assign(Object.create(null), { b: 'x' }) })
     expect(toItem({ bare })).toEqual({ bare: { M: { a: { N: '1' }, nested: { M: { b: { S: 'x' } } } } } })
   })

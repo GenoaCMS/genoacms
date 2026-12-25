@@ -8,7 +8,7 @@ const ML_DSA_65_SIGNATURE_BYTES = 3309
 
 const sleep = async (ms) => await new Promise(resolve => { setTimeout(resolve, ms) })
 
-/** A record shaped as core's activity entries are: a signed envelope in `payload` (LOGS-2). */
+/** A record shaped as core's activity entries are: a signed envelope in `payload` (CONTRACT.LOGGING-2). */
 function recordOf (payload = {}) {
   const at = Date.now()
   return {
@@ -55,24 +55,24 @@ function runLoggingConformance (adapter, fixture) {
   }
 
   describe('logging conformance', { timeout: readTimeoutMs + 30_000 }, () => {
-    it('LOGS-2: a written record reads back member for member', async () => {
+    it('CONTRACT.LOGGING-2: a written record reads back member for member', async () => {
       const record = recordOf()
       expect(await writtenAndReadBack(record)).toEqual(record)
     })
 
-    it('LOGS-2: write resolves only once the record is stored', async () => {
+    it('CONTRACT.LOGGING-2: write resolves only once the record is stored', async () => {
       const record = recordOf()
       await adapter.write(record)
       expect(await readBack(record.category)).toBeDefined()
     })
 
-    it('LOGS-2: a record of 64 KiB is stored whole', async () => {
+    it('CONTRACT.LOGGING-2: a record of 64 KiB is stored whole', async () => {
       const record = recordOfExactly(MAX_RECORD_BYTES)
       expect(recordBytes(record)).toBe(MAX_RECORD_BYTES)
       expect(await writtenAndReadBack(record)).toEqual(record)
     })
 
-    it('LOGS-2: the payload is kept intact', async () => {
+    it('CONTRACT.LOGGING-2: the payload is kept intact', async () => {
       const record = recordOf({
         nested: { deeper: { list: [1, 'two', { three: 3 }] } },
         empty: {},

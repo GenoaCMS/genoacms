@@ -12,7 +12,7 @@ import { PublicationPayloadError } from '#lib/script/components/publication/payl
 import { DocumentNotFoundError, DocumentValidationError } from '#lib/script/database/errors.js'
 import { InternalReadOnlyError } from '#lib/script/storage/user.server.js'
 
-/** A refusal a tool raises itself (MCP-4). `message` starts with `code`. */
+/** A refusal a tool raises itself (AGENT.ENDPOINT-4). `message` starts with `code`. */
 class ToolRefusal extends Error {
   readonly code: string
 
@@ -23,7 +23,7 @@ class ToolRefusal extends Error {
   }
 }
 
-// MCP-4, TD9
+// AGENT.ENDPOINT-4, AGENT.D-9
 const REFUSAL_CLASSES = [
   ToolRefusal, PermissionDeniedError, ConflictError, UnversionedError,
   NoSuchComponentError, ComponentDiffError, ComponentCodeError, ComponentInUseError,
@@ -31,7 +31,7 @@ const REFUSAL_CLASSES = [
   PageEditError, DocumentValidationError, DocumentNotFoundError, InternalReadOnlyError
 ]
 
-// MCP-4, TD9
+// AGENT.ENDPOINT-4, AGENT.D-9
 const REFUSAL_CODES = [
   'documents/unreadable-field', 'database/invalid-query', 'database/key-immutable',
   'database/unsupported-value'

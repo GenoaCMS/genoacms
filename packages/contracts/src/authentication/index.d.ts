@@ -14,13 +14,13 @@ import type {
   WebAuthnStep
 } from './types.d.ts'
 
-/** True for a Rejection that follows AUTHN-2, false otherwise. */
+/** True for a Rejection that follows CONTRACT.SIGNIN-2, false otherwise. */
 declare function isRejection (result: unknown): result is Rejection
 
-/** True for a Challenge that follows AUTHN-2, false otherwise. */
+/** True for a Challenge that follows CONTRACT.SIGNIN-2, false otherwise. */
 declare function isChallenge (result: unknown): result is Challenge
 
-/** The first screen and the answering of an adapter that takes an email and a password (AUTHN-14). */
+/** The first screen and the answering of an adapter that takes an email and a password (CONTRACT.SIGNIN-14). */
 declare function passwordSignIn (
   authenticate: (email: string, password: string) => Promise<Identity | Challenge | Rejection>
 ): Pick<Adapter, 'signIn' | 'respond'>

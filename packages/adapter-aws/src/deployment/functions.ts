@@ -41,11 +41,11 @@ export interface FunctionOperations {
   functionUrl: () => Promise<string | undefined>
 }
 
-// LMB-9, WS1
+// AWS.DEPLOYMENT-9, AWS.S-1
 const webAdapterLayer = (region: string): string =>
   `arn:aws:lambda:${region}:${WEB_ADAPTER_ACCOUNT}:layer:LambdaAdapterLayerX86:${WEB_ADAPTER_VERSION}`
 
-// LMB-9, LMB-10
+// AWS.DEPLOYMENT-9, AWS.DEPLOYMENT-10
 function configuration (options: FunctionOptions): {
   Role: string
   Runtime: Runtime
@@ -77,7 +77,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     }
   }
 
-  // LMB-12
+  // AWS.DEPLOYMENT-12
   const failureReason = async (): Promise<string> => {
     const current = await lambda.send(new GetFunctionConfigurationCommand({ FunctionName }))
     return current.LastUpdateStatus === 'Failed'
@@ -85,7 +85,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
       : current.StateReason ?? current.State ?? 'unknown'
   }
 
-  // LMB-12
+  // AWS.DEPLOYMENT-12
   const awaiting = async (wait: () => Promise<unknown>): Promise<void> => {
     try {
       await wait()
@@ -102,7 +102,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     await awaiting(async () => await waitUntilFunctionUpdatedV2({ client: lambda, maxWaitTime: WAIT_SECONDS }, { FunctionName }))
   }
 
-  // LMB-8
+  // AWS.DEPLOYMENT-8
   const lookup = async (): Promise<boolean> => {
     try {
       await lambda.send(new GetFunctionCommand({ FunctionName }))
@@ -113,7 +113,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     }
   }
 
-  // LMB-9, WS3
+  // AWS.DEPLOYMENT-9, AWS.S-3
   const ensurePublicUrl = async (): Promise<void> => {
     await ignoringConflict(async () => await lambda.send(new CreateFunctionUrlConfigCommand({ FunctionName, AuthType: 'NONE', InvokeMode: 'BUFFERED' })))
     await ignoringConflict(async () => await lambda.send(new AddPermissionCommand({
@@ -132,7 +132,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     })))
   }
 
-  // LMB-9
+  // AWS.DEPLOYMENT-9
   const create = async (): Promise<void> => {
     await lambda.send(new CreateFunctionCommand({
       FunctionName,
@@ -144,7 +144,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     await ensurePublicUrl()
   }
 
-  // LMB-11
+  // AWS.DEPLOYMENT-11
   const update = async (): Promise<void> => {
     await lambda.send(new UpdateFunctionCodeCommand({ FunctionName, S3Bucket: options.artifactBucket, S3Key: key }))
     await waitUpdated()
@@ -153,7 +153,7 @@ export function createFunctionOperations (lambda: LambdaClient, options: Functio
     await ensurePublicUrl()
   }
 
-  // LMB-13
+  // AWS.DEPLOYMENT-13
   const functionUrl = async (): Promise<string | undefined> =>
     (await lambda.send(new GetFunctionUrlConfigCommand({ FunctionName }))).FunctionUrl
 

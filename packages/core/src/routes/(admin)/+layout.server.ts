@@ -3,7 +3,7 @@ import { refuseWhileUnavailable } from '#lib/script/authorization/request.server
 
 export const load = async ({ locals }) => {
   if (!locals.user) redirect(303, '/')
-  refuseWhileUnavailable(locals) // ENF-2
+  refuseWhileUnavailable(locals) // ACCESS.CHECK-2
 
   return {
     user: locals.user,

@@ -25,19 +25,19 @@ const mismatch = (member: string): { ok: false, reason: string } =>
   ({ ok: false, reason: `key-file-mismatch: ${entry.keyId} ${member} does not match the key manifest` })
 
 describe('a key file', () => {
-  it('REG-2: accepts the key file of a listed key', async () => {
+  it('SIGNING.REGISTRY-2: accepts the key file of a listed key', async () => {
     const { toKeyFile, parseKeyFile } = await keyFile()
     expect(parseKeyFile(entry, toKeyFile(entry.keyId, 'ML-DSA-65', genuine.publicKey)))
       .toEqual({ ok: true, key: { alg: 'ML-DSA-65', publicKey: genuine.publicKey } })
   })
 
-  it('REG-2: refuses a key file whose key does not have the entry\'s digest', async () => {
+  it('SIGNING.REGISTRY-2: refuses a key file whose key does not have the entry\'s digest', async () => {
     const { toKeyFile, parseKeyFile } = await keyFile()
     expect(parseKeyFile(entry, toKeyFile(entry.keyId, 'ML-DSA-65', other.publicKey)))
       .toEqual(mismatch('publicKey'))
   })
 
-  it('REG-2: refuses a key whose 64-bit id collides but whose digest differs', async () => {
+  it('SIGNING.REGISTRY-2: refuses a key whose 64-bit id collides but whose digest differs', async () => {
     const { toKeyFile, parseKeyFile } = await keyFile()
     const flipped = [...entry.digest.slice(16)].map(digit => digit === '0' ? '1' : '0').join('')
     const colliding: RegisteredKey = { ...entry, digest: `${entry.digest.slice(0, 16)}${flipped}` }
@@ -46,7 +46,7 @@ describe('a key file', () => {
       .toEqual(mismatch('publicKey'))
   })
 
-  it('REG-2: refuses another key id, another algorithm, a key of the wrong length, loose base64 and an extra member', async () => {
+  it('SIGNING.REGISTRY-2: refuses another key id, another algorithm, a key of the wrong length, loose base64 and an extra member', async () => {
     const { toKeyFile, parseKeyFile } = await keyFile()
     const file = { ...toKeyFile(entry.keyId, 'ML-DSA-65', genuine.publicKey) }
     const encoded = toBase64(genuine.publicKey)
@@ -58,7 +58,7 @@ describe('a key file', () => {
     expect(parseKeyFile(entry, { ...file, signature: 'x' })).toEqual(mismatch('shape'))
   })
 
-  it('REG-2: the key file path is the key id under keys/public', async () => {
+  it('SIGNING.REGISTRY-2: the key file path is the key id under keys/public', async () => {
     const { keyFilePath } = await keyFile()
     expect(keyFilePath('0123456789abcdef')).toBe('.genoacms/keys/public/0123456789abcdef.json')
   })

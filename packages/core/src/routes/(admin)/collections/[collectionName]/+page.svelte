@@ -28,7 +28,7 @@
     }
     const fresh = (listing: Listing, next?: string): Loaded => ({ of: listing, documents: [], next })
 
-    // LST-9
+    // COLLECTIONS.LIST-9
     let more: Loaded = $state.raw(untrack(() => fresh(data.documents, data.next)))
     const loaded = $derived(more.of === data.documents ? more : fresh(data.documents, data.next))
     const allDocuments = $derived(appendDocuments(data.documents, loaded.documents))
@@ -42,7 +42,7 @@
     const count = $derived(documentCount(rows.length, loaded.next !== undefined))
     const hasNoMatch = $derived(data.search.length > 0 && rows.length === 0 && loaded.next === undefined)
 
-    // LST-7, LST-9
+    // COLLECTIONS.LIST-7, COLLECTIONS.LIST-9
     const scrolledToTopOf = (_documents: Listing) => (listing: HTMLElement) => { listing.scrollTop = 0 }
 
     async function showMore () {
@@ -84,7 +84,7 @@
       </PermissionGate>
     {/snippet}
   </TopPanel>
-  <!-- LST-1, LST-7, LST-9 -->
+  <!-- COLLECTIONS.LIST-1, COLLECTIONS.LIST-7, COLLECTIONS.LIST-9 -->
   <SearchForm
     searchable={data.searchable}
     search={data.search}

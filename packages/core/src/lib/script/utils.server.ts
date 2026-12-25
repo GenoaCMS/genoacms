@@ -3,7 +3,7 @@ import { Readable } from 'node:stream'
 const bytesOf = (chunk: string | Buffer): Buffer =>
   typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk
 
-/** STS-6 */
+/** STORAGE.BUCKET-6 */
 const streamToString = async (stream: NodeJS.ReadableStream): Promise<string> => {
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(bytesOf(chunk))

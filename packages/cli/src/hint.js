@@ -11,7 +11,7 @@ const runLine = (command, target) => `Run: genoa ${[command, target].filter(Bool
 
 /**
  * The lines naming the default-found config and the production one, or `undefined` when the error
- * is not a refusal of a development-only adapter (CLI-19, LD4).
+ * is not a refusal of a development-only adapter (CLI.COMMAND-19, CLI.D-4).
  *
  * @returns {string[] | undefined}
  */

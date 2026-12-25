@@ -193,7 +193,7 @@ afterEach(() => {
 })
 
 describe('My passkeys', () => {
-  it('PKY-12: the page lists the passkeys with their day, and asks before removing', async () => {
+  it('PASSKEYS.KEY-12: the page lists the passkeys with their day, and asks before removing', async () => {
     await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })
     for (const shown of ['My passkeys', 'Laptop', '2026-12-24', 'Phone', '2026-12-26']) expect(pageText()).toContain(shown)
 
@@ -211,14 +211,14 @@ describe('My passkeys', () => {
     expect(app.sent[0].members.id).toBe(PHONE.id)
   })
 
-  it('PKY-12: the only passkey has no Remove', async () => {
+  it('PASSKEYS.KEY-12: the only passkey has no Remove', async () => {
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
 
     expect(buttonsNamed(ADD)).toHaveLength(1)
     expect(buttonsNamed(REMOVE)).toHaveLength(0)
   })
 
-  it('PKY-12: Add creates the passkey here and shows it in the list', async () => {
+  it('PASSKEYS.KEY-12: Add creates the passkey here and shows it in the list', async () => {
     browserCreating(async () => credential())
     app.answers.push({ type: 'success', status: 200 })
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -258,7 +258,7 @@ describe('My passkeys', () => {
     }
   ]
 
-  it.each(WHILE_CORE_WORKS)('PKY-12: while core works nothing can be pressed again: $name', async ({ work, pressed, working, refusal }) => {
+  it.each(WHILE_CORE_WORKS)('PASSKEYS.KEY-12: while core works nothing can be pressed again: $name', async ({ work, pressed, working, refusal }) => {
     browserCreating(async () => credential())
     const answer = held<unknown>()
     app.answers.push(answer.promise)
@@ -290,7 +290,7 @@ describe('My passkeys', () => {
     { ...WHILE_CORE_WORKS[1], button: () => buttonsNamed(REMOVE)[1], said: REMOVING }
   ]
 
-  it.each(ANNOUNCED)('PKY-12: a screen reader is told what core works on: $name', async ({ work, button, said, refusal }) => {
+  it.each(ANNOUNCED)('PASSKEYS.KEY-12: a screen reader is told what core works on: $name', async ({ work, button, said, refusal }) => {
     browserCreating(async () => credential())
     const answer = held<unknown>()
     app.answers.push(answer.promise)
@@ -316,7 +316,7 @@ describe('My passkeys', () => {
     expect(statusElements()).toEqual(before)
   })
 
-  it('PKY-12, PKY-9: while the browser asks, Add cannot be pressed again', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-9: while the browser asks, Add cannot be pressed again', async () => {
     const asking = held<Credential>()
     const create = browserCreating(async () => await asking.promise)
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -331,7 +331,7 @@ describe('My passkeys', () => {
     expect(app.sent).toEqual([])
   })
 
-  it('PKY-12, PKY-9: without an answer of the browser nothing is submitted', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-9: without an answer of the browser nothing is submitted', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const create = browserCreating(async () => { throw new DOMException('refused', 'NotAllowedError') })
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -346,7 +346,7 @@ describe('My passkeys', () => {
     expect(pageButtons()).toEqual(buttons([ADD], false))
   })
 
-  it('PKY-12, PKY-13: a session that became too old is offered to sign in again', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-13: a session that became too old is offered to sign in again', async () => {
     browserCreating(async () => credential())
     app.answers.push(failure('sign-in-again'))
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
@@ -362,7 +362,7 @@ describe('My passkeys', () => {
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
 
-  it('PKY-12, PKY-8: a browser that cannot create a passkey is told so', async () => {
+  it('PASSKEYS.KEY-12, PASSKEYS.KEY-8: a browser that cannot create a passkey is told so', async () => {
     Object.defineProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON', { configurable: true, writable: true, value: undefined })
 
     await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })
@@ -373,7 +373,7 @@ describe('My passkeys', () => {
     expect(buttonsNamed(REMOVE)).toHaveLength(2)
   })
 
-  it('PKY-13: an old session is offered to sign in again and nothing else', async () => {
+  it('PASSKEYS.KEY-13: an old session is offered to sign in again and nothing else', async () => {
     await show({ passkeys: [LAPTOP, PHONE], recent: false })
 
     for (const shown of ['Laptop', 'Phone', ASK_TO_SIGN_IN]) expect(pageText()).toContain(shown)
@@ -385,7 +385,7 @@ describe('My passkeys', () => {
     await vi.waitFor(() => expect(app.sent.map(({ action }) => action)).toEqual([expect.stringContaining('?/signInAgain')]))
   })
 
-  it('PKY-9, PKY-12: a name that breaks its rule never reaches the device', async () => {
+  it('PASSKEYS.KEY-9, PASSKEYS.KEY-12: a name that breaks its rule never reaches the device', async () => {
     const create = browserCreating(async () => credential())
     await show({ passkeys: [LAPTOP], recent: true, options: OPTIONS })
 
@@ -399,7 +399,7 @@ describe('My passkeys', () => {
     expect(pageButtons()).toEqual(buttons([ADD], false))
   })
 
-  it('PKY-3, PKY-11: a removal during an outage says that passkeys are unavailable', async () => {
+  it('PASSKEYS.KEY-3, PASSKEYS.KEY-11: a removal during an outage says that passkeys are unavailable', async () => {
     app.answers.push({ type: 'failure', status: 409, data: { reason: 'passkeys/unavailable' } })
     await show({ passkeys: [LAPTOP, PHONE], recent: true, options: OPTIONS })
 
@@ -409,7 +409,7 @@ describe('My passkeys', () => {
     await vi.waitFor(() => expect(app.toasts).toEqual([UNAVAILABLE]))
   })
 
-  it('PKY-3: unavailable passkeys are not shown as none', async () => {
+  it('PASSKEYS.KEY-3: unavailable passkeys are not shown as none', async () => {
     await show({ unavailable: true })
 
     expect(pageText()).toContain(UNAVAILABLE)

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** POL-3 */
+  /** SIGNING.POLICY-3 */
   interface Props {
     reason: string
   }

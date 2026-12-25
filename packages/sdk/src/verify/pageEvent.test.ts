@@ -33,7 +33,7 @@ const TREE = {
 const TREE_HEX = '3408ff810bbb017ac68c7981f9ad393ae3f5d2ec99cbecd2839c0fda547cad3b'
 
 describe('a page event\'s payload', () => {
-  it('VFY-4: a payload breaking EVT-1 is refused as malformed', async () => {
+  it('SIGNING.VERIFY-4: a payload breaking WEBHOOKS.EVENT-1 is refused as malformed', async () => {
     const { readPageEvent } = await pageEvents()
     const refusedNaming = async (payload: Record<string, string>, member: string): Promise<void> => {
       expect(readPageEvent(payload), JSON.stringify(payload))
@@ -56,7 +56,7 @@ describe('a page event\'s payload', () => {
     expect(readPageEvent({ ...EVENT, tree: 'home' })).toEqual({ ok: false, reason: 'page-event-malformed: unexpected member tree' })
   })
 
-  it('VFY-4, EVT-2: pageTreeDigest equals core\'s digest of the same tree', async () => {
+  it('SIGNING.VERIFY-4, WEBHOOKS.EVENT-2: pageTreeDigest equals core\'s digest of the same tree', async () => {
     const { pageTreeDigest } = await pageEvents()
 
     expect(pageTreeDigest(TREE)).toBe(TREE_HEX)

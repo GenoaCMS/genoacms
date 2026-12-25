@@ -34,7 +34,7 @@ type SaveResult =
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-// HKS-4
+// WEBHOOKS.SETTINGS-4
 function shownSettings (stored: StoredSettings): ShownSetting[] {
   const declared = declaredSettings()
   const values = effectiveSettings(declared, stored.state === 'stored' ? stored.settings : {})
@@ -70,7 +70,7 @@ async function readUserWebhookScreen (ctx: AuthContext): Promise<WebhookResult<W
   }
 }
 
-// HKS-5
+// WEBHOOKS.SETTINGS-5
 function undeclared (submitted: Record<string, unknown>): Record<string, unknown> {
   const declared = declaredSettings()
   return Object.fromEntries(WEBHOOK_SETTINGS

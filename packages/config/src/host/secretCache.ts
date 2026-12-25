@@ -18,7 +18,7 @@ function createSecretCache (): SecretCache {
       if (cached !== undefined) return await cached
       const fetching = fetch()
       entries.set(key, fetching)
-      // REF-5
+      // SECRETS.REFERENCE-5
       const forget = (): void => { if (entries.get(key) === fetching) entries.delete(key) }
       fetching.then(value => { if (value === undefined) forget() }, forget)
       return await fetching

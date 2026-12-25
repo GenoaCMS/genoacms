@@ -129,7 +129,7 @@ const getUserComponentHeader = async (
   return await getComponentHeader(reference)
 }
 
-/** HIS-2: one component's header with the version a later save must carry. */
+/** COMPONENTS.HISTORY-2: one component's header with the version a later save must carry. */
 const getUserComponentHeaderVersioned = async (
   ctx: AuthContext,
   reference: ComponentHeaderReference

@@ -75,7 +75,7 @@ async function writeUsersManifest (users: UserRecord[], expected?: string): Prom
   await writeSignedManifest(usersManifestPath, USERS_DOCUMENT, serializeUsersManifest(users) as unknown as JsonValue, expected)
 }
 
-// ADM-1
+// ACCESS.CHANGE-1
 function logRefusedManifest (reason: string, cause?: unknown): void {
   const detail = cause === undefined ? '' : `: ${messageOf(cause)}`
   console.error(`[genoacms:authorization] ${reason}${detail}`)

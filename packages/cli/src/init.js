@@ -105,7 +105,7 @@ async function pnpmMajorVersion () {
     }
 }
 
-// CLI-22
+// CLI.COMMAND-22
 async function refuseBuildScriptsOnPnpm (cwd) {
     if (await pnpmMajorVersion() >= PNPM_REFUSING_BUILDS_FROM) await ensurePnpmAllowBuilds(cwd)
 }
@@ -185,7 +185,7 @@ async function ignoreGenoaDirectory (cwd) {
     await appendFile(path, `${separator}.genoacms/\n`, 'utf-8')
 }
 
-// CLI-12
+// CLI.COMMAND-12
 function refuseExistingConfig (cwd) {
     const existing = existingConfigFile(cwd)
     if (existing !== undefined) throw new Error(`cli/config-exists: ${existing}`)

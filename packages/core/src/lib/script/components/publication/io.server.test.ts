@@ -24,21 +24,21 @@ beforeEach(() => {
 })
 
 describe('readPublicationEnvelope', () => {
-  it('PUB-2: returns the stored envelope when present and valid JSON', async () => {
+  it('COMPONENTS.PUBLICATION-2: returns the stored envelope when present and valid JSON', async () => {
     const envelope = { type: 'genoacms.componentPublication.v1', payload: { uid: 'c1', publicationId: 'p1' } }
     memory.set(publishedPublicationPath('c1', 'p1'), JSON.stringify(envelope))
 
     expect(await readPublicationEnvelope('c1', 'p1')).toEqual(envelope)
   })
 
-  it('PUB-2: returns null when the envelope is absent or not JSON', async () => {
+  it('COMPONENTS.PUBLICATION-2: returns null when the envelope is absent or not JSON', async () => {
     expect(await readPublicationEnvelope('c1', 'missing')).toBeNull()
 
     memory.set(publishedPublicationPath('c1', 'broken'), 'not json {')
     expect(await readPublicationEnvelope('c1', 'broken')).toBeNull()
   })
 
-  it('PUB-2: propagates storage outages instead of reporting the envelope absent', async () => {
+  it('COMPONENTS.PUBLICATION-2: propagates storage outages instead of reporting the envelope absent', async () => {
     const outage = new Error('storage/unavailable')
     hooks.failRead = outage
 

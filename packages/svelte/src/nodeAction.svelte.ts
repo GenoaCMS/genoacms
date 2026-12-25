@@ -2,7 +2,7 @@ import { getContext } from 'svelte'
 import type { Action } from 'svelte/action'
 import { NODE_UID } from './context.js'
 
-/** PRV-5: a Svelte action that reactively stamps `data-genoa-node` on the element it is used on, in a preview draft only. */
+/** SDK.PREVIEW-5: a Svelte action that reactively stamps `data-genoa-node` on the element it is used on, in a preview draft only. */
 const useGenoaNode = (): Action<HTMLElement | SVGElement> => {
   const uid = getContext<(() => string | undefined) | undefined>(NODE_UID)
   return (element) => {

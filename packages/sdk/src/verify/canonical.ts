@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 
-// ENV-2, FD22
+// SIGNING.ENVELOPE-2, SDK.D-22
 
 type JsonValue =
   | string
@@ -17,7 +17,7 @@ class CanonicalizationError extends Error {
   }
 }
 
-// ENV-2
+// SIGNING.ENVELOPE-2
 const canonicalNumber = (value: number): string => {
   if (!Number.isFinite(value)) {
     throw new CanonicalizationError(`${String(value)} has no JSON representation`)
@@ -25,10 +25,10 @@ const canonicalNumber = (value: number): string => {
   return JSON.stringify(value === 0 ? 0 : value)
 }
 
-// ENV-2
+// SIGNING.ENVELOPE-2
 const canonicalString = (value: string): string => JSON.stringify(value)
 
-// ENV-2
+// SIGNING.ENVELOPE-2
 const sortedKeys = (value: Record<string, JsonValue>): string[] =>
   Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 
@@ -47,7 +47,7 @@ const canonicalize = (value: JsonValue): string => {
   const object = value as Record<string, JsonValue>
   const members = sortedKeys(object).map((key) => {
     const member = object[key]
-    // ENV-2
+    // SIGNING.ENVELOPE-2
     if (member === undefined) {
       throw new CanonicalizationError(`member '${key}' is undefined, which JSON cannot represent`)
     }

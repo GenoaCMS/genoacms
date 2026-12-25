@@ -8,24 +8,24 @@ const PERIODS = [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 
 const RETENTION_INVALID = `retentionDays must be one of the periods CloudWatch Logs accepts: ${PERIODS.join(', ')}`
 
 describe('the CloudWatch Logs logging descriptor', () => {
-  it('CWL-1: the logging descriptor', () => {
+  it('AWS.LOGGING-1: the logging descriptor', () => {
     expect(descriptor.kind).toBe('logging')
     expect(descriptor.runtime).toBe('@genoacms/adapter-aws/logging/runtime')
     expect(descriptor.secretOptions).toEqual({ credentials: 'json' })
   })
 
-  it('CWL-1, AWS-2, AWS-3: logging options are validated', () => {
+  it('AWS.LOGGING-1, AWS.SHARED-2, AWS.SHARED-3: logging options are validated', () => {
     expect(validate(VALID)).toEqual([])
     expect(validate({ ...VALID, bucket: 'x' })).toEqual(["unknown option 'bucket'"])
     expect(validate({ logGroup: '/genoacms' })).toEqual(['region is required and must be a non-empty string'])
     expect(validate({ region: 'eu-central-1' })).toEqual(['logGroup is required and must be a non-empty string'])
   })
 
-  it('CWL-1: credentials is accepted', () => {
+  it('AWS.LOGGING-1: credentials is accepted', () => {
     expect(validate({ ...VALID, credentials: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' } })).toEqual([])
   })
 
-  it('CWL-1: logGroup is checked', () => {
+  it('AWS.LOGGING-1: logGroup is checked', () => {
     expect(validate({ ...VALID, logGroup: 'a b' })).toEqual([LOG_GROUP_INVALID])
     expect(validate({ ...VALID, logGroup: 'a'.repeat(513) })).toEqual([LOG_GROUP_INVALID])
     expect(validate({ ...VALID, logGroup: 'a@b' })).toEqual([LOG_GROUP_INVALID])
@@ -33,7 +33,7 @@ describe('the CloudWatch Logs logging descriptor', () => {
     expect(validate({ ...VALID, logGroup: '/genoacms/logging#1' })).toEqual([])
   })
 
-  it('CWL-1, LOGS-4: retentionDays is one of the periods CloudWatch accepts', () => {
+  it('AWS.LOGGING-1, CONTRACT.LOGGING-4: retentionDays is one of the periods CloudWatch accepts', () => {
     for (const retentionDays of PERIODS) expect(validate({ ...VALID, retentionDays })).toEqual([])
     for (const retentionDays of [0, 2, 36500, 30.5, '30', null]) {
       expect(validate({ ...VALID, retentionDays })).toEqual([RETENTION_INVALID])

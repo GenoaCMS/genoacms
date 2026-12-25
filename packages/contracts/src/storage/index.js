@@ -42,7 +42,7 @@ function isPreconditionFailed (error) {
 }
 
 /**
- * Raised when `getObject` or `deleteObject` is given an object that does not exist (STOR-16).
+ * Raised when `getObject` or `deleteObject` is given an object that does not exist (CONTRACT.STORAGE-16).
  */
 class ObjectNotFoundError extends Error {
   /**
@@ -56,7 +56,7 @@ class ObjectNotFoundError extends Error {
 }
 
 /**
- * Raised when a directory method is given a name that is not a directory name (STOR-3).
+ * Raised when a directory method is given a name that is not a directory name (CONTRACT.STORAGE-3).
  */
 class NotADirectoryError extends Error {
   /**
@@ -70,7 +70,7 @@ class NotADirectoryError extends Error {
 }
 
 /**
- * Raised when the storage service refused an operation for lack of permission (STOR-17).
+ * Raised when the storage service refused an operation for lack of permission (CONTRACT.STORAGE-17).
  */
 class StorageAccessDeniedError extends Error {
   /**
@@ -93,7 +93,7 @@ const isErrorNamed = (error, name) =>
   typeof error === 'object' && error !== null && /** @type {{ name?: unknown }} */ (error).name === name
 
 /**
- * Matches on the name, as `isPreconditionFailed` does (CD11).
+ * Matches on the name, as `isPreconditionFailed` does (CONTRACT.D-11).
  *
  * @param {unknown} error
  * @returns {boolean}
@@ -115,7 +115,7 @@ function * causeChain (error) {
 }
 
 /**
- * Matches on the name, as `isPreconditionFailed` does (CD11), anywhere in the `cause` chain.
+ * Matches on the name, as `isPreconditionFailed` does (CONTRACT.D-11), anywhere in the `cause` chain.
  *
  * @param {unknown} error
  * @returns {boolean}
@@ -128,7 +128,7 @@ function isStorageAccessDenied (error) {
 }
 
 /**
- * `''`, the root, or a name ending in `/` (STOR-3).
+ * `''`, the root, or a name ending in `/` (CONTRACT.STORAGE-3).
  *
  * @param {string} name
  * @returns {boolean}

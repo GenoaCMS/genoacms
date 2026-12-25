@@ -15,7 +15,7 @@
   let open = $state(false)
   let provider = $state<string>()
 
-  // PKY-10
+  // PASSKEYS.KEY-10
   const subjectMadeByCore = $derived(provider === 'passkey')
 </script>
 

@@ -41,7 +41,7 @@ interface DeclaredAdapter {
 type RequiredMembers<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T]
 
 describe('Identity', () => {
-  it('AUTHN-1: is { subject: string, email: string }', () => {
+  it('CONTRACT.SIGNIN-1: is { subject: string, email: string }', () => {
     expectTypeOf<Identity>().toEqualTypeOf<{ subject: string, email: string }>()
   })
 })
@@ -50,7 +50,7 @@ const rejected = async () => ({ rejected: 'credentials' as const })
 const unknown = async () => null
 
 describe('Adapter', () => {
-  it('AUTHN-2: an adapter declares its first screen and answers an Identity, a Challenge or a Rejection', () => {
+  it('CONTRACT.SIGNIN-2: an adapter declares its first screen and answers an Identity, a Challenge or a Rejection', () => {
     expectTypeOf<Adapter>().toEqualTypeOf<DeclaredAdapter>()
     expectTypeOf<Challenge>().toEqualTypeOf<DeclaredChallenge>()
     expectTypeOf<Rejection>().toEqualTypeOf<DeclaredRejection>()
@@ -68,7 +68,7 @@ describe('Adapter', () => {
     expectTypeOf([withoutFirstScreen, nullRejecting]).items.toEqualTypeOf<Adapter>()
   })
 
-  it('AUTHN-4: every adapter implements getIdentity, which answers an Identity or null', () => {
+  it('CONTRACT.SIGNIN-4: every adapter implements getIdentity, which answers an Identity or null', () => {
     expectTypeOf<Adapter['getIdentity']>().toEqualTypeOf<(subject: string) => Promise<Identity | null>>()
     expectTypeOf<Adapter.getIdentity>().toEqualTypeOf<Adapter['getIdentity']>()
     const complete: Adapter = { signIn: [], respond: rejected, getIdentity: unknown }
@@ -79,7 +79,7 @@ describe('Adapter', () => {
 })
 
 describe('The webauthn step', () => {
-  it('AUTHN-18: a challenge may offer a webauthn step, a first screen may not, and a submission may carry a credential', () => {
+  it('CONTRACT.SIGNIN-18: a challenge may offer a webauthn step, a first screen may not, and a submission may carry a credential', () => {
     expectTypeOf<WebAuthnStep>().toEqualTypeOf<DeclaredWebAuthnStep>()
     expectTypeOf<FormStep>().toEqualTypeOf<DeclaredFormStep>()
     expectTypeOf<Step>().toEqualTypeOf<DeclaredStep>()

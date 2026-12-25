@@ -5,13 +5,13 @@ import type { Read } from './pageTree.js'
 
 const PREVIEW_GRANT_DOCUMENT = 'genoacms.previewGrant.v1'
 
-/** PRV-4: the longest a grant may live, however it was signed. */
+/** SDK.PREVIEW-4: the longest a grant may live, however it was signed. */
 const MAX_PREVIEW_GRANT_TTL_MS = 900_000
 
 const PREVIEW_PUBLIC_KEY_BYTES = 1952
 const DELEGATED_ALGORITHM = 'ML-DSA-65'
 
-/** A grant the CMS signed, delegating the signing of one page's drafts to a browser's key (PRV-4). */
+/** A grant the CMS signed, delegating the signing of one page's drafts to a browser's key (SDK.PREVIEW-4). */
 interface PreviewGrant {
   page: string
   alg: 'ML-DSA-65'

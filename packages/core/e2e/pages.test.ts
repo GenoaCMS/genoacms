@@ -216,7 +216,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
   describe('a page', () => {
     const name = `e2e-${run}-page`
 
-    it('NJ5a, PGE-2, PGE-3: a page created from a published component is listed, and opens on its root node', async () => {
+    it('COMPONENTS.J-5a, COMPONENTS.PAGE-2, COMPONENTS.PAGE-3: a page created from a published component is listed, and opens on its root node', async () => {
       const { page } = session
       await createPage(page, name, PAGE_COMPONENT)
       await shown(page.getByText(SLOT, { exact: true }))
@@ -225,7 +225,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(page.getByRole('link', { name }))
     })
 
-    it('NJ5b, PGE-6: a preview URL is saved and kept across a reload', async () => {
+    it('COMPONENTS.J-5b, COMPONENTS.PAGE-6: a preview URL is saved and kept across a reload', async () => {
       const { page } = session
       await openPage(page, name)
       await button(page, 'Update preview URL').click()
@@ -239,7 +239,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await page.locator('iframe').getAttribute('src')).toBe('https://example.com/preview')
     })
 
-    it('NJ5b, PGE-4: a value edited in the node editor is saved and kept across a reload', async () => {
+    it('COMPONENTS.J-5b, COMPONENTS.PAGE-4: a value edited in the node editor is saved and kept across a reload', async () => {
       const { page } = session
       const text = `edited ${run}`
       await openPage(page, name)
@@ -255,7 +255,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await page.locator('.card').filter({ hasText: valueOf('string') }).getByRole('textbox').inputValue()).toBe(text)
     })
 
-    it('NJ6a, TRE-1: Build writes the page\'s tree to .genoacms/pages/readables/<name> as a genoacms.pageTree.v1 envelope', async () => {
+    it('COMPONENTS.J-6a, COMPONENTS.TREE-1: Build writes the page\'s tree to .genoacms/pages/readables/<name> as a genoacms.pageTree.v1 envelope', async () => {
       const { page } = session
       await build(page, name)
 
@@ -264,7 +264,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
   })
 
   describe('composing a page', () => {
-    it('NJ5a, PUB-7: a component never published is offered neither as the root of a new page nor for a slot', async () => {
+    it('COMPONENTS.J-5a, COMPONENTS.PUBLICATION-7: a component never published is offered neither as the root of a new page nor for a slot', async () => {
       const { page } = session
       const unpublished = `E2EUnpublished${run}`
       await registerPrebuilt(page, unpublished, 'string', 'headline')
@@ -281,7 +281,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await picker.getByText(unpublished, { exact: true }).count()).toBe(0)
     })
 
-    it('NJ5b, PGE-5, PGE-3: components added to a slot are listed in the order added, and kept across a reload', async () => {
+    it('COMPONENTS.J-5b, COMPONENTS.PAGE-5, COMPONENTS.PAGE-3: components added to a slot are listed in the order added, and kept across a reload', async () => {
       const { page } = session
       await createPage(page, composed, PAGE_COMPONENT)
       for (const type of ATTRIBUTE_TYPES) await nest(page, componentFor(type))
@@ -291,7 +291,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await namesAfterReload(page)).toStrictEqual(ATTRIBUTE_TYPES.map(componentFor))
     })
 
-    it('PGE-3: a nested node opens in the node editor with its attributes', async () => {
+    it('COMPONENTS.PAGE-3: a nested node opens in the node editor with its attributes', async () => {
       const { page } = session
       await openPage(page, composed)
       await nestedCards(page).first().getByRole('link', { name: 'Edit' }).click()
@@ -299,7 +299,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(page.getByText(valueOf('boolean'), { exact: true }))
     })
 
-    it('NJ5c, PGE-7, HIS-1: undo removes the node added last, and redo restores it, on the screen and in storage', async () => {
+    it('COMPONENTS.J-5c, COMPONENTS.PAGE-7, COMPONENTS.HISTORY-1: undo removes the node added last, and redo restores it, on the screen and in storage', async () => {
       const { page } = session
       await createPage(page, `e2e-${run}-undo`, PAGE_COMPONENT)
       for (const type of ['boolean', 'number']) await nest(page, componentFor(type))
@@ -317,7 +317,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await namesAfterReload(page)).toStrictEqual(before)
     })
 
-    it('PGE-4: a node removed from the slot stays removed after saving and a reload', async () => {
+    it('COMPONENTS.PAGE-4: a node removed from the slot stays removed after saving and a reload', async () => {
       const { page } = session
       const before = await pageWithThree(page, 'removal')
       await nestedCards(page).last().getByRole('button', { name: 'Delete' }).click()
@@ -328,7 +328,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await namesAfterReload(page)).toStrictEqual(before.slice(0, 2))
     })
 
-    it('PGE-4: dragging a nested node onto its sibling swaps them', async () => {
+    it('COMPONENTS.PAGE-4: dragging a nested node onto its sibling swaps them', async () => {
       const { page } = session
       const before = await pageWithThree(page, 'drag')
       const handle = nestedCards(page).nth(0).getByRole('button', { name: /^Drag / })
@@ -346,7 +346,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await expect.poll(async () => (await nestedNames(page)).slice(0, 2), { timeout: SLOW_MS }).toStrictEqual([before[1], before[0]])
     })
 
-    it('TRE-1, TRE-2: a page nesting a component of every attribute type builds, with a node per component', async () => {
+    it('COMPONENTS.TREE-1, COMPONENTS.TREE-2: a page nesting a component of every attribute type builds, with a node per component', async () => {
       const { page } = session
       await build(page, composed)
       expect(await page.getByText(/error|failed/i).count()).toBe(0)
@@ -358,7 +358,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
   })
 
   describe('deleting a component a page depends on', () => {
-    it('NJ4b, CMP-10, CMP-9: deleting a component a published page pins names the page and is refused, and the component stays', async () => {
+    it('COMPONENTS.J-4b, COMPONENTS.CATALOG-10, COMPONENTS.CATALOG-9: deleting a component a published page pins names the page and is refused, and the component stays', async () => {
       const { page } = session
       const pinned = `e2e-${run}-pinned`
       const used = componentFor('boolean')
@@ -376,7 +376,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await shown(page.getByText(`Component: ${used}`))
     })
 
-    it('NJ4b, CMP-10: the delete dialog of a component no published page pins says so', async () => {
+    it('COMPONENTS.J-4b, COMPONENTS.CATALOG-10: the delete dialog of a component no published page pins says so', async () => {
       const { page } = session
       const uid = await registerPrebuilt(page, `E2EUnused${run}`, 'string', 'headline')
 
@@ -391,7 +391,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
     let uid = ''
     let first: string | undefined
 
-    it('NJ6a, TRE-2, PGE-9: a built page pins its component\'s publication, and a newer publication leaves the built tree unchanged', async () => {
+    it('COMPONENTS.J-6a, COMPONENTS.TREE-2, COMPONENTS.PAGE-9: a built page pins its component\'s publication, and a newer publication leaves the built tree unchanged', async () => {
       const { page } = session
       uid = await register(page, component, 'Code it here')
       await publishBody(page, uid, "return 'first'\n")
@@ -404,7 +404,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect((await readTree(pinning)).payload.publicationId).toBe(first)
     })
 
-    it('NJ6a, TRE-2: building the page again pins the newer publication', async () => {
+    it('COMPONENTS.J-6a, COMPONENTS.TREE-2: building the page again pins the newer publication', async () => {
       const { page } = session
       await build(page, pinning)
 
@@ -413,11 +413,11 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(republished).not.toBe(first)
     })
 
-    it('NJ3a, PUB-4, PUB-5: each publication of a dynamic component keeps its own executable', async () => {
+    it('COMPONENTS.J-3a, COMPONENTS.PUBLICATION-4, COMPONENTS.PUBLICATION-5: each publication of a dynamic component keeps its own executable', async () => {
       expect(await objectsUnder(`.genoacms/components/public/${uid}/`)).toHaveLength(2)
     })
 
-    it('NJ7a, PGE-8: deleting pages in one action removes their entries and trees', async () => {
+    it('COMPONENTS.J-7a, COMPONENTS.PAGE-8: deleting pages in one action removes their entries and trees', async () => {
       const { page } = session
       const names = [pinning, `e2e-${run}-pinned`]
       await visit(page, '/components/pages')
@@ -438,7 +438,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       }
     })
 
-    it('NJ4a, CMP-9: deleting a dynamic component removes its source, its header and every publication', async () => {
+    it('COMPONENTS.J-4a, COMPONENTS.CATALOG-9: deleting a dynamic component removes its source, its header and every publication', async () => {
       const { page } = session
       await visit(page, `/components/editor/${uid}`)
       await button(page, 'Delete component').click()
@@ -507,7 +507,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await Promise.all(Object.entries(created).map(async ([collection, ids]) => { await deleteDocuments(collection, ids) }))
     }, TEARDOWN_TIMEOUT_MS)
 
-    it('NJ5d, PGE-16, PGE-14, PGE-17, TRE-5: a user picks documents, saves, and builds', async () => {
+    it('COMPONENTS.J-5d, COMPONENTS.PAGE-16, COMPONENTS.PAGE-14, COMPONENTS.PAGE-17, COMPONENTS.TREE-5: a user picks documents, saves, and builds', async () => {
       await prepared()
       const { page } = session
       await visit(page, `/components/pages/${encodeURIComponent(name)}/${fixture.nodeUid}`)
@@ -529,7 +529,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       ])
     })
 
-    it('PGE-14: a new reference the user cannot read is refused with 403', async () => {
+    it('COMPONENTS.PAGE-14: a new reference the user cannot read is refused with 403', async () => {
       await prepared()
       const { page } = session
       const refusedName = `e2e-${run}-refused`
@@ -559,7 +559,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       expect(await objectText(entry)).toBe(before)
     })
 
-    it('PGE-17: a deleted document shows a warning', async () => {
+    it('COMPONENTS.PAGE-17: a deleted document shows a warning', async () => {
       await prepared()
       const { page } = session
       const doomedId = await store('authors', { name: `Doomed ${run}`, role: 'gone' })
@@ -595,7 +595,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
     const dirtyBadge = (page: Page): Locator => page.locator('[data-dirty="true"]')
     const unpublishedBadge = (page: Page): Locator => page.locator('[data-unpublished="true"]')
 
-    it('NJ5e, PGE-19, PGE-20, PGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker', async () => {
+    it('COMPONENTS.J-5e, COMPONENTS.PAGE-19, COMPONENTS.PAGE-20, COMPONENTS.PAGE-12: remove-then-add on maxItems 1, multi-node edit, single save, local+server undo, exit guard, and link picker', async () => {
       await prepared()
       const { page } = session
       const name = `e2e-${run}-working`
@@ -649,7 +649,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await expect.poll(async () => await dirtyBadge(page).count(), { timeout: SLOW_MS }).toBe(0)
     })
 
-    it('NJ5e, PGE-12: the internal link picker lists the pages', async () => {
+    it('COMPONENTS.J-5e, COMPONENTS.PAGE-12: the internal link picker lists the pages', async () => {
       await prepared()
       const { page } = session
       const target = `e2e-${run}-link-target`
@@ -685,7 +685,7 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
       await page.getByRole('menuitem', { name: action }).click()
     }
 
-    it('NJ10a, PGE-21, PGE-22, PGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries', async () => {
+    it('COMPONENTS.J-10a, COMPONENTS.PAGE-21, COMPONENTS.PAGE-22, COMPONENTS.PAGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries', async () => {
       await prepared()
       const { page } = session
       const first = `e2e-${run}-tree-a`

@@ -31,12 +31,12 @@ function deriveSessionKey (rootSeed: Uint8Array): Uint8Array {
 
 /** The seed of the key pair that signs the passkey document. */
 function derivePasskeyDocumentSeed (rootSeed: Uint8Array): Uint8Array {
-  return derivedKey(rootSeed, PASSKEY_DOCUMENT_LABEL) // PKY-1
+  return derivedKey(rootSeed, PASSKEY_DOCUMENT_LABEL) // PASSKEYS.KEY-1
 }
 
 /** The HMAC key of the challenges a signed-in person adds a passkey with. */
 function derivePasskeyAddKey (rootSeed: Uint8Array): Uint8Array {
-  return derivedKey(rootSeed, PASSKEY_ADD_LABEL) // PKY-12
+  return derivedKey(rootSeed, PASSKEY_ADD_LABEL) // PASSKEYS.KEY-12
 }
 
 function derivedKey (rootSeed: Uint8Array, label: string): Uint8Array {

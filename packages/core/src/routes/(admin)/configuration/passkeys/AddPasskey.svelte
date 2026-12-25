@@ -21,7 +21,7 @@
 
   onMount(() => { supported = canCreatePasskey() })
 
-  // PKY-12, PKY-13
+  // PASSKEYS.KEY-12, PASSKEYS.KEY-13
   async function dealWith (result: ActionResult): Promise<SetupProblem | null> {
     if (result.type === 'redirect') {
       await applyAction(result)

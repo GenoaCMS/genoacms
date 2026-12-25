@@ -65,7 +65,7 @@ const deleteUserComponentByReference = async (
   ctx: AuthContext,
   reference: ComponentHeaderReference
 ): Promise<void> => {
-  requirePermission(ctx, 'components:register') // CMP-11
+  requirePermission(ctx, 'components:register') // COMPONENTS.CATALOG-11
   const header = await getComponentHeader(reference)
   if (header?.type === 'dynamic') {
     // Deleting needs the component's name as well as its uid, and the header is where it lives.

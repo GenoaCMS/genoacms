@@ -121,7 +121,7 @@ const plantAtFirstKeyFileWrite = (textFor: (name: string, written: string) => st
 }
 
 describe('rotating and revoking', () => {
-  it('REG-3: a non-not-found read error on public.json propagates without minting a subordinate key or writing a key file', async () => {
+  it('SIGNING.REGISTRY-3: a non-not-found read error on public.json propagates without minting a subordinate key or writing a key file', async () => {
     const { loadOrBootstrapRegistry, loadRegistry } = await registry()
     recorded.readFailure = name => name === MANIFEST_PATH ? new Error('network unreachable') : undefined
 
@@ -133,7 +133,7 @@ describe('rotating and revoking', () => {
     expect(memory.has(MANIFEST_PATH)).toBe(false)
   })
 
-  it('REG-3: a read failing with ObjectNotFoundError bootstraps a new manifest, a seed and a key file', async () => {
+  it('SIGNING.REGISTRY-3: a read failing with ObjectNotFoundError bootstraps a new manifest, a seed and a key file', async () => {
     const { loadOrBootstrapRegistry } = await registry()
 
     const loaded = await loadOrBootstrapRegistry()
@@ -142,7 +142,7 @@ describe('rotating and revoking', () => {
     expect(memory.names().filter(name => KEY_FILE_PATTERN.test(name))).toEqual([keyFilePathOf(loaded.registry.current)])
   })
 
-  it('REG-3: a rotation writes the new key\'s file before the manifest, and the mark last', async () => {
+  it('SIGNING.REGISTRY-3: a rotation writes the new key\'s file before the manifest, and the mark last', async () => {
     await bootstrapped()
 
     const manifest = await (await registry()).rotateSubordinateKey() as unknown as { current: string }
@@ -155,7 +155,7 @@ describe('rotating and revoking', () => {
     expect(memory.json(MANIFEST_PATH)).toMatchObject({ type: 'genoacms.keyRegistry.v2', payload: { sequence: 2, current: manifest.current } })
   })
 
-  it('REG-3: a rotation that cannot write its key file writes no manifest', async () => {
+  it('SIGNING.REGISTRY-3: a rotation that cannot write its key file writes no manifest', async () => {
     await bootstrapped()
     const manifestBefore = memory.text(MANIFEST_PATH)
     const markBefore = memorySecrets.get(REGISTRY_SEQUENCE_SECRET)
@@ -174,7 +174,7 @@ describe('rotating and revoking', () => {
     expect(memorySecrets.get(REGISTRY_SEQUENCE_SECRET)).toBe(markBefore)
   })
 
-  it('REG-3: a key file already written with the same bytes counts as written', async () => {
+  it('SIGNING.REGISTRY-3: a key file already written with the same bytes counts as written', async () => {
     await bootstrapped()
     const { planted } = plantAtFirstKeyFileWrite((_name, written) => written)
 
@@ -184,7 +184,7 @@ describe('rotating and revoking', () => {
     expect(manifestPayload()).toMatchObject({ sequence: 2, current: manifest.current })
   })
 
-  it('REG-3: a revocation writes the manifest and the mark, then deletes the key file and the seed', async () => {
+  it('SIGNING.REGISTRY-3: a revocation writes the manifest and the mark, then deletes the key file and the seed', async () => {
     const { outgoing } = await rotated()
 
     await (await registry()).revokeSubordinateKey(outgoing)
@@ -200,7 +200,7 @@ describe('rotating and revoking', () => {
     expect(entryOf(outgoing)?.revokedAt).toEqual(expect.any(Number))
   })
 
-  it('REG-3: a revocation whose key file is already gone succeeds', async () => {
+  it('SIGNING.REGISTRY-3: a revocation whose key file is already gone succeeds', async () => {
     const { outgoing } = await rotated()
     await removeStored(keyFilePathOf(outgoing))
 
@@ -211,7 +211,7 @@ describe('rotating and revoking', () => {
     expect(memorySecrets.get(subordinateSeedSecret(outgoing))).toBeUndefined()
   })
 
-  it('REG-3: a rotation conditional on a manifest that changed meanwhile fails and writes no mark', async () => {
+  it('SIGNING.REGISTRY-3: a rotation conditional on a manifest that changed meanwhile fails and writes no mark', async () => {
     await bootstrapped()
     const markBefore = memorySecrets.get(REGISTRY_SEQUENCE_SECRET)
     recorded.afterRead = (name) => {
@@ -228,7 +228,7 @@ describe('rotating and revoking', () => {
 })
 
 describe('a manifest of the earlier type', () => {
-  it('REG-6: a v1 registry is refused and never rewritten', async () => {
+  it('SIGNING.REGISTRY-6: a v1 registry is refused and never rewritten', async () => {
     const { publicKey } = subordinateKeypair(3)
     const keyId = deriveKeyId(publicKey)
     memory.set(MANIFEST_PATH, JSON.stringify(rootSigned('genoacms.keyRegistry.v1', {
@@ -248,7 +248,7 @@ describe('a manifest of the earlier type', () => {
 })
 
 describe('rotating the root', () => {
-  it('REG-5: root rotation writes a v2 manifest of one key, its key file first, at the mark plus 1', async () => {
+  it('SIGNING.REGISTRY-5: root rotation writes a v2 manifest of one key, its key file first, at the mark plus 1', async () => {
     memorySecrets.set(REGISTRY_SEQUENCE_SECRET, '7')
     const { policyPath } = await import('#lib/script/securityPolicy/policy.server.js')
 
@@ -276,7 +276,7 @@ describe('rotating the root', () => {
 })
 
 describe('resolving a key in core', () => {
-  it('VFY-1: core refuses an unknown or revoked key before reading a key file', async () => {
+  it('SIGNING.VERIFY-1: core refuses an unknown or revoked key before reading a key file', async () => {
     const { outgoing } = await rotated()
     await (await registry()).revokeSubordinateKey(outgoing)
     clearLog()
@@ -289,7 +289,7 @@ describe('resolving a key in core', () => {
     expect(keyFileReads()).toEqual([])
   })
 
-  it('VFY-1: core reads a key file once', async () => {
+  it('SIGNING.VERIFY-1: core reads a key file once', async () => {
     const current = await bootstrapped()
     const { loadSubordinateKey } = await import('./subordinateKey.server')
     const { publicKey } = await loadSubordinateKey(current) as { publicKey: Uint8Array }
@@ -301,7 +301,7 @@ describe('resolving a key in core', () => {
     expect(keyFileReads()).toEqual([`read ${keyFilePathOf(current)}`])
   })
 
-  it('VFY-1: core reports an absent key file as a verdict', async () => {
+  it('SIGNING.VERIFY-1: core reports an absent key file as a verdict', async () => {
     const current = await bootstrapped()
     await removeStored(keyFilePathOf(current))
     const { resolveVerificationKey } = await resolution()

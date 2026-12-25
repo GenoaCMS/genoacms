@@ -4,10 +4,10 @@
  * The attribute types themselves are declared in `attributes.d.ts`.
  */
 
-// CMP-15
+// COMPONENTS.CATALOG-15
 const PROP_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
 
-// CMP-15
+// COMPONENTS.CATALOG-15
 const RESERVED_PROP_NAMES = new Set([
   'key', 'ref', 'is', 'passthrough',
   'constructor', 'hasOwnProperty', 'isPrototypeOf',

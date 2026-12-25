@@ -42,14 +42,14 @@ async function inBatches (items, size, work) {
 }
 
 describe('the storage suite', () => {
-  it('CONF-2, CONF-6: each assertion fails against its mutant', async () => {
+  it('CONTRACT.CONFORMANCE-2, CONTRACT.CONFORMANCE-6: each assertion fails against its mutant', async () => {
     const outcomes = await inBatches(Object.entries(MUTANTS), PARALLEL_CHILDREN, async ([mutant, { tests }]) =>
       ({ mutant, failed: (await runAgainst(mutant)).failed, expected: [...tests].sort() }))
     expect(outcomes.map(({ mutant, failed }) => ({ mutant, failed })))
       .toEqual(outcomes.map(({ mutant, expected }) => ({ mutant, failed: expected })))
   }, 600_000)
 
-  it('CONF-2: the suite cleans up after a failed test', async () => {
+  it('CONTRACT.CONFORMANCE-2: the suite cleans up after a failed test', async () => {
     for (const name of Object.keys(FAILING)) {
       const { failed, leftovers } = await runAgainst(name)
       expect(failed.length, name).toBeGreaterThan(0)

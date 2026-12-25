@@ -12,33 +12,33 @@ const ascendingIds = () => {
   return () => String(next++).padStart(12, '0')
 }
 
-const JSON_VALUES = 'DATA-2: JSON values read back as written'
-const NOT_JSON = 'DATA-2: a value that is not JSON is refused before any request'
-const STORE_ID = 'DATA-3, DATA-4: a created document has a store-assigned ID and its key field'
-const KEY_IMMUTABLE = 'DATA-3: updating the key to another value is refused'
-const MISSING_READ = 'DATA-5: a missing document reads as undefined'
-const UPDATE = 'DATA-6: an update sets the given fields and keeps the others'
-const NOT_FOUND = 'DATA-6, DATA-12: updating a missing document throws DocumentNotFoundError'
-const DELETE = 'DATA-7: a document is deleted, and deleting it again is not an error'
-const MALFORMED = 'DATA-8: malformed parameters are refused'
-const OPERATORS = 'DATA-9: each operator matches by type and value'
-const COMBINE = 'DATA-9: conditions combine with AND, and a condition on the key compares the ID'
-const NO_LIMIT = 'DATA-10: without a limit one page holds every match and has no next'
-const PAGES = 'DATA-10: pages of a limit hold every match exactly once'
-const UNHOLDABLE = 'DATA-2, CF65: values no store can hold are refused before any request'
-const KEY_IGNORED = 'DATA-3, CF62, CF63: the key field is ignored before any check'
-const ABSENT_IDS = 'DATA-5, DATA-7, CF60: an ID the store cannot hold reads as absent'
-const STRICT = 'DATA-8, CF64: parameters are checked strictly'
-const ORDERING = 'DATA-9, CF66: strings order by UTF-8 bytes and numbers by value, signs included'
-const INEQUALITY_PAGES = 'DATA-10, CF66: paging holds with an inequality, a limit of 1 and a limit above the matches'
+const JSON_VALUES = 'CONTRACT.DATABASE-2: JSON values read back as written'
+const NOT_JSON = 'CONTRACT.DATABASE-2: a value that is not JSON is refused before any request'
+const STORE_ID = 'CONTRACT.DATABASE-3, CONTRACT.DATABASE-4: a created document has a store-assigned ID and its key field'
+const KEY_IMMUTABLE = 'CONTRACT.DATABASE-3: updating the key to another value is refused'
+const MISSING_READ = 'CONTRACT.DATABASE-5: a missing document reads as undefined'
+const UPDATE = 'CONTRACT.DATABASE-6: an update sets the given fields and keeps the others'
+const NOT_FOUND = 'CONTRACT.DATABASE-6, CONTRACT.DATABASE-12: updating a missing document throws DocumentNotFoundError'
+const DELETE = 'CONTRACT.DATABASE-7: a document is deleted, and deleting it again is not an error'
+const MALFORMED = 'CONTRACT.DATABASE-8: malformed parameters are refused'
+const OPERATORS = 'CONTRACT.DATABASE-9: each operator matches by type and value'
+const COMBINE = 'CONTRACT.DATABASE-9: conditions combine with AND, and a condition on the key compares the ID'
+const NO_LIMIT = 'CONTRACT.DATABASE-10: without a limit one page holds every match and has no next'
+const PAGES = 'CONTRACT.DATABASE-10: pages of a limit hold every match exactly once'
+const UNHOLDABLE = 'CONTRACT.DATABASE-2, CONTRACT.F-65: values no store can hold are refused before any request'
+const KEY_IGNORED = 'CONTRACT.DATABASE-3, CONTRACT.F-62, CONTRACT.F-63: the key field is ignored before any check'
+const ABSENT_IDS = 'CONTRACT.DATABASE-5, CONTRACT.DATABASE-7, CONTRACT.F-60: an ID the store cannot hold reads as absent'
+const STRICT = 'CONTRACT.DATABASE-8, CONTRACT.F-64: parameters are checked strictly'
+const ORDERING = 'CONTRACT.DATABASE-9, CONTRACT.F-66: strings order by UTF-8 bytes and numbers by value, signs included'
+const INEQUALITY_PAGES = 'CONTRACT.DATABASE-10, CONTRACT.F-66: paging holds with an inequality, a limit of 1 and a limit above the matches'
 
-const EQUAL_KEY = 'DATA-9: an equal key combines with a comparison of another field'
-const MALFORMED_SEARCH = 'DATA-8: malformed search terms are refused'
-const SEARCH = 'DATA-13: a search term matches as the adapter declares'
-const SEARCH_STRINGS = 'DATA-13: a value that is no string matches no term'
-const SEARCH_PATTERNS = 'DATA-13: pattern characters are matched as themselves'
-const SEARCH_PAGES = 'DATA-10, DATA-13: a search combines with conditions and pages'
-const SEARCH_TERMS = 'DATA-13: every search term has to match'
+const EQUAL_KEY = 'CONTRACT.DATABASE-9: an equal key combines with a comparison of another field'
+const MALFORMED_SEARCH = 'CONTRACT.DATABASE-8: malformed search terms are refused'
+const SEARCH = 'CONTRACT.DATABASE-13: a search term matches as the adapter declares'
+const SEARCH_STRINGS = 'CONTRACT.DATABASE-13: a value that is no string matches no term'
+const SEARCH_PATTERNS = 'CONTRACT.DATABASE-13: pattern characters are matched as themselves'
+const SEARCH_PAGES = 'CONTRACT.DATABASE-10, CONTRACT.DATABASE-13: a search combines with conditions and pages'
+const SEARCH_TERMS = 'CONTRACT.DATABASE-13: every search term has to match'
 
 const isNotFound = (error) => error?.name === 'DocumentNotFoundError'
 const SCOPE_FIELDS = ['run', 'batch']
@@ -159,7 +159,7 @@ const asText = (value) => typeof value === 'string' ? value : JSON.stringify(val
 
 const withoutSearch = ({ search: _search, ...params }) => params
 
-/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONF-3, CD5). */
+/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONTRACT.CONFORMANCE-3, CONTRACT.D-5). */
 const MUTANTS = {
   'non-ASCII text is stripped': {
     tests: [JSON_VALUES, UNHOLDABLE, ORDERING, SEARCH],
@@ -463,7 +463,7 @@ const MUTANTS = {
       ? params
       : { ...params, where: params.where.filter(condition => condition.operator === '==') })
   },
-  // CF71
+  // CONTRACT.F-71
   'an inequality is lost from the second page on, the IDs ascending as created': {
     tests: [INEQUALITY_PAGES],
     adapter: () => withParameters(memoryDatabase({ assignId: ascendingIds() }), params => params?.pageToken === undefined || !Array.isArray(params.where)
@@ -646,7 +646,7 @@ const MUTANTS = {
   }
 }
 
-/** Adapters whose failure the suite must survive: it still removes what it wrote (CD6). */
+/** Adapters whose failure the suite must survive: it still removes what it wrote (CONTRACT.D-6). */
 const FAILING = {
   'getDocument throws': {
     adapter: () => ({ ...correct(), getDocument: async () => { throw new Error('getDocument is broken') } })

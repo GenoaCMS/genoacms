@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { refusalMessage } from './refusalMessage'
 
 const FALLBACK = 'The fallback'
-const NAME = 'PKY-3, PKY-10: each refusal about passkeys is told in words: $reason'
+const NAME = 'PASSKEYS.KEY-3, PASSKEYS.KEY-10: each refusal about passkeys is told in words: $reason'
 
 const expectTold = ({ reason, text }: { reason: string, text: string }): void => {
   expect(refusalMessage(reason, FALLBACK)).toBe(text)
@@ -31,5 +31,5 @@ describe('the words for unreadable roles and accounts', () => {
     { reason: 'manifest/not-json: .genoacms/security/roles.json', text: DAMAGED },
     { reason: 'manifest/unverified: .genoacms/security/users.json: signature mismatch', text: DAMAGED },
     { reason: 'manifest/invalid: .genoacms/security/agents.json: agents-manifest-invalid', text: DAMAGED }
-  ])('ADM-1: unreadable or damaged roles and accounts are told in words: $reason', expectTold)
+  ])('ACCESS.CHANGE-1: unreadable or damaged roles and accounts are told in words: $reason', expectTold)
 })

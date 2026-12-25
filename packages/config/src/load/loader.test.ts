@@ -33,7 +33,7 @@ async function issuesOf (config: unknown, mode: 'development' | 'production' = '
 const codesAt = (issues: ConfigIssue[]): string[] => issues.map(issue => `${issue.code} ${issue.path}`)
 
 describe('loading a valid config', () => {
-  it('LDR-16, LDR-17: produces one adapter record per distinct descriptor, without loading any runtime', async () => {
+  it('CONFIG.LOADER-16, CONFIG.LOADER-17: produces one adapter record per distinct descriptor, without loading any runtime', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect(Object.keys(manifest.adapters).sort()).toEqual(['fake-auth', 'fake-database', 'fake-deployment', 'fake-language', 'fake-secrets', 'fake-storage'])
@@ -44,7 +44,7 @@ describe('loading a valid config', () => {
     expect(manifest.config.storage.providers.gcs.options).toEqual({ projectId: 'p', credentials: { $secret: 'GCS_SA' } })
   })
 
-  it('CFG-1: finds genoa.config/development.ts when genoa.config.ts is absent, and prefers genoa.config.ts', async () => {
+  it('CONFIG.FILE-1: finds genoa.config/development.ts when genoa.config.ts is absent, and prefers genoa.config.ts', async () => {
     const nested = project({ config: configSource(baseConfig()), configName: 'genoa.config/development.ts' })
     expect((await loadConfig({ root: nested.root, mode: 'production', onWarning: silent })).mode).toBe('production')
 
@@ -52,7 +52,7 @@ describe('loading a valid config', () => {
     await expect(loadConfig({ root: both.root, mode: 'development' })).resolves.toBeDefined()
   })
 
-  it('CFG-1: does not take index.ts or production.ts in genoa.config/ as the default', async () => {
+  it('CONFIG.FILE-1: does not take index.ts or production.ts in genoa.config/ as the default', async () => {
     // A production config is always named explicitly, so the lookup must never land on one.
     for (const configName of ['genoa.config/index.ts', 'genoa.config/production.ts']) {
       const { root } = project({ config: configSource(baseConfig()), configName })
@@ -60,7 +60,7 @@ describe('loading a valid config', () => {
     }
   })
 
-  it('CFG-2, LDR-17: records the config file and everything it imports, in development only', async () => {
+  it('CONFIG.FILE-2, CONFIG.LOADER-17: records the config file and everything it imports, in development only', async () => {
     const { root, file } = project({
       config: [
         "import credentials from './credentials.json' with { type: 'json' }",
@@ -84,13 +84,13 @@ describe('loading a valid config', () => {
     expect((await loadConfig({ root, mode: 'production', onWarning: silent })).source).toBeUndefined()
   })
 
-  it('CFG-2: erases a type-only import of an adapter module', async () => {
+  it('CONFIG.FILE-2: erases a type-only import of an adapter module', async () => {
     const packages = { ...fakeAdapters(), 'typed-adapter': adapterPackage(THROWING_RUNTIME) }
     const { root } = project({ config: `import type {} from 'typed-adapter'\n${configSource(baseConfig())}`, packages })
     await expect(loadConfig({ root, mode: 'development' })).resolves.toBeDefined()
   })
 
-  it('CFG-2, CFG-4: evaluates helpers imported from @genoacms/config', async () => {
+  it('CONFIG.FILE-2, CONFIG.FILE-4: evaluates helpers imported from @genoacms/config', async () => {
     const source = [
       "import { defineConfig, secret, env, inline } from '@genoacms/config'",
       `const config = ${JSON.stringify(baseConfig())}`,
@@ -108,22 +108,22 @@ describe('loading a valid config', () => {
 })
 
 describe('file-level failures', () => {
-  it('CFG-1: reports a missing config file', async () => {
+  it('CONFIG.FILE-1: reports a missing config file', async () => {
     const { root } = project({ config: '', configName: 'not-a-config.ts' })
     await expect(loadConfig({ root, mode: 'development' })).rejects.toMatchObject({ code: 'config/not-found' })
   })
 
-  it('CFG-2: reports a config that throws while evaluating', async () => {
+  it('CONFIG.FILE-2: reports a config that throws while evaluating', async () => {
     const { root } = project({ config: "throw new Error('boom')" })
     await expect(loadConfig({ root, mode: 'development' })).rejects.toMatchObject({ code: 'config/evaluation-failed' })
   })
 
-  it('CFG-2: reports a config whose default export is not an object', async () => {
+  it('CONFIG.FILE-2: reports a config whose default export is not an object', async () => {
     const { root } = project({ config: 'export default 42' })
     await expect(loadConfig({ root, mode: 'development' })).rejects.toMatchObject({ code: 'config/not-an-object' })
   })
 
-  it('LDR-16: reports a descriptor that is not installed, naming it', async () => {
+  it('CONFIG.LOADER-16: reports a descriptor that is not installed, naming it', async () => {
     const config = baseConfig()
     config.storage.providers.gcs.adapter = 'not-installed/storage'
     const issues = await issuesOf(config)
@@ -133,19 +133,19 @@ describe('file-level failures', () => {
 })
 
 describe('loader rules', () => {
-  it('LDR-1: requires every stanza', async () => {
+  it('CONFIG.LOADER-1: requires every stanza', async () => {
     const config = baseConfig()
     delete config.security
     expect(codesAt(await issuesOf(config))).toContain('config/missing-stanza security')
   })
 
-  it('LDR-1: refuses a malformed provider entry', async () => {
+  it('CONFIG.LOADER-1: refuses a malformed provider entry', async () => {
     const config = baseConfig()
     config.storage.providers.gcs = { adapter: 'fake-storage' }
     expect(codesAt(await issuesOf(config))).toContain('config/invalid-provider-entry storage.providers.gcs')
   })
 
-  it('LDR-2: refuses values that do not survive JSON, including undefined properties', async () => {
+  it('CONFIG.LOADER-2: refuses values that do not survive JSON, including undefined properties', async () => {
     const source = [
       `const config = ${JSON.stringify(baseConfig())}`,
       'config.security.fetchOrigins = undefined',
@@ -163,27 +163,27 @@ describe('loader rules', () => {
     expect(error.issues[0].message).toContain('remove the key')
   })
 
-  it('LDR-3: refuses an adapter configured under the wrong service', async () => {
+  it('CONFIG.LOADER-3: refuses an adapter configured under the wrong service', async () => {
     const config = baseConfig()
     config.database.providers.db.adapter = 'fake-storage'
     config.database.providers.db.options = { projectId: 'p' }
     expect(codesAt(await issuesOf(config))).toContain('config/kind-mismatch database.providers.db.adapter')
   })
 
-  it("LDR-4: reports each of the descriptor's validation reasons", async () => {
+  it("CONFIG.LOADER-4: reports each of the descriptor's validation reasons", async () => {
     const config = baseConfig()
     delete config.storage.providers.gcs.options.projectId
     const issues = await issuesOf(config)
     expect(issues).toContainEqual({ code: 'config/invalid-options', path: 'storage.providers.gcs.options', message: 'projectId is required' })
   })
 
-  it('LDR-5: refuses a bare value in a credential field', async () => {
+  it('CONFIG.LOADER-5: refuses a bare value in a credential field', async () => {
     const config = baseConfig()
     config.storage.providers.gcs.options.credentials = { client_email: 'e' }
     expect(codesAt(await issuesOf(config))).toContain('config/bare-secret storage.providers.gcs.options.credentials')
   })
 
-  it('LDR-6: refuses references outside declared credential fields', async () => {
+  it('CONFIG.LOADER-6: refuses references outside declared credential fields', async () => {
     const config = baseConfig()
     config.security.maxFuel = { $env: 'FUEL' }
     config.storage.providers.gcs.options.projectId = { $env: 'PROJECT' }
@@ -193,7 +193,7 @@ describe('loader rules', () => {
     ]))
   })
 
-  it('LDR-7: refuses secret() in the secrets provider', async () => {
+  it('CONFIG.LOADER-7: refuses secret() in the secrets provider', async () => {
     const config = baseConfig()
     config.secrets.providers.local.options.credentials = { $secret: 'STORE_SA' }
     const codes = codesAt(await issuesOf(config))
@@ -201,19 +201,19 @@ describe('loader rules', () => {
     expect(codes.filter(code => code.startsWith('config/misplaced-reference'))).toEqual([])
   })
 
-  it('LDR-8: refuses a secret key outside the portable pattern', async () => {
+  it('CONFIG.LOADER-8: refuses a secret key outside the portable pattern', async () => {
     const config = baseConfig()
     config.storage.providers.gcs.options.credentials = { $secret: 'gcs-sa' }
     expect(codesAt(await issuesOf(config))).toContain('config/invalid-secret-key storage.providers.gcs.options.credentials')
   })
 
-  it('LDR-9: requires exactly one secrets provider', async () => {
+  it('CONFIG.LOADER-9: requires exactly one secrets provider', async () => {
     const config = baseConfig()
     config.secrets.providers.second = { adapter: 'fake-secrets', options: {} }
     expect(codesAt(await issuesOf(config))).toContain('config/secrets-provider-count secrets.providers')
   })
 
-  it('LDR-1, LDR-9: empty secrets, authentication, and languages stanzas are refused', async () => {
+  it('CONFIG.LOADER-1, CONFIG.LOADER-9: empty secrets, authentication, and languages stanzas are refused', async () => {
     const noProvider = (stanza: string) => ({ code: 'config/missing-providers', path: `${stanza}.providers`, message: 'at least one provider is required' })
     for (const emptied of [{}, { providers: {} }, { providers: 'none' }]) {
       clearLoadCache()
@@ -239,7 +239,7 @@ describe('loader rules', () => {
     expect(missingCodes).not.toContain('config/secrets-provider-count')
   })
 
-  it('LDR-2: -0 and own symbol-keyed properties on objects and arrays are refused as not serializable', async () => {
+  it('CONFIG.LOADER-2: -0 and own symbol-keyed properties on objects and arrays are refused as not serializable', async () => {
     const source = [
       `const config = ${JSON.stringify(baseConfig())}`,
       'config.security.maxFuel = -0',
@@ -264,7 +264,7 @@ describe('loader rules', () => {
     expect(await issuesOf(withZero)).toEqual([])
   })
 
-  it('LOG-4: a config without the logging stanza loads', async () => {
+  it('ACTIVITY.LOG-4: a config without the logging stanza loads', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect(Object.hasOwn(manifest.config, 'logging')).toBe(false)
@@ -276,13 +276,13 @@ describe('loader rules', () => {
     ['providers: null', { providers: null }, 0],
     ['no provider', { providers: {} }, 0],
     ['two providers', { providers: { a: { adapter: 'fake-logging', options: {} }, b: { adapter: 'fake-logging', options: {} } } }, 2]
-  ])('LOG-4: exactly one logging provider (%s)', async (_case, logging, found) => {
+  ])('ACTIVITY.LOG-4: exactly one logging provider (%s)', async (_case, logging, found) => {
     const config = { ...baseConfig(), logging }
     const counts = (await issuesOf(config)).filter(issue => issue.code === 'config/logging-provider-count')
     expect(counts).toEqual([expect.objectContaining({ path: 'logging.providers', message: `exactly one provider is allowed, found ${found}` })])
   })
 
-  it('LOG-4, LDR-3: a logging provider must be a logging adapter', async () => {
+  it('ACTIVITY.LOG-4, CONFIG.LOADER-3: a logging provider must be a logging adapter', async () => {
     const config = { ...baseConfig(), logging: { providers: { log: { adapter: 'fake-storage', options: { projectId: 'p' } } } } }
     const issues = await issuesOf(config)
     expect(issues).toContainEqual(expect.objectContaining({
@@ -290,7 +290,7 @@ describe('loader rules', () => {
     }))
   })
 
-  it('LDR-16: logging is a service kind', async () => {
+  it('CONFIG.LOADER-16: logging is a service kind', async () => {
     const accepted = { ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logging', options: {} } } } }
     expect(codesAt(await issuesOf(accepted))).toEqual([])
     const refused = await issuesOf({ ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logger', options: {} } } } }, 'development', {
@@ -300,20 +300,20 @@ describe('loader rules', () => {
     expect(refused.find(issue => issue.code === 'config/descriptor-invalid')?.message).toContain('kind "logger" is not a service kind')
   })
 
-  it('LDR-17: the manifest records a logging adapter', async () => {
+  it('CONFIG.LOADER-17: the manifest records a logging adapter', async () => {
     const { root } = project({ config: configSource({ ...baseConfig(), logging: { providers: { log: { adapter: 'fake-logging', options: {} } } } }) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect(manifest.adapters['fake-logging']).toMatchObject({ kind: 'logging', runtime: 'fake-logging/runtime' })
   })
 
-  it('LOG-4, LDR-17: the manifest carries the logging stanza', async () => {
+  it('ACTIVITY.LOG-4, CONFIG.LOADER-17: the manifest carries the logging stanza', async () => {
     const providers = { log: { adapter: 'fake-logging', options: {} } }
     const { root } = project({ config: configSource({ ...baseConfig(), logging: { providers } }) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect((manifest.config as { logging?: unknown }).logging).toEqual({ providers })
   })
 
-  it('LDR-10: refuses references to providers and targets that do not exist', async () => {
+  it('CONFIG.LOADER-10: refuses references to providers and targets that do not exist', async () => {
     const config = baseConfig()
     config.storage.buckets.genoacms.provider = 'gcs-typo'
     config.database.databases.main.provider = 'db-typo'
@@ -325,19 +325,19 @@ describe('loader rules', () => {
     ]))
   })
 
-  it('LDR-11: requires the default bucket to be a declared bucket', async () => {
+  it('CONFIG.LOADER-11: requires the default bucket to be a declared bucket', async () => {
     const config = baseConfig()
     config.storage.defaultBucket = 'elsewhere'
     expect(codesAt(await issuesOf(config))).toContain('config/unknown-bucket storage.defaultBucket')
   })
 
-  it('LDR-12: refuses integer-like keys', async () => {
+  it('CONFIG.LOADER-12: refuses integer-like keys', async () => {
     const config = baseConfig()
     config.authentication.providers = { 1: config.authentication.providers.array }
     expect(codesAt(await issuesOf(config))).toContain('config/integer-key authentication.providers.1')
   })
 
-  it('LDR-13: refuses a development-only adapter in production only', async () => {
+  it('CONFIG.LOADER-13: refuses a development-only adapter in production only', async () => {
     const config = baseConfig()
     config.secrets.providers.local.adapter = 'fake-dev-secrets'
     expect(codesAt(await issuesOf(config, 'production'))).toContain('config/development-only secrets.providers.local.adapter')
@@ -345,7 +345,7 @@ describe('loader rules', () => {
     expect(await issuesOf(config, 'development')).toEqual([])
   })
 
-  it('LDR-14: warns per inline value in production, never for deployment targets, and refuses under forbidInline', async () => {
+  it('CONFIG.LOADER-14: warns per inline value in production, never for deployment targets, and refuses under forbidInline', async () => {
     const config = baseConfig()
     config.deployment.targets.local.options.credentials = { $inline: { key: 'deploy' } }
     const { root } = project({ config: configSource(config) })
@@ -362,7 +362,7 @@ describe('loader rules', () => {
       .rejects.toMatchObject({ issues: [expect.objectContaining({ code: 'config/inline-forbidden' })] })
   })
 
-  it('TIR-1: loadConfig rejects provider keys named agent or containing :, unknown providers in assignments, and undeclared roles in assignments', async () => {
+  it('ACCESS.DECLARATION-1: loadConfig rejects provider keys named agent or containing :, unknown providers in assignments, and undeclared roles in assignments', async () => {
     const agentKey = baseConfig()
     agentKey.authentication.providers.agent = agentKey.authentication.providers.array
     const colonKey = baseConfig()
@@ -387,7 +387,7 @@ describe('loader rules', () => {
     expect(await issuesOf(valid)).toEqual([])
   })
 
-  it('LDR-15: reports every problem at once', async () => {
+  it('CONFIG.LOADER-15: reports every problem at once', async () => {
     const config = baseConfig()
     config.storage.defaultBucket = 'elsewhere'
     config.secrets.providers.second = { adapter: 'fake-secrets', options: {} }
@@ -398,7 +398,7 @@ describe('loader rules', () => {
 })
 
 describe('memoization', () => {
-  it('LDR-18: returns the same promise per file and mode until the cache is cleared', async () => {
+  it('CONFIG.LOADER-18: returns the same promise per file and mode until the cache is cleared', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const first = loadConfig({ root, mode: 'development' })
     expect(loadConfig({ root, mode: 'development' })).toBe(first)
@@ -409,14 +409,14 @@ describe('memoization', () => {
     await second
   })
 
-  it('LDR-18: forgets a failed load, so a fixed config loads', async () => {
+  it('CONFIG.LOADER-18: forgets a failed load, so a fixed config loads', async () => {
     const { root, file } = project({ config: "throw new Error('not yet')" })
     await expect(loadConfig({ root, mode: 'development' })).rejects.toBeInstanceOf(ConfigError)
     writeFileSync(file, configSource(baseConfig()))
     await expect(loadConfig({ root, mode: 'development' })).resolves.toBeDefined()
   })
 
-  it('LDR-15, LDR-18: prints warnings once per load, not once per call', async () => {
+  it('CONFIG.LOADER-15, CONFIG.LOADER-18: prints warnings once per load, not once per call', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const warn = vi.fn()
     await loadConfig({ root, mode: 'production', onWarning: warn })
@@ -434,7 +434,7 @@ describe('the secrets prefix', () => {
     return config
   }
 
-  it('LDR-22: a prefix of the portable form loads and reaches the manifest', async () => {
+  it('CONFIG.LOADER-22: a prefix of the portable form loads and reaches the manifest', async () => {
     for (const prefix of ['SHOP', 'shop_2', 'A1_B2', `A${'b'.repeat(63)}`]) {
       clearLoadCache()
       const { root } = project({ config: configSource(withPrefix(prefix)) })
@@ -443,13 +443,13 @@ describe('the secrets prefix', () => {
     }
   })
 
-  it('LDR-22: an absent prefix loads', async () => {
+  it('CONFIG.LOADER-22: an absent prefix loads', async () => {
     const { root } = project({ config: configSource(baseConfig()) })
     const manifest = await loadConfig({ root, mode: 'development' })
     expect(Object.hasOwn(manifest.config.secrets, 'prefix')).toBe(false)
   })
 
-  it('LDR-22: any other prefix is an issue', async () => {
+  it('CONFIG.LOADER-22: any other prefix is an issue', async () => {
     for (const prefix of ['', '_A', 'A_', 'A__B', '1A', 'A-B', 'Á', `A${'b'.repeat(64)}`, 42, null]) {
       clearLoadCache()
       expect(await issuesOf(withPrefix(prefix))).toEqual([
@@ -468,7 +468,7 @@ describe('the webhooks stanza', () => {
 
   const invalid = (path: string, message: string): ConfigIssue => ({ code: 'config/invalid-webhooks', path, message })
 
-  it('LDR-23: a webhooks stanza within the bounds loads', async () => {
+  it('CONFIG.LOADER-23: a webhooks stanza within the bounds loads', async () => {
     const { root } = project({ config: configSource(withWebhooks({ attempts: 5, budgetSeconds: 1 })) })
 
     const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
@@ -476,7 +476,7 @@ describe('the webhooks stanza', () => {
     expect((manifest.config as { webhooks?: unknown }).webhooks).toEqual({ attempts: 5, budgetSeconds: 1 })
   })
 
-  it('LDR-23: a webhooks stanza that is not an object, has an unknown member or a value out of bounds is refused', async () => {
+  it('CONFIG.LOADER-23: a webhooks stanza that is not an object, has an unknown member or a value out of bounds is refused', async () => {
     const cases: Array<[unknown, ConfigIssue[]]> = [
       [3, [invalid('webhooks', 'must be an object')]],
       [null, [invalid('webhooks', 'must be an object')]],
@@ -511,7 +511,7 @@ function labelled (label: unknown): Record<string, any> {
 }
 
 describe('a provider\'s label', () => {
-  it('CFG-4: authenticationProvider carries a label, and none when none is given', async () => {
+  it('CONFIG.FILE-4: authenticationProvider carries a label, and none when none is given', async () => {
     const source = [
       "import { authenticationProvider, inline } from '@genoacms/config'",
       `const config = ${JSON.stringify(baseConfig())}`,
@@ -532,7 +532,7 @@ describe('a provider\'s label', () => {
     expect(Object.keys(providers.plain)).not.toContain('label')
   })
 
-  it('LDR-24, LDR-17: a valid label reaches the manifest', async () => {
+  it('CONFIG.LOADER-24, CONFIG.LOADER-17: a valid label reaches the manifest', async () => {
     for (const label of VALID_LABELS) {
       clearLoadCache()
       const { root } = project({ config: configSource(labelled(label)) })
@@ -543,7 +543,7 @@ describe('a provider\'s label', () => {
     }
   })
 
-  it('LDR-24: any other label is refused', async () => {
+  it('CONFIG.LOADER-24: any other label is refused', async () => {
     for (const label of INVALID_LABELS) {
       clearLoadCache()
 
@@ -553,7 +553,7 @@ describe('a provider\'s label', () => {
     }
   })
 
-  it('LDR-12: the message says that providers are offered in key order', async () => {
+  it('CONFIG.LOADER-12: the message says that providers are offered in key order', async () => {
     const config = baseConfig()
     config.authentication.providers = { 1: config.authentication.providers.array }
 
@@ -586,7 +586,7 @@ function withPasskeys (passkeys: unknown): Record<string, any> {
 const invalidPasskeys = (path: string, message: string): ConfigIssue => ({ code: 'config/invalid-passkeys', path, message })
 
 describe('the passkeys stanza', () => {
-  it.each(PASSKEY_ORIGINS.map(origin => ({ origin })))('LDR-25, LDR-17: a passkeys stanza reaches the manifest: $origin', async ({ origin }) => {
+  it.each(PASSKEY_ORIGINS.map(origin => ({ origin })))('CONFIG.LOADER-25, CONFIG.LOADER-17: a passkeys stanza reaches the manifest: $origin', async ({ origin }) => {
     for (const passkeys of [{ origin }, { origin, label: 'Security key' }]) {
       clearLoadCache()
       const { root } = project({ config: configSource(withPasskeys(passkeys)) })
@@ -597,11 +597,11 @@ describe('the passkeys stanza', () => {
     }
   })
 
-  it.each(REFUSED_ORIGINS)('LDR-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
+  it.each(REFUSED_ORIGINS)('CONFIG.LOADER-25: an origin people could not use passkeys at is refused: $origin', async ({ origin }) => {
     expect(await issuesOf(withPasskeys({ origin }))).toEqual([invalidPasskeys('authentication.passkeys.origin', INVALID_ORIGIN)])
   })
 
-  it('LDR-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
+  it('CONFIG.LOADER-25: a stanza that is no object, a wrong label and an unknown member are refused, each at its path', async () => {
     const origin = 'https://cms.example.com'
     const notAnObject = invalidPasskeys('authentication.passkeys', 'must be an object')
     const cases: Array<[unknown, ConfigIssue]> = [
@@ -619,7 +619,7 @@ describe('the passkeys stanza', () => {
     }
   })
 
-  it('LDR-1: with passkeys the authentication providers may be empty, but not absent', async () => {
+  it('CONFIG.LOADER-1: with passkeys the authentication providers may be empty, but not absent', async () => {
     const passkeys = { origin: 'https://cms.example.com' }
     const missing = { code: 'config/missing-providers', path: 'authentication.providers', message: 'at least one provider is required' }
     const withAuthentication = (authentication: object) => ({ ...baseConfig(), authentication: { cookieName: '__session', ...authentication } })
@@ -634,7 +634,7 @@ describe('the passkeys stanza', () => {
       .toEqual([{ ...missing, path: 'languages.providers' }])
   })
 
-  it('TIR-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
+  it('ACCESS.DECLARATION-1: a declared person may sign in with a passkey only when the config has passkeys', async () => {
     const assignments = { 'passkey:filip': ['Administrator'] }
     const declaring = withPasskeys({ origin: 'https://cms.example.com' })
     declaring.authorization.assignments = assignments
@@ -646,7 +646,7 @@ describe('the passkeys stanza', () => {
     expect(codesAt(await issuesOf(without))).toEqual(['authorization/unknown-provider authorization.assignments.passkey:filip'])
   })
 
-  it('TIR-1: no authentication provider may be named passkey', async () => {
+  it('ACCESS.DECLARATION-1: no authentication provider may be named passkey', async () => {
     const reserved = {
       code: 'authentication/provider-key',
       path: 'authentication.providers.passkey',

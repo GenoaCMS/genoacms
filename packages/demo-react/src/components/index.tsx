@@ -30,7 +30,7 @@ const DemoNote = ({ text, order }: { text: string, order: number }): ReactNode =
     <p className={ui.demoNoteText}>{text}</p>
   </aside>
 
-/** Keyed by published name (RND-1). */
+/** Keyed by published name (SDK.RENDER-1). */
 const components = {
   demoPage: DemoPage,
   demoSection: DemoSection,

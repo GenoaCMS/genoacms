@@ -1,8 +1,8 @@
 import type { JsonValue } from './canonical.js'
-// PBL-1
+// SDK.PUBLICATION-1
 import type { ComponentType } from './publication.js'
 
-// TRD-2, TRD-3
+// SDK.READ-2, SDK.READ-3
 
 const PAGE_TREE_DOCUMENT = 'genoacms.pageTree.v1'
 
@@ -23,7 +23,7 @@ type ReadableAttributeValue =
 interface ReadablePageNode {
   /**
    * Which node of the page editor's working tree this is. Present in preview drafts only; a
-   * published tree carries none, so production renders no preview attribute (PRV-5).
+   * published tree carries none, so production renders no preview attribute (SDK.PREVIEW-5).
    */
   nodeUid?: string
   /** The component's name. For a prebuilt node, what the consumer resolves against its own map. */
@@ -75,18 +75,18 @@ const isRecord = (value: unknown): value is Record<string, JsonValue> =>
 
 const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.length > 0
 
-// TRD-3
+// SDK.READ-3
 const isReference = (value: unknown): value is DocumentReference =>
   isRecord(value) && Object.keys(value).length === 2 && isNonEmptyString(value.collection) && isNonEmptyString(value.id)
 
-// TRD-2, TRD-3
+// SDK.READ-2, SDK.READ-3
 const isReferenceList = (value: unknown): value is DocumentReference[] =>
   Array.isArray(value) && value.length > 0 && value.every(isReference)
 
 const isNodeList = (value: ReadableAttributeValue): value is ReadablePageNode[] =>
   Array.isArray(value) && !value.every(member => typeof member === 'string') && !isReferenceList(value)
 
-/** TRD-2: whether a node may carry `nodeUid`, which only a preview draft does. */
+/** SDK.READ-2: whether a node may carry `nodeUid`, which only a preview draft does. */
 interface ReadOptions { allowNodeUid?: boolean }
 
 const readAttributeValue = (value: JsonValue, options: ReadOptions): Read<ReadableAttributeValue> => {
@@ -95,7 +95,7 @@ const readAttributeValue = (value: JsonValue, options: ReadOptions): Read<Readab
   }
   if (!Array.isArray(value)) return failed('node-attribute-not-a-value')
 
-  // TRD-2, TRD-3
+  // SDK.READ-2, SDK.READ-3
   if (value.every(member => typeof member === 'string')) {
     return { ok: true, value: value as string[] }
   }
@@ -110,19 +110,19 @@ const readAttributeValue = (value: JsonValue, options: ReadOptions): Read<Readab
   return { ok: true, value: nodes }
 }
 
-// TRD-2
+// SDK.READ-2
 const readNode = (candidate: JsonValue, options: ReadOptions = {}): Read<ReadablePageNode> => {
   if (!isRecord(candidate)) return failed('node-not-an-object')
 
   const { component, type, uid, publicationId, data, nodeUid } = candidate
   if (typeof component !== 'string' || component.length === 0) return failed('node-missing-component')
-  // TRD-2
+  // SDK.READ-2
   if (type !== 'prebuilt' && type !== 'dynamic') return failed('node-unknown-type')
   if (publicationId !== undefined && typeof publicationId !== 'string') return failed('node-publication-id-not-a-string')
   if (uid !== undefined && typeof uid !== 'string') return failed('node-uid-not-a-string')
-  // TRD-2
+  // SDK.READ-2
   if ((uid === undefined) !== (publicationId === undefined)) return failed('node-half-pinned')
-  // TRD-2
+  // SDK.READ-2
   if (nodeUid !== undefined && !options.allowNodeUid) return failed('node-uid-unexpected')
   if (nodeUid !== undefined && (typeof nodeUid !== 'string' || nodeUid.length === 0)) return failed('node-uid-invalid')
   if (!isRecord(data)) return failed('node-missing-data')

@@ -66,10 +66,10 @@ class GrantCache {
    * A failed resolution is **not** cached. Storage being briefly unreachable would otherwise be
    * remembered as "this principal has no permissions" for the whole window, turning a momentary
    * outage into a spell of confusing denials. Neither is a fallback resolution marked `outage`
-   * (TIR-3, RES-4).
+   * (ACCESS.DECLARATION-3, ACCESS.RESOLUTION-4).
    *
    * `ttlSeconds` is the window now in force, so shortening the policy's `grantCacheSeconds` also
-   * shortens what entries already held are worth (RES-4).
+   * shortens what entries already held are worth (ACCESS.RESOLUTION-4).
    */
   async get (subject: string, ttlSeconds: number = this.#defaultTtlSeconds): Promise<Resolution> {
     const entry = this.#entries.get(subject)

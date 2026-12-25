@@ -67,7 +67,7 @@ async function expectEachPermissionDemanded (calls: ToolCall[]): Promise<void> {
 }
 
 describe('component tools', () => {
-  it('TOL-2: components are listed with their publication, and one is read with its version', async () => {
+  it('AGENT.TOOL-2: components are listed with their publication, and one is read with its version', async () => {
     const listed = await useTool(agent, 'list_components', {})
     expect(listed).toEqual(expect.arrayContaining([
       { uid: card.uid, name: 'Card', type: 'prebuilt', publication: { publicationId: publicationIdOf(card.uid), publishedAt: 1_000 } },
@@ -87,7 +87,7 @@ describe('component tools', () => {
       .toMatchObject({ isError: true, text: `components/no-such-component: ${absent} does not exist.` })
   })
 
-  it('TOL-3, TOL-17: creating needs components:register', async () => {
+  it('AGENT.TOOL-3, AGENT.TOOL-17: creating needs components:register', async () => {
     const before = memory.snapshot()
     const denied = await callTool(principal(['components:read', 'components:modify', 'components:code']), 'create_component', { name: 'Hero', type: 'prebuilt' })
     expect(denied.isError).toBe(true)
@@ -103,7 +103,7 @@ describe('component tools', () => {
     expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
   })
 
-  it('TOL-2, TOL-4: a component read with get_component saves back through update_component unchanged', async () => {
+  it('AGENT.TOOL-2, AGENT.TOOL-4: a component read with get_component saves back through update_component unchanged', async () => {
     const read = await useTool(agent, 'get_component', { uid: card.uid })
     expect(read.attributes).toEqual(card.attributeOrder.map((uid: string) => {
       const { name, type, schema } = card.attributes[uid]
@@ -116,7 +116,7 @@ describe('component tools', () => {
     expect(storedHeader(card.uid).attributeOrder).toEqual(card.attributeOrder)
   })
 
-  it('TOL-4: attributes are a list; uids are kept, new ones generated, unknown ones refused', async () => {
+  it('AGENT.TOOL-4: attributes are a list; uids are kept, new ones generated, unknown ones refused', async () => {
     const count = { name: 'count', type: 'number', schema: { type: 'number', title: 'count', description: '', required: false, maximum: 5 } }
     const saved = await useTool(agent, 'update_component', {
       uid: card.uid,
@@ -151,7 +151,7 @@ describe('component tools', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('TOL-5: the source is read and saved with its signature, prebuilt refused', async () => {
+  it('AGENT.TOOL-5: the source is read and saved with its signature, prebuilt refused', async () => {
     const read = await useTool(agent, 'get_component_source', { uid: source.uid })
     expect(read).toMatchObject({ language: 'typescript', body: 'return heading', version: sourceVersion(source.uid) })
     expect(typeof read.signature.text).toBe('string')
@@ -173,7 +173,7 @@ describe('component tools', () => {
     expect(savePrebuilt.text.startsWith(refusal), savePrebuilt.text).toBe(true)
   })
 
-  it('TOL-6: publishing names the agent as publisher and returns warnings', async () => {
+  it('AGENT.TOOL-6: publishing names the agent as publisher and returns warnings', async () => {
     const published = await useTool(agent, 'publish_component', { uid: source.uid, note: 'by an agent' })
 
     expect(published).toEqual({ publicationId: expect.any(String), publishedAt: expect.any(Number), warnings: expect.any(Array) })
@@ -185,7 +185,7 @@ describe('component tools', () => {
     expect(again).toMatchObject({ isError: true, text: "Nothing has changed since the last publication: neither the component's description nor, where it has one, its code." })
   })
 
-  it('TOL-7: a component a published page pins is not deleted', async () => {
+  it('AGENT.TOOL-7: a component a published page pins is not deleted', async () => {
     storeTreePinning('home', card.uid)
 
     const refused = await callTool(agent, 'delete_component', { uid: card.uid })
@@ -199,7 +199,7 @@ describe('component tools', () => {
     expect(memory.has(definitionPath(source.uid))).toBe(false)
   })
 
-  it('TOL-16: each changing call records exactly one step', async () => {
+  it('AGENT.TOOL-16: each changing call records exactly one step', async () => {
     await useTool(agent, 'update_component', {
       uid: card.uid,
       version: headerVersion(card.uid),
@@ -222,7 +222,7 @@ describe('component tools', () => {
     expect(pageSteps()).toBe(4)
   })
 
-  it('TOL-17: every tool demands its permissions', async () => {
+  it('AGENT.TOOL-17: every tool demands its permissions', async () => {
     const ADD = { page: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
     const calls: ToolCall[] = [
       ['list_components', ['components:read'], () => ({})],
@@ -249,7 +249,7 @@ describe('component tools', () => {
     await expectEachPermissionDemanded(calls)
   })
 
-  it('TOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
+  it('AGENT.TOOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
     await expectEachPermissionDemanded([
       ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
     ])
@@ -259,7 +259,7 @@ describe('component tools', () => {
 describe('component tools and refusals', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('TOL-6, TF12: publishing under a damaged policy keeps the reason in the log', async () => {
+  it('AGENT.TOOL-6, AGENT.F-12: publishing under a damaged policy keeps the reason in the log', async () => {
     const lines = captureConsole()
     policyState.damaged = true
 
@@ -272,7 +272,7 @@ describe('component tools and refusals', () => {
     expect(lines.join('\n')).toContain('NAME is \'VALUE\'')
   })
 
-  it('TOL-4, MCP-4: a header that does not match its schema is a refusal', async () => {
+  it('AGENT.TOOL-4, AGENT.ENDPOINT-4: a header that does not match its schema is a refusal', async () => {
     const { version, name } = await useTool(agent, 'get_component', { uid: card.uid })
 
     const outcome = await callTool(agent, 'update_component', {
@@ -304,7 +304,7 @@ describe('component tools and prop names', () => {
     uid: subjectUid, version: headerVersion(subjectUid), name: 'Subject', attributes
   })
 
-  it('TOL-2, TOL-4: get_component returns each attribute\'s name and round-trips through update_component', async () => {
+  it('AGENT.TOOL-2, AGENT.TOOL-4: get_component returns each attribute\'s name and round-trips through update_component', async () => {
     storeSubject('prebuilt', 'Hero heading', 'heading')
 
     const read = await useTool(agent, 'get_component', { uid: subjectUid })
@@ -315,7 +315,7 @@ describe('component tools and prop names', () => {
     expect(storedHeader(subjectUid).attributes[attributeUid].name).toBe('heading')
   })
 
-  it('TOL-4, MCP-4: update_component refuses attributes missing name as invalid arguments', async () => {
+  it('AGENT.TOOL-4, AGENT.ENDPOINT-4: update_component refuses attributes missing name as invalid arguments', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'Hero heading', 'heading')
       const { name: _name, ...unnamed } = inputNamed('heading')
@@ -327,7 +327,7 @@ describe('component tools and prop names', () => {
     }
   })
 
-  it('TOL-4, CMP-15: update_component stores explicit or empty name and refuses invalid or reserved names on both kinds', async () => {
+  it('AGENT.TOOL-4, COMPONENTS.CATALOG-15: update_component stores explicit or empty name and refuses invalid or reserved names on both kinds', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'Hero heading', 'previous')
 
@@ -346,7 +346,7 @@ describe('component tools and prop names', () => {
     }
   })
 
-  it('TOL-6, PUB-4: publish_component surfaces PUB-4 prop-name refusal', async () => {
+  it('AGENT.TOOL-6, COMPONENTS.PUBLICATION-4: publish_component surfaces COMPONENTS.PUBLICATION-4 prop-name refusal', async () => {
     for (const type of KINDS) {
       storeSubject(type, 'heading', '')
 

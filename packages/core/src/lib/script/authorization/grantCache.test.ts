@@ -126,7 +126,7 @@ describe('failure handling', () => {
     expect((await cache.get('s')).known).toBe(true)
   })
 
-  it('TIR-3, RES-4: an outage fallback resolution is not cached', async () => {
+  it('ACCESS.DECLARATION-3, ACCESS.RESOLUTION-4: an outage fallback resolution is not cached', async () => {
     const fallback: Resolution = {
       context: createAuthContext('s', [], true),
       known: false,
@@ -170,7 +170,7 @@ describe('bounded size', () => {
 })
 
 describe('a live window', () => {
-  it('RES-4: shortening grantCacheSeconds in the policy takes effect without restart', async () => {
+  it('ACCESS.RESOLUTION-4: shortening grantCacheSeconds in the policy takes effect without restart', async () => {
     let clock = 0
     const { resolve } = controllable()
     const cache = new GrantCache(resolve, { now: () => clock })

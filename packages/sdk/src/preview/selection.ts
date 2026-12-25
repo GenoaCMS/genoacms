@@ -1,11 +1,11 @@
-// PRV-6
+// SDK.PREVIEW-6
 type SelectionListener = (nodeUid?: string) => void
 
-// PRV-6
+// SDK.PREVIEW-6
 interface SelectionBoard {
-  /** The node of `page` selected in the page editor, if any (PRV-6). */
+  /** The node of `page` selected in the page editor, if any (SDK.PREVIEW-6). */
   selected: (page: string) => string | undefined
-  /** Calls `listener` when the node of `page` selected in the page editor changes (PRV-6). */
+  /** Calls `listener` when the node of `page` selected in the page editor changes (SDK.PREVIEW-6). */
   follow: (page: string, listener: SelectionListener) => () => void
   highlight: (page: string, nodeUid: string | null) => void
   clear: () => void
@@ -15,7 +15,7 @@ interface Held { page: string, nodeUid: string }
 
 interface Follower { notify: SelectionListener }
 
-// PRV-6
+// SDK.PREVIEW-6
 const hand = (follower: Follower, nodeUid?: string): void => {
   try {
     follower.notify(nodeUid)
@@ -24,7 +24,7 @@ const hand = (follower: Follower, nodeUid?: string): void => {
   }
 }
 
-// PRV-6
+// SDK.PREVIEW-6
 const createSelectionBoard = (): SelectionBoard => {
   let held: Held | undefined
   const pages = new Map<string, Set<Follower>>()

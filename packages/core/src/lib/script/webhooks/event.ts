@@ -13,7 +13,7 @@ interface PageEventBody {
   treeDigest: string
 }
 
-/** The payload of one signed event (EVT-1). */
+/** The payload of one signed event (WEBHOOKS.EVENT-1). */
 interface PageEvent extends PageEventBody {
   deliveryId: string
   sentAt: string
@@ -23,12 +23,12 @@ type SignedPageEvent = Omit<SignedEnvelope, 'payload'> & { payload: PageEvent }
 
 const newDeliveryId = (): string => crypto.randomUUID()
 
-/** EVT-2 */
+/** WEBHOOKS.EVENT-2 */
 function pageTreeDigest (tree: ReadablePageNode): string {
   return bytesToHex(digest(tree as unknown as JsonValue))
 }
 
-/** EVT-1 */
+/** WEBHOOKS.EVENT-1 */
 async function signPageEvent (body: PageEventBody, deliveryId: string, now: Date = new Date()): Promise<SignedPageEvent> {
   const payload: PageEvent = { event: body.event, deliveryId, page: body.page, treeDigest: body.treeDigest, sentAt: now.toISOString() }
   const envelope = sign(PAGE_EVENT_DOCUMENT, payload as unknown as JsonValue, await getCurrentSigningKey())

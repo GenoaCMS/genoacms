@@ -102,7 +102,7 @@ describe('writing an object conditionally while Cloud Storage fails', () => {
   it.each([
     ['answers 503', unavailable, 503],
     ['drops the connection', dropping, 'ECONNRESET']
-  ])('STO-6: a conditional write asks an unavailable service 4 times, then rejects with its error (it %s)', async (_case, failure, code) => {
+  ])('GCP.STORAGE-6: a conditional write asks an unavailable service 4 times, then rejects with its error (it %s)', async (_case, failure, code) => {
     for (const [name, payload] of PAYLOADS) {
       const seen = await storageFailing(Infinity, failure)
       expect(await writeIfAbsent(payload()), name).toMatchObject({ status: 'rejected', reason: { code } })
@@ -111,7 +111,7 @@ describe('writing an object conditionally while Cloud Storage fails', () => {
     }
   })
 
-  it.each(PAYLOADS)('STO-6: a conditional write that succeeds on a later attempt stores the data once, whole (%s)', async (_name, payload, expected) => {
+  it.each(PAYLOADS)('GCP.STORAGE-6: a conditional write that succeeds on a later attempt stores the data once, whole (%s)', async (_name, payload, expected) => {
     const seen = await storageFailing(1, unavailable)
     expect(await writeIfAbsent(payload())).toMatchObject({ status: 'fulfilled' })
     expect(seen.stored.map(body => body.equals(expected))).toEqual([true])

@@ -6,7 +6,7 @@ import type { DraftPage, Genoa, NodeFailure, Page, ResolvedNode, Viewed } from '
 import { providedGenoa, provideView, type VueView } from './context.js'
 import { PageNode } from './Node.js'
 
-// FWK-2
+// SDK.FRAMEWORK-2
 interface Shown {
   key: number
   viewed: Viewed<Component>
@@ -29,7 +29,7 @@ const ShownView = defineComponent({
 const shownView = ({ key, viewed }: Shown): VNode | null =>
   viewed.ok ? h(ShownView, { key, view: viewed.view, root: viewed.root }) : null
 
-// FWK-2
+// SDK.FRAMEWORK-2
 const useDrafted = (genoa: Genoa, page: () => Page): Readonly<Ref<Page>> => {
   const draft = shallowRef<DraftPage>()
   onMounted(() => {
@@ -44,7 +44,7 @@ const useDrafted = (genoa: Genoa, page: () => Page): Readonly<Ref<Page>> => {
   return computed(() => draft.value?.name === page().name ? draft.value : page())
 }
 
-/** Shows a page in the application's own tree (FWK-2). */
+/** Shows a page in the application's own tree (SDK.FRAMEWORK-2). */
 const GenoaPage = defineComponent({
   name: 'GenoaPage',
   props: {

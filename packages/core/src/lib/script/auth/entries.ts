@@ -1,8 +1,8 @@
 import type { FormStep, Option } from '@genoacms/contracts/authentication'
 
-// AUTHN-15
+// CONTRACT.SIGNIN-15
 
-/** `name` lists the entry, and `label` is the option's own, for the button of a form without fields (AUTHN-17). */
+/** `name` lists the entry, and `label` is the option's own, for the button of a form without fields (CONTRACT.SIGNIN-17). */
 interface LoginEntry { provider: string, option: string, name: string, label: string, address: string, step: FormStep }
 
 interface OfferedProvider { key: string, label: string, signIn: readonly Option<FormStep>[] }
@@ -26,7 +26,7 @@ function entryOf (provider: OfferedProvider, option: Option<FormStep>, configure
   }
 }
 
-/** `configured` counts the providers of the config, also those left out (AUTHN-15). */
+/** `configured` counts the providers of the config, also those left out (CONTRACT.SIGNIN-15). */
 function entriesOf (offered: OfferedProvider[], configured: number): LoginEntry[] {
   return offered.flatMap(provider => provider.signIn.map(option => entryOf(provider, option, configured)))
 }

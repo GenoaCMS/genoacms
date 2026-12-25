@@ -60,7 +60,7 @@ defineConfig({
   deployment: { targets: { local: deploymentTarget('unregistered/node', {}) }, default: 'nowhere' }
 })
 
-// Positive: an instance prefix for the secrets store (REF-9).
+// Positive: an instance prefix for the secrets store (SECRETS.REFERENCE-9).
 defineConfig({
   ...stanzas,
   secrets: { prefix: 'SHOP', providers: { store: secretsProvider('a/secrets', {}) } },
@@ -75,7 +75,7 @@ defineConfig({
   storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
 })
 
-// Positive: a logging provider (activity.md LOG-4).
+// Positive: a logging provider (activity.md ACTIVITY.LOG-4).
 defineConfig({
   ...stanzas,
   secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
@@ -92,21 +92,21 @@ defineConfig({
   logging: { providers: 1 }
 })
 
-// CFG-4: a registered logging adapter takes its option type.
+// CONFIG.FILE-4: a registered logging adapter takes its option type.
 loggingProvider('a/logging', { projectId: 'p' })
 // @ts-expect-error
 loggingProvider('a/logging', { projectId: 1 })
 // @ts-expect-error
 loggingProvider('a/logging', {})
 
-// CFG-3, CFG-4
+// CONFIG.FILE-3, CONFIG.FILE-4
 authenticationProvider('unregistered/auth', {}, { label: 'Staff' })
 // @ts-expect-error
 authenticationProvider('unregistered/auth', {}, { label: 1 })
 // @ts-expect-error
 storageProvider('a/storage', { projectId: 'p' }, { label: 'Files' })
 
-// CFG-3, LDR-25
+// CONFIG.FILE-3, CONFIG.LOADER-25
 defineConfig({
   ...stanzas,
   authentication: { cookieName: '__session', providers: {}, passkeys: { origin: 'https://cms.example.com', label: 'Security key' } },
@@ -114,7 +114,7 @@ defineConfig({
   storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
 })
 
-// LDR-25
+// CONFIG.LOADER-25
 defineConfig({
   ...stanzas,
   authentication: {

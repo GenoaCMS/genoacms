@@ -48,7 +48,7 @@ async function request (method: string, params: unknown, context: AuthContext, r
   return response
 }
 
-/** Calls a tool through `tools/call` (MCP-4) and returns its result. */
+/** Calls a tool through `tools/call` (AGENT.ENDPOINT-4) and returns its result. */
 async function callTool (context: AuthContext, name: string, args: unknown, registry?: readonly Tool[]): Promise<ToolOutcome> {
   const response = await request('tools/call', { name, arguments: args }, context, registry)
   if (response.error !== undefined) throw new Error(`tools/call ${name}: JSON-RPC error ${response.error.code} ${response.error.message}`)

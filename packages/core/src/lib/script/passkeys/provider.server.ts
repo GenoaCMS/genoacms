@@ -7,7 +7,7 @@ import { knownPerson, PersonUnknowableError, type KnownPerson } from './people.s
 import { relyingParty } from './relyingParty.server'
 import { readPasskeys } from './store.server'
 
-// PKY-4 to PKY-6
+// PASSKEYS.KEY-4 to PASSKEYS.KEY-6
 
 const CHALLENGE_BYTES = 32
 const TIMEOUT_MS = 300_000
@@ -23,7 +23,7 @@ async function readDocument (): Promise<PasskeyDocument> {
   }
 }
 
-// PKY-4
+// PASSKEYS.KEY-4
 async function providerPerson (document: PasskeyDocument, subject: string): Promise<KnownPerson | undefined> {
   try {
     return await knownPerson(document, subject)
@@ -33,13 +33,13 @@ async function providerPerson (document: PasskeyDocument, subject: string): Prom
   }
 }
 
-// PKY-4
+// PASSKEYS.KEY-4
 async function identityOf (document: PasskeyDocument, subject: string): Promise<Identity | null> {
   const person = await providerPerson(document, subject)
   return person === undefined ? null : { subject, email: person.email }
 }
 
-// PKY-5
+// PASSKEYS.KEY-5
 function passkeyRequest (): Challenge {
   const state = randomBytes(CHALLENGE_BYTES).toString('base64url')
   const request = { challenge: state, rpId: relyingParty().domain, userVerification: 'required' as const, timeout: TIMEOUT_MS }
@@ -53,14 +53,14 @@ async function signedIn (credential: unknown, challenge: string): Promise<Identi
   return identity ?? { rejected: 'credentials' }
 }
 
-// PKY-6
+// PASSKEYS.KEY-6
 async function identityWithPasskey (document: PasskeyDocument, subject: string): Promise<Identity | null> {
   const person = personOf(document, subject)
   if (person === undefined || person.passkeys.length === 0) return null
   return await identityOf(document, subject)
 }
 
-/** PKY-4 to PKY-6. */
+/** PASSKEYS.KEY-4 to PASSKEYS.KEY-6. */
 const passkeyProvider: Adapter = {
   signIn: [{ id: OPTION, label: 'Sign in with a passkey', step: { kind: 'form', fields: [] } }],
   respond: async ({ state, credential }: Submission) =>
@@ -73,7 +73,7 @@ const endedBy = (beganAt: number, endedAt: number | undefined): boolean => ended
 const hasEnded = (document: PasskeyDocument, subject: string, beganAt: number): boolean =>
   endedBy(beganAt, document.endedAt) || endedBy(beganAt, personOf(document, subject)?.endedAt)
 
-/** PKY-6. `null` also for a session that has ended. Reads the document once. */
+/** PASSKEYS.KEY-6. `null` also for a session that has ended. Reads the document once. */
 async function renewedIdentity (subject: string, beganAt: number): Promise<Identity | null> {
   const document = await readDocument()
   return hasEnded(document, subject, beganAt) ? null : await identityWithPasskey(document, subject)

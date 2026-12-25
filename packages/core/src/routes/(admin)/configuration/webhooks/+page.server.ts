@@ -14,14 +14,14 @@ import {
 } from '#lib/script/webhooks/user.server.js'
 import type { PageServerLoad } from './$types'
 
-// HKS-4, HKS-6
+// WEBHOOKS.SETTINGS-4, WEBHOOKS.SETTINGS-6
 export const load: PageServerLoad = async ({ locals }) => {
   const result = await readUserWebhookScreen(requireAuthContext(locals))
   if (!result.ok) error(503, result.reason)
   return result.value
 }
 
-// HKS-5
+// WEBHOOKS.SETTINGS-5
 const numberOf = (field: FormDataEntryValue): number | undefined => {
   if (typeof field !== 'string') return Number.NaN
   return field.trim() === '' ? undefined : Number(field)
@@ -41,14 +41,14 @@ const textOf = (form: FormData, name: string): string => {
 
 const idRequired = () => fail(400, { reason: 'webhooks/delivery-id-required' })
 
-// HKS-4, HKS-6
+// WEBHOOKS.SETTINGS-4, WEBHOOKS.SETTINGS-6
 const requireDeliveryManager = (locals: App.Locals): AuthContext => {
   const ctx = requireAuthContext(locals)
   requirePermission(ctx, 'config:webhooks:manage')
   return ctx
 }
 
-// HKS-6
+// WEBHOOKS.SETTINGS-6
 function refusedDelivery (cause: unknown) {
   if (cause instanceof WebhookError) return fail(409, { reason: cause.message })
   throw cause

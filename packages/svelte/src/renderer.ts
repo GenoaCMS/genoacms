@@ -8,7 +8,7 @@ import type { SvelteComponent, SvelteView } from './context.js'
 const failureOf = (node: ResolvedPrebuiltNode, error: unknown): NodeFailure =>
   ({ component: node.component, reason: `component-threw: ${String(error)}` })
 
-// FWK-1
+// SDK.FRAMEWORK-1
 const mountInto = (
   component: SvelteComponent, node: ResolvedPrebuiltNode, host: Element, view: SvelteView
 ): Unmount | undefined => {

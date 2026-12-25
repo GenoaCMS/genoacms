@@ -19,7 +19,7 @@ function key (name: string): string {
   return created
 }
 
-// ASM-6, WF27
+// AWS.SECRETS-6, AWS.F-27
 async function deletesAsAbsentWithin (deleted: string, ms: number): Promise<boolean> {
   const deadline = Date.now() + ms
   for (;;) {
@@ -47,11 +47,11 @@ describe.runIf(enabled)('Secrets Manager, against the real service', { timeout: 
     for (const created of createdKeys) await forceDelete(created)
   }, 2 * ONE_MINUTE)
 
-  it('ASM-2, ASM-3: reads a secret that never existed as undefined', async () => {
+  it('AWS.SECRETS-2, AWS.SECRETS-3: reads a secret that never existed as undefined', async () => {
     expect(await secrets.getSecret(key('never'))).toBeUndefined()
   })
 
-  it('ASM-4: creates a missing secret when overwriting, and overwrites it', async () => {
+  it('AWS.SECRETS-4: creates a missing secret when overwriting, and overwrites it', async () => {
     const overwritten = key('overwritten')
     expect(await secrets.setSecret(overwritten, 'first')).toBe(true)
     expect(await secrets.getSecret(overwritten)).toBe('first')
@@ -59,14 +59,14 @@ describe.runIf(enabled)('Secrets Manager, against the real service', { timeout: 
     expect(await secrets.getSecret(overwritten)).toBe('second')
   })
 
-  it('ASM-5: claims an absent key once, and a second claim keeps the first value', async () => {
+  it('AWS.SECRETS-5: claims an absent key once, and a second claim keeps the first value', async () => {
     const claimed = key('claimed')
     expect(await secrets.setSecretIfAbsent(claimed, 'first')).toBe(true)
     expect(await secrets.setSecretIfAbsent(claimed, 'second')).toBe(false)
     expect(await secrets.getSecret(claimed)).toBe('first')
   })
 
-  it('ASM-6: deletes a secret at once, and reports false for one that does not exist', { timeout: 2 * ONE_MINUTE }, async () => {
+  it('AWS.SECRETS-6: deletes a secret at once, and reports false for one that does not exist', { timeout: 2 * ONE_MINUTE }, async () => {
     const deleted = key('deleted')
     await secrets.setSecret(deleted, 'value')
     expect(await secrets.deleteSecret(deleted)).toBe(true)
@@ -75,7 +75,7 @@ describe.runIf(enabled)('Secrets Manager, against the real service', { timeout: 
     expect(await secrets.deleteSecret(key('never-existed'))).toBe(false)
   })
 
-  it('ASM-3: reads a secret scheduled for deletion as undefined', async () => {
+  it('AWS.SECRETS-3: reads a secret scheduled for deletion as undefined', async () => {
     const scheduled = key('scheduled')
     await secrets.setSecret(scheduled, 'value')
     await client.send(new DeleteSecretCommand({ SecretId: scheduled, RecoveryWindowInDays: RECOVERY_WINDOW_DAYS }))

@@ -34,7 +34,7 @@ import {
 import type { JsonValue } from '#lib/script/signing/canonical.js'
 
 /**
- * The signed security policy document (POL-1 to POL-3), signed by the root because it governs the
+ * The signed security policy document (SIGNING.POLICY-1 to SIGNING.POLICY-3), signed by the root because it governs the
  * subordinate keys.
  */
 
@@ -42,7 +42,7 @@ const policyPath = join('.genoacms', 'security', 'policy.json')
 const POLICY_DOCUMENT: DocumentType = 'genoacms.securityPolicy.v2'
 const EARLIER_DOCUMENT = 'genoacms.securityPolicy.v1'
 
-/** The stored document as read: trusted, or damaged and why (POL-3). */
+/** The stored document as read: trusted, or damaged and why (SIGNING.POLICY-3). */
 type StoredPolicy =
   | { state: 'trusted', policy: StoredSecurityPolicy, version?: string }
   | { state: 'damaged', reason: string, version?: string, verifiedSequence?: number }
@@ -93,12 +93,12 @@ function defaultPolicy (): SecurityPolicy {
   return parsed.policy
 }
 
-/** POL-1, POL-4: the policy envelope, signed by the given root key. */
+/** SIGNING.POLICY-1, SIGNING.POLICY-4: the policy envelope, signed by the given root key. */
 async function signedPolicy (policy: StoredSecurityPolicy, signingKey?: Parameters<typeof sign>[2]): Promise<unknown> {
   return sign(POLICY_DOCUMENT, policy as unknown as JsonValue, signingKey ?? await getRootSigningKey())
 }
 
-/** POL-3: `verifiedSequence` is given only when the signature and payload verified and the mark alone was malformed. */
+/** SIGNING.POLICY-3: `verifiedSequence` is given only when the signature and payload verified and the mark alone was malformed. */
 function damaged (reason: string, version?: string, verifiedSequence?: number): StoredPolicy {
   if (!reportedDamage.has(reason)) {
     reportedDamage.add(reason)
@@ -119,7 +119,7 @@ function trusted (policy: StoredSecurityPolicy, version?: string): StoredPolicy 
   return version === undefined ? { state: 'trusted', policy } : { state: 'trusted', policy, version }
 }
 
-/** POL-1: the stored text, or `undefined` when nothing is stored; any other failure propagates. */
+/** SIGNING.POLICY-1: the stored text, or `undefined` when nothing is stored; any other failure propagates. */
 async function readStoredText (): Promise<StoredText | undefined> {
   try {
     return await getInternalObjectStringVersioned(policyPath)
@@ -142,7 +142,7 @@ function isStoredPolicy (value: unknown): value is StoredPolicy {
   return typeof value === 'object' && value !== null && 'state' in value
 }
 
-/** POL-1: creates the configured policy at sequence 1, only if still nothing is stored. */
+/** SIGNING.POLICY-1: creates the configured policy at sequence 1, only if still nothing is stored. */
 async function createConfiguredPolicy (): Promise<StoredPolicy | undefined> {
   const policy: StoredSecurityPolicy = { ...defaultPolicy(), sequence: 1 }
   try {
@@ -155,7 +155,7 @@ async function createConfiguredPolicy (): Promise<StoredPolicy | undefined> {
   return trusted(policy)
 }
 
-/** POL-1: nothing is stored; damaged once a mark exists, otherwise created. */
+/** SIGNING.POLICY-1: nothing is stored; damaged once a mark exists, otherwise created. */
 async function readAbsent (): Promise<StoredPolicy | undefined> {
   const mark = await markOrDamage(async () => await readMark(POLICY_SEQUENCE_SECRET, unreadableMark))
   if (isStoredPolicy(mark)) return mark
@@ -175,7 +175,7 @@ function isEarlierDocument (candidate: unknown): boolean {
   return typeof candidate === 'object' && candidate !== null && (candidate as { type?: unknown }).type === EARLIER_DOCUMENT
 }
 
-/** POL-2: trusted when at or above the mark, raising it; damaged below it. */
+/** SIGNING.POLICY-2: trusted when at or above the mark, raising it; damaged below it. */
 async function checkedAgainstMark (policy: StoredSecurityPolicy, version?: string): Promise<StoredPolicy> {
   const verdict = await markOrDamage(
     async () => await checkAndAdvanceMark(POLICY_SEQUENCE_SECRET, policy.sequence, unreadableMark),
@@ -187,12 +187,12 @@ async function checkedAgainstMark (policy: StoredSecurityPolicy, version?: strin
   return trusted(policy, version)
 }
 
-/** AUTHN-11, POL-1: the stanza is read only for a document that leaves a member out. */
+/** CONTRACT.SIGNIN-11, SIGNING.POLICY-1: the stanza is read only for a document that leaves a member out. */
 function policyDefaultsFor (payload: unknown): PolicyDefaults | undefined {
   return omitsDefaulted(payload) ? defaultPolicy() : undefined
 }
 
-/** POL-3: what a stored document is, in the order of its checks. */
+/** SIGNING.POLICY-3: what a stored document is, in the order of its checks. */
 async function judge ({ text, version }: StoredText): Promise<StoredPolicy> {
   const candidate = parseJSON(text)
   if (candidate === undefined) return damaged('not JSON', version)
@@ -211,7 +211,7 @@ async function readOnce (): Promise<StoredPolicy | undefined> {
   return stored === undefined ? await readAbsent() : await judge(stored)
 }
 
-/** POL-1 to POL-3: the stored policy, trusted or damaged. A failure to read propagates. */
+/** SIGNING.POLICY-1 to SIGNING.POLICY-3: the stored policy, trusted or damaged. A failure to read propagates. */
 async function readStoredPolicy (): Promise<StoredPolicy> {
   const first = await readOnce()
   if (first !== undefined) return first
@@ -223,7 +223,7 @@ async function readStoredPolicy (): Promise<StoredPolicy> {
 const isConfigurationFault = (error: unknown): boolean =>
   error instanceof Error && error.message.startsWith('security-policy/invalid-default')
 
-/** POL-3: storage or secrets unreachable reads as the strictest access; a fault in the configuration does not. */
+/** SIGNING.POLICY-3: storage or secrets unreachable reads as the strictest access; a fault in the configuration does not. */
 async function readStoredPolicyOrOutage (): Promise<StoredPolicy | undefined> {
   try {
     return await readStoredPolicy()
@@ -237,7 +237,7 @@ async function readStoredPolicyOrOutage (): Promise<StoredPolicy | undefined> {
   }
 }
 
-/** POL-3: the values sign-in reads, the strictest while the policy is damaged or unreachable. */
+/** SIGNING.POLICY-3: the values sign-in reads, the strictest while the policy is damaged or unreachable. */
 async function accessPolicy (): Promise<AccessPolicy> {
   const stored = await readStoredPolicyOrOutage()
   if (stored === undefined || stored.state === 'damaged') return { ...STRICTEST_ACCESS }
@@ -271,7 +271,7 @@ let cachedAccess: CachedAccessPolicy | undefined
 const isFresh = (cached: CachedAccessPolicy, now: number): boolean =>
   now - cached.readAt < ACCESS_POLICY_REFRESH_MS
 
-/** RES-4: the access policy re-read at least every 60,000 ms, so a shortened `grantCacheSeconds` takes effect without a restart. */
+/** ACCESS.RESOLUTION-4: the access policy re-read at least every 60,000 ms, so a shortened `grantCacheSeconds` takes effect without a restart. */
 async function cachedAccessPolicy (now: number = Date.now()): Promise<AccessPolicy> {
   if (cachedAccess !== undefined && isFresh(cachedAccess, now)) return { ...cachedAccess.policy }
   const policy = await accessPolicy()
@@ -279,12 +279,12 @@ async function cachedAccessPolicy (now: number = Date.now()): Promise<AccessPoli
   return { ...policy }
 }
 
-/** RES-4: called when this process writes the policy, so the new window applies at once. */
+/** ACCESS.RESOLUTION-4: called when this process writes the policy, so the new window applies at once. */
 function invalidateAccessPolicyCache (): void {
   cachedAccess = undefined
 }
 
-/** POL-3: the policy everything but sign-in reads, or why there is none to read. */
+/** SIGNING.POLICY-3: the policy everything but sign-in reads, or why there is none to read. */
 async function governingPolicy (): Promise<GoverningPolicy> {
   const stored = await readStoredPolicy()
   if (stored.state === 'damaged') return { ok: false, reason: stored.reason }
@@ -297,7 +297,7 @@ interface CurrentMark {
   malformed: boolean
 }
 
-/** POL-2: the mark, or 0 flagged malformed when it does not match REG-4's format. */
+/** SIGNING.POLICY-2: the mark, or 0 flagged malformed when it does not match SIGNING.REGISTRY-4's format. */
 async function currentMark (): Promise<CurrentMark> {
   try {
     return { value: await readMark(POLICY_SEQUENCE_SECRET, unreadableMark), malformed: false }
@@ -310,13 +310,13 @@ async function currentMark (): Promise<CurrentMark> {
 const verifiedSequenceOf = (stored: StoredPolicy): number =>
   stored.state === 'trusted' ? stored.policy.sequence : stored.verifiedSequence ?? 0
 
-/** POL-2: a malformed mark is overwritten, since recording over it would refuse. */
+/** SIGNING.POLICY-2: a malformed mark is overwritten, since recording over it would refuse. */
 async function recordWrittenSequence (sequence: number, mark: CurrentMark): Promise<void> {
   if (mark.malformed) await overwriteMark(POLICY_SEQUENCE_SECRET, sequence)
   else await recordMark(POLICY_SEQUENCE_SECRET, sequence, unreadableMark)
 }
 
-/** POL-2: writes the policy one above the stored policy's verified sequence and the mark, then records the mark. */
+/** SIGNING.POLICY-2: writes the policy one above the stored policy's verified sequence and the mark, then records the mark. */
 async function writePolicy (policy: SecurityPolicy, stored: StoredPolicy): Promise<StoredSecurityPolicy> {
   const mark = await currentMark()
   const written: StoredSecurityPolicy = { ...policy, sequence: Math.max(verifiedSequenceOf(stored), mark.value) + 1 }

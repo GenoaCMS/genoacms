@@ -17,7 +17,7 @@ const isReference = (value: unknown): value is DocumentReferenceValue =>
   typeof value === 'object' && value !== null &&
   isNonEmptyString((value as DocumentReferenceValue).collection) && isNonEmptyString((value as DocumentReferenceValue).id)
 
-// PGE-17, DOC-1, DOC-2
+// COMPONENTS.PAGE-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2
 export const pickedDocument = query('unchecked', async (reference: DocumentReferenceValue) => {
   if (!isReference(reference)) error(400, 'pages/invalid-reference')
   const ctx = requireAuthContext(getRequestEvent().locals)

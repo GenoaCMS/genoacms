@@ -28,7 +28,7 @@ async function failedAgainst (mutant) {
 }
 
 describe('the logging suite', () => {
-  it('CONF-6: each logging assertion fails against its mutant', async () => {
+  it('CONTRACT.CONFORMANCE-6: each logging assertion fails against its mutant', async () => {
     const outcomes = await Promise.all(Object.entries(MUTANTS).map(async ([mutant, { tests }]) =>
       ({ mutant, failed: await failedAgainst(mutant), expected: [...tests].sort() })))
     expect(outcomes.map(({ mutant, failed }) => ({ mutant, failed })))

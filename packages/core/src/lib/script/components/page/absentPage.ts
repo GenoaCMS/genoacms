@@ -4,7 +4,7 @@ import { PageEditError } from './edits'
 
 const isAbsentPage = (cause: unknown): boolean => isNotFound(cause) || cause instanceof NoSuchComponentError
 
-/** DRF-1: what `read` answers, or the refusal of a page that does not exist. */
+/** COMPONENTS.PREVIEW-1: what `read` answers, or the refusal of a page that does not exist. */
 async function ofExistingPage<T> (name: string, read: () => Promise<T>): Promise<T> {
   try {
     return await read()

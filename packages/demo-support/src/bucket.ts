@@ -64,7 +64,7 @@ const readObject = async (
   }
 }
 
-/** A publication and a key file are written once and never rewritten (REG-3), so their bytes can be cached without bound. */
+/** A publication and a key file are written once and never rewritten (SIGNING.REGISTRY-3), so their bytes can be cached without bound. */
 const isImmutable = (path: string): boolean =>
   path.startsWith('.genoacms/components/public/') || KEY_FILE.test(path)
 

@@ -6,8 +6,8 @@ status: auditing
 commits: [2f8b37a6, 52b315c8, 49a3a8b9]
 audit: []
 depends: [70]
-architecture: [architecture/components.md]
-changes: [PGE-5 compatible, PGE-10 compatible, PGE-12 compatible, PGE-14 compatible, PGE-16 breaking, PGE-17 compatible, PGE-19 compatible, PGE-21 added, PGE-22 added, PGE-23 added]
+architecture: [architecture/components/README.md]
+changes: [COMPONENTS.PAGE-5 compatible, COMPONENTS.PAGE-10 compatible, COMPONENTS.PAGE-12 compatible, COMPONENTS.PAGE-14 compatible, COMPONENTS.PAGE-16 breaking, COMPONENTS.PAGE-17 compatible, COMPONENTS.PAGE-19 compatible, COMPONENTS.PAGE-21 added, COMPONENTS.PAGE-22 added, COMPONENTS.PAGE-23 added]
 commit-subject: "feat(core): page tree outline, node move/duplicate/paste, list sorting, and node summaries (RFC-0071)"
 ---
 
@@ -24,9 +24,9 @@ subtitle (issue #58). Every ordered list attribute (`components`, `documentRefer
 `storageResource`, and `link`) now supports isolated drag-and-drop with a leading drag handle
 and per-item removal without pickers destroying existing order (issue #57).
 
-Implements `components.md` NU23 (node operations, tree outline, list sorting, and node summaries),
-with ND40 (validated subtree duplication and paste), ND41 (uniform sortable list controls), and
-ND42 (automatic node summaries).
+Implements `components/` COMPONENTS.U-23 (node operations, tree outline, list sorting, and node summaries),
+with COMPONENTS.D-40 (validated subtree duplication and paste), COMPONENTS.D-41 (uniform sortable list controls), and
+COMPONENTS.D-42 (automatic node summaries).
 
 ```text
 Before (slot list):                 After (slot list & tree outline):
@@ -37,47 +37,47 @@ Before (slot list):                 After (slot list & tree outline):
 
 ## Specification
 
-This RFC adds PGE-21 (moving, duplicating, and pasting nodes), PGE-22 (ordered list editing parity),
-and PGE-23 (page tree outline, breadcrumbs, and node summaries) to `components.md`, plus use case
-NJ10 and scenario NJ10a. It amends PGE-5 (adding a child node), PGE-10 (page permissions), PGE-12
-(editing a link), PGE-14 (saving document references), PGE-16 (picking documents), PGE-17
-(referenced documents UI), and PGE-19 (working draft).
+This RFC adds COMPONENTS.PAGE-21 (moving, duplicating, and pasting nodes), COMPONENTS.PAGE-22 (ordered list editing parity),
+and COMPONENTS.PAGE-23 (page tree outline, breadcrumbs, and node summaries) to `components/`, plus use case
+COMPONENTS.J-10 and scenario COMPONENTS.J-10a. It amends COMPONENTS.PAGE-5 (adding a child node), COMPONENTS.PAGE-10 (page permissions), COMPONENTS.PAGE-12
+(editing a link), COMPONENTS.PAGE-14 (saving document references), COMPONENTS.PAGE-16 (picking documents), COMPONENTS.PAGE-17
+(referenced documents UI), and COMPONENTS.PAGE-19 (working draft).
 
-`components.md` is the only architecture document that changes.
+`components/` is the only architecture document that changes.
 
 ### Amended statements
 
-#### PGE-5 · Adding a child node (`components.md`)
+#### COMPONENTS.PAGE-5 · Adding a child node (`components/`)
 
 Extends local child insertion (RFC-0070) with an optional 0-based `position?: number` clamped to
 `[0, slot.length]` (appending when omitted). Tree outline items offer **Add above** and **Add
 below** beside **Add child**.
 
-#### PGE-10 · Page permissions (`components.md`)
+#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
 
-Clarifies permissions for tree operations persisted via `savePage` (PGE-4, PGE-19):
+Clarifies permissions for tree operations persisted via `savePage` (COMPONENTS.PAGE-4, COMPONENTS.PAGE-19):
 
 | Operation | Permission |
 | :-- | :-- |
-| moving, reordering, removing, or adding default-valued nodes (PGE-21) | `pages:read` and `pages:structure_edit` |
-| duplicating or pasting nodes that carry non-default attribute values (PGE-21) | `pages:read`, `pages:structure_edit`, and `pages:content_edit` |
-| duplicating or pasting nodes that hold `documentReference` values (PGE-14, PGE-21) | `db:collection:read` on each referenced collection, besides the above |
+| moving, reordering, removing, or adding default-valued nodes (COMPONENTS.PAGE-21) | `pages:read` and `pages:structure_edit` |
+| duplicating or pasting nodes that carry non-default attribute values (COMPONENTS.PAGE-21) | `pages:read`, `pages:structure_edit`, and `pages:content_edit` |
+| duplicating or pasting nodes that hold `documentReference` values (COMPONENTS.PAGE-14, COMPONENTS.PAGE-21) | `db:collection:read` on each referenced collection, besides the above |
 
-#### PGE-12 · Editing a link (`components.md`)
+#### COMPONENTS.PAGE-12 · Editing a link (`components/`)
 
 As it stands, with this sentence added: each link row in a `link` attribute also offers isolated
-drag reordering with a leading drag handle and a per-item remove button (PGE-22, ordered list
+drag reordering with a leading drag handle and a per-item remove button (COMPONENTS.PAGE-22, ordered list
 editing parity).
 
-#### PGE-14 · Saving document references (`components.md`)
+#### COMPONENTS.PAGE-14 · Saving document references (`components/`)
 
 As it stands, with this clarification: references introduced on duplicated or pasted nodes are new
-references and are checked under PGE-14 when `savePage` runs.
+references and are checked under COMPONENTS.PAGE-14 when `savePage` runs.
 
-#### PGE-16 · Picking documents (`components.md`)
+#### COMPONENTS.PAGE-16 · Picking documents (`components/`)
 
 Changes the picker confirmation rule so existing item order is preserved (issue #57; supersedes
-ND26's "moves to the end" cost):
+COMPONENTS.D-26's "moves to the end" cost):
 
 | Picker outcome | Result on the attribute's value |
 | :-- | :-- |
@@ -87,23 +87,23 @@ ND26's "moves to the end" cost):
 Breaking: confirming a document picker no longer moves previously selected references of that
 collection to the end of the list.
 
-#### PGE-17 · The referenced documents in the node editor (`components.md`)
+#### COMPONENTS.PAGE-17 · The referenced documents in the node editor (`components/`)
 
 As it stands, with this sentence added: the references of a `documentReference` attribute are
-reorderable in place with an isolated leading drag handle (PGE-22, ordered list editing parity).
+reorderable in place with an isolated leading drag handle (COMPONENTS.PAGE-22, ordered list editing parity).
 
-#### PGE-19 · Page editor remote commands and unified working draft (`components.md`)
+#### COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft (`components/`)
 
 As it stands, with moving, duplicating, pasting, removing, and positioned adding included among the
 0 ms local edits pushed onto `localHistory` and persisted atomically by `savePage`.
 
 ### New statements
 
-#### PGE-21 · Moving, duplicating, and pasting nodes (`components.md`)
+#### COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes (`components/`)
 
 All four structural operations run on the working copy of `page.contents` at 0 ms using pure tree
 functions shared between client and server, push onto `localHistory`, and persist through
-`savePage` (PGE-4, PGE-19):
+`savePage` (COMPONENTS.PAGE-4, COMPONENTS.PAGE-19):
 
 ```ts
 interface SubtreeSnapshot {
@@ -124,12 +124,12 @@ interface SubtreeSnapshot {
 | Paste subtree | `{ parent, slot, position?, snapshot }` | Validates `{ version: 1, rootUid, nodes }` (connected, acyclic, `<= 200` nodes, known published headers, slot `items.enum` / `maxItems`), drops removed attributes, seeds missing ones, remaps UUIDs, and inserts at `position` |
 | Remove node | `{ node }` | Removes `node` and its descendant subtree; refuses root (`pages/invalid-move`) |
 
-On `savePage` (PGE-4), the server validates the entire resulting diff against stored headers,
-publications, TOL-11 value rules, PGE-14 reference rules, slot rules, and permissions (PGE-10).
-Copying an unfinished node with empty default values succeeds locally; if any value violates TOL-11
+On `savePage` (COMPONENTS.PAGE-4), the server validates the entire resulting diff against stored headers,
+publications, AGENT.TOOL-11 value rules, COMPONENTS.PAGE-14 reference rules, slot rules, and permissions (COMPONENTS.PAGE-10).
+Copying an unfinished node with empty default values succeeds locally; if any value violates AGENT.TOOL-11
 (such as a non-empty `minLength` or `minItems`), the author fixes it before or on Save.
 
-#### PGE-22 · Ordered list editing parity (`components.md`)
+#### COMPONENTS.PAGE-22 · Ordered list editing parity (`components/`)
 
 Every ordered list attribute in the node editor (`components`, `documentReference`,
 `storageResource`, and `link`) renders through one sortable list control. Each attribute instance
@@ -140,13 +140,13 @@ of each item:
 | :-- | :-- | :-- | :-- | :-- |
 | Isolated leading drag handle reorder | Yes | Yes | Yes | Yes |
 | Per-item remove button | Yes (with confirm) | Yes | Yes | Yes |
-| Picker preserves existing order | N/A | Yes (PGE-16) | Yes (kept files stay in place; new files append) | N/A |
+| Picker preserves existing order | N/A | Yes (COMPONENTS.PAGE-16) | Yes (kept files stay in place; new files append) | N/A |
 
 In `storageResource`, the file list renders inside the attribute card beside a dedicated
 `Choose files` button instead of wrapping the entire card in an anchor link. Duplicate
 `{ bucket, name }` entries are ignored on merge.
 
-#### PGE-23 · Page tree outline, breadcrumbs, and node summaries (`components.md`)
+#### COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries (`components/`)
 
 Every node shown in a slot row or in the page tree outline displays its component name beside an
 automatic summary subtitle. The subtitle is at most 48 characters including `…`
@@ -169,7 +169,7 @@ third). Skeleton **Tabs** toggle between **Component** (breadcrumbs and active e
 | Split divider | Draggable vertical divider resizing the editor pane with the initial one-third width as minimum |
 | Editor tabs | Switches the side panel between **Component** (active editor) and **Structure** (component outline) |
 | Outline search input | Case-insensitive substring filter on component name or summary subtitle, keeping ancestors of matches visible |
-| Component click (outline or breadcrumb) | Switches active component via shallow routing (PGE-19), keeping unsaved edits; outline click switches to **Component** tab |
+| Component click (outline or breadcrumb) | Switches active component via shallow routing (COMPONENTS.PAGE-19), keeping unsaved edits; outline click switches to **Component** tab |
 | Drag component in outline | Reorders before/after siblings or drops into accepting slots via `moveNode` (gated on `pages:structure_edit`) with live drop indicators |
 | Per-component menu | Offers **Add child**, **Add above**, **Add below**, **Duplicate**, **Copy**, **Paste into slot**, and **Delete** (root omits non-root actions) |
 | Multi-slot targeting | When a component has several `components` slots, **Add child**, **Paste into slot**, and outline drops target each slot by attribute label |
@@ -179,9 +179,9 @@ third). Skeleton **Tabs** toggle between **Component** (breadcrumbs and active e
 
 | # | Use case | Actors | Statements |
 | :-- | :-- | :-- | :-- |
-| NJ10 | Organize a page's node tree | User | |
+| COMPONENTS.J-10 | Organize a page's node tree | User | |
 
-**NJ10a. An author duplicates and moves a node through the tree outline.** PGE-19, PGE-21, PGE-23.
+**COMPONENTS.J-10a. An author duplicates and moves a node through the tree outline.** COMPONENTS.PAGE-19, COMPONENTS.PAGE-21, COMPONENTS.PAGE-23.
 
 ```mermaid
 sequenceDiagram
@@ -190,10 +190,10 @@ sequenceDiagram
   participant S as Remote command
   participant B as Default bucket
   A->>T: choose Duplicate on Work · projects/acme, then drag into another slot (0 ms local)
-  A->>T: press Ctrl+S (PGE-20)
-  T->>S: savePage({ page, version, contents }) (PGE-19, PGE-21)
-  S->>B: validate full tree diff, publications, and PGE-14, write entry (HIS-2)
-  S-->>T: updated page snapshot and headers (PGE-19)
+  A->>T: press Ctrl+S (COMPONENTS.PAGE-20)
+  T->>S: savePage({ page, version, contents }) (COMPONENTS.PAGE-19, COMPONENTS.PAGE-21)
+  S->>B: validate full tree diff, publications, and COMPONENTS.PAGE-14, write entry (COMPONENTS.HISTORY-2)
+  S-->>T: updated page snapshot and headers (COMPONENTS.PAGE-19)
 ```
 
 ## Non-goals
@@ -353,12 +353,12 @@ Passes `type` to `use:dragHandleZone={{ items, flipDurationMs, type }}` so zones
 | `packages/core/src/lib/script/components/page/edits.test.ts` | Unit tests for `duplicateNode` and `pasteSubtree` (fresh UIDs, remapped slots, cycles, orphans, 200-node cap, partial targets, publications, `maxItems`). |
 | `packages/core/src/lib/script/components/page/summary.test.ts` | Unit tests for `summarizeNode` priority order, 48-char truncation including `…`, `pathToNode`, and `extractSubtreeSnapshot`. |
 | `packages/core/src/lib/script/components/page/listOrder.test.ts` | Unit tests for `mergeOrderedSelection` across single, deduplicated storage, and interleaved multi-collection lists. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` | Unit tests verifying `savePage` enforces `pages:content_edit` + `pages:structure_edit` + `PGE-14` when persisting duplicated/pasted subtrees. |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` | Unit tests verifying `savePage` enforces `pages:content_edit` + `pages:structure_edit` + `COMPONENTS.PAGE-14` when persisting duplicated/pasted subtrees. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` | Browser tests for leading drag handle reordering and order-preserving multi-collection picker confirm (issue #57). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts` | Browser tests for `StorageResource` leading drag handle reordering, per-item remove, and order-preserving picker confirm. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts` | Browser tests for `Links` leading drag handle reordering preserving alternate-kind state and per-item remove. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts` | Browser tests for tree outline rendering, auto summaries (issue #58), multi-slot menus, search filter, and breadcrumbs. |
-| `packages/core/e2e/pages.test.ts` | E2E tests for `NJ10a`: duplicate, copy/paste across pages, move, reorder references, and node summaries. |
+| `packages/core/e2e/pages.test.ts` | E2E tests for `COMPONENTS.J-10a`: duplicate, copy/paste across pages, move, reorder references, and node summaries. |
 | `.changeset/page-editor-tree-and-sorting.md` | Changeset for `@genoacms/core` tree outline, node operations, list sorting, and summaries. |
 
 ## Tests
@@ -367,66 +367,66 @@ Passes `type` to `use:dragHandleZone={{ items, flipDurationMs, type }}` so zones
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-21: duplicateNode clones subtree with fresh UUIDs, rebuilds node metadata, and inserts right after source` | A `Section` holding `c1` (with nested child `g1`) and `c2` | `duplicateNode` runs on `c1` | Inserts cloned `c1'` at index 1 with fresh UIDs, remapped slot link, populated `name`/`schema`, and originals untouched |
-| `PGE-21: duplicateNode refuses root, partial target, missing node, full slot, or unpublished descendant` | Page with `maxItems: 2` slot or unpublished child | `duplicateNode` runs for each invalid case | Refuses with `pages/invalid-move`, `pages/no-such-node`, `pages/slot-full`, or `pages/unpublished-component` |
-| `PGE-21: pasteSubtree validates structure, version, orphans, cycles, 200-node cap, and remaps UUIDs` | Snapshots that are wrong version, cyclic, orphan, >200 nodes, or valid nested subtree | `pasteSubtree` runs on each | Refuses bad snapshots with `pages/invalid-subtree` and inserts valid subtree with remapped UIDs |
+| `COMPONENTS.PAGE-21: duplicateNode clones subtree with fresh UUIDs, rebuilds node metadata, and inserts right after source` | A `Section` holding `c1` (with nested child `g1`) and `c2` | `duplicateNode` runs on `c1` | Inserts cloned `c1'` at index 1 with fresh UIDs, remapped slot link, populated `name`/`schema`, and originals untouched |
+| `COMPONENTS.PAGE-21: duplicateNode refuses root, partial target, missing node, full slot, or unpublished descendant` | Page with `maxItems: 2` slot or unpublished child | `duplicateNode` runs for each invalid case | Refuses with `pages/invalid-move`, `pages/no-such-node`, `pages/slot-full`, or `pages/unpublished-component` |
+| `COMPONENTS.PAGE-21: pasteSubtree validates structure, version, orphans, cycles, 200-node cap, and remaps UUIDs` | Snapshots that are wrong version, cyclic, orphan, >200 nodes, or valid nested subtree | `pasteSubtree` runs on each | Refuses bad snapshots with `pages/invalid-subtree` and inserts valid subtree with remapped UIDs |
 
 ### `packages/core/src/lib/script/components/page/summary.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-23: summarizeNode follows string > text/markdown > documentReference > uid prefix and truncates to 48 chars including ellipsis` | Nodes covering all four priorities plus a 60-char string | `summarizeNode` runs on each | Picks first non-empty source, strips markdown, returns length `<= 48` ending with `…`, and falls back to `#<5-char uid>` |
-| `PGE-23: pathToNode returns ancestor chain from root to target` | A 3-level nested page tree | `pathToNode` runs for leaf and unknown UID | Returns `[root, mid, leaf]` for leaf and `[]` for unknown UID |
+| `COMPONENTS.PAGE-23: summarizeNode follows string > text/markdown > documentReference > uid prefix and truncates to 48 chars including ellipsis` | Nodes covering all four priorities plus a 60-char string | `summarizeNode` runs on each | Picks first non-empty source, strips markdown, returns length `<= 48` ending with `…`, and falls back to `#<5-char uid>` |
+| `COMPONENTS.PAGE-23: pathToNode returns ancestor chain from root to target` | A 3-level nested page tree | `pathToNode` runs for leaf and unknown UID | Returns `[root, mid, leaf]` for leaf and `[]` for unknown UID |
 
 ### `packages/core/src/lib/script/components/page/listOrder.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-16, PGE-22: mergeOrderedSelection preserves interleaved order, deduplicates, and appends new selections` | Existing `[A/1, B/1, A/2]` | Picker for collection `A` confirms `[A/2, A/3]` then `[A/1, A/2, A/3]` | Returns `[B/1, A/2, A/3]` then `[A/1, B/1, A/2, A/3]` |
+| `COMPONENTS.PAGE-16, COMPONENTS.PAGE-22: mergeOrderedSelection preserves interleaved order, deduplicates, and appends new selections` | Existing `[A/1, B/1, A/2]` | Picker for collection `A` confirms `[A/2, A/3]` then `[A/1, A/2, A/3]` | Returns `[B/1, A/2, A/3]` then `[A/1, B/1, A/2, A/3]` |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-21, PGE-10, PGE-14: savePage requires content_edit for non-default pasted nodes and db:collection:read for new references` | Working contents containing a pasted node with non-default text and a `secret` collection reference | Structure-only user or user without `db:collection:read` on `secret` calls `savePage` | Fails with 403 permission denial and writes nothing |
+| `COMPONENTS.PAGE-21, COMPONENTS.PAGE-10, COMPONENTS.PAGE-14: savePage requires content_edit for non-default pasted nodes and db:collection:read for new references` | Working contents containing a pasted node with non-default text and a `secret` collection reference | Structure-only user or user without `db:collection:read` on `secret` calls `savePage` | Fails with 403 permission denial and writes nothing |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-16, PGE-17, PGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order` | References `[A/1, B/1, A/2]` | Renders list, reorders via drag zone finalize, then confirms picker on `A` adding `A/3` | Shows leading drag handles without Move Up/Down buttons, emits `[B/1, A/1, A/2]` on reorder, and `[B/1, A/1, A/2, A/3]` after picker confirm |
+| `COMPONENTS.PAGE-16, COMPONENTS.PAGE-17, COMPONENTS.PAGE-22: document references render leading drag handles without arrow buttons and picker preserves interleaved order` | References `[A/1, B/1, A/2]` | Renders list, reorders via drag zone finalize, then confirms picker on `A` adding `A/3` | Shows leading drag handles without Move Up/Down buttons, emits `[B/1, A/1, A/2]` on reorder, and `[B/1, A/1, A/2, A/3]` after picker confirm |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm` | Two files `[b/1.png, b/2.png]` | Reorders via drag zone, removes one, then confirms picker keeping existing and adding `b/3.png` | Shows leading drag handles without Move Up/Down buttons and emits reordered, removed, and order-preserved lists |
+| `COMPONENTS.PAGE-22: storage resources render leading drag handles, reorder, remove individually, and preserve order on picker confirm` | Two files `[b/1.png, b/2.png]` | Reorders via drag zone, removes one, then confirms picker keeping existing and adding `b/3.png` | Shows leading drag handles without Move Up/Down buttons and emits reordered, removed, and order-preserved lists |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-22, PGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually` | Two links, second switched from local to external | Reorders via drag zone, then clicks Remove on the other | Shows leading drag handles without Move Up/Down buttons, swaps rows preserving alternate kind state, then removes row |
+| `COMPONENTS.PAGE-22, COMPONENTS.PAGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually` | Two links, second switched from local to external | Reorders via drag zone, then clicks Remove on the other | Shows leading drag handles without Move Up/Down buttons, swaps rows preserving alternate kind state, then removes row |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `PGE-23: tree outline renders summaries, filters by search, shows multi-slot submenus, and navigates via breadcrumbs` | A page with two `Work` nodes referencing different documents and a multi-slot container | Renders `PageTree`, searches one document ID, opens menu on multi-slot node | Shows distinct `Work` subtitles (issue #58), filters with ancestors, and lists each slot |
+| `COMPONENTS.PAGE-23: tree outline renders summaries, filters by search, shows multi-slot submenus, and navigates via breadcrumbs` | A page with two `Work` nodes referencing different documents and a multi-slot container | Renders `PageTree`, searches one document ID, opens menu on multi-slot node | Shows distinct `Work` subtitles (issue #58), filters with ancestors, and lists each slot |
 
 ### `packages/core/e2e/pages.test.ts` (e2e)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `NJ10a, PGE-21, PGE-22, PGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries` | Two pages with `Section` and `Work` components | Duplicates a `Work` node, moves it, saves, copies and pastes to second page, saves, reorders references, and verifies summaries | Every operation persists, survives reload, and undo reverts each step cleanly |
+| `COMPONENTS.J-10a, COMPONENTS.PAGE-21, COMPONENTS.PAGE-22, COMPONENTS.PAGE-23: duplicate, copy/paste across pages, move, reorder references, and view summaries` | Two pages with `Section` and `Work` components | Duplicates a `Work` node, moves it, saves, copies and pastes to second page, saves, reorders references, and verifies summaries | Every operation persists, survives reload, and undo reverts each step cleanly |
 
 ## Steps
 
 1. Baseline: record current `pnpm --filter @genoacms/core run test:unit`, `check`, and `lint` counts.
 2. Tests: write the unit, browser, and e2e tests above from Specification as expected failures and commit before the code.
 3. Implementation: implement `edits.ts`, `summary.ts`, `clipboard.ts`, `listOrder.ts`, `Logout.svelte`, `Sortable.svelte`, tree outline, breadcrumbs, move modal, and list editor updates; remove expected-failure markers without altering assertions.
-4. Run Verification, update `docs/architecture/components.md` to current (removing `State: new (RFC-0071)`), and set `status: auditing` with `commits`.
-5. Audit: run a falsification audit on every added/changed statement and scenario `NJ10a`; fix any findings by amending this RFC, then set `status: implemented` with `audit`.
+4. Run Verification, update `docs/architecture/components/` to current (removing `State: new (RFC-0071)`), and set `status: auditing` with `commits`.
+5. Audit: run a falsification audit on every added/changed statement and scenario `COMPONENTS.J-10a`; fix any findings by amending this RFC, then set `status: implemented` with `audit`.
 
 ## Verification
 
@@ -447,7 +447,7 @@ pnpm run docs:check
 # expected: 0 error(s)
 ```
 
-Run a falsification audit on each statement added or changed, and a scenario audit on `NJ10a`
+Run a falsification audit on each statement added or changed, and a scenario audit on `COMPONENTS.J-10a`
 (WORKFLOW §6.3), by an agent that did not write the code. Record the audit as a Verification entry
 and name it in `audit`. Until the audit finds nothing open, this RFC stays `auditing` and its
 findings are fixed by amending it (WORKFLOW §8.2).

@@ -24,7 +24,7 @@ interface TypeCounts {
 
 const STORED_SELECTION = 'genoacms:storage-selection'
 
-// BRW-5
+// STORAGE.BROWSER-5
 function readStored (): ObjectReference[] {
   try {
     const stored = globalThis.sessionStorage?.getItem(STORED_SELECTION)
@@ -34,7 +34,7 @@ function readStored (): ObjectReference[] {
   }
 }
 
-// BRW-5
+// STORAGE.BROWSER-5
 function writeStored (references: ObjectReference[]): void {
   try {
     globalThis.sessionStorage?.setItem(STORED_SELECTION, JSON.stringify(references))
@@ -119,7 +119,7 @@ class StorageSelection {
     this.#store()
   }
 
-  /** Keeps only the selected items of these names: what an action on several items left undone (BRW-14). */
+  /** Keeps only the selected items of these names: what an action on several items left undone (STORAGE.BROWSER-14). */
   retainNamed (names: string[]): void {
     const kept = this.value.filter(reference => names.includes(reference.name))
     this.#selection.clear()
@@ -127,7 +127,7 @@ class StorageSelection {
     this.#store()
   }
 
-  /** Seeds a picker's selection with the opener's value alone, not what the tab held before (BRW-12). */
+  /** Seeds a picker's selection with the opener's value alone, not what the tab held before (STORAGE.BROWSER-12). */
   load (references: ObjectReference[] | undefined): void {
     this.#selection.clear()
     this.#selection.load(references)

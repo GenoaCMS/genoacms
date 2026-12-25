@@ -88,7 +88,7 @@ describe.skipIf(!enabled).sequential('a damaged security policy through the runn
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it('YJ4a, POL-3: a damaged policy keeps sign-in working and stops publishing until it is rewritten', async () => {
+  it('SIGNING.J-4a, SIGNING.POLICY-3: a damaged policy keeps sign-in working and stops publishing until it is rewritten', async () => {
     await writeObject(POLICY_PATH, '{}')
 
     const page = await signIn()
@@ -114,7 +114,7 @@ describe.skipIf(!enabled).sequential('a damaged security policy through the runn
     await shown(page.getByText('Component published', { exact: true }))
   })
 
-  it('YJ4b, POL-2, POL-3: a restored older policy is damaged', async () => {
+  it('SIGNING.J-4b, SIGNING.POLICY-2, SIGNING.POLICY-3: a restored older policy is damaged', async () => {
     const page = await signIn()
     await savePolicy(page)
     const older = await storedPolicyText()
@@ -129,7 +129,7 @@ describe.skipIf(!enabled).sequential('a damaged security policy through the runn
     ))
   })
 
-  it('POL-1: the security screen saves the webhook origins', async () => {
+  it('SIGNING.POLICY-1: the security screen saves the webhook origins', async () => {
     const origin = 'https://hooks.example'
     const page = await signIn()
     await savePolicy(page)

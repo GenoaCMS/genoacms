@@ -29,17 +29,17 @@ async function filesUnder (base, reference) {
   return [...files.map(file => file.name), ...nested.flat()]
 }
 
-/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONF-2). */
+/** One adapter per suite test, each violating exactly the assertions of the tests it names (CONTRACT.CONFORMANCE-2). */
 const MUTANTS = {
   'a method is missing': {
-    tests: ['STOR-2: the adapter has the ten methods'],
+    tests: ['CONTRACT.STORAGE-2: the adapter has the ten methods'],
     adapter: () => {
       const { getPublicURL, ...rest } = correct()
       return rest
     }
   },
   'the bucket check is skipped': {
-    tests: ['STOR-4: a bucket the provider was not given is refused'],
+    tests: ['CONTRACT.STORAGE-4: a bucket the provider was not given is refused'],
     adapter: () => {
       const base = correct()
       const registered = (reference) => ({ ...reference, bucket: fixture.bucket })
@@ -53,16 +53,16 @@ const MUTANTS = {
   },
   'a wrong body': {
     tests: [
-      'STOR-5, STOR-7, STOR-11: an uploaded object is listed with its size and read back byte for byte',
-      'STOR-7: a stream is written whole',
-      'STOR-5, STOR-6, STOR-7: a write on the version read succeeds, and the old version is refused',
-      'STOR-7, STOR-8: ifAbsent creates once, and refuses an existing object',
-      'STOR-7: a write without a condition replaces the object',
-      'STOR-10: a moved object is read under its new name and is gone from its old one',
-      'STOR-3: names are not normalized',
-      'STOR-13: deleting a directory removes every object under it, and nothing beside it',
-      'STOR-14: moving a directory moves every object under it, names taken literally',
-      'STOR-7: of racing ifAbsent writes exactly one succeeds'
+      'CONTRACT.STORAGE-5, CONTRACT.STORAGE-7, CONTRACT.STORAGE-11: an uploaded object is listed with its size and read back byte for byte',
+      'CONTRACT.STORAGE-7: a stream is written whole',
+      'CONTRACT.STORAGE-5, CONTRACT.STORAGE-6, CONTRACT.STORAGE-7: a write on the version read succeeds, and the old version is refused',
+      'CONTRACT.STORAGE-7, CONTRACT.STORAGE-8: ifAbsent creates once, and refuses an existing object',
+      'CONTRACT.STORAGE-7: a write without a condition replaces the object',
+      'CONTRACT.STORAGE-10: a moved object is read under its new name and is gone from its old one',
+      'CONTRACT.STORAGE-3: names are not normalized',
+      'CONTRACT.STORAGE-13: deleting a directory removes every object under it, and nothing beside it',
+      'CONTRACT.STORAGE-14: moving a directory moves every object under it, names taken literally',
+      'CONTRACT.STORAGE-7: of racing ifAbsent writes exactly one succeeds'
     ],
     adapter: () => {
       const base = correct()
@@ -76,14 +76,14 @@ const MUTANTS = {
     }
   },
   'a buffer is stored as text': {
-    tests: ['STOR-5, STOR-7, STOR-11: an uploaded object is listed with its size and read back byte for byte'],
+    tests: ['CONTRACT.STORAGE-5, CONTRACT.STORAGE-7, CONTRACT.STORAGE-11: an uploaded object is listed with its size and read back byte for byte'],
     adapter: () => {
       const base = correct()
       return { ...base, uploadObject: async (reference, data, options) => await base.uploadObject(reference, Buffer.isBuffer(data) ? data.toString('utf8') : data, options) }
     }
   },
   'every size is zero': {
-    tests: ['STOR-5, STOR-7, STOR-11: an uploaded object is listed with its size and read back byte for byte'],
+    tests: ['CONTRACT.STORAGE-5, CONTRACT.STORAGE-7, CONTRACT.STORAGE-11: an uploaded object is listed with its size and read back byte for byte'],
     adapter: () => {
       const base = correct()
       return {
@@ -96,7 +96,7 @@ const MUTANTS = {
     }
   },
   'a stream is written by its first chunk': {
-    tests: ['STOR-7: a stream is written whole'],
+    tests: ['CONTRACT.STORAGE-7: a stream is written whole'],
     adapter: () => {
       const base = correct()
       return {
@@ -110,8 +110,8 @@ const MUTANTS = {
   },
   'a version never changes': {
     tests: [
-      'STOR-5, STOR-6, STOR-7: a write on the version read succeeds, and the old version is refused',
-      'STOR-6: every write gives the object a new version'
+      'CONTRACT.STORAGE-5, CONTRACT.STORAGE-6, CONTRACT.STORAGE-7: a write on the version read succeeds, and the old version is refused',
+      'CONTRACT.STORAGE-6: every write gives the object a new version'
     ],
     adapter: () => {
       const base = correct()
@@ -123,7 +123,7 @@ const MUTANTS = {
     }
   },
   'ifVersion is ignored': {
-    tests: ['STOR-5, STOR-6, STOR-7: a write on the version read succeeds, and the old version is refused'],
+    tests: ['CONTRACT.STORAGE-5, CONTRACT.STORAGE-6, CONTRACT.STORAGE-7: a write on the version read succeeds, and the old version is refused'],
     adapter: () => {
       const base = correct()
       return { ...base, uploadObject: async (reference, data, options) => await base.uploadObject(reference, data, { ...options, ifVersion: undefined }) }
@@ -131,8 +131,8 @@ const MUTANTS = {
   },
   'ifAbsent is ignored': {
     tests: [
-      'STOR-7, STOR-8: ifAbsent creates once, and refuses an existing object',
-      'STOR-7: of racing ifAbsent writes exactly one succeeds'
+      'CONTRACT.STORAGE-7, CONTRACT.STORAGE-8: ifAbsent creates once, and refuses an existing object',
+      'CONTRACT.STORAGE-7: of racing ifAbsent writes exactly one succeeds'
     ],
     adapter: () => {
       const base = correct()
@@ -140,7 +140,7 @@ const MUTANTS = {
     }
   },
   'racing ifAbsent writes all succeed': {
-    tests: ['STOR-7: of racing ifAbsent writes exactly one succeeds'],
+    tests: ['CONTRACT.STORAGE-7: of racing ifAbsent writes exactly one succeeds'],
     adapter: () => {
       const base = correct()
       return {
@@ -155,7 +155,7 @@ const MUTANTS = {
     }
   },
   'a stale ifVersion refuses ifAbsent': {
-    tests: ['STOR-7, STOR-8: ifAbsent creates once, and refuses an existing object'],
+    tests: ['CONTRACT.STORAGE-7, CONTRACT.STORAGE-8: ifAbsent creates once, and refuses an existing object'],
     adapter: () => {
       const base = correct()
       return {
@@ -166,8 +166,8 @@ const MUTANTS = {
   },
   'an unconditional write keeps the old object': {
     tests: [
-      'STOR-7: a write without a condition replaces the object',
-      'STOR-6: every write gives the object a new version'
+      'CONTRACT.STORAGE-7: a write without a condition replaces the object',
+      'CONTRACT.STORAGE-6: every write gives the object a new version'
     ],
     adapter: () => {
       const base = correct()
@@ -183,9 +183,9 @@ const MUTANTS = {
   },
   'a missing object is a plain Error': {
     tests: [
-      'STOR-16: reading a missing object rejects with ObjectNotFoundError',
-      'STOR-10: a moved object is read under its new name and is gone from its old one',
-      'STOR-3: names are not normalized'
+      'CONTRACT.STORAGE-16: reading a missing object rejects with ObjectNotFoundError',
+      'CONTRACT.STORAGE-10: a moved object is read under its new name and is gone from its old one',
+      'CONTRACT.STORAGE-3: names are not normalized'
     ],
     adapter: () => {
       const base = correct()
@@ -202,7 +202,7 @@ const MUTANTS = {
     }
   },
   'a delete of a missing object resolves': {
-    tests: ['STOR-16: deleting a missing object rejects with ObjectNotFoundError'],
+    tests: ['CONTRACT.STORAGE-16: deleting a missing object rejects with ObjectNotFoundError'],
     adapter: () => {
       const base = correct()
       return {
@@ -218,7 +218,7 @@ const MUTANTS = {
     }
   },
   'a move copies': {
-    tests: ['STOR-10: a moved object is read under its new name and is gone from its old one'],
+    tests: ['CONTRACT.STORAGE-10: a moved object is read under its new name and is gone from its old one'],
     adapter: () => {
       const base = correct()
       return {
@@ -228,7 +228,7 @@ const MUTANTS = {
     }
   },
   'no name is checked': {
-    tests: ['STOR-3: the directory methods refuse a name that is not a directory name'],
+    tests: ['CONTRACT.STORAGE-3: the directory methods refuse a name that is not a directory name'],
     adapter: () => {
       const base = correct()
       const unchecked = (method, result) => async (reference, ...rest) =>
@@ -245,7 +245,7 @@ const MUTANTS = {
     }
   },
   'a name is normalized': {
-    tests: ['STOR-3: names are not normalized'],
+    tests: ['CONTRACT.STORAGE-3: names are not normalized'],
     adapter: () => {
       const base = correct()
       const normalized = (reference) => ({ ...reference, name: posix.normalize(reference.name) })
@@ -257,21 +257,21 @@ const MUTANTS = {
     }
   },
   'a placeholder is listed': {
-    tests: ['STOR-11, STOR-12: a created directory is listed in its parent while empty, and shows no file'],
+    tests: ['CONTRACT.STORAGE-11, CONTRACT.STORAGE-12: a created directory is listed in its parent while empty, and shows no file'],
     adapter: () => {
       const base = correct()
       return { ...base, createDirectory: async (reference) => isDirectoryName(reference.name) && reference.name !== '' ? await base.uploadObject({ ...reference, name: `${reference.name}.folderPlaceholder` }, '', {}) : await base.createDirectory(reference) }
     }
   },
   'a created directory is not kept': {
-    tests: ['STOR-11, STOR-12: a created directory is listed in its parent while empty, and shows no file'],
+    tests: ['CONTRACT.STORAGE-11, CONTRACT.STORAGE-12: a created directory is listed in its parent while empty, and shows no file'],
     adapter: () => {
       const base = correct()
       return { ...base, createDirectory: async (reference) => isDirectoryName(reference.name) && reference.name !== '' ? undefined : await base.createDirectory(reference) }
     }
   },
   'an emptied directory disappears': {
-    tests: ['STOR-11, STOR-12: a created directory is listed in its parent while empty, and shows no file'],
+    tests: ['CONTRACT.STORAGE-11, CONTRACT.STORAGE-12: a created directory is listed in its parent while empty, and shows no file'],
     adapter: () => {
       const base = correct()
       return {
@@ -287,8 +287,8 @@ const MUTANTS = {
   },
   'two levels are listed': {
     tests: [
-      'STOR-11: a listing is one level deep',
-      'STOR-11: pages list every entry exactly once'
+      'CONTRACT.STORAGE-11: a listing is one level deep',
+      'CONTRACT.STORAGE-11: pages list every entry exactly once'
     ],
     adapter: () => {
       const base = correct()
@@ -304,8 +304,8 @@ const MUTANTS = {
   },
   'next is on the last page': {
     tests: [
-      'STOR-11: a listing is one level deep',
-      'STOR-11: pages list every entry exactly once'
+      'CONTRACT.STORAGE-11: a listing is one level deep',
+      'CONTRACT.STORAGE-11: pages list every entry exactly once'
     ],
     adapter: () => {
       const base = correct()
@@ -320,14 +320,14 @@ const MUTANTS = {
     }
   },
   'limit is ignored': {
-    tests: ['STOR-11: pages list every entry exactly once'],
+    tests: ['CONTRACT.STORAGE-11: pages list every entry exactly once'],
     adapter: () => {
       const base = correct()
       return { ...base, listDirectory: async (reference, params) => await base.listDirectory(reference, { ...params, limit: undefined }) }
     }
   },
   'an entry is repeated across pages': {
-    tests: ['STOR-11: pages list every entry exactly once'],
+    tests: ['CONTRACT.STORAGE-11: pages list every entry exactly once'],
     adapter: () => {
       const base = correct()
       return {
@@ -344,7 +344,7 @@ const MUTANTS = {
     }
   },
   'startAfter is inclusive': {
-    tests: ['STOR-11: startAfter lists only what sorts after it'],
+    tests: ['CONTRACT.STORAGE-11: startAfter lists only what sorts after it'],
     adapter: () => {
       const base = correct()
       return {
@@ -360,7 +360,7 @@ const MUTANTS = {
     }
   },
   'a directory delete leaves a subdirectory': {
-    tests: ['STOR-13: deleting a directory removes every object under it, and nothing beside it'],
+    tests: ['CONTRACT.STORAGE-13: deleting a directory removes every object under it, and nothing beside it'],
     adapter: () => {
       const base = correct()
       return {
@@ -373,7 +373,7 @@ const MUTANTS = {
     }
   },
   'a directory move copies': {
-    tests: ['STOR-14: moving a directory moves every object under it, names taken literally'],
+    tests: ['CONTRACT.STORAGE-14: moving a directory moves every object under it, names taken literally'],
     adapter: () => {
       const base = correct()
       return {
@@ -388,7 +388,7 @@ const MUTANTS = {
     }
   },
   'a move expands $&': {
-    tests: ['STOR-14: moving a directory moves every object under it, names taken literally'],
+    tests: ['CONTRACT.STORAGE-14: moving a directory moves every object under it, names taken literally'],
     adapter: () => {
       const base = correct()
       return {
@@ -404,7 +404,7 @@ const MUTANTS = {
   }
 }
 
-/** Adapters whose failure the suite must survive: it still removes what it wrote (CD6). */
+/** Adapters whose failure the suite must survive: it still removes what it wrote (CONTRACT.D-6). */
 const FAILING = {
   'getObject throws': {
     adapter: () => ({ ...correct(), getObject: async () => { throw new Error('getObject is broken') } })

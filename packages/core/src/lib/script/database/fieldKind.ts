@@ -23,23 +23,23 @@ const COMPACT_KINDS: ReadonlySet<FieldKind> = new Set(['uuid', 'enum', 'string',
 
 const NULL_TYPE = 'null'
 
-// EDT-4
+// COLLECTIONS.EDITOR-4
 function nonNullType (schema: SchemaObject): string | undefined {
   if (!Array.isArray(schema.type)) return schema.type
   const types = schema.type.filter((type) => type !== NULL_TYPE)
   return types.length === 1 ? types[0] : undefined
 }
 
-// EDT-4, EDT-7
+// COLLECTIONS.EDITOR-4, COLLECTIONS.EDITOR-7
 const isIntegerSchema = (schema: SchemaObject): boolean => nonNullType(schema) === 'integer'
 
-// COL-5, EDT-6
+// COLLECTIONS.CATALOG-5, COLLECTIONS.EDITOR-6
 const referenceTarget = (schema: SchemaObject | undefined): string | undefined => {
   const target = (schema as Record<string, unknown> | undefined)?.['x-reference']
   return typeof target === 'string' ? target : undefined
 }
 
-// EDT-4
+// COLLECTIONS.EDITOR-4
 function fieldKindOf (schema: SchemaObject): FieldKind {
   const items = asSchemaObject(schema.items)
   const type = nonNullType(schema)

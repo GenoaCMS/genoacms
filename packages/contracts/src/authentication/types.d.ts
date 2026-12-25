@@ -11,14 +11,14 @@ interface Identity {
   email: string
 }
 
-/** One input of a form. A `code` is a one-time code made of digits (AUTHN-2). */
+/** One input of a form. A `code` is a one-time code made of digits (CONTRACT.SIGNIN-2). */
 interface Field {
   readonly name: string
   readonly label: string
   readonly type: 'email' | 'username' | 'password' | 'code' | 'text'
 }
 
-/** A form of one sign-in step. Without fields it is one button (AUTHN-2). */
+/** A form of one sign-in step. Without fields it is one button (CONTRACT.SIGNIN-2). */
 interface FormStep {
   readonly kind: 'form'
   readonly fields: readonly Field[]
@@ -60,30 +60,30 @@ interface AuthenticationResponseJSON {
   type: string
 }
 
-/** The use of a passkey (AUTHN-18). A first screen cannot offer it. */
+/** The use of a passkey (CONTRACT.SIGNIN-18). A first screen cannot offer it. */
 interface WebAuthnStep {
   readonly kind: 'webauthn'
   readonly request: PublicKeyCredentialRequestOptionsJSON
 }
 
-/** What the user does in one step (AUTHN-2). */
+/** What the user does in one step (CONTRACT.SIGNIN-2). */
 type Step = FormStep | WebAuthnStep
 
-/** One way to complete a step (AUTHN-2). */
+/** One way to complete a step (CONTRACT.SIGNIN-2). */
 interface Option<S extends Step = Step> {
   readonly id: string
   readonly label: string
   readonly step: S
 }
 
-/** The next step of a sign-in: the user completes one of its options (AUTHN-2). */
+/** The next step of a sign-in: the user completes one of its options (CONTRACT.SIGNIN-2). */
 interface Challenge {
   readonly options: readonly Option[]
   readonly state: string
 }
 
 /**
- * Why a provider refused a sign-in (AUTHN-2).
+ * Why a provider refused a sign-in (CONTRACT.SIGNIN-2).
  *
  * `credentials` covers an unknown account, a wrong password and a wrong code alike, and is the reason
  * whenever the provider cannot tell. `disabled` and `unsupported-step` are reported only once the user
@@ -91,15 +91,15 @@ interface Challenge {
  */
 type RejectionReason = 'credentials' | 'disabled' | 'unsupported-step' | 'expired'
 
-/** A refused sign-in. `retry` says that the same challenge can be answered again (AUTHN-2). */
+/** A refused sign-in. `retry` says that the same challenge can be answered again (CONTRACT.SIGNIN-2). */
 interface Rejection {
   readonly rejected: RejectionReason
   readonly retry?: true
 }
 
 /**
- * What the user submitted for one option (AUTHN-2): one string for each field of its form, or for a
- * `webauthn` step the credential, which GenoaCMS does not check (AUTHN-18).
+ * What the user submitted for one option (CONTRACT.SIGNIN-2): one string for each field of its form, or for a
+ * `webauthn` step the credential, which GenoaCMS does not check (CONTRACT.SIGNIN-18).
  */
 interface Submission {
   readonly option: string

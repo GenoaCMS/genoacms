@@ -1,6 +1,6 @@
 import { isPreconditionFailed, type UploadOptions } from '@genoacms/contracts/storage'
 
-/** HIS-2 */
+/** COMPONENTS.HISTORY-2 */
 class ConflictError extends Error {
   constructor (readonly object: string, readonly version: string) {
     super(`conflict/modified-since: ${object} has changed since version ${version}; read it again.`)
@@ -8,7 +8,7 @@ class ConflictError extends Error {
   }
 }
 
-/** HIS-2 */
+/** COMPONENTS.HISTORY-2 */
 class UnversionedError extends Error {
   constructor (readonly object: string) {
     super(`storage/unversioned: ${object} was read without a version and cannot be saved.`)
@@ -20,7 +20,7 @@ const isConflict = (error: unknown): error is ConflictError => error instanceof 
 
 const isVersioned = (version: string | undefined): version is string => version !== undefined && version !== ''
 
-/** HIS-2: runs `write` on condition that `object` still has `version`; a lost race is a `ConflictError`. */
+/** COMPONENTS.HISTORY-2: runs `write` on condition that `object` still has `version`; a lost race is a `ConflictError`. */
 async function writeConditionally (
   write: (options: UploadOptions) => Promise<void>,
   object: string,
@@ -35,7 +35,7 @@ async function writeConditionally (
   }
 }
 
-/** HIS-2: a step that writes nothing still refuses a version the object no longer has. */
+/** COMPONENTS.HISTORY-2: a step that writes nothing still refuses a version the object no longer has. */
 function requireCurrent (object: string, version: string | undefined, current: string | undefined): void {
   if (!isVersioned(version)) throw new UnversionedError(object)
   if (version !== current) throw new ConflictError(object, version)

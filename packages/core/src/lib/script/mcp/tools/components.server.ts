@@ -31,7 +31,7 @@ interface AttributeInput {
 
 const matchesHeaderSchema = validator(componentHeaderSchema, { includeErrors: true })
 
-// CMP-4
+// COMPONENTS.CATALOG-4
 const isValidHeader = (header: ComponentHeader): boolean =>
   matchesHeaderSchema(header as never) && isHeaderConsistent(header)
 
@@ -43,7 +43,7 @@ const publicationOf = async (ctx: AuthContext, uid: string) => {
   return pointer === null ? null : { publicationId: pointer.publicationId, publishedAt: pointer.publishedAt }
 }
 
-/** TOL-2 */
+/** AGENT.TOOL-2 */
 async function listComponents (ctx: AuthContext) {
   const headers = await listUserComponentHeaders(ctx)
   return await Promise.all(headers.map(async header => ({
@@ -54,10 +54,10 @@ async function listComponents (ctx: AuthContext) {
   })))
 }
 
-// TOL-2, TOL-4
+// AGENT.TOOL-2, AGENT.TOOL-4
 const attributeInputOf = ({ uid, name, type, schema }: Attribute): AttributeInput => ({ uid, name, type, schema })
 
-/** TOL-2 */
+/** AGENT.TOOL-2 */
 async function getComponentTool (ctx: AuthContext, { uid }: Args) {
   const read = await getUserComponentHeaderVersioned(ctx, uid as string)
   if (read === null) throw absent(uid as string)
@@ -72,7 +72,7 @@ async function getComponentTool (ctx: AuthContext, { uid }: Args) {
   }
 }
 
-/** TOL-3 */
+/** AGENT.TOOL-3 */
 async function createComponent (ctx: AuthContext, { name, type }: Args) {
   const uid = await registerUserComponent(ctx, { name: name as string, type: type as ComponentHeader['type'] })
   return { uid, version: (await getComponentHeaderVersioned(uid))?.version }
@@ -97,7 +97,7 @@ function headerWith (existing: ComponentHeader, name: string, inputs: AttributeI
   }
 }
 
-/** TOL-4 */
+/** AGENT.TOOL-4 */
 async function updateComponent (ctx: AuthContext, { uid, version, name, attributes }: Args) {
   requirePermission(ctx, 'components:modify')
   const existing = (await getComponentHeaderVersioned(uid as string))?.header
@@ -110,7 +110,7 @@ async function updateComponent (ctx: AuthContext, { uid, version, name, attribut
   return { version: saved.version }
 }
 
-/** TOL-5 */
+/** AGENT.TOOL-5 */
 async function getComponentSource (ctx: AuthContext, { uid }: Args) {
   requirePermission(ctx, 'components:code')
   await getComponent(uid as string)
@@ -123,7 +123,7 @@ async function getComponentSource (ctx: AuthContext, { uid }: Args) {
   }
 }
 
-/** TOL-5 */
+/** AGENT.TOOL-5 */
 async function saveComponentSource (ctx: AuthContext, { uid, version, body }: Args) {
   requirePermission(ctx, 'components:code')
   await getComponent(uid as string)
@@ -131,13 +131,13 @@ async function saveComponentSource (ctx: AuthContext, { uid, version, body }: Ar
   return { version: saved.version, signature: await getUserComponentSignature(ctx, uid as string) }
 }
 
-/** TOL-6 */
+/** AGENT.TOOL-6 */
 async function publishComponent (ctx: AuthContext, { uid, note }: Args) {
   const { record, warnings } = await publishUserComponent(ctx, { componentId: uid as string, note: note as string })
   return { publicationId: record.publicationId, publishedAt: record.publishedAt, warnings }
 }
 
-/** TOL-7 */
+/** AGENT.TOOL-7 */
 async function deleteComponent (ctx: AuthContext, { uid }: Args) {
   requirePermission(ctx, 'components:register')
   await deleteUserComponentByReference(ctx, uid as string)

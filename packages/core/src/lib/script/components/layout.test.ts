@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('what is stored, and where', () => {
-  it('CMP-1: each object is at its path, in its form, and written when the table says', async () => {
+  it('COMPONENTS.CATALOG-1: each object is at its path, in its form, and written when the table says', async () => {
     const created = await call(createComponentCommand, { name: 'Hero', type: 'dynamic' })
     const uid = created.uid as string
     const jsonText = (path: string) => memory.text(path)!.startsWith('{')
@@ -100,7 +100,7 @@ describe('what is stored, and where', () => {
     expect(readFlatted(pointerPath(uid)).publicationId).toBe(published.publicationId)
   })
 
-  it('CMP-1: a page entry is flatted, written on every page edit, and a published tree is signed JSON written on every build', async () => {
+  it('COMPONENTS.CATALOG-1: a page entry is flatted, written on every page edit, and a published tree is signed JSON written on every build', async () => {
     storePublishedComponent(card)
     await runAction(pagesList.actions, 'createPage', { name: 'home', componentUID: card.uid }, { auth: everything })
     const created = version(entryPath('home'))
@@ -121,7 +121,7 @@ describe('what is stored, and where', () => {
     expect(version(treePath('home'))).not.toBe(firstBuild)
   })
 
-  it('CMP-1: a file in headers/ whose name ends in .history is not a component; the references are the other names without .json', async () => {
+  it('COMPONENTS.CATALOG-1: a file in headers/ whose name ends in .history is not a component; the references are the other names without .json', async () => {
     storeComponent(card)
     memory.set(headerHistoryPath(card.uid), '[{"history":"1","future":"2"},[],[]]')
     memory.set(headerHistoryPath('orphan'), '[{"history":"1","future":"2"},[],[]]')
@@ -133,7 +133,7 @@ describe('what is stored, and where', () => {
 const storedHeaderOf = (uid: string): Parsed => memory.json(headerPath(uid))
 
 describe('stepping a history', () => {
-  it('HIS-1: the state is written before its history', async () => {
+  it('COMPONENTS.HISTORY-1: the state is written before its history', async () => {
     storeComponent(card)
     storeComponent(hero)
     storePage(pageEntry('home', 'n1', [node('n1', card, { heading: 'first' })]))
@@ -147,7 +147,7 @@ describe('stepping a history', () => {
     expect(writes.names.indexOf(definitionPath(hero.uid))).toBeLessThan(writes.names.indexOf(definitionHistoryPath(hero.uid)))
   })
 
-  it('HIS-1: a history whose history or future is not an array is replaced by an empty one, with a console warning', async () => {
+  it('COMPONENTS.HISTORY-1: a history whose history or future is not an array is replaced by an empty one, with a console warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     memory.set(headerHistoryPath(card.uid), '[{"history":"1","future":"2"},"not an array",[]]')
     memory.set(definitionHistoryPath(hero.uid), '[{"history":"1","future":"2"},[],"not an array"]')
@@ -157,12 +157,12 @@ describe('stepping a history', () => {
     expect(warn).toHaveBeenCalledTimes(2)
   })
 
-  it('HIS-1: an absent history is empty', async () => {
+  it('COMPONENTS.HISTORY-1: an absent history is empty', async () => {
     expect(await getComponentHeaderHistory(card.uid)).toEqual({ history: [], future: [] })
     expect(await getComponentDefinitionHistory(hero.uid)).toEqual({ history: [], future: [] })
   })
 
-  it('HIS-1: for a header and a body an undo with nothing to step writes nothing; a page entry is written anyway', async () => {
+  it('COMPONENTS.HISTORY-1: for a header and a body an undo with nothing to step writes nothing; a page entry is written anyway', async () => {
     storeComponent(card)
     storeComponent(hero)
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
@@ -179,7 +179,7 @@ describe('stepping a history', () => {
 })
 
 describe('attribute names', () => {
-  it('CMP-5: a duplicate name is refused with components/duplicate-attribute-name quoting each shared name, an empty one as an empty name', () => {
+  it('COMPONENTS.CATALOG-5: a duplicate name is refused with components/duplicate-attribute-name quoting each shared name, an empty one as an empty name', () => {
     const duplicated = header(card.uid, 'Card', [
       attribute.string('a', 'Heading'), attribute.string('b', 'Heading'),
       attribute.string('c', '  Body '), attribute.string('d', 'Body'),
@@ -192,7 +192,7 @@ describe('attribute names', () => {
     expect(() => requireDistinctAttributeNames(duplicated as never)).toThrow(/an empty name/)
   })
 
-  it('CMP-5: names compared as trimmed and case-sensitive', () => {
+  it('COMPONENTS.CATALOG-5: names compared as trimmed and case-sensitive', () => {
     const distinct = header(card.uid, 'Card', [attribute.string('a', 'Heading'), attribute.string('b', 'heading')])
     const same = header(card.uid, 'Card', [attribute.string('a', 'Heading'), attribute.string('b', ' Heading')])
 
@@ -200,13 +200,13 @@ describe('attribute names', () => {
     expect(() => requireDistinctAttributeNames(same as never)).toThrow(/^components\/duplicate-attribute-name: /)
   })
 
-  it('CMP-5: an attribute named passthrough is refused with components/reserved-attribute-name', () => {
+  it('COMPONENTS.CATALOG-5: an attribute named passthrough is refused with components/reserved-attribute-name', () => {
     const reserved = header(card.uid, 'Card', [attribute.string('a', 'passthrough')])
 
     expect(() => requireUnreservedAttributeNames(reserved as never)).toThrow(/^components\/reserved-attribute-name: /)
   })
 
-  it('CMP-5: saving refuses before anything is read or written, so even an unknown component answers with the refusal', async () => {
+  it('COMPONENTS.CATALOG-5: saving refuses before anything is read or written, so even an unknown component answers with the refusal', async () => {
     const before = memory.snapshot()
 
     const duplicate = await call(updateComponentCommand, { header: header(card.uid, 'Card', [attribute.string('a', 'X'), attribute.string('b', 'X')]), version: 'v1' })
@@ -234,14 +234,14 @@ describe('attributes', () => {
     ['components', constraints => attribute.components('a', 't', ['Card'], constraints), { minItems: 1, maxItems: 2, default: ['x'] }]
   ]
 
-  it.each(permitted)('CMP-3: a %s attribute may carry the constraints of its type', (_type, make, constraints) => {
+  it.each(permitted)('COMPONENTS.CATALOG-3: a %s attribute may carry the constraints of its type', (_type, make, constraints) => {
     expect(withAttribute(make({}))).toBe(true)
     for (const [key, value] of Object.entries(constraints)) {
       expect(withAttribute(make({ [key]: value })), key).toBe(true)
     }
   })
 
-  it.each(permitted)('CMP-3: a %s attribute carries no constraint of another type and no null in place of an unset one', (_type, make, constraints) => {
+  it.each(permitted)('COMPONENTS.CATALOG-3: a %s attribute carries no constraint of another type and no null in place of an unset one', (_type, make, constraints) => {
     const foreign = ['minimum', 'minLength', 'minItems', 'multipleOf', 'pattern'].filter(key => !(key in constraints))
     for (const key of foreign) expect(withAttribute(make({ [key]: 1 })), key).toBe(false)
     for (const key of Object.keys(constraints)) {
@@ -249,7 +249,7 @@ describe('attributes', () => {
     }
   })
 
-  it('CMP-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
+  it('COMPONENTS.CATALOG-3: every schema a new attribute starts with has title, description and required, and the schema.type of its attribute type', () => {
     const schemaTypes: Record<string, string> = {
       boolean: 'boolean',
       number: 'number',
@@ -270,7 +270,7 @@ describe('attributes', () => {
     }
   })
 
-  it('CMP-3: an attribute is refused under a schema.type that is not its attribute type', () => {
+  it('COMPONENTS.CATALOG-3: an attribute is refused under a schema.type that is not its attribute type', () => {
     for (const [type, make] of permitted) {
       const item = make({})
       expect(withAttribute({ ...item, schema: { ...item.schema, type: item.schema.type === 'string' ? 'number' : 'string' } }), `${type} with another schema.type`).toBe(false)
@@ -278,35 +278,35 @@ describe('attributes', () => {
     }
   })
 
-  it('CMP-3: a link attribute may carry a default list of links, the value form of a page', () => {
+  it('COMPONENTS.CATALOG-3: a link attribute may carry a default list of links, the value form of a page', () => {
     expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: true, url: 'https://a.test' }] }))).toBe(true)
   })
 
-  it('CMP-3: a storageResource attribute may carry a default list of objects, the value form of a page', () => {
+  it('COMPONENTS.CATALOG-3: a storageResource attribute may carry a default list of objects, the value form of a page', () => {
     expect(withAttribute(attribute.storageResource('a', 't', { default: [{ bucket: 'b', name: 'n' }] }))).toBe(true)
   })
 
-  it('CMP-3, TRE-3: richText is rejected as an attribute type and multipleOf <= 0 is rejected', () => {
+  it('COMPONENTS.CATALOG-3, COMPONENTS.TREE-3: richText is rejected as an attribute type and multipleOf <= 0 is rejected', () => {
     expect(withAttribute(attribute.string('a', 't', {}, 'richText'))).toBe(false)
     expect(withAttribute(attribute.number('a', 't', { multipleOf: 0 }))).toBe(false)
     expect(withAttribute(attribute.number('a', 't', { multipleOf: -1 }))).toBe(false)
     expect(withAttribute(attribute.number('a', 't', { multipleOf: 0.5 }))).toBe(true)
   })
 
-  it('CMP-3: link and storageResource default meta-schemas accept value items and refuse schema objects', () => {
+  it('COMPONENTS.CATALOG-3: link and storageResource default meta-schemas accept value items and refuse schema objects', () => {
     const schemaItem = { type: 'object', properties: {}, required: [] }
     expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: false, pageName: 'home' }] }))).toBe(true)
     expect(withAttribute(attribute.link('a', 't', { default: [schemaItem] }))).toBe(false)
     expect(withAttribute(attribute.storageResource('a', 't', { default: [schemaItem] }))).toBe(false)
   })
 
-  it('CMP-3: a components slot\'s items.enum accepts component names, and an absent or empty one accepts any', () => {
+  it('COMPONENTS.CATALOG-3: a components slot\'s items.enum accepts component names, and an absent or empty one accepts any', () => {
     expect(withAttribute(attribute.components('a', 't', ['Card', 'Hero']))).toBe(true)
     expect(withAttribute(attribute.components('a', 't', []))).toBe(true)
     expect(withAttribute(attribute.components('a', 't'))).toBe(true)
   })
 
-  it('CMP-13, CMP-4: a document reference header is valid only as CMP-13 declares it', () => {
+  it('COMPONENTS.CATALOG-13, COMPONENTS.CATALOG-4: a document reference header is valid only as COMPONENTS.CATALOG-13 declares it', () => {
     const accepting = (accepted: string[]): Parsed => attribute.documentReference('a', 't', { enum: accepted })
     const closed = attribute.documentReference('a', 't')
     const { additionalProperties: _closed, ...openItems } = closed.schema.items
@@ -329,7 +329,7 @@ describe('attributes', () => {
     for (const [why, item] of refused) expect(withAttribute(item), why).toBe(false)
   })
 
-  it('CMP-4: matches CMP-2 with no other top-level field', () => {
+  it('COMPONENTS.CATALOG-4: matches COMPONENTS.CATALOG-2 with no other top-level field', () => {
     const valid = JSON.parse(JSON.stringify(card))
 
     expect(validate(valid)).toBe(true)
@@ -351,7 +351,7 @@ describe('prop names of stored components', () => {
     type
   )
 
-  it('CMP-4, CMP-7, CMP-15: a stored header of either kind with UUID prop names stays valid and readable', async () => {
+  it('COMPONENTS.CATALOG-4, COMPONENTS.CATALOG-7, COMPONENTS.CATALOG-15: a stored header of either kind with UUID prop names stays valid and readable', async () => {
     const validate = validator(componentHeaderSchema)
 
     for (const type of KINDS) {
@@ -364,7 +364,7 @@ describe('prop names of stored components', () => {
     }
   })
 
-  it('CMP-8, CMP-15: updateComponent returns fail with prop-name error message and writes nothing', async () => {
+  it('COMPONENTS.CATALOG-8, COMPONENTS.CATALOG-15: updateComponent returns fail with prop-name error message and writes nothing', async () => {
     for (const type of KINDS) {
       const stored = storedOfKind(type)
       storeComponent(stored)

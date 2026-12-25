@@ -14,7 +14,7 @@
   const { data, form }: Props = $props()
 
   const unavailable = $derived(data.page.kind === 'unavailable' || (data.page.kind === 'first-screen' && data.page.entries.length === 0))
-  // AUTHN-15
+  // CONTRACT.SIGNIN-15
   const failure = $derived(unavailable ? 'sign-in-unavailable' : form?.reason)
   const suggestsOthers = $derived(
     failure === 'invalid-credentials' && data.page.kind === 'first-screen' && data.page.entries.length > 1

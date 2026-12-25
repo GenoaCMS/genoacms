@@ -16,7 +16,7 @@ function firstRefusal (payload: Record<string, unknown>): string | undefined {
   return undefined
 }
 
-/** HKS-3 */
+/** WEBHOOKS.SETTINGS-3 */
 function parseStoredSettings (payload: unknown): ParsedSettings {
   if (!isPlainObject(payload)) return { ok: false, reason: 'settings are not an object' }
   const unexpected = Object.keys(payload).filter(key => !isWebhookSetting(key))
@@ -25,12 +25,12 @@ function parseStoredSettings (payload: unknown): ParsedSettings {
   return reason === undefined ? { ok: true, settings: { ...payload } as Partial<WebhookSettings> } : { ok: false, reason }
 }
 
-/** HKS-2 */
+/** WEBHOOKS.SETTINGS-2 */
 function effectiveSettings (declared: Partial<WebhookSettings>, stored: Partial<WebhookSettings>): WebhookSettings {
   return { ...WEBHOOK_SETTING_DEFAULTS, ...stored, ...declared }
 }
 
-/** HKS-2: the members of the host's `webhooks` stanza. */
+/** WEBHOOKS.SETTINGS-2: the members of the host's `webhooks` stanza. */
 function declaredSettings (): Partial<WebhookSettings> {
   return { ...host.webhooks }
 }

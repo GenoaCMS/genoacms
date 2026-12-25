@@ -12,7 +12,7 @@ import { writeCookie, readCookie, clearCookie } from './cookie.server'
 import { recordActivity } from '#lib/script/activity/record.server.js'
 import type { Actor } from '#lib/script/activity/entry.js'
 
-/** Mints an access token for a subject and the provider that issued it. Identity only; grants are resolved per request (RES-3). */
+/** Mints an access token for a subject and the provider that issued it. Identity only; grants are resolved per request (ACCESS.RESOLUTION-3). */
 async function issueAccessToken (subject: string, email: string, provider: string): Promise<string> {
   const { accessTokenMinutes } = await accessPolicy()
   return await new SignJWT({ email, provider })
@@ -88,7 +88,7 @@ async function verifyAuthCookie (cookies: Cookies): Promise<JWTPayload | false> 
 const hasProvider = (payload: JWTPayload): boolean =>
   typeof payload.provider === 'string' && payload.provider.length > 0
 
-/** RES-3: a token without `provider` is no session, so renewal mints one from the session family. */
+/** ACCESS.RESOLUTION-3: a token without `provider` is no session, so renewal mints one from the session family. */
 async function verifiedPayload (cookies: Cookies): Promise<JWTPayload | undefined> {
   try {
     const payload = await verifyAuthCookie(cookies)
@@ -127,7 +127,7 @@ function holdsTokenOf (family: SessionFamily, token: string): boolean {
 
 interface OwnSession { id: string, beganAt: number }
 
-/** PKY-13. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
+/** PASSKEYS.KEY-13. `undefined` when its record is gone, is not that of `user`, or when the cookie does not hold its refresh token. */
 async function ownSession (cookies: Cookies, user: { sub: string, provider: string }): Promise<OwnSession | undefined> {
   const { familyId, refreshToken } = readSessionCookie(cookies) ?? {}
   if (familyId === undefined || refreshToken === undefined) return undefined
@@ -142,7 +142,7 @@ async function logout (cookies: Cookies, actor: Actor | undefined) {
   // refresh token in the hands of anyone who copied it.
   if (familyId !== undefined) await revokeSession(familyId)
   clearCookie(cookies)
-  if (actor !== undefined) await recordActivity(actor, 'session.sign-out', {}, 'succeeded') // ACT-3
+  if (actor !== undefined) await recordActivity(actor, 'session.sign-out', {}, 'succeeded') // ACTIVITY.RECORD-3
 }
 
 export {

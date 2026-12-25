@@ -84,7 +84,7 @@ describe.runIf(enabled)('Lambda deploy, against the real service', { timeout: TE
     for (const root of roots) rmSync(root, { recursive: true, force: true })
   }, TEN_MINUTES)
 
-  it('LMB-7, LMB-8, LMB-9, LMB-10, LMB-13, LMB-14, LMB-15: creates a public function with the web adapter, and prints its URL', async () => {
+  it('AWS.DEPLOYMENT-7, AWS.DEPLOYMENT-8, AWS.DEPLOYMENT-9, AWS.DEPLOYMENT-10, AWS.DEPLOYMENT-13, AWS.DEPLOYMENT-14, AWS.DEPLOYMENT-15: creates a public function with the web adapter, and prints its URL', async () => {
     functionUrl = await deployPrintingUrl({})
     expect((await deployedConfiguration()).Runtime).toBe('nodejs24.x')
     const echo = await anonymousGet(functionUrl)
@@ -103,7 +103,7 @@ describe.runIf(enabled)('Lambda deploy, against the real service', { timeout: TE
     expect(echo.headers[CLIENT_ADDRESS]).not.toBe(FORGED_CLIENT)
   })
 
-  it('LMB-11: updates code and configuration', async () => {
+  it('AWS.DEPLOYMENT-11: updates code and configuration', async () => {
     await deployPrintingUrl({ memory: 512, origin: 'https://cms.example' })
     const configuration = await deployedConfiguration()
     expect(configuration.MemorySize).toBe(512)

@@ -79,14 +79,14 @@ function removeRole (
   return { ok: true, value: roles.filter(role => role.name !== name) }
 }
 
-/** ENF-3, AGT-3: whether two lists name the same roles, in any order. */
+/** ACCESS.CHECK-3, AGENT.ACCOUNT-3: whether two lists name the same roles, in any order. */
 function sameRoleSet (a: string[], b: string[]): boolean {
   const left = new Set(a)
   const right = new Set(b)
   return left.size === right.size && [...left].every(name => right.has(name))
 }
 
-/** ENF-3: whether writing `record` gives its subject another set of roles than the stored one. */
+/** ACCESS.CHECK-3: whether writing `record` gives its subject another set of roles than the stored one. */
 const changesRoles = (users: UserRecord[], record: UserRecord): boolean =>
   !sameRoleSet(findUser(users, record.subject)?.roles ?? [], record.roles)
 
@@ -102,11 +102,11 @@ function validateAssignment (roles: Role[], names: string[]): AdministrationResu
   return { ok: true, value: names }
 }
 
-// ADM-3, ZU14
+// ACCESS.CHANGE-3, ACCESS.U-14
 const AGENT_SUBJECT = { ok: false, reason: 'user/agent-subject' } as const
 const INVALID_PRINCIPAL_KEY = { ok: false, reason: 'user/invalid-principal-key' } as const
 
-/** ADM-3: the refusal for a key that is no person's principal key, or undefined when it is one. */
+/** ACCESS.CHANGE-3: the refusal for a key that is no person's principal key, or undefined when it is one. */
 function refusedPrincipalKey (key: string): typeof AGENT_SUBJECT | typeof INVALID_PRINCIPAL_KEY | undefined {
   if (isAgentSubject(key)) return AGENT_SUBJECT
   return isValidHumanPrincipalKey(key) ? undefined : INVALID_PRINCIPAL_KEY
@@ -117,7 +117,7 @@ const SUBJECT_NOT_ACCEPTED = { ok: false, reason: 'user/subject-not-accepted' } 
 const isOfProvider = (key: string, provider: string | undefined): boolean =>
   provider !== undefined && parsePrincipalKey(key)?.provider === provider
 
-/** Adds a user, or replaces the record for a subject already present. A key of `reservedProvider` is refused (ADM-3). */
+/** Adds a user, or replaces the record for a subject already present. A key of `reservedProvider` is refused (ACCESS.CHANGE-3). */
 function upsertUser (
   users: UserRecord[],
   roles: Role[],

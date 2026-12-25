@@ -14,26 +14,26 @@ const manifest = (): Manifest => ({
 })
 
 describe('toRuntimeManifest', () => {
-  it('LDR-19: drops the deployment stanza, deployment adapters and the watch list', () => {
+  it('CONFIG.LOADER-19: drops the deployment stanza, deployment adapters and the watch list', () => {
     const runtime = toRuntimeManifest(manifest())
     expect('deployment' in runtime.config).toBe(false)
     expect(Object.keys(runtime.adapters)).toEqual(['fake-storage'])
     expect(runtime.source).toEqual({ root: '/project', file: '/project/genoa.config.ts' })
   })
 
-  it('LDR-19: omits source for a production manifest', () => {
+  it('CONFIG.LOADER-19: omits source for a production manifest', () => {
     const { source, ...production } = manifest()
     expect(toRuntimeManifest({ ...production, mode: 'production' }).source).toBeUndefined()
   })
 
-  it('LDR-19, LOG-4: the runtime manifest keeps the logging stanza', () => {
+  it('CONFIG.LOADER-19, ACTIVITY.LOG-4: the runtime manifest keeps the logging stanza', () => {
     const logging = { providers: { log: { adapter: 'fake-logging', options: {} } } }
     const input = manifest()
     const runtime = toRuntimeManifest({ ...input, config: { ...input.config, logging } as Manifest['config'] })
     expect((runtime.config as { logging?: unknown }).logging).toEqual(logging)
   })
 
-  it('LDR-19: does not mutate its input', () => {
+  it('CONFIG.LOADER-19: does not mutate its input', () => {
     const input = manifest()
     const before = structuredClone(input)
     toRuntimeManifest(input)

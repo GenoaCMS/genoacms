@@ -19,7 +19,7 @@
   }
 </script>
 
-<!-- LST-7 -->
+<!-- COLLECTIONS.LIST-7 -->
 <div role="alert" class="sticky start-0 px-4 py-10 text-center">
   <p class="text-lg font-medium">This search needs a database index</p>
   <p class="mt-1 text-surface-600-400">Ask a developer to create it, and give them this reference:</p>

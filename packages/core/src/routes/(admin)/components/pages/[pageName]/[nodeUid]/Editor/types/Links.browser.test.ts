@@ -50,7 +50,7 @@ async function dragByKeyboard (handle: string, key: 'ArrowUp' | 'ArrowDown', ind
 }
 
 describe('ordering the links', () => {
-  it('PGE-22, PGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually', async () => {
+  it('COMPONENTS.PAGE-22, COMPONENTS.PAGE-12: links render leading drag handles, reorder preserving per-row draft state, and remove individually', async () => {
     const editor = await open([{ isExternal: false, pageName: 'home' }, { isExternal: false, pageName: 'about' }])
     await page.getByRole('checkbox', { name: 'External' }).nth(1).click()
     await page.getByPlaceholder('https://example.com').fill('https://example.com/x')

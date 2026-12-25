@@ -9,7 +9,7 @@ interface DragScene { contents: PageContents, headers: Map<string, ComponentHead
 
 const EDGE_SHARE = 0.25
 
-/** PGE-23: the part of a row the pointer is over; the root has no siblings, so all of it is `into`. */
+/** COMPONENTS.PAGE-23: the part of a row the pointer is over; the root has no siblings, so all of it is `into`. */
 function zoneOf (offsetY: number, height: number, isRoot: boolean): Zone {
   if (isRoot) return 'into'
   if (offsetY < height * EDGE_SHARE) return 'before'
@@ -28,7 +28,7 @@ function changes ({ contents, headers, dragged }: DragScene, { parentUid, slotUi
   return moved.ok && childrenOf(moved.contents, parentUid, slotUid).join() !== childrenOf(contents, parentUid, slotUid).join()
 }
 
-/** PGE-23: the place before or after a sibling, counted as it is once the dragged node has left its slot. */
+/** COMPONENTS.PAGE-23: the place before or after a sibling, counted as it is once the dragged node has left its slot. */
 function siblingTarget (scene: DragScene, overUid: string, zone: 'before' | 'after'): DropTarget | undefined {
   const holder = holderOf(scene.contents, overUid)
   if (holder === undefined || overUid === scene.dragged) return undefined
@@ -37,7 +37,7 @@ function siblingTarget (scene: DragScene, overUid: string, zone: 'before' | 'aft
   return changes(scene, target) ? target : undefined
 }
 
-/** PGE-23: the end of one slot, if it takes the dragged node. */
+/** COMPONENTS.PAGE-23: the end of one slot, if it takes the dragged node. */
 function slotTarget (scene: DragScene, parentUid: string, slotUid: string): DropTarget | undefined {
   const target = { parentUid, slotUid, position: remainingIn(scene, parentUid, slotUid).length }
   return changes(scene, target) ? target : undefined
@@ -45,7 +45,7 @@ function slotTarget (scene: DragScene, parentUid: string, slotUid: string): Drop
 
 interface AcceptingSlot { uid: string, title: string, target: DropTarget }
 
-/** PGE-23: every slot of a node the dragged node can be dropped into. */
+/** COMPONENTS.PAGE-23: every slot of a node the dragged node can be dropped into. */
 function acceptingSlots (scene: DragScene, parentUid: string): AcceptingSlot[] {
   return slotsOf(scene.contents.nodes[parentUid]).flatMap(slot => {
     const target = slotTarget(scene, parentUid, slot.uid)
@@ -53,7 +53,7 @@ function acceptingSlots (scene: DragScene, parentUid: string): AcceptingSlot[] {
   })
 }
 
-/** PGE-23: where a drop on a row lands; a row with several accepting slots leaves `into` to the slot targets. */
+/** COMPONENTS.PAGE-23: where a drop on a row lands; a row with several accepting slots leaves `into` to the slot targets. */
 function rowTarget (scene: DragScene, overUid: string, zone: Zone): DropTarget | undefined {
   if (zone !== 'into') return siblingTarget(scene, overUid, zone)
   const slots = acceptingSlots(scene, overUid)

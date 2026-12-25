@@ -28,7 +28,7 @@ const ASK_FOR_INDEX = 'Ask a developer to create it, and give them this referenc
 const REFERENCE = /give them this reference:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/
 const INDEX_LINK = 'console.firebase.google.com'
 
-/** A dynamic definition; written also under the name of a configured collection, which it cannot replace (COL-2). */
+/** A dynamic definition; written also under the name of a configured collection, which it cannot replace (COLLECTIONS.CATALOG-2). */
 const dynamicDefinition = (name: string) => ({
   name,
   primaryKey: { key: 'id', schema: { type: 'string' } },
@@ -176,7 +176,7 @@ async function openDocument (page: Page, collection: string, id: string): Promis
   await shown(page.getByRole('heading', { level: 1 }))
 }
 
-// OF19
+// COLLECTIONS.F-19
 async function dragFirstBelowSecond (page: Page, handle: Locator): Promise<void> {
   const items = await handle.evaluate(element => {
     const holdsHandles = (candidate: Element): boolean =>
@@ -233,11 +233,11 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
   })
 
   describe('the catalog', () => {
-    it('OJ1a, COL-1: lists the configured collections, then each dynamic one, and no directory of another database', async () => {
+    it('COLLECTIONS.J-1a, COLLECTIONS.CATALOG-1: lists the configured collections, then each dynamic one, and no directory of another database', async () => {
       expect(await catalog(adaSession.page)).toEqual(['test', 'authors', 'articles', 'dynamic', PAGED, 'unsigned'])
     })
 
-    it('COL-2: a dynamic definition cannot replace a configured collection', async () => {
+    it('COLLECTIONS.CATALOG-2: a dynamic definition cannot replace a configured collection', async () => {
       const { page } = adaSession
       await visit(page, '/collections/test')
       await shown(page.getByText('isA', { exact: true }))
@@ -245,20 +245,20 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByText('shadowField', { exact: true }).count()).toBe(0)
     })
 
-    it('OJ1c, COL-2, COL-7: a signed dynamic collection resolves to its definition', async () => {
+    it('COLLECTIONS.J-1c, COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-7: a signed dynamic collection resolves to its definition', async () => {
       const { page } = adaSession
       await visit(page, '/collections/dynamic')
       await shown(page.getByText('shadowField', { exact: true }))
     })
 
-    it('OJ1d, COL-2, COL-7: an unsigned dynamic definition is refused with collection/unverifiable', async () => {
+    it('COLLECTIONS.J-1d, COLLECTIONS.CATALOG-2, COLLECTIONS.CATALOG-7: an unsigned dynamic definition is refused with collection/unverifiable', async () => {
       const response = await adaSession.page.goto('/collections/unsigned')
 
       expect(response?.status()).toBe(500)
       expect(server.output()).toContain('collection/unverifiable')
     })
 
-    it('OJ1c, COL-6: a dynamic collection is served by the database of its directory', async () => {
+    it('COLLECTIONS.J-1c, COLLECTIONS.CATALOG-6: a dynamic collection is served by the database of its directory', async () => {
       await fixture('dynamic', { name: `${run} dynamic` })
       const { page } = adaSession
       await visit(page, '/collections/dynamic')
@@ -269,11 +269,11 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByRole('textbox', { name: 'name', exact: true }).inputValue()).toBe(`${run} dynamic`)
     })
 
-    it('OJ1a, COL-3: lists only the collections the principal holds a grant on', async () => {
+    it('COLLECTIONS.J-1a, COLLECTIONS.CATALOG-3: lists only the collections the principal holds a grant on', async () => {
       expect(new Set(await catalog(carolSession.page))).toEqual(new Set(['test']))
     })
 
-    it('OJ1d, COL-2: a name that resolves to nothing fails with collection/not-found', async () => {
+    it('COLLECTIONS.J-1d, COLLECTIONS.CATALOG-2: a name that resolves to nothing fails with collection/not-found', async () => {
       const response = await adaSession.page.goto(`/collections/missing-${run}`)
 
       expect(response?.status()).toBe(500)
@@ -292,7 +292,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await fixture('articles', { title: longTitle, slug: `${run}-long`, isPublished: false, contributors: [], sections: [] })
     })
 
-    it('LST-1: rows are one line high, cut short with their full text as title, under their field names', async () => {
+    it('COLLECTIONS.LIST-1: rows are one line high, cut short with their full text as title, under their field names', async () => {
       const { page } = adaSession
       await visit(page, '/collections/articles')
       const longRow = page.getByRole('link').filter({ hasText: `${run} long` })
@@ -310,7 +310,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(cellEdges).toEqual(labelEdges)
     })
 
-    it('LST-1: while the listing scrolls, the header stays at the top, and the checkboxes and the first column at the start', async () => {
+    it('COLLECTIONS.LIST-1: while the listing scrolls, the header stays at the top, and the checkboxes and the first column at the start', async () => {
       const { page } = adaSession
       await page.setViewportSize({ width: 360, height: 480 })
       try {
@@ -342,7 +342,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       }
     })
 
-    it('OJ1a, LST-8: an object shows its fields, never [object Object]', async () => {
+    it('COLLECTIONS.J-1a, COLLECTIONS.LIST-8: an object shows its fields, never [object Object]', async () => {
       const { page } = adaSession
       await visit(page, '/collections/articles')
       const row = page.getByRole('link').filter({ hasText: `${run} article` }).first()
@@ -352,7 +352,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByText('[object Object]').count()).toBe(0)
     })
 
-    it('LST-7: a search by document id, and one without a match', async () => {
+    it('COLLECTIONS.LIST-7: a search by document id, and one without a match', async () => {
       const id = await author('found by id')
       const { page } = adaSession
       await visit(page, '/collections/authors')
@@ -368,7 +368,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await documentRows(page, 'authors').count()).toBe(0)
     })
 
-    it('LST-7, GF47: a document id is searched together with a text', async () => {
+    it('COLLECTIONS.LIST-7, GCP.F-47: a document id is searched together with a text', async () => {
       const id = await author('found by id and name')
       const { page } = adaSession
       await visit(page, '/collections/authors')
@@ -382,7 +382,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await documentRows(page, 'authors').count()).toBe(0)
     })
 
-    it('OJ1f, LST-7: a missing index shows a message and a reference', async () => {
+    it('COLLECTIONS.J-1f, COLLECTIONS.LIST-7: a missing index shows a message and a reference', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await submitSearch(page, { [NAME_SEARCH]: run, [ROLE_SEARCH]: 'writer' })
@@ -408,7 +408,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.content()).not.toContain(INDEX_LINK)
     })
 
-    it('OJ1a, LST-1: shows a header of field names and a row per document linking to it', async () => {
+    it('COLLECTIONS.J-1a, COLLECTIONS.LIST-1: shows a header of field names and a row per document linking to it', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await shown(page.getByRole('heading', { name: 'Collection: authors' }))
@@ -420,7 +420,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await page.waitForURL(`**/collections/authors/${authorId}`)
     })
 
-    it('LST-1: omits a field hidden from the preview, and counts the items of an array', async () => {
+    it('COLLECTIONS.LIST-1: omits a field hidden from the preview, and counts the items of an array', async () => {
       const { page } = adaSession
       await visit(page, '/collections/dynamic')
       await shown(page.getByText('shadowField', { exact: true }))
@@ -433,7 +433,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(articleId).not.toBe('')
     })
 
-    it('OJ4a, LST-2, LST-3: Delete appears before the selection control once something is selected', async () => {
+    it('COLLECTIONS.J-4a, COLLECTIONS.LIST-2, COLLECTIONS.LIST-3: Delete appears before the selection control once something is selected', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await shown(checkbox(page, authorId))
@@ -449,7 +449,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await checkbox(page, authorId).getAttribute('aria-pressed')).toBe('false')
     })
 
-    it('LST-3: Select all selects every row, and Unselect all clears them', async () => {
+    it('COLLECTIONS.LIST-3: Select all selects every row, and Unselect all clears them', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await shown(checkbox(page, authorId))
@@ -461,7 +461,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await checkbox(page, authorId).getAttribute('aria-pressed')).toBe('false')
     })
 
-    it('LST-3: selecting documents in one collection does not carry selection to another collection', async () => {
+    it('COLLECTIONS.LIST-3: selecting documents in one collection does not carry selection to another collection', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await shown(checkbox(page, authorId))
@@ -482,7 +482,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(button(page, 'Select all'))
     })
 
-    it('LST-2: a principal without write or delete is offered neither', async () => {
+    it('COLLECTIONS.LIST-2: a principal without write or delete is offered neither', async () => {
       const id = await fixture('test', { name: `${run} readable` })
       const { page } = carolSession
       await visit(page, '/collections/test')
@@ -493,7 +493,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await button(page, 'New document').count()).toBe(0)
     })
 
-    it('OJ4a, LST-4, DOC-7: deleting the selection asks with the count and removes the documents', async () => {
+    it('COLLECTIONS.J-4a, COLLECTIONS.LIST-4, COLLECTIONS.DOCUMENT-7: deleting the selection asks with the count and removes the documents', async () => {
       const first = await author('doomed one')
       const second = await author('doomed two')
       const { page } = adaSession
@@ -509,7 +509,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await expect.poll(async () => await page.getByRole('link').filter({ hasText: `${run} doomed` }).count(), { timeout: 30_000 }).toBe(0)
     })
 
-    it('OJ2a, LST-6, DOC-5: New document creates the document and opens it', async () => {
+    it('COLLECTIONS.J-2a, COLLECTIONS.LIST-6, COLLECTIONS.DOCUMENT-5: New document creates the document and opens it', async () => {
       const { page } = adaSession
       await visit(page, '/collections/authors')
       await button(page, 'New document').click()
@@ -524,7 +524,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('authors', id)).toMatchObject({ name: `${run} created` })
     })
 
-    it('OJ4b, DOC-6, EDT-3: deleting from the document page removes it, returns to the listing, and asks nothing about unsaved changes', async () => {
+    it('COLLECTIONS.J-4b, COLLECTIONS.DOCUMENT-6, COLLECTIONS.EDITOR-3: deleting from the document page removes it, returns to the listing, and asks nothing about unsaved changes', async () => {
       const id = await author('deleted alone')
       const { page } = adaSession
       const dialogs: string[] = []
@@ -546,7 +546,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('authors', id)).toBeUndefined()
     })
 
-    it('LST-2: in a picker, Confirm selection stands before every other control', async () => {
+    it('COLLECTIONS.LIST-2: in a picker, Confirm selection stands before every other control', async () => {
       const { page } = adaSession
       await visit(page, `/collections/authors?selectionId=${randomUUID()}`)
       await checkbox(page, authorId).click()
@@ -555,7 +555,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await left(button(page, 'Delete'))).toBeLessThan(await left(button(page, 'Unselect all')))
     })
 
-    it('OJ4c, LST-4: shows Deleting while deleting, and a failed deletion reports Deletion failed and keeps the documents', async () => {
+    it('COLLECTIONS.J-4c, COLLECTIONS.LIST-4: shows Deleting while deleting, and a failed deletion reports Deletion failed and keeps the documents', async () => {
       const id = await author('kept on failure')
       const { page } = adaSession
       await failDeletion(page, '/collections/authors')
@@ -577,7 +577,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       return dialog
     }
 
-    it('LST-6: Create reads Creating... and is disabled while creating', async () => {
+    it('COLLECTIONS.LIST-6: Create reads Creating... and is disabled while creating', async () => {
       const { page } = adaSession
       await answerCommand(page, 'createDoc', { delayMs: 1500 })
       const dialog = await openNewDocument(page)
@@ -590,7 +590,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       created.authors.push(page.url().split('/').pop() ?? '')
     })
 
-    it('OJ2b, LST-6: a failed result reports its text, or Failed to create document, and a failed request An error occurred', async () => {
+    it('COLLECTIONS.J-2b, COLLECTIONS.LIST-6: a failed result reports its text, or Failed to create document, and a failed request An error occurred', async () => {
       const { page } = adaSession
       await answerCommand(page, 'createDoc', { result: { status: 'fail', text: 'Refused by the test' } })
       const dialog = await openNewDocument(page)
@@ -621,7 +621,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       articleId = await article(authorId, authorId)
     })
 
-    it('OJ3a, EDT-1: names the collection and the document, offers Delete and Save, and records the visit', async () => {
+    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-1: names the collection and the document, offers Delete and Save, and records the visit', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       const heading = page.getByRole('heading', { level: 1 }).filter({ hasText: articleId })
@@ -634,7 +634,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(activity).toMatchObject({ type: 'collections', collection: 'articles', document: articleId })
     })
 
-    it('EDT-1: a reader is offered neither Save nor Delete', async () => {
+    it('COLLECTIONS.EDITOR-1: a reader is offered neither Save nor Delete', async () => {
       const id = await fixture('test', { name: `${run} read only` })
       const { page } = carolSession
       await openDocument(page, 'test', id)
@@ -643,7 +643,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await button(page, 'Delete').count()).toBe(0)
     })
 
-    it('EDT-2: Ctrl+S does not submit when the principal lacks db:collection:write', async () => {
+    it('COLLECTIONS.EDITOR-2: Ctrl+S does not submit when the principal lacks db:collection:write', async () => {
       const id = await fixture('test', { name: `${run} no shortcut` })
       const { page } = carolSession
       const updates: string[] = []
@@ -662,7 +662,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByText(/Failed to update document|An error occurred/).count()).toBe(0)
     })
 
-    it('EDT-6: icons carry aria-hidden so catalog cards and list headers have clean accessible names', async () => {
+    it('COLLECTIONS.EDITOR-6: icons carry aria-hidden so catalog cards and list headers have clean accessible names', async () => {
       const { page } = adaSession
       await visit(page, '/collections')
       await shown(page.getByRole('link', { name: 'authors', exact: true }))
@@ -672,7 +672,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByRole('button', { name: /^#\d+\b/ }).count()).toBe(2)
     })
 
-    it('OJ3a, EDT-2, DOC-5: shows unsaved changes, and Ctrl+S saves them', async () => {
+    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-2, COLLECTIONS.DOCUMENT-5: shows unsaved changes, and Ctrl+S saves them', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       await shown(page.getByText('Saved', { exact: true }))
@@ -685,7 +685,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('articles', articleId)).toMatchObject({ slug: `${run}-edited` })
     })
 
-    it('OJ3b, EDT-3: leaving with unsaved changes asks, and declining stays', async () => {
+    it('COLLECTIONS.J-3b, COLLECTIONS.EDITOR-3: leaving with unsaved changes asks, and declining stays', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       await page.getByLabel('slug', { exact: true }).fill(`${run}-unsaved`)
@@ -706,7 +706,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await page.waitForURL(/\/collections\/articles\/?$/)
     })
 
-    it('OJ3a, EDT-4, EDT-6: each field gets its control, labelled with its name and hint', async () => {
+    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-4, COLLECTIONS.EDITOR-6: each field gets its control, labelled with its name and hint', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
 
@@ -722,7 +722,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByRole('textbox', { name: 'id', exact: true }).inputValue()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     })
 
-    it('OJ3a, EDT-10: shows the markdown rendered as soon as the page is interactive', async () => {
+    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-10: shows the markdown rendered as soon as the page is interactive', async () => {
       const id = await article(authorId, authorId)
       const { page } = adaSession
       await openDocument(page, 'articles', id)
@@ -730,7 +730,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(page.getByRole('heading', { name: 'Rendered heading', exact: true }))
     })
 
-    it('OJ3c, EDT-11: list items are cards of position, variant and summary, and removing one asks first', async () => {
+    it('COLLECTIONS.J-3c, COLLECTIONS.EDITOR-11: list items are cards of position, variant and summary, and removing one asks first', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       await shown(page.getByRole('button', { name: `#1 hero ${run} headline` }))
@@ -745,7 +745,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(page.getByText('No items yet.', { exact: true }))
     })
 
-    it('EDT-11: an item is reordered by dragging its handle', async () => {
+    it('COLLECTIONS.EDITOR-11: an item is reordered by dragging its handle', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       const sections = page.getByRole('group', { name: /^sections\b/ })
@@ -757,7 +757,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(page.getByRole('button', { name: `#2 hero ${run} headline` }))
     })
 
-    it('EDT-11: Add item is disabled once the list holds maxItems', async () => {
+    it('COLLECTIONS.EDITOR-11: Add item is disabled once the list holds maxItems', async () => {
       const id = await fixture('dynamic', { name: `${run} limited`, limited: [] })
       const { page } = adaSession
       await openDocument(page, 'dynamic', id)
@@ -767,7 +767,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await limited.getByRole('button', { name: 'Add item' }).isDisabled()).toBe(true)
     })
 
-    it('OJ3c, EDT-12, DOC-5: choosing a variant keeps only its fields and sets the discriminator', async () => {
+    it('COLLECTIONS.J-3c, COLLECTIONS.EDITOR-12, COLLECTIONS.DOCUMENT-5: choosing a variant keeps only its fields and sets the discriminator', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       const sections = page.getByRole('group', { name: /^sections\b/ })
@@ -781,7 +781,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(stored.sections[0]).not.toHaveProperty('headline')
     })
 
-    it('OJ5a, PCK-1, PCK-2, LST-5: references are picked in a second tab, which starts from the current value', async () => {
+    it('COLLECTIONS.J-5a, COLLECTIONS.PICKER-1, COLLECTIONS.PICKER-2, COLLECTIONS.LIST-5: references are picked in a second tab, which starts from the current value', async () => {
       const { context, page } = adaSession
       await openDocument(page, 'articles', articleId)
       const contributors = page.getByRole('group', { name: /^contributors\b/ })
@@ -803,7 +803,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(contributors.getByText(authorId, { exact: true }))
     })
 
-    it('OJ5a, LST-3, LST-5, PCK-4: a single reference is picked alone, shown with a link to it, and removed', async () => {
+    it('COLLECTIONS.J-5a, COLLECTIONS.LIST-3, COLLECTIONS.LIST-5, COLLECTIONS.PICKER-4: a single reference is picked alone, shown with a link to it, and removed', async () => {
       const { context, page } = adaSession
       await openDocument(page, 'articles', articleId)
       const field = page.getByRole('group', { name: /^author\b/ })
@@ -825,7 +825,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(field.getByText(otherAuthorId, { exact: true }))
     })
 
-    it('OJ5b, PCK-1, PCK-4: a file is shown by name and bucket, and removing it offers storage', async () => {
+    it('COLLECTIONS.J-5b, COLLECTIONS.PICKER-1, COLLECTIONS.PICKER-4: a file is shown by name and bucket, and removing it offers storage', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       const field = page.getByRole('group', { name: /^socialShareImage\b/ })
@@ -837,7 +837,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await choose.getAttribute('href')).toMatch(/^\/storage\?selectionId=[0-9a-f-]{36}$/)
     })
 
-    it('OJ4c, EDT-1: a failed deletion reports Document deletion failed and keeps the document', async () => {
+    it('COLLECTIONS.J-4c, COLLECTIONS.EDITOR-1: a failed deletion reports Document deletion failed and keeps the document', async () => {
       const id = await author('kept on page failure')
       const { page } = adaSession
       await failDeletion(page, `/collections/authors/${id}`)
@@ -849,7 +849,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('authors', id)).toBeDefined()
     })
 
-    it('EDT-2: Save reads Saving… and is disabled while saving, and ⌘+S saves too', async () => {
+    it('COLLECTIONS.EDITOR-2: Save reads Saving… and is disabled while saving, and ⌘+S saves too', async () => {
       const { page } = adaSession
       await answerCommand(page, 'updateDoc', { delayMs: 1500 })
       await openDocument(page, 'articles', articleId)
@@ -863,7 +863,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('articles', articleId)).toMatchObject({ slug: `${run}-meta` })
     })
 
-    it('OJ3d, EDT-2: a failed result reports its text, or Failed to update document, and a failed request An error occurred', async () => {
+    it('COLLECTIONS.J-3d, COLLECTIONS.EDITOR-2: a failed result reports its text, or Failed to update document, and a failed request An error occurred', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', articleId)
       await page.getByLabel('slug', { exact: true }).fill(`${run}-refused`)
@@ -882,7 +882,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await readDocument('articles', articleId)).not.toMatchObject({ slug: `${run}-refused` })
     })
 
-    it('OJ3b, EDT-3: leaving the page with unsaved changes asks the browser to prompt', async () => {
+    it('COLLECTIONS.J-3b, COLLECTIONS.EDITOR-3: leaving the page with unsaved changes asks the browser to prompt', async () => {
       const page = await adaSession.context.newPage()
       await openDocument(page, 'articles', articleId)
       await page.getByLabel('slug', { exact: true }).fill(`${run}-abandoned`)
@@ -895,7 +895,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await closing
     })
 
-    it('EDT-6: uuid, text, markdown, enum, number, file and files fields carry their hints', async () => {
+    it('COLLECTIONS.EDITOR-6: uuid, text, markdown, enum, number, file and files fields carry their hints', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', await article(authorId, authorId))
       for (const hint of ['UUID', 'long text', 'markdown', 'choice', 'number', 'file']) await shown(page.getByText(hint, { exact: true }))
@@ -905,7 +905,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(page.getByRole('group', { name: /^gallery\s+1 of 1 file$/ }))
     })
 
-    it('EDT-11: an item is reordered by keyboard', async () => {
+    it('COLLECTIONS.EDITOR-11: an item is reordered by keyboard', async () => {
       const { page } = adaSession
       await openDocument(page, 'articles', await article(authorId, authorId))
       const sections = page.getByRole('group', { name: /^sections\b/ })
@@ -927,7 +927,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       return picker
     }
 
-    it('OJ5b, PCK-2, PCK-4: files are picked in the storage browser up to maxItems, then edited and cleared', async () => {
+    it('COLLECTIONS.J-5b, COLLECTIONS.PICKER-2, COLLECTIONS.PICKER-4: files are picked in the storage browser up to maxItems, then edited and cleared', async () => {
       const id = await fixture('dynamic', { name: `${run} gallery`, gallery: [] })
       const { page } = adaSession
       await openDocument(page, 'dynamic', id)
@@ -948,7 +948,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(gallery.getByRole('link', { name: 'Choose files from storage' }))
     })
 
-    it('OJ5c, PCK-2: a picker whose field is gone is not answered, and stays open', async () => {
+    it('COLLECTIONS.J-5c, COLLECTIONS.PICKER-2: a picker whose field is gone is not answered, and stays open', async () => {
       const id = await fixture('dynamic', { name: `${run} abandoned picker`, gallery: [] })
       const { page } = adaSession
       await openDocument(page, 'dynamic', id)
@@ -1009,7 +1009,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
         await pagedDocument({ name: `${run} paged ${String(index).padStart(2, '0')}` })))
     }, SETUP_TIMEOUT_MS)
 
-    it('OJ1e, LST-1, LST-3, LST-9: pages a collection of more than 50 documents with Show more', async () => {
+    it('COLLECTIONS.J-1e, COLLECTIONS.LIST-1, COLLECTIONS.LIST-3, COLLECTIONS.LIST-9: pages a collection of more than 50 documents with Show more', async () => {
       const { page } = adaSession
       await openPagedListing(page)
       await shown(button(page, 'Show more'))
@@ -1032,7 +1032,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await checkbox(page, first).getAttribute('aria-pressed')).toBe('true')
     })
 
-    it('OJ1b, LST-1, LST-3, LST-7, LST-9: a search finds documents that are not loaded', async () => {
+    it('COLLECTIONS.J-1b, COLLECTIONS.LIST-1, COLLECTIONS.LIST-3, COLLECTIONS.LIST-7, COLLECTIONS.LIST-9: a search finds documents that are not loaded', async () => {
       const { page } = adaSession
       await openPagedListing(page)
       const [selected] = await loadedIds(page)
@@ -1070,7 +1070,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await pressed()).toBe('true')
     })
 
-    it('LST-7: searching again after Show more shows the first page', async () => {
+    it('COLLECTIONS.LIST-7: searching again after Show more shows the first page', async () => {
       const { page } = adaSession
       await visit(page, '/collections')
       await openPagedListing(page)
@@ -1085,7 +1085,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await page.waitForURL(url => url.pathname === '/collections')
     })
 
-    it('LST-5, LST-7: a search in the picker keeps the picker', async () => {
+    it('COLLECTIONS.LIST-5, COLLECTIONS.LIST-7: a search in the picker keeps the picker', async () => {
       const { context } = adaSession
       const [preselected, other] = ids
       const selectionId = randomUUID()
@@ -1110,7 +1110,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await opener.close()
     })
 
-    it('LST-5, LST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
+    it('COLLECTIONS.LIST-5, COLLECTIONS.LIST-9: picker preserves and clears preselected documents that are not loaded yet', async () => {
       const { page, context } = adaSession
       await openPagedListing(page)
       const loaded = new Set(await loadedIds(page))
@@ -1144,7 +1144,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await clearingOpener.close()
     })
 
-    it('LST-9: a deletion shows the first page again, and Show more is disabled while it loads', async () => {
+    it('COLLECTIONS.LIST-9: a deletion shows the first page again, and Show more is disabled while it loads', async () => {
       const doomed = await pagedDocument({ name: `${run} paged doomed` })
       const { page } = adaSession
       await openPagedListing(page)

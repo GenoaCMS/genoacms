@@ -45,7 +45,7 @@ function generateToken (): string {
 }
 
 function familyPath (familyId: string): string {
-  if (!isFamilyId(familyId)) throw new ObjectNotFoundError({ bucket: defaultBucketId, name: familyId }) // AUTHN-19
+  if (!isFamilyId(familyId)) throw new ObjectNotFoundError({ bucket: defaultBucketId, name: familyId }) // CONTRACT.SIGNIN-19
   return join(sessionsDirectory, `${familyId}.json`)
 }
 
@@ -72,7 +72,7 @@ interface StoredText {
   version?: string
 }
 
-// AUTHN-7
+// CONTRACT.SIGNIN-7
 async function storedText (familyId: string): Promise<StoredText | undefined> {
   try {
     const { data, version } = await getObject(reference(familyId))
@@ -84,7 +84,7 @@ async function storedText (familyId: string): Promise<StoredText | undefined> {
 }
 
 /**
- * Reads a family, or `undefined` when it is absent or unusable. Throws when it cannot be read (AUTHN-7).
+ * Reads a family, or `undefined` when it is absent or unusable. Throws when it cannot be read (CONTRACT.SIGNIN-7).
  *
  * A record that fails verification is treated as absent rather than repaired: a session is cheap to
  * re-establish by signing in, so there is nothing to salvage and nothing worth trusting.
@@ -117,7 +117,7 @@ async function startSession (identity: Identity, provider: string): Promise<Issu
   return { familyId, token, expiresAt: family.expiresAt }
 }
 
-/** Whether a family's subject may continue, and under which email (AUTHN-7). A throw keeps the family as it is. */
+/** Whether a family's subject may continue, and under which email (CONTRACT.SIGNIN-7). A throw keeps the family as it is. */
 type Revalidate = (family: SessionFamily) => Promise<Identity | null>
 
 type RefreshResult =
@@ -140,7 +140,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
 
   const { provider } = loaded.family
   if (provider === undefined) {
-    await revokeSession(familyId) // AUTHN-6: a family that recorded no provider cannot mint a token carrying one
+    await revokeSession(familyId) // CONTRACT.SIGNIN-6: a family that recorded no provider cannot mint a token carrying one
     return { outcome: 'rejected', reason: 'provider-unknown' }
   }
 
@@ -169,7 +169,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
 
   const identity = await revalidate(loaded.family)
   if (identity === null) {
-    await deleteInternalObject(familyPath(familyId)) // AUTHN-7
+    await deleteInternalObject(familyPath(familyId)) // CONTRACT.SIGNIN-7
     return { outcome: 'rejected', reason: 'identity-gone' }
   }
 
@@ -182,7 +182,7 @@ async function refreshSession (familyId: string, token: string, revalidate: Reva
     return {
       outcome: 'concurrent',
       subject: loaded.family.subject,
-      email: identity.email, // AUTHN-7
+      email: identity.email, // CONTRACT.SIGNIN-7
       provider,
       expiresAt: loaded.family.expiresAt
     }

@@ -3,7 +3,7 @@ import { submitSignIn, startAgain } from '#lib/script/auth/signIn.server.js'
 import { loginPage } from '#lib/script/auth/loginPage.server.js'
 import { clientAddressOf } from '#lib/script/authorization/context.js'
 
-// AUTHN-5
+// CONTRACT.SIGNIN-5
 function redirectSignedIn ({ locals }: Pick<RequestEvent, 'locals'>): void {
   if (locals.user) redirect(303, '/dashboard')
 }
@@ -22,7 +22,7 @@ async function submit (event: RequestEvent) {
   redirect(303, result.outcome === 'signed-in' ? '/dashboard' : '/login')
 }
 
-// AUTHN-16
+// CONTRACT.SIGNIN-16
 async function restart (event: RequestEvent) {
   redirectSignedIn(event)
   await startAgain(event.cookies)

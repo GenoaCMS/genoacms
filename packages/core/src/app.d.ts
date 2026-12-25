@@ -6,7 +6,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 declare global {
   namespace App {
     interface Error {
-      // SHL-2
+      // SHELL.PAGE-2
       errorId?: string
     }
     interface Locals {
@@ -18,7 +18,7 @@ declare global {
        * principal this instance knows. Absent means unauthenticated or unknown — never "allowed".
        */
       auth?: AuthContext
-      /** Set when it cannot be told whether the session's principal is known (ENF-2). */
+      /** Set when it cannot be told whether the session's principal is known (ACCESS.CHECK-2). */
       authUnavailable?: true
     }
     // interface PageData {}

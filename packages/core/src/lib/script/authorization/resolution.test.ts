@@ -168,7 +168,7 @@ describe('a declared principal', () => {
 })
 
 describe('provider-scoped principals', () => {
-  it('RES-1: users with the same subject on two providers do not share roles', () => {
+  it('ACCESS.RESOLUTION-1: users with the same subject on two providers do not share roles', () => {
     const source = available([admin], [user('idp-a:u1', ['Administrator']), user('idp-b:u1', [])])
 
     expect(holdsEvery(resolveSubject('idp-a:u1', source).context)).toBe(true)

@@ -13,7 +13,7 @@ interface NextPageRequest {
   search?: unknown
 }
 
-// LST-7, LST-9, DOC-1, DOC-2, ACT-4
+// COLLECTIONS.LIST-7, COLLECTIONS.LIST-9, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2, ACTIVITY.RECORD-4
 export const nextPage = query('unchecked', async ({ collectionName, pageToken, search }: NextPageRequest) => {
   const ctx = requireAuthContext(getRequestEvent().locals)
   try {

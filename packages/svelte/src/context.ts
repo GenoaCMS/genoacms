@@ -48,7 +48,7 @@ const provideNodeUid = (uid: () => string | undefined): void => {
   setContext(NODE_UID, uid)
 }
 
-/** PRV-5: the uid of the node this component renders, in a preview draft only. */
+/** SDK.PREVIEW-5: the uid of the node this component renders, in a preview draft only. */
 const useGenoaNodeUid = (): string | undefined => getContext<(() => string | undefined) | undefined>(NODE_UID)?.()
 
 export { NODE_UID, provideGenoa, providedGenoa, provideView, providedView, provideNodeUid, useGenoaNodeUid }

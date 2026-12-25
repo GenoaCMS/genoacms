@@ -28,10 +28,10 @@ const MONO_KINDS: ReadonlySet<FieldKind> = new Set(['uuid', 'reference'])
 const EMPTY_CELL: Cell = { text: '—', title: 'empty', look: 'muted', isEmpty: true }
 const DOCUMENT_ID_COLUMN: Column = { name: 'id', kind: 'string', isLead: true, isDocumentId: true }
 
-// LST-1
+// COLLECTIONS.LIST-1
 const uiSchemaOf = (reference: CollectionReference): CollectionUiSchema => reference.uiSchema ?? {}
 
-// LST-1
+// COLLECTIONS.LIST-1
 function columnsOf (reference: CollectionReference): Column[] {
   const properties = reference.schema.properties ?? {}
   const uiSchema = uiSchemaOf(reference)
@@ -71,7 +71,7 @@ const objectSummary = (value: Record<string, unknown>): string =>
 const fileName = (value: Record<string, unknown>): string =>
   typeof value.name === 'string' ? value.name.slice(value.name.lastIndexOf('/') + 1) : ''
 
-// LST-8
+// COLLECTIONS.LIST-8
 function cellOf (kind: FieldKind, value: unknown): Cell {
   if (value === undefined || value === null) return EMPTY_CELL
   if (COUNT_KINDS.has(kind)) return Array.isArray(value) ? countCell(value.length) : EMPTY_CELL
@@ -84,7 +84,7 @@ function cellOf (kind: FieldKind, value: unknown): Cell {
   return typeof value === 'string' ? textCell(value, MONO_KINDS.has(kind) ? 'mono' : 'text') : EMPTY_CELL
 }
 
-// LST-1, LST-8
+// COLLECTIONS.LIST-1, COLLECTIONS.LIST-8
 function cellsOf (columns: Column[], id: string, data: Record<string, unknown>): Cell[] {
   return columns.map(column => column.isDocumentId ? cellOf('string', id) : cellOf(column.kind, data[column.name]))
 }
@@ -155,11 +155,11 @@ const PAGE_LIMIT = 50
 
 const documents = (count: number): string => `${count} document${count === 1 ? '' : 's'}`
 
-// LST-1, LST-9
+// COLLECTIONS.LIST-1, COLLECTIONS.LIST-9
 const documentCount = (total: number, hasMore = false): string =>
   `${documents(total)}${hasMore ? ' loaded' : ''}`
 
-// LST-9
+// COLLECTIONS.LIST-9
 function appendDocuments<T extends { reference: { id: string | number } }> (
   existing: readonly T[],
   incoming: readonly T[]

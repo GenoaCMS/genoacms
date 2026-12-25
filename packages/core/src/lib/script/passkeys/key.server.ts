@@ -4,7 +4,7 @@ import type { SigningKey } from '#lib/script/signing/envelope.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
 import { getPasskeyAddKey, getPasskeyDocumentSeed } from '#lib/script/signing/rootKey.server.js'
 
-// PKY-1, PKY-12
+// PASSKEYS.KEY-1, PASSKEYS.KEY-12
 
 type PasskeyKey = SigningKey & { publicKey: Uint8Array }
 
@@ -16,13 +16,13 @@ function passkeyKeyOf (documentSeed: Uint8Array): PasskeyKey {
   return { alg: SUBORDINATE_ALGORITHM, keyId: deriveKeyId(publicKey), publicKey, secretKey }
 }
 
-/** PKY-1. Computed at the first use and kept for the life of the process. */
+/** PASSKEYS.KEY-1. Computed at the first use and kept for the life of the process. */
 async function getPasskeyKey (): Promise<PasskeyKey> {
   cached ??= passkeyKeyOf(await getPasskeyDocumentSeed())
   return cached
 }
 
-/** PKY-12 */
+/** PASSKEYS.KEY-12 */
 async function addChallengeOf (sessionId: string): Promise<string> {
   return createHmac('sha256', await getPasskeyAddKey()).update(sessionId, 'utf8').digest('base64url')
 }

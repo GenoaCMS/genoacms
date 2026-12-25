@@ -18,17 +18,17 @@ const isDirectoryPath = (path: string): boolean =>
 const invalidName = (name: string): StorageToolError =>
   new StorageToolError('storage/invalid-name', `storage/invalid-name: ${name}`)
 
-/** TOL-24: throws StorageToolError unless name is an object name. */
+/** AGENT.TOOL-24: throws StorageToolError unless name is an object name. */
 function requireObjectName (name: string): void {
   if (!isObjectName(name)) throw invalidName(name)
 }
 
-/** TOL-24: throws StorageToolError unless path is a directory path, the root included. */
+/** AGENT.TOOL-24: throws StorageToolError unless path is a directory path, the root included. */
 function requireDirectoryPath (path: string): void {
   if (!isDirectoryPath(path)) throw invalidName(path)
 }
 
-/** TOL-28: throws StorageToolError unless path is a directory path other than the root. */
+/** AGENT.TOOL-28: throws StorageToolError unless path is a directory path other than the root. */
 function requireSubdirectoryPath (path: string): void {
   if (path === '' || !isDirectoryPath(path)) throw invalidName(path)
 }

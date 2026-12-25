@@ -1,7 +1,7 @@
 import { validator, type Json } from '@exodus/schemasafe'
 import type { ManifestParseResult } from '#lib/script/authorization/manifests.js'
 
-/** A stored agent (AGT-2). */
+/** A stored agent (AGENT.ACCOUNT-2). */
 interface AgentRecord {
   subject: string
   label: string
@@ -42,7 +42,7 @@ const validateAgentsManifest = validator(agentsManifestSchema as never, { includ
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
-/** AGT-2: fails closed, as the other manifests do. */
+/** AGENT.ACCOUNT-2: fails closed, as the other manifests do. */
 function parseAgentsManifest (raw: unknown): ManifestParseResult<AgentRecord[]> {
   if (!validateAgentsManifest(raw as Json)) {
     return { ok: false, reason: `agents-manifest-malformed: ${JSON.stringify(validateAgentsManifest.errors ?? [])}` }

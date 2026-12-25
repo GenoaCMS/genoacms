@@ -7,7 +7,7 @@ const data = (type: string, value: unknown, uid = type): Parsed => ({ uid, name:
 const nodeOf = (uid: string, attributes: Record<string, Parsed>, entryReference = 'work'): Parsed => ({ uid, entryReference, data: attributes })
 
 describe('summarizing a node', () => {
-  it('PGE-23: summarizeNode follows string > text/markdown > documentReference > uid prefix and truncates to 48 chars including ellipsis', async () => {
+  it('COMPONENTS.PAGE-23: summarizeNode follows string > text/markdown > documentReference > uid prefix and truncates to 48 chars including ellipsis', async () => {
     const { summarizeNode } = await summary()
     const reference = data('documentReference', [{ collection: 'projects', id: 'acme' }, { collection: 'projects', id: 'other' }])
 
@@ -24,7 +24,7 @@ describe('summarizing a node', () => {
     expect(summarizeNode(nodeOf('abcdef123', { t: data('string', 'y'.repeat(48), 't') }))).toBe('y'.repeat(48))
   })
 
-  it('PGE-23: summarizeNode orders attributes by the header attributeOrder', async () => {
+  it('COMPONENTS.PAGE-23: summarizeNode orders attributes by the header attributeOrder', async () => {
     const { summarizeNode } = await summary()
     const attributes = { a: data('string', 'first-in-data', 'a'), b: data('string', 'first-in-header', 'b') }
 
@@ -32,7 +32,7 @@ describe('summarizing a node', () => {
     expect(summarizeNode(nodeOf('abcdef123', attributes), ['a', 'b'])).toBe('first-in-data')
   })
 
-  it('PGE-23: stripMarkdown removes syntax and collapses whitespace', async () => {
+  it('COMPONENTS.PAGE-23: stripMarkdown removes syntax and collapses whitespace', async () => {
     const { stripMarkdown } = await summary()
 
     expect(stripMarkdown('# Title\n\n*emphasis*   and `code`')).toBe('Title emphasis and code')
@@ -50,7 +50,7 @@ describe('locating a node', () => {
     }
   })
 
-  it('PGE-23: pathToNode returns ancestor chain from root to target', async () => {
+  it('COMPONENTS.PAGE-23: pathToNode returns ancestor chain from root to target', async () => {
     const { pathToNode } = await summary()
 
     expect(pathToNode(tree(), 'leaf').map((item: Parsed) => item.uid)).toEqual(['root', 'mid', 'leaf'])
@@ -58,7 +58,7 @@ describe('locating a node', () => {
     expect(pathToNode(tree(), 'unknown')).toEqual([])
   })
 
-  it('PGE-21: extractSubtreeSnapshot copies a node and its descendants as a version 1 snapshot', async () => {
+  it('COMPONENTS.PAGE-21: extractSubtreeSnapshot copies a node and its descendants as a version 1 snapshot', async () => {
     const { extractSubtreeSnapshot } = await summary()
 
     const snapshot = extractSubtreeSnapshot(tree(), 'mid')

@@ -121,7 +121,7 @@ describe('administering roles', () => {
     expect(calls).toEqual(['createRole:Editor', 'updateRole:Editor', 'deleteRole:Editor'])
   })
 
-  it('ZF10, RES-4: every successful role change drops every cached resolution', async () => {
+  it('ACCESS.F-10, ACCESS.RESOLUTION-4: every successful role change drops every cached resolution', async () => {
     await configuration.createUserRole(roleAdmin(), role)
     await configuration.updateUserRole(roleAdmin(), role)
     await configuration.deleteUserRole(roleAdmin(), 'Editor')
@@ -135,7 +135,7 @@ describe('reading the assignment', () => {
     await expectDenied(() => configuration.listUserRolesAndAccounts(contextWith(['config:keys:manage'])))
   })
 
-  it('ENF-3: an account manager sees accounts, with the roles read-only', async () => {
+  it('ACCESS.CHECK-3: an account manager sees accounts, with the roles read-only', async () => {
     const result = await configuration.listUserRolesAndAccounts(accountAdmin())
     if (!result.ok) throw new Error('unreachable')
 
@@ -232,7 +232,7 @@ describe('administering accounts', () => {
     expect(calls).toEqual(['upsert:s-1', 'remove:s-1'])
   })
 
-  it('ZF10, RES-4: every successful account change drops that principal\'s cached resolution', async () => {
+  it('ACCESS.F-10, ACCESS.RESOLUTION-4: every successful account change drops that principal\'s cached resolution', async () => {
     await configuration.upsertUserAccount(accountAdmin(), account)
     await configuration.assignUserAccountRoles(bothAdmin(), 's-1', ['Editor'])
     await configuration.removeUserAccount(accountAdmin(), 's-1')

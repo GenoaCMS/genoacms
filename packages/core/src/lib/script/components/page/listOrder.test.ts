@@ -8,7 +8,7 @@ const reference = (collection: string, id: string): Reference => ({ collection, 
 const keyOf = ({ collection, id }: Reference): string => JSON.stringify([collection, id])
 
 describe('merging a picker selection', () => {
-  it('PGE-16, PGE-22: mergeOrderedSelection preserves interleaved order, deduplicates, and appends new selections', async () => {
+  it('COMPONENTS.PAGE-16, COMPONENTS.PAGE-22: mergeOrderedSelection preserves interleaved order, deduplicates, and appends new selections', async () => {
     const { mergeOrderedSelection } = await listOrder()
     const existing = [reference('A', '1'), reference('B', '1'), reference('A', '2')]
     const managed = (item: Reference): boolean => item.collection === 'A'
@@ -21,7 +21,7 @@ describe('merging a picker selection', () => {
       .toEqual([reference('B', '1'), reference('A', '3')])
   })
 
-  it('PGE-22: mergeOrderedSelection keeps still-selected items in place and appends new ones when every item is managed', async () => {
+  it('COMPONENTS.PAGE-22: mergeOrderedSelection keeps still-selected items in place and appends new ones when every item is managed', async () => {
     const { mergeOrderedSelection } = await listOrder()
     const files = [{ bucket: 'b', name: '1.png' }, { bucket: 'b', name: '2.png' }]
     const fileKey = (item: { bucket: string, name: string }): string => JSON.stringify([item.bucket, item.name])

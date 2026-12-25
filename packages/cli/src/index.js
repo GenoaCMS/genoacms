@@ -23,14 +23,14 @@ async function commandContext (command, args) {
     return { ...project, target: args.target, mode: args.mode ?? command.mode, noInline: args.noInline }
 }
 
-/** CLI-17 */
+/** CLI.COMMAND-17 */
 function knownCommand (name) {
     const command = findCommand(name)
     if (command === undefined) throw new Error(`cli/unknown-command: ${name}\n${usage()}`)
     return command
 }
 
-/** CLI-18, LD3 */
+/** CLI.COMMAND-18, CLI.D-3 */
 async function commandFromMenu () {
     if (!inTerminal()) throw new Error(`cli/no-command\n${usage()}`)
     const chosen = await selectCommand()
@@ -41,7 +41,7 @@ const chooseCommand = async (name) => name === undefined ? await commandFromMenu
 
 const HINTED_COMMANDS = ['build', 'deploy']
 
-/** CLI-19, LD4 */
+/** CLI.COMMAND-19, CLI.D-4 */
 async function hintFor (command, context, args, error) {
     if (!HINTED_COMMANDS.includes(command.name) || context.mode !== 'production' || args.config !== undefined) return []
     const { productionConfigHint } = await import('./hint.js')
@@ -63,7 +63,7 @@ async function runCommand (command, args) {
     await runInProject(command, run, args)
 }
 
-/** CLI-14, CLI-15 */
+/** CLI.COMMAND-14, CLI.COMMAND-15 */
 function helpText (name) {
     return findCommand(name) === undefined ? usage() : commandUsage(name)
 }

@@ -35,7 +35,7 @@ const namingOutages = (documents: DocumentResolvers): DocumentResolvers =>
 
 const unreachableReason = (error: UnreachableError): string => `${error.reason}: ${error.message}`
 
-// RSL-4
+// SDK.RESOLVE-4
 const answeringOutages = async (name: string, read: () => Promise<Page>): Promise<Page> => {
   try {
     return await read()
@@ -53,7 +53,7 @@ const resolvedPage = async (
   return { ok: true, name, root: resolved.value }
 }
 
-// RSL-4, PRV-3
+// SDK.RESOLVE-4, SDK.PREVIEW-3
 const pageOfTree = async (
   verifier: Verifier, name: string, tree: ReadablePageNode, documents: DocumentResolvers
 ): Promise<Page> =>
@@ -66,7 +66,7 @@ const publishedPage = async (verifier: Verifier, name: string, documents: Docume
   return await pageOfTree(verifier, name, tree.value, documents)
 }
 
-// RSL-4
+// SDK.RESOLVE-4
 const readPage = async (verifier: Verifier, name: string, documents: DocumentResolvers): Promise<Page> =>
   await answeringOutages(name, async () => await publishedPage(verifier, name, documents))
 

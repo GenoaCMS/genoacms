@@ -12,12 +12,12 @@ interface ProviderEntry<S extends string = string, O = unknown> {
 /** Providers keyed by name. A record, so names are unique by construction. */
 type Providers = Record<string, ProviderEntry>
 
-/** An authentication provider, which the login page names by its `label` (CFG-3). */
+/** An authentication provider, which the login page names by its `label` (CONFIG.FILE-3). */
 type AuthenticationProviderEntry<S extends string = string, O = unknown> = ProviderEntry<S, O> & { readonly label?: string }
 
 type AuthenticationProviders = Record<string, AuthenticationProviderEntry>
 
-/** Signing in with passkeys core keeps itself (LDR-25). */
+/** Signing in with passkeys core keeps itself (CONFIG.LOADER-25). */
 interface PasskeysConfig {
   /** The origin people open the CMS at, such as `https://cms.example.com`. */
   origin: string
@@ -134,13 +134,13 @@ interface SecurityConfig {
   signInWindowMinutes?: number
 }
 
-/** The webhook delivery settings an instance declares; a declared one binds (HKS-2). */
+/** The webhook delivery settings an instance declares; a declared one binds (WEBHOOKS.SETTINGS-2). */
 type WebhooksConfig = Partial<WebhookSettings>
 
 interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
   XP extends Providers, LP extends Providers, TP extends Providers> {
   authentication: {
-    /** Offered on the login page in key order; the user chooses one (CFG-3). */
+    /** Offered on the login page in key order; the user chooses one (CONFIG.FILE-3). */
     providers: AP
     cookieName: string
     /**
@@ -148,7 +148,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
      * alone, on `/mcp` alone, and holds the roles `authorization.assignments` gives it.
      */
     agents?: Record<string, { label: string, token: Secret<string> }>
-    /** Without it core offers no passkeys, and `providers` needs an entry (LDR-1, LDR-25). */
+    /** Without it core offers no passkeys, and `providers` needs an entry (CONFIG.LOADER-1, CONFIG.LOADER-25). */
     passkeys?: PasskeysConfig
   }
   database: {
@@ -165,10 +165,10 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
   secrets: {
     /** Exactly one provider. A secret store is a single authority; see @genoacms/contracts/secrets. */
     providers: XP
-    /** Names this instance in a store several instances share: each key is stored as `<prefix>__<key>` (secrets.md REF-9). */
+    /** Names this instance in a store several instances share: each key is stored as `<prefix>__<key>` (secrets.md SECRETS.REFERENCE-9). */
     prefix?: string
   }
-  /** Optional: without it nothing is recorded. Exactly one provider when present (activity.md LOG-4). */
+  /** Optional: without it nothing is recorded. Exactly one provider when present (activity.md ACTIVITY.LOG-4). */
   logging?: { providers: Providers }
   /** Keyed by the language name a component records. */
   languages: { providers: LP }
@@ -176,7 +176,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
   deployment?: { targets: TP, default?: keyof TP & string }
   authorization: AuthorizationConfig
   security: SecurityConfig
-  /** Optional: a setting declared here binds; see `HKS-2`. */
+  /** Optional: a setting declared here binds; see `WEBHOOKS.SETTINGS-2`. */
   webhooks?: WebhooksConfig
 }
 

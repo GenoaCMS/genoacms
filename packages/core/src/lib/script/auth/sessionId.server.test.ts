@@ -71,7 +71,7 @@ beforeEach(() => {
 })
 
 describe('a session identifier core did not make', () => {
-  it.each(FOREIGN)('AUTHN-19: signing out with one that $name touches no object and clears the cookie', async ({ id }) => {
+  it.each(FOREIGN)('CONTRACT.SIGNIN-19: signing out with one that $name touches no object and clears the cookie', async ({ id }) => {
     const { cookies, jar } = cookiesWith(id)
 
     await logout(cookies, undefined)
@@ -81,14 +81,14 @@ describe('a session identifier core did not make', () => {
     expect(jar.size).toBe(0)
   })
 
-  it.each(FOREIGN)('AUTHN-19: a request with one that $name is anonymous and touches no object', async ({ id }) => {
+  it.each(FOREIGN)('CONTRACT.SIGNIN-19: a request with one that $name is anonymous and touches no object', async ({ id }) => {
     expect(await authenticateRequest(cookiesWith(id).cookies)).toBeUndefined()
 
     expect(asked).toEqual([])
     expect([...objects.keys()]).toEqual(STORED)
   })
 
-  it.each(FOREIGN)('AUTHN-19: a request with a valid access token and one that $name is signed in', async ({ id }) => {
+  it.each(FOREIGN)('CONTRACT.SIGNIN-19: a request with a valid access token and one that $name is signed in', async ({ id }) => {
     const { cookies, jar } = cookiesWith(id, await signedAccessToken())
     const presented = new Map(jar)
 
@@ -103,19 +103,19 @@ describe('a session identifier core did not make', () => {
     { name: 'a number', value: 8 },
     { name: 'an object', value: { id: SESSION_ID } },
     { name: 'null', value: null }
-  ])('AUTHN-19: the cookie keeps its access token without one that is $name', ({ value }) => {
+  ])('CONTRACT.SIGNIN-19: the cookie keeps its access token without one that is $name', ({ value }) => {
     const packed = Buffer.from(JSON.stringify({ a: 'access', r: 'refresh', f: value })).toString('base64url')
 
     expect(unpackSessionCookie(packed)).toEqual({ accessToken: 'access' })
   })
 
-  it.each(FOREIGN)('AUTHN-19: the cookie keeps its access token without one that $name', ({ id }) => {
+  it.each(FOREIGN)('CONTRACT.SIGNIN-19: the cookie keeps its access token without one that $name', ({ id }) => {
     const packed = packSessionCookie({ accessToken: 'access', refreshToken: 'refresh', familyId: id })
 
     expect(unpackSessionCookie(packed)).toEqual({ accessToken: 'access' })
   })
 
-  it.each(FOREIGN)('AUTHN-19: to the session store, one that $name names no session, and it touches no object', async ({ id }) => {
+  it.each(FOREIGN)('CONTRACT.SIGNIN-19: to the session store, one that $name names no session, and it touches no object', async ({ id }) => {
     expect(await loadFamily(id)).toBeUndefined()
     expect(await refreshSession(id, 'refresh', async () => null)).toEqual({ outcome: 'rejected', reason: 'unknown-session' })
     await revokeSession(id)
@@ -125,7 +125,7 @@ describe('a session identifier core did not make', () => {
   })
 })
 
-it('AUTHN-19: signing out with one core made deletes that session and nothing else', async () => {
+it('CONTRACT.SIGNIN-19: signing out with one core made deletes that session and nothing else', async () => {
   await logout(cookiesWith(SESSION_ID).cookies, undefined)
 
   expect([...objects.keys()]).toEqual(STORED.filter(name => !name.includes(SESSION_ID)))

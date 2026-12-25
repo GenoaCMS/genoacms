@@ -13,7 +13,7 @@
   const viewOf = (shown: Page) => untrack(() =>
     genoa.view<SvelteComponent>(shown, { passthrough, onfailure: failure => onfailure?.(failure) }))
 
-  // FWK-2
+  // SDK.FRAMEWORK-2
   const name = $derived(page.name)
   let draft = $state.raw<DraftPage>()
   const viewed = $derived(viewOf(draft?.name === page.name ? draft : page))
@@ -29,7 +29,7 @@
 
   provideView(() => (viewed as { view: SvelteView }).view)
 
-  // FWK-2
+  // SDK.FRAMEWORK-2
   $effect(() => {
     if (viewed.ok) return
     const { reason } = viewed

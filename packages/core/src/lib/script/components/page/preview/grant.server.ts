@@ -16,7 +16,7 @@ const PREVIEW_GRANT_TTL_MS = 10 * 60_000
 const PREVIEW_PUBLIC_KEY_BYTES = 1952
 const INVALID_KEY = 'pages/invalid-preview-key: the preview key must be the base64 of a 1952-byte ML-DSA-65 public key'
 
-/** DRF-1: what the browser needs to build a draft without asking the server again. */
+/** COMPONENTS.PREVIEW-1: what the browser needs to build a draft without asking the server again. */
 interface PreviewGrantContext {
   grant: SignedEnvelope
   issuedAt: number
@@ -54,7 +54,7 @@ const previewURLOf = async (name: string, reads: BuildReads): Promise<Array<[str
   }
 }
 
-// DRF-1
+// COMPONENTS.PREVIEW-1
 async function pageURLsOf (page: PageEntry, reads: BuildReads): Promise<Record<string, string>> {
   const names = new Set(valuesOfType<LinksAttributeValue[number]>(page, 'link').flat().flatMap(link => link.isExternal || !link.pageName ? [] : [link.pageName]))
   const urls = await Promise.all([...names].map(async name => await previewURLOf(name, reads)))
@@ -67,7 +67,7 @@ async function storageURLsOf (page: PageEntry): Promise<Record<string, string>> 
   return Object.fromEntries(urls)
 }
 
-/** PRV-4, DRF-1: a grant for the browser's ephemeral key, with the lookups its drafts need. Writes nothing. */
+/** SDK.PREVIEW-4, COMPONENTS.PREVIEW-1: a grant for the browser's ephemeral key, with the lookups its drafts need. Writes nothing. */
 async function signPreviewGrant (
   page: PageEntry,
   publicKeyBase64: string,

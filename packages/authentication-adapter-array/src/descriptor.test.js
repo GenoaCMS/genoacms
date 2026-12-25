@@ -15,7 +15,7 @@ describe('the array authentication descriptor', () => {
         expect(descriptor.validate({ credentials: { $secret: 'ADMINS' }, users: [] })).toEqual(["unknown option 'users'"])
     })
 
-    it('AUTHN-13: refuses every option other than credentials, and a missing credentials option', () => {
+    it('CONTRACT.SIGNIN-13: refuses every option other than credentials, and a missing credentials option', () => {
         const credentials = { $secret: 'ADMINS' }
         const extras = ['users', 'secret', 'Credentials', 'subject', 'email', 'password', ...Array.from({ length: 10 }, () => `opt_${randomUUID()}`)]
         for (const key of extras) {

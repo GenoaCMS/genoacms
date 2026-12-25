@@ -13,7 +13,7 @@
     historyLength: number
     /** Set while the draft differs from what is stored: undoing would discard the difference. */
     unsaved: boolean
-    /** HIS-2 */
+    /** COMPONENTS.HISTORY-2 */
     version: string
   }
   const { historyLength, unsaved, version }: Props = $props()

@@ -23,7 +23,7 @@ import type { ComponentShape, Diagnostic } from '@genoacms/internal/languageAdap
  * ours.
  */
 
-// SRC-3
+// COMPONENTS.CODE-3
 const RESERVED = new Set([
   'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do',
   'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in',
@@ -53,7 +53,7 @@ const runtimeType = (type: AttributeType): string => {
     case 'link':
     case 'storageResource':
       return 'readonly string[]'
-    // SRC-3, RSL-3
+    // COMPONENTS.CODE-3, SDK.RESOLVE-3
     case 'documentReference': return 'readonly unknown[]'
     /*
      * A slot arrives as its children, already rendered.
@@ -87,7 +87,7 @@ interface ParameterRefusal {
   message: (name: string) => string
 }
 
-// SRC-3, ND30
+// COMPONENTS.CODE-3, COMPONENTS.D-30
 const PARAMETER_REFUSALS: ParameterRefusal[] = [
   {
     applies: name => propNameIssue(name) === 'missing',

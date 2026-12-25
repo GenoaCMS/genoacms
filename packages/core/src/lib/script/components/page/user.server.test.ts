@@ -57,17 +57,17 @@ const expectDenied = async (operation: () => unknown): Promise<void> => {
 }
 
 describe('reading', () => {
-  it('PGE-10: is denied without pages:read', async () => {
+  it('COMPONENTS.PAGE-10: is denied without pages:read', async () => {
     await expectDenied(() => pages.listUserPages(contextWith([])))
     await expectDenied(() => pages.getUserPageEntry(contextWith([]), 'home'))
   })
 
-  it('PGE-10: is not implied by being able to edit', async () => {
+  it('COMPONENTS.PAGE-10: is not implied by being able to edit', async () => {
     // Reading became a permission precisely so a role could exist that cannot open a draft.
     await expectDenied(() => pages.getUserPageEntry(contextWith(['pages:content_edit']), 'home'))
   })
 
-  it('PGE-10: is allowed with it', async () => {
+  it('COMPONENTS.PAGE-10: is allowed with it', async () => {
     await pages.listUserPages(contextWith(['pages:read']))
     await pages.getUserPageEntry(contextWith(['pages:read']), 'home')
     expect(calls).toEqual(['list', 'get:home'])
@@ -75,42 +75,42 @@ describe('reading', () => {
 })
 
 describe('content and structure are separate capabilities', () => {
-  it('PGE-10: lets a content editor save content', async () => {
+  it('COMPONENTS.PAGE-10: lets a content editor save content', async () => {
     await pages.saveUserPageContent(contextWith(['pages:content_edit']), page, 'v1')
     expect(calls).toEqual(['upload:home'])
   })
 
-  it('PGE-10: does not let a content editor change the structure', async () => {
+  it('COMPONENTS.PAGE-10: does not let a content editor change the structure', async () => {
     await expectDenied(() => pages.saveUserPageStructure(contextWith(['pages:content_edit']), page, 'v1'))
   })
 
-  it('PGE-10: does not let a structure editor change content', async () => {
+  it('COMPONENTS.PAGE-10: does not let a structure editor change content', async () => {
     // The upsert underneath is identical, so only the check keeps these apart.
     await expectDenied(() => pages.saveUserPageContent(contextWith(['pages:structure_edit']), page, 'v1'))
   })
 
-  it('PGE-10: lets a structure editor change the structure', async () => {
+  it('COMPONENTS.PAGE-10: lets a structure editor change the structure', async () => {
     await pages.saveUserPageStructure(contextWith(['pages:structure_edit']), page, 'v1')
     expect(calls).toEqual(['upload:home'])
   })
 })
 
 describe('undo and redo', () => {
-  it('PGE-10: need both editing permissions', async () => {
+  it('COMPONENTS.PAGE-10: need both editing permissions', async () => {
     // History holds changes of either kind and does not record which, so holding one is not enough:
     // a structure editor must not revert a content change they could not have made.
     await expectDenied(() => pages.revertUserPageEntry(contextWith(['pages:content_edit']), page, 'v1'))
     await expectDenied(() => pages.revertUserPageEntry(contextWith(['pages:structure_edit']), page, 'v1'))
   })
 
-  it('PGE-10: are allowed to a principal holding both', async () => {
+  it('COMPONENTS.PAGE-10: are allowed to a principal holding both', async () => {
     await pages.revertUserPageEntry(contextWith(['pages:content_edit', 'pages:structure_edit']), page, 'v1')
     expect(calls).toEqual(['upload:home'])
   })
 })
 
 describe('generating the readable tree', () => {
-  it('PGE-10: needs publish as well as the edit that produced it', async () => {
+  it('COMPONENTS.PAGE-10: needs publish as well as the edit that produced it', async () => {
     // Publishing someone else's saved draft is still publishing.
     await expectDenied(() => pages.generateUserReadablePageTree(contextWith(['pages:content_edit']), page))
     await expectDenied(() => pages.generateUserReadablePageTree(contextWith(['pages:publish']), page))
@@ -123,7 +123,7 @@ describe('generating the readable tree', () => {
 })
 
 describe('setting the webhook URLs', () => {
-  it('PGE-10, PGE-18: setting webhook URLs needs pages:read and pages:publish', async () => {
+  it('COMPONENTS.PAGE-10, COMPONENTS.PAGE-18: setting webhook URLs needs pages:read and pages:publish', async () => {
     const { setUserWebhookURLs } = await importModule('#lib/script/components/page/user.server.js')
     const set = async (permissions: Permission[]): Promise<unknown> =>
       await setUserWebhookURLs(contextWith(permissions), 'home', 'v1', ['https://hooks.test/h'])

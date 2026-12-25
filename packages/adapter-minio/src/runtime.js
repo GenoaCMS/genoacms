@@ -31,11 +31,11 @@ const codeOf = (error) => /** @type {{ code?: unknown } | undefined} */ (error)?
 /** @param {unknown} error */
 const isMissing = (error) => MISSING_CODES.has(/** @type {string} */ (codeOf(error)))
 
-// MIO-13
+// MINIO.STORAGE-13
 /** @param {unknown} error */
 const isAccessDenied = (error) => codeOf(error) === ACCESS_DENIED
 
-// MIO-13, STOR-17
+// MINIO.STORAGE-13, CONTRACT.STORAGE-17
 /**
  * @template T
  * @param {ObjectReference} reference
@@ -51,7 +51,7 @@ async function rejectingAccessDenied (reference, call) {
   }
 }
 
-// MIO-11
+// MINIO.STORAGE-11
 /**
  * @param {ObjectReference} directory
  * @param {{ Key?: string, Code?: string }} failure
@@ -99,7 +99,7 @@ function refusal (reference, { ifAbsent }, error) {
 }
 
 /**
- * One provider on any S3-compatible server, with its own client (MU2). The bucket check reads the
+ * One provider on any S3-compatible server, with its own client (MINIO.U-2). The bucket check reads the
  * buckets bound to this provider rather than the whole configuration.
  */
 export default defineRuntime({
@@ -107,13 +107,13 @@ export default defineRuntime({
     const client = new Minio.Client(withoutUndefined({ endPoint, port, useSSL, region, accessKey, secretKey }))
     const registered = new Set(ctx.resources)
 
-    // MIO-3
+    // MINIO.STORAGE-3
     /** @param {string} bucket */
     const requireRegistered = (bucket) => {
       if (!registered.has(bucket)) throw new Error('bucket-unregistered')
     }
 
-    // MIO-3, STOR-3
+    // MINIO.STORAGE-3, CONTRACT.STORAGE-3
     /**
      * @param {ObjectReference} reference
      * @param {{ allowRoot: boolean }} options
@@ -138,7 +138,7 @@ export default defineRuntime({
       }
     }
 
-    // MIO-11, MIO-12
+    // MINIO.STORAGE-11, MINIO.STORAGE-12
     /**
      * @param {string} bucket
      * @param {string} prefix
@@ -163,7 +163,7 @@ export default defineRuntime({
       return names
     }
 
-    // MIO-11
+    // MINIO.STORAGE-11
     /**
      * @param {ObjectReference} directory
      * @param {string[]} names
@@ -173,7 +173,7 @@ export default defineRuntime({
       if (failure !== undefined) throw removalFailure(directory, /** @type {{ Key?: string, Code?: string }} */ (failure))
     }
 
-    // MIO-11
+    // MINIO.STORAGE-11
     /** @param {ObjectReference} directory */
     const removeEveryDepth = async (directory) => {
       const { bucket, name } = directory
@@ -186,7 +186,7 @@ export default defineRuntime({
       } while (pageToken !== '')
     }
 
-    // MIO-8
+    // MINIO.STORAGE-8
     /**
      * @param {string} bucket
      * @param {string} name
@@ -197,7 +197,7 @@ export default defineRuntime({
       await client.removeObject(bucket, name)
     }
 
-    // MIO-12
+    // MINIO.STORAGE-12
     /**
      * @param {ObjectReference} directory
      * @param {string} destination
@@ -207,7 +207,7 @@ export default defineRuntime({
       for (const source of names) await copyThenRemove(bucket, source, destination + source.slice(name.length))
     }
 
-    // MIO-4
+    // MINIO.STORAGE-4
     /** @type {Adapter['getObject']} */
     const getObject = async (reference) => {
       requireRegistered(reference.bucket)
@@ -219,7 +219,7 @@ export default defineRuntime({
       }))
     }
 
-    // MIO-5
+    // MINIO.STORAGE-5
     /** @type {Adapter['getPublicURL']} */
     const getPublicURL = async ({ bucket, name }) => {
       requireRegistered(bucket)
@@ -228,7 +228,7 @@ export default defineRuntime({
       return `${scheme}://${authority}/${bucket}/${encodeURIComponent(name)}`
     }
 
-    // MIO-6
+    // MINIO.STORAGE-6
     /** @type {Adapter['getSignedURL']} */
     const getSignedURL = async ({ bucket, name }, expires) => {
       requireRegistered(bucket)
@@ -236,7 +236,7 @@ export default defineRuntime({
       return await rejectingAccessDenied({ bucket, name }, async () => await client.presignedGetObject(bucket, name, seconds))
     }
 
-    // MIO-7, MD1
+    // MINIO.STORAGE-7, MINIO.D-1
     /** @type {Adapter['uploadObject']} */
     const uploadObject = async (reference, data, options = {}) => {
       requireRegistered(reference.bucket)
@@ -254,14 +254,14 @@ export default defineRuntime({
       }
     }
 
-    // MIO-8
+    // MINIO.STORAGE-8
     /** @type {Adapter['moveObject']} */
     const moveObject = async ({ bucket, name }, destination) => {
       requireRegistered(bucket)
       await rejectingAccessDenied({ bucket, name }, async () => { await copyThenRemove(bucket, name, destination) })
     }
 
-    // MIO-8
+    // MINIO.STORAGE-8
     /** @type {Adapter['deleteObject']} */
     const deleteObject = async (reference) => {
       requireRegistered(reference.bucket)
@@ -272,7 +272,7 @@ export default defineRuntime({
       })
     }
 
-    // MIO-9, MD4
+    // MINIO.STORAGE-9, MINIO.D-4
     /** @type {Adapter['listDirectory']} */
     const listDirectory = async (reference, { limit, startAfter, pageToken } = {}) => {
       requireDirectory(reference, { allowRoot: true })
@@ -293,21 +293,21 @@ export default defineRuntime({
         : { files, directories }
     }
 
-    // MIO-10, MD3
+    // MINIO.STORAGE-10, MINIO.D-3
     /** @type {Adapter['createDirectory']} */
     const createDirectory = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
       await rejectingAccessDenied(reference, async () => await client.putObject(reference.bucket, reference.name, Buffer.alloc(0), 0))
     }
 
-    // MIO-11
+    // MINIO.STORAGE-11
     /** @type {Adapter['deleteDirectory']} */
     const deleteDirectory = async (reference) => {
       requireDirectory(reference, { allowRoot: false })
       await rejectingAccessDenied(reference, async () => { await removeEveryDepth(reference) })
     }
 
-    // MIO-12
+    // MINIO.STORAGE-12
     /** @type {Adapter['moveDirectory']} */
     const moveDirectory = async (reference, destination) => {
       requireDirectory(reference, { allowRoot: false })
