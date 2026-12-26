@@ -698,9 +698,18 @@ export default function ($title = null, h1, $dark = null, $cards = null, _fetch,
 
 ### The helpers
 
-`helpers/helpers.js` is ordinary ECMAScript 2020 with JSDoc types, one small function per filter, and no state at its top. The text of the
-file is what a module gets. `scripts/embed-helpers.mjs` writes it into `helpers/text.ts` as one string, which is committed, so the bytes of
-a module follow the source and not how the package was built. `pnpm run build` embeds first.
+The helpers are TypeScript in `src/helpers/`, one file per topic, one small function per filter, and no state at the top of a file:
+
+| File | Holds |
+| :-- | :-- |
+| `run.ts` | a call of the module and its ceilings |
+| `values.ts`, `conditions.ts`, `loops.ts` | lookups and kinds, comparisons, ranges and `forloop` |
+| `nodes.ts`, `formatted.ts`, `attributes.ts` | output between elements, formatted text, attributes |
+| `textFilters.ts`, `numberFilters.ts`, `listFilters.ts`, `defaults.ts`, `dates.ts` | the filters |
+
+A module needs them as JavaScript text. `scripts/join-helpers.mjs` joins the files with `esbuild`, which removes the types, and takes the exports
+away. `scripts/embed-helpers.mjs` writes the result into `src/write/helpers.ts` as one string, which is committed, so the bytes of a module follow the
+source and not how the package was built. `pnpm run build` embeds first and checks the types of both. No two helpers share a name.
 
 ```ts
 await transform(`${HELPERS}\n${code}`, { loader: 'js', format: 'esm', target: 'es2020', treeShaking: true })
@@ -805,7 +814,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.ADAPTER-2: another platform is refused` | `platform: 'other'` | It is compiled | No code, and the exact message |
 | `LIQUID.OUTPUT-5: one written element is returned itself, anything else as a fragment: $name` | One element with white space beside it, two, a text beside it, one from a loop, only formatted text, only a child, nothing | It is rendered | The element, or a fragment |
 | `LIQUID.OUTPUT-5: white space stands as written, but for a dash: $name` | Around elements, in `pre`, each dash, `&nbsp;` beside a dash | It is rendered | The exact text |
-| `LIQUID.ADAPTER-2: the embedded helpers are those of the source` | `helpers.js` | It is compared with `text.ts` | Equal |
+| `LIQUID.ADAPTER-2: the embedded helpers are those of the source` | The files of `src/helpers/` | They are joined and compared with `src/write/helpers.ts` | Equal |
 
 ### `packages/language-adapter-liquid/src/ceilings.test.ts` (unit)
 
