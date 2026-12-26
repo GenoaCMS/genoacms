@@ -1,10 +1,11 @@
 import type { CollectionReference } from '@genoacms/contracts/database'
+import type { ProviderEntry } from '../config.js'
 import type { RuntimeManifest } from '../manifest.js'
 
 /** Pure lookups over a manifest's config. Cheap, and the manifest is immutable, so nothing is cached. */
 
 type HostConfig = RuntimeManifest['config']
-type ConstructedService = 'storage' | 'database' | 'authentication' | 'languages'
+type ConstructedService = 'storage' | 'database' | 'authentication'
 
 const bucketProvider = (config: HostConfig, bucket: string): string | undefined =>
   Object.hasOwn(config.storage.buckets, bucket) ? config.storage.buckets[bucket].provider : undefined
@@ -28,5 +29,14 @@ const databaseNames = (config: HostConfig): string[] => Object.keys(config.datab
 const collectionsOf = (config: HostConfig): CollectionReference[] =>
   Object.values(config.database.databases).flatMap(database => database.collections)
 
-export { bucketProvider, databaseProviderOfCollection, resourcesOf, bucketNames, databaseNames, collectionsOf }
-export type { HostConfig, ConstructedService }
+interface LanguageEntry { readonly language: string, readonly path: string, readonly entry: ProviderEntry }
+
+// HOST.SERVICE-5
+const languageEntries = (manifest: RuntimeManifest): LanguageEntry[] =>
+  manifest.config.languages.providers.flatMap((entry, index) => {
+    const language = manifest.adapters[entry.adapter]?.language
+    return language === undefined ? [] : [{ language, path: `languages.providers[${index}]`, entry }]
+  })
+
+export { languageEntries, bucketProvider, databaseProviderOfCollection, resourcesOf, bucketNames, databaseNames, collectionsOf }
+export type { HostConfig, ConstructedService, LanguageEntry }

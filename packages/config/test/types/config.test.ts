@@ -14,7 +14,7 @@ declare module '@genoacms/contracts' {
 const stanzas = {
   authentication: { cookieName: '__session', providers: { array: authenticationProvider('unregistered/auth', { anything: [1, 2] }) } },
   database: { providers: { db: databaseProvider('unregistered/db', {}) }, databases: { main: { provider: 'db' as const, collections: [] } } },
-  languages: { providers: { typescript: languageProvider('unregistered/lang', {}) } },
+  languages: { providers: [languageProvider('unregistered/lang', {})] },
   authorization: {},
   security: {}
 }
@@ -123,6 +123,23 @@ defineConfig({
     // @ts-expect-error
     passkeys: { label: 'Security key' }
   },
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
+})
+
+// CONFIG.FILE-3: languages are a list
+defineConfig({
+  ...stanzas,
+  languages: { providers: [languageProvider('unregistered/lang', {}), languageProvider('unregistered/other-lang', {})] },
+  secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
+  storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
+})
+
+// Negative: the record of languages
+defineConfig({
+  ...stanzas,
+  // @ts-expect-error
+  languages: { providers: { typescript: languageProvider('unregistered/lang', {}) } },
   secrets: { providers: { store: secretsProvider('a/secrets', {}) } },
   storage: { providers: { gcs: storageProvider('a/storage', { projectId: 'p' }) }, buckets: { b: { provider: 'gcs' } }, defaultBucket: 'b' }
 })

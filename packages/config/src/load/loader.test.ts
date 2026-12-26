@@ -671,7 +671,7 @@ const languagePackage = (descriptor: string): Partial<ProjectSpec> => ({
 })
 
 describe('the languages stanza', () => {
-  it.fails('CONFIG.LOADER-1, CONFIG.LOADER-17: languages are a list, and the manifest has the language each adapter declares', async () => {
+  it('CONFIG.LOADER-1, CONFIG.LOADER-17: languages are a list, and the manifest has the language each adapter declares', async () => {
     const { root } = project({ config: configSource(withLanguages([TYPESCRIPT, LIQUID])) })
 
     const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
@@ -705,7 +705,7 @@ describe('the languages stanza', () => {
     })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'the record of before', providers: { typescript: TYPESCRIPT } },
     { name: 'an empty record', providers: {} },
     { name: 'a text', providers: 'fake-language' },
@@ -718,7 +718,7 @@ describe('the languages stanza', () => {
     }])
   })
 
-  it.fails('CONFIG.LOADER-1, CONFIG.LOADER-3, CONFIG.LOADER-4: an issue of a language names its index', async () => {
+  it('CONFIG.LOADER-1, CONFIG.LOADER-3, CONFIG.LOADER-4: an issue of a language names its index', async () => {
     const picky = languagePackage("{ kind: 'language', language: 'picky', runtime: 'fake-other-language/runtime', validate: () => ['target must be a non-empty string'] }")
     const second = async (entry: unknown): Promise<string[]> => {
       clearLoadCache()
@@ -730,14 +730,14 @@ describe('the languages stanza', () => {
     expect(await second({ adapter: 'fake-other-language', options: {} })).toEqual(['config/invalid-options languages.providers[1].options'])
   })
 
-  it.fails("CONFIG.LOADER-12: a language's place in the list is no integer key", async () => {
+  it("CONFIG.LOADER-12: a language's place in the list is no integer key", async () => {
     expect(await issuesOf(withLanguages([TYPESCRIPT, LIQUID]))).toEqual([])
   })
 
   const RUNTIME_REASON = 'runtime must be a non-empty bare specifier'
   const LANGUAGE_REASON = 'language must be a non-empty string'
 
-  it.fails.each([
+  it.each([
     { name: 'absent', descriptor: "{ kind: 'language', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
     { name: 'empty', descriptor: "{ kind: 'language', language: '', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
     { name: 'a number', descriptor: "{ kind: 'language', language: 5, runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
@@ -752,7 +752,7 @@ describe('the languages stanza', () => {
     }])
   })
 
-  it.fails('CONFIG.LOADER-26: two adapters for one language are refused', async () => {
+  it('CONFIG.LOADER-26: two adapters for one language are refused', async () => {
     const second = languagePackage("{ kind: 'language', language: 'typescript', runtime: 'fake-other-language/runtime' }")
     const config = withLanguages([TYPESCRIPT, { adapter: 'fake-other-language', options: {} }, TYPESCRIPT])
     const duplicate = (index: number, specifier: string): ConfigIssue => ({

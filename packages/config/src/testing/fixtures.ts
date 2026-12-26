@@ -111,7 +111,7 @@ function baseConfig (): Record<string, any> {
       defaultBucket: 'genoacms'
     },
     secrets: { providers: { local: { adapter: 'fake-secrets', options: {} } } },
-    languages: { providers: { typescript: { adapter: 'fake-language', options: {} } } },
+    languages: { providers: [{ adapter: 'fake-language', options: {} }] },
     deployment: { targets: { local: { adapter: 'fake-deployment', options: {} } } },
     authorization: { roles: { Administrator: [{ permission: '*', resource: '*' }] } },
     security: {}

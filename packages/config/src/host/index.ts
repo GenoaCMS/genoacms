@@ -13,7 +13,7 @@ import { createSecretCache } from './secretCache.js'
 import { createConstructionCache } from './constructions.js'
 import { resolveOptions, type ResolveDeps } from './resolve.js'
 import { prefixedStore, storedSecretName } from './prefixedStore.js'
-import { bucketProvider, databaseProviderOfCollection, resourcesOf, bucketNames, databaseNames, collectionsOf, type ConstructedService, type HostConfig } from './routing.js'
+import { bucketProvider, databaseProviderOfCollection, resourcesOf, bucketNames, databaseNames, collectionsOf, languageEntries, type ConstructedService, type HostConfig, type LanguageEntry } from './routing.js'
 
 type RuntimeLoader = (specifier: string) => Promise<{ default: AdapterRuntime<object, unknown> }>
 
@@ -167,14 +167,27 @@ function createHost (options: HostOptions): Host {
     })
   }
 
-  async function language (name: string): Promise<LanguageAdapter> {
-    const configured = Object.keys(providersOf('languages'))
-    if (!configured.includes(name)) throw languageNotConfigured(name, configured)
-    const adapter = await construct<LanguageAdapter>('languages', name)
-    if (adapter.language !== name) {
-      throw new HostError('language/mismatch', `languages.providers.${name} constructs an adapter for '${adapter.language}'`)
+  // HOST.SERVICE-5
+  function languageEntry (name: string): LanguageEntry {
+    const entries = languageEntries(manifest)
+    const found = entries.find(candidate => candidate.language === name)
+    if (found === undefined) throw languageNotConfigured(name, entries.map(candidate => candidate.language))
+    return found
+  }
+
+  // HOST.SERVICE-5
+  async function instantiateLanguage ({ language, path, entry }: LanguageEntry): Promise<LanguageAdapter> {
+    const adapter = await instantiate<LanguageAdapter>(entry, path, language, [], deps)
+    if (adapter.language !== language) {
+      throw new HostError('language/mismatch',
+        `${path}.adapter: ${entry.adapter} declares '${language}', and its runtime is for '${adapter.language}'`)
     }
     return adapter
+  }
+
+  async function language (name: string): Promise<LanguageAdapter> {
+    const configured = languageEntry(name)
+    return await constructions.getOrCreate(`languages:${name}`, async () => await instantiateLanguage(configured))
   }
 
   async function storageForBucket (bucket: string): Promise<StorageAdapter> {

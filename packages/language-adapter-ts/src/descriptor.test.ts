@@ -8,7 +8,7 @@ describe('the TypeScript language descriptor', () => {
     expect(descriptor.runtime).toBe('@genoacms/language-adapter-ts/runtime')
   })
 
-  it.fails('CONTRACT.ADAPTER-1: the descriptor and the runtime name the same language', async () => {
+  it('CONTRACT.ADAPTER-1: the descriptor and the runtime name the same language', async () => {
     const instance = await runtime.create({}, { name: 'typescript', resources: [] })
 
     expect(instance.language).toBe('typescript')

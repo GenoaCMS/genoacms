@@ -8,8 +8,8 @@ import { host } from '#lib/script/host.server.js'
  * global setting. That is what makes it possible for one instance to hold components in more than
  * one language at a time.
  *
- * Adapters are declared in `languages.providers`, keyed by language; the host constructs one on first
- * use, so nothing is loaded until a component in that language is analyzed.
+ * Adapters are listed in `languages.providers`, and each declares its language; the host constructs
+ * one on first use, so nothing is loaded until a component in that language is analyzed.
  */
 
 /**

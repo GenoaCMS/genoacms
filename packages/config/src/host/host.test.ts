@@ -45,7 +45,7 @@ function manifest (): RuntimeManifest {
         defaultBucket: 'content'
       },
       secrets: { providers: { store: { adapter: 'mem/secrets', options: {} } } },
-      languages: { providers: { typescript: { adapter: 'mem/language', options: {} } } },
+      languages: { providers: [{ adapter: 'mem/language', options: {} }] },
       authorization: { roles: { Administrator: [{ permission: '*', resource: '*' }] } },
       security: { maxFuel: 5 }
     }
@@ -494,7 +494,7 @@ function languageRuntimes () {
 const configuredLanguages = (host: object): unknown => (host as { languages?: unknown }).languages
 
 describe('languages', () => {
-  it.fails('HOST.SERVICE-5, HOST.SERVICE-2: a language is found by what its adapter declares', async () => {
+  it('HOST.SERVICE-5, HOST.SERVICE-2: a language is found by what its adapter declares', async () => {
     const { load, creates } = languageRuntimes()
     const host = createHost({ manifest: multilingual(), load })
 
@@ -507,7 +507,7 @@ describe('languages', () => {
     expect(load.mock.calls).toEqual([['mem/liquid/runtime']])
   })
 
-  it.fails('HOST.SERVICE-5: explains an unconfigured language', async () => {
+  it('HOST.SERVICE-5: explains an unconfigured language', async () => {
     const { load } = languageRuntimes()
     const refusal = (rest: string) => ({
       name: 'HostError',
@@ -522,7 +522,7 @@ describe('languages', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it.fails('HOST.SERVICE-5: refuses a runtime for another language than its descriptor declares', async () => {
+  it('HOST.SERVICE-5: refuses a runtime for another language than its descriptor declares', async () => {
     const { load, modules } = languageRuntimes()
     modules['mem/language/runtime'].create = () => ({ language: 'kotlin' })
 
@@ -533,7 +533,18 @@ describe('languages', () => {
     })
   })
 
-  it.fails("HOST.SERVICE-3, HOST.SERVICE-5: a failure names the language's place in the config", async () => {
+  it('HOST.SERVICE-5, HOST.SERVICE-2: a refused runtime is constructed again at the next call', async () => {
+    const { load, modules } = languageRuntimes()
+    const host = createHost({ manifest: multilingual(), load })
+    modules['mem/language/runtime'].create = () => ({ language: 'kotlin' })
+    await expect(host.language('typescript')).rejects.toMatchObject({ code: 'language/mismatch' })
+
+    modules['mem/language/runtime'].create = () => ({ language: 'typescript' })
+
+    expect(await host.language('typescript')).toEqual({ language: 'typescript' })
+  })
+
+  it("HOST.SERVICE-3, HOST.SERVICE-5: a failure names the language's place in the config", async () => {
     const { load } = languageRuntimes()
     const unresolvable = { adapter: 'mem/liquid', options: { token: { $env: 'UNSET' } } }
     const host = createHost({ manifest: multilingual([TYPESCRIPT, unresolvable]), load, environment: {} })

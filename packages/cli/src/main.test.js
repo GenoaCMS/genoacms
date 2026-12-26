@@ -202,7 +202,7 @@ const DEVELOPMENT_CONFIG = `const config: Record<string, unknown> = {
     defaultBucket: 'media'
   },
   secrets: { providers: { local: { adapter: 'dev-only-adapter', options: {} } } },
-  languages: { providers: { typescript: { adapter: 'fake-language', options: {} } } },
+  languages: { providers: [{ adapter: 'fake-language', options: {} }] },
   deployment: { targets: { local: { adapter: 'fake-deployment', options: {} } } },
   authorization: { roles: {} },
   security: {}
@@ -220,7 +220,7 @@ function developmentOnlyProject () {
     ...fakePackage('fake-authentication', "{ kind: 'authentication', runtime: 'fake-authentication/runtime', secretOptions: { credentials: 'json' } }"),
     ...fakePackage('fake-database', "{ kind: 'database', runtime: 'fake-database/runtime' }"),
     ...fakePackage('fake-storage', "{ kind: 'storage', runtime: 'fake-storage/runtime' }"),
-    ...fakePackage('fake-language', "{ kind: 'language', runtime: 'fake-language/runtime' }"),
+    ...fakePackage('fake-language', "{ kind: 'language', language: 'typescript', runtime: 'fake-language/runtime' }"),
     ...fakePackage('fake-deployment', `{
   kind: 'deployment',
   svelteKitAdapter: async () => ({ default: () => ({ name: 'fake', adapt () {} }) }),

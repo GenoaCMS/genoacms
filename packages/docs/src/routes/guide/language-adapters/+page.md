@@ -150,14 +150,27 @@ import { languageProvider } from '@genoacms/config'
 import type {} from '@genoacms/language-adapter-ts'
 
 export const languages = {
-  providers: {
-    typescript: languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
-  }
+  providers: [
+    languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
+  ]
 }
 ```
 
-The `languages` stanza is keyed by language: the key is the `language` the adapter reports, and the
-name a component records. A second language is a second key.
+`languages.providers` is a list. You do not name the language there: the adapter declares it. A second
+language is a second entry in the list. Two adapters for one language are refused with
+`config/duplicate-language`.
+
+The adapter declares its language in its descriptor, beside its runtime:
+
+```ts
+export default defineLanguageAdapter<TypeScriptLanguageOptions>({
+  language: 'typescript',
+  runtime: '@genoacms/language-adapter-ts/runtime',
+  validate
+})
+```
+
+The instance that the runtime creates reports the same `language`. A component records this name.
 
 ## How much work this is
 

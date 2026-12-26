@@ -27,7 +27,6 @@ interface ResolvedSlot {
 }
 
 const REQUIRED_STANZAS = ['authentication', 'database', 'storage', 'secrets', 'languages', 'authorization', 'security']
-const REQUIRED_PROVIDER_STANZAS = ['authentication', 'languages'] as const
 const INTEGER_KEY = /^(0|[1-9][0-9]*)$/
 
 const join = (path: string, key: string): string => path === '' ? key : `${path}.${key}`
@@ -76,18 +75,29 @@ const missingStanzas = (ctx: RuleContext): ConfigIssue[] => REQUIRED_STANZAS
   .filter(stanza => !isPlainObject(ctx.config[stanza]))
   .map(stanza => issue('config/missing-stanza', stanza, 'is required and must be an object'))
 
+const noProvider = (path: string): ConfigIssue => issue('config/missing-providers', path, 'at least one provider is required')
+
 // CONFIG.LOADER-1
-function mayBeWithoutProviders (config: Record<string, unknown>, stanza: string): boolean {
-  const authentication = config.authentication
-  return stanza === 'authentication' && isPlainObject(authentication) &&
-    Object.hasOwn(authentication, 'passkeys') && isPlainObject(authentication.providers)
+const hasPasskeysInstead = (authentication: Record<string, unknown>): boolean =>
+  Object.hasOwn(authentication, 'passkeys') && isPlainObject(authentication.providers)
+
+// CONFIG.LOADER-1
+function missingProviders (ctx: RuleContext): ConfigIssue[] {
+  const authentication = ctx.config.authentication
+  if (!isPlainObject(authentication) || providerCount(ctx.config, 'authentication') > 0) return []
+  return hasPasskeysInstead(authentication) ? [] : [noProvider('authentication.providers')]
 }
 
 // CONFIG.LOADER-1
-const missingProviders = (ctx: RuleContext): ConfigIssue[] => REQUIRED_PROVIDER_STANZAS
-  .filter(stanza => isPlainObject(ctx.config[stanza]) && providerCount(ctx.config, stanza) === 0)
-  .filter(stanza => !mayBeWithoutProviders(ctx.config, stanza))
-  .map(stanza => issue('config/missing-providers', `${stanza}.providers`, 'at least one provider is required'))
+function languageList (ctx: RuleContext): ConfigIssue[] {
+  const languages = ctx.config.languages
+  if (!isPlainObject(languages)) return []
+  const { providers } = languages
+  if (providers === undefined || (Array.isArray(providers) && providers.length === 0)) return [noProvider('languages.providers')]
+  if (Array.isArray(providers)) return []
+  return [issue('config/invalid-providers', 'languages.providers',
+    'must be an array of languageProvider() entries: each adapter declares its own language')]
+}
 
 // CONFIG.LOADER-1
 const invalidProviderEntries = (ctx: RuleContext): ConfigIssue[] => ctx.slots
@@ -257,7 +267,7 @@ function unknownDefaultBucket (ctx: RuleContext): ConfigIssue[] {
 // CONFIG.LOADER-12
 function integerKeys (ctx: RuleContext): ConfigIssue[] {
   const keyed = [
-    ...ctx.slots.map(slot => ({ key: slot.key, path: slot.path })),
+    ...ctx.slots.flatMap(({ key, path }) => key === undefined ? [] : [{ key, path }]),
     ...Object.keys(recordAt(ctx.config, 'storage', 'buckets') ?? {}).map(key => ({ key, path: `storage.buckets.${key}` })),
     ...Object.keys(recordAt(ctx.config, 'database', 'databases') ?? {}).map(key => ({ key, path: `database.databases.${key}` }))
   ]
@@ -265,6 +275,20 @@ function integerKeys (ctx: RuleContext): ConfigIssue[] {
     .filter(({ key }) => INTEGER_KEY.test(key))
     .map(({ path }) => issue('config/integer-key', path,
       'integer-like keys are reordered by JavaScript, which would change the order providers are offered in; use a name'))
+}
+
+const languageSlots = (ctx: RuleContext): ResolvedSlot[] => resolvedSlots(ctx)
+  .filter(({ slot, loaded }) => slot.stanza === 'languages' && loaded.descriptor.kind === 'language')
+
+// CONFIG.LOADER-26
+function duplicateLanguages (ctx: RuleContext): ConfigIssue[] {
+  const languages = languageSlots(ctx)
+  return languages.flatMap(({ slot, loaded }) => {
+    const { language } = loaded.descriptor
+    const first = languages.find(other => other.loaded.descriptor.language === language)?.slot
+    if (first === undefined || first === slot) return []
+    return [issue('config/duplicate-language', `${slot.path}.adapter`, `${loaded.specifier} is for '${language}', and so is ${first.path}`)]
+  })
 }
 
 // CONFIG.LOADER-24
@@ -304,6 +328,7 @@ const webhookRules = (ctx: RuleContext): ConfigIssue[] => webhookIssues(ctx)
 const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   missingStanzas,
   missingProviders,
+  languageList,
   invalidProviderEntries,
   unserializableValues,
   kindMismatches,
@@ -318,6 +343,7 @@ const RULES: ReadonlyArray<(ctx: RuleContext) => ConfigIssue[]> = [
   unknownProviders,
   unknownDefaultBucket,
   integerKeys,
+  duplicateLanguages,
   invalidProviderLabels,
   passkeyRules,
   developmentOnlyInProduction,

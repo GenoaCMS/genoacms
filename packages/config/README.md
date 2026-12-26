@@ -35,7 +35,7 @@ export default defineConfig({
     defaultBucket: 'content'
   },
   database: { providers: { firestore: databaseProvider('@genoacms/adapter-gcp/database', { projectId: 'my-project' }) }, databases: { main: { provider: 'firestore', collections } } },
-  languages: { providers: { typescript: languageProvider('@genoacms/language-adapter-ts', {}) } },
+  languages: { providers: [languageProvider('@genoacms/language-adapter-ts', {})] },
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', {}) } },
   authorization: { roles: { Administrator: [{ permission: '*', resource: '*' }] } },
   security: {}
@@ -62,6 +62,10 @@ const manifest = await loadConfig({ root: process.cwd(), mode: 'production' })
 `loadConfig` rejects with a `ConfigError` listing every problem at once. Each issue has a stable `code`
 and a config `path`, and never includes an option's value. A `languages` stanza without a
 provider, for instance, is `config/missing-providers`.
+
+`languages.providers` is a list. Each language adapter declares its language, so you do not name it.
+A value that is not a list is `config/invalid-providers`. Two adapters for one language are
+`config/duplicate-language`.
 
 An `authentication` provider may carry a label, which the login page lists it by:
 `authenticationProvider(adapter, options, { label: 'Company account' })`.
