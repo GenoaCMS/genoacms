@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import { randomBytes, randomUUID } from 'node:crypto'
-import type { Dialog, Locator, Page, Request } from 'playwright'
+import type { Dialog, FrameLocator, Locator, Page, Request } from 'playwright'
 import { startServer, type RunningServer, type User } from './server'
 import { enabled, removeInstance, writeCollectionDefinition, writeObject, deleteObjects } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
@@ -77,6 +77,7 @@ const article = async (authorId: string, contributorId: string): Promise<string>
 
 const checkbox = (page: Page, id: string): Locator => page.getByRole('button', { name: `Select ${id}`, exact: true })
 const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true })
+const preview = (page: Page): FrameLocator => page.frameLocator('iframe[title="Preview"]')
 const shown = async (locator: Locator): Promise<void> => { await locator.first().waitFor({ state: 'visible' }) }
 const left = async (locator: Locator): Promise<number> => (await locator.boundingBox())?.x ?? Number.NaN
 
@@ -722,12 +723,26 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByRole('textbox', { name: 'id', exact: true }).inputValue()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     })
 
-    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-10: shows the markdown rendered as soon as the page is interactive', async () => {
+    it.fails('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-10: shows the markdown rendered as soon as the page is interactive', async () => {
       const id = await article(authorId, authorId)
       const { page } = adaSession
       await openDocument(page, 'articles', id)
 
-      await shown(page.getByRole('heading', { name: 'Rendered heading', exact: true }))
+      await shown(preview(page).getByRole('heading', { name: 'Rendered heading', exact: true }))
+    })
+
+    it.fails('COLLECTIONS.EDITOR-10: a document cannot restyle the CMS', async () => {
+      const restyling = [
+        `Restyling ${run} <style>body { display: none }</style>`,
+        '<div style="position:fixed; inset:0; z-index:2147483647">covering</div>'
+      ].join('\n\n')
+      const id = await fixture('test', { name: `${run} restyling`, markdown: restyling })
+      const { page } = adaSession
+      await openDocument(page, 'test', id)
+
+      await shown(preview(page).getByText(`Restyling ${run}`))
+      await shown(button(page, 'Save'))
+      await button(page, 'Save').click({ trial: true })
     })
 
     it('COLLECTIONS.J-3c, COLLECTIONS.EDITOR-11: list items are cards of position, variant and summary, and removing one asks first', async () => {

@@ -102,6 +102,21 @@ describe('the live draft of the browser', () => {
     expect((await buildClientReadableTree(linking, known, context)).data.links).toEqual([''])
   })
 
+  it.fails('COMPONENTS.TREE-3: a draft holds no style and no form of its markdown', async () => {
+    const { buildClientReadableTree } = await clientDraft()
+    const body = 'Kept <style>.gone { color: red }</style>\n\n<form action="https://evil.test/"><p>asked</p></form>'
+    const written = { rootNodeUid: 'c1', nodes: { c1: node('c1', card, { 'body-uid': body }) } }
+
+    const tree = await buildClientReadableTree(written, headers, context)
+
+    expect(tree.data.body).not.toContain('<style')
+    expect(tree.data.body).not.toContain('.gone')
+    expect(tree.data.body).not.toContain('<form')
+    expect(tree.data.body).not.toContain('action=')
+    expect(tree.data.body).toContain('Kept')
+    expect(tree.data.body).toContain('<p>asked</p>')
+  })
+
   it('COMPONENTS.PREVIEW-3, SDK.PREVIEW-4: browser ephemeral ML-DSA-65 signer produces drafts verified by SDK Verifier', async () => {
     const { createEphemeralPreviewSigner, buildClientReadableTree } = await clientDraft()
     const signer = createEphemeralPreviewSigner()
