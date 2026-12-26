@@ -87,7 +87,7 @@ language needs numbers.
 **Shopify's parser reads the template (TEMPLATE-2).** `@shopify/liquid-html-parser`, MIT.
 *Why:* it reads Liquid and HTML as one tree, so that a branch around an attribute and an element left open in a branch are
 both seen. `liquidjs`, the common alternative, takes HTML as plain text.
-*Cost:* it accepts more than this document does (S-1), so the adapter checks its tree and refuses the rest.
+*Cost:* it accepts more than this document does (S-1, S-3), so the adapter checks its tree and refuses the rest.
 
 ## Author decisions
 
@@ -99,6 +99,8 @@ both seen. `liquidjs`, the common alternative, takes HTML as plain text.
 | U-4 | 2026-12-25: no `render`, since slots place children. | D-6 |
 | U-5 | 2026-12-25: `date` is included, written as it stands. | D-8 |
 | U-6 | 2026-12-25: it is for new components. It has no link to Shopify's themes. | the Overview |
+| U-7 | 2026-12-26: `case`, `date`, `where`, `sort` and `map` stay in the first version. | TEMPLATE, FILTER |
+| U-8 | 2026-12-26: our own deployment gets the adapter with its first version. | ADAPTER-1 |
 
 ## Verification
 
@@ -110,3 +112,10 @@ both seen. `liquidjs`, the common alternative, takes HTML as plain text.
 - **S-2, an independent check of the draft, 2026-12-25.** Another model read the document against the contracts it names. It found
   ways past the ceilings (long texts in a loop, lists that hold themselves, a range without a lower limit), attribute names in capitals that escaped
   OUTPUT-4, `style` in formatted text, and values two implementers would have read differently. The statements were corrected.
+- **S-3, the parser again, 2026-12-26.** By experiment, with the same version and about 90 more templates, for RFC-0093. It also accepts without an
+  error: `<div/>`, a comment without an end, a front matter, characters it drops from a tag (`<a =x>`), a second `else`, an `elsif` after
+  it, text before the first `when`, and a comparison in an output. It leaves `limit: 2 reversed` as text. 3000 nested elements overflow its stack.
+  TEMPLATE-1, TEMPLATE-2, TEMPLATE-3, VALUE-3 and VALUE-4 now say what becomes of each.
+- **S-4, an independent check of RFC-0092 and RFC-0093, 2026-12-26.** Another model read both drafts and ran the parser. It found that `sort` cost
+  less than it did, and two dozen places where two implementers would have differed. The statements were corrected. In Chromium, an address set
+  from a value is not decoded, so `&#106;avascript:` runs nothing there.

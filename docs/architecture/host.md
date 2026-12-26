@@ -74,10 +74,10 @@ naming one adapter are two constructions, each with its own options and resource
 
 #### HOST.SERVICE-3 · What a construction does
 
-A construction of the provider `name` of `<service>` fails with `provider/not-found:
-<service>.providers.<name>` when the service has no such provider, and with
-`provider/unknown-adapter: <service>.providers.<name>.adapter: <specifier> is not in the manifest`
-when the manifest has no runtime for its adapter. Otherwise it resolves the entry's options (SECRETS.REFERENCE-2),
+A construction of the provider `name` of `<service>`, whose path is `<service>.providers.<name>`, fails with
+`provider/not-found: <path>` when the service has no such provider, and with
+`provider/unknown-adapter: <path>.adapter: <specifier> is not in the manifest`
+when the manifest has no runtime for its adapter. SERVICE-5 says which provider and path a language has. Otherwise it resolves the entry's options (SECRETS.REFERENCE-2),
 loads the adapter's runtime with `load`, and returns what `create(resolvedOptions, { name, resources,
 projectRoot })` returns. `resources` are, in key order, the buckets bound to the provider for
 storage, the databases bound to it for a database, and empty otherwise. Every failure is a
@@ -99,11 +99,12 @@ with `database/not-found: <collection>`. `databaseNamed(database)` constructs th
 
 #### HOST.SERVICE-5 · Languages
 
-`language(name)` fails before constructing anything, when `languages.providers` has no key `name`,
-with `language/not-configured: No language adapter is configured for '<name>'. Configured
-languages: <keys, comma-separated>.`, or `… No language adapters are configured at all.` when there
-are none. When the constructed adapter's `language` is not `name`, it fails with `language/mismatch:
-languages.providers.<name> constructs an adapter for '<language>'`.
+`language(name)` constructs the entry of `languages.providers` whose adapter declares `name`: the `language` of its record in
+the manifest (`configuration.md` CONFIG.LOADER-17). Its path is `languages.providers[<index>]`. When no entry has it, the call
+fails before constructing anything with `language/not-configured: No language adapter is configured for '<name>'.
+Configured languages: <languages in the order of the config, comma-separated>.`, or `… No language adapters are
+configured at all.` when there are none. When the constructed adapter's `language` is not `name`, it fails with
+`language/mismatch: <path>.adapter: <specifier> declares '<name>', and its runtime is for '<language>'`.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit
@@ -160,12 +161,12 @@ provider is allowed, found <n>`.
 
 #### HOST.SERVICE-10 · Configured languages
 
-`languages` is the list of the keys of `languages.providers`, in key order, read from the manifest as SERVICE-6
-says. Reading it constructs no adapter.
+`languages` is the list of the languages the adapters of `languages.providers` declare (SERVICE-5), in the order of the config,
+read from the manifest as SERVICE-6 says. Reading it constructs no adapter.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0092)
 
 ## Decisions
 

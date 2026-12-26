@@ -65,8 +65,12 @@ interface AdapterDescriptor<Kind extends string, O extends object> {
   readonly validate?: (options: unknown) => string[]   // reasons the unresolved options are invalid
 }
 
+interface LanguageDescriptor<O extends object> extends AdapterDescriptor<'language', O> {
+  readonly language: string           // the language it is for, non-empty; its runtime's instance has the same
+}
+
 interface AdapterContext {
-  readonly name: string               // the provider's key; for messages, never for lookup
+  readonly name: string               // the provider's key, or its language; for messages, never for lookup
   readonly resources: readonly string[]   // HOST.SERVICE-3
   readonly projectRoot?: string       // absent in a production artifact
 }
@@ -76,7 +80,8 @@ interface AdapterRuntime<O extends object, Instance> {   // the runtime module's
 }
 ```
 
-A `secretOptions` key that is not an option name is a type error.
+A `secretOptions` key that is not an option name is a type error, and so is a language descriptor without
+`language`.
 
 - Test: `packages/contracts/src/adapter.test-d.ts`
 - Level: unit

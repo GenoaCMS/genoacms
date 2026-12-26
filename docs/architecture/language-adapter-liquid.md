@@ -8,7 +8,7 @@ verified: 90898467
 
 # Liquid language adapter
 
-**Everything in this document is New.** The adapter does not exist. No RFC yet.
+**Everything in this document is New** (RFC-0093). The adapter does not exist yet.
 
 ## Overview
 
@@ -74,7 +74,7 @@ None.
 
 ## Specification
 
-**New**, all of it: no RFC yet.
+**New**, all of it: RFC-0093.
 
 ### The adapter
 
@@ -84,18 +84,18 @@ None.
 import { languageProvider } from '@genoacms/config'
 
 export const languages = {
-  providers: {
-    liquid: languageProvider('@genoacms/language-adapter-liquid')
-  }
+  providers: [
+    languageProvider('@genoacms/language-adapter-liquid', {})
+  ]
 }
 ```
 
-The adapter's `language` is `liquid`, and its only platform `web-esmodule`. It takes no option: one that is
+The adapter declares the `language` `liquid` (`contracts/adapter-model.md` CONTRACT.ADAPTER-1), and its only platform is `web-esmodule`. It takes no option: one that is
 given is refused with `unknown option '<key>'`.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-2 · The module
 
@@ -110,7 +110,7 @@ for 'web-esmodule', not '<platform>'`.
 
 - Test: none yet
 - Level: unit, integration, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-3 · The signature
 
@@ -142,21 +142,21 @@ name a variable. Choose another prop name.`
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-4 · Diagnostics
 
 Analyzing and compiling report the diagnostics of ADAPTER-3, which have no line, and when there is none, those of
-the template. These have a line and column, both from 1. A `syntax` diagnostic of the parser is reported alone.
-Otherwise every fault is reported, in the order of the template. Those of `type` `language-rule` are `fatal`:
+the template. These have a line and column, from 1. A `syntax` diagnostic of the parser is reported alone.
+Otherwise all faults are, in the order of the template. Those of `type` `language-rule` are `fatal`:
 
 | `rule` | Reported for | `message` |
 | :-- | :-- | :-- |
-| `syntax` | anything that is not well-formed Liquid or HTML (TEMPLATE-2) | what was expected or found |
+| `syntax` | what a statement calls `syntax`, and any other malformed Liquid or HTML | what was expected or found |
 | `unsupported-tag` | a tag outside TEMPLATE-1 | `The tag "<name>" is not supported.` |
 | `unknown-variable` | TEMPLATE-3 | `There is no variable "<name>" here.` |
 | `reserved-variable` | TEMPLATE-3 | `"<name>" is reserved and cannot be assigned.` |
-| `unknown-filter` | a filter outside FILTER-2 to FILTER-6 | `There is no filter "<name>".` |
+| `unknown-filter` | a filter that no statement below has | `There is no filter "<name>".` |
 | `filter-arguments` | FILTER-1 | `The filter "<name>" does not take these arguments.` |
 | `date-format` | FILTER-6 | `The date format "<format>" is not supported.` |
 | `unsupported-element` | TEMPLATE-4 | `A template cannot build <<name>>.` |
@@ -169,7 +169,7 @@ children on the page.`
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-5 · Ceilings
 
@@ -178,6 +178,7 @@ The ceilings of the compilation are in the module, and hold for one call of it:
 | Ceiling | Spent by |
 | :-- | :-- |
 | `fuel` | 1 for each turn of a `for`, and for each item of a list that an output, a filter or a comparison reads |
+| `fuel` | for `sort`, the number of items times the digits that number has in binary, instead |
 | `allocation` | 1 for each element, and 1 for each item of a list a filter makes |
 | `allocation` | the length of each text put in the page, or made by a filter, `capture` or attribute |
 | `allocation` | the length of the HTML of each formatted text (OUTPUT-2) |
@@ -189,15 +190,15 @@ that holds itself therefore ends with an error too.
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-6 · The security rules
 
 Of the rules every language adapter answers for (`SAST-01` to `SAST-11`), a template can break one, `SAST-07`. A
-`number` attribute that is a bound of a range in a `for` needs a limit in its schema: `minimum` for the first bound,
-`maximum` for the second. Without it, the diagnostic is `fatal`, of `type` `security-rule`: `"<name>" decides how often a
-loop runs, so its attribute needs a <minimum or maximum>.` It is found also through `assign` and through filters, which
-need both limits. A bound from `passthrough` is a `warning`: `A value of passthrough decides how often a loop runs,
+`number` attribute that is a bound of a range in a `for` needs a limit in its schema. The first bound needs `minimum`, and the
+second `maximum`. Without it, the diagnostic is `fatal`, of `type` `security-rule`. Its message is `"<name>" decides how often a
+loop runs, so its attribute needs a <minimum or maximum>.` It is found also through `assign`. Through a filter, as what it gets or as an argument, it
+needs both limits. Each missing limit is one diagnostic. A bound from `passthrough` is a `warning`: `A value of passthrough decides how often a loop runs,
 and nothing limits it.`
 
 The others have nothing to refuse, because no template can express what they forbid: running text as code, reaching
@@ -205,7 +206,7 @@ the environment, importing, requesting, looping without end, or changing what it
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 ### Templates
 
@@ -215,18 +216,22 @@ the environment, importing, requesting, looping without end, or changing what it
 | :-- | :-- |
 | `if`, `elsif`, `else` | the first branch whose condition is true (VALUE-3) |
 | `unless`, `elsif`, `else` | as `if`, with the first condition reversed |
-| `case`, `when`, `else` | each `when` equal to the value; its values are separated by `,` or `or` |
+| `case`, `when`, `else` | every `when` equal to the value, which is read once, or else the `else`. A `when`'s values are separated by `,` or `or` |
 | `for`, `else`, `break`, `continue` | VALUE-4 |
 | `assign` | gives a name to a value, with filters |
 | `capture` | gives a name to the text of its content, which holds no element |
 | `raw` | its content as text, with `{{` and `{%` in it |
 | `comment`, `doc`, `#` | nothing |
 
-Tag names are lowercase. A `break` or `continue` outside a `for`, and an element inside `capture`, are `syntax`.
+Tag names are lowercase. These are `syntax`:
+
+- a `break` or `continue` outside a `for`, and an element inside `capture`;
+- an `elsif`, `else` or `when` that is not in its tag, or stands after the `else`;
+- anything but white space before the first `when`.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-2 · Whole elements
 
@@ -237,29 +242,35 @@ names). An element that is opened in a branch or a loop is closed in it:
 {% if boxed %}<div>{% endif %}…{% if boxed %}</div>{% endif %}   refused
 ```
 
-What is written is what is built: no element is added or moved, as an HTML parser would inside a `table`. Names of
+What is written is what is built: no element is added or moved, as an HTML parser would inside a `table`. `/>` ends only a
+void element. Names of
 elements and attributes are written out, never computed, and are read as lowercase. An element's name is a letter, then letters,
-digits or `-`. An attribute's is a letter or `_`, then letters, digits, `_`, `-`, `.` or `:`. HTML comments are left
-out. A doctype, a missing or stray closing tag, any other name and an expression that is not valid Liquid are
-`syntax`.
+digits or `-`. An attribute's is a letter or `_`, then letters, digits, `_`, `-`, `.` or `:`. Letters are those of ASCII. HTML comments are left
+out. These are `syntax`:
+
+- a doctype, a front matter (`---`), and a comment without an end;
+- a missing or stray closing tag, any other name, and anything else in a tag, such as `<a =x>`;
+- an expression that is not valid Liquid, and a template nested too deeply to be read.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-3 · Variables
 
 A template knows these names: each attribute's prop name, `passthrough`, every name an earlier `assign` or
 `capture` gives, and inside a `for` its loop variable and `forloop`. Any other name is `unknown-variable`.
 
+The name given by `assign`, `capture` or a `for` is an ASCII letter or `_`, then ASCII letters, digits or `_`. Any other is `syntax`.
+
 An assigned name is known in the rest of the template, also outside the branch or loop that assigns it, and is
 nil until that ran. Assigning a name again replaces its value, and an attribute's name MAY be assigned. A loop
-variable hides an equal name inside its loop. `passthrough` and `forloop` cannot be assigned, captured or used as a
+variable hides an equal name inside its loop, where assigning that name changes the loop variable until the next turn. `passthrough` and `forloop` cannot be assigned, captured or used as a
 loop variable: `reserved-variable`.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-4 · Elements a template cannot build
 
@@ -267,7 +278,7 @@ The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 ### Values
 
@@ -285,7 +296,7 @@ The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.VALUE-2 · Lookups
 
@@ -295,7 +306,7 @@ The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `
 | :-- | :-- | :-- |
 | a list | an integer | the item, from 0; a negative one counts from the end |
 | a list | `size`, `first`, `last` | the number of items, the first, the last |
-| a text | `size` | its length |
+| a text | `size` | the number of its characters (FILTER-2) |
 | an object | a name | its own property of that name |
 
 An own property that is a function, a property an object inherits, a member of a child component or of anything else, and
@@ -303,25 +314,26 @@ a member that is absent all give nil. A lookup in nil gives nil.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.VALUE-3 · Conditions
 
 Only `false` and nil are false: `0` and an empty text are true. The operators are `==`, `!=`, `<`, `>`, `<=`, `>=`
 and `contains`. `and` and `or` are read from the right, so `a and b or c` is `a and (b or c)`. There are no
-parentheses.
+parentheses. Operators stand only in a condition, and `empty` and `blank` only beside `==` or `!=` or in a `when`. Elsewhere they
+are `syntax`.
 
 | Comparison | Is true |
 | :-- | :-- |
 | `==` | for two equal texts, numbers or booleans, or two nil. A text never equals a number |
 | `<`, `>`, `<=`, `>=` | between two numbers, or two texts by their UTF-16 units. Otherwise it is false |
 | `contains` | when a text holds the other text, or a list an equal item |
-| `== empty` | for an empty text, list or object |
+| `== empty` | for an empty text or list, and an object without own properties, but never for a `Date` or a child component |
 | `== blank` | for those, nil, `false` and a text of white space |
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.VALUE-4 · Loops
 
@@ -330,14 +342,15 @@ else, an empty list and a range that ends before it starts run `else`. A bound o
 down, and one that is not a number is 0.
 
 `offset: n` skips, then `limit: n` keeps, then `reversed` reverses. A negative `n` is 0, and one that is not an integer is rounded
-down. `else` runs too when nothing is left, and `forloop` counts what is left. `offset: continue` is `syntax`.
+down. `else` runs too when nothing is left, and `forloop` counts what is left. `reversed` is written before the other two.
+`offset: continue`, any other argument, and a range outside a `for` are `syntax`.
 
 `forloop` has `index` (from 1), `index0`, `rindex`, `rindex0`, `first`, `last`, `length`, and `parentloop`, the
 `forloop` of the loop around it, or nil.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 ### Output
 
@@ -362,13 +375,19 @@ A child stands once in the page: placed again, it moves to the later place.
 
 - Test: none yet
 - Level: unit, integration, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-2 · Formatted text
 
-`{{ intro }}` between elements builds the HTML of its value, which the CMS sanitized and signed (COMPONENTS.TREE-3), when
-`intro` is a `markdown` attribute and no filter follows. No `assign`, `capture` or loop variable anywhere in the template
-may have that name. The elements SDK.RENDER-2 refuses are left out of it, with everything in them.
+`{{ intro }}` between elements builds the HTML of its value, which the CMS sanitized and signed (COMPONENTS.TREE-3), when all
+of these hold:
+
+- `intro` is a `markdown` attribute;
+- no filter follows;
+- no `assign`, `capture` or loop variable anywhere in the template has that name.
+
+The elements SDK.RENDER-2 refuses, and `template`, are left out of it, with everything in them. Handlers and script addresses
+are gone already, because COMPONENTS.TREE-3 removes them before the value is signed.
 
 Everywhere else, a `markdown` attribute is its plain text: in a filter, a condition, `assign`, `capture` or an
 attribute. So `{{ intro | truncate: 100 }}` is a plain excerpt. The plain text is that of the same HTML, with a space at
@@ -379,7 +398,7 @@ Nothing else in a template builds HTML from a value.
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-3 · In an attribute
 
@@ -391,27 +410,27 @@ and `for` MAY stand inside a value. `if`, `unless` and `case` MAY also stand aro
 <input value="{{ name }}" {% if off %}disabled{% endif %}>
 ```
 
-An attribute without a value is set to the empty text. When a name is set twice, the later one holds. A slot, one of
-its items, or a loop variable over it is `misplaced-child` in an attribute, a filter other than `size`, `first`,
-`last` and `reverse`, and `capture`.
+An attribute without a value is set to the empty text. When a name is set twice, the later one holds. Child components
+are `misplaced-child` in an attribute, in `capture`, and in a filter other than `size`, `first`, `last` and `reverse`. That is a slot, one
+of its items, a loop variable over it, what those last three filters give of it, and a name that any `assign` gives to one of these.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-4 · Attributes that could run a script
 
 An attribute whose name starts with `on`, and `srcdoc`, are `refused-attribute`. Case never matters, in these names or below
 (TEMPLATE-2).
 
-`href`, `src`, `action` and `formaction` hold no script address: one that starts with `javascript:` or `vbscript:`
-once its character references are decoded, and every white space and control character (U+0000 to U+0020, U+007F to U+00A0) is taken
-out. Written out in the template, it is `script-url`. When it comes from a
+`href`, `src`, `action` and `formaction` hold no script address. That is one that starts with `javascript:` or `vbscript:`
+once every white space and control character (U+0000 to U+0020, U+007F to U+00A0) is taken out. Character references are decoded
+in what the template writes out, and never in a value, where a browser does not decode them either. Written out in the template, it is `script-url`. When it comes from a
 value, the attribute is left out of the element, and the rest is rendered.
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-5 · White space, and what is returned
 
@@ -423,7 +442,7 @@ space. Otherwise it returns a fragment, which may be empty.
 
 - Test: none yet
 - Level: unit, integration
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 ### Filters
 
@@ -440,27 +459,27 @@ arguments are `filter-arguments`. What a filter gets is first made into the kind
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.FILTER-2 · Text
 
 | Filter | Gives |
 | :-- | :-- |
 | `append: t`, `prepend: t` | the text with `t` after it, before it |
-| `capitalize`, `downcase`, `upcase` | the first letter in uppercase and the rest in lowercase; all lowercase; all uppercase. No locale is used |
+| `capitalize`, `downcase`, `upcase` | the first character in uppercase and the rest in lowercase; all lowercase; all uppercase. No locale is used |
 | `strip` | without white space at both ends |
 | `replace: a, b`, `remove: a` | every `a` replaced by `b`, or taken out. An empty `a` changes nothing |
-| `slice: from, [length]` | `length` characters, 1 by default. A negative `from` counts from the end |
+| `slice: from, [length]` | `length` characters, 1 by default. A negative `from` counts from the end. Empty when `from` is outside the text, or `length` below 1 |
 | `split: t` | the list of the parts between each `t`; every character when `t` is empty |
 | `truncate: n, [end]` | at most `n` characters, `end` included when it was cut; `end` is `...` by default. When `end` alone is longer than `n`, it is `end` |
-| `truncatewords: n, [end]` | the first `n` words, with `end` when it was cut |
+| `truncatewords: n, [end]` | the first `n` words, at least 1, with one space between, and `end` when it was cut; `end` is `...` by default |
 | `url_encode` | the text encoded for one part of a URL, as `encodeURIComponent` does |
 
 A character is a Unicode code point.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.FILTER-3 · Numbers
 
@@ -474,23 +493,23 @@ A character is a Unicode code point.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.FILTER-4 · Lists
 
 | Filter | Gives |
 | :-- | :-- |
-| `size` | the number of items, or of characters of a text |
+| `size` | the number of items, or of characters of a text; 0 for anything else |
 | `first`, `last` | the first, the last item, or nil |
 | `join: [t]` | the items as text with `t` between, a space by default |
-| `reverse`, `uniq` | in reverse order; without items equal to an earlier one |
-| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, then the rest, and equals keep their order |
+| `reverse`, `uniq` | in reverse order; without items equal (`==`) to an earlier one |
+| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (VALUE-3), then the rest, and equals keep their order |
 | `map: key` | the member `key` of each item, nil included |
 | `where: key, [value]` | the items whose member `key` equals `value`, or is true (VALUE-3) without one |
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.FILTER-5 · A default
 
@@ -499,7 +518,7 @@ A character is a Unicode code point.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 #### LIQUID.FILTER-6 · Dates
 
@@ -512,16 +531,16 @@ A character is a Unicode code point.
 | a number of seconds since 1970, a `Date` | UTC |
 | `'now'`, `'today'` | the moment of rendering, in UTC |
 
-A date without a time is at 00:00:00. Anything else, and a day that does not exist, such as `2026-02-31`, is given back
+Seconds and their fraction MAY follow the minutes, and the fraction is ignored. A date without a time is at 00:00:00. Anything else, and a day that does not exist, such as `2026-02-31`, is given back
 unchanged. No output depends on the time zone or language of the visitor.
 
 `format` is a text written out in the template. Its directives are `%Y`, `%y`, `%m`, `%d`, `%e`, `%j`, `%H`, `%I`, `%M`,
-`%S`, `%p`, `%A`, `%a`, `%B`, `%b` and `%%`, as `strftime` has them, with English names. `-` after `%` leaves out the leading zero or
-space: `%-d. %-m. %Y`. Another directive, and a format that is computed, are `date-format`.
+`%S`, `%p`, `%A`, `%a`, `%B`, `%b` and `%%`, as `strftime` has them, with English names. `-` after `%` leaves out the leading zeros or
+space of a number: `%-d. %-m. %Y`. Before a name, `%p` or `%%` it is `date-format`. Another directive, and a format that is computed, are `date-format`.
 
 - Test: none yet
 - Level: unit
-- State: new (no RFC yet)
+- State: new (RFC-0093)
 
 ## Decisions
 

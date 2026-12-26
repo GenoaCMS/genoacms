@@ -28,7 +28,7 @@ flowchart LR
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open; CODE-6 is **New** |
+| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open; RFC-0092 |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 
@@ -128,7 +128,7 @@ tool `create_component` (`agent-access.md` AGENT.TOOL-3) take it alike:
 | :-- | :-- | :-- |
 | `dynamic` | a configured one | the definition is created with it (CODE-1) |
 | `dynamic` | absent, and one is configured | that one |
-| `dynamic` | absent, and none is configured | refused with the message of `language/not-configured` (HOST.SERVICE-5) |
+| `dynamic` | absent, and none is configured | refused with `language/not-configured: No language adapters are configured at all.` |
 | `dynamic` | absent, and several are configured | refused with `components/language-required: choose one of <names, comma-separated>.` |
 | `dynamic` | one that is not configured | refused with the message of `language/not-configured` (HOST.SERVICE-5) |
 | `dynamic` | the empty text | refused as an invalid argument |
@@ -140,7 +140,7 @@ are configured, with none chosen beforehand, and does not ask when there is one.
 
 - Test: none yet
 - Level: unit, e2e
-- State: new (no RFC yet)
+- State: new (RFC-0092)
 
 ### History
 

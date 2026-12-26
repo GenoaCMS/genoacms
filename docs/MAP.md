@@ -623,6 +623,7 @@ flowchart LR
 | CONFIG.LOADER-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.LOADER-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.LOADER-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-26 · One adapter for a language (new) | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONTRACT.ADAPTER-1 · A service adapter | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | CONTRACT.ADAPTER-2 · A deployment target | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | CONTRACT.ADAPTER-3 · References and resolved options | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |

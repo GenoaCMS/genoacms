@@ -21,6 +21,17 @@ three places (the CLI, core's Vite config, the Vite plugin), each memoized in it
 `runnerImport` is experimental in Vite (F-25), so a breaking change there hits the loader; it is
 isolated in one module, and a fallback such as `jiti` is a one-module swap.
 
+### D-28
+
+**Languages are a list, and each adapter declares which one it is for (FILE-3, LOADER-1, LOADER-16, LOADER-26).**
+*Why:* buckets and databases name their provider by its key, so those keys carry something. Nothing in the config
+refers to a language, and its key had one right value, which the adapter knew already. A wrong key passed every rule and failed
+when a component was opened (HOST.SERVICE-5). The descriptor declares the language, so that the loader and the host
+know it without loading a compiler.
+*Cost:* every config changes, and every language adapter has to declare its language. The descriptor and the
+runtime both name it, so the host still compares them. `languages` is written differently from the other
+stanzas. An instance cannot have two adapters for one language, which it could not have before either.
+
 ## Author decisions
 
 | # | Decision | Consequence |
@@ -33,6 +44,7 @@ isolated in one module, and a fallback such as `jiti` is a one-module swap.
 | U-12 | A project's configuration lives in **one place**: a single root file `genoa.config.ts`, or one directory `genoa.config/` holding every config file, the modules they share and local credential files. In the directory form the files are named after their environment: `development.ts` and `production.ts`. | The default lookup (FILE-1) never finds a production config, which is always named with `--config genoa.config/production.ts`. Core and `genoa init` use the directory form. *Cost:* `genoa.config/index.ts` is not a config; two layouts stay supported; the symmetric names suggest a mode-based default that does not exist; when both forms exist the root file wins silently; the U-9 guard works only when the development config holds a `developmentOnly` adapter. Core's `.npmignore` covers `/genoa.config`, so anything moved out of it must be listed again. |
 | U-13 | 2026-12-12: close all three open loader findings (`F-29` to `F-31`): reject missing or empty `secrets.providers`, `authentication.providers` and `languages.providers`; reject `-0` and own symbol-keyed properties in `LOADER-2`; propagate `GENOA_NO_INLINE` into Vite and emit each production `inline()` warning once per `genoa build` (RFC-0061). | LOADER-1, LOADER-2, LOADER-9, LOADER-14, BUILD.RUN-1, CLI.COMMAND-5, CLI.COMMAND-7 |
 | U-14 | 2026-12-13, RFC-0065. The config MAY declare the webhook delivery settings in a `webhooks` stanza; a declared setting binds and the screen shows it locked (`webhooks.md` WEBHOOKS.SETTINGS-2). The loader refuses a stanza with an unknown member or a value out of bounds, so a bad declaration never reaches a build. `security` gains `webhookOrigins`, seeding the policy's (`signing.md` SIGNING.POLICY-1). The host reads the stanza as it reads `security`. | FILE-3, LOADER-23, `host.md` HOST.SERVICE-6 |
+| U-15 | 2026-12-26: `languages.providers` is an array, and the adapter says which language it is for. | D-28; FILE-3, LOADER-1, LOADER-16, LOADER-17, LOADER-26, HOST.SERVICE-5, CONTRACT.ADAPTER-1 |
 
 ## Closed findings
 
