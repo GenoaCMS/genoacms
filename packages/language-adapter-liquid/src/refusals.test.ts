@@ -255,7 +255,16 @@ const SCRIPT_ADDRESSES = [
   { name: 'text before an output', body: '<a href="javascript:{{ title }}">x</a>', attribute: 'href' },
   { name: 'in a branch', body: '<a href="{% if flag %}javascript:a(){% endif %}">x</a>', attribute: 'href' },
   { name: 'in two equal whens', body: '<a href="{% case flag %}{% when true %}java{% when true %}script:a(){% endcase %}">x</a>', attribute: 'href' },
-  { name: 'in two turns of a loop', body: '<a href="{% for i in (1..2) %}{% if i == 1 %}java{% else %}script:a(){% endif %}{% endfor %}">x</a>', attribute: 'href' }
+  { name: 'in two turns of a loop', body: '<a href="{% for i in (1..2) %}{% if i == 1 %}java{% else %}script:a(){% endif %}{% endfor %}">x</a>', attribute: 'href' },
+  { name: 'after continue', body: '<a href="{% for i in (1..1) %}java{% continue %}x{% endfor %}script:a()">x</a>', attribute: 'href' },
+  { name: 'after break', body: '<a href="{% for i in (1..2) %}java{% break %}x{% endfor %}script:a()">x</a>', attribute: 'href' },
+  { name: 'after break in the else of a loop', body: '<a href="{% for i in (1..2) %}{% for j in passthrough.list %}{% else %}java{% break %}{% endfor %}x{% endfor %}script:a()">x</a>', attribute: 'href' }
+]
+
+// LIQUID.ADAPTER-3, LIQUID.TEMPLATE-3
+const LIQUID_WORDS = [
+  ...['blank', 'empty', 'false', 'forloop', 'in', 'nil', 'null', 'true'].map(word => ({ word, rule: 'reserved-variable' })),
+  ...['and', 'contains', 'or'].map(word => ({ word, rule: 'syntax' }))
 ]
 
 interface Signature { name: string, required: string[], optional: string[] }
@@ -410,6 +419,18 @@ describe('what a template is refused for', () => {
     const [diagnostic] = await expectRules(body, ['script-url'])
 
     expect(diagnostic.message).toBe(scriptUrl(attribute))
+  })
+
+  it('LIQUID.OUTPUT-4: a script address that nothing writes is accepted', async () => {
+    await expectAccepted('<a href="{% for i in (1..2) %}java{% break %}script:a(){% endfor %}">x</a>')
+  })
+
+  it.each(LIQUID_WORDS)('LIQUID.TEMPLATE-3: a word of Liquid cannot be given: $word', async ({ word, rule }) => {
+    for (const body of [`{% assign ${word} = 1 %}`, `{% capture ${word} %}a{% endcapture %}`, `{% for ${word} in (1..2) %}{% endfor %}`]) {
+      const [diagnostic] = await expectRules(body, [rule])
+
+      if (rule === 'reserved-variable') expect(diagnostic.message).toBe(reservedVariable(word))
+    }
   })
 
   it('LIQUID.OUTPUT-4, LIQUID.TEMPLATE-2: an address in 400 nested loops is checked in under a second', async () => {

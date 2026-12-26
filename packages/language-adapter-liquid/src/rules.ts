@@ -16,15 +16,16 @@ export const REFUSED_ATTRIBUTES: ReadonlySet<string> = new Set(['srcdoc'])
 export const HANDLER_PREFIX = 'on'
 export const SCRIPT_SCHEMES: readonly string[] = ['javascript:', 'vbscript:']
 
-// LIQUID.TEMPLATE-3
 export const PASSTHROUGH_VARIABLE = 'passthrough'
 export const LOOP_VARIABLE = 'forloop'
-export const RESERVED_VARIABLES: ReadonlySet<string> = new Set([PASSTHROUGH_VARIABLE, LOOP_VARIABLE])
 
 // LIQUID.ADAPTER-3
 export const LIQUID_WORDS: ReadonlySet<string> = new Set([
-  'and', 'blank', 'contains', 'empty', 'false', 'forloop', 'in', 'nil', 'null', 'or', 'true'
+  'and', 'blank', 'contains', 'empty', 'false', LOOP_VARIABLE, 'in', 'nil', 'null', 'or', 'true'
 ])
+
+// LIQUID.TEMPLATE-3
+export const RESERVED_VARIABLES: ReadonlySet<string> = new Set([PASSTHROUGH_VARIABLE, ...LIQUID_WORDS])
 
 // LIQUID.ADAPTER-4
 export const PLACING_TAGS: ReadonlySet<string> = new Set(['render', 'include', 'section'])

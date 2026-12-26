@@ -107,6 +107,7 @@ const TEXT_FILTERS: Applied[] = [
   applied("'Hello World' | truncate: 0", '...'),
   applied("'Hello World' | truncate: -1", '...'),
   applied("'hi' | truncate: 2", 'hi'),
+  applied("'' | truncate: passthrough.v", '', holding(Number.NaN)),
   applied("'😀😀😀😀😀' | truncate: 4", '😀...'),
   applied("'😀😀😀' | truncate: 3", '😀😀😀'),
   applied("'' | truncate: 2", ''),
@@ -215,6 +216,7 @@ const LIST_FILTERS: Applied[] = [
   applied('passthrough.v | uniq | size', '2', holding([shared, shared])),
   list('passthrough.v | sort', ['1', '2', '3', 'a', 'b', 'true', '', ''], holding([3, 1, 'b', 2, 'a', true, null, { x: 1 }])),
   list('passthrough.v | sort', ['9', '10'], holding([10, 9])),
+  list('passthrough.v | sort', ['1', '2', 'a', 'NaN'], holding([2, Number.NaN, 'a', 1])),
   list('passthrough.v | sort', ['10', '9', 'B', 'a', 'b'], holding(['b', 'B', 'a', '9', '10'])),
   list('passthrough.v | sort', ['2', '10', '9'], holding([10, '9', 2])),
   list('passthrough.v | sort', ['true', 'false'], holding([true, false])),
@@ -343,6 +345,16 @@ const ZONE_TEMPLATE = [
 const ZONE_EXPECTED =
   '1970-01-01 00:00|2026-12-25 20:30|2026-12-25 23:30|2026-12-25 00:00 359 Friday|2026-12-25 20:30'
 
+// LIQUID.FILTER-1
+const WRITTEN = ['upcase', 'append', 'replace', 'truncate', 'reverse', 'size', 'last', 'join', 'sort']
+
+const isWritten = ({ expression }: Applied): boolean =>
+  [...expression.matchAll(/\| *([a-z_]+)/g)].every(([, filter]) => WRITTEN.includes(filter))
+
+const written = (rows: Applied[]): Applied[] => rows.filter(isWritten)
+
+const unwritten = (rows: Applied[]): Applied[] => rows.filter(row => !isWritten(row))
+
 const inZone = (zone: string, run: () => { text: string }): { offset: number, text: string } => {
   vi.stubEnv('TZ', zone)
   return { offset: new Date(0).getTimezoneOffset(), text: run().text }
@@ -354,11 +366,27 @@ describe('filters', () => {
     vi.unstubAllEnvs()
   })
 
-  it.fails.each(KINDS)('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
+  it.each(written(KINDS))('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.fails.each(TEXT_FILTERS)('LIQUID.FILTER-2: $name', async (each) => {
+  it.fails.each(unwritten(KINDS))('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
+    expect(await shownOf(each)).toBe(each.shown)
+  })
+
+  it('LIQUID.FILTER-1: an attribute without a value is nil as an argument', async () => {
+    const body = "{{ 'abcdefghij' | truncate: 5, missing }}"
+
+    const rendered = await render(body, { variables: [variable('missing', 'string')] })
+
+    expect(rendered.text).toBe('abcde')
+  })
+
+  it.each(written(TEXT_FILTERS))('LIQUID.FILTER-2: $name', async (each) => {
+    expect(await shownOf(each)).toBe(each.shown)
+  })
+
+  it.fails.each(unwritten(TEXT_FILTERS))('LIQUID.FILTER-2: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
@@ -366,7 +394,11 @@ describe('filters', () => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.fails.each(LIST_FILTERS)('LIQUID.FILTER-4: $name', async (each) => {
+  it.each(written(LIST_FILTERS))('LIQUID.FILTER-4: $name', async (each) => {
+    expect(await shownOf(each)).toBe(each.shown)
+  })
+
+  it.fails.each(unwritten(LIST_FILTERS))('LIQUID.FILTER-4: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 

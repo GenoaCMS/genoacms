@@ -33,7 +33,8 @@
     }
   },
   "scripts": {
-    "build": "rimraf dist && tsc",
+    "build": "node scripts/embed-helpers.mjs && rimraf dist && tsc",
+    "check": "tsc --noEmit -p tsconfig.json && tsc -p src/helpers/tsconfig.json",
     "prepare": "pnpm run build",
     "prepublishOnly": "pnpm run build",
     "test": "vitest run"

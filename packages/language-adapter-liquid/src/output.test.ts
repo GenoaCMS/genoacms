@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { render, type Rendered } from './testing/render.js'
-import { markdown, slot, string } from './testing/shapes.js'
+import { inertDocument, render, type Rendered } from './testing/render.js'
+import { markdown, slot, string, variable } from './testing/shapes.js'
 
 const TEXT_NODE = 3
 
@@ -176,13 +176,13 @@ const UNSAFE_ADDRESSES = [
 const SAFE_ADDRESS = 'https://example.com/?next=javascript:a()'
 
 describe('output', () => {
-  it.fails.each(TEXTS)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ value, text }) => {
+  it.each(TEXTS)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ value, text }) => {
     const rendered = await render('<div>{{ passthrough.v }}</div>', { passthrough: { v: value } })
 
     expect(nodesOf(rootElement(rendered))).toStrictEqual([[TEXT_NODE, text]])
   })
 
-  it.fails.each(NOTHING)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ value }) => {
+  it.each(NOTHING)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ value }) => {
     const rendered = await render('<div>{{ passthrough.v }}</div>', { passthrough: { v: value } })
 
     expect((rendered.node as Element).nodeName).toBe('DIV')
@@ -190,65 +190,74 @@ describe('output', () => {
     expect(rootElement(rendered).childElementCount).toBe(0)
   })
 
-  it.fails('LIQUID.OUTPUT-1: a value is put between elements as the table says: lists in lists', async () => {
+  it('LIQUID.OUTPUT-1: a value is put between elements as the table says: lists in lists', async () => {
     const rendered = await render('<div>{{ passthrough.v }}</div>', { passthrough: { v: EVERY_KIND_IN_LISTS } })
 
     expect(rendered.text).toBe('12a<i>true')
     expect(rootElement(rendered).childElementCount).toBe(0)
   })
 
-  it.fails.each(PLACED_CHILDREN)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ body, html }) => {
+  it.each(PLACED_CHILDREN)('LIQUID.OUTPUT-1: a value is put between elements as the table says: $name', async ({ body, html }) => {
     const rendered = await render(body, { variables: [slot('cards', 'one', 'two')] })
 
     expect(rendered.html).toBe(html)
   })
 
-  it.fails('LIQUID.OUTPUT-1: a value is put between elements as the table says: a child is itself, not a copy', async () => {
+  it('LIQUID.OUTPUT-1: a value is put between elements as the table says: a child is itself, not a copy', async () => {
     const rendered = await render('<div>{{ cards }}</div>', { variables: [slot('cards', 'one')] })
 
     expect((rendered.node as Element).firstChild).toBe(rendered.children.cards[0])
   })
 
-  it.fails('LIQUID.OUTPUT-1: a child placed twice stands in the later place', async () => {
+  it('LIQUID.OUTPUT-1: a child of several nodes moves whole when it is placed twice', async () => {
+    const child = inertDocument().createDocumentFragment()
+    child.append('one', 'two')
+
+    const rendered = await render('<div><i>{{ cards }}</i><b>{{ cards }}</b></div>', { variables: [variable('cards', 'components', [child])] })
+
+    expect(rendered.html).toBe('<div><i></i><b>onetwo</b></div>')
+  })
+
+  it('LIQUID.OUTPUT-1: a child placed twice stands in the later place', async () => {
     const rendered = await render('<div><p>{{ cards }}</p><i>{{ cards }}</i></div>', { variables: [slot('cards', 'one')] })
 
     expect(rendered.html).toBe('<div><p></p><i><b>one</b></i></div>')
     expect((rendered.node as Element).querySelector('i')?.firstChild).toBe(rendered.children.cards[0])
   })
 
-  it.fails.each(FORMATTED)('LIQUID.OUTPUT-2: a markdown attribute is built as HTML only where the statement says: $name', async ({ body, html }) => {
+  it.each(FORMATTED)('LIQUID.OUTPUT-2: a markdown attribute is built as HTML only where the statement says: $name', async ({ body, html }) => {
     const rendered = await render(body, { variables: [markdown('intro', INTRO)] })
 
     expect(rendered.html).toBe(html)
   })
 
-  it.fails('LIQUID.OUTPUT-2: a markdown attribute is built as HTML only where the statement says: another attribute type', async () => {
+  it('LIQUID.OUTPUT-2: a markdown attribute is built as HTML only where the statement says: another attribute type', async () => {
     const rendered = await render('<div>{{ title }}</div>', { variables: [string('title', INTRO)] })
 
     expect(rendered.text).toBe(INTRO)
     expect(rootElement(rendered).childElementCount).toBe(0)
   })
 
-  it.fails.each(REFUSED_IN_TEXT)('LIQUID.OUTPUT-2: refused elements are left out of formatted text: $name', async ({ value }) => {
+  it.each(REFUSED_IN_TEXT)('LIQUID.OUTPUT-2: refused elements are left out of formatted text: $name', async ({ value }) => {
     const rendered = await render('<div>{{ intro }}</div>', { variables: [markdown('intro', value)] })
 
     expect(rendered.holder.querySelector(REFUSED_SELECTOR)).toBeNull()
     expect(rendered.text).toBe('beforeafter')
   })
 
-  it.fails.each(PLAIN_TEXTS)('LIQUID.OUTPUT-2: the plain text separates blocks and joins words: $name', async ({ value, text }) => {
+  it.each(PLAIN_TEXTS)('LIQUID.OUTPUT-2: the plain text separates blocks and joins words: $name', async ({ value, text }) => {
     const rendered = await render('<p title="{{ intro }}"></p>', { variables: [markdown('intro', value)] })
 
     expect(attributesOf(rootElement(rendered))).toStrictEqual({ title: text })
   })
 
-  it.fails.each(ATTRIBUTES)('LIQUID.OUTPUT-3: an attribute gets its text: $name', async ({ body, passthrough, attributes }) => {
+  it.each(ATTRIBUTES)('LIQUID.OUTPUT-3: an attribute gets its text: $name', async ({ body, passthrough, attributes }) => {
     const rendered = await render(body, { passthrough })
 
     expect(attributesOf(rootElement(rendered))).toStrictEqual(attributes)
   })
 
-  it.fails.each(UNSAFE_ADDRESSES)('LIQUID.OUTPUT-4: an address from a value that runs a script leaves the attribute out: $name', async ({ body, passthrough }) => {
+  it.each(UNSAFE_ADDRESSES)('LIQUID.OUTPUT-4: an address from a value that runs a script leaves the attribute out: $name', async ({ body, passthrough }) => {
     const rendered = await render(body, { passthrough })
 
     const element = rootElement(rendered)
@@ -256,13 +265,13 @@ describe('output', () => {
     expect(element.textContent).toBe(element.nodeName === 'IMG' ? '' : 'inside')
   })
 
-  it.fails.each(ADDRESS_ATTRIBUTES)('LIQUID.OUTPUT-4: an address from a value that runs a script leaves the attribute out: not a safe one in $attribute', async ({ element, attribute }) => {
+  it.each(ADDRESS_ATTRIBUTES)('LIQUID.OUTPUT-4: an address from a value that runs a script leaves the attribute out: not a safe one in $attribute', async ({ element, attribute }) => {
     const rendered = await render(addressBody(element, attribute, '{{ passthrough.a }}'), { passthrough: { a: SAFE_ADDRESS } })
 
     expect(attributesOf(rootElement(rendered))).toStrictEqual({ [attribute]: SAFE_ADDRESS, title: 'kept' })
   })
 
-  it.fails('LIQUID.OUTPUT-4: a value is not decoded', async () => {
+  it('LIQUID.OUTPUT-4: a value is not decoded', async () => {
     const rendered = await render('<a href="{{ passthrough.a }}">x</a>', { passthrough: { a: '&#106;avascript:x' } })
 
     expect(attributesOf(rootElement(rendered))).toStrictEqual({ href: '&#106;avascript:x' })

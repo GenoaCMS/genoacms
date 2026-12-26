@@ -1,7 +1,11 @@
 import { SCRIPT_SCHEMES } from '../rules.js'
 import type { Case, Choice, Content, Loop } from '../tree.js'
 
-interface Address { open: ReadonlySet<string>, isScript: boolean }
+type Starts = ReadonlySet<string>
+
+interface Address { open: Starts, continued: Starts, broken: Starts, isScript: boolean }
+
+const NONE: Starts = new Set()
 
 const LONGEST_SCHEME = Math.max(...SCRIPT_SCHEMES.map(scheme => scheme.length))
 
@@ -16,19 +20,25 @@ const significantStart = (text: string): string => {
   return start
 }
 
-const startingWith = (start: string): Address => ({ open: new Set([start]), isScript: false })
+const allOf = (...starts: Starts[]): Starts => new Set(starts.flatMap(each => [...each]))
+
+const startingWith = (start: string): Address =>
+  ({ open: new Set([start]), continued: NONE, broken: NONE, isScript: false })
 
 const either = (addresses: Address[]): Address => ({
-  open: new Set(addresses.flatMap(address => [...address.open])),
+  open: allOf(...addresses.map(address => address.open)),
+  continued: allOf(...addresses.map(address => address.continued)),
+  broken: allOf(...addresses.map(address => address.broken)),
   isScript: addresses.some(address => address.isScript)
 })
 
-const afterText = ({ open, isScript }: Address, text: string): Address => {
+const afterText = (address: Address, text: string): Address => {
   const written = significantStart(text)
-  const starts = [...open].map(start => (start + written).slice(0, LONGEST_SCHEME))
+  const starts = [...address.open].map(start => (start + written).slice(0, LONGEST_SCHEME))
   return {
+    ...address,
     open: new Set(starts.filter(start => SCRIPT_SCHEMES.some(scheme => scheme.startsWith(start)))),
-    isScript: isScript || starts.some(start => SCRIPT_SCHEMES.some(scheme => start.startsWith(scheme)))
+    isScript: address.isScript || starts.some(start => SCRIPT_SCHEMES.some(scheme => start.startsWith(scheme)))
   }
 }
 
@@ -44,13 +54,15 @@ const afterWhens = (address: Address, { branches }: Case<Content>): Address =>
 
 const turnsFrom = (loop: Loop, start: string): Address => {
   const reached = new Set([start])
+  const left = new Set<string>()
   let isScript = false
   for (const from of reached) {
     const turn = afterContents(startingWith(from), loop.children)
-    for (const next of turn.open) reached.add(next)
+    for (const next of allOf(turn.open, turn.continued)) reached.add(next)
+    for (const last of turn.broken) left.add(last)
     isScript ||= turn.isScript
   }
-  return { open: reached, isScript }
+  return { open: allOf(reached, left), continued: NONE, broken: NONE, isScript }
 }
 
 const KNOWN_TURNS = new WeakMap<Loop, Map<string, Address>>()
@@ -69,7 +81,9 @@ const afterTurns = (address: Address, loop: Loop): Address =>
 const afterContent = (address: Address, content: Content): Address => {
   switch (content.kind) {
     case 'text': return afterText(address, content.text)
-    case 'output': return { ...address, open: new Set() }
+    case 'output': return { ...address, open: NONE }
+    case 'break': return { ...address, open: NONE, broken: allOf(address.broken, address.open) }
+    case 'continue': return { ...address, open: NONE, continued: allOf(address.continued, address.open) }
     case 'choice': return afterChoice(address, content)
     case 'case': return either([afterWhens(address, content), afterContents(address, content.otherwise)])
     case 'loop': return either([afterTurns(address, content), afterContents(address, content.otherwise)])

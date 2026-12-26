@@ -23,6 +23,9 @@ const SPENDING: Spending[] = [
   { name: 'allocation for a written text', body: 'abcde', guard: 'allocation', limit: 5, html: 'abcde' },
   { name: 'allocation for a text of a value', body: '{{ passthrough.word }}', guard: 'allocation', limit: 5, given: word(), html: 'abcde' },
   { name: 'allocation for a text a filter makes', body: '{% assign a = passthrough.word | upcase %}', guard: 'allocation', limit: 5, given: word(), html: '' },
+  { name: 'allocation for the text of a list that a filter gets', body: "{% assign a = 'x' | replace: passthrough.three, 'y' %}", guard: 'allocation', limit: 4, given: three(), html: '' },
+  { name: 'allocation for the text of a list between items', body: '{% assign a = passthrough.none | join: passthrough.three %}', guard: 'allocation', limit: 3, given: { passthrough: { none: [], three: [1, 2, 3] } }, html: '' },
+  { name: 'allocation for a text that grows in capitals', body: '{% assign a = passthrough.word | upcase %}', guard: 'allocation', limit: 6, given: { passthrough: { word: '\ufb03\ufb03' } }, html: '' },
   { name: 'allocation for a text capture makes', body: '{% capture c %}abcde{% endcapture %}', guard: 'allocation', limit: 5, html: '' },
   { name: 'allocation for an element and its attribute', body: '<p title="abcde"></p>', guard: 'allocation', limit: 6, html: '<p title="abcde"></p>' },
   { name: 'allocation for an attribute of a value', body: '<p title="{{ passthrough.word }}"></p>', guard: 'allocation', limit: 6, given: word(), html: '<p title="abcde"></p>' },
@@ -64,7 +67,7 @@ const timed = (action: () => unknown): { thrown: unknown, milliseconds: number }
 }
 
 describe('the ceilings', () => {
-  it.fails.each(SPENDING)('LIQUID.ADAPTER-5: what a ceiling allows is rendered, and one more is not: $name', async ({ body, guard, limit, given, html }) => {
+  it.each(SPENDING)('LIQUID.ADAPTER-5: what a ceiling allows is rendered, and one more is not: $name', async ({ body, guard, limit, given, html }) => {
     const allowed = await render(body, { ...given, ceilings: { [guard]: limit } })
     const refused = await prepare(body, { ...given, ceilings: { [guard]: limit - 1 } })
 
@@ -72,20 +75,20 @@ describe('the ceilings', () => {
     expect(thrownBy(refused)).toMatchObject(exhausted(guard, limit - 1))
   })
 
-  it.fails.each(HOLDING_ITSELF)('LIQUID.ADAPTER-5: a list that holds itself ends with an error: $name', async ({ body }) => {
+  it.each(HOLDING_ITSELF)('LIQUID.ADAPTER-5: a list that holds itself ends with an error: $name', async ({ body }) => {
     const run = await prepare(body, { passthrough: { loop: holdingItself() } })
 
     expect(thrownBy(run)).toMatchObject({ name: 'GuardExhausted' })
   })
 
-  it.fails('LIQUID.ADAPTER-5: each call has its own ceilings', async () => {
+  it('LIQUID.ADAPTER-5: each call has its own ceilings', async () => {
     const run = await prepare('{% for i in (1..5) %}{{ i }}{% endfor %}', { ceilings: { fuel: 5, allocation: 5 } })
 
     expect(run().text).toBe('12345')
     expect(run().text).toBe('12345')
   })
 
-  it.fails.each(TOO_MUCH)('LIQUID.ADAPTER-5: what is too much is never made: $name', async ({ body, guard, passthrough }) => {
+  it.each(TOO_MUCH)('LIQUID.ADAPTER-5: what is too much is never made: $name', async ({ body, guard, passthrough }) => {
     const run = await prepare(body, { passthrough: passthrough() })
 
     const { thrown, milliseconds } = timed(run)
@@ -94,7 +97,7 @@ describe('the ceilings', () => {
     expect(milliseconds).toBeLessThan(1000)
   })
 
-  it.fails.each(LONG_RANGES)('LIQUID.ADAPTER-5, LIQUID.VALUE-4: a long range costs only the turns it runs: $name', async ({ body }) => {
+  it.each(LONG_RANGES)('LIQUID.ADAPTER-5, LIQUID.VALUE-4: a long range costs only the turns it runs: $name', async ({ body }) => {
     const rendered = await render(body, { ceilings: { fuel: 1 } })
 
     expect(rendered.text).toBe('1')

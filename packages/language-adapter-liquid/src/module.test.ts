@@ -84,7 +84,7 @@ const WHITE_SPACE = [
 ]
 
 describe('the module', () => {
-  it.fails('LIQUID.ADAPTER-2: the module has one default export and imports nothing', async () => {
+  it('LIQUID.ADAPTER-2: the module has one default export and imports nothing', async () => {
     const code = await moduleCode(SUMMARY, SUMMARY_VARIABLES)
 
     expect(await importsAndExportsOf(code)).toStrictEqual({ imports: [], exports: ['default'] })
@@ -94,7 +94,7 @@ describe('the module', () => {
     expect(namespace.default).toEqual(expect.any(Function))
   })
 
-  it.fails('LIQUID.ADAPTER-2: values arrive in attributeOrder', async () => {
+  it('LIQUID.ADAPTER-2: values arrive in attributeOrder', async () => {
     const variables = [string('third', 'C'), string('first', 'A'), variable('second', 'string', 'B')]
 
     const rendered = await render('<p>{{ first }}{{ second }}{{ third }}</p>', { variables })
@@ -102,7 +102,7 @@ describe('the module', () => {
     expect(rendered.text).toBe('ABC')
   })
 
-  it.fails('LIQUID.ADAPTER-2: the same request gives the same bytes', async () => {
+  it('LIQUID.ADAPTER-2: the same request gives the same bytes', async () => {
     const request = compilationOf(SUMMARY, SUMMARY_VARIABLES)
 
     const first = await createLanguageAdapter().compileBundle(request)
@@ -123,7 +123,7 @@ describe('the module', () => {
     expect(plain.length).toBeLessThan(dated.length)
   })
 
-  it.fails('LIQUID.ADAPTER-2: another platform is refused', async () => {
+  it('LIQUID.ADAPTER-2: another platform is refused', async () => {
     const request = { ...compilationOf('<p></p>'), platform: 'other' as never }
 
     const compiled = await createLanguageAdapter().compileBundle(request)
@@ -137,7 +137,7 @@ describe('the module', () => {
     }])
   })
 
-  it.fails.each(RETURNED)('LIQUID.OUTPUT-5: one written element is returned itself, anything else as a fragment: $name', async ({ body, expected, html }) => {
+  it.each(RETURNED)('LIQUID.OUTPUT-5: one written element is returned itself, anything else as a fragment: $name', async ({ body, expected, html }) => {
     const variables = [markdown('intro', '<p>formatted</p>'), slot('cards', 'child')]
 
     const rendered = await render(body, { variables })
@@ -146,13 +146,13 @@ describe('the module', () => {
     expect(rendered.html).toBe(html)
   })
 
-  it.fails.each(WHITE_SPACE)('LIQUID.OUTPUT-5: white space stands as written, but for a dash: $name', async ({ body, text }) => {
+  it.each(WHITE_SPACE)('LIQUID.OUTPUT-5: white space stands as written, but for a dash: $name', async ({ body, text }) => {
     const rendered = await render(body)
 
     expect(rendered.text).toBe(text)
   })
 
-  it.fails('LIQUID.ADAPTER-2: the embedded helpers are those of the source', async () => {
+  it('LIQUID.ADAPTER-2: the embedded helpers are those of the source', async () => {
     const source = await readFile(new URL('./helpers/helpers.js', import.meta.url), 'utf8')
     const embedded = fileURLToPath(new URL('./helpers/text.ts', import.meta.url))
 

@@ -139,7 +139,7 @@ describe('the security rules', () => {
     expect(diagnostics).toHaveLength(expected.length)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'the first bound', body: loop('passthrough.n', '3'), column: 14 },
     { name: 'the second bound', body: loop('1', 'passthrough.n'), column: 17 },
     { name: 'through assign', body: `{% assign a = passthrough.n %}${loop('a', '3')}`, column: 44 }

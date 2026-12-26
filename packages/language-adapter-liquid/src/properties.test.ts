@@ -88,7 +88,7 @@ const templateOf = (literal: string, format: string, attribute: string, text: st
 const parsed = async (code: string): Promise<string> => (await transform(code, { loader: 'js', format: 'esm' })).code
 
 describe('over any input', () => {
-  it.fails('LIQUID.ADAPTER-4: any text is compiled or refused, never thrown', async () => {
+  it('LIQUID.ADAPTER-4: any text is compiled or refused, never thrown', async () => {
     const seen = { compiled: 0, refused: 0 }
 
     await fc.assert(fc.asyncProperty(templates, async template => {
@@ -109,7 +109,7 @@ describe('over any input', () => {
     expect(seen.refused).toBeGreaterThan(0)
   }, TIMEOUT_MS)
 
-  it.fails('LIQUID.OUTPUT-1, LIQUID.OUTPUT-3: no text becomes markup', async () => {
+  it('LIQUID.OUTPUT-1, LIQUID.OUTPUT-3: no text becomes markup', async () => {
     const component = await loadComponent(await moduleCode(NOT_MARKUP))
 
     fc.assert(fc.property(anyText, text => {
@@ -124,7 +124,7 @@ describe('over any input', () => {
     }), { numRuns: RUNS })
   }, TIMEOUT_MS)
 
-  it.fails('LIQUID.OUTPUT-4: an address that is set is no script address', async () => {
+  it('LIQUID.OUTPUT-4: an address that is set is no script address', async () => {
     const component = await loadComponent(await moduleCode('<a href="{{ passthrough.t }}">x</a>'))
     const seen = { set: 0, leftOut: 0 }
 

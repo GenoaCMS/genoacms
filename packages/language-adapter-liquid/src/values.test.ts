@@ -267,6 +267,9 @@ const LOOPS: Shown[] = [
   sliced('limit: 2.9', '1,2,'),
   sliced('offset: 10', 'else'),
   sliced('limit: 10', '1,2,3,'),
+  sliced('limit: nil', 'else'),
+  sliced("limit: '2'", 'else'),
+  sliced('offset: nil', '1,2,3,'),
   overRange('(1..5)', '4,5,', 'offset: 3'),
   overRange('(1..5)', '2,1,', 'reversed limit: 2'),
   overRange('(1..5)', '3,4,', 'offset: passthrough.o limit: passthrough.l', { o: 2, l: 2 })
@@ -340,11 +343,11 @@ const renderedWith = async (values: ReturnType<typeof given>) => await render(UN
 })
 
 describe('values', () => {
-  it.fails.each(TAGS)('LIQUID.TEMPLATE-1: each tag does what the table says: $name', async ({ body, passthrough, text }) => {
+  it.each(TAGS)('LIQUID.TEMPLATE-1: each tag does what the table says: $name', async ({ body, passthrough, text }) => {
     expect(await textOf(body, passthrough)).toBe(text)
   })
 
-  it.fails.each(ASSIGNED)('LIQUID.TEMPLATE-3: an assigned name holds its value: $name', async ({ body, text }) => {
+  it.each(ASSIGNED)('LIQUID.TEMPLATE-3: an assigned name holds its value: $name', async ({ body, text }) => {
     const rendered = await render(body, { variables: [string('title', 'given')] })
 
     expect(rendered.text).toBe(text)
@@ -360,7 +363,7 @@ describe('values', () => {
     }
   })
 
-  it.fails.each(LOOKUPS)('LIQUID.VALUE-2: a lookup gives what the table says: $name', async ({ expression, text }) => {
+  it.each(LOOKUPS)('LIQUID.VALUE-2: a lookup gives what the table says: $name', async ({ expression, text }) => {
     const body = `{% if ${expression} == nil %}nil{% else %}{{ ${expression} }}{% endif %}`
 
     const rendered = await render(body, { variables: [slot('cards', 'child')], passthrough: lookups() })
@@ -368,17 +371,17 @@ describe('values', () => {
     expect(rendered.text).toBe(text)
   })
 
-  it.fails.each(CONDITION_CASES)('LIQUID.VALUE-3: a condition is true when the table says so: $name', async ({ body, passthrough, text }) => {
+  it.each(CONDITION_CASES)('LIQUID.VALUE-3: a condition is true when the table says so: $name', async ({ body, passthrough, text }) => {
     const rendered = await render(body, { variables: [slot('cards', 'child'), slot('none')], passthrough })
 
     expect(rendered.text).toBe(text)
   })
 
-  it.fails.each(LOOPS)('LIQUID.VALUE-4: a loop runs over what the statement says: $name', async ({ body, passthrough, text }) => {
+  it.each(LOOPS)('LIQUID.VALUE-4: a loop runs over what the statement says: $name', async ({ body, passthrough, text }) => {
     expect(await textOf(body, passthrough)).toBe(text)
   })
 
-  it.fails.each(FORLOOP)('LIQUID.VALUE-4: forloop counts what is left: $name', async ({ body, text }) => {
+  it.each(FORLOOP)('LIQUID.VALUE-4: forloop counts what is left: $name', async ({ body, text }) => {
     expect(await textOf(body)).toBe(text)
   })
 })

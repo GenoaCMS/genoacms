@@ -85,7 +85,7 @@ describe('the signature', () => {
     expect(signature.diagnostics).toStrictEqual([{ type: 'language-rule', severity: 'fatal', ...expected }])
   })
 
-  it.fails('LIQUID.ADAPTER-3: a word of JavaScript can name a variable', async () => {
+  it('LIQUID.ADAPTER-3: a word of JavaScript can name a variable', async () => {
     const names = ['class', 'dom', 'bridge', 'document', 'fragment']
     const variables = names.map(name => string(name, `<${name}>`))
 

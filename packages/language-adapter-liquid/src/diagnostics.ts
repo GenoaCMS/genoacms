@@ -83,30 +83,31 @@ export const unboundedNumber = (offset: number, name: string, limit: 'minimum' |
 export const unboundedPassthrough = (offset: number): Located =>
   loopBound(offset, 'warning', 'A value of passthrough decides how often a loop runs, and nothing limits it.')
 
-const wrongShape = (rule: string, message: string): Diagnostic =>
+const unplaced = (rule: string, message: string): Diagnostic =>
   ({ type: 'language-rule', severity: 'fatal', rule, message })
 
 // LIQUID.ADAPTER-3, COMPONENTS.CODE-3
 export const NAME_REFUSALS = {
-  missing: (): Diagnostic => wrongShape('unnameable-attribute',
+  missing: (): Diagnostic => unplaced('unnameable-attribute',
     'One attribute has no prop name yet. Set one in the registrar, and it becomes a parameter.'),
-  invalid: (name: string): Diagnostic => wrongShape('unnameable-attribute',
+  invalid: (name: string): Diagnostic => unplaced('unnameable-attribute',
     `The prop name "${name}" cannot be a parameter name. A prop name must start with an ASCII letter and ` +
     'contain only ASCII letters, digits, or underscores.'),
-  reserved: (name: string): Diagnostic => wrongShape('reserved-parameter-name',
+  reserved: (name: string): Diagnostic => unplaced('reserved-parameter-name',
     `The prop name "${name}" is reserved and cannot name a parameter. Choose another prop name.`),
-  liquidWord: (name: string): Diagnostic => wrongShape('reserved-parameter-name',
+  liquidWord: (name: string): Diagnostic => unplaced('reserved-parameter-name',
     `The prop name "${name}" is a reserved word in Liquid and cannot name a variable. Choose another prop name.`),
-  colliding: (name: string): Diagnostic => wrongShape('colliding-attribute-names',
+  colliding: (name: string): Diagnostic => unplaced('colliding-attribute-names',
     `More than one attribute has the prop name "${name}". Each attribute must have a unique prop name.`)
 }
 
-export const notImplemented: Diagnostic = {
-  type: 'language-rule',
-  severity: 'fatal',
-  rule: 'not-implemented',
-  message: 'The Liquid adapter compiles nothing yet.'
-}
+export const notImplemented = (message: string): Diagnostic => unplaced('not-implemented', message)
+
+export const compilationFailed = (message: string): Diagnostic => unplaced('compilation-failed', message)
+
+// LIQUID.ADAPTER-2
+export const unsupportedPlatform = (platform: string): Diagnostic =>
+  unplaced('unsupported-platform', `The Liquid adapter compiles for 'web-esmodule', not '${platform}'`)
 
 const lineStartsOf = (source: string): number[] => {
   const starts = [0]
