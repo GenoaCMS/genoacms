@@ -129,10 +129,13 @@ a word of Liquid: `and`, `blank`, `contains`, `empty`, `false`, `forloop`, `in`,
 `rule` is `reserved-parameter-name`, its message `The prop name "<name>" is a reserved word in Liquid and cannot
 name a variable. Choose another prop name.`
 
+Every other name is allowed, such as `class`, `dom` and `bridge`.
+
 #### LIQUID.ADAPTER-4 · Diagnostics
 
 Analyzing and compiling report the diagnostics of LIQUID.ADAPTER-3, which have no line, and when there is none, those of
-the template. These have a line and column, from 1. A `syntax` diagnostic of the parser is reported alone.
+the template. These have a line and column, from 1: where the tag, element or attribute at fault starts. For
+`unknown-variable`, `misplaced-child` and the rules of filters, it is where the name starts. A `syntax` diagnostic of the parser is reported alone.
 Otherwise all faults are, in the order of the template. Those of `type` `language-rule` are `fatal`:
 
 | `rule` | Reported for | `message` |
@@ -174,8 +177,9 @@ that holds itself therefore ends with an error too.
 Of the rules every language adapter answers for (`SAST-01` to `SAST-11`), a template can break one, `SAST-07`. A
 `number` attribute that is a bound of a range in a `for` needs a limit in its schema. The first bound needs `minimum`, and the
 second `maximum`. Without it, the diagnostic is `fatal`, of `type` `security-rule`. Its message is `"<name>" decides how often a
-loop runs, so its attribute needs a <minimum or maximum>.` It is found also through `assign`. Through a filter, as what it gets or as an argument, it
-needs both limits. Each missing limit is one diagnostic. A bound from `passthrough` is a `warning`: `A value of passthrough decides how often a loop runs,
+loop runs, so its attribute needs a <minimum or maximum>.` `<name>` is that of the attribute, and the place that of the bound.
+It is found also through `assign`. Through `capture`, or a filter, as what it gets or as an argument, it
+needs both limits. Each missing limit is one diagnostic. A bound from `passthrough` is a `warning` of the same rule: `A value of passthrough decides how often a loop runs,
 and nothing limits it.`
 
 The others have nothing to refuse, because no template can express what they forbid: running text as code, reaching
@@ -331,7 +335,7 @@ Nothing else in a template builds HTML from a value.
 
 An attribute's value is its written text, with character references decoded, and the text of each output in it, as LIQUID.OUTPUT-1
 words it. A child component has no text. `if`, `unless`, `case`
-and `for` MAY stand inside a value. `if`, `unless` and `case` MAY also stand around whole attributes:
+and `for` MAY stand inside a value. `if`, `unless` and `case` MAY also stand around whole attributes. An `assign` or `capture` in a value, and a `for` around attributes, are `syntax`:
 
 ```liquid
 <input value="{{ name }}" {% if off %}disabled{% endif %}>
@@ -725,6 +729,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.ADAPTER-3: the signature names each attribute in order, with its type` | One attribute of every type | `emitSignature` | The exact `doc` tag, `passthrough` last |
 | `LIQUID.ADAPTER-3: a component without attributes has passthrough only` | No attribute | `emitSignature` | The `doc` tag with one line |
 | `LIQUID.ADAPTER-3: a name that cannot name a variable is refused: $name` | An empty, an invalid, a reserved and a doubled one, and each word of Liquid | `emitSignature` | No line for it, and the one diagnostic with its rule and message |
+| `LIQUID.ADAPTER-3: a word of JavaScript can name a variable` | Attributes named `class`, `dom`, `bridge`, `document` and `fragment` | It is rendered | Each value in its place, and a line for each in the signature |
 | `LIQUID.ADAPTER-3, LIQUID.ADAPTER-4: a wrong shape is reported alone` | A reserved name, and a template with a fault | `analyze` and `compileBundle` | Only the diagnostic of the name, without a line, and no code |
 
 ### `packages/language-adapter-liquid/src/refusals.test.ts` (unit)
@@ -735,7 +740,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.ADAPTER-4: every fault is reported, in the order of the template` | An unknown filter, a variable and a tag | `analyze` | Three diagnostics in that order |
 | `LIQUID.ADAPTER-4: a fault of the parser is reported alone` | An unclosed element and an unknown variable before it | `analyze` | One `syntax` |
 | `LIQUID.ADAPTER-4: a tag that places a component says what to do: $name` | `render`, `include`, `section` | `analyze` | The message with its second sentence |
-| `LIQUID.TEMPLATE-1: a tag out of place is refused: $name` | Each case the statement lists, a second `else`, and `{% IF x %}` alone | `analyze` | `syntax`, and `unsupported-tag` for the last |
+| `LIQUID.TEMPLATE-1: a tag out of place is refused: $name` | Each case the statement and LIQUID.OUTPUT-3 list, a second `else`, and `{% IF x %}` alone | `analyze` | `syntax`, and `unsupported-tag` for the last |
 | `LIQUID.TEMPLATE-2: a template that is not whole is refused: $name` | Each case the statement lists, an element opened in one branch and closed in another, `<div/>`, `<p>a<p>b` | `analyze` | `syntax` at the fault |
 | `LIQUID.TEMPLATE-2: what the parser drops from a tag is refused: $name` | `<a =x>`, `<a "y">`, `<a b="1" = c>`, `<a / b>` | `analyze` | `syntax` |
 | `LIQUID.TEMPLATE-2: 3000 nested elements are refused, not thrown` | Such a template | `analyze` | One `syntax` |
@@ -755,7 +760,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | :-- | :-- | :-- | :-- |
 | `LIQUID.ADAPTER-6: a number that bounds a loop needs its limit: $name` | Either bound, with each limit, with both and with none | `analyze` | None, or the `fatal` `SAST-07` that names the missing limit |
 | `LIQUID.ADAPTER-6: a bound is found on its way: $name` | Through `assign`, two of them, a filter, a filter's argument, `capture`, and an `assign` later in a loop | `analyze` | `SAST-07`, both limits needed after a filter, one diagnostic for each |
-| `LIQUID.ADAPTER-6: a bound from passthrough is a warning` | `(1..passthrough.n)` | `analyze`, then `compileBundle` | One `warning` with its message, and code |
+| `LIQUID.ADAPTER-6: a bound from passthrough is a warning: $name` | Either bound, and through `assign` | `analyze`, then `compileBundle` | One `warning` with its message, and code |
 | `LIQUID.ADAPTER-6: a number that bounds no loop needs no limit` | It is shown, compared, and used in `limit:` | `analyze` | None |
 
 ### `packages/language-adapter-liquid/src/module.test.ts` (unit)
@@ -856,7 +861,7 @@ The modules are compiled by the adapter and run by `renderResolved` over JSDOM.
 2. The package with its manifest, the descriptor, and an adapter that refuses everything, so that the tests can be written against it.
 3. Tests: the tests above, marked as expected failures. Another agent than the implementer writes them.
 4. Code, in four commits, each of which takes the markers of its own tests away and passes everything:
-   1. reading, checking and the signature: `refusals`, `bounds`, `signature`;
+   1. reading, checking and the signature: `refusals`, `bounds`, `signature`, but for the two tests in them that need a module;
    2. the module: `module`, `ceilings`, `values`, `output`, `properties`;
    3. the filters: `filters`;
    4. core, the SDK's integration test, the site and the guide.

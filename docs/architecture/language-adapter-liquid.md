@@ -140,6 +140,8 @@ a word of Liquid: `and`, `blank`, `contains`, `empty`, `false`, `forloop`, `in`,
 `rule` is `reserved-parameter-name`, its message `The prop name "<name>" is a reserved word in Liquid and cannot
 name a variable. Choose another prop name.`
 
+Every other name is allowed, such as `class`, `dom` and `bridge`.
+
 - Test: none yet
 - Level: unit
 - State: new (RFC-0093)
@@ -147,7 +149,8 @@ name a variable. Choose another prop name.`
 #### LIQUID.ADAPTER-4 · Diagnostics
 
 Analyzing and compiling report the diagnostics of ADAPTER-3, which have no line, and when there is none, those of
-the template. These have a line and column, from 1. A `syntax` diagnostic of the parser is reported alone.
+the template. These have a line and column, from 1: where the tag, element or attribute at fault starts. For
+`unknown-variable`, `misplaced-child` and the rules of filters, it is where the name starts. A `syntax` diagnostic of the parser is reported alone.
 Otherwise all faults are, in the order of the template. Those of `type` `language-rule` are `fatal`:
 
 | `rule` | Reported for | `message` |
@@ -197,8 +200,9 @@ that holds itself therefore ends with an error too.
 Of the rules every language adapter answers for (`SAST-01` to `SAST-11`), a template can break one, `SAST-07`. A
 `number` attribute that is a bound of a range in a `for` needs a limit in its schema. The first bound needs `minimum`, and the
 second `maximum`. Without it, the diagnostic is `fatal`, of `type` `security-rule`. Its message is `"<name>" decides how often a
-loop runs, so its attribute needs a <minimum or maximum>.` It is found also through `assign`. Through a filter, as what it gets or as an argument, it
-needs both limits. Each missing limit is one diagnostic. A bound from `passthrough` is a `warning`: `A value of passthrough decides how often a loop runs,
+loop runs, so its attribute needs a <minimum or maximum>.` `<name>` is that of the attribute, and the place that of the bound.
+It is found also through `assign`. Through `capture`, or a filter, as what it gets or as an argument, it
+needs both limits. Each missing limit is one diagnostic. A bound from `passthrough` is a `warning` of the same rule: `A value of passthrough decides how often a loop runs,
 and nothing limits it.`
 
 The others have nothing to refuse, because no template can express what they forbid: running text as code, reaching
@@ -404,7 +408,7 @@ Nothing else in a template builds HTML from a value.
 
 An attribute's value is its written text, with character references decoded, and the text of each output in it, as OUTPUT-1
 words it. A child component has no text. `if`, `unless`, `case`
-and `for` MAY stand inside a value. `if`, `unless` and `case` MAY also stand around whole attributes:
+and `for` MAY stand inside a value. `if`, `unless` and `case` MAY also stand around whole attributes. An `assign` or `capture` in a value, and a `for` around attributes, are `syntax`:
 
 ```liquid
 <input value="{{ name }}" {% if off %}disabled{% endif %}>

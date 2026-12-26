@@ -122,7 +122,7 @@ array with at least one entry:
 #### CONFIG.LOADER-16 · Descriptors load from the project
 
 A module is not a descriptor for one more reason, `language must be a non-empty string`, for a language descriptor. It comes after
-the reason about `runtime` when it has both.
+the reason about `runtime` when it has both, with `; ` between.
 
 #### CONFIG.LOADER-17 · The manifest
 
@@ -236,6 +236,7 @@ const languageEntries = (manifest: RuntimeManifest): LanguageEntry[]
 | :-- | :-- | :-- | :-- |
 | `CONFIG.LOADER-1, CONFIG.LOADER-17: languages are a list, and the manifest has the language each adapter declares` | Two language adapters | The config loads | `config.languages.providers` is the same list, and each record has its `language`. No other record has one |
 | `CONFIG.LOADER-1: a languages stanza without a provider is refused: $name` | Absent, and `[]` | It loads | One issue, `config/missing-providers` at `languages.providers` |
+| `CONFIG.LOADER-1, CONFIG.LOADER-2: a languages stanza without a provider is refused: undefined` | `undefined`, written out | It loads | That issue, and `config/not-serializable` |
 | `CONFIG.LOADER-1: languages that are no list are refused: $name` | The old record, `{}`, a text and `null` | It loads | One issue, `config/invalid-providers` with its exact message |
 | `CONFIG.LOADER-1, CONFIG.LOADER-3, CONFIG.LOADER-4: an issue of a language names its index` | A second entry that is malformed, a storage adapter, or has wrong options | It loads | The path begins with `languages.providers[1]` |
 | `CONFIG.LOADER-12: a language's place in the list is no integer key` | Two languages | It loads | It loads without any issue |

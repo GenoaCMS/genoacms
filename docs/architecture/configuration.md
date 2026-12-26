@@ -407,7 +407,7 @@ line of the error>`. A module whose default export is not a descriptor gives `co
 <kind as JSON> is not a service kind`, the service kinds being `storage`, `database`, `authentication`,
 `secrets`, `logging`, `language` and `deployment`, `a deployment descriptor needs svelteKitAdapter and procedure
 functions`, `runtime must be a non-empty bare specifier`, or `language must be a non-empty string` for a language
-descriptor, in this order when it has both. The descriptor's package is the
+descriptor. A descriptor with both reasons has them in this order, with `; ` between. The descriptor's package is the
 specifier's first segment, or first two for a scoped name, and its version is that of the nearest
 `package.json` above the resolved file that carries that name.
 

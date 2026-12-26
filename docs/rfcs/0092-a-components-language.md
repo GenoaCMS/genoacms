@@ -178,7 +178,7 @@ refusal to an agent, and `createComponent` already answers it with `fail`.
 - `createComponent(name, language)` and `createComponentDefinition(uid, language)` in `editor/index.ts` take the language. `'typescript'` is gone from there.
 - `ComponentHeaderCreation` becomes a union: `{ name, type: 'prebuilt' }` or `{ name, type: 'dynamic', language?: string }`. `componentHeaderCreationSchema` is a `oneOf` of the same two.
 - `create_component` keeps a plain object as its input schema, with `language` optional and non-empty, because MCP clients refuse a `oneOf` at the top. Its handler refuses a language with `prebuilt` as `ToolRefusal('tools/invalid-arguments', 'tools/invalid-arguments: a prebuilt component has no language')`.
-- The registrar's `load` answers `languages: [...host.languages]`, and its page hands them to the dialog as a prop.
+- The registrar's `load` answers `languages: [...host.languages]`, and its page hands them to the dialog as the prop `languages`.
 - `create.remote.ts` reads its argument as `ComponentHeaderCreation`, which it has validated.
 - `LanguageChoice.svelte` is new beside `ComponentTypeChoice.svelte`, and made like it: a `fieldset` with the legend `Language`, one required radio button per language, none checked. It is shown for `dynamic` when there are several.
 - The dialog sends `language` only when it was asked for. Switching to `prebuilt` forgets it.
@@ -234,6 +234,7 @@ The host has the languages `typescript` and `other`. `other` has a runtime that 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language` | Two languages | `create_component` with one | `get_component_source` answers that language |
+| `AGENT.TOOL-3, AGENT.ENDPOINT-4, COMPONENTS.CODE-6: an empty language is a refusal` | `''` | `create_component` | `tools/invalid-arguments`, and nothing is written |
 | `AGENT.TOOL-3, AGENT.ENDPOINT-4, COMPONENTS.CODE-6: a refused language is a refusal: $name` | Absent with two languages, unknown, and one with `prebuilt` | `create_component` | `isError` with the exact message, without a reference, and nothing is logged as a failure |
 
 ### `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts` (unit)
