@@ -11,14 +11,11 @@ An adapter is registered in `genoa.config` like any other, and a component recor
 is written in, so the CMS resolves the adapter **from the component** rather than from a global
 setting. Two languages can coexist in one instance.
 
-:::caution[A designed extension point, not a validated one]
-**Exactly one implementation exists** — `@genoacms/language-adapter-ts`. An interface with one
-implementation has never met a language whose semantics differ, and such interfaces are routinely
-wrong in ways that surface only when the second is attempted.
+Two adapters ship: `@genoacms/language-adapter-ts` for TypeScript, and
+`@genoacms/language-adapter-liquid` for [Liquid templates](/guide/liquid/).
 
-Treat this as a design to be tested by the next implementer rather than a settled contract, and
-expect it to move when it meets a language without structural typing, or without a text-based
-compilation target.
+:::caution[Both compile text to a JavaScript module]
+Expect the contract to move when it meets a language without a text-based compilation target.
 :::
 
 ## What an author writes, and what the adapter does

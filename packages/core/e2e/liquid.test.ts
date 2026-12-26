@@ -61,10 +61,12 @@ async function registerTemplate (page: Page, name: string): Promise<string> {
 }
 
 async function addAttribute (page: Page, type: AttributeType, name: string): Promise<void> {
+  const labels = page.getByLabel('Label:')
+  const present = await labels.count()
   await button(page, 'Add attribute').click()
   const dialog = page.getByRole('dialog', { name: 'New attribute' })
   await dialog.getByRole('button', { name: attributeTypeLabel(type), exact: true }).click()
-  const field = page.getByLabel('Label:').last()
+  const field = labels.nth(present)
   await shown(field)
   await field.fill(name)
   await page.getByLabel('Prop name:').last().fill(name)
@@ -174,7 +176,7 @@ describe.skipIf(!enabled).sequential('Liquid templates through the running serve
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it.fails('LIQUID.J-1a, COMPONENTS.CODE-6: with two languages the author chooses one', async () => {
+  it('LIQUID.J-1a, COMPONENTS.CODE-6: with two languages the author chooses one', async () => {
     const { page } = session
     const dialog = await fillRegistration(page, `E2ELiquidChosen${run}`)
     const typescript = dialog.getByRole('radio', { name: 'typescript' })
@@ -192,7 +194,7 @@ describe.skipIf(!enabled).sequential('Liquid templates through the running serve
     await shown(page.getByText('{% enddoc %}'))
   })
 
-  it.fails('LIQUID.J-1a, LIQUID.ADAPTER-2, LIQUID.OUTPUT-1, COMPONENTS.CODE-3, COMPONENTS.PUBLICATION-3: a published template is rendered by a site', async () => {
+  it('LIQUID.J-1a, LIQUID.ADAPTER-2, LIQUID.OUTPUT-1, COMPONENTS.CODE-3, COMPONENTS.PUBLICATION-3: a published template is rendered by a site', async () => {
     const { page } = session
     const panelName = `E2ELiquidPanel${run}`
     const childName = `E2ELiquidChild${run}`
@@ -223,7 +225,7 @@ describe.skipIf(!enabled).sequential('Liquid templates through the running serve
     })
   })
 
-  it.fails('LIQUID.J-1b, LIQUID.ADAPTER-4, COMPONENTS.PUBLICATION-3: a misspelled variable is refused with its place', async () => {
+  it('LIQUID.J-1b, LIQUID.ADAPTER-4, COMPONENTS.PUBLICATION-3: a misspelled variable is refused with its place', async () => {
     const { page } = session
     const uid = await registerTemplate(page, `E2ELiquidMisspelled${run}`)
     await writeTemplate(page, uid, MISSPELLED_TEMPLATE)

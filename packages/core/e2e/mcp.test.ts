@@ -132,7 +132,7 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
   })
 
   it('AGENT.J-2a, AGENT.TOOL-3, AGENT.TOOL-4, AGENT.TOOL-5, AGENT.TOOL-6: an agent registers, describes, codes and publishes a component', async () => {
-    const created = await useTool('create_component', { name: `E2E hero ${run}`, type: 'dynamic' })
+    const created = await useTool('create_component', { name: `E2E hero ${run}`, type: 'dynamic', language: 'typescript' })
     const described = await useTool('update_component', { uid: created.uid, version: created.version, name: `E2E hero ${run}`, attributes: [stringAttribute('heading')] })
     expect(typeof described.version).toBe('string')
 

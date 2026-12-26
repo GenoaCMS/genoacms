@@ -33,6 +33,7 @@ The packages GenoaCMS ships:
 | `@genoacms/adapter-secrets-env` | secrets in `.genoacms/secrets.env`, for development |
 | `@genoacms/authentication-adapter-array` | sign-in from a fixed list of users held as a secret |
 | `@genoacms/language-adapter-ts` | components in TypeScript |
+| `@genoacms/language-adapter-liquid` | [components in Liquid](/guide/liquid/) |
 
 The [example configs](/guide/config/examples) use each of them.
 

@@ -141,6 +141,10 @@ const config = defineConfig({
                   to: '/guide/consumer/'
                 },
                 {
+                  title: 'Components in Liquid',
+                  to: '/guide/liquid/'
+                },
+                {
                   title: 'Adding a language',
                   to: '/guide/language-adapters/'
                 }
@@ -207,7 +211,7 @@ const config = defineConfig({
           ]
         },
         highlighter: {
-          languages: ['svelte', 'sh', 'bash', 'js', 'html', 'ts', 'md', 'css', 'scss', 'json', 'dotenv', 'tsx', 'vue', 'yaml']
+          languages: ['svelte', 'sh', 'bash', 'js', 'html', 'ts', 'md', 'css', 'scss', 'json', 'dotenv', 'tsx', 'vue', 'yaml', 'liquid']
         },
         github: 'https://github.com/GenoaCMS/genoacms',
         logo: '/sail.png',

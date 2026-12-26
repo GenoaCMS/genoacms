@@ -16,13 +16,10 @@ import type { GuardBudgets } from './guards'
  * it is written in, so the CMS resolves the adapter from the component rather than from a global
  * setting.
  *
- * ## A designed extension point, not a validated one
+ * ## An extension point with two implementations
  *
- * **Exactly one implementation exists.** An interface with one implementation has never met a
- * language whose semantics differ, and such interfaces are routinely wrong in ways that surface
- * only when the second one is attempted. Treat this as a design to be tested by the next
- * implementer rather than a settled contract, and expect it to move when it meets a language
- * without structural typing or without a text-based compilation target.
+ * TypeScript and Liquid implement it. Both compile text to a JavaScript module, so expect the
+ * contract to move when it meets a language without a text-based compilation target.
  *
  * Adding a language is a substantial undertaking rather than a shim: an adapter emits that
  * language's syntax for a component's parameters, applies the safety ruleset to what results, and

@@ -82,7 +82,7 @@ const verifierOf = (publication: ReturnType<typeof publicationOf>): Verifier => 
 }) as unknown as Verifier
 
 describe('a Liquid template on a page', () => {
-  it.fails('LIQUID.ADAPTER-2, LIQUID.OUTPUT-1, SDK.RENDER-2: a template shows its values and children', async () => {
+  it('LIQUID.ADAPTER-2, LIQUID.OUTPUT-1, SDK.RENDER-2: a template shows its values and children', async () => {
     const summary = await fromLiquid(SUMMARY, [['title', 'string'], ['intro', 'markdown'], ['dark', 'boolean'], ['cards', 'components']])
     const typed = dynamicNode('Typed', [], [], await fromTypeScript("const b = dom.element('b')\nb.append(dom.text('typed'))\nreturn b"))
     const written = dynamicNode('Written', [], [], await fromLiquid('<i>liquid</i>'))
@@ -97,7 +97,7 @@ describe('a Liquid template on a page', () => {
     )
   })
 
-  it.fails('LIQUID.VALUE-1, SDK.RESOLVE-3: a template reads documents and passthrough', async () => {
+  it('LIQUID.VALUE-1, SDK.RESOLVE-3: a template reads documents and passthrough', async () => {
     const declared: Declared[] = [['posts', 'documentReference']]
     const template = '<ul>{% for post in posts %}<li>{{ post.title }} by {{ post.author.name }}</li>{% endfor %}</ul><p>{{ passthrough.site.name }}</p>'
     const code = await fromLiquid(template, declared)
@@ -121,7 +121,7 @@ describe('a Liquid template on a page', () => {
     expect(page.html).toBe('<ul><li>One by Ada</li><li>Two by Erin</li></ul><p>Genoa</p>')
   })
 
-  it.fails('LIQUID.OUTPUT-2, COMPONENTS.TREE-3: formatted text holds no refused element', async () => {
+  it('LIQUID.OUTPUT-2, COMPONENTS.TREE-3: formatted text holds no refused element', async () => {
     const code = await fromLiquid('<div>{{ intro }}</div>', [['intro', 'markdown']])
     const value = '<p>kept<script>gone()</script></p><style>.gone{}</style><template><p>gone</p></template><p>and this</p>'
 
@@ -131,7 +131,7 @@ describe('a Liquid template on a page', () => {
     expect(page.html).toBe('<div><p>kept</p><p>and this</p></div>')
   })
 
-  it.fails('LIQUID.OUTPUT-4: a script address on a page is left out', async () => {
+  it('LIQUID.OUTPUT-4: a script address on a page is left out', async () => {
     const code = await fromLiquid('<a href="{{ buttons.first }}">go</a>', [['buttons', 'link']])
 
     const page = await rendered(dynamicNode('Linked', [['javascript:alert(1)']], [], code))
@@ -140,7 +140,7 @@ describe('a Liquid template on a page', () => {
     expect(page.html).toBe('<a>go</a>')
   })
 
-  it.fails('LIQUID.OUTPUT-5, SDK.RENDER-1: the preview can mark a component of one element', async () => {
+  it('LIQUID.OUTPUT-5, SDK.RENDER-1: the preview can mark a component of one element', async () => {
     const code = await fromLiquid('<p>{{ title }}</p>', [['title', 'string']])
 
     const page = await rendered({ ...dynamicNode('Marked', ['hello'], [], code), nodeUid: 'node-1' })
@@ -149,7 +149,7 @@ describe('a Liquid template on a page', () => {
     expect(page.html).toBe('<p data-genoa-node="node-1">hello</p>')
   })
 
-  it.fails('LIQUID.ADAPTER-5, SDK.RENDER-1: a spent ceiling is a node\'s failure', async () => {
+  it('LIQUID.ADAPTER-5, SDK.RENDER-1: a spent ceiling is a node\'s failure', async () => {
     const limited = { ...CEILINGS, fuel: 10 }
     const spender = dynamicNode('Spender', [], [], await fromLiquid('{% for i in (1..100) %}<br>{% endfor %}', [], limited))
     const honest = dynamicNode('Honest', [], [], await fromLiquid('<b>still here</b>'))

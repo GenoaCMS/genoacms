@@ -16,7 +16,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"adapters": "pnpm --filter @genoacms/config --filter @genoacms/language-adapter-ts --filter @genoacms/adapter-gcp run build",
+		"adapters": "pnpm --filter @genoacms/config --filter @genoacms/language-adapter-ts --filter @genoacms/language-adapter-liquid --filter @genoacms/adapter-gcp run build",
 		"demo": "node demo/demo.ts publish",
 		"demo:clean": "node demo/demo.ts clean",
 		"demo:site": "node demo/site.ts publish",
@@ -36,6 +36,7 @@
 	},
 	"dependencies": {
 		"@codemirror/lang-javascript": "^6.2.4",
+		"@codemirror/lang-liquid": "^6.3.4",
 		"@codemirror/lang-markdown": "^6.5.0",
 		"@codemirror/merge": "^6.12.0",
 		"@codemirror/state": "^6.7.1",
@@ -97,6 +98,7 @@
 		"@genoacms/authentication-adapter-array": "workspace:^",
 		"@genoacms/cli": "workspace:^",
 		"@genoacms/e2e-authentication": "workspace:^",
+		"@genoacms/language-adapter-liquid": "workspace:^",
 		"@genoacms/sdk": "workspace:*",
 		"@genoacms/sveltekit-adapter-cloud-run-functions": "workspace:^",
 		"@google-cloud/logging": "^11.4.0",

@@ -31,12 +31,18 @@ const reported = async (page: Page, text: string | RegExp): Promise<void> => { a
 const card = (page: Page, name: string): Locator => page.getByRole('link', { name })
 const button = (page: Page, name: string | RegExp): Locator => page.getByRole('button', { name })
 
+// COMPONENTS.CODE-6
+async function chooseTypeScript (dialog: Locator): Promise<void> {
+  await dialog.getByRole('radio', { name: 'typescript' }).check()
+}
+
 async function register (page: Page, name: string, kind: 'Already coded in my app' | 'Code it here'): Promise<string> {
   await visit(page, '/components/registrar')
   await page.getByRole('button', { name: 'Register component' }).click()
   const dialog = page.getByRole('dialog', { name: 'Register a new component' })
   await dialog.getByLabel('Component name:').fill(name)
   await dialog.getByRole('radio', { name: kind }).check()
+  if (kind === 'Code it here') await chooseTypeScript(dialog)
   await dialog.getByRole('button', { name: 'Create' }).click()
   await page.waitForURL(/\/components\/registrar\/[^/]+$/, { timeout: SLOW_MS })
   return new URL(page.url()).pathname.split('/').pop() ?? ''
@@ -202,7 +208,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.waitForURL(url => url.pathname === '/components/editor', { timeout: SLOW_MS })
     expect(pageErrors).toStrictEqual([])
   })
-  it.fails('COMPONENTS.J-1a, COMPONENTS.CODE-6: the code editor shows the language a component was created in', async () => {
+  it('COMPONENTS.J-1a, COMPONENTS.CODE-6: the code editor shows the language a component was created in', async () => {
     const { page } = session
     const name = `E2ELanguage${run}`
     const uid = await registerDynamic(page, name)
