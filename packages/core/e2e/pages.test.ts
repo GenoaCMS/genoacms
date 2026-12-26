@@ -64,12 +64,18 @@ async function readTree (name: string): Promise<PageTree> {
   return JSON.parse(await objectText(`.genoacms/pages/readables/${name}`)) as PageTree
 }
 
+// COMPONENTS.CODE-6
+async function chooseTypeScript (dialog: Locator): Promise<void> {
+  await dialog.getByRole('radio', { name: 'typescript' }).check()
+}
+
 async function register (page: Page, name: string, kind: 'Already coded in my app' | 'Code it here'): Promise<string> {
   await visit(page, '/components/registrar')
   await button(page, 'Register component').click()
   const dialog = page.getByRole('dialog', { name: 'Register a new component' })
   await dialog.getByLabel('Component name:').fill(name)
   await dialog.getByRole('radio', { name: kind }).check()
+  if (kind === 'Code it here') await chooseTypeScript(dialog)
   await dialog.getByRole('button', { name: 'Create' }).click()
   await page.waitForURL(/\/components\/registrar\/[^/]+$/, { timeout: SLOW_MS })
   const uid = new URL(page.url()).pathname.split('/').pop() ?? ''

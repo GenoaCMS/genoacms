@@ -2,6 +2,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
 import type { ViteUserConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
+import { renderOnServer } from './src/lib/script/testing/renderOnServer.ts'
 
 process.env.GENOA_CONFIG ??= fileURLToPath(new URL('./genoa.config/test.ts', import.meta.url))
 
@@ -30,10 +31,12 @@ const unitTests: ViteUserConfig['test'] = {
       test: {
         name: 'browser',
         include: [BROWSER_TESTS],
+        css: true,
         browser: {
           enabled: true,
           provider: playwright(),
           headless: true,
+          commands: { renderOnServer },
           instances: [{ browser: 'chromium' }]
         }
       }

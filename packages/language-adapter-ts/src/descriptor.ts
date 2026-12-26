@@ -30,6 +30,7 @@ function validate (options: unknown): string[] {
 
 /** SDK-free: importing this loads neither ts-morph nor esbuild. */
 export default defineLanguageAdapter<TypeScriptLanguageOptions>({
+  language: 'typescript',
   runtime: '@genoacms/language-adapter-ts/runtime',
   validate
 })

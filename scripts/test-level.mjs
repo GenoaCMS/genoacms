@@ -17,7 +17,8 @@ const END_TO_END_TESTS = 'e2e/**'
 const GCP_ARCHIVE_TESTS = 'src/deployment/archive.test.ts'
 const AWS_STAGE_TESTS = 'src/deployment/stage.test.ts'
 const CLI_MAIN_TESTS = 'src/main.test.js'
-const INTEGRATION_TESTS = { '@genoacms/adapter-gcp': GCP_ARCHIVE_TESTS, '@genoacms/adapter-aws': AWS_STAGE_TESTS, '@genoacms/cli': CLI_MAIN_TESTS }
+const SDK_LIQUID_TESTS = 'src/execute/liquid.test.ts'
+const INTEGRATION_TESTS = { '@genoacms/adapter-gcp': GCP_ARCHIVE_TESTS, '@genoacms/adapter-aws': AWS_STAGE_TESTS, '@genoacms/cli': CLI_MAIN_TESTS, '@genoacms/sdk': SDK_LIQUID_TESTS }
 const EXCLUDED_FROM_UNIT = new Set(['@genoacms/conformance'])
 const SVELTEKIT_PACKAGES = { '@genoacms/core': 'genoa.config/test.ts' }
 // docs/README.md, Testing and release
@@ -76,7 +77,8 @@ const RUNS = {
   integration: () => [
     { dir: 'packages/adapter-gcp', args: [GCP_ARCHIVE_TESTS] },
     { dir: 'packages/adapter-aws', args: [AWS_STAGE_TESTS] },
-    { dir: 'packages/cli', args: [CLI_MAIN_TESTS] }
+    { dir: 'packages/cli', args: [CLI_MAIN_TESTS] },
+    { dir: 'packages/sdk', args: [SDK_LIQUID_TESTS] }
   ],
   conformance: () => [
     { dir: 'packages/conformance', args: [] },

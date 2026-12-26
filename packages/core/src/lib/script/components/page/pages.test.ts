@@ -742,6 +742,17 @@ describe('values in the tree', () => {
     expect(data.body).not.toContain('<script')
   })
 
+  it('COMPONENTS.TREE-3: a built page holds no style and no form of its markdown', async () => {
+    const data = await build({ m: 'Kept <style>.gone { color: red }</style>\n\n<form action="https://evil.test/"><p>asked</p></form>' })
+
+    expect(data.body).not.toContain('<style')
+    expect(data.body).not.toContain('.gone')
+    expect(data.body).not.toContain('<form')
+    expect(data.body).not.toContain('action=')
+    expect(data.body).toContain('Kept')
+    expect(data.body).toContain('<p>asked</p>')
+  })
+
   it('COMPONENTS.TREE-3: a link becomes one URL per link, in order', async () => {
     storePage(pageEntry('target', 'n1', [node('n1', leaf)]))
     const target = storedPage('target')

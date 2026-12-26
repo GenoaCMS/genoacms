@@ -10,6 +10,14 @@ vi.setConfig({ testTimeout: 30_000 })
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+const hosting = vi.hoisted(() => ({ multilingual: false }))
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  const { switchedHost, withSecondLanguage } = await import('#lib/script/testing/languages.js')
+  const other = { language: 'other', platforms: ['web-esmodule'], emitSignature: () => ({ text: 'other signature', diagnostics: [] }) }
+  const multilingual = withSecondLanguage(host, async () => ({ default: { create: () => other } }))
+  return { host: switchedHost(() => hosting.multilingual ? multilingual : host) }
+})
 const policyState = vi.hoisted(() => ({ damaged: false }))
 
 vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) => {
@@ -44,6 +52,7 @@ const historyLength = (path: string): number => readFlatted(path)?.history?.leng
 
 beforeEach(() => {
   policyState.damaged = false
+  hosting.multilingual = false
   memory.clear()
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
@@ -101,6 +110,43 @@ describe('component tools', () => {
     const dynamic = await useTool(agent, 'create_component', { name: 'Script', type: 'dynamic' })
     expect(storedHeader(dynamic.uid)).toMatchObject({ type: 'dynamic', name: 'Script' })
     expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
+  })
+
+  it('AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language', async () => {
+    hosting.multilingual = true
+
+    const created = await useTool(agent, 'create_component', { name: 'Script', type: 'dynamic', language: 'other' })
+
+    expect(await useTool(agent, 'get_component_source', { uid: created.uid })).toMatchObject({ language: 'other' })
+  })
+
+  it.each([
+    { name: 'absent with two languages', args: { name: 'Script', type: 'dynamic' }, text: 'components/language-required: choose one of typescript, other.' },
+    {
+      name: 'unknown',
+      args: { name: 'Script', type: 'dynamic', language: 'kotlin' },
+      text: "language/not-configured: No language adapter is configured for 'kotlin'. Configured languages: typescript, other."
+    },
+    { name: 'one with prebuilt', args: { name: 'Hero', type: 'prebuilt', language: 'typescript' }, text: 'tools/invalid-arguments: a prebuilt component has no language' }
+  ])('AGENT.TOOL-3, AGENT.ENDPOINT-4, COMPONENTS.CODE-6: a refused language is a refusal: $name', async ({ args, text }) => {
+    hosting.multilingual = true
+    const logged = captureConsole()
+    const before = memory.snapshot()
+
+    const outcome = await callTool(agent, 'create_component', args)
+
+    expect(outcome).toMatchObject({ isError: true, text })
+    expect(logged).toEqual([])
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('AGENT.TOOL-3, AGENT.ENDPOINT-4, COMPONENTS.CODE-6: an empty language is a refusal', async () => {
+    const before = memory.snapshot()
+
+    const outcome = await callTool(agent, 'create_component', { name: 'Script', type: 'dynamic', language: '' })
+
+    expect(outcome).toMatchObject({ isError: true, text: expect.stringMatching(/^tools\/invalid-arguments: /) })
+    expect(memory.snapshot()).toEqual(before)
   })
 
   it('AGENT.TOOL-2, AGENT.TOOL-4: a component read with get_component saves back through update_component unchanged', async () => {

@@ -71,12 +71,20 @@ language; a second emitter in core would drift from the one that compiles.
 *Why:* a converted label changes the signature when the label changes, and differs from the name the publication signs. A suffixed name would be one the author never chose. The early check gives both kinds one refusal.
 *Cost:* CATALOG-15 accepts words TypeScript reserves, so a dynamic component can save such a name and not publish it. A body written against converted names must be edited before it works again.
 
+### D-46
+
+**A dynamic component's language is chosen when it is created, and never changes (CODE-6).**
+*Why:* a body in one language is no body in another, and neither is any step of its history. The kind of a component is
+fixed for the same reason.
+*Cost:* whoever chose the wrong language creates the component again, and places it again on its pages.
+
 ## Closed findings
 
 | # | Finding | State |
 | :-- | :-- | :-- |
 | F-13 | *History.* **No server-side record says who edited what.** The dashboard's activity is the browser's own list of recently opened items. Only a publication names its publisher (PUBLICATION-4); a page tree records neither who built it nor when (TREE-1). | fixed, RFC-0052 (`70476dcd`, auditing; stays open without a logging provider per `activity.md` ACTIVITY.U-11) |
 | F-14 | *History.* **Publishing reports a permission denial as a failed result (PUBLICATION-6),** where the document service of [`collections.md`](../collections.md) COLLECTIONS.DOCUMENT-5 throws it. The form logs every failure to the console. | fixed, RFC-0056 (`08a98222`) |
+| F-16 | *History.* **A dynamic component was always created in `typescript` (CODE-1).** No operation set or changed `language`, so a second language adapter could be configured and never used. | fixed, RFC-0092 (`f2bb81f5`) |
 | F-20 | **Since SvelteKit 3.1 (RFC-0043), the remote forms of saving a body, publishing and deleting a dynamic component fail (CODE-4, PUBLICATION-1, CATALOG-9).** Their inputs were plain named fields; SvelteKit 3.1 requires every field of a remote form to come from `form.fields.<name>.as(...)`, so each keystroke threw `form_field_unbound` and no submission reached the server. The Playwright suite in `packages/core/tests/`, which covered publishing, runs in no CI job, though RFC-0043 says it runs on `main`. Found 2026-11-01 in use, reproduced in Chromium. | fixed, with a regression test at level `e2e` |
 | F-27 | *History.* **A publication signed by a revoked key cannot be signed again without changing the component (PUBLICATION-2).** Revoking a key makes every publication it signed stop verifying (SIGNING.SCREEN-4), and nothing re-signs them. Publishing again is how a component gets a fresh signature, but PUBLICATION-2 refuses it while the description's digest, the body and the emitted signature equal those of the pointer, and none of them records the key. Building a page does not help either: it pins the pointer's `publicationId` (TREE-2), which is the publication that no longer verifies. So every page pinning the component stops rendering it until someone edits the component and publishes the edit. Found 2026-11-20 by reading `hasChanged` in `packages/core/src/lib/script/components/publication/index.ts` against `revokeSubordinateKey` in `signing/registry.server.ts`. | fixed, RFC-0056 (`08a98222`) |
 | F-29 | **The slot picker and the create-page dialog could stop showing `Loading components...` and `Could not load components: <message>`, and no test would notice (PUBLICATION-7).** Only `ComposableComponentsState.svelte` was mounted on its own; nothing verified that `Components.svelte` and `CreatePage.svelte` delegate to it. Found 2026-12-10 by the falsification audit of RFC-0054 (S-1). | fixed, RFC-0054 (`e21aecff`) |

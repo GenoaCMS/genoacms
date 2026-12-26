@@ -77,15 +77,18 @@ the page is built. A node of a component never published carries neither.
 | Attribute type | Value in the tree |
 | :-- | :-- |
 | `boolean`, `number`, `string`, `text` | the value as stored |
-| `markdown` | the HTML of `marked`, sanitized by DOMPurify |
+| `markdown` | the HTML of `marked`, sanitized by DOMPurify, without `style` and `form` elements. What a `form` holds stays, and what a `style` holds goes |
 | `link` | one URL per link, in order: an external link's `url`, or `''`; an internal link's target page entry's `previewURL`, or `''` without a `pageName` |
 | `storageResource` | one URL per object, in order: its public URL from the storage adapter, or `''` when that fails |
 | `documentReference` | the references as stored, in order — TREE-5 (Document references in the tree) |
 | `components` | the nodes of the slot, in order (TREE-2) |
 
+A signed draft (PREVIEW-3) holds the same value of a `markdown` attribute as the built tree. A published page keeps what it has
+until it is built again.
+
 An internal link to a page with no entry fails the build.
 
-- Test: `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
+- Test: `packages/core/src/lib/script/markdown.test.ts`, `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
 - Level: unit
 
 #### COMPONENTS.TREE-5 · Document references in the tree
@@ -301,6 +304,7 @@ Read a decision's reasons before changing a statement it names.
 | D-43 | The browser signs drafts itself, under a grant of 10 minutes | PREVIEW-1, PREVIEW-3 | [why](build-and-preview.background.md#d-43) |
 | D-44 | The preview always starts with a draft, so that clicking selects a node | PREVIEW-3, PREVIEW-5 | [why](build-and-preview.background.md#d-44) |
 | D-45 | The frame can be resized without the site knowing | PREVIEW-2 | [why](build-and-preview.background.md#d-45) |
+| D-47 | Markdown on a page keeps inline styles, and loses `style` and `form` elements | TREE-3 | [why](build-and-preview.background.md#d-47) |
 
 ## Scenarios
 

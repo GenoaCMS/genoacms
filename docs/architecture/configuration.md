@@ -112,9 +112,10 @@ the file itself first, then every file it imported.
 interface ProviderEntry<S extends string = string, O = unknown> { readonly adapter: S, readonly options: O }
 type Providers = Record<string, ProviderEntry>
 type AuthenticationProviders = Record<string, ProviderEntry & { readonly label?: string }>
+type LanguageProviders = readonly ProviderEntry[]
 
 interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
-  XP extends Providers, LP extends Providers, TP extends Providers> {
+  XP extends Providers, LP extends LanguageProviders, TP extends Providers> {
   authentication: {
     providers: AP                     // offered on the login page in key order, each by its label (CONTRACT.SIGNIN-15)
     cookieName: string
@@ -130,7 +131,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
   }
   secrets: { providers: XP, prefix?: string }   // exactly one provider; prefix by SECRETS.REFERENCE-9
   logging?: { providers: Providers }            // exactly one provider when present (activity.md ACTIVITY.LOG-4)
-  languages: { providers: LP }        // keyed by the language name a component records
+  languages: { providers: LP }        // a list: each adapter declares its language (CONTRACT.ADAPTER-1)
   deployment?: { targets: TP, default?: keyof TP & string }   // a build requires a target
   authorization: AuthorizationConfig
   security: SecurityConfig
@@ -162,11 +163,11 @@ The helpers evaluate inside a config file.
 ### The loader's rules
 
 `loadConfig({ root, file?, mode, forbidInline?, onWarning? })` evaluates the config (FILE-2), loads
-its descriptors (LOADER-16) and applies LOADER-1 to LOADER-14, LOADER-22 to LOADER-25 and the agent rules of
+its descriptors (LOADER-16) and applies LOADER-1 to LOADER-14, LOADER-22 to LOADER-26 and the agent rules of
 [`agent-access.md`](agent-access.md) (AGENT.ACCOUNT-1, AGENT.ACCOUNT-5), then builds the manifest (LOADER-17). A provider
 entry is each value of `authentication.providers`, `database.providers`, `storage.providers`,
-`secrets.providers`, `languages.providers` and `deployment.targets`; its path is
-`<stanza>.<providers or targets>.<key>`.
+`secrets.providers`, `logging.providers`, `languages.providers` and `deployment.targets`; its path is
+`<stanza>.<providers or targets>.<key>`, and `languages.providers[<index>]` for a language.
 
 #### CONFIG.LOADER-1 · Stanzas and provider entries
 
@@ -174,9 +175,15 @@ entry is each value of `authentication.providers`, `database.providers`, `storag
 plain objects, or the issue `config/missing-stanza` at the stanza's name reads `is required and must
 be an object`. When `authentication` is a plain object, `authentication.providers` is a plain object
 with at least one key, or `config/missing-providers` at `authentication.providers` reads `at least
-one provider is required`; the same holds for `languages.providers` when `languages` is a plain
-object. With `authentication.passkeys` present, `authentication.providers` may be
-empty. A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
+one provider is required`. With `authentication.passkeys` present, `authentication.providers` may be
+empty. When `languages` is a plain object, `languages.providers` is an array with at least one entry:
+
+| `languages.providers` | Issue at `languages.providers` |
+| :-- | :-- |
+| absent, `undefined`, or `[]` | `config/missing-providers`: `at least one provider is required` |
+| anything else that is no array | `config/invalid-providers`: `must be an array of languageProvider() entries: each adapter declares its own language` |
+
+A provider entry is `{ adapter: <non-empty string>, options: <plain object> }`, or the issue
 `config/invalid-provider-entry` at its path reads `must be { adapter: '<descriptor specifier>',
 options: { … } }`.
 
@@ -306,6 +313,15 @@ are offered in; use a name`.
 - Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
 
+#### CONFIG.LOADER-26 · One adapter for a language
+
+Two entries of `languages.providers` whose adapters declare the same `language` (LOADER-16) give, for each entry after
+the first, `config/duplicate-language` at its `<path>.adapter`: `<specifier> is for '<language>', and so is
+languages.providers[<index of the first>]`. The same adapter twice is refused alike.
+
+- Test: `packages/config/src/load/loader.test.ts`
+- Level: unit
+
 #### CONFIG.LOADER-24 · A provider's label
 
 The `label` of an entry of `authentication.providers` is absent, or a string of 1 to 64 characters with
@@ -389,7 +405,8 @@ line of the error>`. A module whose default export is not a descriptor gives `co
 `<specifier>: <reasons>`, a reason being `its default export is not a descriptor object`, `kind
 <kind as JSON> is not a service kind`, the service kinds being `storage`, `database`, `authentication`,
 `secrets`, `logging`, `language` and `deployment`, `a deployment descriptor needs svelteKitAdapter and procedure
-functions`, or `runtime must be a non-empty bare specifier`. The descriptor's package is the
+functions`, `runtime must be a non-empty bare specifier`, or `language must be a non-empty string` for a language
+descriptor. A descriptor with both reasons has them in this order, with `; ` between. The descriptor's package is the
 specifier's first segment, or first two for a scoped name, and its version is that of the nearest
 `package.json` above the resolved file that carries that name.
 
@@ -408,6 +425,7 @@ interface Manifest {
   readonly adapters: Readonly<Record<string, {        // one record per distinct descriptor specifier
     readonly kind: 'storage' | 'database' | 'authentication' | 'secrets' | 'logging' | 'language' | 'deployment'
     readonly runtime?: string                          // absent for deployment descriptors
+    readonly language?: string                         // language descriptors only: the language they declare
     readonly secretOptions: Readonly<Record<string, 'string' | 'json'>>   // {} when none
     readonly developmentOnly: boolean
     readonly package: string                           // the descriptor's package (LOADER-16)
@@ -468,3 +486,4 @@ Read a decision's reasons before changing a statement it names.
 | # | Decision | Statements | |
 | :-- | :-- | :-- | :-- |
 | D-1 | The config is data | LOADER-18 | [why](configuration.background.md#d-1) |
+| D-28 | Languages are a list, and each adapter declares which one it is for | FILE-3, LOADER-1, LOADER-16, LOADER-26 | [why](configuration.background.md#d-28) |

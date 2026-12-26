@@ -10,7 +10,7 @@ import type {} from '@genoacms/adapter-node'
 import { collections } from './collections.js'
 import { authorizationFor } from './authorization.js'
 import { security } from './security.js'
-import { languages } from './languages.js'
+import { typescript } from './languages.js'
 
 /** Unit tests: development.ts's providers, with every credential an `env()` reference that no test resolves. */
 export default defineConfig({
@@ -36,7 +36,7 @@ export default defineConfig({
     },
     databases: { firestore: { provider: 'firestore', collections } }
   },
-  languages,
+  languages: { providers: [typescript] },
   deployment: { targets: { local: deploymentTarget('@genoacms/adapter-node', {}) } },
   authorization: authorizationFor('array'),
   security

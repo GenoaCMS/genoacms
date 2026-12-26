@@ -8,6 +8,8 @@ import type { SignaturePreview } from '@genoacms/internal/languageAdapter'
 import { getComponentHeader } from '../componentHeader/io.server'
 import { NoSuchComponentError } from './errors'
 import { signatureFor } from './compilation'
+import { chosenLanguage } from './languageChoice'
+import { host } from '#lib/script/host.server.js'
 import {
   createComponent,
   listOrCreateComponentList,
@@ -170,10 +172,11 @@ const getUserComponentDefinitionVersioned = async (
  * was that no such function existed. The CMS emits the entry function now, under a fixed name of
  * its own, so a component's name is a label a person reads and nothing else.
  */
-const createUserComponent = async (ctx: AuthContext, name: string): Promise<string> =>
+const createUserComponent = async (ctx: AuthContext, name: string, language?: string): Promise<string> =>
   await recordChange(ctx, 'component.register', uid => ({ component: uid, name }), { name }, async () => {
     requirePermission(ctx, 'components:register')
-    return await createComponent(name)
+    // COMPONENTS.CODE-6, COMPONENTS.CATALOG-11
+    return await createComponent(name, chosenLanguage(language, host.languages))
   })
 
 /**

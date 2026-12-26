@@ -33,6 +33,7 @@ The packages GenoaCMS ships:
 | `@genoacms/adapter-secrets-env` | secrets in `.genoacms/secrets.env`, for development |
 | `@genoacms/authentication-adapter-array` | sign-in from a fixed list of users held as a secret |
 | `@genoacms/language-adapter-ts` | components in TypeScript |
+| `@genoacms/language-adapter-liquid` | [components in Liquid](/guide/liquid/) |
 
 The [example configs](/guide/config/examples) use each of them.
 
@@ -65,6 +66,7 @@ A descriptor is made with the helper for its service — `defineStorageAdapter`,
 | Field | Meaning |
 | :--- | :--- |
 | `runtime` | the bare specifier of the runtime module, never a relative path |
+| `language` | language adapters only, and required: the language the adapter is for, such as `'typescript'` |
 | `secretOptions` | which top-level options hold credentials, and whether each decodes as `'string'` or `'json'`; a reference in any other option is refused |
 | `developmentOnly` | `true` makes a production build refuse the adapter |
 | `validate` | checks the options before anything is resolved, and returns the reasons they are invalid; an empty array means valid |
@@ -73,7 +75,7 @@ A descriptor is made with the helper for its service — `defineStorageAdapter`,
 [bootstrap rule](/guide/config/secrets).
 
 The runtime's default export has one method, `create(options, ctx)`. It receives the options with
-every reference already resolved, and a context: `ctx.name`, the provider's key, for messages;
+every reference already resolved, and a context: `ctx.name`, the provider's key, or the language of a language adapter, for messages;
 `ctx.resources`, the buckets or databases bound to this provider; and `ctx.projectRoot`, present only
 in the dev server, the CLI and development builds.
 

@@ -4,12 +4,14 @@ import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
+import { host } from '#lib/script/host.server.js'
 import { fail, type Actions } from '@sveltejs/kit'
 
 export const load = async ({ locals }) => {
   const componentEntries = await listUserComponentHeaders(requireAuthContext(locals))
   return {
-    componentEntries
+    componentEntries,
+    languages: [...host.languages]
   }
 }
 

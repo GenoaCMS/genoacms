@@ -32,9 +32,24 @@ The specifier is a string: GenoaCMS loads the adapter, the config never imports 
 against what the adapter accepts. Without it the options are accepted unchecked, and the loader still
 validates them through the adapter when the config loads.
 
+## Languages are a list
+
+`languages.providers` has no names. It is a list, and each adapter declares its language:
+
+```ts
+languages: {
+  providers: [
+    languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
+  ]
+}
+```
+
+A value that is not a list fails the load with `config/invalid-providers`. Two adapters for one
+language fail it with `config/duplicate-language`.
+
 ## Names are keys
 
-Providers are records, keyed by a name you choose. A record cannot hold one key twice, so provider
+The providers of every other service are records, keyed by a name you choose. A record cannot hold one key twice, so provider
 names are unique by construction:
 
 ```ts

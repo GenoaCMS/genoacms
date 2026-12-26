@@ -19,10 +19,10 @@ import { deleteComponentPublications } from '../publication/io.server'
  * `publication/`. What is left is authoring, which is what this surface is for.
  */
 
-async function createComponentDefinition (uid: string) {
+async function createComponentDefinition (uid: string, language: string) {
   const emptyComponentDefinition: ComponentDefinition = {
     uid,
-    language: 'typescript',
+    language,
     body: '',
     publishedBody: '',
     publishedSignature: ''
@@ -39,11 +39,11 @@ async function createComponentHeader (uid: string, type: ComponentType, name: st
   }
   await uploadComponentHeader(emptyComponentHeader)
 }
-async function createComponent (name: string) {
+async function createComponent (name: string, language: string) {
   const uid = crypto.randomUUID()
 
   await createComponentHeader(uid, 'dynamic', name)
-  await createComponentDefinition(uid)
+  await createComponentDefinition(uid, language)
 
   return uid
 }

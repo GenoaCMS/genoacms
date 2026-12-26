@@ -8,6 +8,8 @@ interface AdapterRecord {
   readonly kind: AdapterKind
   /** Bare specifier of the runtime module. Absent for deployment targets. */
   readonly runtime?: string
+  /** The language a language adapter declares. Absent for every other kind. */
+  readonly language?: string
   readonly secretOptions: Readonly<Record<string, SecretEncoding>>
   readonly developmentOnly: boolean
   /** npm package that owns the descriptor, and its installed version. */

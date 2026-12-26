@@ -16,7 +16,7 @@ import type {
 import type { ComponentHeader, ComponentType } from '#lib/script/components/componentHeader/component/types.js'
 import { JSDOM } from 'jsdom'
 import dompurify from 'dompurify'
-import { parse } from 'marked'
+import { markdownToHTML } from '#lib/script/markdown.js'
 import { getPublicURL } from '#lib/script/storage/storage.server.js'
 import { getPageEntry } from '#lib/script/components/page/page.server.js'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
@@ -44,10 +44,7 @@ const sharedPurifier = () => {
   return purifier
 }
 
-const parseMarkdown = async (markdown: string) => {
-  const html = await parse(markdown)
-  return sharedPurifier().sanitize(html)
-}
+const parseMarkdown = (markdown: string): string => markdownToHTML(markdown, sharedPurifier())
 
 const linkToURL = async (link: LinkAttributeValue, reads: BuildReads): Promise<string> => {
   if (link.isExternal) {
@@ -101,7 +98,7 @@ const attributeDataToNodeValue = async (
     case 'text':
       return data.value as string
     case 'markdown':
-      return await parseMarkdown(data.value as string)
+      return parseMarkdown(data.value as string)
     case 'link':
       return await linksToURLs(data.value as LinksAttributeValue, reads)
     case 'storageResource':

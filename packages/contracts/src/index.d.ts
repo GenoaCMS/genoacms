@@ -1,4 +1,4 @@
-import type { AdapterDescriptor, AdapterRuntime, DeploymentDescriptor, DeployProcedure } from './adapter.js'
+import type { AdapterDescriptor, LanguageDescriptor, AdapterRuntime, DeploymentDescriptor, DeployProcedure } from './adapter.js'
 import type { ContainsSecretRef } from './references.js'
 import type { Adapter as StorageAdapter } from './storage/index.js'
 import type { Adapter as DatabaseAdapter } from './database/index.js'
@@ -17,7 +17,7 @@ declare function defineDatabaseAdapter<O extends object> (d: Omit<AdapterDescrip
 declare function defineAuthenticationAdapter<O extends object> (d: Omit<AdapterDescriptor<'authentication', O>, 'kind'>): AdapterDescriptor<'authentication', O>
 declare function defineSecretsAdapter<O extends object> (d: Omit<AdapterDescriptor<'secrets', O>, 'kind'> & BootstrapGuard<O>): AdapterDescriptor<'secrets', O>
 declare function defineLoggingAdapter<O extends object> (d: Omit<AdapterDescriptor<'logging', O>, 'kind'>): AdapterDescriptor<'logging', O>
-declare function defineLanguageAdapter<O extends object> (d: Omit<AdapterDescriptor<'language', O>, 'kind'>): AdapterDescriptor<'language', O>
+declare function defineLanguageAdapter<O extends object> (d: Omit<LanguageDescriptor<O>, 'kind'>): LanguageDescriptor<O>
 declare function defineDeploymentTarget<O extends object> (d: Omit<DeploymentDescriptor<O>, 'kind'>): DeploymentDescriptor<O>
 
 declare function defineRuntime<O extends object, I> (runtime: AdapterRuntime<O, I>): AdapterRuntime<O, I>

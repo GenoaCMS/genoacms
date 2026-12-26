@@ -4,8 +4,10 @@ import type { AdapterKind } from '../manifest.js'
 import { isPlainObject } from '../references.js'
 import { resolveFromProject, importFromProject, packageNameOf, findPackageJson } from './project.js'
 
+interface Service { readonly stanza: string, readonly collection: string, readonly kind: AdapterKind }
+
 /** Where provider entries live, and the descriptor kind each place requires. */
-const SERVICES: ReadonlyArray<{ stanza: string, collection: string, kind: AdapterKind }> = [
+const SERVICES: readonly Service[] = [
   { stanza: 'authentication', collection: 'providers', kind: 'authentication' },
   { stanza: 'database', collection: 'providers', kind: 'database' },
   { stanza: 'storage', collection: 'providers', kind: 'storage' },
@@ -17,12 +19,13 @@ const SERVICES: ReadonlyArray<{ stanza: string, collection: string, kind: Adapte
 
 const KINDS: ReadonlySet<string> = new Set(SERVICES.map(service => service.kind))
 
-/** One entry under a providers or targets record, well-formed or not. */
+/** One entry under a providers or targets record, or in the list of languages, well-formed or not. */
 interface ProviderSlot {
   readonly stanza: string
   readonly kind: AdapterKind
-  readonly key: string
-  /** e.g. 'storage.providers.gcs' */
+  /** Absent for a language: it has a place in a list, and no name. */
+  readonly key?: string
+  /** e.g. 'storage.providers.gcs' or 'languages.providers[0]' */
   readonly path: string
   readonly value: unknown
 }
@@ -33,6 +36,7 @@ interface WellFormedEntry { adapter: string, options: Record<string, unknown> }
 interface Descriptor {
   readonly kind: AdapterKind
   readonly runtime?: string
+  readonly language?: string
   readonly secretOptions?: Readonly<Record<string, SecretEncoding>>
   readonly developmentOnly?: boolean
   readonly validate?: (options: unknown) => string[]
@@ -51,12 +55,26 @@ interface LoadedDescriptor {
 
 type DescriptorResult = { ok: true, value: LoadedDescriptor } | { ok: false, issue: ConfigIssue }
 
+function namedSlots (entries: unknown, { stanza, collection, kind }: Service): ProviderSlot[] {
+  if (!isPlainObject(entries)) return []
+  return Object.entries(entries).map(([key, value]) => ({ stanza, kind, key, path: `${stanza}.${collection}.${key}`, value }))
+}
+
+// CONFIG.LOADER-1
+function listedSlots (entries: unknown, { stanza, collection, kind }: Service): ProviderSlot[] {
+  if (!Array.isArray(entries)) return []
+  return entries.map((value: unknown, index) => ({ stanza, kind, path: `${stanza}.${collection}[${index}]`, value }))
+}
+
+function serviceSlots (config: Record<string, unknown>, service: Service): ProviderSlot[] {
+  const stanza = config[service.stanza]
+  if (!isPlainObject(stanza)) return []
+  const entries = stanza[service.collection]
+  return service.kind === 'language' ? listedSlots(entries, service) : namedSlots(entries, service)
+}
+
 function providerSlots (config: Record<string, unknown>): ProviderSlot[] {
-  return SERVICES.flatMap(({ stanza, collection, kind }) => {
-    const record = isPlainObject(config[stanza]) ? config[stanza][collection] : undefined
-    if (!isPlainObject(record)) return []
-    return Object.entries(record).map(([key, value]) => ({ stanza, kind, key, path: `${stanza}.${collection}.${key}`, value }))
-  })
+  return SERVICES.flatMap(service => serviceSlots(config, service))
 }
 
 const isWellFormedEntry = (value: unknown): value is WellFormedEntry =>
@@ -65,16 +83,27 @@ const isWellFormedEntry = (value: unknown): value is WellFormedEntry =>
 const firstLine = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).split('\n')[0]
 
+const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value !== ''
+
+function deploymentReasons (candidate: Record<string, unknown>): string[] {
+  return typeof candidate.svelteKitAdapter === 'function' && typeof candidate.procedure === 'function'
+    ? []
+    : ['a deployment descriptor needs svelteKitAdapter and procedure functions']
+}
+
+const runtimeReasons = (candidate: Record<string, unknown>): string[] =>
+  isNonEmptyString(candidate.runtime) ? [] : ['runtime must be a non-empty bare specifier']
+
+const languageReasons = (candidate: Record<string, unknown>): string[] =>
+  candidate.kind !== 'language' || isNonEmptyString(candidate.language) ? [] : ['language must be a non-empty string']
+
 /** Reasons a loaded module is not a usable descriptor. */
 function descriptorShapeReasons (candidate: unknown): string[] {
   if (!isPlainObject(candidate)) return ['its default export is not a descriptor object']
   if (typeof candidate.kind !== 'string' || !KINDS.has(candidate.kind)) return [`kind ${JSON.stringify(candidate.kind)} is not a service kind`]
-  if (candidate.kind === 'deployment') {
-    return typeof candidate.svelteKitAdapter === 'function' && typeof candidate.procedure === 'function'
-      ? []
-      : ['a deployment descriptor needs svelteKitAdapter and procedure functions']
-  }
-  return typeof candidate.runtime === 'string' && candidate.runtime !== '' ? [] : ['runtime must be a non-empty bare specifier']
+  if (candidate.kind === 'deployment') return deploymentReasons(candidate)
+  // CONFIG.LOADER-16
+  return [...runtimeReasons(candidate), ...languageReasons(candidate)]
 }
 
 /**

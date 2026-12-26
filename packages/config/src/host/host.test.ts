@@ -45,7 +45,7 @@ function manifest (): RuntimeManifest {
         defaultBucket: 'content'
       },
       secrets: { providers: { store: { adapter: 'mem/secrets', options: {} } } },
-      languages: { providers: { typescript: { adapter: 'mem/language', options: {} } } },
+      languages: { providers: [{ adapter: 'mem/language', options: {} }] },
       authorization: { roles: { Administrator: [{ permission: '*', resource: '*' }] } },
       security: { maxFuel: 5 }
     }
@@ -418,18 +418,6 @@ describe('routing and reads', () => {
     expect(creates.map(c => c.specifier)).toEqual(['mem/database/runtime'])
   })
 
-  it('HOST.SERVICE-5: explains an unconfigured language as core always has, and refuses a mismatch', async () => {
-    const { load, modules } = runtimes()
-    const host = createHost({ manifest: manifest(), load })
-    await expect(host.language('kotlin')).rejects.toThrow("No language adapter is configured for 'kotlin'. Configured languages: typescript.")
-    const none = manifest()
-    none.config.languages.providers = {}
-    await expect(createHost({ manifest: none, load }).language('kotlin')).rejects.toThrow('No language adapters are configured at all.')
-
-    modules['mem/language/runtime'].create = () => ({ language: 'kotlin' })
-    await expect(createHost({ manifest: manifest(), load }).language('typescript')).rejects.toMatchObject({ code: 'language/mismatch' })
-  })
-
   it('HOST.SERVICE-6: reads data stanzas from the manifest on every access', () => {
     const { load } = runtimes()
     const m = manifest()
@@ -468,6 +456,124 @@ describe('routing and reads', () => {
     expect(host.authenticationProviderKeys).toEqual(['third', 'second', 'first'])
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(loaded).toEqual([])
+  })
+})
+
+type LanguageProvider = { adapter: string, options: Record<string, unknown> }
+
+const declaring = (language: string, runtime: string, secretOptions: AdapterRecord['secretOptions'] = {}): AdapterRecord =>
+  ({ ...record('language', runtime, secretOptions), language } as AdapterRecord)
+
+const TYPESCRIPT: LanguageProvider = { adapter: 'mem/language', options: {} }
+const LIQUID: LanguageProvider = { adapter: 'mem/liquid', options: {} }
+
+function multilingual (providers: LanguageProvider[] = [TYPESCRIPT, LIQUID]): RuntimeManifest {
+  const configured = manifest()
+  return {
+    ...configured,
+    adapters: {
+      ...configured.adapters,
+      'mem/language': declaring('typescript', 'mem/language/runtime'),
+      'mem/liquid': declaring('liquid', 'mem/liquid/runtime', { token: 'string' })
+    },
+    config: { ...configured.config, languages: { providers } } as unknown as RuntimeManifest['config']
+  }
+}
+
+function languageRuntimes () {
+  const loaded = runtimes()
+  loaded.modules['mem/liquid/runtime'] = {
+    create: (options: unknown, ctx: unknown) => {
+      loaded.creates.push({ specifier: 'mem/liquid/runtime', options, ctx })
+      return { options, ctx, language: 'liquid' }
+    }
+  }
+  return loaded
+}
+
+const configuredLanguages = (host: object): unknown => (host as { languages?: unknown }).languages
+
+describe('languages', () => {
+  it('HOST.SERVICE-5, HOST.SERVICE-2: a language is found by what its adapter declares', async () => {
+    const { load, creates } = languageRuntimes()
+    const host = createHost({ manifest: multilingual(), load })
+
+    const first = await host.language('liquid')
+    const second = await host.language('liquid')
+
+    expect(second).toBe(first)
+    expect(first).toMatchObject({ language: 'liquid', ctx: { name: 'liquid', resources: [] } })
+    expect(creates.map(create => create.specifier)).toEqual(['mem/liquid/runtime'])
+    expect(load.mock.calls).toEqual([['mem/liquid/runtime']])
+  })
+
+  it('HOST.SERVICE-5: explains an unconfigured language', async () => {
+    const { load } = languageRuntimes()
+    const refusal = (rest: string) => ({
+      name: 'HostError',
+      code: 'language/not-configured',
+      message: `language/not-configured: No language adapter is configured for 'kotlin'. ${rest}`
+    })
+
+    await expect(createHost({ manifest: multilingual(), load }).language('kotlin'))
+      .rejects.toMatchObject(refusal('Configured languages: typescript, liquid.'))
+    await expect(createHost({ manifest: multilingual([]), load }).language('kotlin'))
+      .rejects.toMatchObject(refusal('No language adapters are configured at all.'))
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('HOST.SERVICE-5: refuses a runtime for another language than its descriptor declares', async () => {
+    const { load, modules } = languageRuntimes()
+    modules['mem/language/runtime'].create = () => ({ language: 'kotlin' })
+
+    await expect(createHost({ manifest: multilingual(), load }).language('typescript')).rejects.toMatchObject({
+      name: 'HostError',
+      code: 'language/mismatch',
+      message: "language/mismatch: languages.providers[0].adapter: mem/language declares 'typescript', and its runtime is for 'kotlin'"
+    })
+  })
+
+  it('HOST.SERVICE-5, HOST.SERVICE-2: a refused runtime is constructed again at the next call', async () => {
+    const { load, modules } = languageRuntimes()
+    const host = createHost({ manifest: multilingual(), load })
+    modules['mem/language/runtime'].create = () => ({ language: 'kotlin' })
+    await expect(host.language('typescript')).rejects.toMatchObject({ code: 'language/mismatch' })
+
+    modules['mem/language/runtime'].create = () => ({ language: 'typescript' })
+
+    expect(await host.language('typescript')).toEqual({ language: 'typescript' })
+  })
+
+  it("HOST.SERVICE-3, HOST.SERVICE-5: a failure names the language's place in the config", async () => {
+    const { load } = languageRuntimes()
+    const unresolvable = { adapter: 'mem/liquid', options: { token: { $env: 'UNSET' } } }
+    const host = createHost({ manifest: multilingual([TYPESCRIPT, unresolvable]), load, environment: {} })
+
+    await expect(host.language('liquid')).rejects.toMatchObject({
+      code: 'secrets/env-missing',
+      message: expect.stringContaining('languages.providers[1].options')
+    })
+  })
+
+  it('HOST.SERVICE-10: languages are what the adapters declare, in the order of the config, and reading them constructs nothing', async () => {
+    const { load, creates } = languageRuntimes()
+    const host = createHost({ manifest: multilingual(), load })
+
+    expect(configuredLanguages(host)).toEqual(['typescript', 'liquid'])
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(load).not.toHaveBeenCalled()
+    expect(creates).toEqual([])
+  })
+
+  it('HOST.SERVICE-10: a changed manifest shows at the next read', () => {
+    const { load } = languageRuntimes()
+    const providers = [TYPESCRIPT]
+    const host = createHost({ manifest: multilingual(providers), load })
+    expect(configuredLanguages(host)).toEqual(['typescript'])
+
+    providers.push(LIQUID)
+
+    expect(configuredLanguages(host)).toEqual(['typescript', 'liquid'])
   })
 })
 

@@ -78,6 +78,8 @@
 <TopPanel>
   <h1 class="text-2xl">
     Component: {component.name}
+    <!-- COMPONENTS.CODE-6 -->
+    <small class="text-sm opacity-70">{definition.language}</small>
   </h1>
   {#snippet right()}
     <!-- Deleting destroys the source, so it is governed by the component's existence rather than by

@@ -30,12 +30,11 @@ parameter name to preserve each attribute's uid — and a page node holds that u
 failed detached every page using the attribute, silently.
 :::
 
-## It is the reference implementation of an unvalidated interface
+## It is one of two implementations
 
-The `LanguageAdapter` contract has exactly one implementation — this one. An interface with one
-implementation has never met a language whose semantics differ, so expect the contract to move when
-a second one is attempted, and read this package as the worked example rather than as proof the
-abstraction holds.
+The `LanguageAdapter` contract is also implemented by
+[`@genoacms/language-adapter-liquid`](../language-adapter-liquid/README.md), for components written
+as Liquid templates. An instance can have both, and each component records its language.
 
 Adding a language is not a shim: an adapter is a complete static analyzer for that language — a
 parser, the safety ruleset, and a compiler.

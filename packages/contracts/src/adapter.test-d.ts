@@ -1,6 +1,7 @@
 import { describe, it, expectTypeOf } from 'vitest'
 import {
   defineDeploymentTarget,
+  defineLanguageAdapter,
   defineSecretsAdapter,
   defineStorageAdapter,
   type AdapterContext,
@@ -16,6 +17,7 @@ import {
   type EnvRef,
   type InlineRef,
   type LanguageAdapters,
+  type LanguageDescriptor,
   type LoggingAdapters,
   type OptionsOf,
   type Resolved,
@@ -63,6 +65,13 @@ describe('descriptors and runtimes', () => {
     defineStorageAdapter<Options>({ runtime: 'x', secretOptions: { credentials: 'json' } })
     // @ts-expect-error
     defineStorageAdapter<Options>({ runtime: 'x', secretOptions: { credential: 'json' } })
+  })
+
+  it('CONTRACT.ADAPTER-1: a language descriptor declares its language', () => {
+    const declared = defineLanguageAdapter<Options>({ language: 'x', runtime: 'x' })
+    expectTypeOf(declared).toEqualTypeOf<LanguageDescriptor<Options>>()
+    // @ts-expect-error
+    defineLanguageAdapter<Options>({ runtime: 'x' })
   })
 
   it('CONTRACT.ADAPTER-2: a deployment target\'s descriptor, context and procedure', () => {

@@ -7,6 +7,7 @@ function adapterRecord ({ descriptor, packageName, version }: LoadedDescriptor):
   return {
     kind: descriptor.kind,
     ...(descriptor.kind === 'deployment' ? {} : { runtime: descriptor.runtime }),
+    ...(descriptor.kind === 'language' ? { language: descriptor.language } : {}),
     secretOptions: { ...(descriptor.secretOptions ?? {}) },
     developmentOnly: descriptor.developmentOnly === true,
     package: packageName,

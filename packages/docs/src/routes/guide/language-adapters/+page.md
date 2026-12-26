@@ -11,14 +11,11 @@ An adapter is registered in `genoa.config` like any other, and a component recor
 is written in, so the CMS resolves the adapter **from the component** rather than from a global
 setting. Two languages can coexist in one instance.
 
-:::caution[A designed extension point, not a validated one]
-**Exactly one implementation exists** — `@genoacms/language-adapter-ts`. An interface with one
-implementation has never met a language whose semantics differ, and such interfaces are routinely
-wrong in ways that surface only when the second is attempted.
+Two adapters ship: `@genoacms/language-adapter-ts` for TypeScript, and
+`@genoacms/language-adapter-liquid` for [Liquid templates](/guide/liquid/).
 
-Treat this as a design to be tested by the next implementer rather than a settled contract, and
-expect it to move when it meets a language without structural typing, or without a text-based
-compilation target.
+:::caution[Both compile text to a JavaScript module]
+Expect the contract to move when it meets a language without a text-based compilation target.
 :::
 
 ## What an author writes, and what the adapter does
@@ -150,14 +147,39 @@ import { languageProvider } from '@genoacms/config'
 import type {} from '@genoacms/language-adapter-ts'
 
 export const languages = {
-  providers: {
-    typescript: languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
-  }
+  providers: [
+    languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
+  ]
 }
 ```
 
-The `languages` stanza is keyed by language: the key is the `language` the adapter reports, and the
-name a component records. A second language is a second key.
+`languages.providers` is a list. You do not name the language there: the adapter declares it. A second
+language is a second entry in the list. Two adapters for one language are refused with
+`config/duplicate-language`.
+
+The adapter declares its language in its descriptor, beside its runtime:
+
+```ts
+export default defineLanguageAdapter<TypeScriptLanguageOptions>({
+  language: 'typescript',
+  runtime: '@genoacms/language-adapter-ts/runtime',
+  validate
+})
+```
+
+The instance that the runtime creates reports the same `language`. A component records this name.
+
+## How a component gets its language
+
+A component's language is chosen when it is registered, and nothing changes it afterwards. With one
+language configured, nobody is asked: the component gets that one.
+
+With several, the dialog that registers a component offers them, with none chosen beforehand. The
+agent tool `create_component` takes a `language` argument, and refuses a call without one, listing
+the configured names. The code editor shows the component's language beside its name.
+
+A component whose language is taken out of the config stays where it is. It cannot be edited or
+published until the language is configured again.
 
 ## How much work this is
 

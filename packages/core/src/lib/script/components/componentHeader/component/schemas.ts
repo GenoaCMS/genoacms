@@ -408,20 +408,34 @@ const listsEveryAttributeOnce = (header: ComponentHeader): boolean => {
 const isHeaderConsistent = (header: ComponentHeader): boolean =>
   hasKeyedUid(header) && listsEveryAttributeOnce(header)
 
+const creationName: Schema = {
+  type: 'string',
+  minLength: 1
+}
+
+// COMPONENTS.CATALOG-6
 const componentHeaderCreationSchema: Schema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    name: {
-      type: 'string',
-      minLength: 1
+  oneOf: [
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: creationName,
+        type: { type: 'string', const: 'prebuilt' }
+      },
+      required: ['name', 'type']
     },
-    type: {
-      type: 'string',
-      enum: ['prebuilt', 'dynamic']
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: creationName,
+        type: { type: 'string', const: 'dynamic' },
+        language: { type: 'string', minLength: 1 }
+      },
+      required: ['name', 'type']
     }
-  },
-  required: ['name', 'type']
+  ]
 }
 
 export {

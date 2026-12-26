@@ -90,11 +90,15 @@ flowchart LR
   subgraph doc1 ["Consumer demos"]
     DEMOS.J-2(["Preview a page in a demo"])
   end
-  subgraph doc2 ["Consumer SDK"]
+  subgraph doc2 ["Liquid language adapter"]
+    LIQUID.J-1(["Write a component as a template"])
+  end
+  subgraph doc3 ["Consumer SDK"]
     SDK.J-2(["Preview a saved page"])
   end
-  actor --- DEMOS.J-2 & SDK.J-2
+  actor --- DEMOS.J-2 & LIQUID.J-1 & SDK.J-2
   click DEMOS.J-2 "architecture/demos.md"
+  click LIQUID.J-1 "architecture/language-adapter-liquid.md"
   click SDK.J-2 "architecture/sdk.md"
 ```
 
@@ -120,18 +124,22 @@ flowchart LR
     COMPONENTS.J-6(["Build a page"])
     COMPONENTS.J-9(["Preview a saved page"])
   end
-  subgraph doc2 ["Consumer SDK"]
+  subgraph doc2 ["Liquid language adapter"]
+    LIQUID.J-1(["Write a component as a template"])
+  end
+  subgraph doc3 ["Consumer SDK"]
     SDK.J-1(["Render a page"])
     SDK.J-2(["Preview a saved page"])
   end
-  subgraph doc3 ["Page webhooks"]
+  subgraph doc4 ["Page webhooks"]
     WEBHOOKS.J-2(["Resend or delete a failed delivery"])
     WEBHOOKS.J-3(["Receive a page event"])
   end
-  actor --- COMPONENTS.J-3 & COMPONENTS.J-6 & COMPONENTS.J-9 & SDK.J-1 & SDK.J-2 & WEBHOOKS.J-2 & WEBHOOKS.J-3
+  actor --- COMPONENTS.J-3 & COMPONENTS.J-6 & COMPONENTS.J-9 & LIQUID.J-1 & SDK.J-1 & SDK.J-2 & WEBHOOKS.J-2 & WEBHOOKS.J-3
   click COMPONENTS.J-3 "architecture/components/README.md"
   click COMPONENTS.J-6 "architecture/components/README.md"
   click COMPONENTS.J-9 "architecture/components/README.md"
+  click LIQUID.J-1 "architecture/language-adapter-liquid.md"
   click SDK.J-1 "architecture/sdk.md"
   click SDK.J-2 "architecture/sdk.md"
   click WEBHOOKS.J-2 "architecture/webhooks.md"
@@ -506,7 +514,7 @@ flowchart LR
 | COLLECTIONS.EDITOR-7 · Numbers | unit | — | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-8 · Choices | unit | — | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-9 · The editor's document | unit | — | [architecture/collections.md](architecture/collections.md) |
-| COLLECTIONS.EDITOR-10 · Markdown | e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-10 · Markdown | unit, e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-11 · Lists | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-12 · Objects and variants | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.LIST-1 · The listing | unit, e2e | COLLECTIONS.J-1a, COLLECTIONS.J-1b, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
@@ -537,11 +545,12 @@ flowchart LR
 | COMPONENTS.CATALOG-14 · Choosing the accepted collections | unit, e2e | COMPONENTS.J-1c | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-15 · Prop names | unit, e2e | COMPONENTS.J-1d, COMPONENTS.J-3d | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-16 · A component identifier is one name | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
-| COMPONENTS.CODE-1 · A source definition | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-1 · A source definition | unit | COMPONENTS.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-2 · Opening a component's source | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
@@ -567,6 +576,7 @@ flowchart LR
 | COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-24 · Editing a markdown attribute | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -574,7 +584,7 @@ flowchart LR
 | COMPONENTS.PREVIEW-5 · The build record | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PUBLICATION-1 · Publishing | unit, e2e | AGENT.J-2a, COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-2 · No change, no publication | unit | COMPONENTS.J-3a, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.PUBLICATION-3 · Analysis and compilation | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-3 · Analysis and compilation | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, LIQUID.J-1a, LIQUID.J-1b | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-4 · The publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-5 · Writing a publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-6 · What publishing answers | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
@@ -613,6 +623,7 @@ flowchart LR
 | CONFIG.LOADER-23 · The webhooks stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.LOADER-24 · A provider's label | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.LOADER-25 · The passkeys stanza | unit | — | [architecture/configuration.md](architecture/configuration.md) |
+| CONFIG.LOADER-26 · One adapter for a language | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONTRACT.ADAPTER-1 · A service adapter | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | CONTRACT.ADAPTER-2 · A deployment target | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
 | CONTRACT.ADAPTER-3 · References and resolved options | unit | — | [architecture/contracts/adapter-model.md](architecture/contracts/adapter-model.md) |
@@ -779,6 +790,7 @@ flowchart LR
 | HOST.SERVICE-7 · Closing | unit | — | [architecture/host.md](architecture/host.md) |
 | HOST.SERVICE-8 · The host ships inside the server bundle | unit | — | [architecture/host.md](architecture/host.md) |
 | HOST.SERVICE-9 · The logging provider | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-10 · Configured languages | unit | — | [architecture/host.md](architecture/host.md) |
 | IDENTITY.PASSWORD-1 · Password bytes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.PASSWORD-2 · Hash string (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.PASSWORD-3 · New hashes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
@@ -791,6 +803,31 @@ flowchart LR
 | IDENTITY.STORE-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.STORE-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.STORE-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
+| LIQUID.ADAPTER-1 · Configuring it | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-2 · The module | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-3 · The signature | unit | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-4 · Diagnostics | unit, e2e | LIQUID.J-1b | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-5 · Ceilings | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-6 · The security rules | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-1 · Applying filters | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-2 · Text | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-3 · Numbers | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-4 · Lists | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-5 · A default | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-6 · Dates | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-1 · Between elements | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-2 · Formatted text | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-3 · In an attribute | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-4 · Attributes that could run a script | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-5 · White space, and what is returned | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-1 · Tags | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-2 · Whole elements | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-3 · Variables | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-4 · Elements a template cannot build | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-1 · What a variable holds | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-2 · Lookups | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-3 · Conditions | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-4 · Loops | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
 | MINIO.STORAGE-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MINIO.STORAGE-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MINIO.STORAGE-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
@@ -836,7 +873,7 @@ flowchart LR
 | SDK.READ-3 · References in a tree | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.READ-4 · A long-lived verifier re-reads the key manifest | unit | SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-1 · Rendering a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RENDER-2 · Running a dynamic component | unit | SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-2 · Running a dynamic component | unit | LIQUID.J-1a, SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-1 · Resolving a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
@@ -977,31 +1014,35 @@ flowchart LR
   doc10["Authentication contract"]
   doc11["Database contract"]
   doc12["Logging contract"]
-  doc13["Passkeys"]
-  doc14["Consumer SDK"]
-  doc15["Signing in core"]
-  doc16["Storage in core"]
-  doc17["Page webhooks"]
+  doc13["Liquid language adapter"]
+  doc14["Passkeys"]
+  doc15["Consumer SDK"]
+  doc16["Signing in core"]
+  doc17["Storage in core"]
+  doc18["Page webhooks"]
   doc1 ---|ACTIVITY.J-1a, ACTIVITY.J-1c| doc12
   doc2 ---|AGENT.J-3a, COMPONENTS.J-9c| doc6
   doc2 ---|AGENT.J-2a| doc7
   doc2 ---|COMPONENTS.J-9c| doc8
   doc2 ---|AGENT.J-2a| doc9
-  doc3 ---|PASSKEYS.J-3c| doc13
-  doc4 ---|PASSKEYS.J-1a, PASSKEYS.J-5a| doc13
+  doc3 ---|PASSKEYS.J-3c| doc14
+  doc4 ---|PASSKEYS.J-1a, PASSKEYS.J-5a| doc14
   doc5 ---|COLLECTIONS.J-1b| doc11
-  doc5 ---|STORAGE.J-3a| doc16
+  doc5 ---|STORAGE.J-3a| doc17
   doc6 ---|COMPONENTS.J-5d| doc7
   doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
-  doc6 ---|COMPONENTS.J-9a, COMPONENTS.J-9b| doc14
-  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc17
+  doc6 ---|COMPONENTS.J-9a, COMPONENTS.J-9b| doc15
+  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc18
   doc7 ---|COMPONENTS.J-5d| doc8
   doc7 ---|AGENT.J-2a, COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1d, COMPONENTS.J-3d| doc9
   doc8 ---|COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5c, COMPONENTS.J-5e, COMPONENTS.J-10a| doc9
-  doc8 ---|COMPONENTS.J-9a| doc14
-  doc8 ---|COMPONENTS.J-8b| doc15
-  doc10 ---|CONTRACT.J-1i| doc13
-  doc15 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc17
+  doc8 ---|COMPONENTS.J-9a| doc15
+  doc8 ---|COMPONENTS.J-8b| doc16
+  doc9 ---|LIQUID.J-1a, LIQUID.J-1b| doc13
+  doc9 ---|LIQUID.J-1a| doc15
+  doc10 ---|CONTRACT.J-1i| doc14
+  doc13 ---|LIQUID.J-1a| doc15
+  doc16 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc18
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/authorization.md"
@@ -1014,9 +1055,10 @@ flowchart LR
   click doc10 "architecture/contracts/authentication.md"
   click doc11 "architecture/contracts/database.md"
   click doc12 "architecture/contracts/logging.md"
-  click doc13 "architecture/passkeys.md"
-  click doc14 "architecture/sdk.md"
-  click doc15 "architecture/signing.md"
-  click doc16 "architecture/storage.md"
-  click doc17 "architecture/webhooks.md"
+  click doc13 "architecture/language-adapter-liquid.md"
+  click doc14 "architecture/passkeys.md"
+  click doc15 "architecture/sdk.md"
+  click doc16 "architecture/signing.md"
+  click doc17 "architecture/storage.md"
+  click doc18 "architecture/webhooks.md"
 ```

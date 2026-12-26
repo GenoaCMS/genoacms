@@ -50,11 +50,15 @@ const schemaOf = (spec: AttributeSpec): Record<string, unknown> => {
   }
 }
 
+// COMPONENTS.CODE-6
+const creationOf = ({ name, type }: ComponentSpec): Record<string, unknown> =>
+  type === 'dynamic' ? { name, type, language: 'typescript' } : { name, type }
+
 async function componentUid (spec: ComponentSpec): Promise<string> {
   const catalog = await tool<Array<{ uid: string, name: string }>>('list_components', {})
   const existing = catalog.find(entry => entry.name === spec.name)
   if (existing !== undefined) return existing.uid
-  return (await tool<{ uid: string }>('create_component', { name: spec.name, type: spec.type })).uid
+  return (await tool<{ uid: string }>('create_component', creationOf(spec))).uid
 }
 
 async function describe (uid: string, spec: ComponentSpec): Promise<void> {

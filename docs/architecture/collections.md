@@ -659,11 +659,30 @@ not declare keep their stored values. Every change is reported as the whole docu
 
 #### COLLECTIONS.EDITOR-10 · Markdown
 
-A markdown field edits its source in a code editor and shows it rendered beside it, or below it
-when the editor is narrower than 42rem, as soon as the page is interactive.
+A markdown field edits its source in a code editor and shows it rendered beside it, or below it when the editor is
+narrower than 42rem, as soon as the page is interactive. The preview shows the HTML that COMPONENTS.TREE-3 (values in the tree)
+makes of the source, and follows each change without losing its scroll position.
 
-- Test: `packages/core/e2e/collections.test.ts`
-- Level: e2e
+Nothing in the preview reaches the CMS around it. It is a frame named `Preview`:
+
+```html
+<iframe title="Preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox">
+```
+
+| In the preview | What happens |
+| :-- | :-- |
+| a style, also one that covers the screen | applies inside the frame only |
+| a script, or a handler such as `onclick` | does not run |
+| a form | cannot be sent |
+| a link, also one in an SVG image, whatever its `target` and `rel` say | opens in a new tab, which cannot reach the frame or the CMS |
+| a link in a formula (MathML) | does nothing |
+| more text than fits | the frame scrolls. Beside the code editor, the frame and its label are as high as the editor, the frame at least 15rem. Below it, the frame is 15rem |
+
+Once the page is interactive, it follows the light or dark mode of the CMS, its scrollbar included. Until then it is empty
+and see-through.
+
+- Test: `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/MarkdownInput.browser.test.ts`, `packages/core/e2e/collections.test.ts`
+- Level: unit, e2e
 
 #### COLLECTIONS.EDITOR-11 · Lists
 
@@ -775,6 +794,7 @@ Read a decision's reasons before changing a statement it names.
 | D-17 | Reference fields carry their target collection in `x-reference` | CATALOG-5, EDITOR-4, DOCUMENT-8 | [why](collections.background.md#d-17) |
 | D-18 | The collection listing appends pages with `Show more` rather than numbered pages | LIST-1, LIST-9, STORAGE.BROWSER-15 | [why](collections.background.md#d-18) |
 | D-19 | The database searches the fields the developer marks, and the listing says how each one matches | CATALOG-4, DOCUMENT-9, LIST-7 | [why](collections.background.md#d-19) |
+| D-20 | The markdown preview is a sandboxed frame | EDITOR-10 | [why](collections.background.md#d-20) |
 
 ## Scenarios
 

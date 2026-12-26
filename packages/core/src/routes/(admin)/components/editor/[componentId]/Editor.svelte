@@ -10,8 +10,8 @@
    * chose, and an author could not mark a point worth returning to. Saving is now an act, performed
    * by the control in the panel, and this component is left doing the one thing it is named for.
    */
-  type Highlighting = 'markdown' | 'javascript' | 'typescript'
-  const HIGHLIGHTING: Highlighting[] = ['markdown', 'javascript', 'typescript']
+  type Highlighting = 'markdown' | 'javascript' | 'typescript' | 'liquid'
+  const HIGHLIGHTING: Highlighting[] = ['markdown', 'javascript', 'typescript', 'liquid']
 
   interface Props {
     code?: string;

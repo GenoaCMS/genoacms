@@ -16,6 +16,7 @@ interface Tool {
 const text = { type: 'string' }
 const identifier = { type: 'string', minLength: 1 }
 const version = { type: 'string', description: 'The version returned by the read that this change is based on.' }
+const language = { ...identifier, description: 'The language of a dynamic component; needed when several are configured.' }
 const position = { type: 'integer', minimum: 0, description: '0-based; the end when absent.' }
 
 const object = (properties: JsonSchema, required: string[]): JsonSchema =>
@@ -43,7 +44,7 @@ const tool = (name: string, description: string, inputSchema: JsonSchema, handle
 const toolRegistry: Tool[] = [
   tool('list_components', 'Lists the components with their publication.', object({}, []), components.listComponents),
   tool('get_component', 'Reads a component with its attributes in order, its publication and its version.', object({ uid: identifier }, ['uid']), components.getComponent),
-  tool('create_component', 'Registers a component.', object({ name: identifier, type: { enum: ['prebuilt', 'dynamic'] } }, ['name', 'type']), components.createComponent),
+  tool('create_component', 'Registers a component.', object({ name: identifier, type: { enum: ['prebuilt', 'dynamic'] }, language }, ['name', 'type']), components.createComponent),
   tool('update_component', 'Saves a component\'s name and its attributes, an ordered list.',
     object({ uid: identifier, version, name: identifier, attributes: { type: 'array', items: attributeInput } }, ['uid', 'version', 'name', 'attributes']), components.updateComponent),
   tool('get_component_source', 'Reads the source of a dynamic component with its signature and version.', object({ uid: identifier }, ['uid']), components.getComponentSource),

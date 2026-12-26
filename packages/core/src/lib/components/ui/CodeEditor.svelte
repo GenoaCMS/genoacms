@@ -1,11 +1,21 @@
 <script lang="ts">
   import { EditorView, basicSetup } from 'codemirror'
-  import { EditorState } from '@codemirror/state'
+  import { EditorState, type Extension } from '@codemirror/state'
   import { markdown } from '@codemirror/lang-markdown'
   import { javascript } from '@codemirror/lang-javascript'
+  import { liquid } from '@codemirror/lang-liquid'
+
+  type Language = 'markdown' | 'javascript' | 'typescript' | 'liquid'
+
+  const HIGHLIGHTERS: Record<Language, () => Extension> = {
+    markdown: () => markdown(),
+    javascript: () => javascript(),
+    typescript: () => javascript({ typescript: true }),
+    liquid: () => liquid()
+  }
 
   interface Props {
-    language?: 'markdown' | 'javascript' | 'typescript'
+    language?: Language
     value: string
     class?: string
     onvalue?: (v: string) => void
@@ -19,21 +29,12 @@
   }: Props = $props()
 
   const cmEditor = (node: HTMLDivElement) => {
-    let langExtension
-    if (language === 'typescript') {
-      langExtension = javascript({ typescript: true })
-    } else if (language === 'javascript') {
-      langExtension = javascript()
-    } else {
-      langExtension = markdown()
-    }
-
     const view = new EditorView({
       state: EditorState.create({
         doc: value,
         extensions: [
           basicSetup,
-          langExtension,
+          HIGHLIGHTERS[language](),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               const currentValue = update.state.doc.toString()

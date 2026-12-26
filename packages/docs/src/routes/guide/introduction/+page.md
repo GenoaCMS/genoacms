@@ -76,7 +76,7 @@ page altered in storage or on the way is refused rather than shown.
 A component is one of two kinds:
 
 - **Prebuilt.** The code lives in your application, written in its own language and framework. The CMS holds only a description of what the component accepts, so editors can place it on a page and fill it in, and your application supplies the code by name when it renders.
-- **Dynamic.** The code is written in the CMS, after your application has shipped. A [language adapter](/guide/language-adapters/) checks it against that language's rules and compiles it, and the compiled code is signed and published with the page. `@genoacms/language-adapter-ts` ships today. An adapter for another language, even C, plugs in the same way.
+- **Dynamic.** The code is written in the CMS, after your application has shipped. A [language adapter](/guide/language-adapters/) checks it against that language's rules and compiles it, and the compiled code is signed and published with the page. `@genoacms/language-adapter-ts` for TypeScript and `@genoacms/language-adapter-liquid` for [Liquid templates](/guide/liquid/) ship today. An adapter for another language, even C, plugs in the same way.
 
 Pages are rendered by a client SDK in your application. `@genoacms/sdk` verifies published pages,
 runs their dynamic components and calls your prebuilt ones. It works with no framework at all, and

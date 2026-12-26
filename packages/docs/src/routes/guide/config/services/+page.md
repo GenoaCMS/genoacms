@@ -351,24 +351,25 @@ permission it needs for that, though, would also let it shorten a retention set 
 
 ## Languages
 
-The languages components may be authored in, keyed by the language a component records.
+The languages components may be authored in, as a list with one adapter for each language.
 
 ```ts
 languages: {
-  providers: Record<string, LanguageProvider>
+  providers: LanguageProvider[]
 }
 ```
 
 ```ts
 languages: {
-  providers: {
-    typescript: languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
-  }
+  providers: [
+    languageProvider('@genoacms/language-adapter-ts', { target: 'es2020' })
+  ]
 }
 ```
 
-A component records its language, and GenoaCMS resolves the adapter from it, so several languages can
-coexist. See [adding a language](/guide/language-adapters).
+Each adapter declares its language, so the config does not name it. A component records its language,
+and GenoaCMS finds the adapter by it, so several languages can coexist. See
+[adding a language](/guide/language-adapters).
 
 ## Deployment
 
@@ -477,6 +478,8 @@ The loader reports every problem at once, each with the path of the offending fi
 | `config/not-an-object` | the default export is not a plain object |
 | `config/missing-stanza` | a required stanza is absent or not an object |
 | `config/missing-providers` | `authentication.providers` or `languages.providers` holds no provider |
+| `config/invalid-providers` | `languages.providers` is not a list |
+| `config/duplicate-language` | two adapters in `languages.providers` are for one language |
 | `config/invalid-provider-entry` | a provider entry is not `{ adapter, options }`; use the helpers |
 | `config/descriptor-not-found` | the adapter specifier cannot be loaded; is the package installed? |
 | `config/descriptor-invalid` | the module at the specifier is not an adapter descriptor |

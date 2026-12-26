@@ -30,7 +30,7 @@ export default defineConfig({
     defaultBucket: 'cms'
   },
   database: { providers: { postgres: databaseProvider('@genoacms/adapter-postgres', { host: 'localhost', database: 'genoacms', user: 'genoacms', password: secret('POSTGRES_PASSWORD') }) }, databases: { content: { provider: 'postgres', collections: [] } } },
-  languages: { providers: { typescript: languageProvider('@genoacms/language-adapter-ts', {}) } },
+  languages: { providers: [languageProvider('@genoacms/language-adapter-ts', {})] },
   deployment: { targets: { node: deploymentTarget('@genoacms/adapter-node', { outDir: 'build' }) } },
   authorization: { roles: { Administrator: [{ permission: '*', resource: '*' }] } },
   security: {}

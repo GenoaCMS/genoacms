@@ -13,8 +13,14 @@ interface AdapterDescriptor<Kind extends string, O extends object> {
   readonly validate?: (options: unknown) => string[]
 }
 
+/** The descriptor of a language adapter. */
+interface LanguageDescriptor<O extends object> extends AdapterDescriptor<'language', O> {
+  /** The language the adapter is for, such as 'typescript'. The runtime's instance has the same. */
+  readonly language: string
+}
+
 interface AdapterContext {
-  /** The provider's key in the config. For log lines and error messages, never for lookup. */
+  /** The provider's key in the config, or its language. For log lines and error messages, never for lookup. */
   readonly name: string
   /** Resources bound to this provider: bucket names for storage, database names for a database, otherwise empty. */
   readonly resources: readonly string[]
@@ -63,4 +69,4 @@ interface DeployContext {
 
 type DeployProcedure<O extends object> = (options: Resolved<O>, ctx: DeployContext) => Promise<void>
 
-export type { AdapterDescriptor, AdapterContext, AdapterRuntime, SvelteKitAdapterFactory, DeploymentDescriptor, DeployContext, DeployProcedure }
+export type { AdapterDescriptor, LanguageDescriptor, AdapterContext, AdapterRuntime, SvelteKitAdapterFactory, DeploymentDescriptor, DeployContext, DeployProcedure }

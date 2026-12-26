@@ -128,6 +128,13 @@ Superseded by D-44.
 to the published state, or building, must show that state.
 *Cost:* the site resolves a draft equal to the page it has published.
 
+### D-47
+
+**Markdown on a page keeps inline styles, and loses `style` and `form` elements (TREE-3).** RFC-0091.
+*Why:* F-51. Both act beyond the text they stand in: one restyles the page, the other sends what a visitor types elsewhere.
+Inline styles are how authors colour a word, and taking them away would cost more than it saves.
+*Cost:* an inline `position: fixed` can still cover the page. It runs no code, and it takes the permission to publish a page.
+
 ## Closed findings
 
 | # | Finding | State |
@@ -143,3 +150,4 @@ to the published state, or building, must show that state.
 | F-46 | *History.* **A linked page that storage failed to give was previewed as an empty link.** Breaks PREVIEW-1. Every failed read of a linked page was taken for a page without a preview URL, and later for one that does not exist, so an outage was hidden. The lookup of a page that does not exist named its storage object instead of the page. Found 2026-12-25 by S-5. | fixed by amending RFC-0072: only an absent page is left out, and any other failure fails the grant |
 | F-47 | *History.* **A link to a page named like a member of every object, such as `constructor`, was never looked up.** Breaks PREVIEW-1. The browser found the inherited member in `pageURLs` and took it for the URL. Found 2026-12-25 by S-5. | fixed by amending RFC-0072 |
 | F-50 | *History.* **With a browser clock more than 10 minutes ahead of the server's, the editor asked for grants without end.** Breaks PREVIEW-3. It compared its own clock with `issuedAt` and `expiresAt`, so it took every new grant for an old one. Corrected before S-5. | fixed by amending RFC-0072: a grant's age is measured in the browser alone |
+| F-51 | *History.* **A content editor can restyle or hide a visitor's whole page, or put a form on it that sends elsewhere.** Breaks nothing stated: TREE-3 says only that a `markdown` value is sanitized by DOMPurify. With its default settings, DOMPurify keeps `<style>` inside other content and `<form>` with any `action`, and Markdown lets both through. A dynamic component may not build a `style` for this very reason (SDK.D-18). Found 2026-12-25 by the check of the Liquid adapter's draft, and reproduced on the sanitizer alone, not on a page. | fixed, RFC-0091 (`8c07fd36`) |

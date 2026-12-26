@@ -34,7 +34,7 @@ export default defineConfig({
     defaultBucket: 'my-project-cms'
   },
   database: { providers: { firestore: databaseProvider('@genoacms/adapter-gcp/database', { projectId: 'my-project' }) }, databases: { main: { provider: 'firestore', collections: [] } } },
-  languages: { providers: { typescript: languageProvider('@genoacms/language-adapter-ts', {}) } },
+  languages: { providers: [languageProvider('@genoacms/language-adapter-ts', {})] },
   deployment: {
     targets: {
       gcp: deploymentTarget('@genoacms/adapter-gcp/deployment', { projectId: 'my-project', region: 'europe-west3' })

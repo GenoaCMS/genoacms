@@ -17,6 +17,9 @@ type AuthenticationProviderEntry<S extends string = string, O = unknown> = Provi
 
 type AuthenticationProviders = Record<string, AuthenticationProviderEntry>
 
+/** Language adapters, as a list: each adapter declares the language it is for. */
+type LanguageProviders = readonly ProviderEntry[]
+
 /** Signing in with passkeys core keeps itself (CONFIG.LOADER-25). */
 interface PasskeysConfig {
   /** The origin people open the CMS at, such as `https://cms.example.com`. */
@@ -138,7 +141,7 @@ interface SecurityConfig {
 type WebhooksConfig = Partial<WebhookSettings>
 
 interface Config<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
-  XP extends Providers, LP extends Providers, TP extends Providers> {
+  XP extends Providers, LP extends LanguageProviders, TP extends Providers> {
   authentication: {
     /** Offered on the login page in key order; the user chooses one (CONFIG.FILE-3). */
     providers: AP
@@ -170,7 +173,7 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
   }
   /** Optional: without it nothing is recorded. Exactly one provider when present (activity.md ACTIVITY.LOG-4). */
   logging?: { providers: Providers }
-  /** Keyed by the language name a component records. */
+  /** One adapter for each language components may be written in. */
   languages: { providers: LP }
   /** Optional: a config used only by the dev server needs no target. A build requires one. */
   deployment?: { targets: TP, default?: keyof TP & string }
@@ -182,13 +185,13 @@ interface Config<AP extends AuthenticationProviders, DP extends Providers, SP ex
 
 /** Identity function. Exists so provider keys are inferred and cross-references are checked. */
 function defineConfig<AP extends AuthenticationProviders, DP extends Providers, SP extends Providers,
-  XP extends Providers, LP extends Providers, TP extends Providers> (
+  XP extends Providers, LP extends LanguageProviders, TP extends Providers> (
   config: Config<AP, DP, SP, XP, LP, TP>): Config<AP, DP, SP, XP, LP, TP> {
   return config
 }
 
 /** A loaded config: provider options are plain JSON, references collapsed to their `$…` objects. */
-type SerializedConfig = Config<AuthenticationProviders, Providers, Providers, Providers, Providers, Providers>
+type SerializedConfig = Config<AuthenticationProviders, Providers, Providers, Providers, LanguageProviders, Providers>
 
 export { defineConfig }
-export type { Config, SerializedConfig, ProviderEntry, Providers, AuthenticationProviderEntry, AuthenticationProviders, AuthorizationConfig, PasskeysConfig, SecurityConfig, WebhooksConfig }
+export type { Config, SerializedConfig, ProviderEntry, Providers, AuthenticationProviderEntry, AuthenticationProviders, LanguageProviders, AuthorizationConfig, PasskeysConfig, SecurityConfig, WebhooksConfig }

@@ -28,7 +28,7 @@
         </PermissionGate>
         <SelectionToggle {selection} {entries} />
         <PermissionGate permission="components:register">
-            <CreateComponentSchema />
+            <CreateComponentSchema languages={data.languages} />
         </PermissionGate>
     {/snippet}
 </TopPanel>

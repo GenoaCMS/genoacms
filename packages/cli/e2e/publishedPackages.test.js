@@ -31,7 +31,7 @@ export default defineConfig({
     providers: { firestore: databaseProvider('@genoacms/adapter-gcp/database', { projectId: 'consumer', databaseId: '(default)' }) },
     databases: { main: { provider: 'firestore', collections: [] } }
   },
-  languages: { providers: { ts: languageProvider('@genoacms/language-adapter-ts', {}) } },
+  languages: { providers: [languageProvider('@genoacms/language-adapter-ts', {})] },
   deployment: {
     targets: {
       node: deploymentTarget('@genoacms/adapter-node', {}),

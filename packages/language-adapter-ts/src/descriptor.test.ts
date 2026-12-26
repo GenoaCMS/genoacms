@@ -1,10 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import descriptor from './descriptor.js'
+import runtime from './runtime.js'
 
 describe('the TypeScript language descriptor', () => {
   it('names its runtime', () => {
     expect(descriptor.kind).toBe('language')
     expect(descriptor.runtime).toBe('@genoacms/language-adapter-ts/runtime')
+  })
+
+  it('CONTRACT.ADAPTER-1: the descriptor and the runtime name the same language', async () => {
+    const instance = await runtime.create({}, { name: 'typescript', resources: [] })
+
+    expect(instance.language).toBe('typescript')
+    expect((descriptor as { language?: string }).language).toBe('typescript')
   })
 
   it('accepts no options or a target, and refuses anything else', () => {

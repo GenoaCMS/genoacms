@@ -46,6 +46,7 @@ flowchart LR
   build[Build and targets]
   contracts[Service contracts]
   identities[Identity stores]
+  liquid[Liquid language adapter]
   gcp[GCP adapters]
   aws[AWS adapters]
   minio[MinIO adapter]
@@ -63,6 +64,8 @@ flowchart LR
   collections -->|file pickers| storage
   collections -->|query: database contract| contracts
   components -->|document references| collections
+  components -->|templates, for their code| liquid
+  liquid -->|modules it runs| sdk
   collections & components & authz -->|verify, sign| signing
   signin -->|sign-ins under way| signing
   signin -->|"core's own provider"| passkeys
@@ -94,6 +97,7 @@ flowchart LR
   click collections "architecture/collections.md"
   click storage "architecture/storage.md"
   click components "architecture/components/README.md"
+  click liquid "architecture/language-adapter-liquid.md"
   click sdk "architecture/sdk.md"
   click frameworks "architecture/sdk.md"
   click demos "architecture/demos.md"
@@ -157,7 +161,7 @@ framework packages own nothing: they run inside the process of the site that lin
 
 | Document | Namespace | Codes | Subject | Conforms |
 | :-- | :-- | :-- | :-- | :-- |
-| [`architecture/configuration.md`](architecture/configuration.md) | `CONFIG` | `FILE`, `LOADER` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 28 statements, 27 naming tests (CONFIG.LOADER-23 in RFC-0065, CONFIG.LOADER-24 in RFC-0079, `auditing`); open finding CONFIG.F-31 |
+| [`architecture/configuration.md`](architecture/configuration.md) | `CONFIG` | `FILE`, `LOADER` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 28 statements, 27 naming tests (CONFIG.LOADER-23 in RFC-0065, CONFIG.LOADER-24 in RFC-0079, `auditing`); open finding CONFIG.F-31; the list of languages in RFC-0094, `auditing`. |
 | [`architecture/host.md`](architecture/host.md) | `HOST` | `SERVICE` | the host: provider construction, routing, the config's data | yes, since 2026-11-26: 9 statements, all naming tests |
 | [`architecture/secrets.md`](architecture/secrets.md) | `SECRETS` | `REFERENCE`, `DEVSTORE` | secret references, their resolution, the secrets provider, the development store | yes, since 2026-11-26: 17 statements, all naming tests |
 | [`architecture/build.md`](architecture/build.md) | `BUILD` | `RUN`, `ARTIFACT`, `VENDOR`, `NODE` | the facts Vite receives, the SvelteKit target, the artifact, vendoring, the Node target | yes, since 2026-11-26: 12 statements, 11 naming tests; open findings BUILD.F-33, BUILD.F-34 |
@@ -169,8 +173,9 @@ framework packages own nothing: they run inside the process of the site that lin
 | [`architecture/cli.md`](architecture/cli.md) | `CLI` | `COMMAND` | the `genoa` command: its commands, flags, messages and help | yes. 24 current statements, all naming a test (RFC-0074, RFC-0087 `auditing`). |
 | [`architecture/adapter-minio.md`](architecture/adapter-minio.md) | `MINIO` | `STORAGE` | the S3-compatible storage adapter, `adapter-minio` | yes. 13 statements, all naming a test (RFC-0037). |
 | [`architecture/storage.md`](architecture/storage.md) | `STORAGE` | `BUCKET`, `BROWSER` | storage in core: the permission-checked user layer, the storage browser and its picker mode | yes. 23 current statements, all naming a test (RFC-0038, RFC-0040, RFC-0041 `auditing`). |
-| [`architecture/collections.md`](architecture/collections.md) | `COLLECTIONS` | `CATALOG`, `DOCUMENT`, `LIST`, `EDITOR`, `PICKER` | collections in core: the catalog, the document service with field masking, the listing and its selection, the document page and editor, the pickers | yes. 41 current statements, all naming a test (RFC-0041, RFC-0076, RFC-0077 `auditing`). |
+| [`architecture/collections.md`](architecture/collections.md) | `COLLECTIONS` | `CATALOG`, `DOCUMENT`, `LIST`, `EDITOR`, `PICKER` | collections in core: the catalog, the document service with field masking, the listing and its selection, the document page and editor, the pickers | yes. 41 current statements, all naming a test (RFC-0041, RFC-0076, RFC-0077, RFC-0091 `auditing`). |
 | [`architecture/components/`](architecture/components/README.md) | `COMPONENTS` | `CATALOG`, `CODE`, `HISTORY`, `PUBLICATION`, `PAGE`, `TREE`, `PREVIEW` | components and pages in core: the catalog of headers, dynamic components' source, the editing history, publication, page entries, the published page tree and the preview of a saved page | yes. 57 current statements, all naming a test; RFC-0045 gave the screens' statements `e2e` tests; COMPONENTS.CATALOG-13, COMPONENTS.CATALOG-14, COMPONENTS.PAGE-14 to COMPONENTS.PAGE-17 and COMPONENTS.TREE-5 in RFC-0064 `auditing`; COMPONENTS.PAGE-18 and COMPONENTS.TREE-6 in RFC-0065 `auditing`; COMPONENTS.CATALOG-15 and the changes of RFC-0066 in RFC-0066 `auditing`; COMPONENTS.PREVIEW-1 to COMPONENTS.PREVIEW-5 in RFC-0069 `auditing`. |
+| [`architecture/language-adapter-liquid.md`](architecture/language-adapter-liquid.md) | `LIQUID` | `ADAPTER`, `TEMPLATE`, `VALUE`, `OUTPUT`, `FILTER` | dynamic components written as Liquid templates: the translation to a JavaScript module, the tags, values, output and filters | yes. 25 current statements, all naming a test (RFC-0093 `auditing`). |
 | [`architecture/authorization.md`](architecture/authorization.md) | `ACCESS` | `SCREEN`, `GRANT`, `MANIFEST`, `DECLARATION`, `RESOLUTION`, `CHANGE`, `CHECK` | authorization in core: the permission model, the signed manifests, Tier-1 declarations, resolution, administration, enforcement, the roles screen | yes. ACCESS.SCREEN's 5 statements name a test at `e2e` (RFC-0045); the other 26, written from the code on 2026-11-20, are `unverified`; ACCESS.F-3 to ACCESS.F-13 open. |
 | [`architecture/webhooks.md`](architecture/webhooks.md) | `WEBHOOKS` | `EVENT`, `DELIVERY`, `SETTINGS` | page webhooks: the signed page event, its delivery inside the build, the record of a failed delivery and resending it, the delivery settings and their screen | yes. 13 current statements, all naming a test (RFC-0065 `auditing`). |
 | [`architecture/signing.md`](architecture/signing.md) | `SIGNING` | `ENVELOPE`, `REGISTRY`, `VERIFY`, `POLICY`, `SCREEN` | signing in core: the envelope, the key manifest and key files, verification by a consumer, the security policy, the key registry screen | yes. Every statement names its tests: SIGNING.SCREEN at `e2e` (RFC-0045), SIGNING.ENVELOPE, SIGNING.REGISTRY and SIGNING.VERIFY at `unit` (RFC-0048; SIGNING.VERIFY-4 in RFC-0065 `auditing`), SIGNING.POLICY at `unit` and `e2e` (RFC-0049, RFC-0065 `auditing`), SIGNING.REGISTRY-7 at `unit` (RFC-0053 `auditing`). |
@@ -195,7 +200,7 @@ What the Specifications cover, measured against the reproducibility principle
 | GCP | `adapter-gcp`, `sveltekit-adapter-cloud-run-functions` | `adapter-gcp/` | covered; open findings: GCP.F-9 (needs paging in the contract first), GCP.F-31 (the database conformance suite, CONTRACT.F-7); GCP.F-47 fixed (RFC-0077, `auditing`); GCP.F-43 to GCP.F-45 fixed (RFC-0073, `auditing`); GCP.F-40 fixed (RFC-0063, `auditing`) |
 | AWS | `adapter-aws` | `adapter-aws/` | covered; open finding AWS.F-28 (AWS.F-1 to AWS.F-26 fixed, RFC-0026; AWS.F-29, RFC-0063 `auditing`) |
 | Other adapters | `adapter-postgres`, `authentication-adapter-array` | `contracts/adapter-model.md` (the adapter model only), RFC-0009, RFC-0010 | partial: behavior per service is in RFCs only. |
-| Language adapter and script sandbox | `language-adapter-ts`, `internal` | RFC-0011 | partial |
+| Language adapters and script sandbox | `language-adapter-ts`, `internal`; `language-adapter-liquid` | `language-adapter-liquid.md`, RFC-0011 | Liquid specified and tested at `unit`, `integration` and `e2e` (RFC-0093 `auditing`); the TypeScript adapter partial, in RFC-0011 only |
 | Core: authentication and sessions | `core` (`auth/`) | `contracts/authentication.md`: the login page, sign-in in steps and its failure limits (RFC-0079 `auditing`), session revalidation and the admin area's guard (CONTRACT.SIGNIN-12); which session the cookie may name (CONTRACT.SIGNIN-19); the session family, tokens and the rest of the cookie: none | partial |
 | Core: passkeys | `core`, `config`, `cli` | `passkeys.md` (PASSKEYS.KEY); `configuration.md` CONFIG.LOADER-25; `cli.md` CLI.COMMAND-23, CLI.COMMAND-24 | specified and tested at `unit` and `e2e` (RFC-0086 to RFC-0090 `auditing`) |
 | Core: authorization, roles, grants | `core` (`authorization/`) | `authorization.md` (ACCESS.SCREEN, ACCESS.GRANT, ACCESS.MANIFEST, ACCESS.DECLARATION, ACCESS.RESOLUTION, ACCESS.CHANGE, ACCESS.CHECK) | specified, mostly `unverified`: no test carries the new IDs; the security policy document: none |
@@ -205,7 +210,7 @@ What the Specifications cover, measured against the reproducibility principle
 | Core: collections, database UI | `core` (`database/`, `collections/` routes, `@genoacms/contracts/schemas`) | `collections.md` | specified; all 41 current statements name tests; open findings among COLLECTIONS.F-5, COLLECTIONS.F-9, COLLECTIONS.F-19, COLLECTIONS.F-20, COLLECTIONS.F-25, COLLECTIONS.F-26 |
 | Core: storage browser | `core` (`storage/`, routes) | `storage.md` | specified; all 22 statements name tests; STORAGE.F-1 to STORAGE.F-6 and STORAGE.F-8 to STORAGE.F-10 fixed (RFC-0038), STORAGE.F-12 (RFC-0040), STORAGE.F-7 mitigated |
 | MinIO | `adapter-minio` | `adapter-minio.md` | specified; conforms (RFC-0037), tested against RustFS, in CI too |
-| Core: pages, components, publication, editor | `core` (`components/`, routes) | `components/` | specified from the code; all 57 statements name tests; open findings COMPONENTS.F-3, COMPONENTS.F-9, COMPONENTS.F-10, COMPONENTS.F-12 to COMPONENTS.F-16, COMPONENTS.F-18 and COMPONENTS.F-21; COMPONENTS.F-1, COMPONENTS.F-2, COMPONENTS.F-4 to COMPONENTS.F-8, COMPONENTS.F-11 and COMPONENTS.F-17 fixed (RFC-0039), COMPONENTS.F-36 fixed (RFC-0069) |
+| Core: pages, components, publication, editor | `core` (`components/`, routes) | `components/` | specified from the code; all 57 statements name tests; open findings COMPONENTS.F-3, COMPONENTS.F-9, COMPONENTS.F-10, COMPONENTS.F-12 to COMPONENTS.F-15, COMPONENTS.F-18 and COMPONENTS.F-21; COMPONENTS.F-1, COMPONENTS.F-2, COMPONENTS.F-4 to COMPONENTS.F-8, COMPONENTS.F-11 and COMPONENTS.F-17 fixed (RFC-0039), COMPONENTS.F-36 fixed (RFC-0069) |
 | Core: page webhooks | `core` (`webhooks/`, routes), `config`, `sdk` | `webhooks.md`; `components/` COMPONENTS.PAGE-18, COMPONENTS.TREE-6; `signing.md` SIGNING.POLICY-1, SIGNING.VERIFY-4 | specified and tested at `unit` and `e2e` (RFC-0065 `auditing`) |
 | Core: the activity record | `core`, `contracts` | `activity.md`, `contracts/logging.md` | specified, **New**: write-only signed forensic trail over the `logging` contract; dashboard keeps its client-side recent-items list |
 | Consumer SDK | `sdk`, `svelte`, `react`, `vue` | `sdk.md` (SDK.INIT, SDK.READ, SDK.PUBLICATION, SDK.RESOLVE, SDK.RENDER, SDK.FRAMEWORK, SDK.PREVIEW); `signing.md`: verification by a consumer (SIGNING.VERIFY) | specified: SIGNING.VERIFY at `unit` (RFC-0048, RFC-0065 `auditing`); `sdk.md` at `unit` (RFC-0064, RFC-0066 to RFC-0068 `auditing`), the preview channel's `e2e` wanted |

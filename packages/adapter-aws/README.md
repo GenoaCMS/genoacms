@@ -33,7 +33,7 @@ export default defineConfig({
     defaultBucket: 'my-company-cms'
   },
   database: { providers: { dynamodb: databaseProvider('@genoacms/adapter-aws/database', { region: 'eu-central-1' }) }, databases: { main: { provider: 'dynamodb', collections: [] } } },
-  languages: { providers: { typescript: languageProvider('@genoacms/language-adapter-ts', {}) } },
+  languages: { providers: [languageProvider('@genoacms/language-adapter-ts', {})] },
   deployment: {
     targets: {
       aws: deploymentTarget('@genoacms/adapter-aws/deployment', {
