@@ -164,9 +164,8 @@ provider is allowed, found <n>`.
 `languages` is the list of the languages the adapters of `languages.providers` declare (SERVICE-5), in the order of the config,
 read from the manifest as SERVICE-6 says. Reading it constructs no adapter.
 
-- Test: none yet
+- Test: `packages/config/src/host/host.test.ts`
 - Level: unit
-- State: new (RFC-0092)
 
 ## Decisions
 

@@ -126,18 +126,20 @@ read or written, saving a header of either kind also enforces CATALOG-15 (Prop n
 
 #### COMPONENTS.CATALOG-6 · Registering a component
 
-The remote command `createComponent({ name, type })` validates its argument: `name` a non-empty
-string, `type` `prebuilt` or `dynamic`, nothing else. It creates a header with a new random UUID,
-the given name and type, no attributes and an empty `attributeOrder`. A dynamic component also gets
-a source definition (CODE-1). It answers:
+The remote command `createComponent({ name, type, language })` validates its argument: `name` a non-empty
+string, `type` `prebuilt` or `dynamic`, `language` a non-empty string that only a `dynamic` one may have,
+nothing else. It creates a header with a new random UUID, the given name and type, no attributes and an
+empty `attributeOrder`. A dynamic component also gets a source definition in its language (CODE-1, CODE-6).
+It answers:
 
 | Case | Result |
 | :-- | :-- |
 | an invalid argument | `{ status: 'fail', text: 'Invalid data' }` |
+| a language refused by CODE-6 | `{ status: 'fail', text }` with its message |
 | created | `{ status: 'success', text: 'Component created', uid }` |
 | a permission denial | thrown |
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CATALOG-7 · Reading the catalog
@@ -338,15 +340,15 @@ Read a decision's reasons before changing a statement it names.
 
 ### COMPONENTS.J-1a · A user registers a component and gives it attributes
 
-CATALOG-6, CATALOG-7, CATALOG-3, CATALOG-8.
+CATALOG-6, CODE-6, CATALOG-7, CATALOG-3, CATALOG-8.
 
 ```mermaid
 sequenceDiagram
   actor U as User
   participant R as Registrar
   participant S as Default bucket
-  U->>R: createComponent name, type (CATALOG-6)
-  R->>S: write the header, and a source definition when dynamic (CATALOG-1, CATALOG-6)
+  U->>R: createComponent name, type, and a language when there are several (CATALOG-6, CODE-6)
+  R->>S: write the header, and a source definition when dynamic (CATALOG-1, CODE-1)
   R-->>U: Component created, uid
   U->>R: /components/registrar
   R-->>U: every valid header (CATALOG-7)

@@ -545,12 +545,12 @@ flowchart LR
 | COMPONENTS.CATALOG-14 · Choosing the accepted collections | unit, e2e | COMPONENTS.J-1c | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-15 · Prop names | unit, e2e | COMPONENTS.J-1d, COMPONENTS.J-3d | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-16 · A component identifier is one name | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
-| COMPONENTS.CODE-1 · A source definition | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-1 · A source definition | unit | COMPONENTS.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-2 · Opening a component's source | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-6 · A component's language (new) | unit, e2e | LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
@@ -790,7 +790,7 @@ flowchart LR
 | HOST.SERVICE-7 · Closing | unit | — | [architecture/host.md](architecture/host.md) |
 | HOST.SERVICE-8 · The host ships inside the server bundle | unit | — | [architecture/host.md](architecture/host.md) |
 | HOST.SERVICE-9 · The logging provider | unit | — | [architecture/host.md](architecture/host.md) |
-| HOST.SERVICE-10 · Configured languages (new) | unit | — | [architecture/host.md](architecture/host.md) |
+| HOST.SERVICE-10 · Configured languages | unit | — | [architecture/host.md](architecture/host.md) |
 | IDENTITY.PASSWORD-1 · Password bytes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.PASSWORD-2 · Hash string (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.PASSWORD-3 · New hashes (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |

@@ -341,8 +341,8 @@ can be saved back through TOOL-4 without losing prop names. An unknown `uid` fai
 
 #### AGENT.TOOL-3 · Creating a component
 
-`create_component({ name, type })` registers a component as `components.md` COMPONENTS.CATALOG-6 does, and returns
-`{ uid, version }`.
+`create_component({ name, type, language? })` registers a component as `components.md` COMPONENTS.CATALOG-6 does, and returns
+`{ uid, version }`. A refused language answers the message of COMPONENTS.CODE-6.
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit, e2e

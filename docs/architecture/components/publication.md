@@ -28,7 +28,6 @@ flowchart LR
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| F-16 | **A dynamic component is always created in `typescript` (CODE-1).** No operation sets or changes `language`. | open; RFC-0092 |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 
@@ -48,10 +47,10 @@ interface ComponentDefinition {
 }
 ```
 
-A dynamic component is created with `language: 'typescript'` and every other field empty. A stored
+A dynamic component is created with the `language` of CODE-6 and every other field empty. A stored
 definition that does not match fails the read with `Invalid component definition: <uid>`.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`
 - Level: unit
 
 #### COMPONENTS.CODE-2 · Opening a component's source
@@ -138,9 +137,8 @@ Checking it constructs no adapter. A refusal writes nothing, and to an agent it 
 (`agent-access.md` AGENT.ENDPOINT-4). The dialog that creates a dynamic component offers the languages to choose from when several
 are configured, with none chosen beforehand, and does not ask when there is one. The code editor shows the component's language.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/editor/languageChoice.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts`, `packages/core/src/routes/(admin)/components/editor/[componentId]/ComponentBodyEditor.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0092)
 
 ### History
 

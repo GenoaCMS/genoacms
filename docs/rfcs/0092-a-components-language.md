@@ -2,8 +2,8 @@
 type: rfc
 number: 92
 title: A component's language
-status: draft
-commits: []
+status: auditing
+commits: [9349a0fb, f2bb81f5]
 audit: []
 depends: [94]
 architecture: [architecture/components/publication.md, architecture/components/catalog.md, architecture/host.md, architecture/agent-access.md]
