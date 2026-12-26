@@ -220,8 +220,11 @@ digits or `-`. An attribute's is a letter or `_`, then letters, digits, `_`, `-`
 out. These are `syntax`:
 
 - a doctype, a front matter (`---`), and a comment without an end;
-- a missing or stray closing tag, any other name, and anything else in a tag, such as `<a =x>`;
-- an expression that is not valid Liquid, and a template nested too deeply to be read.
+- a missing or stray closing tag, and one written in another case than its opening tag, such as `<p></P>`;
+- any other name, and anything else in a tag, such as `<a =x>`;
+- a value without quotes that a Liquid tag follows directly, such as `title=a{% if b %}c{% endif %}`;
+- an expression that is not valid Liquid;
+- elements, tags, conditions and lookups inside one another more than 500 deep, or too deep for the parser.
 
 #### LIQUID.TEMPLATE-3 · Variables
 
@@ -366,7 +369,7 @@ space. Otherwise it returns a fragment, which may be empty.
 #### LIQUID.FILTER-1 · Applying filters
 
 Filters apply from left to right. Each takes the arguments its table lists, and those in brackets MAY be left out. Other
-arguments are `filter-arguments`. What a filter gets is first made into the kind it works on:
+arguments, and one named twice, are `filter-arguments`. What a filter gets is first made into the kind it works on:
 
 | Kind | Made from |
 | :-- | :-- |
@@ -513,7 +516,7 @@ It never imports `@genoacms/language-adapter-ts` (LIQUID.D-2). The descriptor lo
 ### The way of a template
 
 ```ts
-// read.ts — the only module that imports the parser
+// read.ts — only it and the modules of read/ import the parser
 export function readTemplate (source: string): { template: Content[], diagnostics: Located[] }
 // check/index.ts
 export function checkTemplate (template: Content[], shape: ComponentShape): Located[]
@@ -571,7 +574,7 @@ type Expression =
   | { kind: 'lookup', offset: number, name: string, members: Expression[] }
 
 interface Filtered { expression: Expression, filters: Filter[] }
-interface Filter { offset: number, name: string, positional: Expression[], named: Record<string, Expression> }
+interface Filter { offset: number, name: string, positional: Expression[], named: Array<{ name: string, value: Expression }> }
 
 type Condition =
   | { kind: 'and' | 'or', left: Condition, right: Condition }
@@ -626,12 +629,13 @@ A neighbour's dash is its `whitespaceStart` before it. After it, it is `delimite
 | :-- | :-- |
 | `check/names.ts` | LIQUID.TEMPLATE-3. The names assigned are collected as the template is walked, in its order |
 | `check/filters.ts` | LIQUID.FILTER-1, LIQUID.FILTER-6. One table, `FILTERS: Record<FilterName, FilterRule>`, says what each takes |
-| `check/attributes.ts` | LIQUID.OUTPUT-4. An address made of text and outputs is checked by the text before the first output, when that is enough to decide |
-| `check/children.ts` | LIQUID.OUTPUT-3. The names that hold children are collected as `check/bounds.ts` collects its names |
+| `check/attributes.ts`, `check/addresses.ts` | LIQUID.OUTPUT-4. An address made of text and outputs is checked by the text before its first output, through each branch and loop. What is left open is decided when it is rendered |
+| `check/children.ts` | LIQUID.OUTPUT-3 |
 | `check/bounds.ts` | LIQUID.ADAPTER-6 |
+| `check/flow.ts` | Which attributes can reach a name, for the last two |
 
-`check/bounds.ts` knows for each name the `number` attributes and whether `passthrough` can reach it, and whether a filter or `capture`
-is on the way. It repeats the walk until nothing is added, so that an `assign` at the end of a loop counts at its start.
+`check/flow.ts` links the names, and carries on along the links what reaches one, until nothing is added. So an `assign` at the end of a loop
+counts at its start. For `check/bounds.ts` that is each `number` attribute, with or without a filter or `capture` on the way, and `passthrough`.
 
 ### The module
 
@@ -743,6 +747,8 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.TEMPLATE-1: a tag out of place is refused: $name` | Each case the statement and LIQUID.OUTPUT-3 list, a second `else`, and `{% IF x %}` alone | `analyze` | `syntax`, and `unsupported-tag` for the last |
 | `LIQUID.TEMPLATE-2: a template that is not whole is refused: $name` | Each case the statement lists, an element opened in one branch and closed in another, `<div/>`, `<p>a<p>b` | `analyze` | `syntax` at the fault |
 | `LIQUID.TEMPLATE-2: what the parser drops from a tag is refused: $name` | `<a =x>`, `<a "y">`, `<a b="1" = c>`, `<a / b>` | `analyze` | `syntax` |
+| `LIQUID.TEMPLATE-2: a tag may be written closely or widely: $name` | Dashes, no space, line breaks | `analyze` | None |
+| `LIQUID.TEMPLATE-2: 500 deep is accepted, and one more is not: $name` | Elements, and members of members | `analyze` | None, then one `syntax` |
 | `LIQUID.TEMPLATE-2: 3000 nested elements are refused, not thrown` | Such a template | `analyze` | One `syntax` |
 | `LIQUID.TEMPLATE-3: a name is known where the statement says: $name` | Before and after `assign`, after the branch and the loop, the loop variable and `forloop` inside and outside | `analyze` | None, or `unknown-variable` |
 | `LIQUID.TEMPLATE-3: a reserved name cannot be given: $name` | `passthrough` and `forloop`, by `assign`, `capture` and `for` | `analyze` | `reserved-variable` |
@@ -751,7 +757,9 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.OUTPUT-3: a child outside its place is refused: $name` | A slot, an item, `first`, a loop variable, an assigned name, each in an attribute, a filter and `capture`; `cards \| first \| upcase` | `analyze` | `misplaced-child` |
 | `LIQUID.OUTPUT-4: an attribute that could run a script is refused: $name` | `onclick`, `ONCLICK`, `onfoo`, `srcdoc` | `analyze` | `refused-attribute` |
 | `LIQUID.OUTPUT-4: a script address written out is refused: $name` | Each attribute; capitals, `&#106;`, `&Tab;`, a line break, a space before, `vbscript:`, and text before an output | `analyze` | `script-url` |
+| `LIQUID.OUTPUT-4, LIQUID.TEMPLATE-2: an address in 400 nested loops is checked in under a second` | A harmless one, and one that is not | `analyze` | None, then `script-url` |
 | `LIQUID.FILTER-1: arguments that a filter does not take are refused: $name` | Each filter with one too many, one too few where it needs one, and an unknown name | `analyze` | `filter-arguments` |
+| `LIQUID.FILTER-1, LIQUID.ADAPTER-4: an argument named twice is one fault: $name` | A known filter, and an unknown one | `analyze` | One `filter-arguments`, and one `unknown-filter` |
 | `LIQUID.FILTER-6: a format that is not supported is refused: $name` | `%Z`, `%-`, a single `%`, a variable | `analyze` | `date-format` |
 
 ### `packages/language-adapter-liquid/src/bounds.test.ts` (unit)

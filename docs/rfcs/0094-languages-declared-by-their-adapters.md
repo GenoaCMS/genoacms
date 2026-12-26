@@ -253,9 +253,10 @@ Both pass with the present loader too.
 | `HOST.SERVICE-5, HOST.SERVICE-2: a language is found by what its adapter declares` | Two languages | `language` of the second, twice | Its adapter, constructed once, with `name` its language. The first was not loaded |
 | `HOST.SERVICE-5: explains an unconfigured language` | Two, and none configured | `language('kotlin')` | Both exact messages, the languages in the order of the config, and nothing was loaded |
 | `HOST.SERVICE-5: refuses a runtime for another language than its descriptor declares` | A runtime for `kotlin` | `language('typescript')` | `language/mismatch` with the exact message |
+| `HOST.SERVICE-5, HOST.SERVICE-2: a refused runtime is constructed again at the next call` | A runtime for `kotlin`, then one for `typescript` | `language('typescript')`, twice | A refusal, then the adapter |
 | `HOST.SERVICE-3, HOST.SERVICE-5: a failure names the language's place in the config` | An option that is an `env()` reference to nothing | `language` | The message holds `languages.providers[1].options` |
 
-The present test of HOST.SERVICE-5 goes. These four replace it.
+The present test of HOST.SERVICE-5 goes. These replace it.
 
 ### `packages/contracts/src/adapter.test-d.ts` (unit)
 
@@ -286,7 +287,7 @@ pnpm --filter @genoacms/config run test
 pnpm --filter @genoacms/config run check
 pnpm --filter @genoacms/language-adapter-ts run test
 pnpm --filter @genoacms/language-adapter-ts run build   # core reads the built descriptor
-pnpm --filter @genoacms/cli run test
+pnpm --filter @genoacms/cli exec vitest run src   # its e2e test rebuilds the packages, so it runs alone
 pnpm --filter @genoacms/core run test:unit
 GENOA_CONFIG=$PWD/packages/core/genoa.config/test.ts pnpm --filter @genoacms/core run check
 node docs/tools/check-docs.mjs docs   # 0 error(s)

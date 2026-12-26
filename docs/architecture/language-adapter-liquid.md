@@ -253,8 +253,11 @@ digits or `-`. An attribute's is a letter or `_`, then letters, digits, `_`, `-`
 out. These are `syntax`:
 
 - a doctype, a front matter (`---`), and a comment without an end;
-- a missing or stray closing tag, any other name, and anything else in a tag, such as `<a =x>`;
-- an expression that is not valid Liquid, and a template nested too deeply to be read.
+- a missing or stray closing tag, and one written in another case than its opening tag, such as `<p></P>`;
+- any other name, and anything else in a tag, such as `<a =x>`;
+- a value without quotes that a Liquid tag follows directly, such as `title=a{% if b %}c{% endif %}`;
+- an expression that is not valid Liquid;
+- elements, tags, conditions and lookups inside one another more than 500 deep, or too deep for the parser.
 
 - Test: none yet
 - Level: unit
@@ -453,7 +456,7 @@ space. Otherwise it returns a fragment, which may be empty.
 #### LIQUID.FILTER-1 · Applying filters
 
 Filters apply from left to right. Each takes the arguments its table lists, and those in brackets MAY be left out. Other
-arguments are `filter-arguments`. What a filter gets is first made into the kind it works on:
+arguments, and one named twice, are `filter-arguments`. What a filter gets is first made into the kind it works on:
 
 | Kind | Made from |
 | :-- | :-- |
