@@ -213,17 +213,15 @@ describe('loader rules', () => {
     expect(codesAt(await issuesOf(config))).toContain('config/secrets-provider-count secrets.providers')
   })
 
-  it('CONFIG.LOADER-1, CONFIG.LOADER-9: empty secrets, authentication, and languages stanzas are refused', async () => {
+  it('CONFIG.LOADER-1, CONFIG.LOADER-9: empty secrets and authentication stanzas are refused', async () => {
     const noProvider = (stanza: string) => ({ code: 'config/missing-providers', path: `${stanza}.providers`, message: 'at least one provider is required' })
     for (const emptied of [{}, { providers: {} }, { providers: 'none' }]) {
       clearLoadCache()
       const config = baseConfig()
       config.authentication = { cookieName: '__session', ...emptied }
-      config.languages = emptied
       config.secrets = emptied
       expect(await issuesOf(config)).toEqual([
         noProvider('authentication'),
-        noProvider('languages'),
         { code: 'config/secrets-provider-count', path: 'secrets.providers', message: 'exactly one provider is allowed, found 0' }
       ])
     }
@@ -630,7 +628,7 @@ describe('the passkeys stanza', () => {
     clearLoadCache()
     expect(await issuesOf(withAuthentication({ passkeys }))).toEqual([missing])
     clearLoadCache()
-    expect(await issuesOf({ ...withPasskeys(passkeys), languages: { providers: {} } }))
+    expect(await issuesOf({ ...withPasskeys(passkeys), languages: { providers: [] } }))
       .toEqual([{ ...missing, path: 'languages.providers' }])
   })
 
@@ -658,5 +656,111 @@ describe('the passkeys stanza', () => {
       config.authentication.providers.passkey = config.authentication.providers.array
       expect(await issuesOf(config)).toEqual([reserved])
     }
+  })
+})
+
+const TYPESCRIPT = { adapter: 'fake-language', options: {} }
+const LIQUID = { adapter: 'fake-liquid-language', options: {} }
+
+function withLanguages (providers: unknown): Record<string, any> {
+  return { ...baseConfig(), languages: { providers } }
+}
+
+const languagePackage = (descriptor: string): Partial<ProjectSpec> => ({
+  packages: { ...fakeAdapters(), 'fake-other-language': adapterPackage(`export default ${descriptor}\n`) }
+})
+
+describe('the languages stanza', () => {
+  it.fails('CONFIG.LOADER-1, CONFIG.LOADER-17: languages are a list, and the manifest has the language each adapter declares', async () => {
+    const { root } = project({ config: configSource(withLanguages([TYPESCRIPT, LIQUID])) })
+
+    const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+    expect(manifest.config.languages.providers).toEqual([TYPESCRIPT, LIQUID])
+    const declared = Object.entries(manifest.adapters)
+      .filter(([, record]) => Object.hasOwn(record, 'language'))
+      .map(([specifier, record]) => [specifier, (record as { language?: string }).language])
+    expect(Object.fromEntries(declared)).toEqual({ 'fake-language': 'typescript', 'fake-liquid-language': 'liquid' })
+  })
+
+  it.each([
+    { name: 'absent', languages: {} },
+    { name: 'an empty list', languages: { providers: [] } }
+  ])('CONFIG.LOADER-1: a languages stanza without a provider is refused: $name', async ({ languages }) => {
+    expect(await issuesOf({ ...baseConfig(), languages })).toEqual([
+      { code: 'config/missing-providers', path: 'languages.providers', message: 'at least one provider is required' }
+    ])
+  })
+
+  it('CONFIG.LOADER-1, CONFIG.LOADER-2: a languages stanza without a provider is refused: undefined', async () => {
+    const { root } = project({
+      config: `const config = ${JSON.stringify(baseConfig())}\nconfig.languages = { providers: undefined }\nexport default config\n`
+    })
+
+    await expect(loadConfig({ root, mode: 'development', onWarning: silent })).rejects.toMatchObject({
+      issues: [
+        { code: 'config/missing-providers', path: 'languages.providers', message: 'at least one provider is required' },
+        { code: 'config/not-serializable', path: 'languages.providers', message: 'is undefined: remove the key or give it a value' }
+      ]
+    })
+  })
+
+  it.fails.each([
+    { name: 'the record of before', providers: { typescript: TYPESCRIPT } },
+    { name: 'an empty record', providers: {} },
+    { name: 'a text', providers: 'fake-language' },
+    { name: 'null', providers: null }
+  ])('CONFIG.LOADER-1: languages that are no list are refused: $name', async ({ providers }) => {
+    expect(await issuesOf(withLanguages(providers))).toEqual([{
+      code: 'config/invalid-providers',
+      path: 'languages.providers',
+      message: 'must be an array of languageProvider() entries: each adapter declares its own language'
+    }])
+  })
+
+  it.fails('CONFIG.LOADER-1, CONFIG.LOADER-3, CONFIG.LOADER-4: an issue of a language names its index', async () => {
+    const picky = languagePackage("{ kind: 'language', language: 'picky', runtime: 'fake-other-language/runtime', validate: () => ['target must be a non-empty string'] }")
+    const second = async (entry: unknown): Promise<string[]> => {
+      clearLoadCache()
+      return codesAt(await issuesOf(withLanguages([TYPESCRIPT, entry]), 'development', picky))
+    }
+
+    expect(await second({ adapter: 'fake-liquid-language' })).toEqual(['config/invalid-provider-entry languages.providers[1]'])
+    expect(await second({ adapter: 'fake-storage', options: { projectId: 'p' } })).toEqual(['config/kind-mismatch languages.providers[1].adapter'])
+    expect(await second({ adapter: 'fake-other-language', options: {} })).toEqual(['config/invalid-options languages.providers[1].options'])
+  })
+
+  it.fails("CONFIG.LOADER-12: a language's place in the list is no integer key", async () => {
+    expect(await issuesOf(withLanguages([TYPESCRIPT, LIQUID]))).toEqual([])
+  })
+
+  const RUNTIME_REASON = 'runtime must be a non-empty bare specifier'
+  const LANGUAGE_REASON = 'language must be a non-empty string'
+
+  it.fails.each([
+    { name: 'absent', descriptor: "{ kind: 'language', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'empty', descriptor: "{ kind: 'language', language: '', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'a number', descriptor: "{ kind: 'language', language: 5, runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'absent, and no runtime either', descriptor: "{ kind: 'language' }", reasons: `${RUNTIME_REASON}; ${LANGUAGE_REASON}` }
+  ])('CONFIG.LOADER-16: a language descriptor without its language is refused: $name', async ({ descriptor, reasons }) => {
+    const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
+
+    expect(await issuesOf(config, 'development', languagePackage(descriptor))).toEqual([{
+      code: 'config/descriptor-invalid',
+      path: 'languages.providers[0].adapter',
+      message: `fake-other-language: ${reasons}`
+    }])
+  })
+
+  it.fails('CONFIG.LOADER-26: two adapters for one language are refused', async () => {
+    const second = languagePackage("{ kind: 'language', language: 'typescript', runtime: 'fake-other-language/runtime' }")
+    const config = withLanguages([TYPESCRIPT, { adapter: 'fake-other-language', options: {} }, TYPESCRIPT])
+    const duplicate = (index: number, specifier: string): ConfigIssue => ({
+      code: 'config/duplicate-language',
+      path: `languages.providers[${index}].adapter`,
+      message: `${specifier} is for 'typescript', and so is languages.providers[0]`
+    })
+
+    expect(await issuesOf(config, 'development', second)).toEqual([duplicate(1, 'fake-other-language'), duplicate(2, 'fake-language')])
   })
 })
