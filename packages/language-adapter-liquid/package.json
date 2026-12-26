@@ -1,0 +1,56 @@
+{
+  "name": "@genoacms/language-adapter-liquid",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Liquid language adapter for GenoaCMS: compiles a component written as a Liquid template to a JavaScript module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GenoaCMS/genoacms.git",
+    "directory": "packages/language-adapter-liquid"
+  },
+  "author": {
+    "name": "Filip Holčík",
+    "email": "filip.holcik.official@gmail.com"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/GenoaCMS/genoacms/issues"
+  },
+  "homepage": "https://github.com/GenoaCMS/genoacms/tree/main/packages/language-adapter-liquid#readme",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/descriptor.js",
+  "types": "./dist/descriptor.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/descriptor.d.ts",
+      "import": "./dist/descriptor.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    }
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc",
+    "prepare": "pnpm run build",
+    "prepublishOnly": "pnpm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@genoacms/contracts": "workspace:^",
+    "@genoacms/internal": "workspace:^",
+    "@shopify/liquid-html-parser": "2.13.0",
+    "entities": "7.0.1",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^21.1.6",
+    "fast-check": "^4.10.2",
+    "jsdom": "^24.0.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.12"
+  }
+}
