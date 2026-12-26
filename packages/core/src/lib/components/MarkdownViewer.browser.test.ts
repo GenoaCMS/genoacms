@@ -49,6 +49,10 @@ const previewBackground = (): string => {
   const body = previewBody()
   return body?.ownerDocument.defaultView?.getComputedStyle(body).backgroundColor ?? ''
 }
+const previewColorScheme = (): string => {
+  const root = previewFrame()?.contentDocument?.documentElement
+  return root?.ownerDocument.defaultView?.getComputedStyle(root).colorScheme ?? ''
+}
 
 function previewMode (): 'light' | 'dark' | undefined {
   const channels = previewBackground().match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1).map(Number)
@@ -145,6 +149,42 @@ describe('the markdown preview', () => {
     await expectIsolatedLinks(selector, 2)
   })
 
+  const MATHML = 'http://www.w3.org/1998/Math/MathML'
+  const FORMULA_LINKS = ['href', 'xlink:href'].map(name => ({ name }))
+  const linkedFormula = (name: string): string =>
+    `<math ${name}="https://example.com/"><mrow ${name}="https://example.com/"><mtext>there</mtext></mrow></math>`
+  const SVG_IMAGE = '<svg><image href="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="1" height="1"></image></svg>'
+
+  const expectSilentFormulas = async (name: string, count: number): Promise<void> => {
+    await expect.poll(() => previewBody()?.querySelectorAll('mrow').length).toBe(count)
+    const parts = [...previewBody()?.querySelectorAll('math, math *') ?? []].filter(part => part.namespaceURI === MATHML)
+    expect(parts.length).toBeGreaterThanOrEqual(2 * count)
+    expect(parts.filter(part => part.hasAttribute(name))).toEqual([])
+    expect(previewBody()?.querySelector('svg image')?.getAttribute('href')).toContain('data:image/gif')
+  }
+
+  it.fails.each(FORMULA_LINKS)('COLLECTIONS.EDITOR-10: a link of a formula does nothing: $name', async ({ name }) => {
+    const formula = linkedFormula(name)
+    const props = show(`${formula}\n\n${SVG_IMAGE}`)
+    await expectSilentFormulas(name, 1)
+
+    change(props, `${formula}\n\n${formula}\n\n${SVG_IMAGE}`)
+
+    await expectSilentFormulas(name, 2)
+  })
+
+  it.fails('COLLECTIONS.EDITOR-10: the preview shows what is behind it until the page is interactive', async () => {
+    const target = sizedBox()
+    target.innerHTML = await commands.renderOnServer(VIEWER_PATH, { markdown: 'Some text' })
+    const served = target.querySelector<HTMLIFrameElement>('iframe[title="Preview"]')
+    expect(served).not.toBeNull()
+    await loaded(served as HTMLIFrameElement)
+
+    expect(previewText()).toBe('')
+    expect(previewBackground()).toBe('rgba(0, 0, 0, 0)')
+    expect(previewColorScheme()).toBe('normal')
+  })
+
   it.fails('COLLECTIONS.EDITOR-10: the preview fills a frame that was loaded before it', async () => {
     const props = { markdown: '# Rendered on the server' }
     const target = sizedBox()
@@ -173,6 +213,17 @@ describe('the markdown preview', () => {
 
     await previewShows('Some text')
     await expect.poll(previewMode).toBe(shown)
+  })
+
+  it.fails.each(MODES)('COLLECTIONS.EDITOR-10: the scrollbar of the preview has the mode of the CMS: $mode', async ({ attribute, shown }) => {
+    if (attribute !== undefined) document.documentElement.setAttribute('data-mode', attribute)
+    show('Some text')
+    await expect.poll(previewColorScheme).toBe(shown)
+
+    const other = shown === 'dark' ? 'light' : 'dark'
+    document.documentElement.setAttribute('data-mode', other)
+
+    await expect.poll(previewColorScheme).toBe(other)
   })
 
   it.fails('COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS', async () => {

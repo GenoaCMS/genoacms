@@ -31,6 +31,7 @@ const unitTests: ViteUserConfig['test'] = {
       test: {
         name: 'browser',
         include: [BROWSER_TESTS],
+        css: true,
         browser: {
           enabled: true,
           provider: playwright(),
