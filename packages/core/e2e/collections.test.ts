@@ -831,6 +831,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       const opened = context.waitForEvent('page')
       await field.getByRole('link', { name: 'Choose from authors' }).click()
       const picker = await opened
+      await hydrated(picker)
       await checkbox(picker, otherAuthorId).click()
       expect(await checkbox(picker, authorId).count()).toBe(0)
       const closed = picker.waitForEvent('close')
