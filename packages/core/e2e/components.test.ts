@@ -202,6 +202,17 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await page.waitForURL(url => url.pathname === '/components/editor', { timeout: SLOW_MS })
     expect(pageErrors).toStrictEqual([])
   })
+  it.fails('COMPONENTS.J-1a, COMPONENTS.CODE-6: the code editor shows the language a component was created in', async () => {
+    const { page } = session
+    const name = `E2ELanguage${run}`
+    const uid = await registerDynamic(page, name)
+
+    await openCode(page, uid)
+
+    const besideTheName = page.getByRole('heading', { name: `Component: ${name}` }).locator('..')
+    await shown(besideTheName.getByText('typescript'))
+  })
+
   it('COMPONENTS.J-1a, COMPONENTS.CATALOG-6, COMPONENTS.CATALOG-7: a registered prebuilt component appears in the catalog', async () => {
     const { page } = session
     const name = `E2EPrebuilt${run}a`

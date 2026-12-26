@@ -491,6 +491,8 @@ function languageRuntimes () {
   return loaded
 }
 
+const configuredLanguages = (host: object): unknown => (host as { languages?: unknown }).languages
+
 describe('languages', () => {
   it.fails('HOST.SERVICE-5, HOST.SERVICE-2: a language is found by what its adapter declares', async () => {
     const { load, creates } = languageRuntimes()
@@ -540,6 +542,27 @@ describe('languages', () => {
       code: 'secrets/env-missing',
       message: expect.stringContaining('languages.providers[1].options')
     })
+  })
+
+  it.fails('HOST.SERVICE-10: languages are what the adapters declare, in the order of the config, and reading them constructs nothing', async () => {
+    const { load, creates } = languageRuntimes()
+    const host = createHost({ manifest: multilingual(), load })
+
+    expect(configuredLanguages(host)).toEqual(['typescript', 'liquid'])
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(load).not.toHaveBeenCalled()
+    expect(creates).toEqual([])
+  })
+
+  it.fails('HOST.SERVICE-10: a changed manifest shows at the next read', () => {
+    const { load } = languageRuntimes()
+    const providers = [TYPESCRIPT]
+    const host = createHost({ manifest: multilingual(providers), load })
+    expect(configuredLanguages(host)).toEqual(['typescript'])
+
+    providers.push(LIQUID)
+
+    expect(configuredLanguages(host)).toEqual(['typescript', 'liquid'])
   })
 })
 
