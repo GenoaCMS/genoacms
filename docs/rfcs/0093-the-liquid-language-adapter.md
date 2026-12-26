@@ -2,8 +2,8 @@
 type: rfc
 number: 93
 title: The Liquid language adapter
-status: draft
-commits: []
+status: auditing
+commits: [6132594a, f7cdc50e, b4c76a01, 579e9700, 11263ea2, a9c61c09]
 audit: []
 depends: [92, 94]
 architecture: [architecture/language-adapter-liquid.md]
@@ -778,6 +778,8 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | `LIQUID.OUTPUT-3: a child outside its place is refused: $name` | A slot, an item, `first`, a loop variable, an assigned name, each in an attribute, a filter and `capture`; `cards \| first \| upcase` | `analyze` | `misplaced-child` |
 | `LIQUID.OUTPUT-4: an attribute that could run a script is refused: $name` | `onclick`, `ONCLICK`, `onfoo`, `srcdoc` | `analyze` | `refused-attribute` |
 | `LIQUID.OUTPUT-4: a script address written out is refused: $name` | Each attribute; capitals, `&#106;`, `&Tab;`, a line break, a space before, `vbscript:`, and text before an output | `analyze` | `script-url` |
+| `LIQUID.OUTPUT-4: a script address that nothing writes is accepted` | One cut by `break`, one after a `case` and a loop whose `else` writes too | `analyze` | None |
+| `LIQUID.TEMPLATE-3: a word of Liquid cannot be given: $word` | Each word, by `assign`, `capture` and `for` | `analyze` | `reserved-variable`, or `syntax` for `and`, `contains` and `or` |
 | `LIQUID.OUTPUT-4, LIQUID.TEMPLATE-2: an address in 400 nested loops is checked in under a second` | A harmless one, and one that is not | `analyze` | None, then `script-url` |
 | `LIQUID.FILTER-1: arguments that a filter does not take are refused: $name` | Each filter with one too many, one too few where it needs one, and an unknown name | `analyze` | `filter-arguments` |
 | `LIQUID.FILTER-1, LIQUID.ADAPTER-4: an argument named twice is one fault: $name` | A known filter, and an unknown one | `analyze` | One `filter-arguments`, and one `unknown-filter` |
@@ -832,6 +834,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `LIQUID.OUTPUT-1: a value is put between elements as the table says: $name` | Every row, lists in lists, `<b>` in a text | It is rendered | The exact nodes. Markup in a text is text |
+| `LIQUID.OUTPUT-1: a child of several nodes moves whole when it is placed twice` | A child that is a fragment, two outputs | It is rendered | All its nodes are in the second one only |
 | `LIQUID.OUTPUT-1: a child placed twice stands in the later place` | One child, two outputs | It is rendered | It is in the second one only |
 | `LIQUID.OUTPUT-2: a markdown attribute is built as HTML only where the statement says: $name` | Alone, with a filter, in an attribute, a condition, `assign`, and with an equal name assigned elsewhere | It is rendered | Elements, or the plain text |
 | `LIQUID.OUTPUT-2: refused elements are left out of formatted text: $name` | Each of them, nested, and `style` in an `svg` | It is rendered | Neither the element nor what is in it |
@@ -845,6 +848,7 @@ module from a `data:` address and calls it with a facade over JSDOM. Titles with
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `LIQUID.FILTER-1: what a filter gets is made into its kind: $name` | Every row of the table | A filter of each kind | The expected value |
+| `LIQUID.FILTER-1: an attribute without a value is nil as an argument` | One given as the `end` of `truncate` | It is applied | No `end`, not the default one |
 | `LIQUID.FILTER-2: $name` | Each text filter, with an emoji, an empty text, negative and too large numbers | It is applied | The expected text |
 | `LIQUID.FILTER-3: $name` | Each number filter, negative numbers, 0, halves on both sides of 0 | It is applied | The expected number, or nothing |
 | `LIQUID.FILTER-4: $name` | Each list filter, an empty list, mixed kinds, equal keys, nil, and the keys `constructor`, `toString` and `__proto__` | It is applied | The expected list. Such a key gives nil |

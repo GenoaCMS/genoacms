@@ -119,3 +119,7 @@ both seen. `liquidjs`, the common alternative, takes HTML as plain text.
 - **S-4, an independent check of RFC-0092 and RFC-0093, 2026-12-26.** Another model read both drafts and ran the parser. It found that `sort` cost
   less than it did, and two dozen places where two implementers would have differed. The statements were corrected. In Chromium, an address set
   from a value is not decoded, so `&#106;avascript:` runs nothing there.
+- **S-5, independent checks of the code, 2026-12-26.** Another model tried to break each part before it was committed: reading and checking, the module, the
+  filters, and what core, the SDK and the guide make of them. It found no way to run a script. It found texts made before they were counted, script addresses put together
+  over `break` and `continue` that were not refused, harmless ones that were, and cases the statements left open. All are fixed, with tests. Random
+  templates, about 19 000 renders a time, ended in nothing but a page or a spent ceiling. These checks do not replace the falsification audit, which is due.

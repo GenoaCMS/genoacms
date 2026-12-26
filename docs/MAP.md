@@ -803,31 +803,31 @@ flowchart LR
 | IDENTITY.STORE-4 · Sign-in (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.STORE-5 · Store failures (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
 | IDENTITY.STORE-6 · getIdentity (new) | unit, conformance | — | [architecture/identities.md](architecture/identities.md) |
-| LIQUID.ADAPTER-1 · Configuring it (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.ADAPTER-2 · The module (new) | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.ADAPTER-3 · The signature (new) | unit | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.ADAPTER-4 · Diagnostics (new) | unit, e2e | LIQUID.J-1b | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.ADAPTER-5 · Ceilings (new) | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.ADAPTER-6 · The security rules (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-1 · Applying filters (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-2 · Text (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-3 · Numbers (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-4 · Lists (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-5 · A default (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.FILTER-6 · Dates (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.OUTPUT-1 · Between elements (new) | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.OUTPUT-2 · Formatted text (new) | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.OUTPUT-3 · In an attribute (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.OUTPUT-4 · Attributes that could run a script (new) | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.OUTPUT-5 · White space, and what is returned (new) | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.TEMPLATE-1 · Tags (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.TEMPLATE-2 · Whole elements (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.TEMPLATE-3 · Variables (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.TEMPLATE-4 · Elements a template cannot build (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.VALUE-1 · What a variable holds (new) | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.VALUE-2 · Lookups (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.VALUE-3 · Conditions (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
-| LIQUID.VALUE-4 · Loops (new) | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-1 · Configuring it | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-2 · The module | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-3 · The signature | unit | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-4 · Diagnostics | unit, e2e | LIQUID.J-1b | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-5 · Ceilings | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.ADAPTER-6 · The security rules | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-1 · Applying filters | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-2 · Text | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-3 · Numbers | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-4 · Lists | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-5 · A default | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.FILTER-6 · Dates | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-1 · Between elements | unit, integration, e2e | LIQUID.J-1a | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-2 · Formatted text | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-3 · In an attribute | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-4 · Attributes that could run a script | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.OUTPUT-5 · White space, and what is returned | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-1 · Tags | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-2 · Whole elements | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-3 · Variables | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.TEMPLATE-4 · Elements a template cannot build | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-1 · What a variable holds | unit, integration | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-2 · Lookups | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-3 · Conditions | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
+| LIQUID.VALUE-4 · Loops | unit | — | [architecture/language-adapter-liquid.md](architecture/language-adapter-liquid.md) |
 | MINIO.STORAGE-1 · Descriptor | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MINIO.STORAGE-2 · One client per provider | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |
 | MINIO.STORAGE-3 · Only registered buckets | unit | — | [architecture/adapter-minio.md](architecture/adapter-minio.md) |

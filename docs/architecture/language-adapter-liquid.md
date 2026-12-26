@@ -8,8 +8,6 @@ verified: 90898467
 
 # Liquid language adapter
 
-**Everything in this document is New** (RFC-0093). The adapter does not exist yet.
-
 ## Overview
 
 With this adapter, a dynamic component is written as a **template** in Liquid: HTML with values and simple
@@ -74,8 +72,6 @@ None.
 
 ## Specification
 
-**New**, all of it: RFC-0093.
-
 ### The adapter
 
 #### LIQUID.ADAPTER-1 · Configuring it
@@ -93,9 +89,8 @@ export const languages = {
 The adapter declares the `language` `liquid` (`contracts/adapter-model.md` CONTRACT.ADAPTER-1), and its only platform is `web-esmodule`. It takes no option: one that is
 given is refused with `unknown option '<key>'`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/descriptor.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-2 · The module
 
@@ -108,9 +103,8 @@ The same template, attributes and ceilings give the same bytes with the same ver
 another platform gives no code and the fatal diagnostic `unsupported-platform`: `The Liquid adapter compiles
 for 'web-esmodule', not '<platform>'`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/module.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/sdk/src/execute/liquid.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, integration, e2e
-- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-3 · The signature
 
@@ -142,9 +136,8 @@ name a variable. Choose another prop name.`
 
 Every other name is allowed, such as `class`, `dom` and `bridge`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/signature.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-4 · Diagnostics
 
@@ -170,9 +163,8 @@ Otherwise all faults are, in the order of the template. Those of `type` `languag
 For the tags `render`, `include` and `section`, the message goes on: ` Give this component a slot, and choose its
 children on the page.`
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/signature.test.ts`, `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, e2e
-- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-5 · Ceilings
 
@@ -193,9 +185,8 @@ What would pass a ceiling is not made. The module throws the error COMPONENTS.PU
 recognized by: `name` `GuardExhausted`, with `guard` the ceiling and `limit` its value (SDK.RENDER-1). A list
 that holds itself therefore ends with an error too.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/ceilings.test.ts`, `packages/sdk/src/execute/liquid.test.ts`
 - Level: unit, integration
-- State: new (RFC-0093)
 
 #### LIQUID.ADAPTER-6 · The security rules
 
@@ -210,9 +201,8 @@ and nothing limits it.`
 The others have nothing to refuse, because no template can express what they forbid: running text as code, reaching
 the environment, importing, requesting, looping without end, or changing what it was given.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/bounds.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 ### Templates
 
@@ -235,9 +225,8 @@ Tag names are lowercase. These are `syntax`:
 - an `elsif`, `else` or `when` that is not in its tag, or stands after the `else`;
 - anything but white space before the first `when`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/values.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-2 · Whole elements
 
@@ -261,9 +250,8 @@ out. These are `syntax`:
 - an expression that is not valid Liquid;
 - elements, tags, conditions and lookups inside one another more than 500 deep, or too deep for the parser.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-3 · Variables
 
@@ -278,17 +266,15 @@ variable hides an equal name inside its loop, where assigning that name changes 
 the words of ADAPTER-3 cannot be assigned, captured or used as a loop variable: `reserved-variable`, or `syntax` for `and`,
 `contains` and `or`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/values.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.TEMPLATE-4 · Elements a template cannot build
 
 The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `math` and `template`, with everything in them.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 ### Values
 
@@ -304,9 +290,8 @@ The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `
 
 `passthrough` is the object the consumer grants (SDK.INIT-2). Nothing a template does changes any of them.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/values.test.ts`, `packages/sdk/src/execute/liquid.test.ts`
 - Level: unit, integration
-- State: new (RFC-0093)
 
 #### LIQUID.VALUE-2 · Lookups
 
@@ -322,9 +307,8 @@ The elements SDK.RENDER-2 refuses are `unsupported-element`, and so are `svg`, `
 An own property that is a function, a property an object inherits, a member of a child component or of anything else, and
 a member that is absent all give nil. A lookup in nil gives nil.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/values.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.VALUE-3 · Conditions
 
@@ -341,9 +325,8 @@ are `syntax`.
 | `== empty` | for an empty text or list, and an object without own properties, but never for a `Date` or a child component |
 | `== blank` | for those, nil, `false` and a text of white space |
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/values.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.VALUE-4 · Loops
 
@@ -359,9 +342,8 @@ and one that is not an integer is rounded down. `else` runs too when nothing is 
 `forloop` has `index` (from 1), `index0`, `rindex`, `rindex0`, `first`, `last`, `length`, and `parentloop`, the
 `forloop` of the loop around it, or nil.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/ceilings.test.ts`, `packages/language-adapter-liquid/src/values.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 ### Output
 
@@ -384,9 +366,8 @@ A child stands once in the page: placed again, it moves to the later place.
 {% for card in cards %}<li>{{ card }}</li>{% endfor %}   each one wrapped
 ```
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/output.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/sdk/src/execute/liquid.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, integration, e2e
-- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-2 · Formatted text
 
@@ -407,9 +388,8 @@ one space, and none stands at the ends.
 
 Nothing else in a template builds HTML from a value.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/output.test.ts`, `packages/sdk/src/execute/liquid.test.ts`
 - Level: unit, integration
-- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-3 · In an attribute
 
@@ -425,9 +405,8 @@ An attribute without a value is set to the empty text. When a name is set twice,
 are `misplaced-child` in an attribute, in `capture`, and in a filter other than `size`, `first`, `last` and `reverse`. That is a slot, one
 of its items, a loop variable over it, what those last three filters give of it, and a name that any `assign` gives to one of these.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/output.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-4 · Attributes that could run a script
 
@@ -440,9 +419,8 @@ in what the template writes out, and never in a value, where a browser does not 
 any number of turns of its loops could write it. When it comes from a value, also of `{{ 'a text' }}`, the attribute is left out of the
 element, and the rest is rendered.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/output.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/sdk/src/execute/liquid.test.ts`
 - Level: unit, integration
-- State: new (RFC-0093)
 
 #### LIQUID.OUTPUT-5 · White space, and what is returned
 
@@ -452,9 +430,8 @@ Text stands as it is written, with HTML's character references decoded (`&amp;`,
 The module returns the one element, when what was built is one element written in the template, with nothing beside it but white
 space. Otherwise it returns a fragment, which may be empty.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/module.test.ts`, `packages/sdk/src/execute/liquid.test.ts`
 - Level: unit, integration
-- State: new (RFC-0093)
 
 ### Filters
 
@@ -470,9 +447,8 @@ characters, words or digits is rounded down. What a filter gets is first made in
 | number | a number but `NaN`; a text that, without white space at its ends, is only a decimal number such as `-5` or `3.14`; otherwise 0 |
 | list | a list; nil, an empty one; otherwise a list of the one value |
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.FILTER-2 · Text
 
@@ -490,9 +466,8 @@ characters, words or digits is rounded down. What a filter gets is first made in
 
 A character is a Unicode code point. White space is what JavaScript's `trim` takes off.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.FILTER-3 · Numbers
 
@@ -506,9 +481,8 @@ A character is a Unicode code point. White space is what JavaScript's `trim` tak
 
 A result with no finite value is `Infinity`, `-Infinity` or `NaN`, as JavaScript calculates it.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.FILTER-4 · Lists
 
@@ -522,18 +496,16 @@ A result with no finite value is `Infinity`, `-Infinity` or `NaN`, as JavaScript
 | `map: key` | the member `key` (VALUE-2) of each item, nil included |
 | `where: key, [value]` | the items whose member `key` equals `value`, or is true (VALUE-3) without one |
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.FILTER-5 · A default
 
 `default: v` gives `v` for nil, `false`, an empty text and an empty list, and otherwise what it got. With
 `allow_false: true`, `false` is kept.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 #### LIQUID.FILTER-6 · Dates
 
@@ -553,9 +525,8 @@ unchanged. No output depends on the time zone or language of the visitor.
 `%S`, `%p`, `%A`, `%a`, `%B`, `%b` and `%%`, as `strftime` has them, with English names. `-` after `%` leaves out the leading zeros or
 space of a number: `%-d. %-m. %Y`. Before a name, `%p` or `%%` it is `date-format`. Another directive, and a format that is computed, are `date-format`.
 
-- Test: none yet
+- Test: `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/filters.test.ts`
 - Level: unit
-- State: new (RFC-0093)
 
 ## Decisions
 
