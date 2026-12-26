@@ -183,9 +183,11 @@ The ceilings of the compilation are in the module, and hold for one call of it:
 | `fuel` | 1 for each turn of a `for`, and for each item of a list that an output, a filter or a comparison reads |
 | `fuel` | for `sort`, the number of items times the digits that number has in binary, instead |
 | `allocation` | 1 for each element, and 1 for each item of a list a filter makes |
-| `allocation` | the length of each text put in the page, or made by a filter, `capture` or attribute |
+| `allocation` | the length of each text put in the page, or made by a filter, `capture` or attribute, and of the text a filter makes of a list it gets |
 | `allocation` | the length of the HTML of each formatted text (OUTPUT-2) |
 | `depth` | 1 for each list in a list that an output or a filter goes into, given back on leaving it |
+
+Reading a text is not counted, however long it is: its `size`, a comparison, `contains`, or its plain text.
 
 What would pass a ceiling is not made. The module throws the error COMPONENTS.PUBLICATION-3's guards are
 recognized by: `name` `GuardExhausted`, with `guard` the ceiling and `limit` its value (SDK.RENDER-1). A list
@@ -272,8 +274,9 @@ The name given by `assign`, `capture` or a `for` is an ASCII letter or `_`, then
 
 An assigned name is known in the rest of the template, also outside the branch or loop that assigns it, and is
 nil until that ran. Assigning a name again replaces its value, and an attribute's name MAY be assigned. A loop
-variable hides an equal name inside its loop, where assigning that name changes the loop variable until the next turn. `passthrough` and `forloop` cannot be assigned, captured or used as a
-loop variable: `reserved-variable`.
+variable hides an equal name inside its loop, where assigning that name changes the loop variable until the next turn. `passthrough` and
+the words of ADAPTER-3 cannot be assigned, captured or used as a loop variable: `reserved-variable`, or `syntax` for `and`,
+`contains` and `or`.
 
 - Test: none yet
 - Level: unit
@@ -348,8 +351,9 @@ are `syntax`.
 else, an empty list and a range that ends before it starts run `else`. A bound of a range that is not an integer is rounded
 down, and one that is not a number is 0.
 
-`offset: n` skips, then `limit: n` keeps, then `reversed` reverses. A negative `n` is 0, and one that is not an integer is rounded
-down. `else` runs too when nothing is left, and `forloop` counts what is left. `reversed` is written before the other two.
+`offset: n` skips, then `limit: n` keeps, then `reversed` reverses. A negative `n` is 0, as is one that is not a number,
+and one that is not an integer is rounded down. `else` runs too when nothing is left, and `forloop` counts what is left.
+`reversed` is written before the other two.
 `offset: continue`, any other argument, and a range outside a `for` are `syntax`.
 
 `forloop` has `index` (from 1), `index0`, `rindex`, `rindex0`, `first`, `last`, `length`, and `parentloop`, the
@@ -461,7 +465,7 @@ arguments, and one named twice, are `filter-arguments`. What a filter gets is fi
 | Kind | Made from |
 | :-- | :-- |
 | text | a text as it is; a number or boolean as OUTPUT-1; a list, the text of its items with nothing between; otherwise empty |
-| number | a number; a text that, without white space at its ends, is only a decimal number such as `-5` or `3.14`; otherwise 0 |
+| number | a number but `NaN`; a text that, without white space at its ends, is only a decimal number such as `-5` or `3.14`; otherwise 0 |
 | list | a list; nil, an empty one; otherwise a list of the one value |
 
 - Test: none yet
@@ -510,7 +514,7 @@ A character is a Unicode code point.
 | `first`, `last` | the first, the last item, or nil |
 | `join: [t]` | the items as text with `t` between, a space by default |
 | `reverse`, `uniq` | in reverse order; without items equal (`==`) to an earlier one |
-| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (VALUE-3), then the rest, and equals keep their order |
+| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (VALUE-3), then the rest, `NaN` too, and equals keep their order |
 | `map: key` | the member `key` of each item, nil included |
 | `where: key, [value]` | the items whose member `key` equals `value`, or is true (VALUE-3) without one |
 

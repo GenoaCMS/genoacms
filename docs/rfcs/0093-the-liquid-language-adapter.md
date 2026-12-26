@@ -164,9 +164,11 @@ The ceilings of the compilation are in the module, and hold for one call of it:
 | `fuel` | 1 for each turn of a `for`, and for each item of a list that an output, a filter or a comparison reads |
 | `fuel` | for `sort`, the number of items times the digits that number has in binary, instead |
 | `allocation` | 1 for each element, and 1 for each item of a list a filter makes |
-| `allocation` | the length of each text put in the page, or made by a filter, `capture` or attribute |
+| `allocation` | the length of each text put in the page, or made by a filter, `capture` or attribute, and of the text a filter makes of a list it gets |
 | `allocation` | the length of the HTML of each formatted text (LIQUID.OUTPUT-2) |
 | `depth` | 1 for each list in a list that an output or a filter goes into, given back on leaving it |
+
+Reading a text is not counted, however long it is: its `size`, a comparison, `contains`, or its plain text.
 
 What would pass a ceiling is not made. The module throws the error COMPONENTS.PUBLICATION-3's guards are
 recognized by: `name` `GuardExhausted`, with `guard` the ceiling and `limit` its value (SDK.RENDER-1). A list
@@ -235,8 +237,9 @@ The name given by `assign`, `capture` or a `for` is an ASCII letter or `_`, then
 
 An assigned name is known in the rest of the template, also outside the branch or loop that assigns it, and is
 nil until that ran. Assigning a name again replaces its value, and an attribute's name MAY be assigned. A loop
-variable hides an equal name inside its loop, where assigning that name changes the loop variable until the next turn. `passthrough` and `forloop` cannot be assigned, captured or used as a
-loop variable: `reserved-variable`.
+variable hides an equal name inside its loop, where assigning that name changes the loop variable until the next turn. `passthrough` and
+the words of LIQUID.ADAPTER-3 cannot be assigned, captured or used as a loop variable: `reserved-variable`, or `syntax` for `and`,
+`contains` and `or`.
 
 #### LIQUID.TEMPLATE-4 · Elements a template cannot build
 
@@ -289,8 +292,9 @@ are `syntax`.
 else, an empty list and a range that ends before it starts run `else`. A bound of a range that is not an integer is rounded
 down, and one that is not a number is 0.
 
-`offset: n` skips, then `limit: n` keeps, then `reversed` reverses. A negative `n` is 0, and one that is not an integer is rounded
-down. `else` runs too when nothing is left, and `forloop` counts what is left. `reversed` is written before the other two.
+`offset: n` skips, then `limit: n` keeps, then `reversed` reverses. A negative `n` is 0, as is one that is not a number,
+and one that is not an integer is rounded down. `else` runs too when nothing is left, and `forloop` counts what is left.
+`reversed` is written before the other two.
 `offset: continue`, any other argument, and a range outside a `for` are `syntax`.
 
 `forloop` has `index` (from 1), `index0`, `rindex`, `rindex0`, `first`, `last`, `length`, and `parentloop`, the
@@ -374,7 +378,7 @@ arguments, and one named twice, are `filter-arguments`. What a filter gets is fi
 | Kind | Made from |
 | :-- | :-- |
 | text | a text as it is; a number or boolean as LIQUID.OUTPUT-1; a list, the text of its items with nothing between; otherwise empty |
-| number | a number; a text that, without white space at its ends, is only a decimal number such as `-5` or `3.14`; otherwise 0 |
+| number | a number but `NaN`; a text that, without white space at its ends, is only a decimal number such as `-5` or `3.14`; otherwise 0 |
 | list | a list; nil, an empty one; otherwise a list of the one value |
 
 #### LIQUID.FILTER-2 · Text
@@ -411,7 +415,7 @@ A character is a Unicode code point.
 | `first`, `last` | the first, the last item, or nil |
 | `join: [t]` | the items as text with `t` between, a space by default |
 | `reverse`, `uniq` | in reverse order; without items equal (`==`) to an earlier one |
-| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (LIQUID.VALUE-3), then the rest, and equals keep their order |
+| `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (LIQUID.VALUE-3), then the rest, `NaN` too, and equals keep their order |
 | `map: key` | the member `key` of each item, nil included |
 | `where: key, [value]` | the items whose member `key` equals `value`, or is true (LIQUID.VALUE-3) without one |
 
@@ -642,24 +646,33 @@ counts at its start. For `check/bounds.ts` that is each `number` attribute, with
 For the template of the Summary, about this is written, before `esbuild` drops the helpers it does not use:
 
 ```js
-export default function ($title, $intro, $dark, $cards, _fetch, _none, dom, $passthrough) {
+export default function ($title = null, h1, $dark = null, $cards = null, _fetch, _none, dom, $passthrough = null) {
   const run = begin(dom, { fuel: 1000000, depth: 100, allocation: 5000000 })
   const e1 = element(run, run.root, 'section')
-  const t1 = words(run)
-  t1.add('hero ')
-  if (truthy($dark)) t1.add('hero--dark')
-  attribute(e1, 'class', t1)
-  const e2 = element(run, e1, 'h1')
-  output(run, e2, upcase(run, $title))
-  formatted(run, e1, $intro)
-  const e3 = element(run, e1, 'ul')
-  const l1 = turns(run, $cards)
-  for (const forloop1 of l1) {
-    let $card = forloop1.item
-    const e4 = element(run, e3, 'li')
-    output(run, e4, $card)
+  let t2 = ''
+  t2 += spent(run, 'hero ')
+  c3: {
+    if (truthy($dark)) {
+      t2 += spent(run, 'hero--dark')
+      break c3
+    }
   }
-  if (l1.length === 0) { /* the else */ }
+  attribute(run, e1, 'class', t2)
+  const e4 = element(run, e1, 'h1')
+  let v5 = $title
+  v5 = upcased(run, v5)
+  output(run, e4, v5)
+  formatted(run, e1, h1)
+  const e6 = element(run, e1, 'ul')
+  const l7 = slice(listItems($cards), 0, Infinity, false)
+  for (let i8 = 0; i8 < l7.length; i8++) {
+    spend(run, 'fuel', 1)
+    const forloop9 = forloopOf(l7.length, i8, null)
+    let $card = l7.item(i8)
+    const e10 = element(run, e6, 'li')
+    output(run, e10, $card)
+  }
+  if (l7.length === 0) { /* the else */ }
   return finish(run)
 }
 ```
@@ -667,9 +680,13 @@ export default function ($title, $intro, $dark, $cards, _fetch, _none, dom, $pas
 - A name of the template becomes `$` and the name, so it can meet no helper and no word of JavaScript. Assigned names are declared at the top, with `null`, unless they are parameters.
 - Texts, names and formats are written with `JSON.stringify`, with U+2028 and U+2029 escaped. Nothing of the template gets into the module any other way.
 - A lookup is `member(value, key)`. It reads own properties only, with `Object.prototype.hasOwnProperty.call`, and gives `null` for functions.
-- `turns` counts from the bounds, `offset`, `limit` and `reversed`, and makes one `forloop` at a time. `(1..1000000000)` costs nothing until a turn runs.
+- A parameter that is not given is `null`, so no helper takes its own default for it.
+- `slice` counts from the bounds, `offset`, `limit` and `reversed`, and one `forloop` is made at a time. `(1..1000000000)` costs nothing until a turn runs.
 - A filter works out the length of its result, and spends it, before it makes the result. `replace` counts the matches first.
 - `map`, `where` and `sort` read their key with `member`, as a lookup does. No filter builds a regular expression from a value.
+- A chain of filters is written as statements, and `break c3` leaves an `if`, so neither nests.
+- A `capture` or an attribute that holds `break` or `continue` keeps its text in a `finally`.
+- What `esbuild` refuses is the fatal diagnostic `compilation-failed`, as in the TypeScript adapter.
 - `begin` throws for a ceiling that is not a positive finite number, as the guards of TypeScript do.
 - `formatted` sets `innerHTML` of a `div` of the facade, which belongs to a document without a window, removes the refused elements, and moves the rest. Its plain text comes from the same `div`.
 - `finish` knows the elements that `element` made, so formatted text and children never count as the one element of LIQUID.OUTPUT-5.
