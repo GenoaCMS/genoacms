@@ -89,7 +89,6 @@ Found on 2026-10-10 by reading the code at `2fc5670`, and not reproduced, unless
 | F-20 | **Core does not exit on SIGTERM once it has used Firestore.** The Firestore client keeps the Node process alive after the server closes, so the end-to-end harness kills it after 5 s; a platform that sends SIGTERM before SIGKILL waits its whole grace period. Shown on 2026-10-10 by the end-to-end run. | open |
 | F-25 | **Some definition files are not listed as files, depending on the adapter (CATALOG-1).** Every adapter hides an object whose name ends in `.folderPlaceholder`, so such a definition is never listed; the MinIO adapter lists an object named exactly `.../collections/`, the marker S3 tools create for a directory, as a file, which becomes a collection named `collections`. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
 | F-26 | **Key order puts integer-like keys first (CATALOG-1, CATALOG-6).** Database keys are taken in JavaScript property order, so with `databases: { main, '2024' }`, `2024` is listed first and wins a name both directories hold, against the order the configuration declares them in. Found by the falsification audit of RFC-0035 on 2026-10-11 by reading the code. | open |
-| F-38 | **Whoever opens a document can find the CMS hidden, covered or restyled by its markdown, or be asked for a password by it.** Breaks nothing stated: EDITOR-10 does not say what the preview may do. The preview stands in the CMS's own page. DOMPurify's default settings keep `<style>`, `<form>` and inline styles such as `position: fixed`, and the preview is shown as soon as the document is open. No script runs. Found 2026-12-25 by reading the code and running its sanitizer. | open; RFC-0091 |
 
 ## Specification
 
@@ -660,11 +659,30 @@ not declare keep their stored values. Every change is reported as the whole docu
 
 #### COLLECTIONS.EDITOR-10 · Markdown
 
-A markdown field edits its source in a code editor and shows it rendered beside it, or below it
-when the editor is narrower than 42rem, as soon as the page is interactive.
+A markdown field edits its source in a code editor and shows it rendered beside it, or below it when the editor is
+narrower than 42rem, as soon as the page is interactive. The preview shows the HTML that COMPONENTS.TREE-3 (values in the tree)
+makes of the source, and follows each change without losing its scroll position.
 
-- Test: `packages/core/e2e/collections.test.ts`
-- Level: e2e
+Nothing in the preview reaches the CMS around it. It is a frame named `Preview`:
+
+```html
+<iframe title="Preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox">
+```
+
+| In the preview | What happens |
+| :-- | :-- |
+| a style, also one that covers the screen | applies inside the frame only |
+| a script, or a handler such as `onclick` | does not run |
+| a form | cannot be sent |
+| a link, also one in an SVG image, whatever its `target` and `rel` say | opens in a new tab, which cannot reach the frame or the CMS |
+| a link in a formula (MathML) | does nothing |
+| more text than fits | the frame scrolls. Beside the code editor, the frame and its label are as high as the editor, the frame at least 15rem. Below it, the frame is 15rem |
+
+Once the page is interactive, it follows the light or dark mode of the CMS, its scrollbar included. Until then it is empty
+and see-through.
+
+- Test: `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/routes/(admin)/collections/[collectionName]/Editor/MarkdownInput.browser.test.ts`, `packages/core/e2e/collections.test.ts`
+- Level: unit, e2e
 
 #### COLLECTIONS.EDITOR-11 · Lists
 

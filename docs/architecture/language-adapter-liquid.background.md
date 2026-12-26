@@ -48,7 +48,7 @@ click (SDK.RENDER-1).
 print its tags. The attribute's type says so, and the author does not have to.
 *Cost:* the same name means formatted text in one place and plain text in others. HTML from any other source cannot be shown. The facade
 parses no HTML, so the module sets it on an inert element the facade made, and takes out the refused elements itself,
-because the CMS's sanitizer lets `style` through (COMPONENTS.F-51).
+because a page built before RFC-0091 may still hold a `style` (COMPONENTS.F-51).
 
 ### D-5
 

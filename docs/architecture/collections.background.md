@@ -220,7 +220,7 @@ combination of fields that needs an index is found out by the first search that 
 sanitizer misses something. The CMS writes into the frame instead of loading it again on each change, which would flicker and
 lose the scroll position. In a trial in Chromium on 2026-12-25, unsanitized markdown with styles, handlers and a form
 reached nothing outside, except through links: one with `rel="opener"` gave its tab the CMS's window, and one in an SVG image loaded
-in the frame. So the preview sets `target` and `rel` of every link itself.
+in the frame. So the preview sets `target` and `rel` of every link itself, and takes the links of formulas away, where those two mean nothing.
 *Cost:* the preview scrolls in a box of its own. The frame has the CMS's origin, so it must never be allowed to run scripts.
 
 ## Author decisions
@@ -279,6 +279,7 @@ in the frame. So the preview sets `target` and `rel` of every link itself.
 | F-35 | **A restricted update writes back every stored field (DOCUMENT-3).** It stores the whole merged record, so a hidden field changed by someone else between the read and the write is set back to the value read. The contract merges top-level fields (`contracts/database.md` CONTRACT.DATABASE-6), so sending only the writable fields would not. Found 2026-10-28 by the falsification audit of RFC-0041, with probes through the tool registry and the memory adapters. | fixed, RFC-0041 (`159aaffc`) |
 | F-36 | *History.* **The filter misses documents that are not loaded.** Since the listing pages, `Filter documents` looks only at the loaded rows (LIST-7), so a document on a later page is not found, and nothing but the word `loaded` in the count says so. Found 2026-12-21 while reviewing RFC-0076. | fixed, RFC-0077 (`4010a2e2`) |
 | F-37 | *History.* **A query on the document id is refused to a principal limited to some fields (DOCUMENT-9).** The document service refuses a condition on any field the principal may not read, the key field included, although every document read carries its id. Only `agent-access.md` AGENT.TOOL-19 stated the refusal, so nothing covered it for the listing. Found 2026-12-22 by reading `database/user.server.ts` for RFC-0077. | fixed, RFC-0077 (`4010a2e2`) |
+| F-38 | *History.* **Whoever opens a document can find the CMS hidden, covered or restyled by its markdown, or be asked for a password by it.** Breaks nothing stated: EDITOR-10 does not say what the preview may do. The preview stands in the CMS's own page. DOMPurify's default settings keep `<style>`, `<form>` and inline styles such as `position: fixed`, and the preview is shown as soon as the document is open. No script runs. Found 2026-12-25 by reading the code and running its sanitizer. | fixed, RFC-0091 (`8c07fd36`) |
 
 ## Verification
 

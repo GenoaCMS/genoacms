@@ -31,7 +31,6 @@ flowchart LR
 | # | Finding | State |
 | :-- | :-- | :-- |
 | F-26 | **An older page tree verifies once it is put back (TREE-1).** Building writes the tree to `.genoacms/pages/readables/<name>`, replacing the tree there, and the tree carries no sequence number, time or other mark of which build it came from. Whoever can write the bucket can put back an earlier tree, and it verifies for as long as the key that signed it is not revoked; the publications it pins are still in the bucket, because a publication is never deleted while its component exists (CATALOG-9). The SDK refuses a registry below the highest sequence it has seen, but has nothing to compare a tree with, so it renders the earlier page with the earlier revisions. Only revoking the key refuses the tree, and that refuses everything else the key signed. No statement says an older tree is refused, so none is contradicted. Found 2026-11-20 by reading TREE-1 against `pageTree` in `packages/sdk/src/verify/client.ts`. | open |
-| F-51 | **A content editor can restyle or hide a visitor's whole page, or put a form on it that sends elsewhere.** Breaks nothing stated: TREE-3 says only that a `markdown` value is sanitized by DOMPurify. With its default settings, DOMPurify keeps `<style>` inside other content and `<form>` with any `action`, and Markdown lets both through. A dynamic component may not build a `style` for this very reason (SDK.D-18). Found 2026-12-25 by the check of the Liquid adapter's draft, and reproduced on the sanitizer alone, not on a page. | open; RFC-0091 |
 
 ## Specification
 
@@ -78,15 +77,18 @@ the page is built. A node of a component never published carries neither.
 | Attribute type | Value in the tree |
 | :-- | :-- |
 | `boolean`, `number`, `string`, `text` | the value as stored |
-| `markdown` | the HTML of `marked`, sanitized by DOMPurify |
+| `markdown` | the HTML of `marked`, sanitized by DOMPurify, without `style` and `form` elements. What a `form` holds stays, and what a `style` holds goes |
 | `link` | one URL per link, in order: an external link's `url`, or `''`; an internal link's target page entry's `previewURL`, or `''` without a `pageName` |
 | `storageResource` | one URL per object, in order: its public URL from the storage adapter, or `''` when that fails |
 | `documentReference` | the references as stored, in order — TREE-5 (Document references in the tree) |
 | `components` | the nodes of the slot, in order (TREE-2) |
 
+A signed draft (PREVIEW-3) holds the same value of a `markdown` attribute as the built tree. A published page keeps what it has
+until it is built again.
+
 An internal link to a page with no entry fails the build.
 
-- Test: `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
+- Test: `packages/core/src/lib/script/markdown.test.ts`, `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
 - Level: unit
 
 #### COMPONENTS.TREE-5 · Document references in the tree

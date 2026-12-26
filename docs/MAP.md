@@ -514,7 +514,7 @@ flowchart LR
 | COLLECTIONS.EDITOR-7 · Numbers | unit | — | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-8 · Choices | unit | — | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-9 · The editor's document | unit | — | [architecture/collections.md](architecture/collections.md) |
-| COLLECTIONS.EDITOR-10 · Markdown | e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
+| COLLECTIONS.EDITOR-10 · Markdown | unit, e2e | COLLECTIONS.J-3a | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-11 · Lists | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.EDITOR-12 · Objects and variants | unit, e2e | COLLECTIONS.J-3c | [architecture/collections.md](architecture/collections.md) |
 | COLLECTIONS.LIST-1 · The listing | unit, e2e | COLLECTIONS.J-1a, COLLECTIONS.J-1b, COLLECTIONS.J-1e | [architecture/collections.md](architecture/collections.md) |
@@ -576,7 +576,7 @@ flowchart LR
 | COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-24 · Editing a markdown attribute (new) | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-24 · Editing a markdown attribute | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
