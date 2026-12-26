@@ -160,6 +160,7 @@ takes the height that is left.
 | `src/lib/script/components/page/tree/index.ts`, `src/lib/script/components/page/preview/clientDraft.ts` | They use it |
 | `src/lib/components/MarkdownViewer.svelte` | The frame |
 | `src/routes/(admin)/collections/[collectionName]/Editor/MarkdownInput.svelte` | The layout around the frame |
+| `src/lib/script/testing/renderOnServer.ts`, `vitest.config.ts` | New: a command with which a browser test gets the HTML the server renders of a component |
 | The test files below | The tests below |
 | `.changeset/markdown-in-its-place.md` | A minor for `core`: the Summary's first paragraph, and that pages lose `style` and `form` |
 
@@ -192,18 +193,28 @@ takes the height that is left.
 | :-- | :-- | :-- | :-- |
 | `COLLECTIONS.EDITOR-10: the preview is a frame that runs no script and sends no form` | Any markdown | It is shown | A frame named `Preview`, whose `sandbox` holds exactly the three permissions |
 | `COLLECTIONS.EDITOR-10: a style of the markdown changes nothing outside the preview` | An inline `position:fixed; inset:0`, and a `style` that hides `body` | It is shown | The text of the markdown is in the frame. An element beside it is visible, and is what `elementFromPoint` finds at its centre |
+| `COLLECTIONS.EDITOR-10, COMPONENTS.TREE-3: the preview holds no style and no form of the markdown` | A `style` that hides `body`, and a `form` around a paragraph | It is shown | The frame has neither element. Its body and the paragraph are visible |
 | `COLLECTIONS.EDITOR-10: the preview follows the source and keeps its scroll position` | Long markdown, scrolled down | The markdown changes at its end | The new text is there, and the scroll position is the same |
 | `COLLECTIONS.EDITOR-10: a link opens in a new tab that cannot reach back: $name` | A plain link, one with `rel="opener"`, one in an `svg`, and an `area` | It is shown, and after the markdown changed | Its `target` is `_blank`, and its `rel` holds `noopener` and no `opener` |
 | `COLLECTIONS.EDITOR-10: the preview fills a frame that was loaded before it` | The component rendered on the server, its frame loaded | It is hydrated | The rendered markdown is in the frame |
 | `COLLECTIONS.EDITOR-10: the preview starts in the mode of the CMS: $mode` | `data-mode` is `dark`, `light` or absent | It is shown | The background of the frame's body is that of the mode, dark when absent |
-| `COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS` | `data-mode` is `light` | It becomes `dark` | The background of the frame's body changes |
+| `COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS` | `data-mode` is `light` | It becomes `dark`, then `light` again | The background of the frame's body turns dark, then light |
 
 ### `src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Markdown.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.PAGE-24: the dialog shows the source and its preview` | An attribute with a heading | `Open markdown editor` is pressed | The source in the code editor, and the heading in the frame `Preview` |
+| `COMPONENTS.PAGE-24: the preview stands right of the source and fills the dialog at $width pixels` | A window 500 or 1200 pixels wide | `Open markdown editor` is pressed | The frame is right of the code editor, and higher than 70 % of the window |
 | `COMPONENTS.PAGE-24: a change of the source changes the value` | The open dialog | Text is typed into the code editor | `onvalue` gets the new source |
+
+### `src/routes/(admin)/collections/[collectionName]/Editor/MarkdownInput.browser.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `COLLECTIONS.EDITOR-10: beside the code editor, the preview ends where a long source ends` | 80 lines, 43rem of width | It is shown | The frame is right of the code editor, and both end at the same height but for the padding |
+| `COLLECTIONS.EDITOR-10: beside a short source, the preview is at least 15rem high` | One word, 60rem of width | It is shown | The frame is at least 15rem high |
+| `COLLECTIONS.EDITOR-10: below the code editor, the preview is 15rem high` | 80 lines, 41rem of width | It is shown | The frame is below the code editor, and 15rem high |
 
 ### `e2e/collections.test.ts` (e2e)
 
@@ -217,7 +228,7 @@ looks for the heading in the frame `Preview`, because the statement puts it ther
 ## Steps
 
 1. Baseline: the unit tests of `core`, and `node docs/tools/check-docs.mjs docs`.
-2. Tests: the tests above, marked as expected failures where they fail today. Some hold already, such as the inline styles, the button and the change of a value, and carry no marker. Another agent than the implementer writes them.
+2. Tests: the tests above, marked as expected failures where they fail today. The change of a value holds already, and carries no marker. Inline styles and the button hold today too, but their tests need the new module. Another agent than the implementer writes them.
 3. Code: the module, its two callers in the page tree and the draft, then the frame. The markers go, and no assertion changes.
 4. Documents: the three statements become current, COLLECTIONS.F-38 and COMPONENTS.F-51 are closed, and this RFC is `auditing`.
 
