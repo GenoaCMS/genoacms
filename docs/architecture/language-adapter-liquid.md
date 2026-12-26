@@ -436,8 +436,9 @@ An attribute whose name starts with `on`, and `srcdoc`, are `refused-attribute`.
 
 `href`, `src`, `action` and `formaction` hold no script address. That is one that starts with `javascript:` or `vbscript:`
 once every white space and control character (U+0000 to U+0020, U+007F to U+00A0) is taken out. Character references are decoded
-in what the template writes out, and never in a value, where a browser does not decode them either. Written out in the template, it is `script-url`. When it comes from a
-value, the attribute is left out of the element, and the rest is rendered.
+in what the template writes out, and never in a value, where a browser does not decode them either. Written out in the template, it is `script-url`, when any branch and
+any number of turns of its loops could write it. When it comes from a value, also of `{{ 'a text' }}`, the attribute is left out of the
+element, and the rest is rendered.
 
 - Test: none yet
 - Level: unit, integration
@@ -460,7 +461,8 @@ space. Otherwise it returns a fragment, which may be empty.
 #### LIQUID.FILTER-1 · Applying filters
 
 Filters apply from left to right. Each takes the arguments its table lists, and those in brackets MAY be left out. Other
-arguments, and one named twice, are `filter-arguments`. What a filter gets is first made into the kind it works on:
+arguments, and one named twice, are `filter-arguments`. An argument that is nil is given, not left out. One that counts
+characters, words or digits is rounded down. What a filter gets is first made into the kind it works on:
 
 | Kind | Made from |
 | :-- | :-- |
@@ -481,12 +483,12 @@ arguments, and one named twice, are `filter-arguments`. What a filter gets is fi
 | `strip` | without white space at both ends |
 | `replace: a, b`, `remove: a` | every `a` replaced by `b`, or taken out. An empty `a` changes nothing |
 | `slice: from, [length]` | `length` characters, 1 by default. A negative `from` counts from the end. Empty when `from` is outside the text, or `length` below 1 |
-| `split: t` | the list of the parts between each `t`; every character when `t` is empty |
+| `split: t` | the list of the parts between each `t`; every character when `t` is empty. An empty text has no parts |
 | `truncate: n, [end]` | at most `n` characters, `end` included when it was cut; `end` is `...` by default. When `end` alone is longer than `n`, it is `end` |
 | `truncatewords: n, [end]` | the first `n` words, at least 1, with one space between, and `end` when it was cut; `end` is `...` by default |
-| `url_encode` | the text encoded for one part of a URL, as `encodeURIComponent` does |
+| `url_encode` | the text encoded for one part of a URL, as `encodeURIComponent` does, with U+FFFD for half of a surrogate pair |
 
-A character is a Unicode code point.
+A character is a Unicode code point. White space is what JavaScript's `trim` takes off.
 
 - Test: none yet
 - Level: unit
@@ -499,8 +501,10 @@ A character is a Unicode code point.
 | `plus: n`, `minus: n`, `times: n` | the sum, difference, product |
 | `divided_by: n` | the quotient, rounded down when both are integers, so -7 by 2 is -4; nil when `n` is 0 |
 | `modulo: n` | the remainder, with the sign of `n`; nil when `n` is 0 |
-| `round: [digits]`, `floor`, `ceil`, `abs` | rounded to `digits` decimals, 0 by default, halves away from 0; rounded down; rounded up; without its sign |
+| `round: [digits]`, `floor`, `ceil`, `abs` | rounded to `digits` decimals, 0 by default, halves away from 0, as the number is written, so `1.005` to 2 is `1.01`; rounded down; rounded up; without its sign |
 | `at_least: n`, `at_most: n` | the larger, the smaller of both |
+
+A result with no finite value is `Infinity`, `-Infinity` or `NaN`, as JavaScript calculates it.
 
 - Test: none yet
 - Level: unit
@@ -515,7 +519,7 @@ A character is a Unicode code point.
 | `join: [t]` | the items as text with `t` between, a space by default |
 | `reverse`, `uniq` | in reverse order; without items equal (`==`) to an earlier one |
 | `sort: [key]` | in ascending order, by the member `key` when given. Numbers come first, then texts, both as `<` compares them (VALUE-3), then the rest, `NaN` too, and equals keep their order |
-| `map: key` | the member `key` of each item, nil included |
+| `map: key` | the member `key` (VALUE-2) of each item, nil included |
 | `where: key, [value]` | the items whose member `key` equals `value`, or is true (VALUE-3) without one |
 
 - Test: none yet
@@ -542,7 +546,7 @@ A character is a Unicode code point.
 | a number of seconds since 1970, a `Date` | UTC |
 | `'now'`, `'today'` | the moment of rendering, in UTC |
 
-Seconds and their fraction MAY follow the minutes, and the fraction is ignored. A date without a time is at 00:00:00. Anything else, and a day that does not exist, such as `2026-02-31`, is given back
+Seconds and their fraction MAY follow the minutes, and the fraction is ignored. An offset is written `+01`, `+0100` or `+01:00`. A date without a time is at 00:00:00. Anything else, and a day that does not exist, such as `2026-02-31`, is given back
 unchanged. No output depends on the time zone or language of the visitor.
 
 `format` is a text written out in the template. Its directives are `%Y`, `%y`, `%m`, `%d`, `%e`, `%j`, `%H`, `%I`, `%M`,
