@@ -59,9 +59,11 @@ Nothing in the preview reaches the CMS around it. It is a frame named `Preview`:
 | a script, or a handler such as `onclick` | it does not run |
 | a form | it cannot be sent |
 | a link, also one in an SVG image, whatever its `target` and `rel` say | it opens in a new tab, which cannot reach the frame or the CMS |
+| a link on a part of a formula (MathML) | it does nothing |
 | more text than fits | the frame scrolls. Beside the code editor, the frame and its label are as high as the editor, and the frame is at least 15rem. Below it, it is 15rem |
 
-It has the light or dark mode of the CMS from the start, and follows it when it changes.
+It has the light or dark mode of the CMS, its scrollbar included, as soon as the page is interactive, and follows it when it
+changes. Until then it is empty and shows what is behind it.
 
 ### `architecture/components/build-and-preview.md`
 
@@ -108,6 +110,7 @@ None changes. COLLECTIONS.J-3a (editing a document) walks COLLECTIONS.EDITOR-10 
 **Blindspots & missed edge cases**
 - A published page keeps the `rel` of a link as the markdown has it. Only the preview sets its own.
 - `allow-same-origin` lets the CMS write into the frame. Scripts stay blocked by the sandbox, but adding `allow-scripts` later would open it completely.
+- A link to a place in the same text, `#there`, opens an empty tab in the preview. `marked` gives headings no `id`, so only markdown with its own HTML can hold such a place.
 - An editor can still mislead with text and links that look like the CMS, inside the box.
 - An image in markdown is loaded from wherever it says, as before, and tells that server who looks at it.
 - Tried in Chromium only, on 2026-12-25. Firefox and Safari were not at hand.
@@ -137,10 +140,12 @@ because its `parse` is typed as if it could answer a promise. Its three callers:
 `MarkdownViewer.svelte` keeps its prop `markdown`, and renders the frame alone, `h-full w-full min-h-[15rem]`:
 
 - `srcdoc` is a constant shell: `<!doctype html>`, `<base target="_blank">`, the two style sheets, and `<body class="markdown-body">`.
-- The style sheets are `github-markdown-css/github-markdown-light.css?inline` and `github-markdown-dark.css?inline`. The one not in use has `media="not all"`.
+- The style sheets are `github-markdown-css/github-markdown-light.css?inline` and `github-markdown-dark.css?inline`. Each also sets the `color-scheme` of `:root`, because the scrollbar follows that and not the one of the `body`. The one not in use has `media="not all"`. In the shell that is both, because the server does not know the mode.
+- The `body` has a padding of `1rem`, because the style sheets take its margin away.
 - The HTML is set as the `innerHTML` of the frame's `body` as soon as the shell is there, and on each change of `markdown`. The shell is never loaded again, because that would lose the scroll position.
 - The shell is there when `contentDocument.body` has the class `markdown-body`. After hydration it often is already, and `load` never comes. Before it, the body is that of `about:blank`, and `load` is awaited. Both cases have to work, or COLLECTIONS.F-16 is back.
 - Right after `innerHTML` is set, every `a` and `area` in the body, SVG ones included, gets `target="_blank"` and `rel="noopener noreferrer"`. The `base` alone does not reach an SVG link, and a `rel="opener"` in the markdown would override it.
+- At the same time, every MathML element loses `href` and `xlink:href`, because some browsers follow them, and `target` and `rel` mean nothing there. An SVG image keeps its own.
 - The mode is `data-mode` of the CMS's `html` element, `dark` or `light`. A `MutationObserver` on that attribute switches the two `media`. They are also set once when the shell is there, because the mode is set before hydration. Without the attribute, the mode is `dark`, as in `DarkMode.svelte`. The observer is disconnected when the component goes.
 - The frame is rendered on the server too, empty, so nothing waits for hydration but its text.
 
@@ -196,8 +201,11 @@ takes the height that is left.
 | `COLLECTIONS.EDITOR-10, COMPONENTS.TREE-3: the preview holds no style and no form of the markdown` | A `style` that hides `body`, and a `form` around a paragraph | It is shown | The frame has neither element. Its body and the paragraph are visible |
 | `COLLECTIONS.EDITOR-10: the preview follows the source and keeps its scroll position` | Long markdown, scrolled down | The markdown changes at its end | The new text is there, and the scroll position is the same |
 | `COLLECTIONS.EDITOR-10: a link opens in a new tab that cannot reach back: $name` | A plain link, one with `rel="opener"`, one in an `svg`, and an `area` | It is shown, and after the markdown changed | Its `target` is `_blank`, and its `rel` holds `noopener` and no `opener` |
+| `COLLECTIONS.EDITOR-10: a link of a formula does nothing: $name` | `href`, and `xlink:href`, on `math` and on an `mrow`, beside an SVG image | It is shown, and after the markdown changed | No MathML element has either attribute. The image keeps its `href` |
+| `COLLECTIONS.EDITOR-10: the preview shows what is behind it until the page is interactive` | The component rendered on the server | Its frame is loaded | It is empty, its background is transparent, and its root has no colour scheme |
 | `COLLECTIONS.EDITOR-10: the preview fills a frame that was loaded before it` | The component rendered on the server, its frame loaded | It is hydrated | The rendered markdown is in the frame |
 | `COLLECTIONS.EDITOR-10: the preview starts in the mode of the CMS: $mode` | `data-mode` is `dark`, `light` or absent | It is shown | The background of the frame's body is that of the mode, dark when absent |
+| `COLLECTIONS.EDITOR-10: the scrollbar of the preview has the mode of the CMS: $mode` | `data-mode` is `dark`, `light` or absent | It is shown, and after the mode changed | The colour scheme of the frame's root is that of the mode |
 | `COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS` | `data-mode` is `light` | It becomes `dark`, then `light` again | The background of the frame's body turns dark, then light |
 
 ### `src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Markdown.browser.test.ts` (unit)
