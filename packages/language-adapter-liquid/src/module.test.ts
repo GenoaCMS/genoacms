@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
 import { build, transform } from 'esbuild'
 import { createLanguageAdapter } from './index.js'
 import { compilationOf } from './testing/analyze.js'
 import { loadModule, moduleCode, render } from './testing/render.js'
 import { boolean, markdown, slot, string, variable } from './testing/shapes.js'
+import { HELPERS } from './write/helpers.js'
+import { joinedHelpers } from '../scripts/join-helpers.mjs'
 
 const SUMMARY = `<section class="hero {% if dark %}hero--dark{% endif %}">
   <h1>{{ title | upcase }}</h1>
@@ -153,12 +153,9 @@ describe('the module', () => {
   })
 
   it('LIQUID.ADAPTER-2: the embedded helpers are those of the source', async () => {
-    const source = await readFile(new URL('./helpers/helpers.js', import.meta.url), 'utf8')
-    const embedded = fileURLToPath(new URL('./helpers/text.ts', import.meta.url))
+    const source = await joinedHelpers()
 
-    const exported = await import(/* @vite-ignore */ embedded) as Record<string, unknown>
-
-    expect(source).not.toBe('')
-    expect(Object.values(exported)).toContain(source)
+    expect(source).toContain('function begin(')
+    expect(HELPERS).toBe(source)
   })
 })

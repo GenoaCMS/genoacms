@@ -1,7 +1,7 @@
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
 import type { GuardBudgets } from '@genoacms/internal/guards'
 import { transform } from 'esbuild'
-import { HELPERS } from '../helpers/text.js'
+import { HELPERS } from './helpers.js'
 import { ADDRESS_ATTRIBUTES, HANDLER_PREFIX, REFUSED_ATTRIBUTES, RENDER_REFUSED_ELEMENTS, SCRIPT_SCHEMES } from '../rules.js'
 import type { Content } from '../tree.js'
 import { writeComponent } from './component.js'
