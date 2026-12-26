@@ -102,7 +102,7 @@ describe('the live draft of the browser', () => {
     expect((await buildClientReadableTree(linking, known, context)).data.links).toEqual([''])
   })
 
-  it.fails('COMPONENTS.TREE-3: a draft holds no style and no form of its markdown', async () => {
+  it('COMPONENTS.TREE-3: a draft holds no style and no form of its markdown', async () => {
     const { buildClientReadableTree } = await clientDraft()
     const body = 'Kept <style>.gone { color: red }</style>\n\n<form action="https://evil.test/"><p>asked</p></form>'
     const written = { rootNodeUid: 'c1', nodes: { c1: node('c1', card, { 'body-uid': body }) } }

@@ -742,7 +742,7 @@ describe('values in the tree', () => {
     expect(data.body).not.toContain('<script')
   })
 
-  it.fails('COMPONENTS.TREE-3: a built page holds no style and no form of its markdown', async () => {
+  it('COMPONENTS.TREE-3: a built page holds no style and no form of its markdown', async () => {
     const data = await build({ m: 'Kept <style>.gone { color: red }</style>\n\n<form action="https://evil.test/"><p>asked</p></form>' })
 
     expect(data.body).not.toContain('<style')

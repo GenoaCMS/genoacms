@@ -24,7 +24,7 @@ const STYLED_MARKDOWN = [
 ]
 
 describe('markdown made into HTML', () => {
-  it.fails.each(STYLED_MARKDOWN)('COMPONENTS.TREE-3: markdown loses style elements with what they hold: $name', async ({ markdown }) => {
+  it.each(STYLED_MARKDOWN)('COMPONENTS.TREE-3: markdown loses style elements with what they hold: $name', async ({ markdown }) => {
     const body = await rendered(markdown)
 
     expect(body.querySelector('style')).toBeNull()
@@ -33,7 +33,7 @@ describe('markdown made into HTML', () => {
     expect(body.textContent).toContain('After')
   })
 
-  it.fails('COMPONENTS.TREE-3: markdown loses a form and keeps what it holds', async () => {
+  it('COMPONENTS.TREE-3: markdown loses a form and keeps what it holds', async () => {
     const body = await rendered('<form action="https://evil.test/"><p>Your password</p></form>')
 
     expect(body.querySelector('form')).toBeNull()
@@ -41,7 +41,7 @@ describe('markdown made into HTML', () => {
     expect(body.querySelector('p')?.textContent).toBe('Your password')
   })
 
-  it.fails('COMPONENTS.TREE-3: a button cannot send another form', async () => {
+  it('COMPONENTS.TREE-3: a button cannot send another form', async () => {
     const body = await rendered('<button form="login" formaction="https://evil.test/" formmethod="get">Send</button>')
     const button = body.querySelector('button')
 
@@ -49,7 +49,7 @@ describe('markdown made into HTML', () => {
     expect(button?.getAttributeNames().filter(name => name.startsWith('form'))).toEqual([])
   })
 
-  it.fails('COMPONENTS.TREE-3: inline styles stay', async () => {
+  it('COMPONENTS.TREE-3: inline styles stay', async () => {
     const body = await rendered('<b style="color:red">warm</b>')
 
     expect(body.querySelector('b')?.getAttribute('style')).toBe('color:red')

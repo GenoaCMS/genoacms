@@ -82,14 +82,14 @@ function besideAndPreview (): { beside: HTMLElement, box: HTMLElement } {
 }
 
 describe('the markdown preview', () => {
-  it.fails('COLLECTIONS.EDITOR-10: the preview is a frame that runs no script and sends no form', async () => {
+  it('COLLECTIONS.EDITOR-10: the preview is a frame that runs no script and sends no form', async () => {
     show('Any **markdown**')
 
     expect(previewFrame()).not.toBeNull()
     expect([...previewFrame()?.sandbox ?? []].sort()).toEqual(PERMISSIONS)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: a style of the markdown changes nothing outside the preview', async () => {
+  it('COLLECTIONS.EDITOR-10: a style of the markdown changes nothing outside the preview', async () => {
     const { beside, box } = besideAndPreview()
 
     show('Hello <style>body { display: none }</style>\n\n<div style="position:fixed; inset:0">covering</div>', box)
@@ -100,7 +100,7 @@ describe('the markdown preview', () => {
     expect(elementAtCentreOf(beside)).toBe(beside)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10, COMPONENTS.TREE-3: the preview holds no style and no form of the markdown', async () => {
+  it('COLLECTIONS.EDITOR-10, COMPONENTS.TREE-3: the preview holds no style and no form of the markdown', async () => {
     show('Hello <style>body { display: none }</style>\n\n<form action="https://evil.test/"><p>asked</p></form>')
 
     await previewShows('Hello')
@@ -109,7 +109,7 @@ describe('the markdown preview', () => {
     expect(previewBody()?.checkVisibility()).toBe(true)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: the preview follows the source and keeps its scroll position', async () => {
+  it('COLLECTIONS.EDITOR-10: the preview follows the source and keeps its scroll position', async () => {
     const long = Array.from({ length: 60 }, (_, index) => `Paragraph ${index}`).join('\n\n')
     const props = show(long)
     await previewShows('Paragraph 59')
@@ -140,7 +140,7 @@ describe('the markdown preview', () => {
     }
   }
 
-  it.fails.each(LINKS)('COLLECTIONS.EDITOR-10: a link opens in a new tab that cannot reach back: $name', async ({ markdown, selector }) => {
+  it.each(LINKS)('COLLECTIONS.EDITOR-10: a link opens in a new tab that cannot reach back: $name', async ({ markdown, selector }) => {
     const props = show(markdown)
     await expectIsolatedLinks(selector, 1)
 
@@ -163,7 +163,7 @@ describe('the markdown preview', () => {
     expect(previewBody()?.querySelector('svg image')?.getAttribute('href')).toContain('data:image/gif')
   }
 
-  it.fails.each(FORMULA_LINKS)('COLLECTIONS.EDITOR-10: a link of a formula does nothing: $name', async ({ name }) => {
+  it.each(FORMULA_LINKS)('COLLECTIONS.EDITOR-10: a link of a formula does nothing: $name', async ({ name }) => {
     const formula = linkedFormula(name)
     const props = show(`${formula}\n\n${SVG_IMAGE}`)
     await expectSilentFormulas(name, 1)
@@ -173,7 +173,7 @@ describe('the markdown preview', () => {
     await expectSilentFormulas(name, 2)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: the preview shows what is behind it until the page is interactive', async () => {
+  it('COLLECTIONS.EDITOR-10: the preview shows what is behind it until the page is interactive', async () => {
     const target = sizedBox()
     target.innerHTML = await commands.renderOnServer(VIEWER_PATH, { markdown: 'Some text' })
     const served = target.querySelector<HTMLIFrameElement>('iframe[title="Preview"]')
@@ -185,7 +185,7 @@ describe('the markdown preview', () => {
     expect(previewColorScheme()).toBe('normal')
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: the preview fills a frame that was loaded before it', async () => {
+  it('COLLECTIONS.EDITOR-10: the preview fills a frame that was loaded before it', async () => {
     const props = { markdown: '# Rendered on the server' }
     const target = sizedBox()
     target.innerHTML = await commands.renderOnServer(VIEWER_PATH, props)
@@ -206,7 +206,7 @@ describe('the markdown preview', () => {
     { mode: 'absent', attribute: undefined, shown: 'dark' }
   ]
 
-  it.fails.each(MODES)('COLLECTIONS.EDITOR-10: the preview starts in the mode of the CMS: $mode', async ({ attribute, shown }) => {
+  it.each(MODES)('COLLECTIONS.EDITOR-10: the preview starts in the mode of the CMS: $mode', async ({ attribute, shown }) => {
     if (attribute !== undefined) document.documentElement.setAttribute('data-mode', attribute)
 
     show('Some text')
@@ -215,7 +215,7 @@ describe('the markdown preview', () => {
     await expect.poll(previewMode).toBe(shown)
   })
 
-  it.fails.each(MODES)('COLLECTIONS.EDITOR-10: the scrollbar of the preview has the mode of the CMS: $mode', async ({ attribute, shown }) => {
+  it.each(MODES)('COLLECTIONS.EDITOR-10: the scrollbar of the preview has the mode of the CMS: $mode', async ({ attribute, shown }) => {
     if (attribute !== undefined) document.documentElement.setAttribute('data-mode', attribute)
     show('Some text')
     await expect.poll(previewColorScheme).toBe(shown)
@@ -226,7 +226,7 @@ describe('the markdown preview', () => {
     await expect.poll(previewColorScheme).toBe(other)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS', async () => {
+  it('COLLECTIONS.EDITOR-10: the preview follows the mode of the CMS', async () => {
     document.documentElement.setAttribute('data-mode', 'light')
     show('Some text')
     await expect.poll(previewMode).toBe('light')

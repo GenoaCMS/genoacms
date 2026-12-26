@@ -1,5 +1,4 @@
 import DOMPurify from 'dompurify'
-import { parse } from 'marked'
 import { ml_dsa65 as mlDsa65 } from '@noble/post-quantum/ml-dsa.js'
 import { digest, type JsonValue } from '#lib/script/signing/canonical.js'
 import { deriveKeyId } from '#lib/script/signing/keyId.js'
@@ -7,6 +6,7 @@ import type { ComponentHeader, ComponentType } from '#lib/script/components/comp
 import type { LinkAttributeValue } from '#lib/script/components/componentHeader/attribute/types.js'
 import type { PageContents, ComponentNode } from '#lib/script/components/page/entry/types.js'
 import type { ReadableAttributeValue, ReadablePageNode } from '#lib/script/components/page/tree/types.js'
+import { markdownToHTML } from '#lib/script/markdown.js'
 import { pagesLinkedBy, resourceKey } from './clientReferences.js'
 
 const PAGE_DRAFT_DOCUMENT = 'genoacms.pageDraft.v1'
@@ -46,8 +46,6 @@ function createEphemeralPreviewSigner () {
   }
 }
 
-const markdownToHTML = async (markdown: string): Promise<string> => DOMPurify.sanitize(await parse(markdown))
-
 const known = <T>(record: Record<string, T>, key: string): T | undefined => Object.hasOwn(record, key) ? record[key] : undefined
 
 const linkURL = (link: LinkAttributeValue, context: DraftContext): string => {
@@ -69,7 +67,7 @@ function requireSlotAtMinimum (node: Node, header: ComponentHeader): void {
 async function attributeValue (data: Node['data'][string], read: (uid: string) => Promise<ReadablePageNode>, context: DraftContext): Promise<ReadableAttributeValue> {
   switch (data.type) {
     case 'boolean': case 'number': case 'string': case 'text': return data.value as string
-    case 'markdown': return await markdownToHTML(data.value as string)
+    case 'markdown': return markdownToHTML(data.value as string, DOMPurify)
     case 'link': return (data.value as LinkAttributeValue[]).map(link => linkURL(link, context))
     case 'storageResource': return (data.value as Array<{ bucket: string, name: string }>).map(resource => known(context.storageURLs, resourceKey(resource)) ?? '')
     case 'documentReference': return data.value as ReadableAttributeValue

@@ -723,7 +723,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       expect(await page.getByRole('textbox', { name: 'id', exact: true }).inputValue()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     })
 
-    it.fails('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-10: shows the markdown rendered as soon as the page is interactive', async () => {
+    it('COLLECTIONS.J-3a, COLLECTIONS.EDITOR-10: shows the markdown rendered as soon as the page is interactive', async () => {
       const id = await article(authorId, authorId)
       const { page } = adaSession
       await openDocument(page, 'articles', id)
@@ -731,7 +731,7 @@ describe.skipIf(!enabled).sequential('collections through the running server', {
       await shown(preview(page).getByRole('heading', { name: 'Rendered heading', exact: true }))
     })
 
-    it.fails('COLLECTIONS.EDITOR-10: a document cannot restyle the CMS', async () => {
+    it('COLLECTIONS.EDITOR-10: a document cannot restyle the CMS', async () => {
       const restyling = [
         `Restyling ${run} <style>body { display: none }</style>`,
         '<div style="position:fixed; inset:0; z-index:2147483647">covering</div>'

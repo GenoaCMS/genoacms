@@ -34,7 +34,7 @@ async function boxes (): Promise<{ editor: DOMRect, preview: DOMRect }> {
 }
 
 describe('the markdown field', () => {
-  it.fails('COLLECTIONS.EDITOR-10: beside the code editor, the preview ends where a long source ends', async () => {
+  it('COLLECTIONS.EDITOR-10: beside the code editor, the preview ends where a long source ends', async () => {
     showInWidth(43, LONG_SOURCE)
 
     const { editor, preview } = await boxes()
@@ -44,7 +44,7 @@ describe('the markdown field', () => {
     expect(Math.abs(editor.bottom - preview.bottom)).toBeLessThanOrEqual(PADDING)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: beside a short source, the preview is at least 15rem high', async () => {
+  it('COLLECTIONS.EDITOR-10: beside a short source, the preview is at least 15rem high', async () => {
     showInWidth(60, 'Short')
 
     const { preview } = await boxes()
@@ -52,7 +52,7 @@ describe('the markdown field', () => {
     expect(preview.height).toBeGreaterThanOrEqual(SMALLEST_PREVIEW)
   })
 
-  it.fails('COLLECTIONS.EDITOR-10: below the code editor, the preview is 15rem high', async () => {
+  it('COLLECTIONS.EDITOR-10: below the code editor, the preview is 15rem high', async () => {
     showInWidth(41, LONG_SOURCE)
 
     const { editor, preview } = await boxes()
