@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 describe('a new component in one of several languages', () => {
-  it.fails('COMPONENTS.CODE-6, COMPONENTS.CODE-1: the definition is stored with the chosen language, and no adapter is constructed', async () => {
+  it('COMPONENTS.CODE-6, COMPONENTS.CODE-1: the definition is stored with the chosen language, and no adapter is constructed', async () => {
     const created = await createComponent({ name: 'Hero', type: 'dynamic', language: 'other' })
 
     expect(created).toMatchObject({ status: 'success' })
@@ -58,7 +58,7 @@ describe('a new component in one of several languages', () => {
     expect(adapters).toEqual({ asked: [], loaded: [] })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'absent', language: {}, text: 'components/language-required: choose one of typescript, other.' },
     {
       name: 'unknown',
@@ -82,7 +82,7 @@ describe('a new component in one of several languages', () => {
     expect(memory.names()).toEqual([])
   })
 
-  it.fails('COMPONENTS.CODE-6, COMPONENTS.CATALOG-11: the permission comes before the language', async () => {
+  it('COMPONENTS.CODE-6, COMPONENTS.CATALOG-11: the permission comes before the language', async () => {
     request.locals = { auth: principal(['components:read', 'components:modify', 'components:code']) }
 
     await expect(createComponent({ name: 'Hero', type: 'dynamic', language: 'kotlin' })).rejects.toBeInstanceOf(PermissionDeniedError)

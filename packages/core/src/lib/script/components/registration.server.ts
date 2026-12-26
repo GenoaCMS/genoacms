@@ -37,7 +37,7 @@ const registerUserComponent = async (
   ctx: AuthContext,
   creation: ComponentHeaderCreation
 ): Promise<ComponentHeaderReference> => {
-  if (creation.type === 'dynamic') return await createUserComponent(ctx, creation.name)
+  if (creation.type === 'dynamic') return await createUserComponent(ctx, creation.name, creation.language)
 
   const header = await registerUserComponentHeader(ctx, creation)
   return header.uid

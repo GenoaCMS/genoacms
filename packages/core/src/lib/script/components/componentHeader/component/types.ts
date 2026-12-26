@@ -99,10 +99,9 @@ interface ComponentHeader {
  * component the other way, so it is fixed at creation and every operation reads the stored value
  * rather than one a caller supplies.
  */
-interface ComponentHeaderCreation {
-  name: string,
-  type: ComponentType
-}
+type ComponentHeaderCreation =
+  | { name: string, type: 'prebuilt' }
+  | { name: string, type: 'dynamic', language?: string }
 
 export type {
   ComponentType,

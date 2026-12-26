@@ -2,7 +2,7 @@ import { validator } from '@exodus/schemasafe'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { componentHeaderSchema, isHeaderConsistent } from '#lib/script/components/componentHeader/component/schemas.js'
-import type { Attribute, ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+import type { Attribute, ComponentHeader, ComponentHeaderCreation } from '#lib/script/components/componentHeader/component/types.js'
 import { getComponentHeaderVersioned } from '#lib/script/components/componentHeader/io.server.js'
 import {
   getUserComponentHeaderVersioned,
@@ -72,9 +72,18 @@ async function getComponentTool (ctx: AuthContext, { uid }: Args) {
   }
 }
 
+// AGENT.TOOL-3, COMPONENTS.CODE-6
+function creationOf ({ name, type, language }: Args): ComponentHeaderCreation {
+  if (type === 'dynamic') return { name: name as string, type, language: language as string | undefined }
+  if (language !== undefined) {
+    throw new ToolRefusal('tools/invalid-arguments', 'tools/invalid-arguments: a prebuilt component has no language')
+  }
+  return { name: name as string, type: 'prebuilt' }
+}
+
 /** AGENT.TOOL-3 */
-async function createComponent (ctx: AuthContext, { name, type }: Args) {
-  const uid = await registerUserComponent(ctx, { name: name as string, type: type as ComponentHeader['type'] })
+async function createComponent (ctx: AuthContext, args: Args) {
+  const uid = await registerUserComponent(ctx, creationOf(args))
   return { uid, version: (await getComponentHeaderVersioned(uid))?.version }
 }
 

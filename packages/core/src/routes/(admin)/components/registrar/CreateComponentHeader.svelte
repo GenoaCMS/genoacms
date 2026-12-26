@@ -4,7 +4,8 @@
   import { toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import { goto } from '$app/navigation'
   import ComponentTypeChoice from './ComponentTypeChoice.svelte'
-  import type { ComponentType } from '#lib/script/components/componentHeader/component/types.js'
+  import LanguageChoice from './LanguageChoice.svelte'
+  import type { ComponentHeaderCreation, ComponentType } from '#lib/script/components/componentHeader/component/types.js'
 
   /**
    * Registering a component.
@@ -15,15 +16,30 @@
    * function and nothing to write against. The way to the code is the link the registrar shows once
    * there is a shape to write against.
    */
+  const { languages }: { languages: readonly string[] } = $props()
+
   let name = $state('')
   let type = $state<ComponentType>('prebuilt')
+  let language = $state<string>()
+  // COMPONENTS.CODE-6
+  const asksLanguage = $derived(type === 'dynamic' && languages.length > 1)
   let isModalOpen = $state(false)
   const toggleModal = () => {
     isModalOpen = !isModalOpen
   }
 
+  function chooseType (chosen: ComponentType) {
+    type = chosen
+    if (chosen === 'prebuilt') language = undefined
+  }
+
+  function creation (): ComponentHeaderCreation {
+    if (type === 'prebuilt') return { name, type }
+    return asksLanguage ? { name, type, language } : { name, type }
+  }
+
   async function submit () {
-    const result = await createComponent({ name, type })
+    const result = await createComponent(creation())
     if (result.status !== 'success') {
       toastError(result.text)
       return
@@ -55,7 +71,10 @@
         Component name:
         <Input type="text" class="w-full mt-1" name="name" bind:value={name} required />
       </Label>
-      <ComponentTypeChoice bind:value={type} />
+      <ComponentTypeChoice bind:value={() => type, chooseType} />
+      {#if asksLanguage}
+        <LanguageChoice {languages} bind:value={language} />
+      {/if}
       <Button preset="filled" class="w-full mt-4" type="submit">Create</Button>
     </form>
   </div>

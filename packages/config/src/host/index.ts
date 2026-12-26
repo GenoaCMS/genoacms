@@ -34,6 +34,8 @@ interface Host {
   database: (provider: string) => Promise<DatabaseAdapter>
   authentication: (provider: string) => Promise<AuthenticationAdapter>
   language: (language: string) => Promise<LanguageAdapter>
+  /** The languages the configured adapters declare, in config order. Constructs nothing: `language(name)` does. */
+  readonly languages: readonly string[]
   secrets: () => Promise<SecretsAdapter>
   /** HOST.SERVICE-9: the one logging provider, or `undefined` without the `logging` stanza. */
   logging: () => Promise<LoggingAdapter | undefined>
@@ -76,12 +78,13 @@ interface Host {
 const DEFAULT_SECRET_TIMEOUT_MS = 10_000
 const DEFAULT_PATH_DELIMITER = '|->'
 
-/** The message core has always given for an unknown language, listing what is configured. */
-function languageNotConfigured (language: string, configured: string[]): HostError {
+/** The message of a language that cannot be had, listing what is configured. Without a language it says only that. */
+function languageNotConfigured (language: string | undefined, configured: readonly string[]): HostError {
+  const asked = language === undefined ? '' : `No language adapter is configured for '${language}'. `
   const available = configured.length > 0
     ? `Configured languages: ${configured.join(', ')}.`
     : 'No language adapters are configured at all.'
-  return new HostError('language/not-configured', `No language adapter is configured for '${language}'. ${available}`)
+  return new HostError('language/not-configured', `${asked}${available}`)
 }
 
 // HOST.SERVICE-6
@@ -167,11 +170,13 @@ function createHost (options: HostOptions): Host {
     })
   }
 
+  // HOST.SERVICE-10
+  const configuredLanguages = (): string[] => languageEntries(manifest).map(entry => entry.language)
+
   // HOST.SERVICE-5
   function languageEntry (name: string): LanguageEntry {
-    const entries = languageEntries(manifest)
-    const found = entries.find(candidate => candidate.language === name)
-    if (found === undefined) throw languageNotConfigured(name, entries.map(candidate => candidate.language))
+    const found = languageEntries(manifest).find(candidate => candidate.language === name)
+    if (found === undefined) throw languageNotConfigured(name, configuredLanguages())
     return found
   }
 
@@ -212,6 +217,7 @@ function createHost (options: HostOptions): Host {
     database: async provider => await construct<DatabaseAdapter>('database', provider),
     authentication: async provider => await construct<AuthenticationAdapter>('authentication', provider),
     language,
+    get languages () { return configuredLanguages() },
     secrets,
     logging,
     storageForBucket,
@@ -240,5 +246,5 @@ function createHost (options: HostOptions): Host {
   }
 }
 
-export { createHost, HostError, storedSecretName }
+export { createHost, HostError, languageNotConfigured, storedSecretName }
 export type { Host, HostOptions, RuntimeLoader }

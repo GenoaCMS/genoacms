@@ -34,7 +34,7 @@ function show (language: string): void {
 }
 
 describe('the code editor', () => {
-  it.fails("COMPONENTS.CODE-6: the code editor shows the component's language", async () => {
+  it("COMPONENTS.CODE-6: the code editor shows the component's language", async () => {
     show('other')
     const name = page.getByRole('heading', { name: /Component: Hero/ })
 

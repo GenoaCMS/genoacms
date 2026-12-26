@@ -172,6 +172,18 @@ export default defineLanguageAdapter<TypeScriptLanguageOptions>({
 
 The instance that the runtime creates reports the same `language`. A component records this name.
 
+## How a component gets its language
+
+A component's language is chosen when it is registered, and nothing changes it afterwards. With one
+language configured, nobody is asked: the component gets that one.
+
+With several, the dialog that registers a component offers them, with none chosen beforehand. The
+agent tool `create_component` takes a `language` argument, and refuses a call without one, listing
+the configured names. The code editor shows the component's language beside its name.
+
+A component whose language is taken out of the config stays where it is. It cannot be edited or
+published until the language is configured again.
+
 ## How much work this is
 
 Adding a language is **not a shim**. An adapter emits that language's syntax for a component's

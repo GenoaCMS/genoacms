@@ -555,7 +555,7 @@ describe('languages', () => {
     })
   })
 
-  it.fails('HOST.SERVICE-10: languages are what the adapters declare, in the order of the config, and reading them constructs nothing', async () => {
+  it('HOST.SERVICE-10: languages are what the adapters declare, in the order of the config, and reading them constructs nothing', async () => {
     const { load, creates } = languageRuntimes()
     const host = createHost({ manifest: multilingual(), load })
 
@@ -565,7 +565,7 @@ describe('languages', () => {
     expect(creates).toEqual([])
   })
 
-  it.fails('HOST.SERVICE-10: a changed manifest shows at the next read', () => {
+  it('HOST.SERVICE-10: a changed manifest shows at the next read', () => {
     const { load } = languageRuntimes()
     const providers = [TYPESCRIPT]
     const host = createHost({ manifest: multilingual(providers), load })

@@ -26,7 +26,7 @@ async function outcomeOf (requested: string | undefined, configured: readonly st
 }
 
 describe('the language of a new component', () => {
-  it.fails.each([
+  it.each([
     { name: 'a configured one, of several', requested: 'liquid', configured: BOTH, outcome: { chosen: 'liquid' } },
     { name: 'the one configured', requested: 'typescript', configured: ['typescript'], outcome: { chosen: 'typescript' } },
     { name: 'absent, with one configured', requested: undefined, configured: ['liquid'], outcome: { chosen: 'liquid' } },
@@ -44,7 +44,7 @@ describe('the language of a new component', () => {
     expect(await outcomeOf(requested, configured)).toEqual(outcome)
   })
 
-  it.fails.each([{ name: 'constructor' }, { name: '__proto__' }])('COMPONENTS.CODE-6: a name every object has is not a language: $name', async ({ name }) => {
+  it.each([{ name: 'constructor' }, { name: '__proto__' }])('COMPONENTS.CODE-6: a name every object has is not a language: $name', async ({ name }) => {
     expect(await outcomeOf(name, BOTH)).toEqual(unknown(name, CONFIGURED_BOTH))
   })
 })

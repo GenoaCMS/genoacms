@@ -5,6 +5,7 @@ import { componentHeaderCreationSchema } from '#lib/script/components/componentH
 import { registerUserComponent } from '#lib/script/components/registration.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { ComponentCodeError } from '#lib/script/components/editor/errors.js'
+import type { ComponentHeaderCreation } from '#lib/script/components/componentHeader/component/types.js'
 
 const validate = validator(componentHeaderCreationSchema)
 
@@ -33,7 +34,7 @@ export const createComponent = command('unchecked', async (data: unknown) => {
 
   const ctx = requireAuthContext(getRequestEvent().locals)
   try {
-    const uid = await registerUserComponent(ctx, data as { name: string, type: 'prebuilt' | 'dynamic' })
+    const uid = await registerUserComponent(ctx, data as ComponentHeaderCreation)
     return { status: 'success', text: 'Component created', uid }
   } catch (error) {
     if (error instanceof ComponentCodeError) return { status: 'fail', text: error.message }

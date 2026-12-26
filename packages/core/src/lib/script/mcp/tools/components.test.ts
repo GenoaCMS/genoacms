@@ -112,7 +112,7 @@ describe('component tools', () => {
     expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
   })
 
-  it.fails('AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language', async () => {
+  it('AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language', async () => {
     hosting.multilingual = true
 
     const created = await useTool(agent, 'create_component', { name: 'Script', type: 'dynamic', language: 'other' })
@@ -120,7 +120,7 @@ describe('component tools', () => {
     expect(await useTool(agent, 'get_component_source', { uid: created.uid })).toMatchObject({ language: 'other' })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'absent with two languages', args: { name: 'Script', type: 'dynamic' }, text: 'components/language-required: choose one of typescript, other.' },
     {
       name: 'unknown',

@@ -37,7 +37,7 @@ async function chooseLanguage (name: string): Promise<void> {
 }
 
 describe('the language in the register dialog', () => {
-  it.fails('COMPONENTS.CODE-6: with several languages the dialog asks, with none chosen', async () => {
+  it('COMPONENTS.CODE-6: with several languages the dialog asks, with none chosen', async () => {
     await openDialog(['typescript', 'other'])
 
     await codeItHere()
@@ -54,7 +54,7 @@ describe('the language in the register dialog', () => {
     expect(createComponent).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('COMPONENTS.CODE-6: the chosen language is sent', async () => {
+  it('COMPONENTS.CODE-6: the chosen language is sent', async () => {
     await openDialog(['typescript', 'other'])
     await codeItHere()
     await chooseLanguage('other')
@@ -75,7 +75,7 @@ describe('the language in the register dialog', () => {
     expect(createComponent.mock.calls).toStrictEqual([[{ name: 'Hero', type: 'dynamic' }]])
   })
 
-  it.fails('COMPONENTS.CODE-6, COMPONENTS.CATALOG-6: a prebuilt component has no language', async () => {
+  it('COMPONENTS.CODE-6, COMPONENTS.CATALOG-6: a prebuilt component has no language', async () => {
     await openDialog(['typescript', 'other'])
     await codeItHere()
     await chooseLanguage('other')
