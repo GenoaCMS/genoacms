@@ -3,7 +3,7 @@ type: rfc
 number: 93
 title: The Liquid language adapter
 status: auditing
-commits: [6132594a, f7cdc50e, b4c76a01, 579e9700, 11263ea2, a9c61c09]
+commits: [6132594a, f7cdc50e, b4c76a01, 579e9700, 11263ea2, a9c61c09, 95080e1c]
 audit: []
 depends: [92, 94]
 architecture: [architecture/language-adapter-liquid.md]
