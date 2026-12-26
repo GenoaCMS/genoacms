@@ -124,13 +124,13 @@ const LIMITED_ON_THE_WAY = FOUND_ON_THE_WAY.map(each => ({
 const NO_LOOP_BOUND = '{{ n }}{% if n > 1 %}x{% endif %}{% for i in (1..3) limit: n offset: n %}{{ i }}{% endfor %}'
 
 describe('the security rules', () => {
-  it.fails.each([...EITHER_BOUND, ...BOTH_BOUNDS])('LIQUID.ADAPTER-6: a number that bounds a loop needs its limit: $name', async ({ body, variables, expected }) => {
+  it.each([...EITHER_BOUND, ...BOTH_BOUNDS])('LIQUID.ADAPTER-6: a number that bounds a loop needs its limit: $name', async ({ body, variables, expected }) => {
     if (expected.length === 0) return await expectAccepted(body, variables)
 
     expect(await analyzed(body, variables)).toEqual(expected)
   })
 
-  it.fails.each([...FOUND_ON_THE_WAY, ...LIMITED_ON_THE_WAY])('LIQUID.ADAPTER-6: a bound is found on its way: $name', async ({ body, variables, expected }) => {
+  it.each([...FOUND_ON_THE_WAY, ...LIMITED_ON_THE_WAY])('LIQUID.ADAPTER-6: a bound is found on its way: $name', async ({ body, variables, expected }) => {
     if (expected.length === 0) return await expectAccepted(body, variables)
 
     const diagnostics = await analyzed(body, variables)
@@ -152,7 +152,7 @@ describe('the security rules', () => {
     expect(compiled.executableCode).toEqual(expect.any(String))
   })
 
-  it.fails('LIQUID.ADAPTER-6: a number that bounds no loop needs no limit', async () => {
+  it('LIQUID.ADAPTER-6: a number that bounds no loop needs no limit', async () => {
     const variables = [number('n'), string('title')]
 
     await expectAccepted(NO_LOOP_BOUND, variables)

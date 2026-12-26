@@ -61,7 +61,7 @@ const REFUSED_NAMES = [
 ]
 
 describe('the signature', () => {
-  it.fails('LIQUID.ADAPTER-3: the signature names each attribute in order, with its type', async () => {
+  it('LIQUID.ADAPTER-3: the signature names each attribute in order, with its type', async () => {
     const signature = await signatureOf(EVERY_TYPE)
 
     expect(signature.diagnostics).toStrictEqual([])
@@ -71,14 +71,14 @@ describe('the signature', () => {
     ))
   })
 
-  it.fails('LIQUID.ADAPTER-3: a component without attributes has passthrough only', async () => {
+  it('LIQUID.ADAPTER-3: a component without attributes has passthrough only', async () => {
     const signature = await signatureOf([])
 
     expect(signature.diagnostics).toStrictEqual([])
     expect(signature.text).toBe(docTag('{object} passthrough'))
   })
 
-  it.fails.each(REFUSED_NAMES)('LIQUID.ADAPTER-3: a name that cannot name a variable is refused: $name', async ({ propName, expected }) => {
+  it.each(REFUSED_NAMES)('LIQUID.ADAPTER-3: a name that cannot name a variable is refused: $name', async ({ propName, expected }) => {
     const signature = await signatureOf([string('first'), string(propName)])
 
     expect(signature.text).toBe(docTag('{string} first', '{object} passthrough'))
@@ -96,7 +96,7 @@ describe('the signature', () => {
     expect(rendered.text).toBe('<class><dom><bridge><document><fragment>')
   })
 
-  it.fails('LIQUID.ADAPTER-3, LIQUID.ADAPTER-4: a wrong shape is reported alone', async () => {
+  it('LIQUID.ADAPTER-3, LIQUID.ADAPTER-4: a wrong shape is reported alone', async () => {
     const variables = [string('empty')]
     const template = '<p>{{ missing }}</p>'
     const expected = [{ type: 'language-rule', severity: 'fatal', ...liquidWord('empty') }]

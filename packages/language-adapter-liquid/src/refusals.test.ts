@@ -94,6 +94,15 @@ const NOT_WHOLE = [
   { name: 'a filter without a name', fault: '{{ title | }}' },
   { name: 'two expressions in one output', fault: '{{ title title }}' },
   { name: 'an if without a condition', fault: '{% if %}x{% endif %}' },
+  { name: 'more than the name in an else', fault: '{% if flag %}x{% else flag %}y{% endif %}' },
+  { name: 'more than the name in the else of a for', fault: '{% for i in (1..2) %}x{% else flag %}y{% endfor %}' },
+  { name: 'more than the name in the else of a case', fault: '{% case title %}{% when 1 %}x{% else flag %}y{% endcase %}' },
+  { name: 'more than the name in a closing tag', fault: '{% if flag %}x{% endif flag %}' },
+  { name: 'more than the name in the closing tag of a for', fault: '{% for i in (1..2) %}x{% endfor i %}' },
+  { name: 'more than the name in the closing tag of a capture', fault: '{% capture a %}x{% endcapture a %}' },
+  { name: 'more than the name in a raw', fault: '{% raw x %}y{% endraw %}' },
+  { name: 'more than the name in the closing tag of a comment', fault: '{% comment %}y{% endcomment x %}' },
+  { name: 'more than the name in a closing tag around an attribute', fault: '<p {% if flag %}hidden{% endif flag %}></p>' },
   { name: 'an assign without a name', fault: '{% assign = 1 %}' },
   { name: 'an element opened in a loop and closed after it', fault: '{% for i in (1..2) %}<div>{% endfor %}</div>' },
   { name: 'a self-closed element that is not void', fault: '<div/>' },
@@ -127,6 +136,8 @@ const UNKNOWN_NAMES = [
   { name: 'before its assign', body: '{{ a }}{% assign a = 1 %}', variableName: 'a' },
   { name: 'before its capture', body: '{{ a }}{% capture a %}x{% endcapture %}', variableName: 'a' },
   { name: 'a loop variable after its loop', body: '{% for i in (1..2) %}{% endfor %}{{ i }}', variableName: 'i' },
+  { name: 'a loop variable assigned in its loop, after it', body: '{% for i in (1..2) %}{% assign i = 1 %}{% endfor %}{{ i }}', variableName: 'i' },
+  { name: 'a loop variable captured in its loop, after it', body: '{% for i in (1..2) %}{% capture i %}x{% endcapture %}{% endfor %}{{ i }}', variableName: 'i' },
   { name: 'forloop outside a loop', body: '{{ forloop.index }}', variableName: 'forloop' },
   { name: 'in a condition', body: '{% if other %}x{% endif %}', variableName: 'other' },
   { name: 'as the list of a loop', body: '{% for i in other %}{% endfor %}', variableName: 'other' },
@@ -241,7 +252,10 @@ const SCRIPT_ADDRESSES = [
   { name: 'a line break', body: '<a href="java\nscript:a()">x</a>', attribute: 'href' },
   { name: 'a space before', body: '<a href=" javascript:a()">x</a>', attribute: 'href' },
   { name: 'vbscript', body: '<a href="vbscript:a()">x</a>', attribute: 'href' },
-  { name: 'text before an output', body: '<a href="javascript:{{ title }}">x</a>', attribute: 'href' }
+  { name: 'text before an output', body: '<a href="javascript:{{ title }}">x</a>', attribute: 'href' },
+  { name: 'in a branch', body: '<a href="{% if flag %}javascript:a(){% endif %}">x</a>', attribute: 'href' },
+  { name: 'in two equal whens', body: '<a href="{% case flag %}{% when true %}java{% when true %}script:a(){% endcase %}">x</a>', attribute: 'href' },
+  { name: 'in two turns of a loop', body: '<a href="{% for i in (1..2) %}{% if i == 1 %}java{% else %}script:a(){% endif %}{% endfor %}">x</a>', attribute: 'href' }
 ]
 
 interface Signature { name: string, required: string[], optional: string[] }
@@ -292,20 +306,20 @@ const WRONG_FORMATS = [
 ]
 
 describe('what a template is refused for', () => {
-  it.fails.each(ONE_PER_RULE)('LIQUID.ADAPTER-4: each rule has its message and place: $name', async ({ body, rule, message, column }) => {
+  it.each(ONE_PER_RULE)('LIQUID.ADAPTER-4: each rule has its message and place: $name', async ({ body, rule, message, column }) => {
     const diagnostics = await analyzed(body)
 
     expect(diagnostics).toEqual([{ type: 'language-rule', severity: 'fatal', rule, message, line: 2, column }])
   })
 
-  it.fails('LIQUID.ADAPTER-4: every fault is reported, in the order of the template', async () => {
+  it('LIQUID.ADAPTER-4: every fault is reported, in the order of the template', async () => {
     const diagnostics = await analyzed('<p>{{ title | nope }}</p>\n<p>{{ missing }}</p>\n{% echo title %}')
 
     expect(rulesOf(diagnostics)).toStrictEqual(['unknown-filter', 'unknown-variable', 'unsupported-tag'])
     expect(diagnostics.map(diagnostic => diagnostic.line)).toStrictEqual([1, 2, 3])
   })
 
-  it.fails('LIQUID.ADAPTER-4: a fault of the parser is reported alone', async () => {
+  it('LIQUID.ADAPTER-4: a fault of the parser is reported alone', async () => {
     const template = '<p>{{ missing }}</p>\n<div>'
 
     await expectRules(template, ['syntax'])
@@ -315,32 +329,48 @@ describe('what a template is refused for', () => {
     expect(compiled.executableCode).toBeUndefined()
   })
 
-  it.fails.each(PLACING_TAGS)('LIQUID.ADAPTER-4: a tag that places a component says what to do: $name', async ({ name }) => {
+  it.each(PLACING_TAGS)('LIQUID.ADAPTER-4: a tag that places a component says what to do: $name', async ({ name }) => {
     const [diagnostic] = await expectRules(`{% ${name} 'card' %}`, ['unsupported-tag'])
 
     expect(diagnostic.message).toBe(`${unsupportedTag(name)} Give this component a slot, and choose its children on the page.`)
   })
 
-  it.fails.each(WRONG_TAGS)('LIQUID.TEMPLATE-1: a tag out of place is refused: $name', async ({ body, rule }) => {
+  it.each(WRONG_TAGS)('LIQUID.TEMPLATE-1: a tag out of place is refused: $name', async ({ body, rule }) => {
     await expectRules(body, [rule])
   })
 
-  it.fails.each([...NOT_WHOLE, ...OPENED_AND_CLOSED_APART, FRONT_MATTER])('LIQUID.TEMPLATE-2: a template that is not whole is refused: $name', async ({ body, line, rules }) => {
+  it.each([...NOT_WHOLE, ...OPENED_AND_CLOSED_APART, FRONT_MATTER])('LIQUID.TEMPLATE-2: a template that is not whole is refused: $name', async ({ body, line, rules }) => {
     const [diagnostic] = await expectRules(body, rules)
 
     expect(diagnostic.line).toBe(line)
     expect(diagnostic.column).toEqual(expect.any(Number))
   })
 
-  it.fails.each(DROPPED_BY_THE_PARSER)('LIQUID.TEMPLATE-2: what the parser drops from a tag is refused: $name', async ({ body }) => {
+  it.each([
+    { name: 'dashes', body: '{%- if flag -%}a{%- else -%}b{%- endif -%}' },
+    { name: 'no space', body: '{%if flag%}a{%else%}b{%endif%}' },
+    { name: 'line breaks', body: '{%\n  raw\n%}a{%\n  endraw\n%}' }
+  ])('LIQUID.TEMPLATE-2: a tag may be written closely or widely: $name', async ({ body }) => {
+    await expectAccepted(body)
+  })
+
+  it.each(DROPPED_BY_THE_PARSER)('LIQUID.TEMPLATE-2: what the parser drops from a tag is refused: $name', async ({ body }) => {
     await expectRules(body, ['syntax'])
   })
 
-  it.fails('LIQUID.TEMPLATE-2: 3000 nested elements are refused, not thrown', async () => {
+  it.each([
+    { name: 'elements', at: (depth: number) => `${'<div>'.repeat(depth)}${'</div>'.repeat(depth)}` },
+    { name: 'members of members', at: (depth: number) => `{{ passthrough${'[0]'.repeat(depth)} }}` }
+  ])('LIQUID.TEMPLATE-2: 500 deep is accepted, and one more is not: $name', async ({ at }) => {
+    await expectAccepted(at(500))
+    await expectRules(at(501), ['syntax'])
+  })
+
+  it('LIQUID.TEMPLATE-2: 3000 nested elements are refused, not thrown', async () => {
     await expectRules(`${'<div>'.repeat(3000)}${'</div>'.repeat(3000)}`, ['syntax'])
   })
 
-  it.fails.each(KNOWN_NAME_CASES)('LIQUID.TEMPLATE-3: a name is known where the statement says: $name', async ({ body, rules, message }) => {
+  it.each(KNOWN_NAME_CASES)('LIQUID.TEMPLATE-3: a name is known where the statement says: $name', async ({ body, rules, message }) => {
     if (rules.length === 0) return await expectAccepted(body)
 
     const [diagnostic] = await expectRules(body, rules)
@@ -348,47 +378,66 @@ describe('what a template is refused for', () => {
     if (message !== undefined) expect(diagnostic.message).toBe(message)
   })
 
-  it.fails.each(RESERVED_GIVEN)('LIQUID.TEMPLATE-3: a reserved name cannot be given: $name', async ({ body, given }) => {
+  it.each(RESERVED_GIVEN)('LIQUID.TEMPLATE-3: a reserved name cannot be given: $name', async ({ body, given }) => {
     const [diagnostic] = await expectRules(body, ['reserved-variable'])
 
     expect(diagnostic.message).toBe(reservedVariable(given))
   })
 
-  it.fails.each(UNBUILDABLE_CASES)('LIQUID.TEMPLATE-4: an element that cannot be built is refused, in any case: $name', async ({ body, element }) => {
+  it.each(UNBUILDABLE_CASES)('LIQUID.TEMPLATE-4: an element that cannot be built is refused, in any case: $name', async ({ body, element }) => {
     const [diagnostic] = await expectRules(body, ['unsupported-element'])
 
     expect(diagnostic.message).toBe(unsupportedElement(element))
   })
 
-  it.fails.each(EXPRESSIONS_OUT_OF_PLACE)('LIQUID.VALUE-3, LIQUID.VALUE-4: an expression out of place is refused: $name', async ({ body }) => {
+  it.each(EXPRESSIONS_OUT_OF_PLACE)('LIQUID.VALUE-3, LIQUID.VALUE-4: an expression out of place is refused: $name', async ({ body }) => {
     await expectRules(body, ['syntax'])
   })
 
-  it.fails.each(MISPLACED_CHILDREN)('LIQUID.OUTPUT-3: a child outside its place is refused: $name', async ({ body, variableName }) => {
+  it.each(MISPLACED_CHILDREN)('LIQUID.OUTPUT-3: a child outside its place is refused: $name', async ({ body, variableName }) => {
     const [diagnostic] = await expectRules(body, ['misplaced-child'])
 
     expect(diagnostic.message).toBe(misplacedChild(variableName))
   })
 
-  it.fails.each(REFUSED_ATTRIBUTES)('LIQUID.OUTPUT-4: an attribute that could run a script is refused: $name', async ({ body, attribute }) => {
+  it.each(REFUSED_ATTRIBUTES)('LIQUID.OUTPUT-4: an attribute that could run a script is refused: $name', async ({ body, attribute }) => {
     const [diagnostic] = await expectRules(body, ['refused-attribute'])
 
     expect(diagnostic.message).toBe(refusedAttribute(attribute))
   })
 
-  it.fails.each(SCRIPT_ADDRESSES)('LIQUID.OUTPUT-4: a script address written out is refused: $name', async ({ body, attribute }) => {
+  it.each(SCRIPT_ADDRESSES)('LIQUID.OUTPUT-4: a script address written out is refused: $name', async ({ body, attribute }) => {
     const [diagnostic] = await expectRules(body, ['script-url'])
 
     expect(diagnostic.message).toBe(scriptUrl(attribute))
   })
 
-  it.fails.each(WRONG_ARGUMENTS)('LIQUID.FILTER-1: arguments that a filter does not take are refused: $name', async ({ body, filter }) => {
+  it('LIQUID.OUTPUT-4, LIQUID.TEMPLATE-2: an address in 400 nested loops is checked in under a second', async () => {
+    const nested = (text: string): string =>
+      `<a href="${'{% for i in (1..2) %}'.repeat(400)}${text}${'{% endfor %}'.repeat(400)}">x</a>`
+    const started = performance.now()
+
+    await expectAccepted(nested('java'))
+    await expectRules(nested('{% if flag %}java{% else %}script:a(){% endif %}'), ['script-url'])
+
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
+  it.each([
+    { name: 'a known filter', body: '{{ title | default: 1, allow_false: true, allow_false: false }}', rule: 'filter-arguments' },
+    { name: 'a known filter, short of one argument too', body: '{{ title | default: allow_false: true, allow_false: false }}', rule: 'filter-arguments' },
+    { name: 'an unknown filter', body: '{{ title | nope: a: 1, a: 2 }}', rule: 'unknown-filter' }
+  ])('LIQUID.FILTER-1, LIQUID.ADAPTER-4: an argument named twice is one fault: $name', async ({ body, rule }) => {
+    await expectRules(body, [rule])
+  })
+
+  it.each(WRONG_ARGUMENTS)('LIQUID.FILTER-1: arguments that a filter does not take are refused: $name', async ({ body, filter }) => {
     const [diagnostic] = await expectRules(body, ['filter-arguments'])
 
     expect(diagnostic.message).toBe(filterArguments(filter))
   })
 
-  it.fails.each(WRONG_FORMATS)('LIQUID.FILTER-6: a format that is not supported is refused: $name', async ({ body, message }) => {
+  it.each(WRONG_FORMATS)('LIQUID.FILTER-6: a format that is not supported is refused: $name', async ({ body, message }) => {
     const [diagnostic] = await expectRules(body, ['date-format'])
 
     if (message !== undefined) expect(diagnostic.message).toBe(message)
