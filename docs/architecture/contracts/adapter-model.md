@@ -83,7 +83,7 @@ interface AdapterRuntime<O extends object, Instance> {   // the runtime module's
 A `secretOptions` key that is not an option name is a type error, and so is a language descriptor without
 `language`.
 
-- Test: `packages/contracts/src/adapter.test-d.ts`
+- Test: `packages/contracts/src/adapter.test-d.ts`, `packages/language-adapter-ts/src/descriptor.test.ts`
 - Level: unit
 
 #### CONTRACT.ADAPTER-2 · A deployment target

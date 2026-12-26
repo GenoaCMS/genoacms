@@ -319,9 +319,8 @@ Two entries of `languages.providers` whose adapters declare the same `language` 
 the first, `config/duplicate-language` at its `<path>.adapter`: `<specifier> is for '<language>', and so is
 languages.providers[<index of the first>]`. The same adapter twice is refused alike.
 
-- Test: none yet
+- Test: `packages/config/src/load/loader.test.ts`
 - Level: unit
-- State: new (RFC-0094)
 
 #### CONFIG.LOADER-24 · A provider's label
 

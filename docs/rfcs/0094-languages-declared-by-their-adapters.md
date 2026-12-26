@@ -2,8 +2,8 @@
 type: rfc
 number: 94
 title: Languages declared by their adapters
-status: draft
-commits: []
+status: auditing
+commits: [f2fe6801, 556abbd3]
 audit: []
 depends: []
 architecture: [architecture/configuration.md, architecture/host.md, architecture/contracts/adapter-model.md]

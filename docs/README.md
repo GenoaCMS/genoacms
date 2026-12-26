@@ -161,7 +161,7 @@ framework packages own nothing: they run inside the process of the site that lin
 
 | Document | Namespace | Codes | Subject | Conforms |
 | :-- | :-- | :-- | :-- | :-- |
-| [`architecture/configuration.md`](architecture/configuration.md) | `CONFIG` | `FILE`, `LOADER` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 28 statements, 27 naming tests (CONFIG.LOADER-23 in RFC-0065, CONFIG.LOADER-24 in RFC-0079, `auditing`); open finding CONFIG.F-31; CONFIG.LOADER-26 is **New** (RFC-0094). |
+| [`architecture/configuration.md`](architecture/configuration.md) | `CONFIG` | `FILE`, `LOADER` | config files, the loader's rules, the manifest and the Vite plugin; the record of the 2026-09 redesign | yes, since 2026-11-26: 28 statements, 27 naming tests (CONFIG.LOADER-23 in RFC-0065, CONFIG.LOADER-24 in RFC-0079, `auditing`); open finding CONFIG.F-31; the list of languages in RFC-0094, `auditing`. |
 | [`architecture/host.md`](architecture/host.md) | `HOST` | `SERVICE` | the host: provider construction, routing, the config's data | yes, since 2026-11-26: 9 statements, all naming tests |
 | [`architecture/secrets.md`](architecture/secrets.md) | `SECRETS` | `REFERENCE`, `DEVSTORE` | secret references, their resolution, the secrets provider, the development store | yes, since 2026-11-26: 17 statements, all naming tests |
 | [`architecture/build.md`](architecture/build.md) | `BUILD` | `RUN`, `ARTIFACT`, `VENDOR`, `NODE` | the facts Vite receives, the SvelteKit target, the artifact, vendoring, the Node target | yes, since 2026-11-26: 12 statements, 11 naming tests; open findings BUILD.F-33, BUILD.F-34 |
