@@ -49,16 +49,21 @@ const afterChoice = (address: Address, { branches }: Choice<Content>): Address =
 }
 
 // LIQUID.TEMPLATE-1
-const afterWhens = (address: Address, { branches }: Case<Content>): Address =>
-  branches.reduce((reached, { children }) => either([reached, afterContents(reached, children)]), address)
+const afterWhens = (address: Address, { branches }: Case<Content>): Address[] =>
+  branches.reduce<Address[]>((matched, { children }) =>
+    [either([...matched, afterContents(either([address, ...matched]), children)])], [])
 
 const turnsFrom = (loop: Loop, start: string): Address => {
-  const reached = new Set([start])
+  const reached = new Set<string>()
   const left = new Set<string>()
   let isScript = false
-  for (const from of reached) {
+  const pending = [start]
+  for (const from of pending) {
     const turn = afterContents(startingWith(from), loop.children)
-    for (const next of allOf(turn.open, turn.continued)) reached.add(next)
+    for (const next of allOf(turn.open, turn.continued)) {
+      if (!reached.has(next) && next !== start) pending.push(next)
+      reached.add(next)
+    }
     for (const last of turn.broken) left.add(last)
     isScript ||= turn.isScript
   }
@@ -75,8 +80,8 @@ const knownTurnsFrom = (loop: Loop, start: string): Address => {
   return turns
 }
 
-const afterTurns = (address: Address, loop: Loop): Address =>
-  either([address, ...[...address.open].map(start => knownTurnsFrom(loop, start))])
+const afterTurns = (address: Address, loop: Loop): Address[] =>
+  [...address.open].map(start => knownTurnsFrom(loop, start))
 
 const afterContent = (address: Address, content: Content): Address => {
   switch (content.kind) {
@@ -85,8 +90,8 @@ const afterContent = (address: Address, content: Content): Address => {
     case 'break': return { ...address, open: NONE, broken: allOf(address.broken, address.open) }
     case 'continue': return { ...address, open: NONE, continued: allOf(address.continued, address.open) }
     case 'choice': return afterChoice(address, content)
-    case 'case': return either([afterWhens(address, content), afterContents(address, content.otherwise)])
-    case 'loop': return either([afterTurns(address, content), afterContents(address, content.otherwise)])
+    case 'case': return either([...afterWhens(address, content), afterContents(address, content.otherwise)])
+    case 'loop': return either([...afterTurns(address, content), afterContents(address, content.otherwise)])
     default: return address
   }
 }

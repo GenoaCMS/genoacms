@@ -375,6 +375,7 @@ function finish (run) {
 /** @param {Run} run @param {unknown} value */
 function upcased (run, value) {
   const text = textOf(run, value)
+  afford(run, text.length)
   spend(run, 'allocation', upcasedLength(text))
   return text.toUpperCase()
 }
@@ -408,7 +409,18 @@ function replaced (run, value, found, replacement) {
   const to = textOf(run, replacement)
   if (from === '') return spent(run, text)
   spend(run, 'allocation', text.length + occurrences(text, from) * (to.length - from.length))
-  return text.split(from).join(to)
+  return withReplaced(text, from, to)
+}
+
+/** @param {string} text @param {string} from @param {string} to */
+function withReplaced (text, from, to) {
+  let made = ''
+  let start = 0
+  for (let at = text.indexOf(from); at !== -1; at = text.indexOf(from, start)) {
+    made += text.slice(start, at) + to
+    start = at + from.length
+  }
+  return made + text.slice(start)
 }
 
 /** @param {string} text @param {number} count */
@@ -421,12 +433,265 @@ function unitsOf (text, count) {
 /** @param {Run} run @param {unknown} value @param {unknown} count @param {unknown} [end] */
 function truncated (run, value, count, end = '...') {
   const text = textOf(run, value)
-  const most = Math.floor(numberOf(count))
+  const most = Math.max(0, Math.floor(numberOf(count)))
   if (codePoints(text) <= most) return spent(run, text)
   const ending = textOf(run, end)
   const kept = unitsOf(text, Math.max(0, most - codePoints(ending)))
   spend(run, 'allocation', kept + ending.length)
   return text.slice(0, kept) + ending
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} prefix */
+function prepended (run, value, prefix) {
+  const text = textOf(run, value)
+  const added = textOf(run, prefix)
+  spend(run, 'allocation', text.length + added.length)
+  return added + text
+}
+
+/** @param {string} text */
+function downcasedLength (text) {
+  let length = 0
+  for (const letter of text) length += letter.toLowerCase().length
+  return length
+}
+
+/** @param {Run} run @param {unknown} value */
+function downcased (run, value) {
+  const text = textOf(run, value)
+  afford(run, text.length)
+  spend(run, 'allocation', downcasedLength(text))
+  return text.toLowerCase()
+}
+
+/** @param {Run} run @param {unknown} value */
+function capitalized (run, value) {
+  const text = textOf(run, value)
+  afford(run, text.length)
+  const first = text.slice(0, unitsAt(text, 0))
+  const rest = text.slice(first.length)
+  spend(run, 'allocation', upcasedLength(first) + downcasedLength(rest))
+  return first.toUpperCase() + rest.toLowerCase()
+}
+
+/** @param {string} letter */
+function isSpace (letter) {
+  return letter.trim() === ''
+}
+
+/** @param {string} text */
+function startOfContent (text) {
+  let at = 0
+  while (at < text.length && isSpace(text[at])) at += 1
+  return at
+}
+
+/** @param {string} text @param {number} start */
+function endOfContent (text, start) {
+  let at = text.length
+  while (at > start && isSpace(text[at - 1])) at -= 1
+  return at
+}
+
+/** @param {Run} run @param {unknown} value */
+function stripped (run, value) {
+  const text = textOf(run, value)
+  const start = startOfContent(text)
+  const end = endOfContent(text, start)
+  spend(run, 'allocation', end - start)
+  return text.slice(start, end)
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} found */
+function removed (run, value, found) {
+  return replaced(run, value, found, '')
+}
+
+/** @param {string} text @param {number} from @param {number} length */
+function spanOf (text, from, length) {
+  const first = from < 0 ? codePoints(text) + from : from
+  if (first < 0 || length < 1) return { start: 0, end: 0 }
+  return { start: unitsOf(text, first), end: unitsOf(text, first + length) }
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} from @param {unknown} [length] */
+function sliced (run, value, from, length = 1) {
+  const text = textOf(run, value)
+  const { start, end } = spanOf(text, Math.floor(numberOf(from)), Math.floor(numberOf(length)))
+  spend(run, 'allocation', end - start)
+  return text.slice(start, end)
+}
+
+/** @param {Run} run @param {string} text */
+function charactersOf (run, text) {
+  spend(run, 'allocation', codePoints(text) + text.length)
+  return Array.from(text)
+}
+
+/** @param {Run} run @param {string} text @param {string} separator */
+function partsOf (run, text, separator) {
+  const between = occurrences(text, separator)
+  spend(run, 'allocation', between + 1 + text.length - between * separator.length)
+  return text.split(separator)
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} between */
+function splitText (run, value, between) {
+  const text = textOf(run, value)
+  const separator = textOf(run, between)
+  if (text === '') return []
+  return separator === '' ? charactersOf(run, text) : partsOf(run, text, separator)
+}
+
+/** @param {string} text @param {number} most @returns {Generator<string, boolean, undefined>} */
+function * wordsOf (text, most) {
+  let count = 0
+  for (const found of text.matchAll(/\S+/g)) {
+    if (count === most) return true
+    yield (count === 0 ? '' : ' ') + found[0]
+    count += 1
+  }
+  return false
+}
+
+/** @param {string} text @param {number} most */
+function measuredWords (text, most) {
+  const words = wordsOf(text, most)
+  let length = 0
+  let next = words.next()
+  for (; next.done !== true; next = words.next()) length += next.value.length
+  return { length, cut: next.value }
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} count @param {unknown} [end] */
+function truncatedWords (run, value, count, end = '...') {
+  const text = textOf(run, value)
+  const most = Math.max(1, Math.floor(numberOf(count)))
+  const { length, cut } = measuredWords(text, most)
+  const ending = cut ? textOf(run, end) : ''
+  spend(run, 'allocation', length + ending.length)
+  let made = ''
+  for (const word of wordsOf(text, most)) made += word
+  return made + ending
+}
+
+/** @param {string} text */
+function wellFormed (text) {
+  return text.replace(/[\ud800-\udfff]/gu, '\ufffd')
+}
+
+/** @param {string} letter */
+function isHalfPair (letter) {
+  return letter.length === 1 && letter >= '\ud800' && letter <= '\udfff'
+}
+
+/** @param {string} text */
+function encodedLength (text) {
+  let length = 0
+  for (const letter of text) length += encodeURIComponent(isHalfPair(letter) ? '\ufffd' : letter).length
+  return length
+}
+
+/** @param {Run} run @param {unknown} value */
+function urlEncoded (run, value) {
+  const text = textOf(run, value)
+  afford(run, text.length)
+  spend(run, 'allocation', encodedLength(text))
+  return encodeURIComponent(wellFormed(text))
+}
+
+// LIQUID.FILTER-3
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function added (_run, value, other) {
+  return numberOf(value) + numberOf(other)
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function subtracted (_run, value, other) {
+  return numberOf(value) - numberOf(other)
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function multiplied (_run, value, other) {
+  return numberOf(value) * numberOf(other)
+}
+
+/** @param {number} left @param {number} right */
+function isFlooredPastZero (left, right) {
+  const rest = left % right
+  return rest !== 0 && (rest < 0) !== (right < 0)
+}
+
+/** @param {number} left @param {number} right */
+function quotientOf (left, right) {
+  if (!Number.isInteger(left) || !Number.isInteger(right)) return left / right
+  const towardZero = Math.round((left - left % right) / right)
+  return isFlooredPastZero(left, right) ? towardZero - 1 : towardZero
+}
+
+/** @param {number} left @param {number} right */
+function remainderOf (left, right) {
+  return isFlooredPastZero(left, right) ? left % right + right : left % right
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function divided (_run, value, other) {
+  const by = numberOf(other)
+  return by === 0 ? null : quotientOf(numberOf(value), by)
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function moduloOf (_run, value, other) {
+  const by = numberOf(other)
+  return by === 0 ? null : remainderOf(numberOf(value), by)
+}
+
+/** @param {string} digits @param {number} kept @param {number} decimals */
+function cutAndRounded (digits, kept, decimals) {
+  const head = BigInt('0' + digits.slice(0, kept))
+  const up = BigInt(digits[kept] >= '5' ? 1 : 0)
+  return Number(String(head + up) + 'e' + String(-decimals))
+}
+
+/** @param {number} number @param {number} decimals */
+function roundedTo (number, decimals) {
+  if (!Number.isFinite(number)) return number
+  const [mantissa, exponent] = Math.abs(number).toExponential().split('e')
+  const digits = mantissa.replace('.', '')
+  const kept = Number(exponent) + 1 + decimals
+  if (kept >= digits.length) return number
+  const magnitude = kept < 0 ? 0 : cutAndRounded(digits, kept, decimals)
+  return number < 0 && magnitude !== 0 ? -magnitude : magnitude
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} [decimals] */
+function rounded (_run, value, decimals) {
+  return roundedTo(numberOf(value), Math.floor(numberOf(decimals)))
+}
+
+/** @param {Run} _run @param {unknown} value */
+function floored (_run, value) {
+  return Math.floor(numberOf(value))
+}
+
+/** @param {Run} _run @param {unknown} value */
+function ceiled (_run, value) {
+  return Math.ceil(numberOf(value))
+}
+
+/** @param {Run} _run @param {unknown} value */
+function absolute (_run, value) {
+  return Math.abs(numberOf(value))
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function atLeast (_run, value, other) {
+  return Math.max(numberOf(value), numberOf(other))
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} other */
+function atMost (_run, value, other) {
+  return Math.min(numberOf(value), numberOf(other))
 }
 
 // LIQUID.FILTER-4
@@ -444,15 +709,22 @@ function sizeOf (_run, value) {
   return typeof value === 'string' ? codePoints(value) : 0
 }
 
-/** @param {Run} _run @param {unknown} value */
-function lastOf (_run, value) {
+/** @param {Run} run @param {unknown[]} list @param {number} at */
+function itemRead (run, list, at) {
+  if (list.length === 0) return null
+  spend(run, 'fuel', 1)
+  return present(list[at])
+}
+
+/** @param {Run} run @param {unknown} value */
+function lastOf (run, value) {
   const list = listOf(value)
-  return present(list[list.length - 1])
+  return itemRead(run, list, list.length - 1)
 }
 
 /** @param {Run} run @param {unknown} item */
 function itemText (run, item) {
-  if (!Array.isArray(item)) return scalarText(item)
+  if (!Array.isArray(item)) return spent(run, scalarText(item))
   spend(run, 'depth', 1)
   const text = textOf(run, item)
   run.left.depth += 1
@@ -466,12 +738,15 @@ function joined (run, value, between = ' ') {
   let text = ''
   for (let at = 0; at < list.length; at++) {
     spend(run, 'fuel', 1)
-    const before = at === 0 ? '' : separator
-    const item = itemText(run, list[at])
-    afford(run, text.length + before.length + item.length)
-    text += before + item
+    if (at > 0) text += spent(run, separator)
+    text += itemText(run, list[at])
   }
-  return spent(run, text)
+  return text
+}
+
+/** @param {Run} run @param {unknown} key */
+function keyOf (run, key) {
+  return typeof key === 'number' ? key : textOf(run, key)
 }
 
 /** @param {unknown} value */
@@ -490,9 +765,185 @@ function sorted (run, value, key) {
   const list = listOf(value)
   spend(run, 'fuel', list.length === 0 ? 0 : list.length * list.length.toString(2).length)
   spend(run, 'allocation', list.length)
-  const name = key === undefined ? undefined : textOf(run, key)
+  const name = key === undefined ? undefined : keyOf(run, key)
   return list
     .map(item => ({ item, by: name === undefined ? item : member(run, item, name) }))
     .sort((left, right) => order(left.by, right.by))
     .map(entry => entry.item)
+}
+
+/** @param {Run} run @param {unknown} value */
+function firstOf (run, value) {
+  return itemRead(run, listOf(value), 0)
+}
+
+/** @param {Set<unknown>} seen @param {unknown} item */
+function repeats (seen, item) {
+  if (!equals(item, item)) return false
+  if (seen.has(item)) return true
+  seen.add(item)
+  return false
+}
+
+/** @param {Run} run @param {unknown[]} list @param {(item: unknown) => boolean} keeps */
+function keptOf (run, list, keeps) {
+  spend(run, 'fuel', list.length)
+  const kept = []
+  for (let at = 0; at < list.length; at++) {
+    const item = present(list[at])
+    if (!keeps(item)) continue
+    spend(run, 'allocation', 1)
+    kept.push(item)
+  }
+  return kept
+}
+
+/** @param {Run} run @param {unknown} value */
+function uniqueList (run, value) {
+  const seen = new Set()
+  return keptOf(run, listOf(value), item => !repeats(seen, item))
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} key */
+function mapped (run, value, key) {
+  const list = listOf(value)
+  const name = keyOf(run, key)
+  spend(run, 'fuel', list.length)
+  spend(run, 'allocation', list.length)
+  const members = []
+  for (let at = 0; at < list.length; at++) members.push(member(run, list[at], name))
+  return members
+}
+
+/** @param {Run} run @param {unknown} value @param {unknown} key @param {unknown} [wanted] */
+function filteredBy (run, value, key, wanted) {
+  const name = keyOf(run, key)
+  const matches = wanted === undefined ? truthy : (/** @type {unknown} */ found) => equals(found, wanted)
+  return keptOf(run, listOf(value), item => matches(member(run, item, name)))
+}
+
+// LIQUID.FILTER-5
+/** @param {unknown} value */
+function isMissing (value) {
+  if (Array.isArray(value)) return value.length === 0
+  return value === false || value === '' || present(value) === null
+}
+
+/** @param {Run} _run @param {unknown} value @param {unknown} fallback @param {unknown} [allowFalse] */
+function defaulted (_run, value, fallback, allowFalse) {
+  if (value === false && allowFalse === true) return value
+  return isMissing(value) ? fallback : value
+}
+
+// LIQUID.FILTER-6
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'
+]
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+const DAYS_BEFORE_MONTH = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+
+/** @param {number} milliseconds */
+function momentAt (milliseconds) {
+  const moment = new Date(Math.floor(milliseconds))
+  return Number.isNaN(moment.getTime()) ? null : moment
+}
+
+/** @param {string} text */
+function isoMoment (text) {
+  const found = /^(\d{4})-(\d\d)-(\d\d)(?:T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:[.,]\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?)?$/.exec(text)
+  if (found === null) return null
+  const [year, month, day, hour, minute, second] = found.slice(1).map(part => Number(part ?? 0))
+  const moment = new Date(0)
+  moment.setUTCFullYear(year, month - 1, day)
+  moment.setUTCHours(hour, minute, second)
+  return moment.getUTCMonth() === month - 1 && moment.getUTCDate() === day ? moment : null
+}
+
+/** @param {object} value */
+function momentOfDate (value) {
+  try {
+    return momentAt(Date.prototype.getTime.call(value))
+  } catch {
+    return null
+  }
+}
+
+/** @param {unknown} value */
+function momentOf (value) {
+  if (value === 'now' || value === 'today') return new Date()
+  if (typeof value === 'string') return isoMoment(value)
+  if (typeof value === 'number') return momentAt(value * 1000)
+  return isObject(value) ? momentOfDate(value) : null
+}
+
+/** @param {number} year */
+function isLeapYear (year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+}
+
+/** @param {Date} moment */
+function dayOfYear (moment) {
+  const month = moment.getUTCMonth()
+  const leapDay = month > 1 && isLeapYear(moment.getUTCFullYear()) ? 1 : 0
+  return DAYS_BEFORE_MONTH[month] + leapDay + moment.getUTCDate()
+}
+
+/** @param {number} value @param {number} width @param {string} filling */
+function padded (value, width, filling) {
+  const digits = String(Math.abs(value)).padStart(width, filling)
+  return value < 0 ? '-' + digits : digits
+}
+
+/** @param {Date} moment @param {string} letter @returns {[number, number, string?] | null} */
+function dateNumber (moment, letter) {
+  switch (letter) {
+    case 'Y': return [moment.getUTCFullYear(), 4]
+    case 'y': return [Math.abs(moment.getUTCFullYear() % 100), 2]
+    case 'm': return [moment.getUTCMonth() + 1, 2]
+    case 'd': return [moment.getUTCDate(), 2]
+    case 'e': return [moment.getUTCDate(), 2, ' ']
+    case 'j': return [dayOfYear(moment), 3]
+    case 'H': return [moment.getUTCHours(), 2]
+    case 'I': return [moment.getUTCHours() % 12 || 12, 2]
+    case 'M': return [moment.getUTCMinutes(), 2]
+    case 'S': return [moment.getUTCSeconds(), 2]
+    default: return null
+  }
+}
+
+/** @param {Date} moment @param {string} letter */
+function dateWord (moment, letter) {
+  switch (letter) {
+    case 'A': return DAY_NAMES[moment.getUTCDay()]
+    case 'a': return DAY_NAMES[moment.getUTCDay()].slice(0, 3)
+    case 'B': return MONTH_NAMES[moment.getUTCMonth()]
+    case 'b': return MONTH_NAMES[moment.getUTCMonth()].slice(0, 3)
+    case 'p': return moment.getUTCHours() < 12 ? 'AM' : 'PM'
+    default: return letter
+  }
+}
+
+/** @param {Date} moment @param {string} flag @param {string} letter */
+function directive (moment, flag, letter) {
+  const number = dateNumber(moment, letter)
+  if (number === null) return dateWord(moment, letter)
+  const [value, width, filling = '0'] = number
+  return flag === '-' ? String(value) : padded(value, width, filling)
+}
+
+/** @param {Run} run @param {Date} moment @param {string} format */
+function writtenDate (run, moment, format) {
+  const directives = /%(-?)([YymdejHIMSpAaBb%])/g
+  let length = format.length
+  for (const [found, flag, letter] of format.matchAll(directives)) length += directive(moment, flag, letter).length - found.length
+  spend(run, 'allocation', length)
+  return format.replace(directives, (_found, flag, letter) => directive(moment, flag, letter))
+}
+
+/** @param {Run} run @param {unknown} value @param {string} format */
+function dated (run, value, format) {
+  const moment = momentOf(value)
+  return moment === null ? value : writtenDate(run, moment, format)
 }

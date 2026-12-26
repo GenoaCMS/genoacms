@@ -7,8 +7,6 @@ import type { Content } from '../tree.js'
 import { writeComponent } from './component.js'
 import { literal } from './literals.js'
 
-export { UnwrittenFilter } from './filters.js'
-
 const list = (name: string, items: Iterable<string>): string =>
   `const ${name} = [${[...items].map(literal).join(', ')}]`
 

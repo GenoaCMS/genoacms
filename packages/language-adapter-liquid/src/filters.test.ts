@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { prepare, render } from './testing/render.js'
 import { variable } from './testing/shapes.js'
@@ -97,6 +98,7 @@ const TEXT_FILTERS: Applied[] = [
   list("'abc' | split: 'x'", ['abc']),
   list("'a😀' | split: ''", ['a', '😀']),
   applied("'' | split: '' | size", '0'),
+  applied("'' | split: ',' | size", '0'),
   applied("'Hello World' | truncate: 8", 'Hello...'),
   applied("'Hello World' | truncate: 11", 'Hello World'),
   applied("'Hello World' | truncate: 20", 'Hello World'),
@@ -108,6 +110,10 @@ const TEXT_FILTERS: Applied[] = [
   applied("'Hello World' | truncate: -1", '...'),
   applied("'hi' | truncate: 2", 'hi'),
   applied("'' | truncate: passthrough.v", '', holding(Number.NaN)),
+  applied("'' | truncate: -1", ''),
+  applied("'Hello World' | truncate: 8.9", 'Hello...'),
+  applied("'aXbXc' | replace: 'X', '--'", 'a--b--c'),
+  applied("'XX' | remove: 'X'", ''),
   applied("'😀😀😀😀😀' | truncate: 4", '😀...'),
   applied("'😀😀😀' | truncate: 3", '😀😀😀'),
   applied("'' | truncate: 2", ''),
@@ -122,6 +128,7 @@ const TEXT_FILTERS: Applied[] = [
   applied("'a b&c/d?é+' | url_encode", 'a%20b%26c%2Fd%3F%C3%A9%2B'),
   applied("'😀' | url_encode", '%F0%9F%98%80'),
   applied('passthrough.v | url_encode', "!*()'", holding("!*()'")),
+  applied('passthrough.v | url_encode', '%EF%BF%BDa', holding('\ud83da')),
   applied("'' | url_encode", '')
 ]
 
@@ -160,6 +167,9 @@ const NUMBER_FILTERS: Applied[] = [
   applied('1.25 | round: 1', '1.3'),
   applied('-1.25 | round: 1', '-1.3'),
   applied('2 | round: 1', '2'),
+  applied('1.005 | round: 2', '1.01'),
+  applied('-1.005 | round: 2', '-1.01'),
+  applied('15 | round: -1', '20'),
   applied('2.9 | floor', '2'),
   applied('-2.1 | floor', '-3'),
   applied('2.1 | ceil', '3'),
@@ -214,6 +224,7 @@ const LIST_FILTERS: Applied[] = [
   list('passthrough.v | reverse', ['3', '2', '1'], holding([1, 2, 3])),
   list('passthrough.v | uniq', ['1', '1', '2', 'true', ''], holding([1, '1', 1, 2, '1', true, true, null, null])),
   applied('passthrough.v | uniq | size', '2', holding([shared, shared])),
+  applied('passthrough.v | uniq | size', '5', holding([1, '1', 1, 2, '1', true, true, null, null])),
   list('passthrough.v | sort', ['1', '2', '3', 'a', 'b', 'true', '', ''], holding([3, 1, 'b', 2, 'a', true, null, { x: 1 }])),
   list('passthrough.v | sort', ['9', '10'], holding([10, 9])),
   list('passthrough.v | sort', ['1', '2', 'a', 'NaN'], holding([2, Number.NaN, 'a', 1])),
@@ -221,6 +232,10 @@ const LIST_FILTERS: Applied[] = [
   list('passthrough.v | sort', ['2', '10', '9'], holding([10, '9', 2])),
   list('passthrough.v | sort', ['true', 'false'], holding([true, false])),
   list("passthrough.v | sort: 'n' | map: 't'", ['a', 'b', 'c', 'z'], holding(unordered)),
+  list('passthrough.v | map: 0', ['2', '1'], holding([[2], [1]])),
+  list('passthrough.v | sort: 0 | map: 0', ['1', '2'], holding([[2], [1]])),
+  applied('passthrough.v | where: 0, 2 | size', '1', holding([[2], [1]])),
+  list('passthrough.v | map: 0', [''], holding([{ 0: 'a' }])),
   list("passthrough.v | map: 'k'", ['a', 'b', 'a'], holding(items)),
   list("passthrough.v | map: 't'", ['a', '', 'c'], holding([{ t: 'a' }, {}, { t: 'c' }])),
   applied("passthrough.v | map: 't' | size", '3', holding([{ t: 'a' }, {}, null])),
@@ -294,10 +309,15 @@ const DATES: Dated[] = [
   moment('2026-12-25T20:30:45.5Z', '2026-12-25 20:30:45'),
   moment('2026-12-25T20:30+05:00', '2026-12-25 20:30:00'),
   moment('2026-12-31T23:30-08:00', '2026-12-31 23:30:00'),
+  moment('2026-12-25T20:30+05', '2026-12-25 20:30:00'),
+  moment('2026-12-25T20:30+0530', '2026-12-25 20:30:00'),
+  moment('0099-03-01', '0099-03-01 00:00:00'),
   moment('2024-02-29', '2024-02-29 00:00:00'),
   dated('0', FULL, '1970-01-01 00:00:00'),
   dated('passthrough.at', FULL, '2026-12-25 20:30:45', { at: SECONDS }),
   { ...dated('passthrough.at', FULL, '2026-12-25 20:30:45', { at: new Date(SECONDS * 1000) }), name: 'a Date' },
+  { ...dated('passthrough.at', FULL, '1970-01-01 00:00:00', { at: runInNewContext('new Date(0)') }), name: 'a Date of another window' },
+  { ...dated('passthrough.at', FULL, '', { at: new Date(Number.NaN) }), name: 'an invalid Date' },
   dated("'now'", FULL, '2026-12-25 23:30:45'),
   dated("'today'", FULL, '2026-12-25 23:30:45'),
   dated('passthrough.at', FULL, '2026-12-25 23:30:45', { at: 'now' }),
@@ -345,16 +365,6 @@ const ZONE_TEMPLATE = [
 const ZONE_EXPECTED =
   '1970-01-01 00:00|2026-12-25 20:30|2026-12-25 23:30|2026-12-25 00:00 359 Friday|2026-12-25 20:30'
 
-// LIQUID.FILTER-1
-const WRITTEN = ['upcase', 'append', 'replace', 'truncate', 'reverse', 'size', 'last', 'join', 'sort']
-
-const isWritten = ({ expression }: Applied): boolean =>
-  [...expression.matchAll(/\| *([a-z_]+)/g)].every(([, filter]) => WRITTEN.includes(filter))
-
-const written = (rows: Applied[]): Applied[] => rows.filter(isWritten)
-
-const unwritten = (rows: Applied[]): Applied[] => rows.filter(row => !isWritten(row))
-
 const inZone = (zone: string, run: () => { text: string }): { offset: number, text: string } => {
   vi.stubEnv('TZ', zone)
   return { offset: new Date(0).getTimezoneOffset(), text: run().text }
@@ -366,11 +376,7 @@ describe('filters', () => {
     vi.unstubAllEnvs()
   })
 
-  it.each(written(KINDS))('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
-    expect(await shownOf(each)).toBe(each.shown)
-  })
-
-  it.fails.each(unwritten(KINDS))('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
+  it.each(KINDS)('LIQUID.FILTER-1: what a filter gets is made into its kind: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
@@ -382,31 +388,23 @@ describe('filters', () => {
     expect(rendered.text).toBe('abcde')
   })
 
-  it.each(written(TEXT_FILTERS))('LIQUID.FILTER-2: $name', async (each) => {
+  it.each(TEXT_FILTERS)('LIQUID.FILTER-2: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.fails.each(unwritten(TEXT_FILTERS))('LIQUID.FILTER-2: $name', async (each) => {
+  it.each(NUMBER_FILTERS)('LIQUID.FILTER-3: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.fails.each(NUMBER_FILTERS)('LIQUID.FILTER-3: $name', async (each) => {
+  it.each(LIST_FILTERS)('LIQUID.FILTER-4: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.each(written(LIST_FILTERS))('LIQUID.FILTER-4: $name', async (each) => {
+  it.each(DEFAULTS)('LIQUID.FILTER-5: $name', async (each) => {
     expect(await shownOf(each)).toBe(each.shown)
   })
 
-  it.fails.each(unwritten(LIST_FILTERS))('LIQUID.FILTER-4: $name', async (each) => {
-    expect(await shownOf(each)).toBe(each.shown)
-  })
-
-  it.fails.each(DEFAULTS)('LIQUID.FILTER-5: $name', async (each) => {
-    expect(await shownOf(each)).toBe(each.shown)
-  })
-
-  it.fails.each(DATES)('LIQUID.FILTER-6: $name', async ({ input, format, passthrough, shown }) => {
+  it.each(DATES)('LIQUID.FILTER-6: $name', async ({ input, format, passthrough, shown }) => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
 
     const rendered = await render(`{{ ${input} | date: '${format}' }}`, { passthrough })
@@ -414,7 +412,7 @@ describe('filters', () => {
     expect(rendered.text).toBe(shown)
   })
 
-  it.fails('LIQUID.FILTER-6: no time zone changes a date', async () => {
+  it('LIQUID.FILTER-6: no time zone changes a date', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     const run = await prepare(ZONE_TEMPLATE, { variables: [variable('unused', 'string', '')], passthrough: { at: new Date(SECONDS * 1000) } })
 

@@ -353,7 +353,7 @@ describe('values', () => {
     expect(rendered.text).toBe(text)
   })
 
-  it.fails('LIQUID.VALUE-1: a template changes nothing it was given', async () => {
+  it('LIQUID.VALUE-1: a template changes nothing it was given', async () => {
     for (const values of [given(), deepFreeze(given())]) {
       const rendered = await renderedWith(values)
 

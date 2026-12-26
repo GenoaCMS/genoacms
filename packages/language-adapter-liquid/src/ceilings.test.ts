@@ -26,6 +26,19 @@ const SPENDING: Spending[] = [
   { name: 'allocation for the text of a list that a filter gets', body: "{% assign a = 'x' | replace: passthrough.three, 'y' %}", guard: 'allocation', limit: 4, given: three(), html: '' },
   { name: 'allocation for the text of a list between items', body: '{% assign a = passthrough.none | join: passthrough.three %}', guard: 'allocation', limit: 3, given: { passthrough: { none: [], three: [1, 2, 3] } }, html: '' },
   { name: 'allocation for a text that grows in capitals', body: '{% assign a = passthrough.word | upcase %}', guard: 'allocation', limit: 6, given: { passthrough: { word: '\ufb03\ufb03' } }, html: '' },
+  { name: 'allocation for join, a list in the list included', body: "{% assign a = passthrough.nested | join: ',' %}", guard: 'allocation', limit: 4, given: { passthrough: { nested: [['a', 'b'], 'c'] } }, html: '' },
+  { name: 'allocation for split', body: "{% assign a = 'a,bc' | split: ',' %}", guard: 'allocation', limit: 5, html: '' },
+  { name: 'allocation for truncatewords', body: "{% assign a = 'one two three' | truncatewords: 2 %}", guard: 'allocation', limit: 10, html: '' },
+  { name: 'allocation for url_encode', body: "{% assign a = 'a b' | url_encode %}", guard: 'allocation', limit: 5, html: '' },
+  { name: 'allocation for slice', body: "{% assign a = 'abcde' | slice: 1, 3 %}", guard: 'allocation', limit: 3, html: '' },
+  { name: 'allocation for strip', body: "{% assign a = ' ab ' | strip %}", guard: 'allocation', limit: 2, html: '' },
+  { name: 'allocation for date', body: "{% assign a = 0 | date: '%Y-%m' %}", guard: 'allocation', limit: 7, html: '' },
+  { name: 'allocation for map', body: "{% assign a = passthrough.three | map: 'x' %}", guard: 'allocation', limit: 3, given: three(), html: '' },
+  { name: 'allocation for uniq', body: '{% assign a = passthrough.twice | uniq %}', guard: 'allocation', limit: 2, given: { passthrough: { twice: [1, 1, 2] } }, html: '' },
+  { name: 'fuel for uniq', body: '{% assign a = passthrough.three | uniq %}', guard: 'fuel', limit: 3, given: three(), html: '' },
+  { name: 'fuel for where', body: "{% assign a = passthrough.three | where: 'x' %}", guard: 'fuel', limit: 3, given: three(), html: '' },
+  { name: 'fuel for first', body: '{% assign a = passthrough.three | first %}{% assign a = passthrough.three | first %}', guard: 'fuel', limit: 2, given: three(), html: '' },
+  { name: 'fuel for last', body: '{% assign a = passthrough.three | last %}{% assign a = passthrough.three | last %}', guard: 'fuel', limit: 2, given: three(), html: '' },
   { name: 'allocation for a text capture makes', body: '{% capture c %}abcde{% endcapture %}', guard: 'allocation', limit: 5, html: '' },
   { name: 'allocation for an element and its attribute', body: '<p title="abcde"></p>', guard: 'allocation', limit: 6, html: '<p title="abcde"></p>' },
   { name: 'allocation for an attribute of a value', body: '<p title="{{ passthrough.word }}"></p>', guard: 'allocation', limit: 6, given: word(), html: '<p title="abcde"></p>' },
@@ -78,7 +91,7 @@ describe('the ceilings', () => {
   it.each(HOLDING_ITSELF)('LIQUID.ADAPTER-5: a list that holds itself ends with an error: $name', async ({ body }) => {
     const run = await prepare(body, { passthrough: { loop: holdingItself() } })
 
-    expect(thrownBy(run)).toMatchObject({ name: 'GuardExhausted' })
+    expect(thrownBy(run)).toMatchObject({ name: 'GuardExhausted', guard: 'depth' })
   })
 
   it('LIQUID.ADAPTER-5: each call has its own ceilings', async () => {

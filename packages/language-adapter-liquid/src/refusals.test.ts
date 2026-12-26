@@ -256,6 +256,8 @@ const SCRIPT_ADDRESSES = [
   { name: 'in a branch', body: '<a href="{% if flag %}javascript:a(){% endif %}">x</a>', attribute: 'href' },
   { name: 'in two equal whens', body: '<a href="{% case flag %}{% when true %}java{% when true %}script:a(){% endcase %}">x</a>', attribute: 'href' },
   { name: 'in two turns of a loop', body: '<a href="{% for i in (1..2) %}{% if i == 1 %}java{% else %}script:a(){% endif %}{% endfor %}">x</a>', attribute: 'href' },
+  { name: 'after a case that may do nothing', body: '<a href="{% case title %}{% when 1 %}/a?{% endcase %}javascript:a()">x</a>', attribute: 'href' },
+  { name: 'after a loop that may not run', body: '<a href="{% for i in passthrough.list %}/a?{% endfor %}javascript:a()">x</a>', attribute: 'href' },
   { name: 'after continue', body: '<a href="{% for i in (1..1) %}java{% continue %}x{% endfor %}script:a()">x</a>', attribute: 'href' },
   { name: 'after break', body: '<a href="{% for i in (1..2) %}java{% break %}x{% endfor %}script:a()">x</a>', attribute: 'href' },
   { name: 'after break in the else of a loop', body: '<a href="{% for i in (1..2) %}{% for j in passthrough.list %}{% else %}java{% break %}{% endfor %}x{% endfor %}script:a()">x</a>', attribute: 'href' }
@@ -423,6 +425,8 @@ describe('what a template is refused for', () => {
 
   it('LIQUID.OUTPUT-4: a script address that nothing writes is accepted', async () => {
     await expectAccepted('<a href="{% for i in (1..2) %}java{% break %}script:a(){% endfor %}">x</a>')
+    await expectAccepted('<a href="{% case title %}{% when 1 %}/a?{% else %}/b?{% endcase %}javascript:a()">x</a>')
+    await expectAccepted('<a href="{% for i in passthrough.list %}/a?{% else %}/b?{% endfor %}javascript:a()">x</a>')
   })
 
   it.each(LIQUID_WORDS)('LIQUID.TEMPLATE-3: a word of Liquid cannot be given: $word', async ({ word, rule }) => {

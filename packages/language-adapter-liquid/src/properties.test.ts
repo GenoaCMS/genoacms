@@ -147,7 +147,7 @@ describe('over any input', () => {
     expect(seen.leftOut).toBeGreaterThan(0)
   }, TIMEOUT_MS)
 
-  it.fails('LIQUID.ADAPTER-2: nothing of a template becomes code', async () => {
+  it('LIQUID.ADAPTER-2: nothing of a template becomes code', async () => {
     await fc.assert(fc.asyncProperty(hostile, hostile, hostile, hostile, async (first, second, attribute, text) => {
       const literal = inLiteral(first)
       const format = inFormat(second)

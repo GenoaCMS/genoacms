@@ -112,7 +112,7 @@ describe('the module', () => {
     expect(second.executableCode).toBe(first.executableCode)
   })
 
-  it.fails('LIQUID.ADAPTER-2: a module carries only the helpers it uses', async () => {
+  it('LIQUID.ADAPTER-2: a module carries only the helpers it uses', async () => {
     const plain = await moduleCode('<p>{{ title }}</p>', [string('title')])
     const dated = await moduleCode("<p>{{ title | date: '%B' }}</p>", [string('title')])
 

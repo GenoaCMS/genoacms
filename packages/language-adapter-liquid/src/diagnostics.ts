@@ -101,8 +101,6 @@ export const NAME_REFUSALS = {
     `More than one attribute has the prop name "${name}". Each attribute must have a unique prop name.`)
 }
 
-export const notImplemented = (message: string): Diagnostic => unplaced('not-implemented', message)
-
 export const compilationFailed = (message: string): Diagnostic => unplaced('compilation-failed', message)
 
 // LIQUID.ADAPTER-2
