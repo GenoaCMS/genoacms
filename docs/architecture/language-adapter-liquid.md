@@ -161,7 +161,7 @@ Otherwise all faults are, in the order of the template. Those of `type` `languag
 | `misplaced-child` | OUTPUT-3 | `"<name>" holds child components, which can stand only between elements.` |
 
 For the tags `render`, `include` and `section`, the message goes on: ` Give this component a slot, and choose its
-children on the page.`
+children in the composition.`
 
 - Test: `packages/language-adapter-liquid/src/signature.test.ts`, `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, e2e

@@ -6,8 +6,8 @@ status: draft
 commits: []
 audit: []
 depends: []
-architecture: [architecture/components/README.md, architecture/components/catalog.md, architecture/components/publication.md, architecture/components/compositions.md, architecture/components/build-and-preview.md, architecture/sdk.md, architecture/agent-access.md, architecture/webhooks.md, architecture/signing.md, architecture/authorization.md, architecture/activity.md, architecture/collections.md, architecture/storage.md, architecture/demos.md]
-changes: [ACTIVITY.RECORD-1 breaking, ACTIVITY.RECORD-2 breaking, AGENT.ACCOUNT-1 editorial, AGENT.ENDPOINT-4 editorial, AGENT.TOOL-1 editorial, AGENT.TOOL-4 editorial, AGENT.TOOL-7 editorial, AGENT.TOOL-8 breaking, AGENT.TOOL-9 breaking, AGENT.TOOL-10 breaking, AGENT.TOOL-11 breaking, AGENT.TOOL-12 breaking, AGENT.TOOL-13 breaking, AGENT.TOOL-14 breaking, AGENT.TOOL-15 breaking, AGENT.TOOL-16 editorial, AGENT.TOOL-17 breaking, AGENT.TOOL-30 breaking, ACCESS.SCREEN-2 breaking, ACCESS.GRANT-1 breaking, COLLECTIONS.PICKER-1 editorial, COMPONENTS.TREE-1 breaking, COMPONENTS.TREE-2 breaking, COMPONENTS.TREE-3 breaking, COMPONENTS.TREE-6 breaking, COMPONENTS.PREVIEW-1 breaking, COMPONENTS.PREVIEW-2 editorial, COMPONENTS.PREVIEW-3 breaking, COMPONENTS.PREVIEW-4 breaking, COMPONENTS.PREVIEW-5 breaking, COMPONENTS.CATALOG-1 breaking, COMPONENTS.CATALOG-3 breaking, COMPONENTS.CATALOG-9 editorial, COMPONENTS.CATALOG-10 breaking, COMPONENTS.CATALOG-11 editorial, COMPONENTS.CATALOG-13 editorial, COMPONENTS.COMPOSITION-1 breaking, COMPONENTS.COMPOSITION-2 breaking, COMPONENTS.COMPOSITION-3 breaking, COMPONENTS.COMPOSITION-4 breaking, COMPONENTS.COMPOSITION-6 breaking, COMPONENTS.COMPOSITION-7 breaking, COMPONENTS.COMPOSITION-8 breaking, COMPONENTS.COMPOSITION-9 editorial, COMPONENTS.COMPOSITION-10 breaking, COMPONENTS.COMPOSITION-11 breaking, COMPONENTS.COMPOSITION-12 breaking, COMPONENTS.COMPOSITION-13 breaking, COMPONENTS.COMPOSITION-14 breaking, COMPONENTS.COMPOSITION-15 breaking, COMPONENTS.COMPOSITION-18 breaking, COMPONENTS.COMPOSITION-19 breaking, COMPONENTS.COMPOSITION-20 breaking, COMPONENTS.COMPOSITION-21 breaking, COMPONENTS.COMPOSITION-23 editorial, COMPONENTS.HISTORY-1 editorial, COMPONENTS.HISTORY-2 breaking, COMPONENTS.PUBLICATION-7 editorial, DEMOS.ARTIFACT-1 breaking, DEMOS.ARTIFACT-2 editorial, DEMOS.SITE-1 breaking, DEMOS.SITE-2 editorial, DEMOS.SITE-3 editorial, DEMOS.SITE-4 editorial, DEMOS.SITE-5 editorial, DEMOS.CONTENT-1 editorial, DEMOS.CONTENT-2 editorial, DEMOS.DEPLOYMENT-3 breaking, SDK.INIT-1 breaking, SDK.INIT-2 editorial, SDK.READ-1 breaking, SDK.READ-2 breaking, SDK.PUBLICATION-2 editorial, SDK.RESOLVE-1 editorial, SDK.RESOLVE-2 editorial, SDK.RESOLVE-3 breaking, SDK.RESOLVE-4 breaking, SDK.RENDER-1 breaking, SDK.RENDER-2 editorial, SDK.RENDER-3 breaking, SDK.FRAMEWORK-2 breaking, SDK.PREVIEW-1 breaking, SDK.PREVIEW-2 breaking, SDK.PREVIEW-3 breaking, SDK.PREVIEW-4 breaking, SDK.PREVIEW-5 breaking, SDK.PREVIEW-6 breaking, SIGNING.ENVELOPE-1 breaking, SIGNING.VERIFY-4 breaking, SIGNING.POLICY-1 editorial, STORAGE.BUCKET-6 editorial, WEBHOOKS.EVENT-1 breaking, WEBHOOKS.DELIVERY-2 breaking, WEBHOOKS.SETTINGS-6 editorial]
+architecture: [architecture/components/README.md, architecture/components/catalog.md, architecture/components/publication.md, architecture/components/compositions.md, architecture/components/build-and-preview.md, architecture/sdk.md, architecture/agent-access.md, architecture/webhooks.md, architecture/signing.md, architecture/authorization.md, architecture/activity.md, architecture/collections.md, architecture/storage.md, architecture/demos.md, architecture/language-adapter-liquid.md]
+changes: [ACTIVITY.RECORD-1 breaking, ACTIVITY.RECORD-2 breaking, AGENT.ACCOUNT-1 editorial, AGENT.ENDPOINT-4 editorial, AGENT.TOOL-1 editorial, AGENT.TOOL-4 editorial, AGENT.TOOL-7 editorial, AGENT.TOOL-8 breaking, AGENT.TOOL-9 breaking, AGENT.TOOL-10 breaking, AGENT.TOOL-11 breaking, AGENT.TOOL-12 breaking, AGENT.TOOL-13 breaking, AGENT.TOOL-14 breaking, AGENT.TOOL-15 breaking, AGENT.TOOL-16 editorial, AGENT.TOOL-17 breaking, AGENT.TOOL-30 breaking, ACCESS.SCREEN-2 breaking, ACCESS.GRANT-1 breaking, COLLECTIONS.PICKER-1 editorial, COMPONENTS.TREE-1 breaking, COMPONENTS.TREE-2 breaking, COMPONENTS.TREE-3 breaking, COMPONENTS.TREE-6 breaking, COMPONENTS.PREVIEW-1 breaking, COMPONENTS.PREVIEW-2 editorial, COMPONENTS.PREVIEW-3 breaking, COMPONENTS.PREVIEW-4 breaking, COMPONENTS.PREVIEW-5 breaking, COMPONENTS.CATALOG-1 breaking, COMPONENTS.CATALOG-3 breaking, COMPONENTS.CATALOG-9 editorial, COMPONENTS.CATALOG-10 breaking, COMPONENTS.CATALOG-11 editorial, COMPONENTS.CATALOG-13 editorial, COMPONENTS.COMPOSITION-1 breaking, COMPONENTS.COMPOSITION-2 breaking, COMPONENTS.COMPOSITION-3 breaking, COMPONENTS.COMPOSITION-4 breaking, COMPONENTS.COMPOSITION-6 breaking, COMPONENTS.COMPOSITION-7 breaking, COMPONENTS.COMPOSITION-8 breaking, COMPONENTS.COMPOSITION-9 editorial, COMPONENTS.COMPOSITION-10 breaking, COMPONENTS.COMPOSITION-11 breaking, COMPONENTS.COMPOSITION-12 breaking, COMPONENTS.COMPOSITION-13 breaking, COMPONENTS.COMPOSITION-14 breaking, COMPONENTS.COMPOSITION-15 breaking, COMPONENTS.COMPOSITION-18 breaking, COMPONENTS.COMPOSITION-19 breaking, COMPONENTS.COMPOSITION-20 breaking, COMPONENTS.COMPOSITION-21 breaking, COMPONENTS.COMPOSITION-23 editorial, COMPONENTS.HISTORY-1 editorial, COMPONENTS.HISTORY-2 breaking, COMPONENTS.PUBLICATION-7 editorial, DEMOS.ARTIFACT-1 breaking, DEMOS.ARTIFACT-2 editorial, DEMOS.SITE-1 breaking, DEMOS.SITE-2 editorial, DEMOS.SITE-3 editorial, DEMOS.SITE-4 editorial, DEMOS.SITE-5 editorial, DEMOS.CONTENT-1 editorial, DEMOS.CONTENT-2 editorial, DEMOS.DEPLOYMENT-3 breaking, LIQUID.ADAPTER-4 compatible, SDK.INIT-1 breaking, SDK.INIT-2 editorial, SDK.READ-1 breaking, SDK.READ-2 breaking, SDK.PUBLICATION-2 editorial, SDK.RESOLVE-1 editorial, SDK.RESOLVE-2 editorial, SDK.RESOLVE-3 breaking, SDK.RESOLVE-4 breaking, SDK.RENDER-1 breaking, SDK.RENDER-2 editorial, SDK.RENDER-3 breaking, SDK.FRAMEWORK-2 breaking, SDK.PREVIEW-1 breaking, SDK.PREVIEW-2 breaking, SDK.PREVIEW-3 breaking, SDK.PREVIEW-4 breaking, SDK.PREVIEW-5 breaking, SDK.PREVIEW-6 breaking, SIGNING.ENVELOPE-1 breaking, SIGNING.VERIFY-4 breaking, SIGNING.POLICY-1 editorial, STORAGE.BUCKET-6 editorial, WEBHOOKS.EVENT-1 breaking, WEBHOOKS.DELIVERY-2 breaking, WEBHOOKS.SETTINGS-6 editorial]
 written-against: 5712a4ea
 commit-subject: "feat!: pages are called compositions (RFC-0095)"
 ---
@@ -49,6 +49,8 @@ flowchart TB
   pickers["Storage and pickers<br/>COLLECTIONS.PICKER-1, STORAGE.BUCKET-6"]
   sdk["SDK and framework packages<br/>SDK.FRAMEWORK-2, SDK.INIT-1, SDK.INIT-2,<br/>SDK.PREVIEW-1, SDK.PREVIEW-2, SDK.PREVIEW-3,<br/>SDK.PREVIEW-4, SDK.PREVIEW-5, SDK.PREVIEW-6,<br/>SDK.PUBLICATION-2, SDK.READ-1, SDK.READ-2,<br/>SDK.RENDER-1, SDK.RENDER-2, SDK.RENDER-3,<br/>SDK.RESOLVE-1, SDK.RESOLVE-2, SDK.RESOLVE-3,<br/>SDK.RESOLVE-4"]
   demos["Demos<br/>DEMOS.ARTIFACT-1, DEMOS.ARTIFACT-2, DEMOS.CONTENT-1,<br/>DEMOS.CONTENT-2, DEMOS.DEPLOYMENT-3, DEMOS.SITE-1,<br/>DEMOS.SITE-2, DEMOS.SITE-3, DEMOS.SITE-4,<br/>DEMOS.SITE-5"]
+  liquid["Liquid adapter<br/>LIQUID.ADAPTER-4"]
+  liquid -->|diagnostics| catalog
   catalog -->|published components| entries
   entries --> build
   agent --> entries
@@ -61,7 +63,7 @@ flowchart TB
   webhooks -->|events| sdk
   sdk --> demos
   classDef changed stroke:#9a6700,stroke-width:3px
-  class entries,build,catalog,agent,webhooks,access,activity,signing,pickers,sdk,demos changed
+  class entries,build,catalog,agent,webhooks,access,activity,signing,pickers,sdk,demos,liquid changed
 ```
 
 ### The rule
@@ -217,11 +219,11 @@ These keep their names:
 
 - SvelteKit's `+page.*`, the `page.server.test.ts` and `page.browser.test.ts` beside them, and the `page` of `$app/state`.
 - `routes/(admin)/pages.ts` with `AdminPage` and `offeredPages`, which are the screens of the navigation, and `loginPage.server.ts`.
-- Everything about a page of a listing: `pageToken`, `nextPage`, `CollectionPage` and `FollowedPage`.
+- Everything about a page of a listing: `pageToken`, `nextPage` and `CollectionPage`.
 
 What else changes:
 
-- `pages.ts` offers the screen under the name `Compositions` with `compositions:read`.
+- `pages.ts` offers `Components`, the entry that leads to the compositions too, with `compositions:read`.
 - The browser's list of recent work has a kind for pages that nothing writes. `PageActivityRecord` in `activity/types.ts` becomes `CompositionActivityRecord`, `{ type: 'composition', compositionId, compositionName }`.
 - The text after a reason's code follows the rule too: `the page pinned a …` and `page stores one value where two belong` in `verify/publication.ts`, and `is not a page name` in the event's reader.
 - The demo variable `VITE_GENOACMS_PAGE` becomes `VITE_GENOACMS_COMPOSITION`, also in the example environment files and the deploy script.
@@ -240,6 +242,7 @@ What else changes:
 | `packages/svelte/**`, `packages/react/**`, `packages/vue/**`: `src`, `test`, `README.md` | `GenoaComposition` and its tests |
 | `packages/core/src/**`, `packages/core/e2e/**`, `packages/core/evidence/**`, `packages/core/scripts/**`, `packages/core/demo/**` | Everything the tables name |
 | `packages/core/genoa.config/authorization.ts`, `packages/core/genoa.config/e2e.ts` | The permissions of the roles |
+| `packages/language-adapter-liquid/src/diagnostics.ts` and its test, `packages/language-adapter-ts/src/**` | The words of two diagnostics, and comments |
 | `packages/cli/src/declaration.test.js`, `packages/config/src/load/agents.test.ts` | The permission they use as an example |
 | `packages/demo-*/src/**`, `packages/demo-*/.env.example`, `packages/demo-deploy/build.sh`, `packages/demo-deploy/README.md`, `packages/demo-deploy/functions/artifacts.js` | The SDK's names, the paths and the variable |
 | `README.md`, and `README.md` and `package.json` of the packages above and of `packages/demo-*` | The words, the names in their examples, and the descriptions |
