@@ -28,14 +28,14 @@
   const openPicker = () => {
     isModalOpen = true
   }
-  // COMPONENTS.PAGE-2, COMPONENTS.PAGE-21
+  // COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-21
   function addComponent (schema: ComponentHeader) {
     editor.addChild(parentUid, data.uid, schema)
   }
   const deleteNode = (uid: string) => { editor.removeNode(uid) }
   const duplicate = (uid: string) => { editor.duplicateNode(uid) }
 
-  // COMPONENTS.PAGE-21
+  // COMPONENTS.COMPOSITION-21
   function copy (uid: string) {
     const snapshot = extractSubtreeSnapshot(editor.workingContents, uid)
     if (snapshot === undefined) return

@@ -13,7 +13,7 @@ import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 
-// COMPONENTS.PAGE-10
+// COMPONENTS.COMPOSITION-10
 const composableComponentsIfPermitted = (ctx: AuthContext): Promise<ComponentHeader[]> | null =>
   hasPermission(ctx, 'components:read') ? listUserComposableComponents(ctx) : null
 

@@ -39,14 +39,14 @@ async function openDialog (): Promise<{ onvalue: ReturnType<typeof vi.fn<(value:
 }
 
 describe('a markdown attribute', () => {
-  it('COMPONENTS.PAGE-24: the dialog shows the source and its preview', async () => {
+  it('COMPONENTS.COMPOSITION-24: the dialog shows the source and its preview', async () => {
     await openDialog()
 
     expect(codeEditor()?.textContent).toContain(SOURCE)
     await expect.poll(previewHeading).toBe('A heading')
   })
 
-  it.each([{ width: 500 }, { width: 1200 }])('COMPONENTS.PAGE-24: the preview stands right of the source and fills the dialog at $width pixels', async ({ width }) => {
+  it.each([{ width: 500 }, { width: 1200 }])('COMPONENTS.COMPOSITION-24: the preview stands right of the source and fills the dialog at $width pixels', async ({ width }) => {
     const height = 800
     await page.viewport(width, height)
     await openDialog()
@@ -59,7 +59,7 @@ describe('a markdown attribute', () => {
     expect(preview.height).toBeGreaterThan(0.7 * height)
   })
 
-  it('COMPONENTS.PAGE-24: a change of the source changes the value', async () => {
+  it('COMPONENTS.COMPOSITION-24: a change of the source changes the value', async () => {
     const { onvalue } = await openDialog()
 
     await userEvent.click(codeEditor() as HTMLElement)

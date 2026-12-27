@@ -174,7 +174,7 @@ describe('delivering an event', () => {
     expect(unlisted.requests).toEqual([])
   })
 
-  it('WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.PAGE-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
+  it('WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.COMPOSITION-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
     const receiver = await startReceiver({ status: 204 })
     const unlisted = await startReceiver({ status: 204 })
     const { port } = new URL(unlisted.url)

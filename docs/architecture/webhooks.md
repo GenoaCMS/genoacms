@@ -12,14 +12,14 @@ verified: 0bf6d1d4
 
 A page webhook tells a consuming site that a page was built, so that a site which renders ahead of
 time, or caches, can rebuild without polling. Building a page (`components/` COMPONENTS.TREE-1) writes the
-signed tree; when the page lists webhook URLs (`components/` COMPONENTS.PAGE-18), the build then sends each
+signed tree; when the page lists webhook URLs (`components/` COMPONENTS.COMPOSITION-18), the build then sends each
 of them a signed **event**: an envelope (`signing.md` SIGNING.ENVELOPE-1) naming the page, the build and a
 digest of the tree. A receiver verifies it with `@genoacms/sdk` and the key registry it already
 reads, and fetches the tree it names.
 
 This document covers the event (EVENT), its delivery, the record of a delivery that has not reached
 every URL and resending it (DELIVERY), and the delivery settings with their screen (SETTINGS). Where a page
-keeps its URLs, and who may set them, is `components/` COMPONENTS.PAGE-18; which origins a URL may have is
+keeps its URLs, and who may set them, is `components/` COMPONENTS.COMPOSITION-18; which origins a URL may have is
 the security policy's `webhookOrigins` (`signing.md` SIGNING.POLICY-1); how a receiver verifies an event is
 `signing.md` SIGNING.VERIFY-4.
 
@@ -89,7 +89,7 @@ current subordinate key (SIGNING.REGISTRY-7), whose payload has these members an
 interface PageEvent {
   event: 'page.built'
   deliveryId: string     // a random version 4 UUID (RFC 9562), lowercase
-  page: string           // the page's name (components.md COMPONENTS.PAGE-11)
+  page: string           // the page's name (components.md COMPONENTS.COMPOSITION-11)
   treeDigest: string     // EVENT-2
   sentAt: string         // ISO 8601 in UTC with milliseconds: when this envelope was signed
 }
@@ -129,11 +129,11 @@ policy (`signing.md` SIGNING.POLICY-3) and the delivery settings (SETTINGS-2), a
 When the policy cannot be read, no request is sent and every URL fails with
 `security-policy/unreachable: <message>`; while it is damaged, with `security-policy/damaged`; and
 when the envelope cannot be signed, with `unsigned: <message>`. The first of these, in that order,
-is the reason. The list is first cut to its first 16 distinct URLs, as COMPONENTS.PAGE-18 bounds it: a URL
+is the reason. The list is first cut to its first 16 distinct URLs, as COMPONENTS.COMPOSITION-18 bounds it: a URL
 given twice is told once, and each URL after the 16th distinct one is sent nothing and fails with
 `too-many-urls`. Each URL is then checked by itself. A URL that has more than 2048 characters, does
 not parse as an absolute URL whose scheme is `https:` or `http:`, or has a user name or password
-(the rules of `components.md` COMPONENTS.PAGE-18) is sent nothing and fails with `invalid-url`. A URL whose
+(the rules of `components.md` COMPONENTS.COMPOSITION-18) is sent nothing and fails with `invalid-url`. A URL whose
 origin is not in the policy's `webhookOrigins` is sent nothing and fails with
 `origin-not-allowed: <origin>`. Every other URL is sent the envelope, all at once, each by itself:
 
@@ -323,7 +323,7 @@ Read a decision's reasons before changing a statement it names.
 | :-- | :-- | :-- | :-- |
 | D-1 | The event is an envelope, verified as every other document is | EVENT-1, SIGNING.VERIFY-4 | [why](webhooks.background.md#d-1) |
 | D-2 | The event carries a digest of the tree, not the tree | EVENT-2 | [why](webhooks.background.md#d-2) |
-| D-3 | An origin is checked when the URL is set and again when anything is sent | DELIVERY-1, COMPONENTS.PAGE-18 | [why](webhooks.background.md#d-3) |
+| D-3 | An origin is checked when the URL is set and again when anything is sent | DELIVERY-1, COMPONENTS.COMPOSITION-18 | [why](webhooks.background.md#d-3) |
 | D-4 | A redirect is a failure, never followed | EVENT-3 | [why](webhooks.background.md#d-4) |
 | D-5 | One delivery has a total time, and its URLs are sent to at once | DELIVERY-1, SETTINGS-1 | [why](webhooks.background.md#d-5) |
 | D-6 | The record is written before the first request, and settled after the last | DELIVERY-2 | [why](webhooks.background.md#d-6) |

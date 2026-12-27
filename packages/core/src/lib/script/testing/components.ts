@@ -67,7 +67,7 @@ function emptyValue (item: Json): unknown {
   return ''
 }
 
-/** A COMPONENTS.PAGE-1 node of a stored header, its values as COMPONENTS.PAGE-2 creates them unless given. */
+/** A COMPONENTS.COMPOSITION-1 node of a stored header, its values as COMPONENTS.COMPOSITION-2 creates them unless given. */
 function node (uid: string, of: Json, values: Json = {}): Json {
   return {
     uid,

@@ -63,7 +63,7 @@ interface SecurityPolicy {
    */
   fetchOrigins: string[]
   /**
-   * The origins a page webhook may be sent to (COMPONENTS.PAGE-18, WEBHOOKS.DELIVERY-1).
+   * The origins a page webhook may be sent to (COMPONENTS.COMPOSITION-18, WEBHOOKS.DELIVERY-1).
    *
    * Empty by default, which permits nothing.
    */

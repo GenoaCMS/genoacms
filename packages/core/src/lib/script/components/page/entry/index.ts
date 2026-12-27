@@ -52,7 +52,7 @@ const componentSchemaToNode = async (entry: ComponentHeader): Promise<ComponentN
   }
 }
 
-/** COMPONENTS.PAGE-2: the entry of a new page, whose one root node is of a stored, published component. */
+/** COMPONENTS.COMPOSITION-2: the entry of a new page, whose one root node is of a stored, published component. */
 const createPageEntry = async (values: {
   name: string,
   componentUID: ComponentHeaderReference
@@ -214,7 +214,7 @@ const deserializeComponentNode = async (
   readHeader: ComponentHeaderReader = getComponentHeader
 ): Promise<ComponentNode> => {
   const componentHeader = await readHeader(node.entryReference)
-  if (!componentHeader) throw new NoSuchComponentError(node.entryReference, `components/no-such-component: ${node.entryReference} does not exist.`) // COMPONENTS.PAGE-3
+  if (!componentHeader) throw new NoSuchComponentError(node.entryReference, `components/no-such-component: ${node.entryReference} does not exist.`) // COMPONENTS.COMPOSITION-3
 
   return {
     ...node,

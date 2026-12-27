@@ -198,7 +198,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it('COMPONENTS.J-8a, COMPONENTS.PAGE-18: a publisher sets a page\'s webhook URLs and they are kept', async () => {
+  it('COMPONENTS.J-8a, COMPONENTS.COMPOSITION-18: a publisher sets a page\'s webhook URLs and they are kept', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
@@ -209,7 +209,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await listedURLs(page)).toEqual([receiver.url])
   })
 
-  it('COMPONENTS.J-8b, COMPONENTS.PAGE-18: a URL of an origin not listed is refused', async () => {
+  it('COMPONENTS.J-8b, COMPONENTS.COMPOSITION-18: a URL of an origin not listed is refused', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
@@ -220,7 +220,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await listedURLs(page)).not.toContain(UNLISTED_URL)
   })
 
-  it('COMPONENTS.PAGE-18: a reader sees no Webhooks button', async () => {
+  it('COMPONENTS.COMPOSITION-18: a reader sees no Webhooks button', async () => {
     await openEditor(session.page)
     await shown(webhooksButton(session.page))
     const reader = await signedInSession(server, erin)

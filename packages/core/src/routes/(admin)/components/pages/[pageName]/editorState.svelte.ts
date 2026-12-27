@@ -20,7 +20,7 @@ const schemasByUid = (headers: readonly ComponentHeader[]): Record<string, Compo
 
 const cappedHistory = (history: Contents[]): Contents[] => history.slice(-MAX_LOCAL_HISTORY)
 
-/** COMPONENTS.PAGE-19, COMPONENTS.PAGE-20, COMPONENTS.PAGE-21: the page being edited, its unsaved working copy, and the local history between them. */
+/** COMPONENTS.COMPOSITION-19, COMPONENTS.COMPOSITION-20, COMPONENTS.COMPOSITION-21: the page being edited, its unsaved working copy, and the local history between them. */
 class PageEditorState {
   savedPage = $state.raw<Entry>(undefined as never)
   workingContents = $state.raw<Contents>(undefined as never)

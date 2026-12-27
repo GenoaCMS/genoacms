@@ -11,7 +11,7 @@ import type { AttributeData, ComponentNode, PageContents } from './entry/types'
 
 const pageBuildsPath = join('.genoacms', 'pages', 'builds/')
 
-// COMPONENTS.PAGE-11: appended as given, never through a path library.
+// COMPONENTS.COMPOSITION-11: appended as given, never through a path library.
 const pageBuildRecordPath = (name: string): string => `${pageBuildsPath}${name}`
 
 /** COMPONENTS.PREVIEW-5 */

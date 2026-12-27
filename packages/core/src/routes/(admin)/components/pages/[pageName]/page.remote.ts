@@ -25,7 +25,7 @@ const ABSENT_CODES: ReadonlySet<string> = new Set(['pages/no-such-node', 'pages/
 
 const isAbsent = (cause: unknown): boolean => isNotFound(cause) || cause instanceof NoSuchComponentError
 
-// COMPONENTS.HISTORY-2, COMPONENTS.PAGE-4: a conflict and a refusal of the edit are answers; anything else is a fault.
+// COMPONENTS.HISTORY-2, COMPONENTS.COMPOSITION-4: a conflict and a refusal of the edit are answers; anything else is a fault.
 function refusalOf (cause: unknown): Refused {
   if (isConflict(cause) || cause instanceof UnversionedError) return { ok: false, status: 409, reason: cause.message }
   if (cause instanceof PageEditError) return { ok: false, status: ABSENT_CODES.has(cause.code) ? 404 : 400, reason: cause.message }
@@ -68,13 +68,13 @@ const submission = (run: Submission) => async (input: unknown) => {
   return await answering(async () => await run(contextOfRequest(), page, version, contents))
 }
 
-// COMPONENTS.PAGE-4, COMPONENTS.PAGE-19
+// COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19
 export const savePage = command('unchecked', submission(async (ctx, page, version, contents) => {
   const saved = await saveUserPageContents(ctx, page, version, contents)
   return { ok: true, ...pageSnapshot(ctx, saved, saved.built) }
 }))
 
-// COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, COMPONENTS.PREVIEW-5, COMPONENTS.TREE-6
+// COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19, COMPONENTS.PREVIEW-5, COMPONENTS.TREE-6
 export const buildPage = command('unchecked', submission(async (ctx, page, version, contents) => {
   const { saved, build, buildError } = await buildUserPageContents(ctx, page, version, contents)
   if (build !== undefined) return { ok: true, ...pageSnapshot(ctx, saved, build.built), webhooks: build.webhooks }
@@ -92,11 +92,11 @@ const stepping = (direction: 'undo' | 'redo') => async (input: unknown) => {
   })
 }
 
-// COMPONENTS.PAGE-7, COMPONENTS.PAGE-19
+// COMPONENTS.COMPOSITION-7, COMPONENTS.COMPOSITION-19
 export const undoPage = command('unchecked', stepping('undo'))
 export const redoPage = command('unchecked', stepping('redo'))
 
-// COMPONENTS.PAGE-6, COMPONENTS.PAGE-19
+// COMPONENTS.COMPOSITION-6, COMPONENTS.COMPOSITION-19
 export const setPreviewURL = command('unchecked', async (input: unknown) => {
   const { page, version } = pageInputOf(input)
   const { value } = input as { value?: unknown }
@@ -107,7 +107,7 @@ export const setPreviewURL = command('unchecked', async (input: unknown) => {
   })
 })
 
-// COMPONENTS.PAGE-18, COMPONENTS.PAGE-19
+// COMPONENTS.COMPOSITION-18, COMPONENTS.COMPOSITION-19
 export const setWebhookURLs = command('unchecked', async (input: unknown) => {
   const { page, version } = pageInputOf(input)
   const { urls } = input as { urls?: unknown }
@@ -121,7 +121,7 @@ export const setWebhookURLs = command('unchecked', async (input: unknown) => {
 
 interface NodeInput extends PageInput { nodeUid: string }
 
-// COMPONENTS.PAGE-15, COMPONENTS.PAGE-19: the stored node's references, read with `pages:read` alone; `version` only keys the query.
+// COMPONENTS.COMPOSITION-15, COMPONENTS.COMPOSITION-19: the stored node's references, read with `pages:read` alone; `version` only keys the query.
 export const nodeReferencedDocuments = query('unchecked', async (input: NodeInput): Promise<ReferencedDocument[]> => {
   const { page } = pageInputOf(input)
   if (!isNonEmptyString(input.nodeUid)) error(400, 'pages/invalid-node')

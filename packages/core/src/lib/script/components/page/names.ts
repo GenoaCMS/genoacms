@@ -7,7 +7,7 @@ const isForbidden = (character: string): boolean => {
   return character === '/' || character === '\\' || code <= LAST_CONTROL || code === DELETE
 }
 
-/** COMPONENTS.PAGE-11 */
+/** COMPONENTS.COMPOSITION-11 */
 function isPageName (name: string): boolean {
   if (name.length < 1 || name.length > MAX_PAGE_NAME_LENGTH) return false
   if (name === '.' || name === '..') return false

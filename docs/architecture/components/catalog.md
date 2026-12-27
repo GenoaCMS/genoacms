@@ -45,7 +45,7 @@ Every object is in the default bucket. *Flatted* is the serialization of the `fl
 | source history (HISTORY-1) | `.genoacms/components/dynamic/<uid>/history.json` | Flatted | after a save, undo, redo |
 | publication (PUBLICATION-4) | `.genoacms/components/public/<uid>/<publicationId>.json` | JSON, signed | once |
 | publication pointer (PUBLICATION-5) | `.genoacms/components/publications/<uid>.json` | Flatted | on every publication |
-| page entry (PAGE-1) | `.genoacms/pages/entries/<name>` | Flatted | on every page edit |
+| page entry (COMPOSITION-1) | `.genoacms/pages/entries/<name>` | Flatted | on every page edit |
 | published page tree (TREE-1) | `.genoacms/pages/readables/<name>` | JSON, signed | on every build |
 | build record (PREVIEW-5) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
 
@@ -82,7 +82,7 @@ the published page tree (TREE-2) is `schema.title`. `name` is the prop name for 
 (CATALOG-15): for a prebuilt component it is the key under which the consuming site receives its value,
 and for a dynamic component it names the parameter (CODE-3). `uid` keeps its role as identity.
 
-| `type` | `schema.type` | Value on a page (PAGE-1) | Constraints a schema MAY carry |
+| `type` | `schema.type` | Value on a page (COMPOSITION-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
 | `boolean` | `boolean` | `boolean` | `default` |
 | `number` | `number` | `number` | `minimum`, `maximum`, `multipleOf` (`> 0`), `decimalPlaces`, `default` |
@@ -269,7 +269,7 @@ interface DocumentReferenceMetaSchema {
 }
 ```
 
-Its value on a page (PAGE-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
+Its value on a page (COMPOSITION-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
 collection named `collection`, as the database stores it, in the order the user picked them.
 `enum`, when present, lists one or more collection names, each once; absent, every collection
 accepts. The schema carries no `default`, and a header whose `documentReference` attribute carries
@@ -329,10 +329,10 @@ Read a decision's reasons before changing a statement it names.
 | :-- | :-- | :-- | :-- |
 | D-1 | One catalog holds both kinds, and the stored kind decides what is stored | CATALOG-2, CATALOG-6 | [why](catalog.background.md#d-1) |
 | D-2 | An attribute is a JSON Schema of its value, and an unset constraint is an absent key | CATALOG-3 | [why](catalog.background.md#d-2) |
-| D-3 | Permissions follow the intent of an operation, and hold for the whole instance | CATALOG-11, PAGE-10 | [why](catalog.background.md#d-3) |
+| D-3 | Permissions follow the intent of an operation, and hold for the whole instance | CATALOG-11, COMPOSITION-10 | [why](catalog.background.md#d-3) |
 | D-12 | A component pinned by a published page cannot be deleted | CATALOG-9, CATALOG-10 | [why](catalog.background.md#d-12) |
 | D-16 | `richText` is removed rather than implemented | CATALOG-3, TREE-3 | [why](catalog.background.md#d-16) |
-| D-18 | Deleting also checks draft pages and internal links, not only published trees | CATALOG-9, CATALOG-10, PAGE-8 | [why](catalog.background.md#d-18) |
+| D-18 | Deleting also checks draft pages and internal links, not only published trees | CATALOG-9, CATALOG-10, COMPOSITION-8 | [why](catalog.background.md#d-18) |
 | D-22 | A document reference names its collection, and has no default | CATALOG-13 | [why](catalog.background.md#d-22) |
 | D-29 | Prop names are checked on save and publish, never when a stored header is read | CATALOG-15, PUBLICATION-4 | [why](catalog.background.md#d-29) |
 

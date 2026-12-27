@@ -32,11 +32,11 @@ flowchart LR
   merge["merged source (DECLARATION-2, DECLARATION-3)"] -->|RESOLUTION-1| resolve["grants of a subject"]
   resolve -->|RESOLUTION-4| cache["per-subject cache"]
   cache -->|RESOLUTION-3| ctx["AuthContext of the request"]
-  ctx -->|CHECK-1, GRANT-3| services["gated services:<br/>STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.PAGE-10, CHECK-3, SIGNING.SCREEN, AGENT.TOOL-17"]
+  ctx -->|CHECK-1, GRANT-3| services["gated services:<br/>STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.COMPOSITION-10, CHECK-3, SIGNING.SCREEN, AGENT.TOOL-17"]
 ```
 
 The permissions of each domain's operations live with the domain: `storage.md` STORAGE.BUCKET-2,
-`collections.md` COLLECTIONS.DOCUMENT-1 to COLLECTIONS.DOCUMENT-3, `components/` COMPONENTS.CATALOG-11 and COMPONENTS.PAGE-10, `signing.md` SIGNING.SCREEN-1 to SIGNING.SCREEN-4,
+`collections.md` COLLECTIONS.DOCUMENT-1 to COLLECTIONS.DOCUMENT-3, `components/` COMPONENTS.CATALOG-11 and COMPONENTS.COMPOSITION-10, `signing.md` SIGNING.SCREEN-1 to SIGNING.SCREEN-4,
 `agent-access.md` AGENT.ACCOUNT-5, AGENT.TOOL-17 and AGENT.TOOL-29. This document holds the configuration operations (CHECK-3).
 
 Out of scope, and specified elsewhere or not yet: the session lifecycle (access and refresh tokens,
@@ -509,7 +509,7 @@ is decided after `user/invalid-principal-key` and before `user/declared-in-confi
 #### ACCESS.CHECK-1 · Every operation is checked first
 
 Every operation a user reaches, in the admin interface or through `/mcp`, demands its permissions
-(STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.PAGE-10, SIGNING.SCREEN-1 to SIGNING.SCREEN-4, CHECK-3, AGENT.TOOL-17, AGENT.TOOL-29) before it changes anything,
+(STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.COMPOSITION-10, SIGNING.SCREEN-1 to SIGNING.SCREEN-4, CHECK-3, AGENT.TOOL-17, AGENT.TOOL-29) before it changes anything,
 at the point its domain's statement names. A principal holding no grant is refused every one of
 them before anything is read.
 

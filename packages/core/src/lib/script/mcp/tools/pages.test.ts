@@ -168,7 +168,7 @@ describe('page tools', () => {
     }
   })
 
-  it('COMPONENTS.TREE-1, COMPONENTS.PAGE-8, AGENT.TOOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {
+  it('COMPONENTS.TREE-1, COMPONENTS.COMPOSITION-8, AGENT.TOOL-15: a build under a slot minimum and a deletion of a linked page are tool errors', async () => {
     const strict = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Strict', [attribute.components('8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f', 'slot', [], { minItems: 2 })])
     const linky = header('9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Linky', [attribute.link('a0f1a2b3-c4d5-4e6f-9a7b-8c9d0e1f2a3b', 'link')])
     storePublishedComponent(strict)
@@ -185,7 +185,7 @@ describe('page tools', () => {
     expect(deleted).toMatchObject({ isError: true, text: 'pages/in-use: linked by links' })
     expect(memory.has(entryPath('home'))).toBe(true)
   })
-  it('AGENT.TOOL-17, COMPONENTS.PAGE-14: set_values needs read on the collection of a reference it adds', async () => {
+  it('AGENT.TOOL-17, COMPONENTS.COMPOSITION-14: set_values needs read on the collection of a reference it adds', async () => {
     const library = header('2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c', 'Library', [attribute.documentReference('5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', 'authors')])
     const AUTHORS = library.attributeOrder[0]
     storePublishedComponent(library)
@@ -216,7 +216,7 @@ describe('webhook URLs through the tools', () => {
     storePage({ ...pageEntry('home', 'root', [node('root', section, { [CHILDREN]: [] })]), webhookURLs: urls } as never)
   }
 
-  it('AGENT.TOOL-30: set_webhook_urls sets the URLs and returns the new version, with COMPONENTS.PAGE-18\'s refusals', async () => {
+  it('AGENT.TOOL-30: set_webhook_urls sets the URLs and returns the new version, with COMPONENTS.COMPOSITION-18\'s refusals', async () => {
     const depth = storedPage('home').history.length
 
     const set = await useTool(publisher, 'set_webhook_urls', { page: 'home', version: pageVersion('home'), urls: [URL_LISTED] })

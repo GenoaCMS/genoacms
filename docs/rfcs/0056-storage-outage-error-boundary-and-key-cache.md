@@ -6,7 +6,7 @@ status: auditing
 commits: [08a98222, 8f3747a9]
 depends: []
 architecture: [architecture/authorization.md, architecture/signing.md, architecture/components/README.md, architecture/collections.md]
-changes: [ACCESS.MANIFEST-2 compatible, ACCESS.MANIFEST-3 compatible, ACCESS.DECLARATION-3 compatible, ACCESS.RESOLUTION-4 compatible, ACCESS.GRANT-5 compatible, SIGNING.REGISTRY-3 compatible, SIGNING.VERIFY-1 compatible, SIGNING.POLICY-2 compatible, SIGNING.POLICY-3 compatible, COMPONENTS.CATALOG-7 compatible, COMPONENTS.CATALOG-9 compatible, COMPONENTS.PUBLICATION-2 compatible, COMPONENTS.PUBLICATION-5 compatible, COMPONENTS.PUBLICATION-6 breaking, COMPONENTS.PAGE-3 compatible, COLLECTIONS.CATALOG-7 compatible]
+changes: [ACCESS.MANIFEST-2 compatible, ACCESS.MANIFEST-3 compatible, ACCESS.DECLARATION-3 compatible, ACCESS.RESOLUTION-4 compatible, ACCESS.GRANT-5 compatible, SIGNING.REGISTRY-3 compatible, SIGNING.VERIFY-1 compatible, SIGNING.POLICY-2 compatible, SIGNING.POLICY-3 compatible, COMPONENTS.CATALOG-7 compatible, COMPONENTS.CATALOG-9 compatible, COMPONENTS.PUBLICATION-2 compatible, COMPONENTS.PUBLICATION-5 compatible, COMPONENTS.PUBLICATION-6 breaking, COMPONENTS.COMPOSITION-3 compatible, COLLECTIONS.CATALOG-7 compatible]
 commit-subject: "fix(core): distinguish storage outages from absence, map denials to 403, and unify signing cache (RFC-0056)"
 ---
 
@@ -44,7 +44,7 @@ Closes 12 open findings in `@genoacms/core` (`ACCESS.F-3`, `ACCESS.F-4`, `ACCESS
      { reason: 'permission-denied' })` or `error(403, 'Forbidden')`).
    - Remove the duplicate `recordIfDenied` calls in `publish.remote.ts` and
      `[pageName]/+layout.server.ts` so rethrown `PermissionDeniedError` is recorded exactly once by
-     `handleError` (`ACTIVITY.RECORD-4`, `COMPONENTS.F-14`, `COMPONENTS.PAGE-3`).
+     `handleError` (`ACTIVITY.RECORD-4`, `COMPONENTS.F-14`, `COMPONENTS.COMPOSITION-3`).
 3. **Unified 60 s verification cache, revoked-key re-publish, and safe policy-mark repair (`COLLECTIONS.F-27`,
    `COLLECTIONS.F-28`, `COMPONENTS.F-27`, `SIGNING.F-9`).**
    - `KeyResolver` enforces a 60,000 ms `manifestMaxAgeMs` (matching `SIGNING.REGISTRY-7`) so revocations on
@@ -89,7 +89,7 @@ Closes 12 open findings in `@genoacms/core` (`ACCESS.F-3`, `ACCESS.F-4`, `ACCESS
 | `packages/core/src/lib/script/components/publication/io.server.ts` | In `getPublishedComponent`, return `null` only when `isNotFound(error)`, rethrowing storage outages (parse/schema errors still throw `Invalid publication record`). Export `readPublicationEnvelope(uid, publicationId)` returning parsed JSON, or `null` on `isNotFound` / `SyntaxError`, propagating other storage errors. |
 | `packages/core/src/lib/script/components/publication/index.ts` | In `hasChanged`, inspect `readPublicationEnvelope(header.uid, published.publicationId)` via `peekUnverifiedHeader` and `resolveVerificationKey(header.keyId)`; if the envelope is absent, has no header, or its signing key fails resolution, return `true`. |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/publish.remote.ts` | Remove `console.log(e)` and `recordIfDenied(...)`; rethrow `PermissionDeniedError` so `handleError` records `ACTIVITY.RECORD-4` once and returns 403. |
-| `packages/core/src/lib/script/components/page/entry/index.ts` | Throw `NoSuchComponentError` (instead of plain `Error('no-component')`) when a page node references a missing component header so COMPONENTS.PAGE-3's 404 mapping catches it without catching unrelated errors. |
+| `packages/core/src/lib/script/components/page/entry/index.ts` | Throw `NoSuchComponentError` (instead of plain `Error('no-component')`) when a page node references a missing component header so COMPONENTS.COMPOSITION-3's 404 mapping catches it without catching unrelated errors. |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts` | Remove `console.log(cause)` and duplicate `recordIfDenied(...)` (keeping explicit `recordIfDenied` only when both page open and composable listing are denied so ACTIVITY.U-16 records both); return `error(404, ...)` only on `isNotFound(cause)` or `NoSuchComponentError`, rethrowing `PermissionDeniedError` and storage outages. |
 | `packages/core/genoa.config/test.ts`, `packages/core/src/lib/script/testing/memoryStorage.ts` | Change test bucket name from `genoacms` to `genoacms-tests` (including `memory.bucket` in `memoryStorage.ts`). |
 | `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/lib/script/authorization/signedManifests.test.ts`, `packages/core/src/lib/script/authorization/grantCache.test.ts`, `packages/core/src/lib/script/auth/auth.server.test.ts`, `packages/core/src/lib/script/signing/registry.server.test.ts`, `packages/core/src/lib/script/signing/keyResolver.test.ts`, `packages/core/src/lib/script/securityPolicy/policy.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/agents/manifest.test.ts` | Unit tests for every changed statement; update any test mocks throwing plain `Error` for absence to throw `ObjectNotFoundError` and update form-action permission tests from thrown `PermissionDeniedError` to `fail(403, { reason: 'permission-denied' })`. |
@@ -286,13 +286,13 @@ publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It a
 when denied (matching `collections.md` COLLECTIONS.DOCUMENT-5 and COMPONENTS.CATALOG-6), and answers `{ status: 'fail', text }` with
 the error's message for every other refusal.
 
-#### COMPONENTS.PAGE-3 · Opening a page (`docs/architecture/components/`)
+#### COMPONENTS.COMPOSITION-3 · Opening a page (`docs/architecture/components/`)
 
 `/components/pages` lists the entry names. `/components/pages/<name>` redirects 307 to
 `<name>/<rootNodeUid>`, and a node uid the page lacks redirects to the root node. Reading an entry
 rebuilds each node from its component's current header: `name` becomes the header's name; the data
 holds one value per attribute the header has, keeping the stored value when the node has one and a
-new value (COMPONENTS.PAGE-2) otherwise, with the attribute's current name and schema; values of attributes the
+new value (COMPONENTS.COMPOSITION-2) otherwise, with the attribute's current name and schema; values of attributes the
 header no longer has are dropped. An entry whose read fails with `ObjectNotFoundError`, or one with
 a node whose component has no header (`NoSuchComponentError`), answers 404 `No page named "<name>"`.
 A permission denial propagates (ACCESS.GRANT-5), and any other storage failure propagates as a server error.
@@ -347,7 +347,7 @@ against COLLECTIONS.CATALOG-4.
 | `packages/core/src/lib/script/components/publication/index.test.ts` | unit | `COMPONENTS.PUBLICATION-5: getPublishedComponent returns null on ObjectNotFoundError and propagates other storage errors` | Given storage throwing `ObjectNotFoundError` vs a generic error on a pointer read, when `getPublishedComponent` runs, then the first returns `null` and the second rejects. |
 | `packages/core/src/lib/script/components/publication/index.test.ts` | unit | `COMPONENTS.PUBLICATION-2: a component whose latest publication envelope is signed by a revoked key or missing can be re-published without editing it` | Given a published component whose signing key is revoked (or whose publication envelope object is deleted), when `publishComponent` runs with no header/body changes, then it succeeds and writes a new publication under the current key. |
 | `packages/core/src/lib/script/components/publication/publishing.test.ts` | unit | `COMPONENTS.PUBLICATION-6: publishComponentRemote throws PermissionDeniedError without double-recording ACTIVITY.RECORD-4` | Given a principal lacking `components:modify`, when `publishComponentRemote` runs, then it rejects with `PermissionDeniedError` and does not call `recordIfDenied` directly. |
-| `packages/core/src/lib/script/components/page/pages.test.ts` | unit | `COMPONENTS.PAGE-3: opening a page answers 404 only on ObjectNotFoundError or NoSuchComponentError, propagating denials and outages` | Given `openUserPageEntry` failing with `ObjectNotFoundError`, `NoSuchComponentError`, `PermissionDeniedError`, and a network error, when the layout loader runs, then the first two answer 404 and the latter two propagate unchanged. |
+| `packages/core/src/lib/script/components/page/pages.test.ts` | unit | `COMPONENTS.COMPOSITION-3: opening a page answers 404 only on ObjectNotFoundError or NoSuchComponentError, propagating denials and outages` | Given `openUserPageEntry` failing with `ObjectNotFoundError`, `NoSuchComponentError`, `PermissionDeniedError`, and a network error, when the layout loader runs, then the first two answer 404 and the latter two propagate unchanged. |
 
 ## Steps
 

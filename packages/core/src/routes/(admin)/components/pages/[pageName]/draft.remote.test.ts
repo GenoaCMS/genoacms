@@ -55,7 +55,7 @@ describe('the preview grant commands', () => {
     }
   })
 
-  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: the lookups answer with pages:read alone', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the lookups answer with pages:read alone', async () => {
     expect(await remote('resolvePreviewComponentPin', card.uid)).toMatchObject({ type: 'prebuilt', uid: card.uid, publicationId: publicationIdOf(card.uid) })
     expect(await remote('resolvePreviewLinkURL', 'about')).toBe('https://site.example/about')
     expect(await remote('resolvePreviewStorageURL', { bucket: memory.bucket, name: 'a.png' })).toMatch(/^https:\/\/storage\.test\//)
@@ -68,7 +68,7 @@ describe('the preview grant commands', () => {
     await expect(remote('issuePreviewGrant', { page: 'ghost', publicKey })).rejects.toMatchObject(refusal)
   })
 
-  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: a denial propagates', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: a denial propagates', async () => {
     request.locals = { auth: principal(['components:read']) }
 
     await expect(remote('issuePreviewGrant', { page: 'home', publicKey })).rejects.toBeInstanceOf(PermissionDeniedError)

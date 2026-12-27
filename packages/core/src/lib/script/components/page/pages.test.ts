@@ -88,7 +88,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('a page entry', () => {
-  it('COMPONENTS.PAGE-1: is stored with its name, preview URL, contents, history and a lastModified set on every write', async () => {
+  it('COMPONENTS.COMPOSITION-1: is stored with its name, preview URL, contents, history and a lastModified set on every write', async () => {
     await runAction(pagesList.actions, 'createPage', { name: 'about', componentUID: hero.uid }, { auth: editor })
 
     const entry = storedPage('about')
@@ -106,7 +106,7 @@ describe('a page entry', () => {
     expect(new Date(storedPage('home').lastModified).getTime()).toBeGreaterThan(Date.now() - 60_000)
   })
 
-  it('COMPONENTS.PAGE-1: a slot\'s value lists node uids of the same page', async () => {
+  it('COMPONENTS.COMPOSITION-1: a slot\'s value lists node uids of the same page', async () => {
     const section = header('3e9c8d5b-4f60-4182-8d2e-3f4a5b6c7d8e', 'Section', [attribute.components('children-uid', 'children')])
     storePublishedComponent(section)
     storePage(pageEntry('nested', 'root', [node('root', section)]))
@@ -121,7 +121,7 @@ describe('a page entry', () => {
 })
 
 describe('opening a page', () => {
-  it('COMPONENTS.PAGE-3: /components/pages lists the entry names', async () => {
+  it('COMPONENTS.COMPOSITION-3: /components/pages lists the entry names', async () => {
     storePage(pageEntry('about', 'n1', [node('n1', hero)]))
 
     const listed = await pagesList.load({ locals: { auth: editor } } as never) as Parsed
@@ -129,7 +129,7 @@ describe('opening a page', () => {
     expect([...listed.pages].sort()).toEqual(['about', 'home'])
   })
 
-  it('COMPONENTS.PAGE-3: a page redirects 307 to its root node, and so does a node uid the page lacks', async () => {
+  it('COMPONENTS.COMPOSITION-3: a page redirects 307 to its root node, and so does a node uid the page lacks', async () => {
     const page = (await loadLayout('home')).page
 
     const root = await outcomeOf(async () => await pageRoot.load({ parent: async () => ({ page }) } as never))
@@ -143,7 +143,7 @@ describe('opening a page', () => {
     expect(present).toEqual({ nodeUid: 'n1' })
   })
 
-  it('COMPONENTS.PAGE-3: reading rebuilds each node from its component\'s current header', async () => {
+  it('COMPONENTS.COMPOSITION-3: reading rebuilds each node from its component\'s current header', async () => {
     const stored = node('n1', hero, { [HEADING]: 'kept' })
     stored.name = 'stale name'
     stored.data[HEADING].name = 'stale attribute name'
@@ -167,7 +167,7 @@ describe('opening a page', () => {
     expect(read.data['flag-uid']).toMatchObject({ type: 'boolean', value: true })
   })
 
-  it('COMPONENTS.PAGE-3: an entry that does not exist answers 404 No page named, and one that cannot be parsed propagates', async () => {
+  it('COMPONENTS.COMPOSITION-3: an entry that does not exist answers 404 No page named, and one that cannot be parsed propagates', async () => {
     memory.set(entryPath('broken'), 'not flatted')
 
     const nobody = await outcomeOf(async () => await loadLayout('nobody'))
@@ -177,7 +177,7 @@ describe('opening a page', () => {
     expect(broken.thrown).toBeInstanceOf(SyntaxError)
   })
 
-  it('COMPONENTS.PAGE-3: opening a page answers 404 only on ObjectNotFoundError or NoSuchComponentError, propagating denials and outages', async () => {
+  it('COMPONENTS.COMPOSITION-3: opening a page answers 404 only on ObjectNotFoundError or NoSuchComponentError, propagating denials and outages', async () => {
     const orphan = header('0d0d0d0d-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Gone', [attribute.string('a', 'a')])
     storePage(pageEntry('orphaned', 'n1', [node('n1', orphan)]))
     const outage = new Error('network unreachable')
@@ -199,7 +199,7 @@ describe('opening a page', () => {
     expect(down.thrown).toBe(outage)
   })
 
-  it('COMPONENTS.PAGE-13: opening a page answers without waiting for the composable components', async () => {
+  it('COMPONENTS.COMPOSITION-13: opening a page answers without waiting for the composable components', async () => {
     const listDirectory = memoryProviders.listDirectory
     vi.spyOn(memoryProviders, 'listDirectory').mockImplementation(async reference =>
       reference.name.startsWith('.genoacms/components/publications') ? await new Promise<never>(() => {}) : await listDirectory(reference))
@@ -211,7 +211,7 @@ describe('opening a page', () => {
     expect(opened.componentSchemas).toEqual([hero])
   })
 
-  it('COMPONENTS.PAGE-13, COMPONENTS.PUBLICATION-7: opening a page reads the entry and each header once across page and composable components', async () => {
+  it('COMPONENTS.COMPOSITION-13, COMPONENTS.PUBLICATION-7: opening a page reads the entry and each header once across page and composable components', async () => {
     const other = header('5c4b3a29-1807-4f6e-9d5c-4b3a29180716', 'Other', [attribute.string('label-uid', 'label')])
     storePublishedComponent(other)
     storePage(pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', hero, { [HEADING]: 'second' })]))
@@ -256,7 +256,7 @@ describe('opening a page', () => {
     await expect(opened.composableComponents).rejects.toThrow('storage/unavailable')
   })
 
-  it('COMPONENTS.PAGE-3: an entry with a node whose component has no header answers 404 No page named', async () => {
+  it('COMPONENTS.COMPOSITION-3: an entry with a node whose component has no header answers 404 No page named', async () => {
     const orphan = header('0d0d0d0d-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Gone', [attribute.string('a', 'a')])
     storePage(pageEntry('orphaned', 'n1', [node('n1', orphan)]))
 
@@ -285,7 +285,7 @@ describe('document references on a page', () => {
     storePage(pageEntry('library', 'n1', [node('n1', library, { 'any-uid': [{ collection: 'test', id: 'd1' }] })]))
   })
 
-  it('COMPONENTS.PAGE-14, AGENT.TOOL-11: a node edit refuses a new reference the user cannot read, and writes nothing', async () => {
+  it('COMPONENTS.COMPOSITION-14, AGENT.TOOL-11: a node edit refuses a new reference the user cannot read, and writes nothing', async () => {
     const user = onPage([everywhere('pages:read'), everywhere('pages:content_edit'), onCollection('authors')])
     const before = storedPage('library')
     const sent = { uid: 'n1', data: { 'any-uid': { value: [{ collection: 'test', id: 'd1' }, { collection: 'articles', id: 'a1' }] } } }
@@ -297,7 +297,7 @@ describe('document references on a page', () => {
     expect(storedPage('library')).toEqual(before)
   })
 
-  it('COMPONENTS.PAGE-14: the checks run row by row, enum before permission', async () => {
+  it('COMPONENTS.COMPOSITION-14: the checks run row by row, enum before permission', async () => {
     const restricted = header('7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', 'Restricted', [
       attribute.documentReference('r1', 'refs', { enum: ['authors', 'test'] })
     ])
@@ -314,7 +314,7 @@ describe('document references on a page', () => {
     expect(storedPage('restricted')).toEqual(before)
   })
 
-  it('COMPONENTS.PAGE-13, COMPONENTS.PAGE-15: opening a page reads no referenced document', async () => {
+  it('COMPONENTS.COMPOSITION-13, COMPONENTS.COMPOSITION-15: opening a page reads no referenced document', async () => {
     const reading = vi.spyOn(memoryDatabase, 'getDocument').mockImplementation(async () => await new Promise<never>(() => {}))
 
     const opened = await loadLayout('library')
@@ -324,7 +324,7 @@ describe('document references on a page', () => {
     expect(reading).not.toHaveBeenCalled()
   })
 
-  it('COMPONENTS.PAGE-15, COMPONENTS.PAGE-10: a reader with pages:read alone sees the referenced documents whole', async () => {
+  it('COMPONENTS.COMPOSITION-15, COMPONENTS.COMPOSITION-10: a reader with pages:read alone sees the referenced documents whole', async () => {
     memoryDatabase.set('test', 'd1', { name: 'first', isA: true, markdown: '# heading' })
     const reader = onPage([everywhere('pages:read'), everywhere('components:read')])
 
@@ -343,7 +343,7 @@ describe('document references on a page', () => {
     }])
   })
 
-  it('COMPONENTS.PAGE-16: readableCollections holds the collections the user can read, in the catalog\'s order, with the pages for internal links', async () => {
+  it('COMPONENTS.COMPOSITION-16: readableCollections holds the collections the user can read, in the catalog\'s order, with the pages for internal links', async () => {
     const reader = onPage([everywhere('pages:read'), everywhere('components:read'), onCollection('authors'), onCollection('test')])
 
     const opened = await loadLayout('library', reader)
@@ -355,7 +355,7 @@ describe('document references on a page', () => {
 })
 
 describe('the preview URL', () => {
-  it('COMPONENTS.PAGE-6: is written conditionally on the version, without recording a step', async () => {
+  it('COMPONENTS.COMPOSITION-6: is written conditionally on the version, without recording a step', async () => {
     const read = versionOf()
 
     const changed = await onNode('changePreviewURL', { value: 'https://example.com/home', version: read })
@@ -369,7 +369,7 @@ describe('the preview URL', () => {
     expect(storedPage('home').previewURL).toBe('https://example.com/home')
   })
 
-  it('COMPONENTS.PAGE-6: changing the preview URL writes back the stored nodes untouched', async () => {
+  it('COMPONENTS.COMPOSITION-6: changing the preview URL writes back the stored nodes untouched', async () => {
     const gone = header('6d5c4b3a-2918-4a7f-8e6d-5c4b3a291807', 'Gone', [attribute.string('gone-uid', 'gone')])
     const stale = node('n1', hero, { [HEADING]: 'kept' })
     stale.data.removed = { uid: 'removed', name: 'removed', type: 'string', value: 'no longer in the header' }
@@ -387,7 +387,7 @@ describe('the preview URL', () => {
     expect(storedPage('home').history).toEqual(before.history)
   })
 
-  it('COMPONENTS.PAGE-6: without value or version it fails with 400 no-diff', async () => {
+  it('COMPONENTS.COMPOSITION-6: without value or version it fails with 400 no-diff', async () => {
     const before = memory.snapshot()
 
     expect(await onNode('changePreviewURL', { version: versionOf() })).toEqual({ status: 400, data: { reason: 'no-diff' } })
@@ -397,7 +397,7 @@ describe('the preview URL', () => {
 
   const setURL = async (url: string): Promise<unknown> => await setUserPreviewURL(editor, 'home', versionOf(), url)
 
-  it('COMPONENTS.PAGE-6, COMPONENTS.F-36: a preview URL of another scheme is refused, and nothing is written', async () => {
+  it('COMPONENTS.COMPOSITION-6, COMPONENTS.F-36: a preview URL of another scheme is refused, and nothing is written', async () => {
     const read = versionOf()
 
     for (const url of ['javascript:alert(1)', 'data:text/html,x', '/home', 'https://user:pass@site.example/']) {
@@ -408,7 +408,7 @@ describe('the preview URL', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-6: an empty or a web preview URL is stored', async () => {
+  it('COMPONENTS.COMPOSITION-6: an empty or a web preview URL is stored', async () => {
     for (const url of ['', 'https://site.example/home']) {
       await setURL(url)
 
@@ -416,7 +416,7 @@ describe('the preview URL', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-6: a stored preview URL of another scheme is written back by other edits', async () => {
+  it('COMPONENTS.COMPOSITION-6: a stored preview URL of another scheme is written back by other edits', async () => {
     storePage({ ...storedPage('home'), previewURL: 'javascript:x' })
 
     await setUserValues(editor, 'home', versionOf(), 'n1', { [HEADING]: 'edited' })
@@ -430,7 +430,7 @@ describe('undoing and redoing a page', () => {
   const edit = async (heading: string) =>
     await onNode('update', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: heading })), version: versionOf() })
 
-  it('COMPONENTS.PAGE-7: undo and redo step the history over contents', async () => {
+  it('COMPONENTS.COMPOSITION-7: undo and redo step the history over contents', async () => {
     await edit('second')
     expect(storedPage('home').contents.nodes.n1.data[HEADING].value).toBe('second')
 
@@ -443,7 +443,7 @@ describe('undoing and redoing a page', () => {
     expect(storedPage('home').history).toHaveLength(1)
   })
 
-  it('COMPONENTS.PAGE-7: the entry is written, conditionally on the version, also when there was nothing to step', async () => {
+  it('COMPONENTS.COMPOSITION-7: the entry is written, conditionally on the version, also when there was nothing to step', async () => {
     const read = versionOf()
 
     expect((await onNode('undo', { version: read })).status).toBeLessThan(400)
@@ -455,7 +455,7 @@ describe('undoing and redoing a page', () => {
     expect(stale.data.reason.startsWith('conflict/modified-since:')).toBe(true)
   })
 
-  it('COMPONENTS.PAGE-7: without a version it fails with 400 no-version', async () => {
+  it('COMPONENTS.COMPOSITION-7: without a version it fails with 400 no-version', async () => {
     expect(await onNode('undo', {})).toEqual({ status: 400, data: { reason: 'no-version' } })
     expect(await onNode('redo', {})).toEqual({ status: 400, data: { reason: 'no-version' } })
   })
@@ -466,7 +466,7 @@ describe('deleting pages', () => {
   const deleteSelected = async (names: string[]) =>
     await runAction(pagesList.actions, 'deleteSelected', selection(names), { auth: editor })
 
-  it('COMPONENTS.PAGE-8: removes the entry and then its published tree', async () => {
+  it('COMPONENTS.COMPOSITION-8: removes the entry and then its published tree', async () => {
     await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
     expect(memory.has(treePath('home'))).toBe(true)
 
@@ -476,14 +476,14 @@ describe('deleting pages', () => {
     expect(memory.has(treePath('home'))).toBe(false)
   })
 
-  it('COMPONENTS.PAGE-8: a failure to remove the entry propagates', async () => {
+  it('COMPONENTS.COMPOSITION-8: a failure to remove the entry propagates', async () => {
     memory.set(treePath('nobody'), '{}')
 
     await expect(deletePageEntry('nobody')).rejects.toThrow()
     expect(memory.has(treePath('nobody'))).toBe(true)
   })
 
-  it('COMPONENTS.PAGE-8: a failure to remove the tree is logged as a warning and the deletion succeeds', async () => {
+  it('COMPONENTS.COMPOSITION-8: a failure to remove the tree is logged as a warning and the deletion succeeds', async () => {
     const lines = captureConsole()
 
     await expect(deletePageEntry('home')).resolves.toBeUndefined()
@@ -492,7 +492,7 @@ describe('deleting pages', () => {
     expect(lines.some(line => line.startsWith('[genoacms:pages] deleted the entry for home but not its readable tree: '))).toBe(true)
   })
 
-  it('COMPONENTS.PAGE-8, COMPONENTS.PREVIEW-5: deleting a page removes its build record', async () => {
+  it('COMPONENTS.COMPOSITION-8, COMPONENTS.PREVIEW-5: deleting a page removes its build record', async () => {
     await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
     expect(memory.has(buildRecordPath('home'))).toBe(true)
 
@@ -501,7 +501,7 @@ describe('deleting pages', () => {
     expect(memory.has(buildRecordPath('home'))).toBe(false)
   })
 
-  it('COMPONENTS.PAGE-8: a failure to remove the build record is logged, and deletion succeeds', async () => {
+  it('COMPONENTS.COMPOSITION-8: a failure to remove the build record is logged, and deletion succeeds', async () => {
     const lines = captureConsole()
     refuseStorage('deleteObject', buildRecordPath(''), 'record refused')
 
@@ -511,7 +511,7 @@ describe('deleting pages', () => {
     expect(lines.some(line => line.startsWith('[genoacms:pages] deleted home but not its build record: '))).toBe(true)
   })
 
-  it('COMPONENTS.PAGE-8: deleteSelected deletes by name', async () => {
+  it('COMPONENTS.COMPOSITION-8: deleteSelected deletes by name', async () => {
     storePage(pageEntry('about', 'n1', [node('n1', hero)]))
 
     expect(await deleteSelected(['home', 'about'])).toEqual({ status: 200, data: { success: true } })
@@ -529,7 +529,7 @@ describe('deleting pages', () => {
       linking('about', 'home')
     })
 
-    it('COMPONENTS.PAGE-8: deleting a linked page is refused while self-links and same-batch siblings are allowed', async () => {
+    it('COMPONENTS.COMPOSITION-8: deleting a linked page is refused while self-links and same-batch siblings are allowed', async () => {
       const refused = await deleteSelected(['about'])
 
       expect(refused.status).toBe(409)
@@ -544,7 +544,7 @@ describe('deleting pages', () => {
       expect(await deleteSelected(['solo'])).toEqual({ status: 200, data: { success: true } })
     })
 
-    it('COMPONENTS.PAGE-8: a link only in another page\'s undo history, or an unreadable entry, does not block the deletion', async () => {
+    it('COMPONENTS.COMPOSITION-8: a link only in another page\'s undo history, or an unreadable entry, does not block the deletion', async () => {
       const past = [{ kind: 'N', path: ['nodes', 'old'], rhs: node('old', linky, { l: [{ isExternal: false, pageName: 'about' }] }) }]
       storePage({ ...pageEntry('home', 'n1', [node('n1', hero)]), history: [past], future: [past] })
       memory.set(entryPath('broken'), 'not flatted')
@@ -553,7 +553,7 @@ describe('deleting pages', () => {
     })
   })
 
-  it('COMPONENTS.PAGE-8: deleteSelected refuses a malformed, empty, mismatched or unconfirmed selection with 400', async () => {
+  it('COMPONENTS.COMPOSITION-8: deleteSelected refuses a malformed, empty, mismatched or unconfirmed selection with 400', async () => {
     const run = async (fields: Record<string, string>) => await runAction(pagesList.actions, 'deleteSelected', fields, { auth: editor })
     const good = selection(['home'])
 
@@ -564,7 +564,7 @@ describe('deleting pages', () => {
     expect(memory.has(entryPath('home'))).toBe(true)
   })
 
-  it('COMPONENTS.PAGE-8: deleteSelected stops at a failure as 409 selection/partial', async () => {
+  it('COMPONENTS.COMPOSITION-8: deleteSelected stops at a failure as 409 selection/partial', async () => {
     const outcome = await deleteSelected(['home', 'nobody'])
 
     expect(outcome.status).toBe(409)
@@ -574,7 +574,7 @@ describe('deleting pages', () => {
 })
 
 describe('pages and the components they use', () => {
-  it('COMPONENTS.PAGE-9: changing a component changes no page; reading applies COMPONENTS.PAGE-3 and building applies COMPONENTS.TREE-2', async () => {
+  it('COMPONENTS.COMPOSITION-9: changing a component changes no page; reading applies COMPONENTS.COMPOSITION-3 and building applies COMPONENTS.TREE-2', async () => {
     const before = memory.text(entryPath('home'))
     const changed = header(hero.uid, 'Hero renamed', [
       attribute.string('heading-uid', 'headline'),
@@ -593,7 +593,7 @@ describe('pages and the components they use', () => {
     expect((await getReadablePageTree('home'))?.component).toBe('Hero renamed')
   })
 
-  it('COMPONENTS.PAGE-9: nothing records on a component which pages use it, except their published trees', async () => {
+  it('COMPONENTS.COMPOSITION-9: nothing records on a component which pages use it, except their published trees', async () => {
     const component = (): Map<string, string | undefined> =>
       new Map([headerPath(hero.uid), pointerPath(hero.uid)].map(path => [path, memory.text(path)]))
     const before = component()
@@ -658,7 +658,7 @@ describe('building a page', () => {
 })
 
 describe('editing and building a page', () => {
-  it('COMPONENTS.TREE-1, COMPONENTS.PAGE-4: updateAndGenerateTree reuses the headers read during the edit', async () => {
+  it('COMPONENTS.TREE-1, COMPONENTS.COMPOSITION-4: updateAndGenerateTree reuses the headers read during the edit', async () => {
     const before = memory.reads(headerPath(hero.uid))
 
     const answer = await onNode('updateAndGenerateTree', { componentNode: JSON.stringify(node('n1', hero, { [HEADING]: 'built' })), version: versionOf() })
@@ -833,7 +833,7 @@ describe('setting webhook URLs and telling them', { timeout: 15_000 }, () => {
 
   const build = async (): Promise<Parsed> => await generateUserReadablePageTree(editor, await getUserPageEntry(editor, 'home'))
 
-  it('COMPONENTS.PAGE-18, COMPONENTS.PAGE-1: setting webhook URLs writes only webhookURLs, conditionally, without a step', async () => {
+  it('COMPONENTS.COMPOSITION-18, COMPONENTS.COMPOSITION-1: setting webhook URLs writes only webhookURLs, conditionally, without a step', async () => {
     storeWebhookPolicy([LISTED])
     const entry = pageEntry('home', 'n1', [node('n1', hero, { [HEADING]: 'first' }), node('n2', { uid: UNPUBLISHED, attributeOrder: [], attributes: {} } as never)])
     storePage({ ...entry, history: [[], []] } as never)
@@ -852,7 +852,7 @@ describe('setting webhook URLs and telling them', { timeout: 15_000 }, () => {
     expect(memory.snapshot()).toEqual(snapshot)
   })
 
-  it('COMPONENTS.PAGE-18: a damaged policy refuses setting webhook URLs', async () => {
+  it('COMPONENTS.COMPOSITION-18: a damaged policy refuses setting webhook URLs', async () => {
     storeWebhookPolicy([LISTED])
     memory.set(POLICY_PATH, 'not json')
     vi.spyOn(console, 'error').mockImplementation(() => {})

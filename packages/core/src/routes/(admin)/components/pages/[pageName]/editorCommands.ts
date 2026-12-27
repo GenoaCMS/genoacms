@@ -12,7 +12,7 @@ type Contents = PageContents<boolean>
 interface Refused { ok: false, status: number, reason: string, saved?: PageSnapshot }
 type Answer<Extra = object> = ({ ok: true } & PageSnapshot & Extra) | Refused
 
-/** COMPONENTS.PAGE-4: the contents without what only the server derives — names and schemas. */
+/** COMPONENTS.COMPOSITION-4: the contents without what only the server derives — names and schemas. */
 function submittableContents (contents: Contents): unknown {
   const nodes = Object.fromEntries(Object.entries(contents.nodes).map(([uid, node]) => [uid, {
     uid: node.uid,
@@ -70,7 +70,7 @@ async function attempt<T extends { ok: true } | Refused> (editor: PageEditorStat
   return undefined
 }
 
-/** COMPONENTS.PAGE-4, COMPONENTS.PAGE-19 */
+/** COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19 */
 async function saveWorkingPage (editor: PageEditorState, pageName: string): Promise<boolean> {
   const answer = await pending(editor, 'Saving', async () => await attempt(editor, 'Error saving', async () => await savePage(inputOf(editor, pageName)) as Answer))
   if (answer === undefined) return false
@@ -79,7 +79,7 @@ async function saveWorkingPage (editor: PageEditorState, pageName: string): Prom
   return true
 }
 
-/** COMPONENTS.PAGE-4, COMPONENTS.PREVIEW-5, COMPONENTS.TREE-6 */
+/** COMPONENTS.COMPOSITION-4, COMPONENTS.PREVIEW-5, COMPONENTS.TREE-6 */
 async function buildWorkingPage (editor: PageEditorState, pageName: string): Promise<boolean> {
   const answer = await pending(editor, 'Building', async () => await attempt(editor, 'Error building', async () => await buildPage(inputOf(editor, pageName)) as Answer<{ webhooks?: DeliveryOutcome }>))
   if (answer === undefined) return false
@@ -90,7 +90,7 @@ async function buildWorkingPage (editor: PageEditorState, pageName: string): Pro
   return true
 }
 
-/** COMPONENTS.PAGE-7, COMPONENTS.PAGE-20 */
+/** COMPONENTS.COMPOSITION-7, COMPONENTS.COMPOSITION-20 */
 async function stepServerHistory (editor: PageEditorState, pageName: string, direction: 'undo' | 'redo'): Promise<boolean> {
   const step = direction === 'undo' ? undoPage : redoPage
   const verb = direction === 'undo' ? 'Undo' : 'Redo'
@@ -101,7 +101,7 @@ async function stepServerHistory (editor: PageEditorState, pageName: string, dir
   return true
 }
 
-/** COMPONENTS.PAGE-20: unsaved steps first, then the saved history, which waits while there is anything unsaved. */
+/** COMPONENTS.COMPOSITION-20: unsaved steps first, then the saved history, which waits while there is anything unsaved. */
 const canStep = (editor: PageEditorState, direction: 'undo' | 'redo'): boolean => {
   const local = direction === 'undo' ? editor.localHistory : editor.localFuture
   const server = direction === 'undo' ? editor.canUndo : editor.canRedo
@@ -114,7 +114,7 @@ async function step (editor: PageEditorState, pageName: string, direction: 'undo
   return local || await stepServerHistory(editor, pageName, direction)
 }
 
-/** COMPONENTS.PAGE-6 */
+/** COMPONENTS.COMPOSITION-6 */
 async function savePreviewURL (editor: PageEditorState, pageName: string, value: string): Promise<boolean> {
   const answer = await pending(editor, 'Editing', async () => await attempt(editor, 'Edit failed', async () => await setPreviewURL({ page: pageName, version: editor.version, value })))
   if (answer === undefined) return false
@@ -123,7 +123,7 @@ async function savePreviewURL (editor: PageEditorState, pageName: string, value:
   return true
 }
 
-/** COMPONENTS.PAGE-18 */
+/** COMPONENTS.COMPOSITION-18 */
 async function saveWebhookURLs (editor: PageEditorState, pageName: string, urls: string[]): Promise<boolean> {
   const answer = await pending(editor, 'Saving', async () => await attempt(editor, 'Webhook URLs not saved', async () => await setWebhookURLs({ page: pageName, version: editor.version, urls })))
   if (answer === undefined) return false

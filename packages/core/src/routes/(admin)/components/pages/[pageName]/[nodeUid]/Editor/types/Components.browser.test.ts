@@ -161,7 +161,7 @@ describe('the slot component picker', () => {
 })
 
 describe('the slot component rows', () => {
-  it('COMPONENTS.PAGE-22, COMPONENTS.PAGE-23: slot rows lead with a drag handle and offer no arrow or positioned-add buttons', async () => {
+  it('COMPONENTS.COMPOSITION-22, COMPONENTS.COMPOSITION-23: slot rows lead with a drag handle and offer no arrow or positioned-add buttons', async () => {
     openSlot(Promise.resolve([]), undefined, ['Hero', 'Card'])
 
     for (const name of ['Drag Hero', 'Drag Card']) {

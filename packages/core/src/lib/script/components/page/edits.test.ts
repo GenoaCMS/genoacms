@@ -82,7 +82,7 @@ describe('moving a node', () => {
 })
 
 describe('removing a node', () => {
-  it('AGENT.TOOL-13, COMPONENTS.PAGE-4: removing a node removes every node below it, and the root cannot be removed', async () => {
+  it('AGENT.TOOL-13, COMPONENTS.COMPOSITION-4: removing a node removes every node below it, and the root cannot be removed', async () => {
     const { removeNode, applyNodeEdit } = await edits()
 
     const removed = removeNode(contents(), 's1')
@@ -156,7 +156,7 @@ describe('setting values', () => {
 })
 
 describe('editing a node', () => {
-  it('COMPONENTS.PAGE-4: a node edit takes only values, and tells content from structure', async () => {
+  it('COMPONENTS.COMPOSITION-4: a node edit takes only values, and tells content from structure', async () => {
     const { applyNodeEdit } = await edits()
 
     const injected = structuredClone(contents().nodes.c1)
@@ -222,13 +222,13 @@ describe('document references', () => {
 
   const refusedWith = (problem: string): Parsed => ({ ok: false, code: 'pages/invalid-value', message: `pages/invalid-value: r1: ${problem}` })
 
-  it('COMPONENTS.PAGE-2: a new node holds an empty list for a document reference', async () => {
+  it('COMPONENTS.COMPOSITION-2: a new node holds an empty list for a document reference', async () => {
     const { newNode } = await edits()
 
     expect(newNode(referencing()).data.r1.value).toEqual([])
   })
 
-  it('COMPONENTS.PAGE-14: an unchanged value is kept without a check', async () => {
+  it('COMPONENTS.COMPOSITION-14: an unchanged value is kept without a check', async () => {
     const stored = [reference('gone', '1')]
 
     const results = await expectEachWay({ enum: ['a'], minItems: 2 }, stored, { r1: structuredClone(stored), heading: 'changed' }, { ok: true, addedReferences: [] })
@@ -239,7 +239,7 @@ describe('document references', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-14: a changed value must be references, each once', async () => {
+  it('COMPONENTS.COMPOSITION-14: a changed value must be references, each once', async () => {
     const refused: Array<[unknown, string]> = [
       ['x', 'must be a list'],
       [[{ collection: 'a' }], 'must be a { collection, id } object'],
@@ -251,7 +251,7 @@ describe('document references', () => {
     for (const [value, problem] of refused) await expectEachWay({}, [], { r1: value }, refusedWith(problem))
   })
 
-  it('COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows', async () => {
+  it('COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows', async () => {
     const three = [reference('a', '1'), reference('a', '2'), reference('a', '3')]
     const five = [...three, reference('a', '4'), reference('a', '5')]
 
@@ -265,7 +265,7 @@ describe('document references', () => {
     await expectEachWay({ maxItems: 3 }, five, { r1: [...five.slice(0, 4), reference('a', '9')] }, { ok: true, addedReferences: [{ attributeUid: 'r1', collection: 'a', id: '9' }] })
   })
 
-  it('COMPONENTS.PAGE-14: only a new reference must be accepted, and each carries its attribute', async () => {
+  it('COMPONENTS.COMPOSITION-14: only a new reference must be accepted, and each carries its attribute', async () => {
     const stored = [reference('b', '1')]
 
     const accepted = await expectEachWay({ enum: ['a'] }, stored, { r1: [reference('b', '1'), reference('a', '2')] }, { ok: true })
@@ -276,7 +276,7 @@ describe('document references', () => {
 })
 
 describe('page names', () => {
-  it('COMPONENTS.PAGE-11: names of one level are accepted, others refused', async () => {
+  it('COMPONENTS.COMPOSITION-11: names of one level are accepted, others refused', async () => {
     const { isPageName } = await names()
 
     for (const name of ['home', 'a b', 'ü', '..a', 'x'.repeat(200)]) expect(isPageName(name), name).toBe(true)
@@ -303,7 +303,7 @@ const withNode = (page: Parsed, parent: string, added: Parsed): Parsed => {
 }
 
 describe('submitting whole page contents', () => {
-  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids', async () => {
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19: precheckSubmittedContents rejects cycles, orphans, >200 added nodes, key mismatch, swapped entryReference, and non-UUID new uids', async () => {
     const { precheckSubmittedContents } = await edits()
     const stored = contents()
     const check = (submitted: unknown): Parsed => precheckSubmittedContents('root', stored.nodes, submitted)
@@ -333,7 +333,7 @@ describe('submitting whole page contents', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-4, COMPONENTS.CATALOG-16: a new node may name a component whose identifier is not a UUID, and no other text', async () => {
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.CATALOG-16: a new node may name a component whose identifier is not a UUID, and no other text', async () => {
     const { precheckSubmittedContents } = await edits()
     const naming = (entryReference: string): Parsed => precheckSubmittedContents('root', contents().nodes, withNode(contents(), 'root', { ...node(NEW_CARD, card), entryReference }))
 
@@ -345,7 +345,7 @@ describe('submitting whole page contents', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content', async () => {
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-10: applyPageContentsEdit allows unfinished default new nodes, skips tightened untouched slots, and separates structure from content', async () => {
     const { applyPageContentsEdit, precheckSubmittedContents, hydrateNode } = await edits()
     const legacy = contents()
     for (const uid of ['c3', 'c4', 'c5']) {
@@ -396,7 +396,7 @@ describe('submitting whole page contents', () => {
     expect(moved).toMatchObject({ ok: true, structure: true, content: false, changedNodeUids: ['c1', 'root'] })
   })
 
-  it('COMPONENTS.PAGE-4, COMPONENTS.PAGE-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes', async () => {
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-14: applyPageContentsEdit checks unpublished components, maxItems, and documentReference on new nodes', async () => {
     const { applyPageContentsEdit, precheckSubmittedContents } = await edits()
     const refs = header('refs', 'Refs', [attribute.documentReference('r1', 'authors')])
     const allHeaders = new Map([...headers, [refs.uid, refs]])
@@ -426,7 +426,7 @@ describe('submitting whole page contents', () => {
 })
 
 describe('duplicating a node', () => {
-  it('COMPONENTS.PAGE-21: duplicateNode clones subtree with fresh UUIDs, rebuilds node metadata, and inserts right after source', async () => {
+  it('COMPONENTS.COMPOSITION-21: duplicateNode clones subtree with fresh UUIDs, rebuilds node metadata, and inserts right after source', async () => {
     const { duplicateNode } = await edits()
     const before = contents()
 
@@ -451,7 +451,7 @@ describe('duplicating a node', () => {
     expect(slotOf(elsewhere, 's2')).toEqual([elsewhere.node, 'c2'])
   })
 
-  it('COMPONENTS.PAGE-21: duplicateNode refuses root, partial target, missing node, full slot, or unpublished descendant', async () => {
+  it('COMPONENTS.COMPOSITION-21: duplicateNode refuses root, partial target, missing node, full slot, or unpublished descendant', async () => {
     const { duplicateNode } = await edits()
 
     expectRefusal(duplicateNode(contents(), 'root', headers, published), 'pages/invalid-move', 'pages/invalid-move: root')
@@ -475,7 +475,7 @@ describe('pasting a subtree', () => {
     }
   })
 
-  it('COMPONENTS.PAGE-21: pasteSubtree validates structure, version, orphans, cycles, 200-node cap, and remaps UUIDs', async () => {
+  it('COMPONENTS.COMPOSITION-21: pasteSubtree validates structure, version, orphans, cycles, 200-node cap, and remaps UUIDs', async () => {
     const { pasteSubtree } = await edits()
     const paste = (shot: unknown, position?: number): Parsed => pasteSubtree(contents(), 'root', 'children', shot, headers, published, position)
 

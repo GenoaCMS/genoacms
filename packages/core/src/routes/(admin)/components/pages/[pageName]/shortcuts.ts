@@ -2,7 +2,7 @@ type EditorShortcut = 'save' | 'undo' | 'redo'
 
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-content'
 
-/** COMPONENTS.PAGE-20 */
+/** COMPONENTS.COMPOSITION-20 */
 function isEditableTarget (target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(EDITABLE_SELECTOR) !== null
 }
@@ -16,7 +16,7 @@ function historyShortcut (event: KeyboardEvent): 'undo' | 'redo' | undefined {
   return event.shiftKey ? 'redo' : 'undo'
 }
 
-/** COMPONENTS.PAGE-20: save works while typing; undo and redo stay with the focused field. */
+/** COMPONENTS.COMPOSITION-20: save works while typing; undo and redo stay with the focused field. */
 function matchEditorShortcut (event: KeyboardEvent): EditorShortcut | undefined {
   if (!hasCommandKey(event) || event.altKey) return undefined
   if (event.key.toLowerCase() === 's' && !event.shiftKey) return 'save'

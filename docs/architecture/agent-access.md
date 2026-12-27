@@ -406,7 +406,7 @@ published page pins the component.
 interface PageView {
   name: string
   previewURL: string
-  webhookURLs?: string[]                         // present exactly when the caller holds pages:publish (COMPONENTS.PAGE-18)
+  webhookURLs?: string[]                         // present exactly when the caller holds pages:publish (COMPONENTS.COMPOSITION-18)
   root: string                                   // the root node's uid
   nodes: Array<{
     uid: string
@@ -430,7 +430,7 @@ when the page links to a page that does not exist, `<name>` being the missing on
 #### AGENT.TOOL-9 · Creating a page
 
 `create_page({ name, component })` creates a page whose root is a new node of the component, as
-`components.md` COMPONENTS.PAGE-2 does, and returns `{ version }`. The name has 1 to 200 characters, none of
+`components.md` COMPONENTS.COMPOSITION-2 does, and returns `{ version }`. The name has 1 to 200 characters, none of
 them `/`, `\` or a control character, and is not `.` or `..`; another fails with
 `pages/invalid-name: <name>`. A name already taken fails with `pages/exists: <name>`. A component
 without a publication fails with `pages/unpublished-component: <uid>`.
@@ -441,7 +441,7 @@ without a publication fails with `pages/unpublished-component: <uid>`.
 #### AGENT.TOOL-10 · Adding a node
 
 `add_node({ page, version, parent, slot, component, position? })` creates a node of the component
-(COMPONENTS.PAGE-2) and inserts its uid into the value of the attribute `slot` of the node `parent`, at
+(COMPONENTS.COMPOSITION-2) and inserts its uid into the value of the attribute `slot` of the node `parent`, at
 `position` (0-based), or at the end. It returns `{ node, version }`. It fails with
 `pages/no-such-node: <uid>` for a parent the page lacks, `pages/not-a-slot: <uid>` for an attribute
 that is not of type `components`, `pages/unpublished-component: <uid>` for a component without a
@@ -453,7 +453,7 @@ publication, `pages/not-accepted: <name>` for a component whose name the slot's 
 
 #### AGENT.TOOL-11 · Setting values
 
-`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components.md` COMPONENTS.CATALOG-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components.md` COMPONENTS.PAGE-14 (Saving document references). One that does not fails with `pages/invalid-value: <attribute uid>: <what does not match>`, a permission denial from COMPONENTS.PAGE-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `pages/slot-not-a-value: <uid>`. Slots change through TOOL-10 (Adding a node), TOOL-12 (Moving a node), and TOOL-13 (Removing a node).
+`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components.md` COMPONENTS.CATALOG-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components.md` COMPONENTS.COMPOSITION-14 (Saving document references). One that does not fails with `pages/invalid-value: <attribute uid>: <what does not match>`, a permission denial from COMPONENTS.COMPOSITION-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `pages/slot-not-a-value: <uid>`. Slots change through TOOL-10 (Adding a node), TOOL-12 (Moving a node), and TOOL-13 (Removing a node).
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`
 - Level: unit, e2e
@@ -481,7 +481,7 @@ the node and every node below it from the page. Removing the root fails with
 
 `set_preview_url({ page, version, url })` sets the page's `previewURL` and returns `{ version }`.
 
-It accepts the `url` that `components.md` COMPONENTS.PAGE-6 accepts. That is `''`, or an
+It accepts the `url` that `components.md` COMPONENTS.COMPOSITION-6 accepts. That is `''`, or an
 absolute `http:` or `https:` URL with no user name or password. Any other is refused before the page
 is read, and nothing is written. The tool answers a result with `isError: true` and the text
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`.
@@ -492,7 +492,7 @@ is read, and nothing is written. The tool answers a result with `isError: true` 
 #### AGENT.TOOL-15 · Building and deleting a page
 
 `build_page({ page })` builds the stored page as `components.md` COMPONENTS.TREE-1 does. `delete_page({ page })`
-deletes it as COMPONENTS.PAGE-8 does.
+deletes it as COMPONENTS.COMPOSITION-8 does.
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit, e2e
@@ -501,7 +501,7 @@ deletes it as COMPONENTS.PAGE-8 does.
 
 Each tool call that changes a header, a body or a page's contents records exactly one step in its
 history (`components.md` COMPONENTS.HISTORY-1), so a person can undo it on the screens. `set_preview_url` records
-none, as the screen's action does not (`components.md` COMPONENTS.PAGE-6): a page's history covers its contents
+none, as the screen's action does not (`components.md` COMPONENTS.COMPOSITION-6): a page's history covers its contents
 only.
 
 - Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`
@@ -520,7 +520,7 @@ Each tool requires the permissions of the operation it performs, checked by the 
 | `publish_component` | as COMPONENTS.CATALOG-11 (component permissions) |
 | `list_pages`, `get_page` | `pages:read` |
 | `create_page`, `add_node`, `move_node`, `remove_node` | `pages:read`, `pages:structure_edit` |
-| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection, COMPONENTS.PAGE-14 (saving document references) |
+| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection, COMPONENTS.COMPOSITION-14 (saving document references) |
 | `set_preview_url` | `pages:read`, `pages:content_edit` |
 | `set_webhook_urls` | `pages:read`, `pages:publish` |
 | `build_page` | `pages:read`, `pages:content_edit`, `pages:publish` |
@@ -531,8 +531,8 @@ Each tool requires the permissions of the operation it performs, checked by the 
 
 #### AGENT.TOOL-30 · The webhook URLs
 
-`set_webhook_urls({ page, version, urls })` sets the page's webhook URLs as `components.md` COMPONENTS.PAGE-18
-does, and returns `{ version }`. It fails with COMPONENTS.PAGE-18's reasons as its error messages, except that a
+`set_webhook_urls({ page, version, urls })` sets the page's webhook URLs as `components.md` COMPONENTS.COMPOSITION-18
+does, and returns `{ version }`. It fails with COMPONENTS.COMPOSITION-18's reasons as its error messages, except that a
 damaged security policy is an unexpected failure (ENDPOINT-4). It records no step, as `set_preview_url` does
 not (TOOL-16).
 

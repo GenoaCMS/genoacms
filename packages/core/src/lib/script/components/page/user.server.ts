@@ -73,14 +73,14 @@ const getUserPageEntryVersioned = async (ctx: AuthContext, name: string) => {
   return await getPageEntryVersioned(name)
 }
 
-/** COMPONENTS.PAGE-3, COMPONENTS.HISTORY-2: the entry as the page editor opens it, with the version a later save must carry. */
+/** COMPONENTS.COMPOSITION-3, COMPONENTS.HISTORY-2: the entry as the page editor opens it, with the version a later save must carry. */
 const openUserPageEntry = async (ctx: AuthContext, name: string, readHeader?: ComponentHeaderReader) => {
   requirePermission(ctx, 'pages:read')
   const opened = await openPageEntry(name, readHeader)
-  return { ...opened, built: await isPageBuilt(opened.page) } // COMPONENTS.PAGE-13, COMPONENTS.PREVIEW-5
+  return { ...opened, built: await isPageBuilt(opened.page) } // COMPONENTS.COMPOSITION-13, COMPONENTS.PREVIEW-5
 }
 
-/** COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: a grant for the editor's ephemeral preview key, which records no activity. */
+/** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: a grant for the editor's ephemeral preview key, which records no activity. */
 const issueUserPreviewGrant = async (ctx: AuthContext, name: string, publicKey: string): Promise<PreviewGrantContext> => {
   requirePermission(ctx, 'pages:read')
   const readHeader = sharedHeaderReader()
@@ -88,19 +88,19 @@ const issueUserPreviewGrant = async (ctx: AuthContext, name: string, publicKey: 
   return await signPreviewGrant(page, publicKey, readHeader)
 }
 
-/** COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: the pin a draft names for a component added since the grant. */
+/** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the pin a draft names for a component added since the grant. */
 const resolveUserPreviewComponentPin = async (ctx: AuthContext, componentUID: string) => {
   requirePermission(ctx, 'pages:read')
   return await publishedReference(componentUID, readsOfOneBuild())
 }
 
-/** COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: the preview URL of a page a link now names. */
+/** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the preview URL of a page a link now names. */
 const resolveUserPreviewLinkURL = async (ctx: AuthContext, pageName: string): Promise<string> => {
   requirePermission(ctx, 'pages:read')
   return (await ofExistingPage(pageName, async () => await getPageEntry(pageName))).previewURL
 }
 
-/** COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: the public URL of a file a storage resource now names. */
+/** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the public URL of a file a storage resource now names. */
 const resolveUserPreviewStorageURL = async (ctx: AuthContext, resource: { bucket: string, name: string }): Promise<string> => {
   requirePermission(ctx, 'pages:read')
   return await getStorageResourceURL(resource)
@@ -118,7 +118,7 @@ const saveUserPageStructure = async (ctx: AuthContext, page: PageEntry<boolean>,
   return await savePageEntry(page, version)
 }
 
-/** COMPONENTS.PAGE-2, COMPONENTS.PAGE-11: a new page, of a published component, under a free name. */
+/** COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-11: a new page, of a published component, under a free name. */
 const createUserPage = async (ctx: AuthContext, name: string, componentUID: string): Promise<string | undefined> =>
   await recordChange(ctx, 'page.create', { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:structure_edit')
@@ -128,7 +128,7 @@ const createUserPage = async (ctx: AuthContext, name: string, componentUID: stri
 const editTarget = (page: string, node: string | undefined): Record<string, string> =>
   node === undefined ? { page } : { page, node }
 
-/** COMPONENTS.PAGE-4: a node edit sent by a screen; its values need content_edit, its slots structure_edit. */
+/** COMPONENTS.COMPOSITION-4: a node edit sent by a screen; its values need content_edit, its slots structure_edit. */
 const editUserNode = async (ctx: AuthContext, name: string, version: string, sent: unknown) => {
   const target = editTarget(name, sentValues(sent)?.uid)
   return await recordChange(ctx, 'page.edit', target, target, async () => {
@@ -136,7 +136,7 @@ const editUserNode = async (ctx: AuthContext, name: string, version: string, sen
     return await applyPageEdit(name, version, [], (contents, headers) => applyNodeEdit(contents, sent, headers), async result => {
       if (result.content) requirePermission(ctx, 'pages:content_edit')
       if (result.structure) requirePermission(ctx, 'pages:structure_edit')
-      await requireReadableNewReferences(ctx, result.addedReferences) // COMPONENTS.PAGE-14
+      await requireReadableNewReferences(ctx, result.addedReferences) // COMPONENTS.COMPOSITION-14
     })
   })
 }
@@ -145,7 +145,7 @@ const authorizeContents = (ctx: AuthContext) => async (result: ContentsEditResul
   if (result.content) requirePermission(ctx, 'pages:content_edit')
   if (result.structure) requirePermission(ctx, 'pages:structure_edit')
   if (!result.content && !result.structure && !hasPermission(ctx, 'pages:content_edit')) requirePermission(ctx, 'pages:structure_edit')
-  await requireReadableNewReferences(ctx, result.addedReferences) // COMPONENTS.PAGE-14
+  await requireReadableNewReferences(ctx, result.addedReferences) // COMPONENTS.COMPOSITION-14
 }
 
 const changedNodesTarget = (name: string, result: ContentsEditResult): Record<string, string | string[]> => {
@@ -153,7 +153,7 @@ const changedNodesTarget = (name: string, result: ContentsEditResult): Record<st
   return nodes.length === 0 ? { page: name } : { page: name, nodes }
 }
 
-/** COMPONENTS.PAGE-4, COMPONENTS.PAGE-19, ACTIVITY.RECORD-1: whole submitted contents, validated as a diff against the stored page. */
+/** COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19, ACTIVITY.RECORD-1: whole submitted contents, validated as a diff against the stored page. */
 const saveUserPageContents = async (ctx: AuthContext, name: string, version: string, submitted: unknown) =>
   await recordChange(ctx, 'page.edit', applied => changedNodesTarget(name, applied.result), { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
@@ -162,7 +162,7 @@ const saveUserPageContents = async (ctx: AuthContext, name: string, version: str
   })
 
 /**
- * COMPONENTS.PAGE-4, COMPONENTS.PREVIEW-5: saves whole contents, then builds. Demands `pages:publish` before anything is
+ * COMPONENTS.COMPOSITION-4, COMPONENTS.PREVIEW-5: saves whole contents, then builds. Demands `pages:publish` before anything is
  * written; a build that fails after the write still answers with what was saved.
  */
 const buildUserPageContents = async (ctx: AuthContext, name: string, version: string, submitted: unknown) => {
@@ -184,7 +184,7 @@ interface ChildNodeOrder {
   position?: number
 }
 
-/** COMPONENTS.PAGE-5, AGENT.TOOL-10: a node of a stored, published component, inserted into a slot. */
+/** COMPONENTS.COMPOSITION-5, AGENT.TOOL-10: a node of a stored, published component, inserted into a slot. */
 const addUserChildNode = async (ctx: AuthContext, name: string, version: string, order: ChildNodeOrder) =>
   await recordChange(ctx, 'page.edit', applied => editTarget(name, applied.result.node), editTarget(name, order.parent), async () => await addChildNode(ctx, name, version, order))
 
@@ -227,10 +227,10 @@ const setUserValues = async (ctx: AuthContext, name: string, version: string, no
     requirePermission(ctx, 'pages:read')
     requirePermission(ctx, 'pages:content_edit')
     return await applyPageEdit(name, version, [], (contents, headers) => setValues(contents, node, values, headers),
-      async result => { await requireReadableNewReferences(ctx, result.addedReferences) }) // COMPONENTS.PAGE-14
+      async result => { await requireReadableNewReferences(ctx, result.addedReferences) }) // COMPONENTS.COMPOSITION-14
   })
 
-/** COMPONENTS.PAGE-6, AGENT.TOOL-14, COMPONENTS.D-15: the preview URL, which records no step. */
+/** COMPONENTS.COMPOSITION-6, AGENT.TOOL-14, COMPONENTS.D-15: the preview URL, which records no step. */
 const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string, url: string) =>
   await recordChange(ctx, 'page.preview-url', { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
@@ -240,7 +240,7 @@ const setUserPreviewURL = async (ctx: AuthContext, name: string, version: string
     return await savePageEntry({ ...stored, previewURL: url }, version)
   })
 
-// COMPONENTS.PAGE-18
+// COMPONENTS.COMPOSITION-18
 async function requireListableURLs (urls: string[]): Promise<void> {
   const policy = await governingPolicy()
   if (!policy.ok) throw new PageEditError('security-policy/damaged', `security-policy/damaged: ${policy.reason}`)
@@ -248,7 +248,7 @@ async function requireListableURLs (urls: string[]): Promise<void> {
   if (refusal !== undefined) throw new PageEditError(refusal.code, refusal.message)
 }
 
-/** COMPONENTS.PAGE-18, COMPONENTS.PAGE-10 */
+/** COMPONENTS.COMPOSITION-18, COMPONENTS.COMPOSITION-10 */
 const setUserWebhookURLs = async (ctx: AuthContext, name: string, version: string, urls: string[]): Promise<string | undefined> =>
   await recordChange(ctx, 'page.webhook-urls', { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')
@@ -270,7 +270,7 @@ const revertUserPageEntry = async (ctx: AuthContext, page: PageEntry<boolean>, v
   return await savePageEntry(page, version)
 }
 
-/** COMPONENTS.PAGE-7, COMPONENTS.PAGE-19: steps the page's history, and writes the entry also when there was nothing to step. */
+/** COMPONENTS.COMPOSITION-7, COMPONENTS.COMPOSITION-19: steps the page's history, and writes the entry also when there was nothing to step. */
 const stepUserPage = async (ctx: AuthContext, name: string, version: string, direction: 'undo' | 'redo') =>
   await recordChange(ctx, `page.${direction}`, { page: name }, { page: name }, async () => {
     requirePermission(ctx, 'pages:read')

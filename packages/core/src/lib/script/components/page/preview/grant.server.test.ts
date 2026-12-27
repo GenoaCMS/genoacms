@@ -58,7 +58,7 @@ const linkingTo = (...names: string[]) => pageEntry('home', 'root', [
 ])
 
 describe('signing a preview grant', () => {
-  it('COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages', async () => {
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages', async () => {
     const { signPreviewGrant } = await grantService()
     const { issueUserPreviewGrant, getUserPageEntry } = await userService()
     const page = await getUserPageEntry(principal(['*']), 'home')

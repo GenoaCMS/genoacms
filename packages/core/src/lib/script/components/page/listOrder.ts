@@ -1,4 +1,4 @@
-/** COMPONENTS.PAGE-16, COMPONENTS.PAGE-22: the picker's selection merged into a list without moving what stays selected. */
+/** COMPONENTS.COMPOSITION-16, COMPONENTS.COMPOSITION-22: the picker's selection merged into a list without moving what stays selected. */
 function mergeOrderedSelection<T> (
   existing: readonly T[],
   selected: readonly T[],

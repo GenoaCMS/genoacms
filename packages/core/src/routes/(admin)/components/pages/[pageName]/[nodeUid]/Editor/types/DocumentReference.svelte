@@ -35,7 +35,7 @@
   const references = $derived(data.value ?? [])
   const accepted = $derived(data.schema.items.properties.collection.enum)
 
-  // COMPONENTS.PAGE-17
+  // COMPONENTS.COMPOSITION-17
   const readStoredReferences = useStoredReferences()
   const openedWith = new Set(untrack(() => data.value ?? []).map(keyOf))
   const reads: Record<string, Promise<Read | undefined>> = {}
@@ -70,7 +70,7 @@
     return (reads[keyOf(reference)] ??= readDocument(reference))
   }
 
-  // COMPONENTS.PAGE-16
+  // COMPONENTS.COMPOSITION-16
   const referencesOutside = (collection: string): DocumentReferenceValue[] =>
     references.filter(reference => reference.collection !== collection)
 

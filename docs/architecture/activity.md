@@ -90,14 +90,14 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | COMPONENTS.HISTORY-1 (undo and redo) |
 | `component.publish` | `{ component }` | COMPONENTS.PUBLICATION-1 (publishing), AGENT.TOOL-6 (publishing a component) |
 | `component.delete` | `{ component }` | COMPONENTS.CATALOG-9 (deleting a component), AGENT.TOOL-7 (deleting a component) |
-| `page.create` | `{ page }` | COMPONENTS.PAGE-2 (creating a page), AGENT.TOOL-9 (creating a page) |
-| `page.edit` | `{ page, [nodes] }` on `succeeded`; `{ page }` on `failed` | COMPONENTS.PAGE-4 (saving or building the page in the editor) |
+| `page.create` | `{ page }` | COMPONENTS.COMPOSITION-2 (creating a page), AGENT.TOOL-9 (creating a page) |
+| `page.edit` | `{ page, [nodes] }` on `succeeded`; `{ page }` on `failed` | COMPONENTS.COMPOSITION-4 (saving or building the page in the editor) |
 | `page.edit` | `{ page, node }` | AGENT.TOOL-10 (add node), AGENT.TOOL-11 (set values), AGENT.TOOL-12 (move node), AGENT.TOOL-13 (remove node) |
-| `page.preview-url` | `{ page }` | COMPONENTS.PAGE-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
-| `page.webhook-urls` | `{ page }` | COMPONENTS.PAGE-18 (a page's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
-| `page.undo`, `page.redo` | `{ page }` | COMPONENTS.PAGE-7 (undo and redo) |
+| `page.preview-url` | `{ page }` | COMPONENTS.COMPOSITION-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
+| `page.webhook-urls` | `{ page }` | COMPONENTS.COMPOSITION-18 (a page's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
+| `page.undo`, `page.redo` | `{ page }` | COMPONENTS.COMPOSITION-7 (undo and redo) |
 | `page.build` | `{ page }` | COMPONENTS.TREE-1 (building a page), COMPONENTS.TREE-6 (building tells webhooks), AGENT.TOOL-15 (building and deleting) |
-| `page.delete` | `{ [pages] }` | COMPONENTS.PAGE-8 (deleting a page), AGENT.TOOL-15 (building and deleting) |
+| `page.delete` | `{ [pages] }` | COMPONENTS.COMPOSITION-8 (deleting a page), AGENT.TOOL-15 (building and deleting) |
 | `document.create` | `{ collection, document }` on `succeeded`; `{ collection }` on `failed` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-21 (creating a document) |
 | `document.update` | `{ collection, document }` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-22 (updating a document) |
 | `document.delete` | `{ collection, [documents] }` | COLLECTIONS.DOCUMENT-6 (deleting one), COLLECTIONS.DOCUMENT-7 (deleting several), AGENT.TOOL-23 (deleting a document) |

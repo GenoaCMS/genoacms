@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 
 describe('the page form actions', () => {
-  it('COMPONENTS.PAGE-2, COMPONENTS.PAGE-11: a page is created only under a valid, free name, of a published component', async () => {
+  it('COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-11: a page is created only under a valid, free name, of a published component', async () => {
     const before = memory.snapshot()
     expect(await createPage({ componentUID: card.uid })).toEqual({ status: 400, data: { reason: 'no-page-name' } })
     for (const name of ['a/b', '../../components/headers/x.json', '..', 'a\u0001']) {
@@ -83,7 +83,7 @@ describe('the page form actions', () => {
     })
   })
 
-  it('COMPONENTS.PAGE-5: a child is of the component named, from storage, never the client\'s header', async () => {
+  it('COMPONENTS.COMPOSITION-5: a child is of the component named, from storage, never the client\'s header', async () => {
     const forged = { ...header(card.uid, 'Forged', [attribute.string('forged-attribute', 'forged')]), uid: banner.uid }
     const added = await onNode('addChildNode', 'root', {
       componentUID: card.uid,
@@ -119,13 +119,13 @@ describe('the page form actions', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('COMPONENTS.PAGE-2: a component with no header but a corrupt pointer is refused as unpublished', async () => {
+  it('COMPONENTS.COMPOSITION-2: a component with no header but a corrupt pointer is refused as unpublished', async () => {
     storeCorruptPointer(headerless)
 
     expect(await createPage({ name: 'about', componentUID: headerless })).toEqual({ status: 400, data: { reason: 'pages/unpublished-component' } })
   })
 
-  it('COMPONENTS.PAGE-5: adding a child with no header but a corrupt pointer is refused as unpublished', async () => {
+  it('COMPONENTS.COMPOSITION-5: adding a child with no header but a corrupt pointer is refused as unpublished', async () => {
     storeCorruptPointer(headerless)
 
     const added = await onNode('addChildNode', 'root', { componentUID: headerless, attributeUID: CHILDREN, version: pageVersion('home') })
@@ -142,7 +142,7 @@ describe('the page form actions', () => {
     expect(memory.reads(headerPath(card.uid)) - before).toBe(1)
   })
 
-  it('COMPONENTS.PAGE-4: a content editor cannot reorder or remove children', async () => {
+  it('COMPONENTS.COMPOSITION-4: a content editor cannot reorder or remove children', async () => {
     const before = memory.snapshot()
     const reordered = node('root', section, { [CHILDREN]: ['c2', 'c1'] })
     const reorder = await onNode('update', 'root', { componentNode: JSON.stringify(reordered), version: pageVersion('home') }, contentEditor)
@@ -195,13 +195,13 @@ describe('the page form actions', () => {
 
   const changePreviewURL = async (value: string) => await onNode('changePreviewURL', 'root', { value, version: pageVersion('home') })
 
-  it('COMPONENTS.PAGE-6: changePreviewURL refuses a URL with credentials with 400', async () => {
+  it('COMPONENTS.COMPOSITION-6: changePreviewURL refuses a URL with credentials with 400', async () => {
     const answer = await changePreviewURL('https://user:pass@site.example/')
 
     expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })
   })
 
-  it('COMPONENTS.PAGE-6, COMPONENTS.F-36: changePreviewURL refuses another scheme with 400', async () => {
+  it('COMPONENTS.COMPOSITION-6, COMPONENTS.F-36: changePreviewURL refuses another scheme with 400', async () => {
     const answer = await changePreviewURL('javascript:alert(1)')
 
     expect(answer).toEqual({ status: 400, data: { reason: INVALID_PREVIEW_URL } })
@@ -230,7 +230,7 @@ describe('webhooks of a page', () => {
     } as never)
   }
 
-  it('COMPONENTS.PAGE-18: changeWebhookURLs answers its refusals', async () => {
+  it('COMPONENTS.COMPOSITION-18: changeWebhookURLs answers its refusals', async () => {
     storeWebhookPolicy([LISTED])
     const before = memory.snapshot()
     const change = async (fields: Record<string, string>) =>
@@ -247,7 +247,7 @@ describe('webhooks of a page', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('COMPONENTS.PAGE-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
+  it('COMPONENTS.COMPOSITION-18: the editor\'s data has webhook URLs only for pages:publish', async () => {
     listing([`${LISTED}/h`])
     const pageFor = async (auth: typeof publisher): Promise<Parsed> => {
       const data = await loadEditorData({ params: { pageName: 'home' }, locals: { auth } } as never) as Parsed

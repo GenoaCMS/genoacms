@@ -209,7 +209,7 @@ describe('denials that end a request in handleError', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACTIVITY.RECORD-4, COMPONENTS.PAGE-10: opening a page editor without pages:read and components:read records both denials', async () => {
+  it('ACTIVITY.RECORD-4, COMPONENTS.COMPOSITION-10: opening a page editor without pages:read and components:read records both denials', async () => {
     request.locals = { auth: nobody }
     const { load } = await route('components/pages/[pageName]/+layout.server.ts')
 

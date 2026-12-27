@@ -151,7 +151,7 @@ otherwise the history is unchanged. The first save of a header records nothing. 
 last step of `history` on the stored state and moves it to the end of `future`; redo applies the
 last step of `future` and moves it back. Undo with an empty `history` and redo with an empty
 `future` change nothing. For a header and a body they then write nothing; a page entry is written
-anyway (PAGE-7). The state is written before its history. An absent history is empty, and one whose
+anyway (COMPOSITION-7). The state is written before its history. An absent history is empty, and one whose
 `history` or `future` is not an array is replaced by an empty one, with a console warning.
 
 - Test: `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/entry/history.test.ts`, `packages/core/src/lib/script/undoRedo/index.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
@@ -172,7 +172,7 @@ version cannot be saved: the save fails with an error whose message starts with
 | Surface | Carries the version | On a conflict |
 | :-- | :-- | :-- |
 | `updateComponent` (CATALOG-8), `saveComponentRemote` (CODE-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
-| the page commands `savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL` and `setWebhookURLs` (PAGE-4, PAGE-6, PAGE-7, PAGE-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
+| the page commands `savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL` and `setWebhookURLs` (COMPOSITION-4, COMPOSITION-6, COMPOSITION-7, COMPOSITION-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
 | the undo and redo actions of the registrar and the editor | the form field `version` | 409 `{ reason }` with the message |
 
 - Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/e2e/components.test.ts`

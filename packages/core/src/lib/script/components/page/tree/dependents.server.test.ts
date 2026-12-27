@@ -310,7 +310,7 @@ describe('the draft entries a deletion would break', () => {
     expect((await listPagesPinning('c1')).unreadable).toEqual(['odd', 'empty'])
   })
 
-  it('COMPONENTS.CATALOG-10, COMPONENTS.PAGE-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
+  it('COMPONENTS.CATALOG-10, COMPONENTS.COMPOSITION-8: a draft entry with a null node or null attribute is treated as unreadable without crashing', async () => {
     drafts = {
       nullNode: draft({ root: null }),
       nullAttr: draft({ root: draftNode('c1', { broken: null }) })
@@ -322,7 +322,7 @@ describe('the draft entries a deletion would break', () => {
 })
 
 describe('refusing to delete a page another draft links to', () => {
-  it('COMPONENTS.PAGE-8: refuses a page an internal link of another page points to, naming the pages', async () => {
+  it('COMPONENTS.COMPOSITION-8: refuses a page an internal link of another page points to, naming the pages', async () => {
     drafts = { home: draft({ root: draftNode('c1', linkTo('about')) }), news: draft({ root: draftNode('c1', linkTo('about')) }) }
 
     const raised = await requireNoLinkingPages('about').catch(error => error)
@@ -332,7 +332,7 @@ describe('refusing to delete a page another draft links to', () => {
     expect(raised.message).toBe('pages/in-use: linked by home, news')
   })
 
-  it('COMPONENTS.PAGE-8: a page linking to itself and the siblings of its batch do not block it', async () => {
+  it('COMPONENTS.COMPOSITION-8: a page linking to itself and the siblings of its batch do not block it', async () => {
     drafts = {
       about: draft({ root: draftNode('c1', linkTo('about')) }),
       home: draft({ root: draftNode('c1', linkTo('about')) })
@@ -343,7 +343,7 @@ describe('refusing to delete a page another draft links to', () => {
     await expect(requireNoLinkingPages('about')).resolves.toBeUndefined()
   })
 
-  it('COMPONENTS.PAGE-8: an external link, a link to another page, the undo stacks and an unreadable entry do not block', async () => {
+  it('COMPONENTS.COMPOSITION-8: an external link, a link to another page, the undo stacks and an unreadable entry do not block', async () => {
     const older = [{ kind: 'N', path: ['nodes', 'x'], rhs: draftNode('c1', linkTo('about')) }]
     drafts = {
       external: draft({ root: draftNode('c1', { l: { uid: 'l', type: 'link', value: [{ isExternal: true, url: 'about', pageName: 'about' }] } }) }),

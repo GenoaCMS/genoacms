@@ -26,26 +26,26 @@ async function answering<T> (run: () => Promise<T>): Promise<T> {
   }
 }
 
-// COMPONENTS.PREVIEW-1, SDK.PREVIEW-4, COMPONENTS.PAGE-10
+// COMPONENTS.PREVIEW-1, SDK.PREVIEW-4, COMPONENTS.COMPOSITION-10
 export const issuePreviewGrant = command('unchecked', async (input: { page: string, publicKey: string }) => {
   if (!isNonEmptyString(input?.page)) error(400, 'pages/invalid-page')
   if (typeof input.publicKey !== 'string') error(400, 'pages/invalid-preview-key')
   return await answering(async () => await issueUserPreviewGrant(contextOfRequest(), input.page, input.publicKey))
 })
 
-// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10
 export const resolvePreviewComponentPin = command('unchecked', async (componentUID: string) => {
   if (!isNonEmptyString(componentUID)) error(400, 'pages/invalid-component')
   return await answering(async () => await resolveUserPreviewComponentPin(contextOfRequest(), componentUID))
 })
 
-// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10
 export const resolvePreviewLinkURL = command('unchecked', async (pageName: string) => {
   if (!isNonEmptyString(pageName)) error(400, 'pages/invalid-page')
   return await answering(async () => await resolveUserPreviewLinkURL(contextOfRequest(), pageName))
 })
 
-// COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10
+// COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10
 export const resolvePreviewStorageURL = command('unchecked', async (resource: { bucket: string, name: string }) => {
   if (!isNonEmptyString(resource?.bucket) || !isNonEmptyString(resource.name)) error(400, 'pages/invalid-resource')
   return await answering(async () => await resolveUserPreviewStorageURL(contextOfRequest(), resource))

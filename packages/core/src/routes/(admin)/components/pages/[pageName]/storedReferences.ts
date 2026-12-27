@@ -5,7 +5,7 @@ type StoredReferences = () => Promise<ReferencedDocument[]>
 
 const STORED_REFERENCES = Symbol('genoacms.storedReferences')
 
-/** COMPONENTS.PAGE-15: how the editor of one node reads the documents its saved references point at. */
+/** COMPONENTS.COMPOSITION-15: how the editor of one node reads the documents its saved references point at. */
 function provideStoredReferences (read: StoredReferences): void {
   setContext(STORED_REFERENCES, read)
 }

@@ -41,7 +41,7 @@ type: former-ids
 | `SRC` | `COMPONENTS.CODE` |
 | `HIS` | `COMPONENTS.HISTORY` |
 | `PUB` | `COMPONENTS.PUBLICATION` |
-| `PGE` | `COMPONENTS.PAGE` |
+| `PGE` | `COMPONENTS.COMPOSITION` |
 | `TRE` | `COMPONENTS.TREE` |
 | `DRF` | `COMPONENTS.PREVIEW` |
 | `K` | `CONFIG` |
@@ -104,3 +104,10 @@ type: former-ids
 | `DATA` | `CONTRACT.DATABASE` |
 | `LOGS` | `CONTRACT.LOGGING` |
 | `STOR` | `CONTRACT.STORAGE` |
+
+## Changed since
+
+A code that was renamed after the migration to workflow 6.0. The numbers did not change. The checkers read only the table above, so
+a commit, a changelog or a pull request with the older code is looked up here.
+
+- `COMPONENTS.PAGE` is `COMPONENTS.COMPOSITION` since 2026-12-27: `COMPONENTS.PAGE-4` is `COMPONENTS.COMPOSITION-4`. A commit ahead of RFC-0095, which calls pages compositions, renamed it. `SHELL.PAGE` is about web pages, and stays.

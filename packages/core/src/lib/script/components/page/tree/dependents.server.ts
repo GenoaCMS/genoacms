@@ -261,14 +261,14 @@ const linksTo = (node: StoredNode, pageName: string): boolean =>
     attribute.type === 'link' && Array.isArray(attribute.value) &&
     attribute.value.some((link: { isExternal?: unknown, pageName?: unknown }) => link?.isExternal === false && link.pageName === pageName))
 
-/** COMPONENTS.PAGE-8, COMPONENTS.D-18: the other draft pages, outside `excludingBatch`, whose current nodes link to `pageName`. Unreadable entries are left out. */
+/** COMPONENTS.COMPOSITION-8, COMPONENTS.D-18: the other draft pages, outside `excludingBatch`, whose current nodes link to `pageName`. Unreadable entries are left out. */
 const listPagesLinking = async (pageName: string, excludingBatch: ReadonlySet<string>): Promise<string[]> => {
   const names = (await listDraftPageNames()).filter(name => name !== pageName && !excludingBatch.has(name))
   const drafts = await readDrafts(names)
   return drafts.names.filter((_name, index) => drafts.nodes[index]?.some(node => linksTo(node, pageName)))
 }
 
-/** Refuses to delete a page another draft page links to (COMPONENTS.PAGE-8, COMPONENTS.D-18). */
+/** Refuses to delete a page another draft page links to (COMPONENTS.COMPOSITION-8, COMPONENTS.D-18). */
 const requireNoLinkingPages = async (pageName: string, excludingBatch: ReadonlySet<string> = new Set()): Promise<void> => {
   const linking = await listPagesLinking(pageName, excludingBatch)
   if (linking.length === 0) return

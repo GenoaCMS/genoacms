@@ -143,7 +143,7 @@ after the permission check. This is today's behavior, stated so that it stays a 
 
 #### AGENT.TOOL-30 · The webhook URLs
 
-It fails with COMPONENTS.PAGE-18's reasons as its error messages, except that a damaged security policy is an
+It fails with COMPONENTS.COMPOSITION-18's reasons as its error messages, except that a damaged security policy is an
 unexpected failure (AGENT.ENDPOINT-4).
 
 ### New scenario

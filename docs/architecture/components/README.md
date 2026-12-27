@@ -50,7 +50,7 @@ flowchart LR
 | :-- | :-- | :-- |
 | [Component catalog](catalog.md) | CATALOG | 15 |
 | [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 15 |
-| [Pages and the page editor](compositions.md) | PAGE | 24 |
+| [Pages and the page editor](compositions.md) | COMPOSITION | 24 |
 | [Building and previewing a page](build-and-preview.md) | TREE, PREVIEW | 10 |
 
 ### Use cases
@@ -100,7 +100,7 @@ flowchart LR
   headers & dynamic --> publish["Publish: the language adapter analyzes<br/>and compiles a dynamic body (PUBLICATION-3)"]
   publish -->|PUBLICATION| publications[("components/public/&lt;uid&gt;/&lt;publicationId&gt;.json<br/>signed, written once")]
   publish -->|PUBLICATION| pointer[("components/publications/&lt;uid&gt;.json<br/>pointer, rewritten")]
-  pages[Page editor] -->|PAGE| entries[("pages/entries/&lt;name&gt;<br/>draft tree, with history")]
+  pages[Page editor] -->|COMPOSITION| entries[("pages/entries/&lt;name&gt;<br/>draft tree, with history")]
   entries --> build[Build]
   pointer -->|current publications| build
   build -->|TREE| readables[("pages/readables/&lt;name&gt;<br/>signed tree, pins publications")]

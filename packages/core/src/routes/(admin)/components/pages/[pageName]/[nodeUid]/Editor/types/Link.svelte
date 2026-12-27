@@ -16,7 +16,7 @@
     pageName: initial.isExternal ? '' : initial.pageName
   })
 
-  // COMPONENTS.PAGE-12
+  // COMPONENTS.COMPOSITION-12
   function selectedLink (): LinkAttributeValue {
     return draft.isExternal
       ? { isExternal: true, url: draft.url }

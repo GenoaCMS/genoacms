@@ -386,7 +386,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   })
 
   describe('a preview URL of another scheme', () => {
-    it('COMPONENTS.J-9c, COMPONENTS.PAGE-6: a javascript: preview URL is refused in the dialog', async () => {
+    it('COMPONENTS.J-9c, COMPONENTS.COMPOSITION-6: a javascript: preview URL is refused in the dialog', async () => {
       const { page } = session
       const name = await framedPage(page, pageName('dialog'))
       await openPage(page, name)

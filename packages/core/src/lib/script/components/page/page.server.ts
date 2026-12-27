@@ -31,7 +31,7 @@ import { getPublishedComponent } from '#lib/script/components/publication/io.ser
 const pageEntriesPath = join('.genoacms', 'pages', 'entries/')
 const pageReadablesPath = join('.genoacms', 'pages', 'readables/')
 
-// COMPONENTS.PAGE-11: appended as given, never through a path library.
+// COMPONENTS.COMPOSITION-11: appended as given, never through a path library.
 const entryPathOf = (name: string): string => `${pageEntriesPath}${name}`
 
 /** The page whose entry was not found, or `undefined` for any other error (AGENT.TOOL-8). */
@@ -96,7 +96,7 @@ const getPageEntry = async (name: string): Promise<PageEntry> => (await readPage
 /** COMPONENTS.HISTORY-2: the entry with the version a later save must carry. */
 const getPageEntryVersioned = readPageEntry
 
-/** COMPONENTS.PAGE-3, COMPONENTS.PAGE-13: the entry as the page editor opens it, with its version (COMPONENTS.HISTORY-2) and the headers its nodes use. */
+/** COMPONENTS.COMPOSITION-3, COMPONENTS.COMPOSITION-13: the entry as the page editor opens it, with its version (COMPONENTS.HISTORY-2) and the headers its nodes use. */
 const openPageEntry = async (
   name: string,
   readHeader: ComponentHeaderReader = sharedHeaderReader()
@@ -136,7 +136,7 @@ interface AppliedEdit<R> {
 
 type Authorize<R> = (result: Extract<R, { ok: true }>) => void | Promise<void>
 
-/** COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: the page as stored, its nodes rebuilt from the headers current now. */
+/** COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19: the page as stored, its nodes rebuilt from the headers current now. */
 const rebuiltPage = async (saved: PageEntry<boolean>, readHeader: ComponentHeaderReader) => {
   const page = await deserializePageEntry(serializePageEntry(saved), readHeader)
   return { page, headers: await headersOfContents(page.contents, [], readHeader) }
@@ -159,7 +159,7 @@ const completeEdit = async <R extends EditResult>(
 }
 
 /**
- * COMPONENTS.PAGE-4, COMPONENTS.PAGE-5, AGENT.TOOL-16: applies a pure edit to a page read at `version`, records one step, and writes
+ * COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-5, AGENT.TOOL-16: applies a pure edit to a page read at `version`, records one step, and writes
  * conditionally. `authorize` runs on the outcome before anything is written.
  */
 const applyPageEdit = async <R extends EditResult>(
@@ -187,7 +187,7 @@ const publishedAmong = async (uids: string[], readHeader: ComponentHeaderReader)
 }
 
 /**
- * COMPONENTS.PAGE-4, COMPONENTS.PAGE-19: applies whole submitted contents to a page read at `version`.
+ * COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-19: applies whole submitted contents to a page read at `version`.
  *
  * A stale `version` is refused first, then the submission's shape, and only then are headers read.
  */
@@ -218,7 +218,7 @@ const isPageBuilt = async (page: PageEntry<boolean>): Promise<boolean> => {
   }
 }
 
-/** COMPONENTS.PAGE-2, COMPONENTS.PAGE-11: creates the entry of a new page, only if no entry of that name exists. */
+/** COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-11: creates the entry of a new page, only if no entry of that name exists. */
 const createPageIfAbsent = async (name: string, componentUID: string): Promise<string | undefined> => {
   if (!isPageName(name)) throw new PageEditError('pages/invalid-name', `pages/invalid-name: ${name}`)
   const entry = await createPageEntry({ name, componentUID })
@@ -231,7 +231,7 @@ const createPageIfAbsent = async (name: string, componentUID: string): Promise<s
   return await currentVersion(name)
 }
 
-/** COMPONENTS.PAGE-18, COMPONENTS.D-15 */
+/** COMPONENTS.COMPOSITION-18, COMPONENTS.D-15 */
 const setWebhookURLs = async (name: string, version: string | undefined, urls: string[]): Promise<string | undefined> => {
   const { stored } = await readStoredPageEntry(name)
   return await savePageEntry({ ...stored, webhookURLs: urls }, version)
@@ -283,7 +283,7 @@ const generateReadablePageTree = async (
  * A page that was never built has no tree. That is an ordinary state rather than an error, so a
  * missing tree is tolerated while a failure to delete the entry is not.
  *
- * COMPONENTS.PAGE-8: refused first while another draft page outside `batch` links to this one.
+ * COMPONENTS.COMPOSITION-8: refused first while another draft page outside `batch` links to this one.
  */
 const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Set()) => {
   await requireNoLinkingPages(name, batch)
@@ -300,7 +300,7 @@ const deletePageEntry = async (name: string, batch: ReadonlySet<string> = new Se
   await removeDeletedBuildRecord(name)
 }
 
-/** COMPONENTS.PAGE-8, COMPONENTS.PREVIEW-5 */
+/** COMPONENTS.COMPOSITION-8, COMPONENTS.PREVIEW-5 */
 const removeDeletedBuildRecord = async (name: string): Promise<void> => {
   try {
     await removeBuildRecord(name)

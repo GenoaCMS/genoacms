@@ -35,7 +35,7 @@ function openCreatePage (components: Promise<Array<ComponentHeader>> | null): vo
 }
 
 describe('the create-page dialog', () => {
-  it('COMPONENTS.PAGE-10: CreatePage renders no creation control when components is null', async () => {
+  it('COMPONENTS.COMPOSITION-10: CreatePage renders no creation control when components is null', async () => {
     openCreatePage(null)
 
     await expect.element(page.getByRole('button', { name: 'Create page' })).not.toBeInTheDocument()

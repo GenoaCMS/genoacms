@@ -183,7 +183,7 @@ describe('page permissions', () => {
       (answered?.status === 409 && String(answered.data?.reason).includes('permission-denied'))
   }
 
-  it.each(operations)('COMPONENTS.PAGE-10: %s needs its permissions, and holding all the others is not enough', async (_name, needed, run) => {
+  it.each(operations)('COMPONENTS.COMPOSITION-10: %s needs its permissions, and holding all the others is not enough', async (_name, needed, run) => {
     for (const missing of needed) {
       const others = [...PAGE_PERMISSIONS, 'components:read' as Permission].filter(permission => permission !== missing)
       expect(await refused(async () => await run(principal(others))), `without ${missing}`).toBe(true)
@@ -197,7 +197,7 @@ describe('page permissions', () => {
     expect(granted.returned?.thrown, 'with exactly its permissions').toBeUndefined()
   })
 
-  it('COMPONENTS.PAGE-10: opening /components/pages/<name> requires components:read', async () => {
+  it('COMPONENTS.COMPOSITION-10: opening /components/pages/<name> requires components:read', async () => {
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
     const openEditor = async (auth: ReturnType<typeof principal>) =>
       await pageLayout.load({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never)
@@ -206,7 +206,7 @@ describe('page permissions', () => {
     expect(await refused(async () => await openEditor(principal(['pages:read', 'components:read'])))).toBe(false)
   })
 
-  it('COMPONENTS.PAGE-10, COMPONENTS.F-34: /components/pages opens with pages:read alone and offers no component', async () => {
+  it('COMPONENTS.COMPOSITION-10, COMPONENTS.F-34: /components/pages opens with pages:read alone and offers no component', async () => {
     storePublishedComponent(card)
     storePage(pageEntry('home', 'n1', [node('n1', card)]))
     const records: LogRecord[] = []

@@ -17,7 +17,7 @@ import { error } from '@sveltejs/kit'
 
 type OpenedPage = Awaited<ReturnType<typeof openUserPageEntry>>
 
-// COMPONENTS.PAGE-3
+// COMPONENTS.COMPOSITION-3
 const openOrNullWhenAbsent = async (
   ctx: AuthContext,
   pageName: string,
@@ -28,7 +28,7 @@ const openOrNullWhenAbsent = async (
     throw cause
   })
 
-// COMPONENTS.PAGE-10, COMPONENTS.D-14
+// COMPONENTS.COMPOSITION-10, COMPONENTS.D-14
 const startComposableListing = (
   ctx: AuthContext,
   readHeader: ComponentHeaderReader
@@ -40,11 +40,11 @@ const startComposableListing = (
   }
 }
 
-// COMPONENTS.PAGE-16
+// COMPONENTS.COMPOSITION-16
 const readableCollectionsOf = (ctx: AuthContext): string[] =>
   getCollectionReferences().filter(name => hasPermission(ctx, 'db:collection:read', name))
 
-// COMPONENTS.PAGE-13, COMPONENTS.HISTORY-1
+// COMPONENTS.COMPOSITION-13, COMPONENTS.HISTORY-1
 const editorData = (
   ctx: AuthContext,
   opened: OpenedPage,

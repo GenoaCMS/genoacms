@@ -685,7 +685,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
-  it('ACCESS.CHECK-3, COMPONENTS.PAGE-10: is permitted there too', async () => {
+  it('ACCESS.CHECK-3, COMPONENTS.COMPOSITION-10: is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0065) {
       await operations[operation](declaredAdmin)

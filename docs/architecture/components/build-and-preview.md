@@ -103,7 +103,7 @@ exists. A consumer reads the references as [`sdk.md`](../sdk.md) SDK.READ-3 says
 #### COMPONENTS.TREE-6 · Building tells the page's webhooks
 
 After building writes the tree (TREE-1), it delivers a `page.built` event of that tree
-(`webhooks.md` WEBHOOKS.EVENT-1) to the entry's webhook URLs (PAGE-18), as `webhooks.md` WEBHOOKS.DELIVERY-1 and WEBHOOKS.DELIVERY-2
+(`webhooks.md` WEBHOOKS.EVENT-1) to the entry's webhook URLs (COMPOSITION-18), as `webhooks.md` WEBHOOKS.DELIVERY-1 and WEBHOOKS.DELIVERY-2
 describe. Building succeeds whatever the delivery's outcome, and answers `{ webhooks: { delivered,
 failed } }`, the outcome of WEBHOOKS.DELIVERY-1. An entry without webhook URLs is told nothing and writes no
 record, and building it answers `{ webhooks: { delivered: [], failed: [] } }`. A build that fails
@@ -138,7 +138,7 @@ commands answer the same for one component, one page or one storage object that 
 `resolvePreviewComponentPin`, `resolvePreviewLinkURL` and `resolvePreviewStorageURL`.
 
 A page does not exist when no entry has its name, or when a node of it is of a component without a header
-(PAGE-3). A linked page that does not exist is left out of `pageURLs`, and one without a preview URL is in it
+(COMPOSITION-3). A linked page that does not exist is left out of `pageURLs`, and one without a preview URL is in it
 with `''`. When a linked page cannot be read for any other reason, such as a storage failure, no grant is
 issued, and the failure propagates.
 
@@ -146,7 +146,7 @@ issued, and the failure propagates.
 | :-- | :-- |
 | `publicKey` is not the canonical padded base64 of a 1952-byte ML-DSA-65 public key | 400 `pages/invalid-preview-key`, followed by what is wrong |
 | `page`, or the page that `resolvePreviewLinkURL` is asked for, does not exist | 404 `No page named "<name>"` |
-| The principal lacks `pages:read` | A permission denial (PAGE-10) |
+| The principal lacks `pages:read` | A permission denial (COMPOSITION-10) |
 
 A draft is an envelope of the type `genoacms.pageDraft.v1` (`sdk.md` SDK.PREVIEW-1). Its tree is the one that building
 would write for the working copy (TREE-2, TREE-3, TREE-5), and each node also carries its `nodeUid`. A slot
@@ -170,7 +170,7 @@ The page editor shows the consuming site beside the node editor:
 | Not an absolute URL, of a scheme other than `http:` and `https:`, or with a user name or password | `The preview URL must be an http: or https: URL without credentials`, and no frame |
 | Any other | A frame titled `Preview`, loading the preview URL |
 
-The second row is the rule by which PAGE-6 refuses to store a preview URL. A preview URL stored before
+The second row is the rule by which COMPOSITION-6 refuses to store a preview URL. A preview URL stored before
 that rule held is not framed either, and nothing migrates it. The preview URL's **origin** is the
 origin of that URL, as a URL parser writes it. Without a frame, the editor obtains no grant and posts
 nothing. A changed preview URL is framed once the editor holds
@@ -203,7 +203,7 @@ with the frame. It makes an ML-DSA-65 key pair, kept in memory only, and signs e
 | The site refuses a draft with `preview-grant-expired`, under a grant less than a minute old | Stops, and PREVIEW-4 says so |
 | The site refuses a draft with `preview-grant-expired`, under an older grant | Obtains a new one, unless one is on its way already, and posts a draft with it |
 | Obtaining a grant fails, also when renewing one | Asks for none, until the working copy changes, `Reload` is pressed, or the preview URL changes to one of another origin |
-| The frame sends `select` with the page's name and a `nodeUid` of the working copy | Shows that node (PAGE-3) |
+| The frame sends `select` with the page's name and a `nodeUid` of the working copy | Shows that node (COMPOSITION-3) |
 | Another node is shown, or the site accepts a draft | Posts `highlight` with the shown node's uid |
 
 A grant's age is the time since the browser received it, by the browser's monotonic clock or by its wall
@@ -259,7 +259,7 @@ interface PageBuildRecord {
 ```
 
 `contentsDigest` is the SHA-256 of the JCS canonical form (`signing.md` SIGNING.ENVELOPE-2) of the entry's contents
-as the build read them (PAGE-3), in this form, with no other member:
+as the build read them (COMPOSITION-3), in this form, with no other member:
 
 ```ts
 {
@@ -280,7 +280,7 @@ as the build read them (PAGE-3), in this form, with no other member:
 | 4. The webhooks are told (TREE-6) | As TREE-6 says |
 
 Removing an absent record succeeds. The record is not signed, and nothing but the page editor reads it, for
-the member `built` of PAGE-19's snapshot and the `Build` button (PAGE-20). `built` is `true` when the record's
+the member `built` of COMPOSITION-19's snapshot and the `Build` button (COMPOSITION-20). `built` is `true` when the record's
 `contentsDigest` is the digest of the stored contents. It is `false` when there is no record, when the record
 is not a JSON object with a `contentsDigest` of 64 lowercase hex digits, and when it cannot be read. A page
 opens all the same.
@@ -310,7 +310,7 @@ Read a decision's reasons before changing a statement it names.
 
 ### COMPONENTS.J-6a · A user builds a page, and a consuming site reads it
 
-TREE-1, TREE-2, PAGE-9, PREVIEW-5.
+TREE-1, TREE-2, COMPOSITION-9, PREVIEW-5.
 
 ```mermaid
 sequenceDiagram
@@ -326,7 +326,7 @@ sequenceDiagram
   G->>S: write .genoacms/pages/readables/<name> (TREE-1)
   G->>S: write .genoacms/pages/builds/<name>, the digest of the contents built (PREVIEW-5)
   C->>S: read the tree and the publications it pins, and verify
-  Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (PAGE-9)
+  Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (COMPOSITION-9)
 ```
 
 ### COMPONENTS.J-6b · A user builds a page that lists webhook URLs, and every consuming site is told
@@ -377,7 +377,7 @@ sequenceDiagram
 ### COMPONENTS.J-9a · A user sees the page in the consuming site while editing it
 
 PREVIEW-1, PREVIEW-2, PREVIEW-3, PREVIEW-4,
-PAGE-10, `sdk.md` SDK.PREVIEW-1, SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4.
+COMPOSITION-10, `sdk.md` SDK.PREVIEW-1, SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4.
 
 ```mermaid
 sequenceDiagram
@@ -385,7 +385,7 @@ sequenceDiagram
   participant E as Page editor, in the browser
   participant K as Core
   participant C as Consuming site, in the frame
-  U->>E: open the page, holding pages:read (PAGE-3, PAGE-10)
+  U->>E: open the page, holding pages:read (COMPOSITION-3, COMPOSITION-10)
   E-->>U: the site, framed at its http: or https: preview URL (PREVIEW-2)
   E->>K: issuePreviewGrant: the page, and a public key just made (PREVIEW-1)
   K-->>E: the grant, for 10 minutes, and what the page names (PREVIEW-1)
@@ -425,7 +425,7 @@ sequenceDiagram
 
 ### COMPONENTS.J-9c · A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed
 
-PAGE-6, PREVIEW-2, `agent-access.md` AGENT.TOOL-14. Saving one in the dialog `Edit preview URL:` shows
+COMPOSITION-6, PREVIEW-2, `agent-access.md` AGENT.TOOL-14. Saving one in the dialog `Edit preview URL:` shows
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
 an http: or https: URL without credentials` in its place, obtains no grant and posts no draft.

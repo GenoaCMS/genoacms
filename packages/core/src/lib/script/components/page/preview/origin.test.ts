@@ -37,7 +37,7 @@ describe('the origin of a preview URL', () => {
     for (const url of CREDENTIAL_URLS) expect(previewOrigin(url), url).toBeUndefined()
   })
 
-  it('COMPONENTS.PAGE-6: an empty or a web URL is accepted, nothing else', async () => {
+  it('COMPONENTS.COMPOSITION-6: an empty or a web URL is accepted, nothing else', async () => {
     const { isAcceptedPreviewURL } = await load()
 
     for (const url of ['', ...WEB_URLS.map(([web]) => web)]) expect(isAcceptedPreviewURL(url), url).toBe(true)

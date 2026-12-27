@@ -7,7 +7,7 @@ commits: [7151faf5, 0cf4df99, 8c07fd36]
 audit: []
 depends: []
 architecture: [architecture/collections.md, architecture/components/build-and-preview.md, architecture/components/compositions.md]
-changes: [COLLECTIONS.EDITOR-10 compatible, COMPONENTS.TREE-3 breaking, COMPONENTS.PAGE-24 added]
+changes: [COLLECTIONS.EDITOR-10 compatible, COMPONENTS.TREE-3 breaking, COMPONENTS.COMPOSITION-24 added]
 written-against: 969f7ff4
 commit-subject: "fix(core): markdown stays in its place (RFC-0091)"
 ---
@@ -80,7 +80,7 @@ built again.
 
 ### `architecture/components/compositions.md`
 
-#### COMPONENTS.PAGE-24 · Editing a markdown attribute
+#### COMPONENTS.COMPOSITION-24 · Editing a markdown attribute
 
 `Open markdown editor` opens a dialog with the source on the left and a preview on the right, at any width. The preview is as
 high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (markdown fields) says. Each change of the source changes the attribute's value.
@@ -212,9 +212,9 @@ takes the height that is left.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-24: the dialog shows the source and its preview` | An attribute with a heading | `Open markdown editor` is pressed | The source in the code editor, and the heading in the frame `Preview` |
-| `COMPONENTS.PAGE-24: the preview stands right of the source and fills the dialog at $width pixels` | A window 500 or 1200 pixels wide | `Open markdown editor` is pressed | The frame is right of the code editor, and higher than 70 % of the window |
-| `COMPONENTS.PAGE-24: a change of the source changes the value` | The open dialog | Text is typed into the code editor | `onvalue` gets the new source |
+| `COMPONENTS.COMPOSITION-24: the dialog shows the source and its preview` | An attribute with a heading | `Open markdown editor` is pressed | The source in the code editor, and the heading in the frame `Preview` |
+| `COMPONENTS.COMPOSITION-24: the preview stands right of the source and fills the dialog at $width pixels` | A window 500 or 1200 pixels wide | `Open markdown editor` is pressed | The frame is right of the code editor, and higher than 70 % of the window |
+| `COMPONENTS.COMPOSITION-24: a change of the source changes the value` | The open dialog | Text is typed into the code editor | `onvalue` gets the new source |
 
 ### `src/routes/(admin)/collections/[collectionName]/Editor/MarkdownInput.browser.test.ts` (unit)
 

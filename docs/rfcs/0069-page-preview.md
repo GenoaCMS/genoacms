@@ -7,7 +7,7 @@ commits: [7339681a, 2587e32c]
 audit: []
 depends: [68]
 architecture: [architecture/components/README.md, architecture/agent-access.md, architecture/sdk.md]
-changes: [COMPONENTS.CATALOG-1 compatible, COMPONENTS.PAGE-6 breaking, COMPONENTS.PAGE-8 compatible, COMPONENTS.PAGE-10 compatible, COMPONENTS.PAGE-11 compatible, COMPONENTS.TREE-1 compatible, AGENT.TOOL-14 breaking, COMPONENTS.PREVIEW-1 added, COMPONENTS.PREVIEW-2 added, COMPONENTS.PREVIEW-3 added, COMPONENTS.PREVIEW-4 added, COMPONENTS.PREVIEW-5 added]
+changes: [COMPONENTS.CATALOG-1 compatible, COMPONENTS.COMPOSITION-6 breaking, COMPONENTS.COMPOSITION-8 compatible, COMPONENTS.COMPOSITION-10 compatible, COMPONENTS.COMPOSITION-11 compatible, COMPONENTS.TREE-1 compatible, AGENT.TOOL-14 breaking, COMPONENTS.PREVIEW-1 added, COMPONENTS.PREVIEW-2 added, COMPONENTS.PREVIEW-3 added, COMPONENTS.PREVIEW-4 added, COMPONENTS.PREVIEW-5 added]
 commit-subject: "feat(core): page preview: signed drafts of the saved page posted to the preview frame (RFC-0069)"
 ---
 
@@ -59,8 +59,8 @@ This RFC adds the group `Page preview` to `components/`. Its statements are COMP
 saved page), COMPONENTS.PREVIEW-2 (the preview frame), COMPONENTS.PREVIEW-3 (sending drafts), COMPONENTS.PREVIEW-4 (the preview's status) and
 COMPONENTS.PREVIEW-5 (the build record).
 
-It amends COMPONENTS.CATALOG-1 (what is stored), COMPONENTS.PAGE-6 (the preview URL), COMPONENTS.PAGE-8 (deleting pages), COMPONENTS.PAGE-10 (page
-permissions), COMPONENTS.PAGE-11 (page names) and COMPONENTS.TREE-1 (building a page) in `components/`, and AGENT.TOOL-14 (the
+It amends COMPONENTS.CATALOG-1 (what is stored), COMPONENTS.COMPOSITION-6 (the preview URL), COMPONENTS.COMPOSITION-8 (deleting pages), COMPONENTS.COMPOSITION-10 (page
+permissions), COMPONENTS.COMPOSITION-11 (page names) and COMPONENTS.TREE-1 (building a page) in `components/`, and AGENT.TOOL-14 (the
 preview URL tool) in `agent-access.md`. It adds use case COMPONENTS.J-9 (preview a saved page), with scenarios
 COMPONENTS.J-9a (the saved page in the site), COMPONENTS.J-9b (no draft, or refused) and COMPONENTS.J-9c (a refused preview URL). It
 changes scenario COMPONENTS.J-6a (building a page). It records finding COMPONENTS.F-36 (script through the preview URL),
@@ -88,7 +88,7 @@ One row is added to the table:
 | :-- | :-- | :-- | :-- |
 | build record (COMPONENTS.PREVIEW-5) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
 
-#### COMPONENTS.PAGE-6 · The preview URL and files (`components/`)
+#### COMPONENTS.COMPOSITION-6 · The preview URL and files (`components/`)
 
 As it stands, with this paragraph added:
 
@@ -107,14 +107,14 @@ decides whether it is framed.
 
 Breaking: a value accepted before is now refused.
 
-#### COMPONENTS.PAGE-8 · Deleting pages (`components/`)
+#### COMPONENTS.COMPOSITION-8 · Deleting pages (`components/`)
 
 After the sentence on the tree's removal:
 
 It then removes the page's build record (COMPONENTS.PREVIEW-5). A failure to remove it is logged as a warning
 `[genoacms:pages] deleted <name> but not its build record: <message>`, and the deletion succeeds.
 
-#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
+#### COMPONENTS.COMPOSITION-10 · Page permissions (`components/`)
 
 One row is added to the table:
 
@@ -122,7 +122,7 @@ One row is added to the table:
 | :-- | :-- |
 | obtaining a draft of the saved page, COMPONENTS.PREVIEW-1 (a draft of the saved page) | `pages:read` alone |
 
-#### COMPONENTS.PAGE-11 · Page names (`components/`)
+#### COMPONENTS.COMPOSITION-11 · Page names (`components/`)
 
 A page name is appended to `.genoacms/pages/entries/`, `.genoacms/pages/readables/` and
 `.genoacms/pages/builds/` as given, never through a path library. The rest is unchanged.
@@ -136,7 +136,7 @@ removes the page's build record, and after it writes the record anew (COMPONENTS
 
 `set_preview_url({ page, version, url })` sets the page's `previewURL` and returns `{ version }`.
 
-It accepts the `url` that `components/` COMPONENTS.PAGE-6 accepts. That is `''`, or an absolute `http:` or
+It accepts the `url` that `components/` COMPONENTS.COMPOSITION-6 accepts. That is `''`, or an absolute `http:` or
 `https:` URL with no user name or password. Any other is refused before the page is read, and nothing
 is written. The tool answers a result with `isError: true` and the text
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`.
@@ -171,7 +171,7 @@ published tree: stored at a tree's path, reading it fails with `pages/tree-unver
 | :-- | :-- |
 | No entry has the name, or a node's component has no header | Refused with `No page named "<name>"` |
 | Building fails (COMPONENTS.TREE-1, COMPONENTS.TREE-3) | Refused with the failure's message, such as `pages/slot-under-minimum: …` |
-| The principal lacks `pages:read` | A permission denial (COMPONENTS.PAGE-10) |
+| The principal lacks `pages:read` | A permission denial (COMPONENTS.COMPOSITION-10) |
 
 #### COMPONENTS.PREVIEW-2 · The preview frame (`components/`)
 
@@ -183,7 +183,7 @@ The page editor shows the consuming site beside the node editor:
 | Not an absolute URL, of a scheme other than `http:` and `https:`, or with a user name or password | `The preview URL must be an http: or https: URL without credentials`, and no frame |
 | Any other | A frame titled `Preview`, loading the preview URL |
 
-The second row is the rule by which COMPONENTS.PAGE-6 refuses to store a preview URL. A preview URL stored before
+The second row is the rule by which COMPONENTS.COMPOSITION-6 refuses to store a preview URL. A preview URL stored before
 that rule held is not framed either, and nothing migrates it. The preview URL's **origin** is the
 origin of that URL, as a URL parser writes it. Without a frame, the editor obtains no draft and posts
 nothing. A changed preview URL is framed once the editor holds
@@ -240,7 +240,7 @@ interface PageBuildRecord {
 ```
 
 `contentsDigest` is the SHA-256 of the JCS canonical form (`signing.md` SIGNING.ENVELOPE-2) of the entry's contents
-as the build read them (COMPONENTS.PAGE-3), in this form, with no other member:
+as the build read them (COMPONENTS.COMPOSITION-3), in this form, with no other member:
 
 ```ts
 {
@@ -271,7 +271,7 @@ draft (COMPONENTS.PREVIEW-1).
 | COMPONENTS.J-9 | Preview a saved page | User, Consuming site | |
 
 **COMPONENTS.J-9a. A user sees the saved page in the consuming site.** COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4, COMPONENTS.PREVIEW-5,
-COMPONENTS.PAGE-10, `sdk.md` SDK.PREVIEW-2, SDK.PREVIEW-3.
+COMPONENTS.COMPOSITION-10, `sdk.md` SDK.PREVIEW-2, SDK.PREVIEW-3.
 
 ```mermaid
 sequenceDiagram
@@ -281,7 +281,7 @@ sequenceDiagram
   participant S as Default bucket
   participant C as Consuming site, in the frame
   rect rgba(26,127,55,0.15)
-  U->>G: open the page, holding pages:read (COMPONENTS.PAGE-3, COMPONENTS.PAGE-10)
+  U->>G: open the page, holding pages:read (COMPONENTS.COMPOSITION-3, COMPONENTS.COMPOSITION-10)
   G-->>U: the site, framed at its http: or https: preview URL (COMPONENTS.PREVIEW-2)
   G->>S: read the entry, its headers and pointers, and its build record (COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-5)
   G->>K: sign the draft of the saved page, with the time (COMPONENTS.PREVIEW-1)
@@ -324,14 +324,14 @@ sequenceDiagram
 ```
 
 **COMPONENTS.J-9c. A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed.**
-COMPONENTS.PAGE-6, COMPONENTS.PREVIEW-2, `agent-access.md` AGENT.TOOL-14. Saving one in the dialog `Edit preview URL:` shows
+COMPONENTS.COMPOSITION-6, COMPONENTS.PREVIEW-2, `agent-access.md` AGENT.TOOL-14. Saving one in the dialog `Edit preview URL:` shows
 `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and nothing is
 written. A preview URL stored before RFC-0069 is not framed: the editor shows `The preview URL must be
 an http: or https: URL without credentials` in its place, and obtains and posts no draft.
 
 Scenario COMPONENTS.J-6a gains the build record:
 
-**COMPONENTS.J-6a. A user builds a page, and a consuming site reads it.** COMPONENTS.TREE-1, COMPONENTS.TREE-2, COMPONENTS.PAGE-9, COMPONENTS.PREVIEW-5.
+**COMPONENTS.J-6a. A user builds a page, and a consuming site reads it.** COMPONENTS.TREE-1, COMPONENTS.TREE-2, COMPONENTS.COMPOSITION-9, COMPONENTS.PREVIEW-5.
 
 ```mermaid
 sequenceDiagram
@@ -351,7 +351,7 @@ sequenceDiagram
   G->>S: write .genoacms/pages/builds/<name>, the digest of the contents built (COMPONENTS.PREVIEW-5)
   end
   C->>S: read the tree and the publications it pins, and verify
-  Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (COMPONENTS.PAGE-9)
+  Note over U,C: a newer publication leaves the built tree as it is, until the page is built again (COMPONENTS.COMPOSITION-9)
 ```
 
 ### Target diagrams
@@ -478,7 +478,7 @@ RFC-0068 is implemented: `@genoacms/sdk/verify` exports `readPageDraft` and `Pag
 - Deleting a missing object fails with `ObjectNotFoundError` on every adapter (`contracts/storage.md`
   CONTRACT.STORAGE-16).
 
-### Preview URLs (COMPONENTS.PAGE-6, AGENT.TOOL-14, COMPONENTS.PREVIEW-2)
+### Preview URLs (COMPONENTS.COMPOSITION-6, AGENT.TOOL-14, COMPONENTS.PREVIEW-2)
 
 New `packages/core/src/lib/script/components/page/preview/origin.ts`, usable on both sides:
 
@@ -489,7 +489,7 @@ const isAcceptedPreviewURL = (value: string): boolean             // '' or previ
 ```
 
 `previewOrigin` uses `URL.parse(previewURL)`, and answers its `origin` when `protocol` is `http:` or
-`https:` and `hasNoCredentials` of `page/webhookURLs.ts` (COMPONENTS.PAGE-18) holds. Export it from there, and do
+`https:` and `hasNoCredentials` of `page/webhookURLs.ts` (COMPONENTS.COMPOSITION-18) holds. Export it from there, and do
 not copy it.
 
 `setUserPreviewURL` in `page/user.server.ts`, after its permission checks and before
@@ -509,7 +509,7 @@ New `packages/core/src/lib/script/components/page/buildRecord.server.ts`:
 
 ```ts
 const pageBuildsPath = join('.genoacms', 'pages', 'builds/')
-const pageBuildRecordPath = (name: string): string => `${pageBuildsPath}${name}`   // COMPONENTS.PAGE-11: appended as given
+const pageBuildRecordPath = (name: string): string => `${pageBuildsPath}${name}`   // COMPONENTS.COMPOSITION-11: appended as given
 interface PageBuildRecord { contentsDigest: string }
 const contentsDigest = (contents: PageContents<boolean>): string
 const removeBuildRecord = async (name: string): Promise<void>
@@ -527,7 +527,7 @@ const readBuildRecord = async (name: string): Promise<PageBuildRecord | null>
   `contentsDigest` matching `/^[0-9a-f]{64}$/`. Other errors propagate.
 - `generateReadablePageTree`: `removeBuildRecord`, `uploadReadablePageTree`, then `writeBuildRecord`
   inside a `try` whose `catch` logs the COMPONENTS.PREVIEW-5 warning with `console.warn`. Then `tellPageBuilt`.
-- `deletePageEntry`: after the tree's removal, `removeBuildRecord` in a `try` logging the COMPONENTS.PAGE-8
+- `deletePageEntry`: after the tree's removal, `removeBuildRecord` in a `try` logging the COMPONENTS.COMPOSITION-8
   warning.
 
 ### Signing a draft (COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-3)
@@ -690,17 +690,17 @@ It does not run the SDK. The test verifies each received envelope itself.
 | File | Change |
 | :-- | :-- |
 | `packages/core/src/lib/script/signing/envelope.ts` | Add `genoacms.pageDraft.v1` to `DOCUMENT_TYPES`. |
-| `packages/core/src/lib/script/components/page/preview/origin.ts` | New: `previewOrigin`, `isAcceptedPreviewURL`, `INVALID_PREVIEW_URL` (COMPONENTS.PAGE-6, COMPONENTS.PREVIEW-2). |
+| `packages/core/src/lib/script/components/page/preview/origin.ts` | New: `previewOrigin`, `isAcceptedPreviewURL`, `INVALID_PREVIEW_URL` (COMPONENTS.COMPOSITION-6, COMPONENTS.PREVIEW-2). |
 | `packages/core/src/lib/script/components/page/buildRecord.server.ts` | New: the build record (COMPONENTS.PREVIEW-5). |
-| `packages/core/src/lib/script/components/page/page.server.ts` | Build and deletion handle the record (COMPONENTS.TREE-1, COMPONENTS.PAGE-8, COMPONENTS.PREVIEW-5). |
+| `packages/core/src/lib/script/components/page/page.server.ts` | Build and deletion handle the record (COMPONENTS.TREE-1, COMPONENTS.COMPOSITION-8, COMPONENTS.PREVIEW-5). |
 | `packages/core/src/lib/script/components/page/draft.server.ts` | New: `signPageDraft` (COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-3). |
-| `packages/core/src/lib/script/components/page/webhookURLs.ts` | Export `hasNoCredentials`, for `previewOrigin` (COMPONENTS.PAGE-6, COMPONENTS.PREVIEW-2). |
-| `packages/core/src/lib/script/components/page/user.server.ts` | `signUserPageDraft` (COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10), and the preview URL check (COMPONENTS.PAGE-6, AGENT.TOOL-14). |
+| `packages/core/src/lib/script/components/page/webhookURLs.ts` | Export `hasNoCredentials`, for `previewOrigin` (COMPONENTS.COMPOSITION-6, COMPONENTS.PREVIEW-2). |
+| `packages/core/src/lib/script/components/page/user.server.ts` | `signUserPageDraft` (COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10), and the preview URL check (COMPONENTS.COMPOSITION-6, AGENT.TOOL-14). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.ts` | New: the `savedPageDraft` command (COMPONENTS.PREVIEW-1). |
 | `packages/core/src/lib/script/components/page/preview/channel.ts` | New: `openEditorChannel` (COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-4). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.svelte` | New: the frame and the status line (COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-4). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.svelte` | Use `PreviewFrame`. |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/UpdatePreviewURL.svelte` | Show the refusal's reason (COMPONENTS.PAGE-6). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/UpdatePreviewURL.svelte` | Show the refusal's reason (COMPONENTS.COMPOSITION-6). |
 | `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/evidence/permissionMatrix.ts` | `signUserPageDraft`: allowed exactly to roles holding `pages:read`. |
 | `packages/core/package.json` | devDependency `@genoacms/sdk: workspace:*`, for the tests reading drafts as the SDK does. |
 | `packages/core/e2e/previewSite.ts` | New: the fixture site. |
@@ -722,28 +722,28 @@ No assertion of an existing test changes, except in `evidence/permissionMatrix.t
 | `COMPONENTS.PREVIEW-2: an http or https URL has an origin` | `https://site.example/a?b#c`, `http://localhost:5173`, `HTTPS://Site.Example:443/` | `previewOrigin` | `https://site.example`, `http://localhost:5173`, `https://site.example` |
 | `COMPONENTS.PREVIEW-2, COMPONENTS.F-36: any other URL has none` | `''`, `javascript:alert(1)`, ` javascript:alert(1)`, `data:text/html,x`, `ftp://x`, `/relative`, `not a url` | `previewOrigin` | `undefined` for each |
 | `COMPONENTS.PREVIEW-2: a URL with credentials has no origin` | `https://user:pass@site.example/`, `https://user@site.example/`, `https://:pass@site.example/` | `previewOrigin` | `undefined` for each |
-| `COMPONENTS.PAGE-6: an empty or a web URL is accepted, nothing else` | The values of the rows above | `isAcceptedPreviewURL` | `true` for `''` and the web URLs, `false` for the rest |
+| `COMPONENTS.COMPOSITION-6: an empty or a web URL is accepted, nothing else` | The values of the rows above | `isAcceptedPreviewURL` | `true` for `''` and the web URLs, `false` for the rest |
 
 ### `packages/core/src/lib/script/components/page/pages.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-6, COMPONENTS.F-36: a preview URL of another scheme is refused, and nothing is written` | A stored page, its version | `setUserPreviewURL` with `javascript:alert(1)`, `data:text/html,x`, `/home` and `https://user:pass@site.example/` | Each throws `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and the entry's version is unchanged |
-| `COMPONENTS.PAGE-6: an empty or a web preview URL is stored` | A stored page | `setUserPreviewURL` with `''`, then `https://site.example/home` | Each is the stored `previewURL` |
-| `COMPONENTS.PAGE-6: a stored preview URL of another scheme is written back by other edits` | An entry stored with `previewURL: 'javascript:x'` | `setUserValues` on a node | The entry still holds `javascript:x` |
+| `COMPONENTS.COMPOSITION-6, COMPONENTS.F-36: a preview URL of another scheme is refused, and nothing is written` | A stored page, its version | `setUserPreviewURL` with `javascript:alert(1)`, `data:text/html,x`, `/home` and `https://user:pass@site.example/` | Each throws `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`, and the entry's version is unchanged |
+| `COMPONENTS.COMPOSITION-6: an empty or a web preview URL is stored` | A stored page | `setUserPreviewURL` with `''`, then `https://site.example/home` | Each is the stored `previewURL` |
+| `COMPONENTS.COMPOSITION-6: a stored preview URL of another scheme is written back by other edits` | An entry stored with `previewURL: 'javascript:x'` | `setUserValues` on a node | The entry still holds `javascript:x` |
 | `COMPONENTS.TREE-1, COMPONENTS.PREVIEW-5: a build writes the digest of the contents it built` | A stored page | Built | `.genoacms/pages/builds/<name>` holds `{ contentsDigest }`, `contentsDigest` of the built contents |
 | `COMPONENTS.TREE-1, COMPONENTS.PREVIEW-5: the record is removed before the tree is written` | A page built once, then changed, and a tree write that fails | Built again | The build fails, and no build record exists |
 | `COMPONENTS.PREVIEW-5: a failure to write the record is logged, and the build succeeds` | A record write that fails | Built | The build answers, the tree is written, and `console.warn` got `[genoacms:pages] built <name> but did not record what it built: …` |
 | `COMPONENTS.PREVIEW-5: the record is written before the webhooks are told` | A page listing a webhook URL, `fetch` gated | Built | The record exists when the first request is made |
-| `COMPONENTS.PAGE-8, COMPONENTS.PREVIEW-5: deleting a page removes its build record` | A built page | Deleted | No object at its build record's path |
-| `COMPONENTS.PAGE-8: a failure to remove the build record is logged, and deletion succeeds` | A record removal that fails | Deleted | The entry is gone, and `console.warn` got `[genoacms:pages] deleted <name> but not its build record: …` |
+| `COMPONENTS.COMPOSITION-8, COMPONENTS.PREVIEW-5: deleting a page removes its build record` | A built page | Deleted | No object at its build record's path |
+| `COMPONENTS.COMPOSITION-8: a failure to remove the build record is logged, and deletion succeeds` | A record removal that fails | Deleted | The entry is gone, and `console.warn` got `[genoacms:pages] deleted <name> but not its build record: …` |
 
 ### `packages/core/src/routes/(admin)/components/pages/actions.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-6: changePreviewURL refuses a URL with credentials with 400` | A stored page | `changePreviewURL` with `value=https://user:pass@site.example/` and its version | `fail(400)` with the same reason |
-| `COMPONENTS.PAGE-6, COMPONENTS.F-36: changePreviewURL refuses another scheme with 400` | A stored page | `changePreviewURL` with `value=javascript:alert(1)` and its version | `fail(400, { reason: 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials' })` |
+| `COMPONENTS.COMPOSITION-6: changePreviewURL refuses a URL with credentials with 400` | A stored page | `changePreviewURL` with `value=https://user:pass@site.example/` and its version | `fail(400)` with the same reason |
+| `COMPONENTS.COMPOSITION-6, COMPONENTS.F-36: changePreviewURL refuses another scheme with 400` | A stored page | `changePreviewURL` with `value=javascript:alert(1)` and its version | `fail(400, { reason: 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials' })` |
 
 ### `packages/core/src/lib/script/mcp/tools/pages.test.ts` (unit)
 
@@ -760,7 +760,7 @@ No assertion of an existing test changes, except in `evidence/permissionMatrix.t
 | `COMPONENTS.PREVIEW-5: the digest is of the contents in their stored form` | Contents whose nodes carry `name` and attribute `schema` | `contentsDigest` | Equals the hex SHA-256 of the JCS form of COMPONENTS.PREVIEW-5, without `name` and `schema` |
 | `COMPONENTS.PREVIEW-5: a change of any value changes the digest` | Two contents differing in one value, one slot order, or the root | `contentsDigest` of each | The digests differ |
 | `COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-5: a record that cannot be used is no record` | Objects holding `not json`, `{}`, `{ "contentsDigest": "ABC" }` | `readBuildRecord` | `null` for each |
-| `COMPONENTS.PAGE-11, COMPONENTS.PREVIEW-5: a page name is appended to the path as given` | The names `..home`, `home.` and `a b` | `pageBuildRecordPath` | `.genoacms/pages/builds/..home`, `.genoacms/pages/builds/home.` and `.genoacms/pages/builds/a b` |
+| `COMPONENTS.COMPOSITION-11, COMPONENTS.PREVIEW-5: a page name is appended to the path as given` | The names `..home`, `home.` and `a b` | `pageBuildRecordPath` | `.genoacms/pages/builds/..home`, `.genoacms/pages/builds/home.` and `.genoacms/pages/builds/a b` |
 | `COMPONENTS.PREVIEW-5: a failure to read the record propagates` | A storage read that fails with another error | `readBuildRecord` | Rejects with it |
 
 ### `packages/core/src/lib/script/components/page/draft.server.test.ts` (unit)
@@ -776,7 +776,7 @@ No assertion of an existing test changes, except in `evidence/permissionMatrix.t
 | `COMPONENTS.PREVIEW-1: a draft is never read as a published tree` | A draft stored at the page's tree path | `getReadablePageTree` | Throws a message starting `pages/tree-unverifiable:` |
 | `COMPONENTS.PREVIEW-1: a slot under its minimum is refused` | A slot whose header has `minItems: 1`, holding none | `signUserPageDraft` | Throws `pages/slot-under-minimum: <node uid>: <slot uid> needs at least 1 items`, and nothing is signed |
 | `COMPONENTS.PREVIEW-1: an absent page is no such page, a missing link target is not` | No entry `ghost`, and a page `home` linking to a page with no entry | `signUserPageDraft` of each | `ghost`: `PageEditError` `pages/no-such-page`, `No page named "ghost"`. `home`: the storage's not-found error, not a `PageEditError` |
-| `COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: a principal without pages:read is denied` | A principal holding `pages:content_edit` only | `signUserPageDraft` | `PermissionDeniedError`, and no object is read |
+| `COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: a principal without pages:read is denied` | A principal holding `pages:content_edit` only | `signUserPageDraft` | `PermissionDeniedError`, and no object is read |
 | `COMPONENTS.PREVIEW-3: a page never built differs` | No build record | `signUserPageDraft` | `built: false` |
 | `COMPONENTS.PREVIEW-3: a page built since its last save does not differ` | A page built and not changed since | `signUserPageDraft` | `built: true` |
 | `COMPONENTS.PREVIEW-3: a saved change makes the page differ` | A built page whose value is then changed | `signUserPageDraft` | `built: false` |
@@ -794,7 +794,7 @@ No assertion of an existing test changes, except in `evidence/permissionMatrix.t
 | `COMPONENTS.PREVIEW-1: a failure of building is answered with its message` | A slot under its minimum | `savedPageDraft` | `{ ok: false }` with the reason `pages/slot-under-minimum: …` |
 | `COMPONENTS.PREVIEW-1: a link to a page without an entry is answered with its message` | An internal link to a page with no entry | `savedPageDraft` | `{ ok: false }`, the reason the storage's not-found message |
 | `COMPONENTS.PREVIEW-1: only a page name is accepted` | — | `savedPageDraft` with `''`, `42` and `{ page: 'home' }` | Each throws a 400 `pages/invalid-page` |
-| `COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: a denial propagates` | A principal without `pages:read` | `savedPageDraft('home')` | Rejects with `PermissionDeniedError` |
+| `COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: a denial propagates` | A principal without `pages:read` | `savedPageDraft('home')` | Rejects with `PermissionDeniedError` |
 
 ### `packages/core/evidence/permissionMatrix.test.ts` (unit)
 
@@ -863,7 +863,7 @@ fixture site of `previewSite.ts` on another origin. Each page's preview URL is s
 | `COMPONENTS.J-9a, COMPONENTS.PREVIEW-4: an accepted draft shows nothing` | An open page | A save | No `Preview unavailable` and no `Preview refused` text |
 | `COMPONENTS.J-9b, COMPONENTS.PREVIEW-4: a refused draft is shown` | The site answering `refused` with `node-unpublished: Hero` | A save | `Preview refused: node-unpublished: Hero` |
 | `COMPONENTS.J-9b, COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-4: a slot under its minimum is shown as unavailable` | A component whose slot needs one item, a page of it with none | The editor opens | `Preview unavailable: pages/slot-under-minimum: …`, and the frame got no draft |
-| `COMPONENTS.J-9c, COMPONENTS.PAGE-6: a javascript: preview URL is refused in the dialog` | An open page | `javascript:parent.ran=1` saved in `Edit preview URL:` | The reason `pages/invalid-preview-url: …` is shown, and a reload shows the previous preview URL |
+| `COMPONENTS.J-9c, COMPONENTS.COMPOSITION-6: a javascript: preview URL is refused in the dialog` | An open page | `javascript:parent.ran=1` saved in `Edit preview URL:` | The reason `pages/invalid-preview-url: …` is shown, and a reload shows the previous preview URL |
 | `COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: navigating to another page opens it afresh` | Page `a` saved after its build, page `b` built and unchanged, both framed at the site | `a` is opened, then the editor navigates to `b` by a link, and the site sends `ready` for `a` and for `b` | Neither `ready` gets a draft after the navigation, and no draft named `a` arrives |
 | `COMPONENTS.J-9c, COMPONENTS.PREVIEW-2: a stored preview URL with credentials is not framed` | A page whose entry is written with `previewURL: 'https://user:pass@127.0.0.1:1/'` | The editor opens | `The preview URL must be an http: or https: URL without credentials`, no frame |
 | `COMPONENTS.J-9c, COMPONENTS.PREVIEW-2: a stored javascript: preview URL is not framed` | A page whose entry is written to the bucket with `previewURL: 'javascript:parent.ran=1'` | The editor opens | `The preview URL must be an http: or https: URL without credentials`, no frame, `window.ran` undefined |
@@ -878,8 +878,8 @@ fixture site of `previewSite.ts` on another origin. Each page's preview URL is s
    remote command, the channel, `PreviewFrame` and the layout. Then the site guides and the changeset.
 4. Remove every `it.fails` without changing an assertion, and commit with `commit-subject`.
 5. **Documents to current:** remove the RFC-0069 markers of `components/` and `agent-access.md`.
-   Fill the `- Test:` lines of COMPONENTS.PREVIEW-1 to COMPONENTS.PREVIEW-5, and add the new test files to those of COMPONENTS.CATALOG-1, COMPONENTS.PAGE-6,
-   COMPONENTS.PAGE-8, COMPONENTS.PAGE-10, COMPONENTS.TREE-1 and AGENT.TOOL-14. Update `verified` and `docs/README.md`, regenerate `docs/MAP.md`,
+   Fill the `- Test:` lines of COMPONENTS.PREVIEW-1 to COMPONENTS.PREVIEW-5, and add the new test files to those of COMPONENTS.CATALOG-1, COMPONENTS.COMPOSITION-6,
+   COMPONENTS.COMPOSITION-8, COMPONENTS.COMPOSITION-10, COMPONENTS.TREE-1 and AGENT.TOOL-14. Update `verified` and `docs/README.md`, regenerate `docs/MAP.md`,
    and set `status: auditing` with `commits`.
 6. **Audit:** as below.
 
@@ -903,6 +903,6 @@ node scripts/test-level.mjs e2e
 ```
 
 An agent that wrote none of the code runs a falsification audit of COMPONENTS.PREVIEW-1 to COMPONENTS.PREVIEW-5. It also audits
-the changed COMPONENTS.CATALOG-1, COMPONENTS.PAGE-6, COMPONENTS.PAGE-8, COMPONENTS.PAGE-10, COMPONENTS.PAGE-11, COMPONENTS.TREE-1 and AGENT.TOOL-14, and the scenarios COMPONENTS.J-9a to COMPONENTS.J-9c and
+the changed COMPONENTS.CATALOG-1, COMPONENTS.COMPOSITION-6, COMPONENTS.COMPOSITION-8, COMPONENTS.COMPOSITION-10, COMPONENTS.COMPOSITION-11, COMPONENTS.TREE-1 and AGENT.TOOL-14, and the scenarios COMPONENTS.J-9a to COMPONENTS.J-9c and
 COMPONENTS.J-6a. Record them as Verification entries of `components/` and name them in `audit`. Findings are
 fixed by amending this RFC.

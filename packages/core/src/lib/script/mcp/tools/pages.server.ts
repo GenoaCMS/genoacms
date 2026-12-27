@@ -56,7 +56,7 @@ async function viewOf (page: PageEntry, version: string | undefined) {
   return { name: page.name, previewURL: page.previewURL, root: page.contents.rootNodeUid, nodes, version }
 }
 
-// COMPONENTS.PAGE-18, AGENT.TOOL-8
+// COMPONENTS.COMPOSITION-18, AGENT.TOOL-8
 const webhookURLsFor = (ctx: AuthContext, page: PageEntry): { webhookURLs?: string[] } =>
   hasPermission(ctx, 'pages:publish') ? { webhookURLs: page.webhookURLs ?? [] } : {}
 

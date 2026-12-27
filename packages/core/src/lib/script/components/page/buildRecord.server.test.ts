@@ -75,7 +75,7 @@ describe('the build record', () => {
     for (const name of ['unparsed', 'empty', 'short']) expect(await readBuildRecord(name), name).toBeNull()
   })
 
-  it('COMPONENTS.PAGE-11, COMPONENTS.PREVIEW-5: a page name is appended to the path as given', async () => {
+  it('COMPONENTS.COMPOSITION-11, COMPONENTS.PREVIEW-5: a page name is appended to the path as given', async () => {
     const { pageBuildRecordPath } = await load()
 
     const paths = ['..home', 'home.', 'a b'].map(pageBuildRecordPath)
