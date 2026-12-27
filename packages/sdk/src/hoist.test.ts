@@ -382,14 +382,14 @@ describe('other runtimes at the hoist', () => {
     await readsAs(options, expected)
   }, SIGNING_MS)
 
-  it.fails.each([
+  it.each([
     { name: 'wasm', options: () => ({ runtimes: { wasm: canvas } }), expected: read },
     { name: "a renderer's", options: () => ({ components: renderer() }), expected: read }
   ])('SDK.INIT-1, SDK.RESOLVE-5: the platforms follow the runtimes: $name', async ({ options, expected }) => {
     await readsAs(options, expected)
   }, SIGNING_MS)
 
-  it.fails('SDK.RENDER-4: runtimes beside a renderer', async () => {
+  it('SDK.RENDER-4: runtimes beside a renderer', async () => {
     const hoisting = hoistGenoa({ components: renderer(), runtimes: { wasm: canvas } } as never)
 
     const failure = await hoisting.catch((error: unknown) => error)
@@ -398,7 +398,7 @@ describe('other runtimes at the hoist', () => {
     expect((failure as Error).message).toBe('a renderer brings its own runtimes')
   })
 
-  it.fails('SDK.INIT-1: a hoist for rendering alone runs what a server read', async () => {
+  it('SDK.INIT-1: a hoist for rendering alone runs what a server read', async () => {
     const server = await reading({ platforms: [WEB, 'wasm'] })
     const sent = JSON.parse(JSON.stringify(await server.composition('pixels')))
     const document = new JSDOM('<!doctype html><body></body>').window.document

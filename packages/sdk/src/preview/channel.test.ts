@@ -51,12 +51,13 @@ const settle = async (): Promise<void> => await new Promise(resolve => setTimeou
 interface Hoisting {
   storage?: Source
   components?: Record<string, unknown>
+  runtimes?: Record<string, unknown>
   documents?: Record<string, (id: string) => Promise<unknown>>
 }
 
 const hoisted = async (
-  { storage = keys.recordingSource(bucket()).source, components = COMPONENTS, documents }: Hoisting = {}
-) => await hoistGenoa({ rootPublicKey: root.publicKey, storage, components, documents } as never) as any
+  { storage = keys.recordingSource(bucket()).source, components = COMPONENTS, documents, runtimes }: Hoisting = {}
+) => await hoistGenoa({ rootPublicKey: root.publicKey, storage, components, documents, runtimes } as never) as any
 
 /** A hoisted SDK in a framed window, and the editor's side of it. */
 const editing = async (hoisting: Hoisting = {}) => {
@@ -367,6 +368,32 @@ describe('showing a draft', () => {
     expect(show).toHaveBeenCalledTimes(1)
     expect(show.mock.calls[0][0].root.values).toEqual({ authors: [ada] })
     expect(show.mock.calls[0][0].root.values.authors[0]).toBe(ada)
+  }, SIGNING_MS)
+
+  it('SDK.PREVIEW-3, SDK.RESOLVE-5: a draft gets the builds of the hoisted runtimes', async () => {
+    const pixels = {
+      ...HERO,
+      uid: 'pixels',
+      name: 'Pixels',
+      type: 'dynamic',
+      attributes: { related: { uid: 'related', name: 'related', schema: { title: 'Related' } } },
+      attributeOrder: ['related'],
+      executables: [{
+        platform: 'wasm', executableCode: 'AGFzbQEAAAA=', encoding: 'base64', platformBound: false, compiledAt: 1,
+        ceilings: { maxFuel: 1, maxDepth: 1, maxAllocation: 1 }
+      }]
+    }
+    const storage = keys.recordingSource({ ...bucket(), [pathOf(pixels)]: signed('genoacms.componentPublication.v1', pixels) }).source
+    const { submit, follow, open } = await editing({ storage, runtimes: { wasm: () => null } })
+    const show = follow('home')
+    open()
+
+    const tree = { component: 'Pixels', type: 'dynamic', uid: pixels.uid, publicationId: pixels.publicationId, data: { Related: [{ collection: 'authors', id: 'a1' }] } }
+    expect(await submit('one', signedDraft(tree))).toEqual(accepted('one'))
+
+    const { executable, values } = show.mock.calls[0][0].root
+    expect(executable.platform).toBe('wasm')
+    expect(values).toEqual([[{ collection: 'authors', id: 'a1' }]])
   }, SIGNING_MS)
 
   it('SDK.PREVIEW-3: a draft is kept nowhere', async () => {

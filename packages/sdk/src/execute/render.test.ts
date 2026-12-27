@@ -1056,7 +1056,7 @@ describe('other runtimes', () => {
   const rendered = async (root: unknown, options: Record<string, unknown>) =>
     await renderResolved(root as never, options as never) as { ok: boolean, value: Node, failures: unknown[], reason?: string }
 
-  it.fails.each([
+  it.each([
     { name: 'as the root', root: () => module(), calledWith: () => module(), markup: '<canvas></canvas>' },
     { name: 'under a prebuilt', root: () => held(module()), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
     { name: 'under a web', root: () => dynamicNode('Web', [[module()]], [0]), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
@@ -1078,7 +1078,7 @@ describe('other runtimes', () => {
     expect(markupOf(document, result.value)).toBe(markup)
   })
 
-  it.fails('SDK.RENDER-4: what a runtime is given', async () => {
+  it('SDK.RENDER-4: what a runtime is given', async () => {
     const granted = page()
     const failure = { component: 'Below', reason: 'component-threw: Error: below' }
     const given: Given[] = []
@@ -1104,7 +1104,7 @@ describe('other runtimes', () => {
     expect(onfailure).toHaveBeenCalledWith(failure)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'it throws', runtime: () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
     { name: 'it rejects', runtime: async () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
     { name: 'it answers a text', runtime: () => 'pixels', reason: "component-returned-not-a-node: 'Wasm' returned string" }
@@ -1119,9 +1119,18 @@ describe('other runtimes', () => {
     expect(markupOf(document, result.value)).toBe('<section><article></article></section>')
   })
 
+  it('SDK.RENDER-4: without a document a runtime is not called', async () => {
+    const runtime = canvas()
+
+    const result = await rendered(module(), { runtimes: { wasm: runtime } })
+
+    expect(result).toEqual({ ok: false, reason: 'no-document: a component of another platform needs a document' })
+    expect(runtime).not.toHaveBeenCalled()
+  })
+
   const inherited = vi.fn()
 
-  it.fails.each([
+  it.each([
     { name: 'none', runtimes: undefined },
     { name: 'a text in its place', runtimes: { wasm: 'PixelCanvas' } },
     { name: 'an inherited property', runtimes: Object.create({ wasm: inherited }) as object }
@@ -1142,7 +1151,7 @@ describe('other runtimes', () => {
     expect([component, loader, inherited].map(one => one.mock.calls.length)).toEqual([0, 0, 0])
   })
 
-  it.fails('SDK.RENDER-4, SDK.PREVIEW-5: what a runtime renders carries the node', async () => {
+  it('SDK.RENDER-4, SDK.PREVIEW-5: what a runtime renders carries the node', async () => {
     const result = await rendered({ ...module(), nodeUid: 'wasm-1' }, { document: page(), runtimes: { wasm: canvas() } })
 
     expect(result).toMatchObject({ ok: true })
@@ -1150,7 +1159,7 @@ describe('other runtimes', () => {
     expect((result.value as Element).getAttribute('data-genoa-node')).toBe('wasm-1')
   })
 
-  it.fails('SDK.RENDER-1: a prebuilt component below another platform is not asked for', async () => {
+  it('SDK.RENDER-1: a prebuilt component below another platform is not asked for', async () => {
     const root = module('Wasm', [[prebuiltNode('Score')]], [0])
 
     const result = await rendered(root, { document: page(), runtimes: { wasm: canvas() } })
@@ -1158,7 +1167,7 @@ describe('other runtimes', () => {
     expect(result).toMatchObject({ ok: true, failures: [] })
   })
 
-  it.fails('SDK.RENDER-1, SDK.RENDER-5: the reason of a run is reported as it is', async () => {
+  it('SDK.RENDER-1, SDK.RENDER-5: the reason of a run is reported as it is', async () => {
     const { runWasm } = await import(/* @vite-ignore */ RUN) as { runWasm: (node: unknown) => Promise<Uint8Array> }
     const document = page()
     const spent = wasmNode(base64Of(handModule({ run: 'out-of-fuel' })), { ceilings: { ...DEFAULT_CEILINGS, maxFuel: 1000 } })

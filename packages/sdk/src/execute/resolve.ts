@@ -1,4 +1,4 @@
-import { attributeNames, attributeProps } from '../verify/publication.js'
+import { attributeNames, attributeProps, buildFor, WEB_ESMODULE } from '../verify/publication.js'
 import { walkTree, isNodeList, isReferenceList } from '../verify/compositionTree.js'
 import type { Verifier } from '../verify/client.js'
 import type {
@@ -58,7 +58,7 @@ interface ResolvedDynamicNode extends ResolvedNodeBase {
   values: ResolvedValue[]
   /** The indices of `values` that hold child nodes. */
   slots: number[]
-  /** The bundle this runtime will run. A wrapper renders such a subtree through the DOM renderer. */
+  /** The build this node runs. A wrapper renders such a subtree through the DOM renderer. */
   executable: PublishedExecutable
 }
 
@@ -85,6 +85,22 @@ type Publication =
   | { ok: true, value: { publication: ComponentPublication, executable?: PublishedExecutable } }
   | { ok: false, reason: string }
 
+// SDK.RESOLVE-5
+interface Placement {
+  under?: string
+  keepsReferences: boolean
+}
+
+const AT_THE_ROOT: Placement = { keepsReferences: false }
+
+const isOtherPlatform = (platform: string): boolean => platform !== WEB_ESMODULE
+
+// SDK.RESOLVE-5
+const placedAt = (above: Placement, executable?: PublishedExecutable): Placement =>
+  executable === undefined
+    ? above
+    : { under: executable.platform, keepsReferences: above.keepsReferences || isOtherPlatform(executable.platform) }
+
 const refuse = (reason: string): Resolution => ({ ok: false, reason })
 
 const ignoreUntilAwaited = (): void => {}
@@ -93,11 +109,15 @@ const ignoreUntilAwaited = (): void => {}
 const documentList = (documents: unknown[]): readonly unknown[] =>
   Object.freeze(documents.filter(document => document !== undefined))
 
+const referencesOf = (node: ReadableCompositionNode): DocumentReference[] =>
+  Object.values(node.data).filter(isReferenceList).flat()
+
+const childNodesOf = (node: ReadableCompositionNode): ReadableCompositionNode[] =>
+  Object.values(node.data).filter(isNodeList).flat()
+
 // SDK.RESOLVE-3
-const missingResolvers = (tree: ReadableCompositionNode, documents: DocumentResolvers): string[] => {
-  const referenced = [...walkTree(tree)]
-    .flatMap(node => Object.values(node.data).filter(isReferenceList).flat())
-    .map(reference => reference.collection)
+const missingResolvers = (references: DocumentReference[], documents: DocumentResolvers): string[] => {
+  const referenced = references.map(reference => reference.collection)
   return [...new Set(referenced)]
     .filter(collection => !Object.hasOwn(documents, collection) || typeof documents[collection] !== 'function')
 }
@@ -121,16 +141,21 @@ const slotValues = (node: ResolvedNode): ReadonlyArray<readonly ResolvedNode[]> 
 
 const childrenOf = (node: ResolvedNode): ResolvedNode[] => slotValues(node).flat()
 
+// SDK.RENDER-4
+const runsElsewhere = (node: ResolvedNode): boolean =>
+  node.type === 'dynamic' && isOtherPlatform(node.executable?.platform ?? WEB_ESMODULE)
+
+const everyNode = (node: ResolvedNode): ResolvedNode[] =>
+  [node, ...childrenOf(node).flatMap(everyNode)]
+
+// SDK.RESOLVE-2, SDK.RENDER-4
+const nodesRenderedHere = (node: ResolvedNode): ResolvedNode[] =>
+  [node, ...(runsElsewhere(node) ? [] : childrenOf(node).flatMap(nodesRenderedHere))]
+
+const namesOf = (nodes: ResolvedNode[]): string[] => [...new Set(nodes.map(node => node.name))]
+
 /** Every published name a resolved tree asks for, each once, in the order first met. */
-const componentsUsed = (root: ResolvedNode): string[] => {
-  const names: string[] = []
-  const walk = (node: ResolvedNode): void => {
-    if (!names.includes(node.name)) names.push(node.name)
-    childrenOf(node).forEach(walk)
-  }
-  walk(root)
-  return names
-}
+const componentsUsed = (root: ResolvedNode): string[] => namesOf(everyNode(root))
 
 /**
  * The names a tree needs that a consumer has not supplied.
@@ -142,29 +167,35 @@ const componentsUsed = (root: ResolvedNode): string[] => {
  * quietly missing part of itself.
  *
  * Dynamic components are skipped: their code came from the CMS, so a consumer is not expected to
- * supply anything for them.
+ * supply anything for them. So is what stands below a build for another platform than
+ * `web-esmodule`, which that platform's runtime supplies.
  */
 const missingComponents = (root: ResolvedNode, supplied: Iterable<string>): string[] => {
   const available = new Set(supplied)
-  const wanted = componentsUsed(root)
-  const dynamic = new Set<string>()
-  const walk = (node: ResolvedNode): void => {
-    if (node.type === 'dynamic') dynamic.add(node.name)
-    childrenOf(node).forEach(walk)
-  }
-  walk(root)
-  return wanted.filter(name => !dynamic.has(name) && !available.has(name))
+  const nodes = nodesRenderedHere(root)
+  const dynamic = new Set(nodes.filter(node => node.type === 'dynamic').map(node => node.name))
+  return namesOf(nodes).filter(name => !dynamic.has(name) && !available.has(name))
 }
+
+const outermostElsewhere = (node: ResolvedNode): ResolvedDynamicNode[] =>
+  runsElsewhere(node) ? [node as ResolvedDynamicNode] : childrenOf(node).flatMap(outermostElsewhere)
+
+// SDK.RENDER-4
+const missingRuntimes = (root: ResolvedNode, registered: Iterable<string>): string[] => {
+  const available = new Set(registered)
+  const platforms = outermostElsewhere(root).map(node => node.executable.platform)
+  return [...new Set(platforms)].filter(platform => !available.has(platform))
+}
+
+// SDK.RESOLVE-3
+const refuseMissing = (collections: string[]): Resolution =>
+  refuse(`document-resolver-missing: ${collections.map(collection => `'${collection}'`).join(', ')}`)
 
 // SDK.RESOLVE-1, SDK.D-3
 const resolveTree = async (
-  verifier: Verifier, tree: ReadableCompositionNode, documents: DocumentResolvers
+  verifier: Verifier, tree: ReadableCompositionNode, documents: DocumentResolvers,
+  platforms: readonly string[] = [WEB_ESMODULE]
 ): Promise<Resolution> => {
-  const missing = missingResolvers(tree, documents)
-  if (missing.length > 0) {
-    return refuse(`document-resolver-missing: ${missing.map(collection => `'${collection}'`).join(', ')}`)
-  }
-
   const documentFor = documentRequests(documents)
 
   // SDK.RESOLVE-3
@@ -194,11 +225,11 @@ const resolveTree = async (
     return await pending
   }
 
-  const startFetching = (node: ReadableCompositionNode): void => {
+  const startFetching = (node: ReadableCompositionNode, onReference: (reference: DocumentReference) => void): void => {
     publicationFor(node).catch(ignoreUntilAwaited)
     for (const value of Object.values(node.data)) {
-      if (isNodeList(value)) value.forEach(startFetching)
-      if (isReferenceList(value)) value.forEach(requestDocument)
+      if (isNodeList(value)) value.forEach(child => startFetching(child, onReference))
+      if (isReferenceList(value)) value.forEach(onReference)
     }
   }
 
@@ -217,8 +248,59 @@ const resolveTree = async (
     return { ok: true, value: verdict.value }
   }
 
+  // SDK.RESOLVE-5
+  const publishedAt = async (node: ReadableCompositionNode, { under }: Placement): Promise<Publication> => {
+    const published = await publicationFor(node)
+    if (!published.ok || under === undefined) return published
+
+    const { publication, executable } = published.value
+    if (publication.type === 'prebuilt' || executable?.platform === under) return published
+
+    const build = buildFor(publication, { platforms, under })
+    return build.ok ? { ok: true, value: { publication, executable: build.value } } : build
+  }
+
+  // SDK.RESOLVE-3, SDK.RESOLVE-5
+  const referencesToResolve = async (
+    node: ReadableCompositionNode, above: Placement
+  ): Promise<DocumentReference[]> => {
+    const published = await publishedAt(node, above).catch(() => undefined)
+    if (published === undefined || !published.ok) return []
+
+    const here = placedAt(above, published.value.executable)
+    if (here.keepsReferences) return []
+
+    const references = referencesOf(node)
+    for (const child of childNodesOf(node)) references.push(...await referencesToResolve(child, here))
+    return references
+  }
+
+  // SDK.RESOLVE-3
+  const requestedTogether = (): string[] => {
+    const missing = missingResolvers([...walkTree(tree)].flatMap(referencesOf), documents)
+    if (missing.length === 0) startFetching(tree, requestDocument)
+    return missing
+  }
+
+  // SDK.RESOLVE-3, SDK.RESOLVE-5
+  const requestedInTurn = async (): Promise<string[]> => {
+    startFetching(tree, () => {})
+    const references = await referencesToResolve(tree, AT_THE_ROOT)
+    const missing = missingResolvers(references, documents)
+    if (missing.length === 0) references.forEach(requestDocument)
+    return missing
+  }
+
+  // SDK.RESOLVE-3, SDK.RESOLVE-5
+  const valueOfReferences = async (
+    references: DocumentReference[], { keepsReferences }: Placement
+  ): Promise<readonly unknown[]> =>
+    keepsReferences ? Object.freeze([...references]) : await documentsFor(references)
+
   // SDK.RESOLVE-1
-  const valuesFor = async (node: ReadableCompositionNode, keys: readonly string[]): Promise<BoundValues> => {
+  const valuesFor = async (
+    node: ReadableCompositionNode, keys: readonly string[], here: Placement
+  ): Promise<BoundValues> => {
     const values: ResolvedValue[] = []
     const slots: number[] = []
     for (const key of keys) {
@@ -231,7 +313,7 @@ const resolveTree = async (
       }
       const value = node.data[key]
       if (isReferenceList(value)) {
-        values.push(await documentsFor(value))
+        values.push(await valueOfReferences(value, here))
         continue
       }
       if (!isNodeList(value)) {
@@ -240,7 +322,7 @@ const resolveTree = async (
       }
       const children: ResolvedNode[] = []
       for (const child of value) {
-        const resolved = await resolveNode(child)
+        const resolved = await resolveNode(child, here)
         if (!resolved.ok) return { ok: false, reason: resolved.reason }
         children.push(resolved.value)
       }
@@ -255,12 +337,12 @@ const resolveTree = async (
 
   // SDK.RESOLVE-1
   const resolvePrebuilt = async (
-    node: ReadableCompositionNode, identity: ResolvedNodeBase, publication: ComponentPublication
+    node: ReadableCompositionNode, identity: ResolvedNodeBase, publication: ComponentPublication, here: Placement
   ): Promise<Resolution> => {
     const props = attributeProps(publication)
     if (!props.ok) return refuse(props.reason)
 
-    const bound = await valuesFor(node, props.value.map(prop => prop.key))
+    const bound = await valuesFor(node, props.value.map(prop => prop.key), here)
     if (!bound.ok) return refuse(bound.reason)
 
     const values = namedValues(props.value, bound.values)
@@ -271,12 +353,12 @@ const resolveTree = async (
   // SDK.RESOLVE-1
   const resolveDynamic = async (
     node: ReadableCompositionNode, identity: ResolvedNodeBase, publication: ComponentPublication,
-    executable: PublishedExecutable
+    executable: PublishedExecutable, here: Placement
   ): Promise<Resolution> => {
     const keys = attributeNames(publication)
     if (!keys.ok) return refuse(keys.reason)
 
-    const bound = await valuesFor(node, keys.value)
+    const bound = await valuesFor(node, keys.value, here)
     if (!bound.ok) return refuse(bound.reason)
 
     const { values, slots } = bound
@@ -291,23 +373,26 @@ const resolveTree = async (
     ...(node.nodeUid === undefined ? {} : { nodeUid: node.nodeUid })
   })
 
-  const resolveNode = async (node: ReadableCompositionNode): Promise<Resolution> => {
-    const published = await publicationFor(node)
+  const resolveNode = async (node: ReadableCompositionNode, above: Placement): Promise<Resolution> => {
+    const published = await publishedAt(node, above)
     if (!published.ok) return refuse(published.reason)
 
     const { publication, executable } = published.value
     const identity = identityOf(node, publication)
+    const here = placedAt(above, executable)
 
     return publication.type === 'prebuilt'
-      ? await resolvePrebuilt(node, identity, publication)
-      : await resolveDynamic(node, identity, publication, executable as PublishedExecutable)
+      ? await resolvePrebuilt(node, identity, publication, here)
+      : await resolveDynamic(node, identity, publication, executable as PublishedExecutable, here)
   }
 
-  startFetching(tree)
-  return await resolveNode(tree)
+  // SDK.RESOLVE-3
+  const missing = platforms.some(isOtherPlatform) ? await requestedInTurn() : requestedTogether()
+  if (missing.length > 0) return refuseMissing(missing)
+  return await resolveNode(tree, AT_THE_ROOT)
 }
 
-export { resolveTree, slotValues, componentsUsed, missingComponents }
+export { resolveTree, slotValues, componentsUsed, missingComponents, missingRuntimes, runsElsewhere }
 export type {
   ResolvedNode, ResolvedNodeBase, ResolvedPrebuiltNode, ResolvedDynamicNode, ResolvedValue, Resolution,
   DocumentResolvers

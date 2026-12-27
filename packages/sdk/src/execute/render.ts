@@ -1,8 +1,12 @@
 import { isGuardExhausted } from '@genoacms/internal/guards'
 import { facadeFor, inertDocumentFrom, hostDocument, unavailable, type DomFacade } from './dom.js'
 import { loadModule, entryFunction, type ModuleLoader } from './module.js'
-import { missingComponents } from './resolve.js'
-import { isRenderer, type ComponentRenderer, type CompositionView, type Viewed, type Unmount } from './renderer.js'
+import { missingComponents, missingRuntimes, runsElsewhere } from './resolve.js'
+import { RunFailure } from './failure.js'
+import {
+  isRenderer, registeredRuntimes,
+  type ComponentRenderer, type CompositionView, type RuntimeProps, type Viewed, type Unmount
+} from './renderer.js'
 import type { ResolvedNode, ResolvedPrebuiltNode, ResolvedDynamicNode } from './resolve.js'
 import type { Fetch } from './grants.js'
 import type { Composition } from '../composition.js'
@@ -25,10 +29,22 @@ type DynamicFunction = (...args: never[]) => unknown
  */
 type PrebuiltComponents = Record<string, ComponentFunction>
 
+/**
+ * How a build for another platform than `web-esmodule` becomes a DOM node: given the resolved node, everything
+ * below it included (SDK.RENDER-4).
+ */
+type RuntimeFunction = (node: ResolvedDynamicNode, context: {
+  document: Document
+  passthrough: Record<string, unknown>
+  onfailure: (failure: NodeFailure) => void
+}) => Node | Promise<Node>
+
 /** The options of `renderResolved`. */
 interface RenderOptions {
   /** Prebuilt components this consumer supplies. See `PrebuiltComponents`. */
   components?: PrebuiltComponents
+  /** How the builds of other platforms are shown, by platform. See `RuntimeFunction`. */
+  runtimes?: Record<string, RuntimeFunction>
   /** How source text becomes a module. See `ModuleLoader`. */
   loader?: ModuleLoader
   /**
@@ -40,7 +56,8 @@ interface RenderOptions {
   passthrough?: Record<string, unknown>
   /**
    * The document dynamic components' nodes are made for, the page's own when absent. It is never
-   * handed to a component, which receives a facade bound to an inert document created from it.
+   * handed to a component written in the CMS, which receives a facade bound to an inert document
+   * created from it. A runtime's function is given it.
    */
   document?: Document
   /**
@@ -77,6 +94,7 @@ type Rendered =
 
 interface RenderSettings {
   components: PrebuiltComponents | ComponentRenderer
+  runtimes?: Record<string, RuntimeFunction>
   passthrough: Record<string, unknown>
   document?: Document
   fetch?: Fetch
@@ -191,24 +209,35 @@ const dynamicComponent = async (code: string, loader?: ModuleLoader): Promise<Ca
   return { ok: true, value: entry.value }
 }
 
-// SDK.RENDER-1, SDK.D-21
-const reasonFor = (error: unknown): string =>
-  isGuardExhausted(error)
+// SDK.RENDER-1, SDK.RENDER-5, SDK.D-21
+const reasonFor = (error: unknown): string => {
+  if (error instanceof RunFailure) return error.message
+  return isGuardExhausted(error)
     ? `guard-exhausted: ${error.guard} (limit ${error.limit})`
     : `component-threw: ${String(error)}`
+}
+
+const returnedNode = (result: unknown, node: ResolvedNode): NodeRendered =>
+  isNode(result)
+    ? { ok: true, value: result }
+    : contain(`component-returned-not-a-node: '${node.component}' returned ${typeof result}`)
 
 // SDK.RENDER-1, SDK.D-2
 const invoke = (call: () => unknown, node: ResolvedNode): NodeRendered => {
-  let result: unknown
   try {
-    result = call()
+    return returnedNode(call(), node)
   } catch (error) {
     return contain(reasonFor(error))
   }
-  if (!isNode(result)) {
-    return contain(`component-returned-not-a-node: '${node.component}' returned ${typeof result}`)
+}
+
+// SDK.RENDER-4
+const invokeAwaited = async (call: () => unknown, node: ResolvedNode): Promise<NodeRendered> => {
+  try {
+    return returnedNode(await call(), node)
+  } catch (error) {
+    return contain(reasonFor(error))
   }
-  return { ok: true, value: result }
 }
 
 const componentOf = (components: RenderSettings['components'], name: string): unknown =>
@@ -235,8 +264,17 @@ const recordRefusal = (root: ResolvedNode, components: PrebuiltComponents): stri
 }
 
 // SDK.RENDER-1, SDK.RESOLVE-2
-const compositionRefusal = (root: ResolvedNode, components: RenderSettings['components']): string | undefined =>
+const componentRefusal = (root: ResolvedNode, components: RenderSettings['components']): string | undefined =>
   isRenderer(components) ? rendererRefusal(root, components) : recordRefusal(root, components)
+
+// SDK.RENDER-4
+const runtimeRefusal = (root: ResolvedNode, { components, runtimes }: RenderSettings): string | undefined => {
+  const [platform] = missingRuntimes(root, registeredRuntimes(components, runtimes))
+  return platform === undefined ? undefined : `runtime-not-registered: ${platform}`
+}
+
+const compositionRefusal = (root: ResolvedNode, settings: RenderSettings): string | undefined =>
+  componentRefusal(root, settings.components) ?? runtimeRefusal(root, settings)
 
 const reportFailure = (session: Session, failure: NodeFailure, scope?: RenderScope): void => {
   scope?.record(failure)
@@ -329,11 +367,12 @@ const once = (unmount: Unmount): Unmount => {
   }
 }
 
-const mountInto = (
-  host: Element, node: ResolvedPrebuiltNode, renderer: ComponentRenderer, { session, scope }: Rendering
-): NodeRendered => {
+// SDK.RENDER-3
+type Mounting = (host: Element, view: CompositionView<unknown>) => Unmount | void
+
+const mountInto = (host: Element, mounting: Mounting, { session, scope }: Rendering): NodeRendered => {
   try {
-    const unmount = renderer.mount(renderer.components[node.name], node, host, viewOf(session, scope))
+    const unmount = mounting(host, viewOf(session, scope))
     if (typeof unmount === 'function') scope.own(once(unmount))
   } catch (error) {
     return contain(`component-threw: ${String(error)}`)
@@ -342,20 +381,70 @@ const mountInto = (
 }
 
 // SDK.RENDER-3
-const renderMounted = async (
-  node: ResolvedPrebuiltNode, renderer: ComponentRenderer, rendering: Rendering
-): Promise<NodeRendered> => {
+const mountedInHost = async (mounting: Mounting, needing: string, rendering: Rendering): Promise<NodeRendered> => {
   await callerStackUnwound()
   const host = mountHost()
-  if (host === undefined) return contain('no-document: a prebuilt component needs a document to mount in')
-  return mountInto(host, node, renderer, rendering)
+  if (host === undefined) return contain(`no-document: ${needing} needs a document to mount in`)
+  return mountInto(host, mounting, rendering)
 }
+
+const renderMounted = async (
+  node: ResolvedPrebuiltNode, renderer: ComponentRenderer, rendering: Rendering
+): Promise<NodeRendered> =>
+  await mountedInHost(
+    (host, view) => renderer.mount(renderer.components[node.name], node, host, view),
+    'a prebuilt component',
+    rendering
+  )
 
 const renderPrebuilt = async (node: ResolvedPrebuiltNode, rendering: Rendering): Promise<NodeRendered> => {
   const { components } = rendering.session.settings
   return isRenderer(components)
     ? await renderMounted(node, components, rendering)
     : await renderCalled(node, rendering)
+}
+
+// SDK.RENDER-4
+const givenToRuntime = ({ session, scope }: Rendering): Pick<RuntimeProps, 'passthrough' | 'onfailure'> => ({
+  passthrough: session.settings.passthrough,
+  onfailure: failure => reportFailure(session, failure, scope)
+})
+
+// SDK.RENDER-4
+const renderRuntimeCalled = async (node: ResolvedDynamicNode, rendering: Rendering): Promise<NodeRendered> => {
+  const runtime = (rendering.session.settings.runtimes as Record<string, RuntimeFunction>)[node.executable.platform]
+  const { host: document } = rendering.workshop
+  if (document === undefined) return contain('no-document: a component of another platform needs a document')
+  const context = { document, ...givenToRuntime(rendering) }
+  return await invokeAwaited(() => runtime(node, context), node)
+}
+
+// SDK.RENDER-3, SDK.RENDER-4
+const renderRuntimeMounted = async (
+  node: ResolvedDynamicNode, renderer: ComponentRenderer, rendering: Rendering
+): Promise<NodeRendered> => {
+  const component = (renderer.runtimes as Record<string, unknown>)[node.executable.platform]
+  const props = { node, ...givenToRuntime(rendering) }
+  return await mountedInHost(
+    (host, view) => renderer.mountRuntime?.(component, props, host, view),
+    'a component of another platform',
+    rendering
+  )
+}
+
+// SDK.RENDER-4
+const renderElsewhere = async (node: ResolvedDynamicNode, rendering: Rendering): Promise<NodeRendered> => {
+  const { components } = rendering.session.settings
+  return isRenderer(components)
+    ? await renderRuntimeMounted(node, components, rendering)
+    : await renderRuntimeCalled(node, rendering)
+}
+
+const renderByPlatform = async (node: ResolvedNode, rendering: Rendering): Promise<NodeRendered> => {
+  if (node.type === 'prebuilt') return await renderPrebuilt(node, rendering)
+  return runsElsewhere(node)
+    ? await renderElsewhere(node, rendering)
+    : await renderDynamic(node, rendering)
 }
 
 const isElement = (value: Node): value is Element => value.nodeType === 1
@@ -368,9 +457,7 @@ const marked = (node: ResolvedNode, rendered: NodeRendered): NodeRendered => {
 
 // SDK.RENDER-1
 const renderNode = async (node: ResolvedNode, rendering: Rendering): Promise<NodeRendered> => {
-  const rendered = marked(node, node.type === 'prebuilt'
-    ? await renderPrebuilt(node, rendering)
-    : await renderDynamic(node, rendering))
+  const rendered = marked(node, await renderByPlatform(node, rendering))
   if (!rendered.ok) {
     reportFailure(rendering.session, { component: node.component, reason: rendered.reason }, rendering.scope)
   }
@@ -387,7 +474,7 @@ const discarded = (scope: RenderScope, reason: string): Rendered => {
 }
 
 const renderScoped = async (root: ResolvedNode, session: Session, scope: RenderScope): Promise<Rendered> => {
-  const refusal = compositionRefusal(root, session.settings.components)
+  const refusal = compositionRefusal(root, session.settings)
   if (refusal !== undefined) return { ok: false, reason: refusal }
 
   const workshop = new Workshop(hostDocument(session.settings.document))
@@ -405,7 +492,7 @@ const renderCompositionNode = async (root: ResolvedNode, settings: RenderSetting
 // SDK.RENDER-3
 const viewComposition = <C>(composition: Composition, settings: RenderSettings): Viewed<C> => {
   if (!composition.ok) return { ok: false, reason: composition.reason }
-  const refusal = compositionRefusal(composition.root, settings.components)
+  const refusal = compositionRefusal(composition.root, settings)
   if (refusal !== undefined) return { ok: false, reason: refusal }
   return { ok: true, root: composition.root, view: viewOf<C>(sessionOf(settings)) }
 }
@@ -419,5 +506,5 @@ const renderResolved = async (
 export { renderResolved, renderCompositionNode, viewComposition, isNode }
 export type {
   Rendered, RenderOptions, RenderSettings, RenderCallOptions, PrebuiltComponents, ComponentFunction,
-  NodeFailure
+  RuntimeFunction, NodeFailure
 }

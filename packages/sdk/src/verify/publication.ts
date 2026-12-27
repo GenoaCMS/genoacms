@@ -216,8 +216,46 @@ const matchesPin = (
   return { ok: true, value: publication }
 }
 
+// SDK.RESOLVE-5
+interface BuildAsked {
+  platforms: readonly string[]
+  under?: string
+}
+
+const firstBuildOf = (
+  executables: readonly PublishedExecutable[], platforms: readonly string[]
+): PublishedExecutable | undefined =>
+  platforms.flatMap(platform => executables.filter(executable => executable.platform === platform))[0]
+
+// SDK.RESOLVE-5
+const chosenBuild = (
+  executables: readonly PublishedExecutable[], { platforms, under }: BuildAsked
+): PublishedExecutable | undefined => {
+  if (under === undefined) return firstBuildOf(executables, platforms)
+  const portable = executables.filter(executable => !executable.platformBound)
+  return firstBuildOf(executables, [under]) ?? firstBuildOf(portable, platforms)
+}
+
+// SDK.PUBLICATION-1, SDK.RESOLVE-1
+const unsupported = (executables: readonly PublishedExecutable[], runs: string): Read<never> => {
+  const built = executables.map(executable => executable.platform).join(', ')
+  return failed(
+    `publication-unsupported-platform: this SDK runs ${runs}, ` +
+    `and this publication was built for ${built}`
+  )
+}
+
+// SDK.RESOLVE-5, SDK.PUBLICATION-1
+const buildFor = (publication: ComponentPublication, asked: BuildAsked): Read<PublishedExecutable> => {
+  const executables = publication.executables ?? []
+  const build = chosenBuild(executables, asked)
+  if (build !== undefined) return { ok: true, value: build }
+  return unsupported(executables, asked.under ?? asked.platforms.join(', '))
+}
+
 /**
- * The bundle this runtime will execute, or the reason none of them will do.
+ * The bundle this runtime will execute, or the reason none of them will do: the one for the first of
+ * `platforms` that the publication has.
  *
  * **Selects rather than refuses**, which is what changed when a publication became able to carry
  * several targets. A release compiled for a platform this consumer cannot run is not a broken
@@ -234,21 +272,10 @@ const matchesPin = (
 const runnableOn = (
   publication: ComponentPublication,
   platforms: readonly string[] = [WEB_ESMODULE]
-): Read<PublishedExecutable | undefined> => {
-  if (publication.executables === undefined) return { ok: true, value: undefined }
-
-  const runnable = publication.executables.find(
-    executable => platforms.includes(executable.platform)
-  )
-  if (runnable === undefined) {
-    const built = publication.executables.map(executable => executable.platform).join(', ')
-    return failed(
-      `publication-unsupported-platform: this SDK runs ${platforms.join(', ')}, ` +
-      `and this publication was built for ${built}`
-    )
-  }
-  return { ok: true, value: runnable }
-}
+): Read<PublishedExecutable | undefined> =>
+  publication.executables === undefined
+    ? { ok: true, value: undefined }
+    : buildFor(publication, { platforms })
 
 interface AttributeProp {
   /** The prop name a prebuilt component receives the value under. */
@@ -365,6 +392,7 @@ export {
   WEB_ESMODULE,
   readPublication,
   matchesPin,
+  buildFor,
   runnableOn,
   attributeNames,
   attributeProps

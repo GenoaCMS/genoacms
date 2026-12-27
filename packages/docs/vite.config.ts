@@ -160,6 +160,10 @@ const config = defineConfig({
               title: 'Client SDK',
               items: [
                 {
+                  title: 'Components for other platforms',
+                  to: '/reference/sdk/'
+                },
+                {
                   title: 'Documents a consumer receives',
                   to: '/reference/sdk/documents/'
                 },

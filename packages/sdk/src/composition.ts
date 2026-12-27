@@ -46,29 +46,36 @@ const answeringOutages = async (name: string, read: () => Promise<Composition>):
 }
 
 const resolvedComposition = async (
-  verifier: Verifier, name: string, tree: ReadableCompositionNode, documents: DocumentResolvers
+  verifier: Verifier, name: string, tree: ReadableCompositionNode, documents: DocumentResolvers,
+  platforms: readonly string[]
 ): Promise<Composition> => {
-  const resolved = await resolveTree(verifier, tree, documents)
+  const resolved = await resolveTree(verifier, tree, documents, platforms)
   if (!resolved.ok) return failedComposition(name, 'refused', resolved.reason)
   return { ok: true, name, root: resolved.value }
 }
 
 // SDK.RESOLVE-4, SDK.PREVIEW-3
 const compositionOfTree = async (
-  verifier: Verifier, name: string, tree: ReadableCompositionNode, documents: DocumentResolvers
+  verifier: Verifier, name: string, tree: ReadableCompositionNode, documents: DocumentResolvers,
+  platforms: readonly string[]
 ): Promise<Composition> =>
-  await answeringOutages(name, async () => await resolvedComposition(verifier, name, tree, namingOutages(documents)))
+  await answeringOutages(name, async () =>
+    await resolvedComposition(verifier, name, tree, namingOutages(documents), platforms))
 
-const publishedComposition = async (verifier: Verifier, name: string, documents: DocumentResolvers): Promise<Composition> => {
+const publishedComposition = async (
+  verifier: Verifier, name: string, documents: DocumentResolvers, platforms: readonly string[]
+): Promise<Composition> => {
   const tree = await verifier.compositionTree(name)
   if (tree === undefined) return failedComposition(name, 'absent', `composition-absent: nothing is published as '${name}'`)
   if (!tree.valid) return failedComposition(name, 'refused', tree.reason)
-  return await compositionOfTree(verifier, name, tree.value, documents)
+  return await compositionOfTree(verifier, name, tree.value, documents, platforms)
 }
 
 // SDK.RESOLVE-4
-const readComposition = async (verifier: Verifier, name: string, documents: DocumentResolvers): Promise<Composition> =>
-  await answeringOutages(name, async () => await publishedComposition(verifier, name, documents))
+const readComposition = async (
+  verifier: Verifier, name: string, documents: DocumentResolvers, platforms: readonly string[]
+): Promise<Composition> =>
+  await answeringOutages(name, async () => await publishedComposition(verifier, name, documents, platforms))
 
 export { readComposition, compositionOfTree, unreachableReason }
 export type { Composition, CompositionFailureKind }

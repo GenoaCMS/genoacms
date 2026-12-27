@@ -30,7 +30,7 @@ const reachableFrom = (entry: string): string[] => {
 }
 
 describe('the package', () => {
-  it.fails('SDK.RENDER-5: the package root loads nothing of wasm', () => {
+  it('SDK.RENDER-5: the package root loads nothing of wasm', () => {
     const folder = join(SOURCES, 'wasm') + sep
     const manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8')) as { exports: Record<string, unknown> }
 

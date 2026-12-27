@@ -3,11 +3,12 @@ import { dynamicNode } from './compositions.js'
 /** WebAssembly modules written as bytes (WASM.MODULE-1), and nodes that carry them. */
 interface HandModule {
   input?: number
-  run?: number | 'out-of-fuel'
-  output?: number
+  run?: number | 'out-of-fuel' | 'claims-fuel' | 'stops'
+  output?: number | 'stops'
   without?: 'run'
   importing?: boolean
   startTraps?: boolean
+  unreadable?: boolean
 }
 
 const I32 = 0x7f
@@ -29,9 +30,13 @@ const name = (text: string): number[] => [...unsigned(text.length), ...[...text]
 const section = (id: number, content: number[]): number[] => [id, ...unsigned(content.length), ...content]
 const body = (instructions: number[]): number[] => [...unsigned(instructions.length + 2), 0, ...instructions, END]
 const constant = (value: number): number[] => [0x41, ...signed(value)]
-const outOfFuel = [...constant(1), 0x24, 0, UNREACHABLE]
+const claimed = [...constant(1), 0x24, 0]
+const RUNS = { 'out-of-fuel': [...claimed, UNREACHABLE], 'claims-fuel': [...claimed, ...constant(4)], stops: [UNREACHABLE] }
+const instructionsOf = (answer: number | keyof typeof RUNS): number[] => typeof answer === 'number' ? constant(answer) : RUNS[answer]
+const COUNTER = [I32, 1, ...constant(0), END]
+const VECTOR = [0x7b, 0, 0xfd, 0x0c, ...new Array<number>(16).fill(0), END]
 
-const handModule = ({ input = 0, run = 0, output = 0, without, importing = false, startTraps = false }: HandModule = {}): Uint8Array => {
+const handModule = ({ input = 0, run = 0, output = 0, without, importing = false, startTraps = false, unreadable = false }: HandModule = {}): Uint8Array => {
   const first = importing ? 1 : 0
   const types = [[0x60, 1, I32, 1, I32], [0x60, 0, 1, I32], [0x60, 0, 0]]
   const exported = [
@@ -47,13 +52,13 @@ const handModule = ({ input = 0, run = 0, output = 0, without, importing = false
     ...(importing ? section(2, vector([[...name('env'), ...name('now'), 0, 1]])) : []),
     ...section(3, vector([[0], [1], [1], ...(startTraps ? [[2]] : [])])),
     ...section(5, vector([[1, 1, 1]])),
-    ...section(6, vector([[I32, 1, ...constant(0), END]])),
+    ...section(6, vector([unreadable ? VECTOR : COUNTER])),
     ...section(7, vector(exported)),
     ...(startTraps ? section(8, [first + 3]) : []),
     ...section(10, vector([
       body(constant(input)),
-      body(run === 'out-of-fuel' ? outOfFuel : constant(run)),
-      body(constant(output)),
+      body(instructionsOf(run)),
+      body(instructionsOf(output)),
       ...(startTraps ? [body([UNREACHABLE])] : [])
     ]))
   ])

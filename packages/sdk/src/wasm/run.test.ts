@@ -166,7 +166,7 @@ const full = async (): Promise<unknown[]> => {
 const empty = async (): Promise<unknown[]> => [false, 0, '', '', '', [], [], [], []]
 
 describe('running a WebAssembly build', () => {
-  it.fails.each([
+  it.each([
     { type: 'boolean', which: 0, values: full, expected: [1] },
     { type: 'number', which: 1, values: full, expected: float64(-1.5) },
     { type: 'string', which: 2, values: full, expected: [...utf8('Žluť')] },
@@ -188,7 +188,7 @@ describe('running a WebAssembly build', () => {
     expect([...bytes]).toEqual(expected)
   }, BUILDING_MS)
 
-  it.fails('SDK.RENDER-5: children run first, in the order of the slot', async () => {
+  it('SDK.RENDER-5: children run first, in the order of the slot', async () => {
     const say = await built(SAY, WORD)
     const inner = prebuiltNode('Frame', { inner: [wasmNode(say, { values: ['a'] })] }, ['inner'])
     const node = wasmNode(await built(JOIN, CARDS), { values: [[inner, wasmNode(say, { values: ['b'] })]], slots: [0] })
@@ -200,7 +200,7 @@ describe('running a WebAssembly build', () => {
     expect(textOf(bytes)).toBe('[a]b')
   }, BUILDING_MS)
 
-  it.fails('SDK.RENDER-5: a prebuilt component gets its slots as bytes', async () => {
+  it('SDK.RENDER-5: a prebuilt component gets its slots as bytes', async () => {
     const leaf = wasmNode(await built(SAY, WORD), { values: ['x'] })
     const Score = vi.fn((_props: Record<string, unknown>) => utf8('scored'))
     const node = prebuiltNode('Score', { title: 'Hi', body: [leaf] }, ['body'])
@@ -212,7 +212,7 @@ describe('running a WebAssembly build', () => {
     expect(Score).toHaveBeenCalledWith({ title: 'Hi', body: [utf8('x')] })
   }, BUILDING_MS)
 
-  it.fails('SDK.RENDER-5: passthrough reaches every module, and is empty when absent', async () => {
+  it('SDK.RENDER-5: passthrough reaches every module, and is empty when absent', async () => {
     const code = await built(ECHO, CARDS)
     const node = wasmNode(code, { values: [[wasmNode(code, { values: [[]], slots: [0] })]], slots: [0] })
 
@@ -241,6 +241,7 @@ describe('running a WebAssembly build', () => {
     { name: 'a lacking export', node: () => written({ without: 'run' }), reason: /^module-evaluation-failed: ./ },
     { name: 'a stop with exhausted 0', node: () => compiled(PAST_END), reason: /^component-threw: RuntimeError: ./ },
     { name: 'a stop while the instance is made', node: () => written({ startTraps: true }), reason: /^component-threw: RuntimeError: ./ },
+    { name: 'a stop with an exhausted that cannot be read', node: () => written({ run: 'stops', unreadable: true }), reason: /^component-threw: RuntimeError: ./ },
     { name: 'an address outside the memory', node: () => written({ input: 65534 }), reason: /^component-threw: ./ },
     { name: 'a throwing prebuilt component', node: score, components: { Score: () => { throw new Error('boom') } }, reason: /^component-threw: Error: boom$/ },
     { name: 'another platform', node: () => dynamicNode('Web'), reason: /^unsupported-platform: web-esmodule$/ },
@@ -248,13 +249,13 @@ describe('running a WebAssembly build', () => {
     { name: 'no bytes', node: score, components: { Score: () => 'bytes' }, reason: /^component-returned-no-bytes: 'Score'$/ }
   ]
 
-  it.fails.each(FAULTS)('SDK.RENDER-5: a fault of the outer node: $name', async ({ node, components, reason }) => {
+  it.each(FAULTS)('SDK.RENDER-5: a fault of the outer node: $name', async ({ node, components, reason }) => {
     const running = runWasm(await node(), { components })
 
     expect((await failureOf(running)).message).toMatch(reason)
   }, BUILDING_MS)
 
-  it.fails('SDK.RENDER-5: a fault below leaves that node out', async () => {
+  it('SDK.RENDER-5: a fault below leaves that node out', async () => {
     const say = await built(SAY, WORD)
     const ceilings = limited({ maxFuel: 1000 })
     const endless = wasmNode(await built(ENDLESS, [], ceilings), { name: 'Endless', ceilings })
@@ -269,18 +270,19 @@ describe('running a WebAssembly build', () => {
     expect(onfailure).toHaveBeenCalledWith({ component: 'Endless', reason: 'guard-exhausted: fuel (limit 1000)' })
   }, BUILDING_MS)
 
-  it.fails.each([
+  it.each([
     { name: 'input beyond the end', module: { input: 65534 } },
     { name: 'output beyond the end', module: { run: 4, output: 65534 } },
     { name: 'a length beyond the end', module: { run: 70_000 } },
-    { name: 'a negative address', module: { run: 4, output: -8 } }
+    { name: 'a negative address', module: { run: 4, output: -8 } },
+    { name: 'one of a module that claims to be exhausted', module: { run: 'claims-fuel' as const, output: 65534 } }
   ])('SDK.RENDER-5: an address outside the memory is refused: $name', async ({ module }) => {
     const running = runWasm(written(module))
 
     expect((await failureOf(running)).message).toMatch(/^component-threw: ./)
   })
 
-  it.fails('SDK.RENDER-5: the memory is taken anew when it grew', async () => {
+  it('SDK.RENDER-5: the memory is taken anew when it grew', async () => {
     const value = 'x'.repeat(200_000)
     const node = wasmNode(await built(GROWING, WORD), { values: [value] })
 
@@ -315,7 +317,7 @@ describe('running a WebAssembly build', () => {
     return { count: () => count }
   }
 
-  it.fails('SDK.RENDER-5: a module is compiled once for each publication', async () => {
+  it('SDK.RENDER-5: a module is compiled once for each publication', async () => {
     const say = await built(SAY, WORD)
     const placed = (publicationId: string, word: string) =>
       wasmNode(say, { uid: 'counted', publicationId, values: [word] })
@@ -330,7 +332,20 @@ describe('running a WebAssembly build', () => {
     expect(compilations.count()).toBe(2)
   }, BUILDING_MS)
 
-  it.fails('SDK.RENDER-5: a run does not see the one before', async () => {
+  it('SDK.RENDER-5: a compilation that failed is tried again', async () => {
+    const real = WebAssembly.compile
+    vi.spyOn(WebAssembly, 'compile').mockRejectedValueOnce(new Error('no memory')).mockImplementation(real)
+    const node = written({ run: 0 })
+
+    expect((await failureOf(runWasm(node))).message).toBe('module-evaluation-failed: Error: no memory')
+    expect(await runWasm(node)).toHaveLength(0)
+  })
+
+  it('SDK.RENDER-5, WASM.MODULE-1: a result of no bytes is not asked for', async () => {
+    expect(await runWasm(written({ run: 0, output: 'stops' }))).toHaveLength(0)
+  })
+
+  it('SDK.RENDER-5: a run does not see the one before', async () => {
     const node = wasmNode(await built(COUNTING))
 
     const first = await runWasm(node)

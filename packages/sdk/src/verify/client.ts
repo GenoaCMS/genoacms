@@ -52,7 +52,8 @@ interface VerifierOptions {
   /** How documents are read. See `Source`. */
   source: Source
   /**
-   * Platforms this consumer can execute, defaulting to `web-esmodule`.
+   * Platforms this consumer can execute, defaulting to `web-esmodule`. Of a publication's builds the
+   * one for the first of these it has is taken.
    *
    * Configurable because where a component runs is the consumer's choice — verifying on a server and
    * executing in a browser is as valid as doing both in one place — and a runtime that can run

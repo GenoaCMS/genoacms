@@ -942,11 +942,19 @@ describe('which build a node gets', () => {
     expect(await chosenBuild(row)).toEqual(buildOf(row.expected))
   })
 
-  it.fails.each(builds.filter(row => !chosenByTheVerifier(row)))('SDK.RESOLVE-5: which build a node gets: $name', async row => {
+  it.each(builds.filter(row => !chosenByTheVerifier(row)))('SDK.RESOLVE-5: which build a node gets: $name', async row => {
     expect(await chosenBuild(row)).toEqual(buildOf(row.expected))
   })
 
-  it.fails('SDK.RESOLVE-5: one publication gives two nodes different builds', async () => {
+  it('SDK.RESOLVE-5: under another platform a node gets a build that is not bound to its own', async () => {
+    const platforms = [WEB, 'wasm']
+
+    const underWeb = childrenIn(valueOf(await resolveFor(verifierFor(platforms), holding('web', pinned('wasm', { Body: [] })), {}, platforms)))
+
+    expect(underWeb.map(child => child.executable)).toEqual([wasmBuild])
+  })
+
+  it('SDK.RESOLVE-5: one publication gives two nodes different builds', async () => {
     const platforms = [WEB, 'wasm']
     const tree = holding('frame', holding('web', pinned('both')), holding('wasm', pinned('both')))
 
@@ -965,7 +973,7 @@ describe('which build a node gets', () => {
     reason: `publication-unsupported-platform: this SDK runs ${runs}, and this publication was built for ${built}`
   })
 
-  it.fails.each([
+  it.each([
     { name: 'web under wasm', platforms: [WEB, 'wasm'], tree: () => holding('wasm', pinned('web', { Body: [] })), runs: 'wasm', built: WEB }
   ])('SDK.RESOLVE-5, SDK.RESOLVE-1: no build for a node: $name', async ({ platforms, tree, runs, built }) => {
     expect(await noBuild(platforms, tree)).toEqual(refusal(runs, built))
@@ -979,7 +987,7 @@ describe('which build a node gets', () => {
 
   const reference = (collection: string) => ({ collection, id: '1' })
 
-  it.fails('SDK.RESOLVE-5, SDK.RESOLVE-3: references stay under another platform', async () => {
+  it('SDK.RESOLVE-5, SDK.RESOLVE-3: references stay under another platform', async () => {
     const platforms = [WEB, 'wasm']
     release(releaseOf('wasm', [RELATED, BODY], [wasmBuild]))
     release(releaseOf('frame', [RELATED]))
@@ -1045,7 +1053,7 @@ describe('which build a node gets', () => {
     expect(await resolving).toEqual({ ok: false, reason: 'first-fault' })
   })
 
-  it.fails('SDK.RESOLVE-2: components below another platform are not missing', () => {
+  it('SDK.RESOLVE-2: components below another platform are not missing', () => {
     const under = prebuiltNode('Under')
     const module = builtFor(dynamicNode('Module', [[under]], [0]), 'wasm')
     const root = dynamicNode('Root', [[module, prebuiltNode('Beside')]], [0]) as unknown as ResolvedNode

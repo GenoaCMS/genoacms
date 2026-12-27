@@ -414,7 +414,7 @@ describe('a runtime component in Vue', () => {
 
   const holdingModule = () => gallery([moduleNode()], [card('three')])
 
-  it.fails('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
+  it('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
     const genoa = await hoistedWith(PixelCanvas)
 
     const { target } = await show(genoa, holdingModule(), { passthrough: { locale: 'cs' } })
@@ -426,7 +426,7 @@ describe('a runtime component in Vue', () => {
     expect(canvas.getAttribute('data-onfailure')).toBe('function')
   })
 
-  it.fails('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
+  it('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
     const genoa = await hoistedWith(defineComponent({ setup () { throw new Error('broken') } }))
     const onfailure = vi.fn()
 
@@ -437,7 +437,7 @@ describe('a runtime component in Vue', () => {
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'three'])
   })
 
-  it.fails('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
+  it('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
     const genoa = await hoistedWith(PixelCanvas)
     const gone = vi.fn()
     const { target, current } = await show(genoa, holdingModule(), { passthrough: { gone } })

@@ -1,15 +1,16 @@
 import { Verifier, type Source, type VerifierOptions } from './verify/client.js'
+import { WEB_ESMODULE } from './verify/publication.js'
 import { grantedFetch, type Grants } from './execute/grants.js'
 import {
   renderCompositionNode, viewComposition,
-  type PrebuiltComponents, type RenderCallOptions, type RenderSettings, type Rendered
+  type PrebuiltComponents, type RenderCallOptions, type RenderSettings, type Rendered, type RuntimeFunction
 } from './execute/render.js'
 import { readComposition, type Composition } from './composition.js'
 import { createDraftBoard, type DraftBoard, type ShowDraft } from './preview/board.js'
 import { openChannel, requireOrigin, type OpenChannel, type PreviewOptions } from './preview/channel.js'
 import { createSelectionBoard, type SelectionBoard } from './preview/selection.js'
 import type { Accepting } from './preview/accept.js'
-import type { ComponentRenderer, Viewed } from './execute/renderer.js'
+import { isRenderer, registeredRuntimes, type ComponentRenderer, type Viewed } from './execute/renderer.js'
 import type { DocumentResolvers } from './execute/resolve.js'
 import type { ModuleLoader } from './execute/module.js'
 
@@ -17,6 +18,11 @@ import type { ModuleLoader } from './execute/module.js'
 interface RenderingOptions {
   /** The site's own components: a record of functions by publication name, or a renderer. */
   components?: PrebuiltComponents | ComponentRenderer
+  /**
+   * How a build for another platform than `web-esmodule` is shown, by platform, beside a record of components.
+   * A renderer brings its own.
+   */
+  runtimes?: Record<string, RuntimeFunction>
   /** What components written in the CMS are given. */
   grants?: Grants
   /** How source text becomes a module. */
@@ -29,6 +35,11 @@ interface ReadingOptions extends RenderingOptions, Omit<VerifierOptions, 'source
   storage: Source
   /** How the consumer's own documents are read, keyed by collection name. */
   documents?: DocumentResolvers
+  /**
+   * The platforms whose builds are read, `web-esmodule` and then those of the runtimes when absent. A server
+   * that only reads, for a browser that renders, names them.
+   */
+  platforms?: readonly string[]
 }
 
 /** A hoisted SDK that renders compositions. */
@@ -65,9 +76,10 @@ const passthroughFor = (
 ): Record<string, unknown> => call === undefined ? hoisted : { ...hoisted, ...call }
 
 const settingsFor = (
-  { components = {}, grants = {}, loader }: RenderingOptions, call: RenderCallOptions = {}
+  { components = {}, runtimes, grants = {}, loader }: RenderingOptions, call: RenderCallOptions = {}
 ): RenderSettings => ({
   components,
+  runtimes,
   passthrough: passthroughFor(grants.passthrough, call.passthrough),
   document: grants.document,
   fetch: grantedFetch(grants.fetch),
@@ -108,27 +120,37 @@ const previewing = (accepting: Omit<Accepting, 'isOpen'> & { selection: Selectio
   return { preview, selectNode }
 }
 
-const readingGenoa = async (
-  { storage, documents = {}, rootPublicKey, platforms, minimumRegistrySequence, ...rendering }: ReadingOptions
-): Promise<ReadingGenoa> => {
+// SDK.INIT-1, SDK.RESOLVE-5
+const platformsOf = ({ platforms, components, runtimes }: ReadingOptions): readonly string[] => {
+  if (platforms !== undefined) return platforms
+  const others = registeredRuntimes(components, runtimes).filter(platform => platform !== WEB_ESMODULE)
+  return [WEB_ESMODULE, ...others]
+}
+
+const readingGenoa = async (options: ReadingOptions): Promise<ReadingGenoa> => {
+  const { storage, documents = {}, rootPublicKey, minimumRegistrySequence, ...rendering } = options
+  const platforms = platformsOf(options)
   const verifier = new Verifier({ rootPublicKey, platforms, minimumRegistrySequence, source: storage })
   await requireTrustedRegistry(verifier)
   const board = createDraftBoard()
   const selection = createSelectionBoard()
   let selecting: Genoa['selectNode'] = () => {}
   const genoa = renderingGenoa(rendering, board, (composition, nodeUid) => { selecting(composition, nodeUid) }, selection)
-  const { preview, selectNode } = previewing({ verifier, documents, board, selection, view: composition => genoa.view(composition) })
+  const { preview, selectNode } = previewing({ verifier, documents, platforms, board, selection, view: composition => genoa.view(composition) })
   selecting = selectNode
   return {
     ...genoa,
     verifier,
-    composition: async name => await readComposition(verifier, name, documents),
+    composition: async name => await readComposition(verifier, name, documents, platforms),
     preview
   }
 }
 
 const isHalfConfigured = ({ rootPublicKey, storage }: Partial<ReadingOptions>): boolean =>
   (rootPublicKey === undefined) !== (storage === undefined)
+
+const bringsRuntimesTwice = ({ components, runtimes }: RenderingOptions): boolean =>
+  runtimes !== undefined && isRenderer(components)
 
 /**
  * The one place a site configures the SDK.
@@ -144,6 +166,8 @@ async function hoistGenoa (options: ReadingOptions | RenderingOptions): Promise<
   if (isHalfConfigured(options as Partial<ReadingOptions>)) {
     throw new TypeError('rootPublicKey and storage are given together or not at all')
   }
+  // SDK.RENDER-4
+  if (bringsRuntimesTwice(options)) throw new TypeError('a renderer brings its own runtimes')
   return 'storage' in options && options.storage !== undefined
     ? await readingGenoa(options)
     : renderingGenoa(options)

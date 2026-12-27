@@ -18,7 +18,15 @@ const GCP_ARCHIVE_TESTS = 'src/deployment/archive.test.ts'
 const AWS_STAGE_TESTS = 'src/deployment/stage.test.ts'
 const CLI_MAIN_TESTS = 'src/main.test.js'
 const SDK_LIQUID_TESTS = 'src/execute/liquid.test.ts'
-const INTEGRATION_TESTS = { '@genoacms/adapter-gcp': GCP_ARCHIVE_TESTS, '@genoacms/adapter-aws': AWS_STAGE_TESTS, '@genoacms/cli': CLI_MAIN_TESTS, '@genoacms/sdk': SDK_LIQUID_TESTS }
+const SDK_WASM_TESTS = 'src/wasm/run.test.ts'
+const TS_WASM_TESTS = 'src/wasm/**'
+const INTEGRATION_TESTS = {
+  '@genoacms/adapter-gcp': [GCP_ARCHIVE_TESTS],
+  '@genoacms/adapter-aws': [AWS_STAGE_TESTS],
+  '@genoacms/cli': [CLI_MAIN_TESTS],
+  '@genoacms/sdk': [SDK_LIQUID_TESTS, SDK_WASM_TESTS],
+  '@genoacms/language-adapter-ts': [TS_WASM_TESTS]
+}
 const EXCLUDED_FROM_UNIT = new Set(['@genoacms/conformance'])
 const SVELTEKIT_PACKAGES = { '@genoacms/core': 'genoa.config/test.ts' }
 // docs/README.md, Testing and release
@@ -39,7 +47,7 @@ function unitRuns () {
     .map(({ dir, manifest }) => ({
       dir,
       sveltekitConfig: SVELTEKIT_PACKAGES[manifest.name],
-      args: ['--exclude', REAL_SERVICE_TESTS, '--exclude', END_TO_END_TESTS, ...(manifest.name in INTEGRATION_TESTS ? ['--exclude', INTEGRATION_TESTS[manifest.name]] : [])]
+      args: ['--exclude', REAL_SERVICE_TESTS, '--exclude', END_TO_END_TESTS, ...(INTEGRATION_TESTS[manifest.name] ?? []).flatMap(tests => ['--exclude', tests])]
     }))
 }
 
@@ -78,7 +86,8 @@ const RUNS = {
     { dir: 'packages/adapter-gcp', args: [GCP_ARCHIVE_TESTS] },
     { dir: 'packages/adapter-aws', args: [AWS_STAGE_TESTS] },
     { dir: 'packages/cli', args: [CLI_MAIN_TESTS] },
-    { dir: 'packages/sdk', args: [SDK_LIQUID_TESTS] }
+    { dir: 'packages/sdk', args: [SDK_LIQUID_TESTS, SDK_WASM_TESTS] },
+    { dir: 'packages/language-adapter-ts', args: ['src/wasm/'] }
   ],
   conformance: () => [
     { dir: 'packages/conformance', args: [] },

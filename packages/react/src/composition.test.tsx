@@ -54,10 +54,15 @@ const inAct = async (work: () => unknown): Promise<void> => {
 
 const roots: Root[] = []
 
-const show = async (element: ReactNode) => {
+const attached = () => {
   const target = document.body.appendChild(document.createElement('div'))
   const root = createRoot(target)
   roots.push(root)
+  return { target, root }
+}
+
+const show = async (element: ReactNode) => {
+  const { target, root } = attached()
   await inAct(() => root.render(element))
   return { target, root }
 }
@@ -382,7 +387,7 @@ describe('a runtime component in React', () => {
 
   const holdingModule = () => gallery([moduleNode()], [card('three')])
 
-  it.fails('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
+  it('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
     const genoa = await hoistedWith(PixelCanvas)
 
     const { target } = await show(await shown(genoa, holdingModule(), { passthrough: { locale: 'cs' } }))
@@ -394,18 +399,19 @@ describe('a runtime component in React', () => {
     expect(canvas.getAttribute('data-onfailure')).toBe('function')
   })
 
-  it.fails('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
+  it('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
     const genoa = await hoistedWith(() => { throw new Error('broken') })
     const onfailure = vi.fn()
 
-    const { target } = await show(await shown(genoa, holdingModule(), { onfailure }))
+    const { target, root } = attached()
+    root.render(await shown(genoa, holdingModule(), { onfailure }))
 
     await vi.waitFor(() => expect(onfailure)
       .toHaveBeenCalledWith({ component: 'Pixels', reason: 'component-threw: Error: broken' }))
     expect(textsOf(target, PARTS)).toEqual(['Voyage', 'three'])
   })
 
-  it.fails('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
+  it('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
     const genoa = await hoistedWith(PixelCanvas)
     const gone = vi.fn()
     const { target, root } = await show(await shown(genoa, holdingModule(), { passthrough: { gone } }))

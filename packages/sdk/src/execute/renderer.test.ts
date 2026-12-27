@@ -242,7 +242,7 @@ describe('a renderer\'s runtimes', () => {
     mountRuntime
   } as never)
 
-  it.fails('SDK.RENDER-3: a renderer mounts a runtime', async () => {
+  it('SDK.RENDER-3: a renderer mounts a runtime', async () => {
     const unmount = vi.fn()
     const mountRuntime = vi.fn((_component: string, _props: Record<string, unknown>, _host: Element, _view: View) => unmount)
     const genoa = await hoistGenoa({ components: runtimeRenderer(mountRuntime) } as never) as any
@@ -264,14 +264,14 @@ describe('a renderer\'s runtimes', () => {
     expect(unmount).toHaveBeenCalledTimes(1)
   })
 
-  it.fails('SDK.RENDER-3: runtimes need mountRuntime', () => {
+  it('SDK.RENDER-3: runtimes need mountRuntime', () => {
     const define = (): unknown => defineRenderer({ components: {}, mount: () => {}, runtimes: { wasm: 'PixelCanvas' } } as never)
 
     expect(define).toThrow(TypeError)
     expect(define).toThrow(/^runtimes need mountRuntime$/)
   })
 
-  it.fails('SDK.RENDER-3: a mountRuntime that throws leaves the node out', async () => {
+  it('SDK.RENDER-3: a mountRuntime that throws leaves the node out', async () => {
     const mountRuntime = (): never => { throw new Error('broken mount') }
     const components = runtimeRenderer(mountRuntime, { Good: 'Good' })
     const genoa = await hoistGenoa({ components, loader: sectionLoader } as never) as any

@@ -30,6 +30,10 @@
     "./verify": {
       "import": "./dist/verify/index.js",
       "types": "./dist/verify/index.d.ts"
+    },
+    "./wasm": {
+      "import": "./dist/wasm/index.js",
+      "types": "./dist/wasm/index.d.ts"
     }
   },
   "sideEffects": false,

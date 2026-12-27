@@ -10,8 +10,8 @@ The body is written in TypeScript's syntax and compiled by [AssemblyScript](http
 0.28.21, a strict subset of TypeScript with a standard library of its own. Its documentation describes the
 newest version, which may differ.
 
-A website does not show such a component yet. Until the SDK can run it, a site refuses its composition with
-`publication-unsupported-platform`.
+A website shows such a component once it says how: see
+[components for other platforms](/guide/consumer/#Components-for-other-platforms).
 
 ## Adding the target
 

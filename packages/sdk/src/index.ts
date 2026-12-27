@@ -21,9 +21,9 @@ export { defineRenderer } from './execute/renderer.js'
 export { componentsUsed, missingComponents } from './execute/resolve.js'
 export { loadModule, entryFunction, defaultLoader } from './execute/module.js'
 export type {
-  Rendered, RenderOptions, RenderCallOptions, PrebuiltComponents, ComponentFunction, NodeFailure
+  Rendered, RenderOptions, RenderCallOptions, PrebuiltComponents, ComponentFunction, RuntimeFunction, NodeFailure
 } from './execute/render.js'
-export type { ComponentRenderer, CompositionView, Viewed, Unmount } from './execute/renderer.js'
+export type { ComponentRenderer, RuntimeProps, CompositionView, Viewed, Unmount } from './execute/renderer.js'
 export type { Grants } from './execute/grants.js'
 export type {
   ResolvedNode, ResolvedNodeBase, ResolvedPrebuiltNode, ResolvedDynamicNode, ResolvedValue,

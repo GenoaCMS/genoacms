@@ -10,6 +10,7 @@ import type { DraftBoard, DraftComposition } from './board.js'
 interface Accepting {
   verifier: Verifier
   documents: DocumentResolvers
+  platforms: readonly string[]
   board: DraftBoard
   view: (composition: DraftComposition) => Viewed
   isOpen: () => boolean
@@ -34,9 +35,9 @@ const boardRefusal = (board: DraftBoard, { name, signedAt }: CompositionDraft): 
 
 // SDK.RESOLVE-1, SDK.RESOLVE-3
 const resolvedDraft = async (
-  { verifier, documents }: Accepting, { name, root }: CompositionDraft
+  { verifier, documents, platforms }: Accepting, { name, root }: CompositionDraft
 ): Promise<Read<DraftComposition>> => {
-  const composition = await compositionOfTree(verifier, name, root, documents)
+  const composition = await compositionOfTree(verifier, name, root, documents, platforms)
   return composition.ok ? { ok: true, value: composition } : { ok: false, reason: composition.reason }
 }
 

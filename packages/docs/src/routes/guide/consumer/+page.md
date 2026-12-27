@@ -43,10 +43,12 @@ your components are React, Vue or Svelte components, see [framework packages](#F
 | :--- | :--- |
 | `rootPublicKey`, `storage` | How compositions are read. Given together, or not at all |
 | `components` | Your own components: functions by publication name, or a framework package's renderer |
+| `runtimes` | How builds for [other platforms](#Components-for-other-platforms) are shown, beside a record of components |
 | `documents` | How your own documents are read: one resolver per collection |
 | `grants` | What components written in the CMS are given: `fetch`, `passthrough`, `document` |
 | `loader` | How a bundle's source text becomes a module |
-| `platforms`, `minimumRegistrySequence` | As a `Verifier` takes them |
+| `platforms` | The platforms whose builds are read: `web-esmodule` and those of your runtimes when absent |
+| `minimumRegistrySequence` | As a `Verifier` takes it |
 
 Without `rootPublicKey` and `storage` nothing is read and the hoisted SDK only renders. A composition is
 plain data, so a server can read it and send it to a browser that renders it. The browser then
@@ -500,6 +502,142 @@ Because that is what it is. If your application handles data a component must ne
 of the component's attributes and out of `passthrough` — that boundary is the one you control.
 :::
 
+## Components for other platforms
+
+A component written in the CMS can be [built for `wasm`](/guide/wasm/) too. Such a module returns bytes, and
+only your application knows what they mean: pixels, a sound, a level of a game. So you tell the SDK once,
+for each platform, how such a build becomes something on the page.
+
+With a framework package, you give it a component of your framework, in `runtimes`:
+
+```ts
+// src/genoa.ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { svelte } from '@genoacms/svelte'
+import Hero from './components/Hero.svelte'
+import Article from './components/Article.svelte'
+import PixelCanvas from './components/PixelCanvas.svelte'
+import { myRootKey } from './rootKey'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage: httpSource('https://cdn.example.com'),
+  components: svelte({ Hero, Article }, { runtimes: { wasm: PixelCanvas } })
+})
+```
+
+`react(…)` and `vue(…)` take the same second argument. The component gets three props:
+
+| Prop | |
+| :--- | :--- |
+| `node` | The resolved node, with everything below it |
+| `passthrough` | The `passthrough` of the render |
+| `onfailure` | Reports a node that failed, as `{ component, reason }` |
+
+`runWasm`, from `@genoacms/sdk/wasm`, runs the module and everything below it, and answers its bytes. This
+component draws the [skin](/guide/wasm/#A-body) of 16 by 16 pixels:
+
+```svelte
+<!-- src/components/PixelCanvas.svelte -->
+<script lang="ts">
+  import type { RuntimeProps } from '@genoacms/sdk'
+  import { runWasm } from '@genoacms/sdk/wasm'
+
+  const { node, passthrough, onfailure }: RuntimeProps = $props()
+
+  const failed = (error: Error) => { onfailure({ component: node.component, reason: error.message }) }
+
+  const draw = (pixels: Uint8Array) => (canvas: HTMLCanvasElement) => {
+    const image = new ImageData(new Uint8ClampedArray(pixels), 16, 16)
+    canvas.getContext('2d')?.putImageData(image, 0, 0)
+  }
+</script>
+
+{#await runWasm(node, { passthrough: passthrough.frame as Uint8Array | undefined, onfailure }).catch(failed) then pixels}
+  {#if pixels}<canvas width="16" height="16" {@attach draw(pixels)}></canvas>{/if}
+{/await}
+```
+
+The number of the frame comes from your application, in the `passthrough` of the composition:
+
+```svelte
+<GenoaComposition composition={data.composition} passthrough={{ frame: Uint8Array.of(3) }} />
+```
+
+A site that has no component of this kind imports nothing from `@genoacms/sdk/wasm`, and downloads nothing
+more. What the SDK does with modules is in the [reference](/reference/sdk/#runWasm).
+
+### Without a framework
+
+Give the hoist a function for each platform, beside your other components. It gets the node, and answers a
+DOM node:
+
+```ts
+// src/pixels.ts
+import { hoistGenoa, httpSource, type RuntimeFunction } from '@genoacms/sdk'
+import { runWasm } from '@genoacms/sdk/wasm'
+import { myRootKey } from './rootKey'
+
+export const pixels: RuntimeFunction = async (node, { document, passthrough, onfailure }) => {
+  const bytes = await runWasm(node, { passthrough: passthrough.frame as Uint8Array | undefined, onfailure })
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 16
+  const image = new ImageData(new Uint8ClampedArray(bytes), 16, 16)
+  canvas.getContext('2d')?.putImageData(image, 0, 0)
+  return canvas
+}
+
+export const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage: httpSource('https://cdn.example.com'),
+  runtimes: { wasm: pixels }
+})
+```
+
+```ts
+// src/main.ts
+import { genoa } from './pixels'
+
+const composition = await genoa.composition('home')
+const rendered = await genoa.render(composition, { passthrough: { frame: Uint8Array.of(3) } })
+if (rendered.ok) document.body.append(rendered.value)
+```
+
+A function that throws or answers no DOM node fails its node, as a component does. With a framework
+package's renderer, give `runtimes` to the package and not to the hoist, which refuses both together.
+
+### Reading on a server
+
+A hoist reads builds for `web-esmodule` and for the platforms of its `runtimes`. A server that only reads, for
+a browser that renders, has no runtimes, so name the platforms yourself:
+
+```ts
+import { hoistGenoa, httpSource } from '@genoacms/sdk'
+import { myRootKey } from './rootKey'
+
+export const genoa = await hoistGenoa({
+  rootPublicKey: myRootKey,
+  storage: httpSource('https://cdn.example.com'),
+  platforms: ['web-esmodule', 'wasm']
+})
+```
+
+A site that names no such platform refuses the composition with `publication-unsupported-platform: …`. A
+browser that gets a composition from a server and registers nothing for it answers
+`runtime-not-registered: wasm`.
+
+### Content Security Policy
+
+A browser whose policy limits scripts, with `script-src` or `default-src`, compiles WebAssembly only when the
+policy allows it:
+
+```
+Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
+```
+
+Without it each module fails with `module-evaluation-failed: …`. Add this source to the ones your policy
+already lists.
+
 ## What a resolved composition is
 
 `composition.root` is a tree of `ResolvedNode`, with every publication fetched, every pin checked and every
@@ -525,9 +663,13 @@ interface ResolvedDynamicNode extends ResolvedNodeBase {
   type: 'dynamic'
   values: ResolvedValue[]                 // in parameter order
   slots: number[]                         // the positions that hold child nodes
-  executable: PublishedExecutable
+  executable: PublishedExecutable         // the build this node runs
 }
 ```
+
+Below a node with a build for another platform than `web-esmodule`, the node itself included, a
+document reference stays `{ collection, id }`: your resolvers are not called for it. `missingComponents`
+leaves out the prebuilt components below such a node, because its runtime supplies them.
 
 ## Compositions that reference documents
 
@@ -697,6 +839,7 @@ across loads is yours to add, and needs storage the SDK deliberately does not as
 
 ## Next
 
+- [Components for other platforms](/reference/sdk/) — `runtimes` and `runWasm`, in detail.
 - [Documents a consumer receives](/reference/sdk/documents/) — the exact shapes, field by field.
 - [The attribute vocabulary](/reference/sdk/attributes/) — what a value can be.
 - [What GenoaCMS stores](/guide/storage-layout/) — where these documents live in the bucket.

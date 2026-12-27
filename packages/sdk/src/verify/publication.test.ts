@@ -480,7 +480,7 @@ describe('the order of the platforms a verifier is given', () => {
     return verdict.value.executable?.platform
   }
 
-  it.fails('SDK.PUBLICATION-1: the bundle is chosen in the verifier\'s order', async () => {
+  it('SDK.PUBLICATION-1: the bundle is chosen in the verifier\'s order', async () => {
     expect(await chosen(['web-esmodule', 'wasm'])).toBe('web-esmodule')
     expect(await chosen(['wasm', 'web-esmodule'])).toBe('wasm')
   }, 60_000)

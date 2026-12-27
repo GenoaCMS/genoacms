@@ -74,6 +74,27 @@ if (rendered.ok) {
 Place the node, never its markup: `innerHTML` or `{@html}` would discard every event handler the
 component attached.
 
+## Components for other platforms
+
+A component written in the CMS can be built for another platform than the browser, such as `wasm`. The site says
+how such a build is shown, and a renderer can let it say so with a component of your framework. Take
+the components by platform, and give both of these:
+
+```ts
+const solid = (components, { runtimes } = {}) => defineRenderer({
+  components,
+  runtimes,                                    // by platform
+  mount (component, node, host, view) { /* as above */ },
+  mountRuntime (component, props, host, view) {
+    // put `component` into `host`, with `props` as its props: node, passthrough and onfailure
+    return () => { /* remove what was added */ }
+  }
+})
+```
+
+The rules of `mount` hold. `defineRenderer` throws a `TypeError` for `runtimes` without `mountRuntime`. A renderer that
+gives neither goes on working, and a site cannot register such components with it.
+
 ## Rendering in your framework's own tree
 
 `genoa.render` gives a DOM node. A framework usually wants the composition inside its own component tree, so
