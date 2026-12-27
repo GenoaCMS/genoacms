@@ -3,7 +3,7 @@ type: architecture
 title: Consumer demos
 namespace: DEMOS
 codes: [ARTIFACT, SITE, CONTENT, DEPLOYMENT]
-verified: 9febb11f
+verified: ea57a18c
 ---
 
 # Consumer demos

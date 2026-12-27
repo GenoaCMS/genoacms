@@ -3,7 +3,7 @@ type: architecture
 title: Storage in core
 namespace: STORAGE
 codes: [BUCKET, BROWSER]
-verified: c147779b
+verified: ea57a18c
 ---
 
 # Storage in core

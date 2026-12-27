@@ -3,7 +3,7 @@ type: architecture
 title: Signing in core
 namespace: SIGNING
 codes: [SCREEN, ENVELOPE, REGISTRY, VERIFY, POLICY]
-verified: 52b315c8
+verified: ea57a18c
 ---
 
 # Signing in core
@@ -356,7 +356,7 @@ and then reads its payload by `webhooks.md` WEBHOOKS.EVENT-1, refusing one that 
 answers WEBHOOKS.EVENT-2's digest of a tree, so that a receiver compares it with `treeDigest`. Both are exported
 from `@genoacms/sdk/verify`.
 
-- Test: `packages/sdk/src/verify/pageEvent.test.ts`, `packages/sdk/src/verify/client.test.ts`
+- Test: `packages/sdk/src/verify/compositionEvent.test.ts`, `packages/sdk/src/verify/client.test.ts`
 - Level: unit
 
 ### The security policy

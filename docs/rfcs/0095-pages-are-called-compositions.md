@@ -2,8 +2,8 @@
 type: rfc
 number: 95
 title: Pages are called compositions
-status: draft
-commits: []
+status: auditing
+commits: [38711856, ea57a18c]
 audit: []
 depends: []
 architecture: [architecture/components/README.md, architecture/components/catalog.md, architecture/components/publication.md, architecture/components/compositions.md, architecture/components/build-and-preview.md, architecture/sdk.md, architecture/agent-access.md, architecture/webhooks.md, architecture/signing.md, architecture/authorization.md, architecture/activity.md, architecture/collections.md, architecture/storage.md, architecture/demos.md, architecture/language-adapter-liquid.md]

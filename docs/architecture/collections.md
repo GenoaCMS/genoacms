@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 namespace: COLLECTIONS
 codes: [CATALOG, DOCUMENT, LIST, EDITOR, PICKER]
-verified: 4010a2e2
+verified: ea57a18c
 ---
 
 # Collections
@@ -742,7 +742,7 @@ picker closes its tab
 
 The opener closes its channel when the field unmounts.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 #### COLLECTIONS.PICKER-3 · Applying a selection

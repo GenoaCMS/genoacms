@@ -2,7 +2,7 @@
 type: architecture
 title: Component code and publication
 codes: [CODE, HISTORY, PUBLICATION]
-verified: 0402b88f
+verified: ea57a18c
 ---
 
 # Component code and publication
@@ -190,7 +190,7 @@ last step of `future` and moves it back. Undo with an empty `history` and redo w
 anyway (COMPOSITION-7). The state is written before its history. An absent history is empty, and one whose
 `history` or `future` is not an array is replaced by an empty one, with a console warning.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/entry/history.test.ts`, `packages/core/src/lib/script/undoRedo/index.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/componentHeader/editing.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/composition/entry/history.test.ts`, `packages/core/src/lib/script/undoRedo/index.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.HISTORY-2 · Saves are conditional
@@ -307,7 +307,7 @@ Building it refuses, before signing, when any of these holds:
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
 syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUBLICATION-3's analysis, so both kinds are refused with these messages (PUBLICATION-1). A dynamic component's publication has one executable.
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-5 · Writing a publication
@@ -333,7 +333,7 @@ A pointer read failing with `ObjectNotFoundError` is no pointer; any other stora
 propagates. A stored pointer that is not valid flatted or does not match fails the read with
 `Invalid publication record for component <uid>`.
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-6 · What publishing answers
@@ -356,7 +356,7 @@ composable components. Until they arrive, the slot picker shows `Loading compone
 cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
 message that reaches the browser (`Internal Error` in production through `handleError`).
 
-- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/pages.test.ts` (unverified: e2e fault injection for the loading and failure states)
+- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/CreateComposition.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/compositions.test.ts` (unverified: e2e fault injection for the loading and failure states)
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-8 · Publishing every target

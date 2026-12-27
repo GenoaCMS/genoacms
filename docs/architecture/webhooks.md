@@ -3,7 +3,7 @@ type: architecture
 title: Composition webhooks
 namespace: WEBHOOKS
 codes: [EVENT, DELIVERY, SETTINGS]
-verified: 0bf6d1d4
+verified: ea57a18c
 ---
 
 # Composition webhooks
@@ -106,7 +106,7 @@ resend of it (DELIVERY-3). Each envelope signed has its own `sentAt`.
 `treeDigest` is the SHA-256 of the UTF-8 bytes of the RFC 8785 canonical form of the payload of the
 tree the build wrote (`components.md` COMPONENTS.TREE-1), as 64 lowercase hexadecimal characters.
 
-- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageEvent.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/compositionEvent.test.ts`
 - Level: unit
 
 #### WEBHOOKS.EVENT-3 · The request
@@ -153,7 +153,7 @@ fail with the reason of the last attempt
 Delivering answers `{ delivered: string[], failed: Array<{ url: string, reason: string }> }`, each
 list in the order of the URLs given, each distinct URL once, and throws for none of the failures this statement names.
 
-- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/src/lib/script/webhooks/compositionBuilt.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
 
 #### WEBHOOKS.DELIVERY-2 · The delivery record
@@ -187,7 +187,7 @@ URL. A failure to write the record first sends nothing: every URL fails with
 `[genoacms:webhooks] delivery <deliveryId> ended but its record was not updated: <message>`, and
 leaves the answer as it is.
 
-- Test: `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/src/lib/script/webhooks/records.server.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/compositionBuilt.server.test.ts`, `packages/core/src/lib/script/webhooks/records.server.test.ts`
 - Level: unit
 
 #### WEBHOOKS.DELIVERY-3 · Resending

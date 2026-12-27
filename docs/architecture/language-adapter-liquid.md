@@ -3,7 +3,7 @@ type: architecture
 title: Liquid language adapter
 namespace: LIQUID
 codes: [ADAPTER, TEMPLATE, VALUE, OUTPUT, FILTER]
-verified: 90898467
+verified: ea57a18c
 ---
 
 # Liquid language adapter

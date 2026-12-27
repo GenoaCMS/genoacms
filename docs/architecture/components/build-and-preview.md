@@ -2,7 +2,7 @@
 type: architecture
 title: Building and previewing a composition
 codes: [TREE, PREVIEW]
-verified: 0402b88f
+verified: ea57a18c
 ---
 
 # Building and previewing a composition
@@ -48,7 +48,7 @@ built it nor when. Before writing the tree, building removes the composition's b
 record, and after it writes the record anew (PREVIEW-5). Reading a tree back verifies it; one that does not verify fails with an error
 whose message starts with `compositions/tree-unverifiable:`, and an absent one is none.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/tree/index.test.ts`, `packages/core/src/lib/script/components/composition/tree/io.server.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.TREE-2 · A node of the tree
@@ -69,7 +69,7 @@ type ReadableAttributeValue =
 A node of a component with a pointer carries its `uid` and the pointer's `publicationId`, read when
 the composition is built. A node of a component never published carries neither.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/tree/index.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.TREE-3 · Values in the tree
@@ -88,7 +88,7 @@ until it is built again.
 
 An internal link to a composition with no entry fails the build.
 
-- Test: `packages/core/src/lib/script/markdown.test.ts`, `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/index.test.ts`
+- Test: `packages/core/src/lib/script/markdown.test.ts`, `packages/core/src/lib/script/components/composition/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/components/MarkdownViewer.browser.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/tree/index.test.ts`
 - Level: unit
 
 #### COMPONENTS.TREE-5 · Document references in the tree
@@ -97,7 +97,7 @@ A value of a `documentReference` attribute is in the tree as stored: `Array<{ co
 id: string }>`, in order. Building reads no referenced document and does not check that one
 exists. A consumer reads the references as [`sdk.md`](../sdk.md) SDK.READ-3 says.
 
-- Test: `packages/core/src/lib/script/components/page/tree/index.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/tree/index.test.ts`, `packages/core/src/lib/script/components/composition/tree/dependents.server.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.TREE-6 · Building tells the composition's webhooks
@@ -111,7 +111,7 @@ sends nothing. When a URL failed, the composition editor shows a warning `Built,
 webhooks failed: <url> (<reason>), …. An administrator can resend them on /configuration/webhooks.`,
 naming each URL that failed with its reason.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.TREE-7 · Building checks that components fit
@@ -170,7 +170,7 @@ publication has no pin, and the site refuses such a draft with `node-unpublished
 None of these commands writes anything, records an activity or tells a webhook (TREE-6). A draft is never read
 as a published tree: stored at a tree's path, reading it fails with `compositions/tree-unverifiable:` (TREE-1).
 
-- Test: `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PREVIEW-2 · The preview frame
@@ -197,7 +197,7 @@ Above the frame stands a toolbar. The frame's place is as wide as the area below
 | A drag handle at the frame's edge | The frame takes any width from 280 px to its place's, and the toolbar shows it |
 | `Reload` | The frame loads the preview URL again, and the editor posts a draft to it, also after it had stopped (PREVIEW-3) |
 
-- Test: `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PREVIEW-3 · Sending drafts
@@ -239,7 +239,7 @@ with the preview URL's origin as the target origin. It reads a message only when
 window, its origin equals the preview URL's origin, and its `protocol` is `genoacms.preview.v1`. It
 ignores every other message.
 
-- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/preview/channel.test.ts`, `packages/core/src/lib/script/components/composition/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/script/components/composition/buildRecord.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PREVIEW-4 · What the editor says about the preview
@@ -257,7 +257,7 @@ Below the frame, the editor shows at most one line about the preview:
 | The frame answers after `Preview unavailable` was shown, and before the next draft is posted | No change |
 | `Reload` is pressed, or the preview URL changes to one of another origin | Nothing, until a draft fails or is answered |
 
-- Test: `packages/core/src/lib/script/components/page/preview/channel.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/preview/channel.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/PreviewFrame.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PREVIEW-5 · The build record
@@ -298,7 +298,7 @@ the member `built` of COMPOSITION-19's snapshot and the `Build` button (COMPOSIT
 is not a JSON object with a `contentsDigest` of 64 lowercase hex digits, and when it cannot be read. A composition
 opens all the same.
 
-- Test: `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/buildRecord.server.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 ## Decisions

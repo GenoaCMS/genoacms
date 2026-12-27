@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 namespace: AGENT
 codes: [ACCOUNT, ENDPOINT, TOOL]
-verified: a16ed32d
+verified: ea57a18c
 ---
 
 # Agent access
@@ -310,7 +310,7 @@ network code of Node or of its `fetch`, such as `ECONNREFUSED` or `UND_ERR_CONNE
 `[genoacms:mcp] [<errorId>] <tool> failed`. The answer holds nothing else of the error. A refusal
 is not logged as a failure.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/refusals.test.ts`, `packages/core/src/lib/script/mcp/tools/collections.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/failingService.server.test.ts`, `packages/core/src/lib/script/storage/providers.server.test.ts`, `packages/core/src/lib/script/database/failures.server.test.ts`, `packages/core/src/lib/script/secrets/providers.server.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/protocol.test.ts`, `packages/core/src/lib/script/mcp/refusals.test.ts`, `packages/core/src/lib/script/mcp/tools/collections.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/lib/script/failingService.server.test.ts`, `packages/core/src/lib/script/storage/providers.server.test.ts`, `packages/core/src/lib/script/database/failures.server.test.ts`, `packages/core/src/lib/script/secrets/providers.server.test.ts`
 - Level: unit, e2e
 
 ### Tools
@@ -424,7 +424,7 @@ Only nodes reachable from the root are listed. In this and every other tool that
 existing composition, an unknown composition fails with `compositions/no-such-composition: <name>`. `build_composition` fails the same way
 when the composition links to a composition that does not exist, `<name>` being the missing one.
 
-- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/src/lib/script/components/page/absentPage.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/lib/script/components/composition/absentComposition.test.ts`, `packages/core/src/routes/mcp/server.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-9 · Creating a composition
@@ -435,7 +435,7 @@ them `/`, `\` or a control character, and is not `.` or `..`; another fails with
 `compositions/invalid-name: <name>`. A name already taken fails with `compositions/exists: <name>`. A component
 without a publication fails with `compositions/unpublished-component: <uid>`.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/routes/mcp/server.test.ts`
 - Level: unit, e2e
 
 #### AGENT.TOOL-10 · Adding a node
@@ -448,14 +448,14 @@ that is not of type `components`, `compositions/unpublished-component: <uid>` fo
 publication, `compositions/not-accepted: <name>` for a component whose name the slot's non-empty
 `items.enum` lacks, and `compositions/slot-full: <uid>` when the slot holds `maxItems` nodes.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`
 - Level: unit, e2e
 
 #### AGENT.TOOL-11 · Setting values
 
 `set_values({ composition, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components.md` COMPONENTS.CATALOG-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components.md` COMPONENTS.COMPOSITION-14 (Saving document references). One that does not fails with `compositions/invalid-value: <attribute uid>: <what does not match>`, a permission denial from COMPONENTS.COMPOSITION-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `compositions/slot-not-a-value: <uid>`. Slots change through TOOL-10 (Adding a node), TOOL-12 (Moving a node), and TOOL-13 (Removing a node).
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`
 - Level: unit, e2e
 
 #### AGENT.TOOL-12 · Moving a node
@@ -465,7 +465,7 @@ holding it and inserts it into `slot` of `parent`, at `position`, or at the end,
 `{ version }`. Moving the root, or a node into itself or one of its descendants, fails with
 `compositions/invalid-move: <uid>`; TOOL-10's refusals for the parent, the slot and the component apply.
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-13 · Removing a node
@@ -474,7 +474,7 @@ holding it and inserts it into `slot` of `parent`, at `position`, or at the end,
 the node and every node below it from the composition. Removing the root fails with
 `compositions/invalid-move: <uid>`.
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-14 · The preview URL
@@ -486,7 +486,7 @@ absolute `http:` or `https:` URL with no user name or password. Any other is ref
 is read, and nothing is written. The tool answers a result with `isError: true` and the text
 `compositions/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`.
 
-- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/compositions.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-15 · Building and deleting a composition
@@ -494,7 +494,7 @@ is read, and nothing is written. The tool answers a result with `isError: true` 
 `build_composition({ composition })` builds the stored composition as `components.md` COMPONENTS.TREE-1 does. `delete_composition({ composition })`
 deletes it as COMPONENTS.COMPOSITION-8 does.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/routes/mcp/server.test.ts`
 - Level: unit, e2e
 
 #### AGENT.TOOL-16 · Edits are undoable
@@ -526,7 +526,7 @@ Each tool requires the permissions of the operation it performs, checked by the 
 | `build_composition` | `compositions:read`, `compositions:content_edit`, `compositions:publish` |
 | `delete_composition` | `compositions:delete` |
 
-- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-30 · The webhook URLs
@@ -536,7 +536,7 @@ does, and returns `{ version }`. It fails with COMPONENTS.COMPOSITION-18's reaso
 damaged security policy is an unexpected failure (ENDPOINT-4). It records no step, as `set_preview_url` does
 not (TOOL-16).
 
-- Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
+- Test: `packages/core/src/lib/script/mcp/tools/compositions.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-31 · Targets of a component

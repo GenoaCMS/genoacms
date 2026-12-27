@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 namespace: ACCESS
 codes: [SCREEN, GRANT, MANIFEST, DECLARATION, RESOLUTION, CHANGE, CHECK]
-verified: 0bf6d1d4
+verified: ea57a18c
 ---
 
 # Authorization in core

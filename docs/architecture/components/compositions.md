@@ -2,7 +2,7 @@
 type: architecture
 title: Compositions and the composition editor
 codes: [COMPOSITION]
-verified: 0402b88f
+verified: ea57a18c
 ---
 
 # Compositions and the composition editor
@@ -64,7 +64,7 @@ interface ComponentNode {
 
 A slot's value lists node uids of the same composition.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-2 · Creating a composition
@@ -79,7 +79,7 @@ and answers 307 to `compositions/<name>`. A new node has a value for every attri
 stored header: the schema's `default` when it is truthy, otherwise `false`, `0`, `''`, or `[]` for
 `link`, `storageResource`, `documentReference` and `components`.
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-3 · Opening a composition
@@ -96,7 +96,7 @@ A permission denial propagates (ACCESS.GRANT-5), and any other storage failure p
 Once the composition is open, going to another node of it changes the address without opening the composition again,
 and keeps unsaved edits. A node uid the working copy (COMPOSITION-19) lacks shows the root node.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-4 · Editing a node
@@ -138,7 +138,7 @@ answer is COMPOSITION-19's snapshot of the saved composition. `buildComposition`
 `webhooks`, the outcome of TREE-6. When the entry is written and building fails, it answers
 `{ ok: false, status: 400, reason, saved }`, with `saved` the snapshot of the saved composition.
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-5 · Adding a child node
@@ -151,7 +151,7 @@ The node is inserted at a 0-based `position`, limited to the slot's length, or a
 node offers `Add child`, `Add above` and `Add below` (COMPOSITION-23). Removing a child also removes every node
 below it. Both are stored by the next save (COMPOSITION-4).
 
-- Test: `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-6 · The preview URL and files
@@ -169,7 +169,7 @@ before the entry is read, and nothing is written. The dialog `Edit preview URL:`
 preview URL stored already is not checked again: other actions write it back as stored, and PREVIEW-2
 decides whether it is framed.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`, `packages/core/src/lib/script/components/composition/preview/origin.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-7 · Undoing and redoing a composition
@@ -180,7 +180,7 @@ Without `version`, they answer `{ ok: false, status: 400, reason: 'no-version' }
 COMPOSITION-19's snapshot, its nodes rebuilt from the current headers (COMPOSITION-3). COMPOSITION-20 says when the editor steps its
 own unsaved edits instead.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-8 · Deleting compositions
@@ -198,7 +198,7 @@ remove it is logged as a warning
 the whole selected batch as the sibling set, with the input, refusals and answers of CATALOG-9's
 `deleteSelected`.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`, `packages/core/src/lib/script/components/composition/tree/dependents.server.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-9 · Compositions and the components they use
@@ -206,7 +206,7 @@ the whole selected batch as the sibling set, with the input, refusals and answer
 A composition is not changed when a component it uses changes: reading it applies COMPOSITION-3, and building it
 applies TREE-2. Nothing records on a component which compositions use it, except their published trees.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-10 · Composition permissions
@@ -231,7 +231,7 @@ Each operation requires its permission before writing:
 
 Every action on an existing composition reads its entry first, and so also requires `compositions:read`. Opening `/components/compositions/<name>` also requires `components:read`, PUBLICATION-7 (composable components). Opening `/components/compositions` requires `compositions:read` alone. Without `components:read`, it records no denial, ACTIVITY.RECORD-4 (denials), and offers no component to create a composition from.
 
-- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/lib/script/components/page/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/draft.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
+- Test: `packages/core/evidence/permissionMatrix.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/src/lib/script/components/permissions.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/CreateComposition.browser.test.ts`, `packages/core/src/lib/script/components/composition/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/draft.remote.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-11 · Composition names
@@ -243,7 +243,7 @@ name fails with 400 `{ reason: 'compositions/invalid-name' }`, and with a name a
 409 `{ reason: 'compositions/exists' }`; nothing is written. A composition is created only if no entry of its name
 exists (`ifAbsent`).
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/components/page/buildRecord.server.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/src/lib/script/components/composition/buildRecord.server.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-12 · Editing a link
@@ -255,7 +255,7 @@ one is given. The other kind's member is kept while the editor is open, so switc
 it. Choosing a composition, typing a URL and switching the kind each change the attribute's value. The links of an
 attribute can be reordered by a drag handle, and each has a button to remove it (COMPOSITION-22).
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Link.browser.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Link.browser.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-13 · Opening a composition reads each object once
@@ -269,7 +269,7 @@ answer is COMPOSITION-19's snapshot, and beside it:
 
 Nothing the user does in the editor afterwards opens the composition again or lists the composable components again.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-14 · Saving document references
@@ -291,7 +291,7 @@ the save, with nothing written:
 Every reference on a node that a save adds is new, also when the node was duplicated or pasted (COMPOSITION-21).
 Whether a document of that `id` exists is not checked. COMPOSITION-4 says how a refusal is answered.
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/lib/script/components/page/references.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/lib/script/components/composition/references.server.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-15 · Reading the referenced documents
@@ -307,7 +307,7 @@ the collection's absence (`collection/not-found`, COLLECTIONS.CATALOG-2), or the
 is not an array references nothing, and neither does an entry of one that is not an object whose
 `collection` and `id` are strings.
 
-- Test: `packages/core/src/lib/script/components/page/references.server.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/references.server.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-16 · Picking documents
@@ -328,7 +328,7 @@ selected, in their places. It removes those into `<collection>` no longer select
 `{ collection: <collection>, id }` at the end for each `id` newly selected, in the order selected. An empty
 one changes nothing.
 
-- Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-17 · The referenced documents in the node editor
@@ -353,7 +353,7 @@ In place of the document, a reference shows a warning:
 A reference into a collection that `enum`, when present, lacks also shows `<collection> is no
 longer accepted by this attribute`.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/documents.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/documents.remote.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-18 · A composition's webhook URLs
@@ -378,7 +378,7 @@ principal alone, the node editor's top panel offers `Webhooks`, which opens the 
 URLs`: the URLs, each with `Remove`, an input to add one, and `Save`, which calls
 `setWebhookURLs` and shows `Webhook URLs saved` or the reason.
 
-- Test: `packages/core/src/lib/script/components/page/webhookURLs.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/lib/script/components/page/user.server.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/webhookURLs.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-19 · Composition editor remote commands and unified working draft
@@ -409,7 +409,7 @@ without re-running layout load or discarding unsaved edits. Referenced documents
 lazily via `nodeReferencedDocuments({ composition, nodeUid, version })` only for nodes holding
 `documentReference` attributes.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/editorCommands.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/editorState.browser.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/editorCommands.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/editorState.browser.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-20 · Unsaved changes guard, keyboard shortcuts, and build status
@@ -427,7 +427,7 @@ The composition editor derives `dirty` by comparing the working `contents` again
 | Save button | User holds `compositions:content_edit` or `compositions:structure_edit` | Rendered for either edit role; shows unsaved-changes indicator (`data-dirty="true"`) when `dirty` |
 | Build button | `built` is `false` (PREVIEW-5) | Shows unpublished-changes indicator (`data-unpublished="true"`) |
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/shortcuts.browser.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/shortcuts.browser.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-21 · Moving, duplicating, and pasting nodes
@@ -447,7 +447,7 @@ On `saveComposition`, adding default-valued nodes, moving, reordering, or removi
 `compositions:structure_edit`; any changed value or new node carrying non-default values also requires
 `compositions:content_edit`, plus `db:collection:read` for every `documentReference` on new nodes (COMPOSITION-14).
 
-- Test: `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-22 · Ordered list editing parity
@@ -462,7 +462,7 @@ wrapping the item list in a link. Confirming a picker in `documentReference` (CO
 `storageResource` keeps still-selected items in their existing positions, removes deselected items,
 and appends newly selected items in selection order.
 
-- Test: `packages/core/src/lib/script/components/page/listOrder.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Links.browser.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/listOrder.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/StorageResource.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Links.browser.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-23 · Composition tree outline, breadcrumbs, and node summaries
@@ -489,7 +489,7 @@ Slot rows in the component editor show a leading drag handle, name and summary, 
 Above the component editor, breadcrumbs show the path from the root component to the active
 component for one-click navigation.
 
-- Test: `packages/core/src/lib/script/components/page/summary.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/PageTree.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/treeDrag.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/summary.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/CompositionTree.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/treeDrag.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-24 · Editing a markdown attribute
@@ -497,7 +497,7 @@ component for one-click navigation.
 `Open markdown editor` opens a dialog with the source on the left and a preview on the right, at any width. The preview is as
 high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collections.md`) says. Each change of the source changes the attribute's value.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Markdown.browser.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Markdown.browser.test.ts`
 - Level: unit
 
 #### COMPONENTS.COMPOSITION-25 · Which component fits under which

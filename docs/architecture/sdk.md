@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 namespace: SDK
 codes: [INIT, READ, PUBLICATION, RESOLVE, RENDER, FRAMEWORK, PREVIEW]
-verified: 40fa3c9f
+verified: ea57a18c
 ---
 
 # Consumer SDK
@@ -207,7 +207,7 @@ shown:
 
 An empty array reads as an array of strings.
 
-- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageTree.test.ts`, `packages/sdk/src/page.test.ts`
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/compositionTree.test.ts`, `packages/sdk/src/composition.test.ts`
 - Level: unit
 
 #### SDK.READ-3 · References in a tree
@@ -217,7 +217,7 @@ A value of `data` MAY also be an array of references, each an object with exactl
 read as strings when all its members are strings, as references when all are references, and as
 nodes otherwise. Walking a tree (`walkTree`, `pinnedPublications`) visits nodes only.
 
-- Test: `packages/sdk/src/verify/pageTree.test.ts`
+- Test: `packages/sdk/src/verify/compositionTree.test.ts`
 - Level: unit
 
 #### SDK.READ-4 · A long-lived verifier re-reads the key manifest
@@ -244,7 +244,7 @@ core's resolver does, with the same numbers.
 After a failed or refused read, the next verification that needs a read reads again. Such a read does
 not start the 5,000 ms anew. At most 1,024 ids are recorded absent, the oldest dropped first.
 
-- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/page.test.ts`
+- Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/composition.test.ts`
 - Level: unit
 
 ### Publications
@@ -351,7 +351,7 @@ Resolution refuses the composition with the first fault in depth-first compositi
 A failure to read a document fails the whole resolution (RESOLVE-4). The package root exports no
 function that resolves a tree on its own.
 
-- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/page.test.ts`
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/composition.test.ts`
 - Level: unit
 
 #### SDK.RESOLVE-2 · The prebuilt components a composition needs
@@ -383,7 +383,7 @@ object, as `passthrough` is (INIT-2). A value the tree stores empty is an empty 
 attribute's type, and reaches the component as one. A document is what its resolver answered, so a
 composition crosses a process boundary only as well as its documents do.
 
-- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/page.test.ts`, `packages/sdk/src/preview/channel.test.ts`
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/composition.test.ts`, `packages/sdk/src/preview/channel.test.ts`
 - Level: unit
 
 #### SDK.RESOLVE-4 · Reading a composition by name
@@ -414,7 +414,7 @@ throwing an `UnreachableError`, which the package root exports. Any other error,
 `TypeError` thrown by the site's resolver, makes `genoa.composition` reject with that same error. `name` is
 the name asked for, in a failed composition too.
 
-- Test: `packages/sdk/src/page.test.ts`
+- Test: `packages/sdk/src/composition.test.ts`
 - Level: unit
 
 #### SDK.RESOLVE-5 · Which build a node gets
@@ -660,7 +660,7 @@ A component that `mount` mounted may throw, itself or in a child it renders with
   root too.
 - An error of the first rendering is reported during `mount`, so `failures` holds it (RENDER-3).
 
-- Test: `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
+- Test: `packages/svelte/src/composition.test.ts`, `packages/react/src/composition.test.tsx`, `packages/vue/src/composition.test.ts`
 - Level: unit
 
 #### SDK.FRAMEWORK-2 · `<GenoaComposition>` and `<Children>`
@@ -707,7 +707,7 @@ In a browser, a mounted `<GenoaComposition>` says that `composition.name` is sho
 whether `composition` is `ok` or not. It stops saying so when it is unmounted or given another name. A
 server render says nothing.
 
-- Test: `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
+- Test: `packages/svelte/src/composition.test.ts`, `packages/react/src/composition.test.tsx`, `packages/vue/src/composition.test.ts`
 - Level: unit
 
 ### Preview
@@ -742,7 +742,7 @@ It then refuses with the first of these. A draft is valid as long as its grant i
 | `signedAt` is not a non-negative safe integer (`Number.isSafeInteger`) | `composition-draft-malformed: signedAt` |
 | `root` is not a tree (READ-2) | `composition-draft-malformed: root: <READ-2's reason>` |
 
-- Test: `packages/sdk/src/verify/pageDraft.test.ts`
+- Test: `packages/sdk/src/verify/compositionDraft.test.ts`
 - Level: unit (wanted e2e: core's run frames a site that does not run the SDK)
 
 #### SDK.PREVIEW-2 · The preview channel
@@ -879,7 +879,7 @@ verifies `grant` first, then verifies `candidate` as `genoacms.compositionDraft.
 (`preview-grant-key-mismatch`), and refuses `draft.name !== grant.composition` with
 `preview-grant-wrong-composition: '<name>'`.
 
-- Test: `packages/sdk/src/verify/previewGrant.test.ts`, `packages/sdk/src/verify/pageDraft.test.ts`
+- Test: `packages/sdk/src/verify/previewGrant.test.ts`, `packages/sdk/src/verify/compositionDraft.test.ts`
 - Level: unit
 
 #### SDK.PREVIEW-5 · Interactive node selection and highlight
@@ -918,7 +918,7 @@ element with `[data-genoa-node]` uses `getBoundingClientRect()`, descending thro
 
 The same `highlight` message also updates the selection state in PREVIEW-6.
 
-- Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/execute/render.test.ts`, `packages/svelte/src/page.test.ts`, `packages/react/src/page.test.tsx`, `packages/vue/src/page.test.ts`
+- Test: `packages/sdk/src/preview/channel.test.ts`, `packages/sdk/src/execute/render.test.ts`, `packages/svelte/src/composition.test.ts`, `packages/react/src/composition.test.tsx`, `packages/vue/src/composition.test.ts`
 - Level: unit
 
 #### SDK.PREVIEW-6 · Observing the editor's selection

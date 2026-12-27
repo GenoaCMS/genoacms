@@ -2,7 +2,7 @@
 type: architecture
 title: Component catalog
 codes: [CATALOG]
-verified: 0402b88f
+verified: ea57a18c
 ---
 
 # Component catalog
@@ -97,7 +97,7 @@ Every schema has `title`, `description` and `required`. An unset constraint is a
 `multipleOf`) and composition value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
 `minimum`/`maximum` of `0` are preserved.
 
-- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CATALOG-4 · A valid header
@@ -196,7 +196,7 @@ prebuilt component as CODE-2 does. The registrar's `Delete component` dialog ask
 deletion, type "<name>":`, and its `Yes, delete <name>` stays disabled until the text typed equals
 the component's name.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/composition/tree/dependents.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CATALOG-10 · The compositions that pin a component
@@ -210,7 +210,7 @@ unreadable and does not refuse a deletion (D-12, D-18). The remote query `compos
 answers `{ status: 'success', compositions: [{ name, nodes }], unreadable }`, or `{ status: 'fail', text,
 compositions: [], unreadable: [] }`.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/e2e/pages.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/composition/tree/dependents.server.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CATALOG-11 · Component permissions

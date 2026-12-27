@@ -3,7 +3,7 @@ type: architecture-index
 title: Components and compositions
 namespace: COMPONENTS
 codes: []
-verified: 0402b88f
+verified: ea57a18c
 ---
 
 # Components and compositions
