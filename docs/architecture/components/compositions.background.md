@@ -141,6 +141,30 @@ page. The name is in signed documents and in every consumer's code, so it is cha
 is no longer found. Nothing reads it, and nothing moves it (U-28). A stored role that names an old permission makes the whole roles document
 invalid, so every stored role is lost (ACCESS.MANIFEST-1, ACCESS.MANIFEST-3), and a declared one that does locks everybody out (ACCESS.DECLARATION-1). Commits and changelogs keep the old IDs.
 
+### D-50
+
+**Whether components fit is decided for a parent and its child, not for the composition (COMPOSITION-25, TREE-7).**
+
+```text
+website (prebuilt)
+└─ hero (web)
+   └─ galaxy (wasm)          fits: a website can run it
+      └─ chart (web)         refused: whatever runs galaxy may have no browser
+```
+
+*Why:* U-30. One target for a whole composition would forbid a website to show a `wasm` component. The flag `platformBound` comes from the
+adapter (CONTRACT.D-27), so the rule names no platform.
+*Cost:* a build that is not bound to its platform is taken to run anywhere. With a second such platform beside `wasm`, that has to be looked at again. A component that loses a build can break compositions that hold it. They find out when they are built, and the trees built before go on
+working, because they pin a publication (D-10).
+
+### D-51
+
+**A prebuilt component may stand anywhere (COMPOSITION-25).** Under a component built for `wasm`, the consumer's function has to return bytes (`wasm.md` WASM.CONSUMER-1).
+*Why:* U-31. The parts a native program is made of are its prebuilt components. Refusing them below `wasm` would leave such a program little to
+compose. Only the consumer knows what its function returns.
+*Cost:* the CMS cannot warn an editor who puts a component of the website below a `wasm` one. The preview shows it. Marking the platforms a prebuilt
+component is supplied for can be added later: one without marks would fit anywhere, as now.
+
 ## Closed findings
 
 | # | Finding | State |

@@ -78,6 +78,22 @@ language; a second emitter in core would drift from the one that compiles.
 fixed for the same reason.
 *Cost:* whoever chose the wrong language creates the component again, and places it again on its compositions.
 
+### D-49
+
+**A component is built for several targets, each from a body of its own (CODE-7, PUBLICATION-8).**
+
+```text
+Ghost skin        attributes: color, size          shared by both
+  web-esmodule    const c = dom.element('canvas')  …
+  wasm            const pixels = new Uint8Array(…) …
+```
+
+*Why:* U-29. A body for the web makes DOM nodes, so it would almost never compile for `wasm`. With shared attributes, an editor fills in one
+set of fields, and each consumer gets the build it can run.
+*Cost:* the bodies can drift apart, and nothing compares what they show. One mistake in one target keeps the others from being published, so that a
+publication never lacks a target it says it has. A component published before has to be published again, and
+its undo history is lost. Its code stays (U-32).
+
 ## Closed findings
 
 | # | Finding | State |

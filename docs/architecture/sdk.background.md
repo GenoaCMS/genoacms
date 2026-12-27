@@ -362,6 +362,19 @@ genoa.onselection('sala-3d', focus)
 *Why:* "selection" is symmetric with `selectNode` and `ondraft`, while "highlight" stays the wire message and DOM overlay. Holding the single `{ composition, nodeUid }` beside the draft board lets sites subscribe before `preview` and keep listeners across a reopened channel. Exposing `selectedNode` alongside `onselection` handles the editor sending `highlight` before the debounced draft arrives. Alternatives rejected: an `onhighlight` callback alone (forces every site to store the value to survive late drafts), a subscription on `CompositionView` (recreated per draft), and framework helpers (unnecessary).
 *Cost:* Adding two required members to `Genoa` is breaking for consumers who implement the interface by hand. The SDK does not verify that `nodeUid` exists in the composition tree.
 
+### D-30
+
+**A site says how another runtime becomes a DOM node (RENDER-4, RENDER-5, RESOLVE-5).**
+
+```ts
+components: svelte({ Hero }, { runtimes: { wasm: PixelCanvas } })
+```
+
+*Why:* U-12. The bytes of a component can be pixels, a sound or a text, and only the site knows. One function for each platform keeps the SDK free of
+knowledge about any of them. `runWasm` is a help, not a part of the contract: a site can run the module in its own way.
+*Cost:* a composition with a `wasm` component shows nothing on a site that registers no runtime, and says why. A site whose Content Security
+Policy limits scripts, with `script-src` or `default-src`, has to allow `'wasm-unsafe-eval'`. Two sites can show the same bytes differently.
+
 ## Author decisions
 
 | # | Decision | Where |
@@ -377,6 +390,7 @@ genoa.onselection('sala-3d', focus)
 | U-9 | 2026-12-14, issue #30: The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | U-7; D-10, D-13, D-14, D-15; PREVIEW-1 to PREVIEW-3 |
 | U-10 | 2026-12-15, RFC-0072: Replaces server-signed drafts with browser-signed drafts backed by a 10-minute `genoacms.previewGrant.v1` envelope signed by a subordinate key (breaking change to preview). Preview drafts carry `nodeUid` on each node, exposed through framework context hooks (`useGenoaNode` / `useGenoaNodeUid`) and `genoa.selectNode` with zero wrapper DOM elements, while verified publications are cached in memory. | D-25, D-26, D-27, D-28; INIT-1, READ-2, RESOLVE-1, RENDER-1, FRAMEWORK-1, FRAMEWORK-2, PREVIEW-1, PREVIEW-2, PREVIEW-3, PREVIEW-4, PREVIEW-5 |
 | U-11 | 2026-12-21, issue #61: RFC-0075. The hoisted SDK exposes `genoa.selectedNode(page)` and `genoa.onselection(page, listener)` fed by the existing `highlight` message, so non-DOM renderers can react to editor selection with no protocol change and no framework helpers. | D-29; INIT-1, PREVIEW-6 |
+| U-12 | 2026-12-27, issue #70: how a component of another runtime is shown on a website is the website's to define, with a function or a component of its framework. | D-30; RENDER-4, RENDER-5 |
 
 ## Closed findings
 

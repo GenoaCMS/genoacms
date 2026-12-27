@@ -114,6 +114,19 @@ naming each URL that failed with its reason.
 - Test: `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/actions.test.ts`, `packages/core/src/lib/script/mcp/tools/pages.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
 
+#### COMPONENTS.TREE-7 · Building checks that components fit
+
+Before anything is signed, building applies COMPOSITION-25 to every node, against the publications it is about to pin. It fails with the first refusal
+in depth-first order, `compositions/does-not-fit: …` followed by ` (node <node uid>)`, and writes nothing. A node of a component never
+published has no builds, and is not checked. One published before targets existed is refused (PUBLICATION-8).
+
+A draft (PREVIEW-3) is refused alike, and the editor shows the reason (PREVIEW-4). For that, each of the grant's `publications` and the answer of `resolvePreviewComponentPin`
+(PREVIEW-1) also carry the pointer's `builds` (PUBLICATION-8).
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ### Composition preview
 
 #### COMPONENTS.PREVIEW-1 · The preview grant

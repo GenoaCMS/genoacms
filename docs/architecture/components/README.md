@@ -34,6 +34,7 @@ flowchart LR
   publication -->|pinned publications| build
   build -->|signed documents, drafts| site[Consuming site]
   publication -->|a body, for its code| liquid[Liquid language adapter]
+  publication -->|a body, for wasm| wasm[WebAssembly target]
   publication -->|signed code| site
   liquid -.->|modules that run there| site
   click catalog "catalog.md"
@@ -43,6 +44,7 @@ flowchart LR
   click agent "../agent-access.md"
   click site "../sdk.md"
   click liquid "../language-adapter-liquid.md"
+  click wasm "../wasm.md"
 ```
 
 ### Documents
@@ -50,9 +52,9 @@ flowchart LR
 | Document | Covers | Statements |
 | :-- | :-- | :-- |
 | [Component catalog](catalog.md) | CATALOG | 15 |
-| [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 15 |
-| [Compositions and the composition editor](compositions.md) | COMPOSITION | 24 |
-| [Building and previewing a composition](build-and-preview.md) | TREE, PREVIEW | 10 |
+| [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 17 |
+| [Compositions and the composition editor](compositions.md) | COMPOSITION | 25 |
+| [Building and previewing a composition](build-and-preview.md) | TREE, PREVIEW | 11 |
 
 ### Use cases
 
@@ -82,10 +84,10 @@ flowchart LR
 | # | Use case | Actors | Ways it runs |
 | :-- | :-- | :-- | :-- |
 | J-1 | Describe a component | User | [J-1a](catalog.md#componentsj-1a--a-user-registers-a-component-and-gives-it-attributes) A user registers a component and gives it attributes<br/>[J-1b](catalog.md#componentsj-1b--a-user-undoes-and-redoes-a-change-of-the-header) A user undoes and redoes a change of the header<br/>[J-1c](catalog.md#componentsj-1c--a-user-limits-a-document-reference-to-some-collections) A user limits a document reference to some collections<br/>[J-1d](catalog.md#componentsj-1d--a-user-sets-prop-names-on-a-component) A user sets prop names on a component |
-| J-2 | Code a dynamic component | User | [J-2a](publication.md#componentsj-2a--a-user-codes-a-dynamic-component) A user codes a dynamic component<br/>[J-2b](publication.md#componentsj-2b--a-user-leaves-the-code-editor-with-unsaved-changes) A user leaves the code editor with unsaved changes<br/>[J-2c](publication.md#componentsj-2c--two-editors-save-the-same-body) Two editors save the same body |
+| J-2 | Code a dynamic component | User | [J-2a](publication.md#componentsj-2a--a-user-codes-a-dynamic-component) A user codes a dynamic component<br/>[J-2b](publication.md#componentsj-2b--a-user-leaves-the-code-editor-with-unsaved-changes) A user leaves the code editor with unsaved changes<br/>[J-2c](publication.md#componentsj-2c--two-editors-save-the-same-body) Two editors save the same body<br/>[J-2d](publication.md#componentsj-2d--an-author-adds-a-target) An author adds a target |
 | J-3 | Publish a component | User, Consuming site | [J-3a](publication.md#componentsj-3a--a-user-publishes-a-dynamic-component) A user publishes a dynamic component<br/>[J-3b](publication.md#componentsj-3b--the-language-adapter-refuses-the-body) The language adapter refuses the body<br/>[J-3c](publication.md#componentsj-3c--a-user-publishes-a-prebuilt-component) A user publishes a prebuilt component<br/>[J-3d](publication.md#componentsj-3d--publishing-refuses-a-component-with-an-unqualified-prop-name) Publishing refuses a component with an unqualified prop name |
 | J-4 | Delete a component | User | [J-4a](catalog.md#componentsj-4a--a-user-deletes-a-component) A user deletes a component<br/>[J-4b](catalog.md#componentsj-4b--a-published-composition-pins-the-component) A published composition pins the component<br/>[J-4c](catalog.md#componentsj-4c--a-user-deletes-several-components-at-once) A user deletes several components at once |
-| J-5 | Put a composition together | User | [J-5a](compositions.md#componentsj-5a--a-user-creates-a-composition-from-a-published-component) A user creates a composition from a published component<br/>[J-5b](compositions.md#componentsj-5b--a-user-arranges-the-compositions-nodes) A user arranges the composition's nodes<br/>[J-5c](compositions.md#componentsj-5c--a-user-undoes-and-redoes-a-composition) A user undoes and redoes a composition<br/>[J-5d](compositions.md#componentsj-5d--a-user-references-documents-on-a-composition) A user references documents on a composition<br/>[J-5e](compositions.md#componentsj-5e--an-author-edits-a-working-composition-draft-across-nodes-and-saves-in-one-round-trip) An author edits a working composition draft across nodes and saves in one round trip |
+| J-5 | Put a composition together | User | [J-5a](compositions.md#componentsj-5a--a-user-creates-a-composition-from-a-published-component) A user creates a composition from a published component<br/>[J-5b](compositions.md#componentsj-5b--a-user-arranges-the-compositions-nodes) A user arranges the composition's nodes<br/>[J-5c](compositions.md#componentsj-5c--a-user-undoes-and-redoes-a-composition) A user undoes and redoes a composition<br/>[J-5d](compositions.md#componentsj-5d--a-user-references-documents-on-a-composition) A user references documents on a composition<br/>[J-5e](compositions.md#componentsj-5e--an-author-edits-a-working-composition-draft-across-nodes-and-saves-in-one-round-trip) An author edits a working composition draft across nodes and saves in one round trip<br/>[J-5f](compositions.md#componentsj-5f--a-component-does-not-fit) A component does not fit |
 | J-6 | Build a composition | User, Consuming site | [J-6a](build-and-preview.md#componentsj-6a--a-user-builds-a-composition-and-a-consuming-site-reads-it) A user builds a composition, and a consuming site reads it<br/>[J-6b](build-and-preview.md#componentsj-6b--a-user-builds-a-composition-that-lists-webhook-urls-and-every-consuming-site-is-told) A user builds a composition that lists webhook URLs, and every consuming site is told<br/>[J-6c](build-and-preview.md#componentsj-6c--a-webhook-fails-and-the-build-succeeds-and-says-so) A webhook fails, and the build succeeds and says so |
 | J-7 | Delete compositions | User | [J-7a](compositions.md#componentsj-7a--a-user-deletes-compositions) A user deletes compositions |
 | J-8 | Set a composition's webhooks | User | [J-8a](compositions.md#componentsj-8a--a-publisher-sets-a-compositions-webhook-urls) A publisher sets a composition's webhook URLs<br/>[J-8b](compositions.md#componentsj-8b--a-url-whose-origin-the-policy-does-not-list-is-refused) A URL whose origin the policy does not list is refused |

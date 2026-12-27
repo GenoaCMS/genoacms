@@ -96,12 +96,15 @@ Every `C` ID, where it lives, and its state.
 | U-25 | The user chooses the provider | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | U-26 | A second factor is the service's concern; the CMS never does a service's work | decided, RFC-0079 | [`authentication.md`](authentication.md) |
 | U-27 | Passkeys: keys in core, set up through a setup link | decided, RFC-0085 to RFC-0087 | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
+| U-28 | A build says whether it is bound to its platform | decided 2026-12-27 | [`language.md`](language.md) |
 | D-21 | A step says what the user does, not which factor it is | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | D-22 | The user picks the provider, and only that one is asked | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | D-23 | A sign-in under way is kept in the default bucket, signed | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | D-24 | Wrong codes are limited per account | current, RFC-0079 | [`authentication.md`](authentication.md) |
 | D-25 | Passkeys are a provider of core's own, behind the same contract | new | [`authentication.md`](authentication.md), [`passkeys.md`](../passkeys.md) |
 | D-26 | One JSON rule, stated once | current | [`adapter-model.md`](adapter-model.md) |
+| D-27 | The adapter says whether a build is bound to its platform | new | [`language.md`](language.md) |
+| D-28 | Everything a language adapter answers is for one platform | new | [`language.md`](language.md) |
 | F-51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | F-52 | `QueryParams` cannot be implemented as typed | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | F-53 | Who chooses an ID differs | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |

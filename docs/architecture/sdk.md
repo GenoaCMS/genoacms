@@ -417,6 +417,23 @@ the name asked for, in a failed composition too.
 - Test: `packages/sdk/src/page.test.ts`
 - Level: unit
 
+#### SDK.RESOLVE-5 · Which build a node gets
+
+A dynamic node gets one build of its publication. Under a dynamic node, prebuilt ones between looked through, it is the build for the same platform
+as that node's, or else the first of the hoist's platforms whose build is not platform-bound (COMPONENTS.PUBLICATION-8). With no dynamic node above, it is the
+first of the hoist's platforms the publication has a build for. With none, the composition is refused with `publication-unsupported-platform: …` (PUBLICATION-1).
+One publication can so give two nodes different builds.
+
+The hoist's platforms are its option `platforms`, or else `web-esmodule` and then the names of its `runtimes` (RENDER-4). A server that only reads, for a browser that
+renders, names them with `platforms`.
+
+A node with a build for another platform than `web-esmodule`, and every node below it, keeps its document references as `{ collection, id }`. RESOLVE-3 looks
+none of them up, and asks for no function for their collections.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
 ### Rendering
 
 #### SDK.RENDER-1 · Rendering a composition
@@ -548,6 +565,75 @@ nested ones included.
 
 - Test: `packages/sdk/src/execute/renderer.test.ts`, `packages/sdk/src/manifest.test.ts`
 - Level: unit
+
+#### SDK.RENDER-4 · Other runtimes
+
+The SDK runs `web-esmodule` itself. For any other platform the site says how a build becomes a DOM node, with a function or a component of its
+framework:
+
+```ts
+// a function: (node, { document, passthrough, onfailure }) => Node | Promise<Node>
+hoistGenoa({ rootPublicKey, storage, components: { Hero }, runtimes: { wasm: drawPixels } })
+
+// a component, with the props node, passthrough and onfailure
+hoistGenoa({ rootPublicKey, storage, components: svelte({ Hero }, { runtimes: { wasm: PixelCanvas } }) })
+```
+
+| Case | Outcome |
+| :-- | :-- |
+| a node of that platform is the root, or stands under a prebuilt or `web-esmodule` node | the function or component is called with the resolved node, everything below it included |
+| a node of that platform stands under one of the same platform | not called: what was called for the outer one runs it too |
+| nothing is registered for the platform of a node | `genoa.composition` refuses the composition (RESOLVE-5), and so do `render` and `view` for one a server read, with `runtime-not-registered: <platform>` |
+| `runtimes` is given beside a framework's renderer | the hoist rejects with `TypeError: a renderer brings its own runtimes` |
+| the function throws, or answers no DOM node | the node is left out, as RENDER-1 says |
+
+`passthrough` and `onfailure` are those of the render (INIT-2, RENDER-1). In a draft, what it renders carries the node's `nodeUid` as every node's does (PREVIEW-5).
+Prebuilt components below such a node are the runtime's to supply, so RENDER-1 does not ask for them.
+
+The build was verified like every other (PUBLICATION-1).
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### SDK.RENDER-5 · Running a WebAssembly build
+
+`@genoacms/sdk/wasm` runs a build for `wasm` as `wasm.md` WASM.MODULE-1 to WASM.MODULE-3 say, and everything below it:
+
+```ts
+function runWasm (node: ResolvedNode, options?: {
+  components?: Record<string, (props: Record<string, unknown>) => Uint8Array>   // prebuilt ones, by publication name
+  passthrough?: Uint8Array                                                      // empty when absent
+  onfailure?: (failure: NodeFailure) => void
+}): Promise<Uint8Array>
+```
+
+```svelte
+<!-- PixelCanvas.svelte: the runtime a site registers for wasm -->
+<script lang="ts">
+  import { runWasm } from '@genoacms/sdk/wasm'
+  let { node, onfailure } = $props()
+</script>
+
+{#await runWasm(node, { components: { ScoreBoard }, onfailure }) then pixels}
+  <canvas {@attach canvas => draw(canvas, pixels)}></canvas>
+{/await}
+```
+
+| Fault | Reason |
+| :-- | :-- |
+| the module stops with `exhausted` 1 or 2 | `guard-exhausted: <guard> (limit <limit>)`, with the guard `fuel` or `depth` |
+| the module stops with `exhausted` 0, or an address is outside its memory | `component-threw: <error>` |
+| a node has a build for another platform | `unsupported-platform: <platform>` |
+| a prebuilt component is not among `components` | `component-not-supplied: '<name>'` |
+| its function returns something else than bytes | `component-returned-no-bytes: '<name>'` |
+
+The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with its reason. One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
+for each publication. A site that does not import `@genoacms/sdk/wasm` loads none of it.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
 
 ### Framework packages
 
@@ -892,6 +978,7 @@ Read a decision's reasons before changing a statement it names.
 | D-27 | Preview node binding uses framework context actions/hooks with zero wrapper `<div>` elements | INIT-1, READ-2, RESOLVE-1, RENDER-1, FRAMEWORK-1, FRAMEWORK-2, PREVIEW-5 | [why](sdk.background.md#d-27) |
 | D-28 | Click-to-select, two overlays, and publication caching live inside the preview session | PREVIEW-2, PREVIEW-3, PREVIEW-5, READ-4 | [why](sdk.background.md#d-28) |
 | D-29 | Editor selection state lives on the hoisted SDK beside the draft board | INIT-1, PREVIEW-6 | [why](sdk.background.md#d-29) |
+| D-30 | A site says how another runtime becomes a DOM node | RENDER-4, RENDER-5, RESOLVE-5 | [why](sdk.background.md#d-30) |
 
 ## Scenarios
 
@@ -1019,6 +1106,25 @@ sequenceDiagram
   end
   E->>S: the new key's file and the publications
   E-->>C: the composition (RESOLVE-4)
+```
+
+### SDK.J-1g · A website shows a component built for WebAssembly
+
+RESOLVE-5, RENDER-4, RENDER-5.
+
+```mermaid
+sequenceDiagram
+  participant C as Consuming site
+  participant E as SDK
+  participant W as The site's runtime for wasm
+  C->>E: hoistGenoa with runtimes: wasm (RENDER-4)
+  C->>E: genoa.composition(name), genoa.render(composition)
+  E->>E: pick each node's build (RESOLVE-5)
+  E->>W: the outermost wasm node, all below it included (RENDER-4)
+  W->>E: runWasm(node) (RENDER-5)
+  E-->>W: bytes
+  W-->>E: a canvas with them drawn
+  E-->>C: the rendered composition
 ```
 
 ### SDK.J-2a · A site shows the draft of a composition

@@ -32,6 +32,10 @@ type: background
 | U-26 | 2026-12-01: one instance may hold components in several languages. A component's language is chosen when it is created and never changes. | D-46; CODE-6 |
 | U-27 | 2026-12-25: markdown on a page loses `style` and `form` elements, and keeps inline styles. | D-47; TREE-3 |
 | U-28 | 2026-12-27, issue #70: pages are called compositions everywhere, in the SDK and its components too (`<GenoaComposition>`). No name of before is kept, and nothing stored is migrated. | D-48; COMPOSITION-1 to COMPOSITION-23, TREE-1 to TREE-6, PREVIEW-1 to PREVIEW-5 |
+| U-29 | 2026-12-27, issue #70: a component can have several targets, which can be changed at any time. Each target has a body of its own, and the attributes are shared. | D-49; CODE-7, PUBLICATION-8 |
+| U-30 | 2026-12-27, issue #70: compositions may mix targets. A component for the web can hold one for `wasm`, and never the other way round. The rule is general, and names no platform. | D-50; COMPOSITION-25, TREE-7 |
+| U-31 | 2026-12-27: prebuilt components are allowed below `wasm` too, because refusing them would limit programs in C severely. They are not marked with platforms for now. | D-51; COMPOSITION-25 |
+| U-32 | 2026-12-27: the code of a dynamic component stored before targets existed is read as its first target. Anything else about it may break. | D-49; CODE-7, PUBLICATION-8 |
 
 ## Closed findings
 

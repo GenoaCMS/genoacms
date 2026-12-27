@@ -500,6 +500,35 @@ high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collecti
 - Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Markdown.browser.test.ts`
 - Level: unit
 
+#### COMPONENTS.COMPOSITION-25 · Which component fits under which
+
+A dynamic component fits in a slot when it can run wherever the node above it runs. The node above is the nearest dynamic one: prebuilt nodes
+between are looked through. A build is one of the pointer's `builds`; a dynamic component without them is refused on either side (PUBLICATION-8).
+
+```pseudo
+fits(above, component):
+  for each build p of above:
+    require a build c of component with c.platform == p.platform or not c.platformBound
+```
+
+| Above | Component | |
+| :-- | :-- | :-- |
+| nothing, or only prebuilt nodes | any | fits |
+| any | prebuilt | fits, whatever stands below is judged on its own |
+| for the web | for the web, or `wasm` | fits |
+| `wasm` | `wasm` | fits, to any depth |
+| `wasm` | for the web only | refused |
+| for the web and `wasm` | for the web only | refused |
+
+The slot picker offers only components that fit. Saving checks every node that was added or moved, with all below it, and refuses with
+`compositions/does-not-fit: <component> cannot stand under <component above>: it has no build for <platform>.` It names both components by `name`, and the first node and
+platform that do not fit, depth first. The agent tools that add or move a node
+refuse alike.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ## Decisions
 
 Read a decision's reasons before changing a statement it names.
@@ -522,6 +551,8 @@ Read a decision's reasons before changing a statement it names.
 | D-41 | All ordered lists share one sortable control, and picking keeps their order | COMPOSITION-16, COMPOSITION-22 | [why](compositions.background.md#d-41) |
 | D-42 | A node is told apart by an automatic summary, not by a label the author writes | COMPOSITION-23 | [why](compositions.background.md#d-42) |
 | D-48 | What is built from components is a composition, not a page, in every name | COMPOSITION-1, COMPOSITION-10, COMPOSITION-11, TREE-1 | [why](compositions.background.md#d-48) |
+| D-50 | Whether components fit is decided for a parent and its child, not for the composition | COMPOSITION-25, TREE-7 | [why](compositions.background.md#d-50) |
+| D-51 | A prebuilt component may stand anywhere | COMPOSITION-25 | [why](compositions.background.md#d-51) |
 
 ## Scenarios
 
@@ -604,6 +635,24 @@ sequenceDiagram
   S->>B: validate diff, permissions, and publications, write conditionally (HISTORY-2)
   S-->>E: { ok: true, version, composition, componentSchemas, canUndo, canRedo, built } (COMPOSITION-19)
   E->>E: close alertPending, update state in place
+```
+
+### COMPONENTS.J-5f · A component does not fit
+
+COMPOSITION-25, TREE-7.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant G as Composition editor
+  participant S as Default bucket
+  U->>G: open the slot of a component built for wasm
+  G-->>U: only components that can run there (COMPOSITION-25)
+  U->>G: paste a node built for the web only, and save
+  G-->>U: compositions/does-not-fit, and nothing is written (COMPOSITION-25)
+  Note over U,S: later, a component already in the composition loses its build for wasm
+  U->>G: build
+  G-->>U: compositions/does-not-fit, naming the node, and the old tree stays (TREE-7)
 ```
 
 ### COMPONENTS.J-7a · A user deletes compositions

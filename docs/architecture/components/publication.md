@@ -140,6 +140,42 @@ are configured, with none chosen beforehand, and does not ask when there is one.
 - Test: `packages/core/src/lib/script/components/editor/languageChoice.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts`, `packages/core/src/routes/(admin)/components/editor/[componentId]/ComponentBodyEditor.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
+#### COMPONENTS.CODE-7 · A component's targets
+
+A dynamic component has one or more **targets**: platforms its language's adapter builds for (`contracts/language.md`
+CONTRACT.LANGUAGE-1). Each has a body of its own, and all share the header's attributes:
+
+```ts
+interface ComponentDefinition {          // CODE-1, with the bodies per target
+  uid: string
+  language: string
+  targets: Record<string, {              // keyed by platform, at least one
+    body: string
+    publishedBody: string
+    publishedSignature: string
+  }>
+}
+```
+
+| Action | Outcome |
+| :-- | :-- |
+| creating a component in a language with one platform | it gets that target, and nobody is asked |
+| creating one in a language with several | the targets are chosen, the adapter's first already marked |
+| adding a target | it starts with an empty body |
+| removing a target | its body goes too, and undo brings both back (HISTORY-1) |
+| removing the last target | refused with `components/target-required: a dynamic component needs at least one target.` |
+| a platform the adapter does not list | refused with `components/unknown-target: <platform>` |
+
+A definition stored before targets existed holds one `body`, `publishedBody` and `publishedSignature`. It is read as one target, the first platform of its
+language's adapter, with an empty history. The next save or publication writes `targets`, and empties that history.
+
+Changing targets needs `components:code`, conditional on the version (HISTORY-2). The code editor shows one target, with its signature
+(CODE-3) and its body, and guards an unsaved one when another target is chosen (CODE-5). Saving a body (CODE-4) names its `target`. What is published stays until the next publication.
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ### History
 
 #### COMPONENTS.HISTORY-1 · Undo and redo
@@ -323,6 +359,34 @@ message that reaches the browser (`Internal Error` in production through `handle
 - Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/page/pages.test.ts`, `packages/core/src/routes/(admin)/components/pages/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/CreatePage.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/pages.test.ts` (unverified: e2e fault injection for the loading and failure states)
 - Level: unit, e2e
 
+#### COMPONENTS.PUBLICATION-8 · Publishing every target
+
+Publishing analyzes and compiles each target of the component with its own body (PUBLICATION-3), and writes one publication that holds a
+build of each (PUBLICATION-4):
+
+```ts
+interface PublishedExecutable {
+  platform: string
+  executableCode: string                 // text, or base64 with padding (RFC 4648, section 4)
+  encoding: 'text' | 'base64'            // base64 when the adapter answered bytes
+  platformBound: boolean                 // contracts/language.md CONTRACT.LANGUAGE-2
+  compiledAt: number
+  ceilings: { maxFuel: number, maxDepth: number, maxAllocation: number }
+}
+```
+
+A fatal diagnostic of any target refuses the whole publication, with `<platform>: ` before its message, and a warning (PUBLICATION-6) carries its `platform`. There is something to publish when the
+set of targets, or any target's body or signature, differs from what was published (PUBLICATION-2). The pointer (PUBLICATION-5) also holds
+`builds: Array<{ platform, platformBound }>`, so that COMPOSITION-25 is decided without reading publications.
+
+A dynamic component whose pointer has no `builds` was published before targets existed. Its publication is not read any more: it can be published again though nothing
+changed (PUBLICATION-2). Until then the picker offers it (PUBLICATION-7), but adding or moving it, or a node under it, is refused, and so is building or previewing a composition that holds it, with
+`components/publish-again: <component> was published before components had targets. Publish it again.`
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ## Decisions
 
 Read a decision's reasons before changing a statement it names.
@@ -337,6 +401,7 @@ Read a decision's reasons before changing a statement it names.
 | D-9 | The language adapter assembles and compiles; core never sees assembled source | PUBLICATION-3, CODE-3 | [why](publication.background.md#d-9) |
 | D-30 | A dynamic component's parameter is its prop name, or nothing | CODE-3, PUBLICATION-1 | [why](publication.background.md#d-30) |
 | D-46 | A dynamic component's language is chosen when it is created, and never changes | CODE-6 | [why](publication.background.md#d-46) |
+| D-49 | A component is built for several targets, each from a body of its own | CODE-7, PUBLICATION-8 | [why](publication.background.md#d-49) |
 
 ## Scenarios
 
@@ -370,6 +435,25 @@ asks first, and declining keeps the body.
 
 HISTORY-2. The save from the editor opened before the other
 save fails with `conflict/modified-since: …`, and the other save is kept.
+
+### COMPONENTS.J-2d · An author adds a target
+
+CODE-7, CODE-3, PUBLICATION-8.
+
+```mermaid
+sequenceDiagram
+  actor A as Author
+  participant E as Code editor
+  participant L as Language adapter
+  participant S as Default bucket
+  A->>E: add the target wasm to a component built for the web (CODE-7)
+  E->>S: write the definition, with an empty body for wasm, if its version still matches (CODE-7)
+  E->>L: emitSignature for wasm (CODE-3)
+  E-->>A: an empty body under the signature for wasm
+  A->>E: write it, save, publish
+  E->>L: analyze and compile both targets (PUBLICATION-8)
+  E->>S: one publication with two builds (PUBLICATION-8)
+```
 
 ### COMPONENTS.J-3a · A user publishes a dynamic component
 

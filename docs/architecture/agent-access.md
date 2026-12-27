@@ -539,6 +539,23 @@ not (TOOL-16).
 - Test: `packages/core/src/lib/script/mcp/tools/pages.test.ts`
 - Level: unit
 
+#### AGENT.TOOL-31 · Targets of a component
+
+The tools know the targets of `components.md` COMPONENTS.CODE-7:
+
+| Tool | With targets |
+| :-- | :-- |
+| `create_component` (TOOL-3) | takes `targets?`, a list of platforms. Without it, a dynamic component gets the first platform of its language's adapter |
+| `get_component_source` (TOOL-5) | returns `{ language, targets: [{ platform, body, signature }], platforms, version }`, where `platforms` are those that can be added |
+| `save_component_source` (TOOL-5) | takes `target`, and adds it when the component does not have it |
+| `remove_component_target({ uid, version, target })` | removes it, and returns `{ version }` |
+
+Refusals carry the messages of COMPONENTS.CODE-7. `remove_component_target` needs what saving a source needs (TOOL-17).
+
+- Test: none yet
+- Level: unit, e2e
+- State: new (no RFC yet)
+
 ### Collection tools
 
 #### AGENT.TOOL-18 · Reading collections

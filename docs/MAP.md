@@ -96,10 +96,14 @@ flowchart LR
   subgraph doc3 ["Consumer SDK"]
     SDK.J-2(["Preview a saved composition"])
   end
-  actor --- DEMOS.J-2 & LIQUID.J-1 & SDK.J-2
+  subgraph doc4 ["WebAssembly target"]
+    WASM.J-1(["Write a component for wasm"])
+  end
+  actor --- DEMOS.J-2 & LIQUID.J-1 & SDK.J-2 & WASM.J-1
   click DEMOS.J-2 "architecture/demos.md"
   click LIQUID.J-1 "architecture/language-adapter-liquid.md"
   click SDK.J-2 "architecture/sdk.md"
+  click WASM.J-1 "architecture/wasm.md"
 ```
 
 ### Browser automation
@@ -168,6 +172,18 @@ flowchart LR
   end
   actor --- GCP.J-2
   click GCP.J-2 "architecture/adapter-gcp/deployment.md"
+```
+
+### Native program
+
+```mermaid
+flowchart LR
+  actor["Native program"]
+  subgraph doc1 ["WebAssembly target"]
+    WASM.J-2(["Run a composition without a browser"])
+  end
+  actor --- WASM.J-2
+  click WASM.J-2 "architecture/wasm.md"
 ```
 
 ### Operator
@@ -404,6 +420,7 @@ flowchart LR
 | AGENT.TOOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-30 · The webhook URLs | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-31 · Targets of a component (new) | unit, e2e | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AWS.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-2 · Collections are tables | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-3 · Values | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
@@ -547,10 +564,11 @@ flowchart LR
 | COMPONENTS.CATALOG-16 · A component identifier is one name | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CODE-1 · A source definition | unit | COMPONENTS.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-2 · Opening a component's source | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, COMPONENTS.J-2d, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-7 · A component's targets (new) | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
@@ -575,6 +593,7 @@ flowchart LR
 | COMPONENTS.COMPOSITION-22 · Ordered list editing parity | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-23 · Composition tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-24 · Editing a markdown attribute | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-25 · Which component fits under which (new) | unit, e2e | COMPONENTS.J-5f | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -589,11 +608,13 @@ flowchart LR
 | COMPONENTS.PUBLICATION-5 · Writing a publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-6 · What publishing answers | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-7 · Composable components | unit, e2e | COMPONENTS.J-5a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-8 · Publishing every target (new) | unit, e2e | COMPONENTS.J-2d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.TREE-1 · Building a composition | unit, e2e | AGENT.J-3a, COMPONENTS.J-6a, COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-2 · A node of the tree | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-3 · Values in the tree | unit | — | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-5 · Document references in the tree | unit, e2e | COMPONENTS.J-5d | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-6 · Building tells the composition's webhooks | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-7 · Building checks that components fit (new) | unit, e2e | COMPONENTS.J-5f | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | CONFIG.FILE-1 · Where the config is | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |
@@ -649,6 +670,8 @@ flowchart LR
 | CONTRACT.DATABASE-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-13 · Searching text | unit, conformance, contract | COLLECTIONS.J-1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.LANGUAGE-1 · The language adapter (new) | unit, conformance | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform (new) | unit, conformance | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
 | CONTRACT.LOGGING-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-2 · Writing a record | unit, contract, conformance | ACTIVITY.J-1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-3 · A failed write | unit | ACTIVITY.J-1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
@@ -875,10 +898,13 @@ flowchart LR
 | SDK.RENDER-1 · Rendering a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-2 · Running a dynamic component | unit | LIQUID.J-1a, SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-4 · Other runtimes (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-5 · Running a WebAssembly build (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-1 · Resolving a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-2 · The prebuilt components a composition needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-3 · Resolving documents | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-4 · Reading a composition by name | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-5 · Which build a node gets (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SECRETS.DEVSTORE-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
@@ -946,6 +972,14 @@ flowchart LR
 | STORAGE.BUCKET-5 · The CMS's state is read-only for users | unit, e2e | STORAGE.J-2h | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-6 · Objects read as text are decoded whole | unit | — | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
+| WASM.CONSUMER-1 · Running a composition natively (new) | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-2 · The game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-1 · Calling a module (new) | unit, integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-2 · How values are written (new) | unit, integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-3 · Limits and faults (new) | unit, integration | WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-4 · A module reaches nothing (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-1 · The signature of a body (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-2 · What a body may use (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
 | WEBHOOKS.DELIVERY-1 · Delivering an event | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-2 · The delivery record | unit | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-3 · Resending | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
@@ -1019,7 +1053,8 @@ flowchart LR
   doc15["Consumer SDK"]
   doc16["Signing in core"]
   doc17["Storage in core"]
-  doc18["Composition webhooks"]
+  doc18["WebAssembly target"]
+  doc19["Composition webhooks"]
   doc1 ---|ACTIVITY.J-1a, ACTIVITY.J-1c| doc12
   doc2 ---|AGENT.J-3a, COMPONENTS.J-9c| doc6
   doc2 ---|AGENT.J-2a| doc7
@@ -1030,9 +1065,9 @@ flowchart LR
   doc5 ---|COLLECTIONS.J-1b| doc11
   doc5 ---|STORAGE.J-3a| doc17
   doc6 ---|COMPONENTS.J-5d| doc7
-  doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
+  doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-5f, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
   doc6 ---|COMPONENTS.J-9a, COMPONENTS.J-9b| doc15
-  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc18
+  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc19
   doc7 ---|COMPONENTS.J-5d| doc8
   doc7 ---|AGENT.J-2a, COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1d, COMPONENTS.J-3d| doc9
   doc8 ---|COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5c, COMPONENTS.J-5e, COMPONENTS.J-10a| doc9
@@ -1040,9 +1075,10 @@ flowchart LR
   doc8 ---|COMPONENTS.J-8b| doc16
   doc9 ---|LIQUID.J-1a, LIQUID.J-1b| doc13
   doc9 ---|LIQUID.J-1a| doc15
+  doc9 ---|WASM.J-1a| doc18
   doc10 ---|CONTRACT.J-1i| doc14
   doc13 ---|LIQUID.J-1a| doc15
-  doc16 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc18
+  doc16 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc19
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/authorization.md"
@@ -1060,5 +1096,6 @@ flowchart LR
   click doc15 "architecture/sdk.md"
   click doc16 "architecture/signing.md"
   click doc17 "architecture/storage.md"
-  click doc18 "architecture/webhooks.md"
+  click doc18 "architecture/wasm.md"
+  click doc19 "architecture/webhooks.md"
 ```
