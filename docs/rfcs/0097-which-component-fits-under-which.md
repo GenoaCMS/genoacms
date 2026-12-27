@@ -200,7 +200,7 @@ const fitting = <R extends EditResult>(before: Contents, result: R, headers: Hea
 
 - Only a dynamic component has a placement, and only a dynamic one is `above`. The pointer of a prebuilt component has no `builds`, and must never be judged for that.
 - `misfitOf` judges a placement whose component is in `publications`. First the component has `builds`, then the one above, then the two are compared. A component above that is not in `publications` counts as none.
-- A node without a header is no placement, and counts as nothing above.
+- A node without a header is no placement, and what stands below it has nothing above, as below a component never published.
 - A node's slots are walked in the order of its `data`.
 - `edits.ts` keeps its functions as they are.
 
@@ -275,6 +275,9 @@ Existing tests keep their IDs, steps and number of assertions. The pointers of t
 | `COMPONENTS.COMPOSITION-25: a component to publish again is refused on either side: $name` | `old` as root, `old` under `web`, `web` under `old`, `frame` under `old` | `misfitOf` | The exact `components/publish-again` with `old`, in the last case for `old` itself |
 | `COMPONENTS.COMPOSITION-25: a prebuilt component is never judged by its pointer` | `frame` as root and under `wasm`, with its pointer in the publications | `placementsOf`, `placementUnder`, `misfitOf` | No placement, no refusal |
 | `COMPONENTS.COMPOSITION-25: one never published is not judged, and counts as nothing above` | `never` under `wasm`, `web` under `never` under `wasm` | `misfitOf` | None |
+| `COMPONENTS.COMPOSITION-25: below a node without a header there is nothing above: $name` | `web` under a `frame` whose header is missing, under `wasm` | `placementsOf`, `placementUnder` | Nothing above |
+| `COMPONENTS.COMPOSITION-25: a slot that names no node is passed over, whatever it names` | A slot of `wasm` naming `toString`, `__proto__`, a node that is gone, and a `web` | `misfitOf` | The refusal of `web` |
+| `COMPONENTS.COMPOSITION-25: of two components to publish again, the lower one is named first` | Both sides without `builds` | `misfitOf` | The lower one's name |
 | `COMPONENTS.COMPOSITION-25: the first refusal is the first one depth first` | Two misfits, the deeper one in the earlier slot, stored in the other order | `misfitOf` | The deeper one's node |
 | `COMPONENTS.COMPOSITION-25: placed anew is what was added, or stands under another node: $name` | Added, moved to another node, to another slot of the same node, reordered, removed, a changed value | `placedAnew` | The first two alone |
 | `COMPONENTS.COMPOSITION-25: only what was placed anew is judged, with all below it` | A misfit elsewhere; a moved `frame` holding `web`, now under `wasm` | `fitting` | The refusal for `web`; without the move, the result itself |
@@ -320,6 +323,7 @@ direct reading of the `pseudo` block for each node.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a draft is refused as a build is: $name` | A misfit, an `old`, a `never` under `wasm` | `buildClientReadableTree` | The same messages as a build, and for the last a tree |
+| `COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a slot under its minimum is refused before a misfit` | Both in one draft | `buildClientReadableTree` | The refusal of the slot |
 | `COMPONENTS.PREVIEW-1, COMPONENTS.TREE-2: the builds are not in the tree of a draft` | `both` | `buildClientReadableTree` | The node's members are those a build writes, and `nodeUid` |
 
 ### `packages/core/src/lib/script/components/publication/composition.test.ts` (unit)
@@ -335,6 +339,7 @@ direct reading of the `pseudo` block for each node.
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.COMPOSITION-5, COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: an edit that does not fit changes nothing: $name` | The list is there; add, move, duplicate, paste | Each is done with a misfit | The exact message in a toast, the same working copy, no undo step |
 | `COMPONENTS.COMPOSITION-25: until the list is there the editor does not judge` | No list yet | A misfit is added | It is in the working copy |
+| `COMPONENTS.COMPOSITION-25: undo and redo are not judged` | A misfit that was stored, then removed | The removal is undone | It is back, and no message is shown |
 
 ### `packages/core/src/routes/(admin)/components/compositions/[compositionName]/treeDrag.test.ts` (unit)
 
@@ -347,6 +352,7 @@ direct reading of the `pseudo` block for each node.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: the outline drags by the builds of the list` | The state has the list, `web` beside a `wasm` with an empty slot | `web` is dragged over `wasm` | No place is shown, and dropping changes nothing |
+| `COMPONENTS.PUBLICATION-7, COMPONENTS.COMPOSITION-25: adding a child from the outline offers what fits under that node` | A `wasm` with an empty slot | `Add child` in its menu | `both` is offered, `web` is not |
 
 ### `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts` (unit)
 
