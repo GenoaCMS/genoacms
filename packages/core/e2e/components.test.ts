@@ -661,7 +661,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(await publishedObjects(uid)).toStrictEqual([])
   })
 
-  it.fails('COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: a component is published with one build, bound to the web', async () => {
+  it('COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: a component is published with one build, bound to the web', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2ETargets${run}`)
     await writeBody(page, uid, "return dom.text('targets')")

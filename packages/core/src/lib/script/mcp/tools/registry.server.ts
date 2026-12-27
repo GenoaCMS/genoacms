@@ -17,6 +17,7 @@ const text = { type: 'string' }
 const identifier = { type: 'string', minLength: 1 }
 const version = { type: 'string', description: 'The version returned by the read that this change is based on.' }
 const language = { ...identifier, description: 'The language of a dynamic component; needed when several are configured.' }
+const targets = { type: 'array', items: identifier, uniqueItems: true, description: 'The platforms of a dynamic component; the first one of its language when absent.' }
 const position = { type: 'integer', minimum: 0, description: '0-based; the end when absent.' }
 
 const object = (properties: JsonSchema, required: string[]): JsonSchema =>
@@ -40,15 +41,18 @@ const attributeInput = object({
 const tool = (name: string, description: string, inputSchema: JsonSchema, handler: Tool['handler']): Tool =>
   ({ name, description, inputSchema, handler })
 
-/** The 35 tools of AGENT.TOOL-2 to AGENT.TOOL-15, AGENT.TOOL-30 and AGENT.TOOL-18 to AGENT.TOOL-28, in that order. */
+/** The 36 tools of AGENT.TOOL-2 to AGENT.TOOL-15, AGENT.TOOL-30, AGENT.TOOL-31 and AGENT.TOOL-18 to AGENT.TOOL-28. */
 const toolRegistry: Tool[] = [
   tool('list_components', 'Lists the components with their publication.', object({}, []), components.listComponents),
   tool('get_component', 'Reads a component with its attributes in order, its publication and its version.', object({ uid: identifier }, ['uid']), components.getComponent),
-  tool('create_component', 'Registers a component.', object({ name: identifier, type: { enum: ['prebuilt', 'dynamic'] }, language }, ['name', 'type']), components.createComponent),
+  tool('create_component', 'Registers a component.', object({ name: identifier, type: { enum: ['prebuilt', 'dynamic'] }, language, targets }, ['name', 'type']), components.createComponent),
   tool('update_component', 'Saves a component\'s name and its attributes, an ordered list.',
     object({ uid: identifier, version, name: identifier, attributes: { type: 'array', items: attributeInput } }, ['uid', 'version', 'name', 'attributes']), components.updateComponent),
   tool('get_component_source', 'Reads the source of a dynamic component with its signature and version.', object({ uid: identifier }, ['uid']), components.getComponentSource),
-  tool('save_component_source', 'Saves the body of a dynamic component.', object({ uid: identifier, version, body: text }, ['uid', 'version', 'body']), components.saveComponentSource),
+  tool('save_component_source', 'Saves the body of one target of a dynamic component, adding the target when the component lacks it.',
+    object({ uid: identifier, version, target: identifier, body: text }, ['uid', 'version', 'target', 'body']), components.saveComponentSource),
+  tool('remove_component_target', 'Removes a target of a dynamic component, with its body.',
+    object({ uid: identifier, version, target: identifier }, ['uid', 'version', 'target']), components.removeComponentTarget),
   tool('publish_component', 'Publishes a component.', object({ uid: identifier, note: text }, ['uid', 'note']), components.publishComponent),
   tool('delete_component', 'Deletes a component that no published composition pins.', object({ uid: identifier }, ['uid']), components.deleteComponent),
   tool('list_compositions', 'Lists the compositions.', object({}, []), compositions.listCompositions),

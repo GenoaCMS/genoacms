@@ -19,7 +19,8 @@ const treePath = (name: string): string => `.genoacms/compositions/readables/${n
 function storeComponent (stored: Json, body = ''): void {
   memory.set(headerPath(stored.uid), JSON.stringify(stored))
   if (stored.type === 'dynamic') {
-    memory.set(definitionPath(stored.uid), stringifyFlatted({ uid: stored.uid, language: 'typescript', body, publishedBody: '', publishedSignature: '' }))
+    const targets = { 'web-esmodule': { body, publishedBody: '', publishedSignature: '' } }
+    memory.set(definitionPath(stored.uid), stringifyFlatted({ uid: stored.uid, language: 'typescript', targets }))
   }
 }
 

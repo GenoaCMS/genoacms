@@ -46,7 +46,7 @@ const publicationOf = (
     attributeOrder: attributes.map(one => one.reference),
     ...(over.code === undefined
       ? {}
-      : { executables: [{ platform: 'web-esmodule', executableCode: over.code, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }] })
+      : { executables: [{ platform: 'web-esmodule', executableCode: over.code, encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }] })
   }
 }
 
@@ -595,7 +595,7 @@ describe('resolving documents', () => {
       type: 'dynamic',
       publication: publicationOf({ uid: 'planted', name: 'Planted', type: 'dynamic', code: 'export default () => null' }),
       values: [],
-      executable: { platform: 'web-esmodule', executableCode: 'export default () => null', compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }
+      executable: { platform: 'web-esmodule', executableCode: 'export default () => null', encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }
     }
     const tree = authorsNode('root', [reference('a', '1')])
     let loaded = 0

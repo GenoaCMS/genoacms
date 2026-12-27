@@ -26,7 +26,7 @@ const refusalOf = (run: () => unknown): { code?: string, message: string } => {
 }
 
 describe('the targets of a new component', () => {
-  it.fails.each([
+  it.each([
     { name: 'absent', requested: undefined, expected: ['first'] },
     { name: 'one', requested: ['second'], expected: ['second'] },
     { name: 'both in the wrong order', requested: ['second', 'first'], expected: ['first', 'second'] }
@@ -36,7 +36,7 @@ describe('the targets of a new component', () => {
     expect(chosenTargets(requested, PLATFORMS)).toEqual(expected)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'none', requested: [], refusal: REQUIRED },
     { name: 'an unknown one', requested: ['third'], refusal: unknown('third') },
     { name: 'constructor', requested: ['constructor'], refusal: unknown('constructor') }
@@ -48,13 +48,13 @@ describe('the targets of a new component', () => {
 })
 
 describe('the order of targets', () => {
-  it.fails('COMPONENTS.CODE-7: targets stand in the declared order, a dropped one last', async () => {
+  it('COMPONENTS.CODE-7: targets stand in the declared order, a dropped one last', async () => {
     const { targetsInOrder } = await targetsModule()
 
     expect(targetsInOrder(definitionWith('gone', 'second', 'first').targets, PLATFORMS)).toEqual(['first', 'second', 'gone'])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'named', requested: 'second', expected: 'second' },
     { name: 'absent', requested: null, expected: 'first' },
     { name: 'one the component lacks', requested: 'third', expected: 'first' }
@@ -66,7 +66,7 @@ describe('the order of targets', () => {
 })
 
 describe('changing the targets', () => {
-  it.fails.each([
+  it.each([
     { name: 'adding', change: 'withTarget', held: ['first'], target: 'second', expected: { first: targetOf('body of first'), second: targetOf('') } },
     { name: 'removing', change: 'withoutTarget', held: ['first', 'second'], target: 'second', expected: { first: targetOf('body of first') } }
   ])('COMPONENTS.CODE-7: changing the targets: $name', async ({ change, held, target, expected }) => {
@@ -79,7 +79,7 @@ describe('changing the targets', () => {
     expect(given).toEqual(definitionWith(...held))
   })
 
-  it.fails.each([
+  it.each([
     { name: 'adding a held one', change: 'withTarget', held: ['first'], target: 'first', refusal: exists('first') },
     { name: 'adding an unknown one', change: 'withTarget', held: ['first'], target: 'third', refusal: unknown('third') },
     { name: 'removing the last', change: 'withoutTarget', held: ['first'], target: 'first', refusal: REQUIRED },

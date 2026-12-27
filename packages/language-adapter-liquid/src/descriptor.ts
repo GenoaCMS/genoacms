@@ -12,6 +12,7 @@ const optionKeys = (options: unknown): string[] =>
 // LIQUID.ADAPTER-1
 const descriptor = {
   language: 'liquid',
+  platforms: ['web-esmodule'],
   runtime: '@genoacms/language-adapter-liquid/runtime',
   validate: (options: unknown): string[] => optionKeys(options).map(key => `unknown option '${key}'`)
 }

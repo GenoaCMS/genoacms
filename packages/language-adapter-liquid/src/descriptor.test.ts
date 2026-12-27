@@ -15,6 +15,6 @@ describe('the Liquid language descriptor', () => {
 
     expect((descriptor as { language?: string }).language).toBe('liquid')
     expect(adapter.language).toBe('liquid')
-    expect(adapter.platforms).toStrictEqual(['web-esmodule'])
+    expect((descriptor as { platforms?: readonly string[] }).platforms).toStrictEqual(['web-esmodule'])
   })
 })

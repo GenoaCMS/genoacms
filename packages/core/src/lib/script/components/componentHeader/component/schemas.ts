@@ -431,7 +431,9 @@ const componentHeaderCreationSchema: Schema = {
       properties: {
         name: creationName,
         type: { type: 'string', const: 'dynamic' },
-        language: { type: 'string', minLength: 1 }
+        language: { type: 'string', minLength: 1 },
+        // COMPONENTS.CATALOG-6
+        targets: { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true }
       },
       required: ['name', 'type']
     }

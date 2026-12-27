@@ -77,7 +77,7 @@ async function writeSource (uid: string, spec: ComponentSpec): Promise<void> {
   if (spec.body === undefined) return
   const body = readFileSync(new URL(`./site/dynamic/${spec.body}.body`, import.meta.url), 'utf8')
   const { version } = await tool<{ version: string }>('get_component_source', { uid })
-  await tool('save_component_source', { uid, version, body })
+  await tool('save_component_source', { uid, version, target: 'web-esmodule', body })
 }
 
 async function publishComponent (uid: string, spec: ComponentSpec): Promise<void> {

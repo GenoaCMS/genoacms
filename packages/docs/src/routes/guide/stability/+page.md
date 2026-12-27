@@ -56,6 +56,19 @@ files stay where they are. A failed webhook delivery of a page can only be delet
 during the update stops until you reload it. Change any storage rule or CDN rewrite of your own that names
 `.genoacms/pages/`.
 
+## Updating: components have targets
+
+A release gives every dynamic component one or more targets, and every publication names how its code
+is held. A site with the new SDK refuses a publication made before. Update the CMS and the sites that
+read it together, then:
+
+1. Publish every dynamic component again. It can be published although nothing changed.
+2. Build every composition again.
+
+Stored components are read as they are, as one target each. Their undo history starts anew. A language
+adapter of your own has to declare `platforms` in its descriptor and answer `platformBound`, or the
+config does not load. A script or agent that saves a component's source now names the `target`.
+
 ## Combinations of adapters
 
 CI type-checks and loads these three configs on every change, so they are the combinations to start from.

@@ -82,9 +82,8 @@ vi.mock('#lib/script/components/editor/index.js', () => ({
   // `language` is what resolves the adapter, and the signature preview needs one. Without it the
   // operation fails for a reason that has nothing to do with the permission under test.
   getComponentDefiniton: async () => ({
-    uid: 'uid-1', language: 'typescript', body: '', publishedBody: '', publishedSignature: ''
+    uid: 'uid-1', language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } }
   }),
-  updateComponentDefinition: async () => {},
   deleteComponent: async () => {}
 }))
 
@@ -109,9 +108,12 @@ vi.mock('#lib/script/components/componentHeader/io.server.js', () => ({
 // which principal may call what, not about what reaches the bucket.
 vi.mock('#lib/script/components/editor/editing.server.js', () => ({
   getComponentDefinitionVersioned: async () => ({
-    definition: { uid: 'uid-1', language: 'typescript', body: '', publishedBody: '', publishedSignature: '' }, version: 'v1'
+    definition: { uid: 'uid-1', language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } } }, version: 'v1'
   }),
   saveComponentBody: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  saveComponentBodyAddingTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  addTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  removeTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
   undoComponentBody: async () => ({ uid: 'uid-1' }),
   redoComponentBody: async () => ({ uid: 'uid-1' }),
   getComponentDefinitionDepth: async () => ({ historyLength: 0, futureLength: 0 })
@@ -376,10 +378,14 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserComponent: ctx => editor.getUserComponent(ctx, 'uid-1'),
   getUserComponentDefinition: ctx => editor.getUserComponentDefinition(ctx, 'uid-1'),
   getUserComponentDefinitionVersioned: ctx => editor.getUserComponentDefinitionVersioned(ctx, 'uid-1'),
-  getUserComponentSignature: ctx => editor.getUserComponentSignature(ctx, 'uid-1'),
+  getUserComponentSignature: ctx => editor.getUserComponentSignature(ctx, 'uid-1', 'web-esmodule'),
+  readUserComponentTargets: ctx => editor.readUserComponentTargets(ctx, 'coded-1'),
   openUserComponentSource: ctx => editor.openUserComponentSource(ctx, 'coded-1'),
   createUserComponent: ctx => editor.createUserComponent(ctx, 'hero'),
-  saveUserComponentBody: ctx => editor.saveUserComponentBody(ctx, 'uid-1', 'return 1', 'v1'),
+  saveUserComponentBody: ctx => editor.saveUserComponentBody(ctx, 'uid-1', 'web-esmodule', 'return 1', 'v1'),
+  saveUserComponentBodyAddingTarget: ctx => editor.saveUserComponentBodyAddingTarget(ctx, 'uid-1', 'web-esmodule', 'return 1', 'v1'),
+  addUserComponentTarget: ctx => editor.addUserComponentTarget(ctx, 'uid-1', 'web-esmodule', 'v1'),
+  removeUserComponentTarget: ctx => editor.removeUserComponentTarget(ctx, 'uid-1', 'web-esmodule', 'v1'),
   undoUserComponentBody: ctx => editor.undoUserComponentBody(ctx, 'uid-1', 'v1'),
   redoUserComponentBody: ctx => editor.redoUserComponentBody(ctx, 'uid-1', 'v1'),
   getUserComponentDefinitionDepth: ctx => editor.getUserComponentDefinitionDepth(ctx, 'uid-1'),

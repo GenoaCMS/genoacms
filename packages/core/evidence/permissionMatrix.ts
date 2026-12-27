@@ -63,8 +63,12 @@ const matrixOperations = [
   'getUserComponentDefinitionVersioned',
   'getUserComponentSignature',
   'openUserComponentSource',
+  'readUserComponentTargets',
   'createUserComponent',
   'saveUserComponentBody',
+  'saveUserComponentBodyAddingTarget',
+  'addUserComponentTarget',
+  'removeUserComponentTarget',
   'undoUserComponentBody',
   'redoUserComponentBody',
   'getUserComponentDefinitionDepth',
@@ -280,7 +284,8 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     allowed: [
       'listUserComponentHeaders', 'getUserComponentHeader', 'getUserComponentHeaderVersioned', 'getUserComponentHeaderDepth',
       'listUserComponents', 'getUserComponent', 'getUserComponentDefinition', 'getUserComponentDefinitionVersioned',
-      'getUserComponentSignature', 'openUserComponentSource', 'saveUserComponentBody', 'undoUserComponentBody',
+      'getUserComponentSignature', 'openUserComponentSource', 'readUserComponentTargets', 'saveUserComponentBody', 'undoUserComponentBody',
+      'saveUserComponentBodyAddingTarget', 'addUserComponentTarget', 'removeUserComponentTarget',
       'redoUserComponentBody', 'getUserComponentDefinitionDepth', 'getUserPublishedComponent',
       'listUserComposableComponents'
     ]

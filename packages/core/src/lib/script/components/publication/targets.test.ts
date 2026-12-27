@@ -70,7 +70,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('publishing every target', () => {
-  it.fails('COMPONENTS.PUBLICATION-8: every target is compiled with its own body, in the declared order', async () => {
+  it('COMPONENTS.PUBLICATION-8: every target is compiled with its own body, in the declared order', async () => {
     storeTargets(hero.uid, { second: targetOf('B'), first: targetOf('A') })
 
     const { record } = await publish()
@@ -86,7 +86,7 @@ describe('publishing every target', () => {
     expect(new Uint8Array(Buffer.from(executables[1].executableCode, 'base64'))).toEqual(bytesBuild('B'))
   })
 
-  it.fails('COMPONENTS.PUBLICATION-8, COMPONENTS.PUBLICATION-5: the pointer holds the builds', async () => {
+  it('COMPONENTS.PUBLICATION-8, COMPONENTS.PUBLICATION-5: the pointer holds the builds', async () => {
     storeTargets(hero.uid, { second: targetOf('B'), first: targetOf('A') })
 
     await publish()
@@ -94,7 +94,7 @@ describe('publishing every target', () => {
     expect(pointer().builds).toEqual([{ platform: 'first', platformBound: true }, { platform: 'second', platformBound: false }])
   })
 
-  it.fails('COMPONENTS.PUBLICATION-8: a mistake in one target publishes nothing', async () => {
+  it('COMPONENTS.PUBLICATION-8: a mistake in one target publishes nothing', async () => {
     storeTargets(hero.uid, BOTH)
     language.analysis.second = [fatal('bad thing')]
     const before = memory.snapshot()
@@ -104,14 +104,14 @@ describe('publishing every target', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('COMPONENTS.PUBLICATION-8: with one target a refusal is as before', async () => {
+  it('COMPONENTS.PUBLICATION-8: with one target a refusal is as before', async () => {
     storeTargets(hero.uid, { second: targetOf('B') })
     language.analysis.second = [fatal('bad thing')]
 
     await expect(publish()).rejects.toThrow(/^bad thing$/)
   })
 
-  it.fails('COMPONENTS.CODE-7: a target the adapter has ceased to declare cannot be published', async () => {
+  it('COMPONENTS.CODE-7: a target the adapter has ceased to declare cannot be published', async () => {
     storeTargets(hero.uid, { first: targetOf('A'), gone: targetOf('old') })
     const before = memory.snapshot()
 
@@ -122,7 +122,7 @@ describe('publishing every target', () => {
 })
 
 describe('what counts as a change among targets', () => {
-  it.fails.each([
+  it.each([
     { name: 'a target added', held: { first: targetOf('A') }, change: () => { changeStoredTargets(targets => { targets.second = targetOf('B') }) } },
     { name: 'a target removed', held: BOTH, change: () => { changeStoredTargets(targets => { delete targets.second }) } },
     { name: 'one body changed', held: BOTH, change: () => { changeStoredTargets(targets => { targets.second.body = 'B2' }) } },
@@ -137,7 +137,7 @@ describe('what counts as a change among targets', () => {
     expect(publicationsOf()).toHaveLength(2)
   })
 
-  it.fails('COMPONENTS.PUBLICATION-2: what counts as a change: nothing', async () => {
+  it('COMPONENTS.PUBLICATION-2: what counts as a change: nothing', async () => {
     storeTargets(hero.uid, BOTH)
     await publish()
     const before = memory.snapshot()
@@ -147,7 +147,7 @@ describe('what counts as a change among targets', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('COMPONENTS.CODE-8, COMPONENTS.PUBLICATION-2: a component published before targets can be published again', async () => {
+  it('COMPONENTS.CODE-8, COMPONENTS.PUBLICATION-2: a component published before targets can be published again', async () => {
     storeTargets(hero.uid, { first: targetOf('A') })
     await publish()
     const { builds: _builds, ...older } = pointer()
@@ -163,7 +163,7 @@ describe('what counts as a change among targets', () => {
 })
 
 describe('the warnings of targets', () => {
-  it.fails.each([
+  it.each([
     { name: 'the second of two targets', held: BOTH, expected: [{ platform: 'second', rule: 'w', message: 'careful' }] },
     { name: 'the only one', held: { second: targetOf('B') }, expected: [{ rule: 'w', message: 'careful' }] }
   ])('COMPONENTS.PUBLICATION-6: a warning names its platform among several: $name', async ({ held, expected }) => {
@@ -178,7 +178,7 @@ describe('the warnings of targets', () => {
 })
 
 describe('the definition while publishing', () => {
-  it.fails.each([
+  it.each([
     {
       name: 'a body saved',
       held: { first: targetOf('A') },
@@ -207,7 +207,7 @@ describe('the definition while publishing', () => {
     await expect(publish()).resolves.toBeDefined()
   })
 
-  it.fails('COMPONENTS.PUBLICATION-5: a definition that keeps changing does not fail the publication', async () => {
+  it('COMPONENTS.PUBLICATION-5: a definition that keeps changing does not fail the publication', async () => {
     storeTargets(hero.uid, { first: targetOf('A') })
     const upload = memoryProviders.uploadObject
     let saves = 0

@@ -30,7 +30,7 @@ import * as keys from '../../test/keyManifests.js'
 const bundle = (over: Record<string, unknown> = {}) => ({
   platform: 'web-esmodule',
   executableCode: 'export default function component () { return 1 }',
-  compiledAt: 1_700_000_001_000,
+  encoding: 'text', platformBound: true, compiledAt: 1_700_000_001_000,
   ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 },
   ...over
 })
@@ -433,14 +433,14 @@ describe('the props a prebuilt component receives', () => {
 })
 
 describe('the encoding and the flag of an executable', () => {
-  it.fails('SDK.PUBLICATION-1: a build in base64 that is bound to no platform is read as it is', () => {
+  it('SDK.PUBLICATION-1: a build in base64 that is bound to no platform is read as it is', () => {
     const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as Record<string, unknown>
     const read = readPublication(publication({ executables: [{ ...without, encoding: 'base64', platformBound: false }] }))
 
-    expect(read).toMatchObject({ ok: true, publication: { executables: [{ encoding: 'base64', platformBound: false }] } })
+    expect(read).toMatchObject({ ok: true, value: { executables: [{ encoding: 'base64', platformBound: false }] } })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'no encoding', members: { platformBound: true }, reason: 'executable-unknown-encoding' },
     { name: 'an unknown one', members: { encoding: 'hex', platformBound: true }, reason: 'executable-unknown-encoding' },
     { name: 'no platformBound', members: { encoding: 'text' }, reason: 'executable-missing-platform-bound' },

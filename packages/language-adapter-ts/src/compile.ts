@@ -1,5 +1,4 @@
 import type {
-  CompilationResult,
   Diagnostic,
   ExecutablePlatform
 } from '@genoacms/internal/languageAdapter'
@@ -39,6 +38,12 @@ import { transform } from 'esbuild'
  * function of its inputs, and so these tests can compile for a target without an instance existing.
  */
 
+/** What one compilation produced, before it is said whether the build is bound to its platform. */
+interface Build {
+  executableCode?: string
+  diagnostics: Diagnostic[]
+}
+
 /** Turns a ts-morph node position into the 1-based line and column an editor shows. */
 const locate = (sourceFile: SourceFile, position: number): Pick<Diagnostic, 'line' | 'column'> => {
   const { line, column } = sourceFile.getLineAndColumnAtPos(position)
@@ -65,7 +70,7 @@ const fromEsbuild = (severity: Diagnostic['severity']) =>
  * and compiling it is a transformation rather than a bundle. `esbuild` is used for the transform
  * itself, which is where the type stripping and the lowering happen.
  */
-const toEsModule = async (source: string, target: string): Promise<CompilationResult> => {
+const toEsModule = async (source: string, target: string): Promise<Build> => {
   try {
     const { code, warnings } = await transform(source, {
       loader: 'ts',
@@ -119,7 +124,7 @@ const compileToWebEsModule = async (
   source: string,
   platform: ExecutablePlatform,
   target: string
-): Promise<CompilationResult> => {
+): Promise<Build> => {
   if (platform !== 'web-esmodule') return { diagnostics: [unsupportedPlatform(platform)] }
 
   const compiled = await toEsModule(source, target)
@@ -131,3 +136,4 @@ const compileToWebEsModule = async (
 }
 
 export { compileToWebEsModule }
+export type { Build }

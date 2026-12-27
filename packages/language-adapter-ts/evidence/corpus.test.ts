@@ -28,7 +28,7 @@ const shape: ComponentShape = {
 const ALLOWED = ['https://api.example.com']
 
 const outcomes: Outcome[] = await Promise.all(corpus.map(async entry => {
-  const result = await adapter.analyze({ body: entry.body, shape, fetchOrigins: ALLOWED })
+  const result = await adapter.analyze({ body: entry.body, shape, platform: 'web-esmodule', fetchOrigins: ALLOWED })
   return {
     entry,
     rules: [...new Set(

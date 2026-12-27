@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 describe('the warnings of a publication', () => {
-  it.fails('COMPONENTS.PUBLICATION-6: a warning is shown with its platform when it has one', async () => {
+  it('COMPONENTS.PUBLICATION-6: a warning is shown with its platform when it has one', async () => {
     mounted = mount(PublishComponent, { target: document.body, props: { componentId: 'hero', onpublished: () => {} } })
     flushSync()
     form.result = {

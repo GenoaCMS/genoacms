@@ -63,7 +63,7 @@ describe('a new component in one of several languages', () => {
     const created = await createComponent({ name: 'Hero', type: 'dynamic', language: 'other' })
 
     expect(created).toMatchObject({ status: 'success' })
-    expect(storedDefinition(created.uid)).toEqual({ uid: created.uid, language: 'other', body: '', publishedBody: '', publishedSignature: '' })
+    expect(storedDefinition(created.uid)).toEqual({ uid: created.uid, language: 'other', targets: { 'web-esmodule': targetOf('') } })
     expect(adapters).toEqual({ asked: [], loaded: [] })
   })
 
@@ -104,17 +104,17 @@ describe('the language of a stored component', () => {
   it('COMPONENTS.CODE-6: saving and publishing keep the language', async () => {
     storeComponent(hero, 'return 1')
 
-    await saveUserComponentBody(everything, hero.uid, 'return 2', memory.versionOf(definitionPath(hero.uid)) as string)
+    await saveUserComponentBody(everything, hero.uid, 'web-esmodule', 'return 2', memory.versionOf(definitionPath(hero.uid)) as string)
     await publishUserComponent(everything, { componentId: hero.uid, note: '' })
 
-    expect(storedDefinition(hero.uid)).toMatchObject({ language: 'typescript', body: 'return 2', publishedBody: 'return 2' })
+    expect(storedDefinition(hero.uid)).toMatchObject({ language: 'typescript', targets: { 'web-esmodule': { body: 'return 2', publishedBody: 'return 2' } } })
   })
 })
 
 describe('a new component with targets', () => {
   beforeEach(() => { testLanguage.configured = true })
 
-  it.fails('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: creating with targets constructs no adapter', async () => {
+  it('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: creating with targets constructs no adapter', async () => {
     const created = await createComponent({ name: 'Hero', type: 'dynamic', language: 'test', targets: ['first', 'second'] })
 
     expect(created).toMatchObject({ status: 'success' })
@@ -122,7 +122,7 @@ describe('a new component with targets', () => {
     expect(adapters).toEqual({ asked: [], loaded: [] })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'none', targets: [], text: 'components/target-required: a dynamic component needs at least one target.' },
     { name: 'an unknown one', targets: ['third'], text: 'components/unknown-target: third' }
   ])('COMPONENTS.CATALOG-6: refused targets write nothing: $name', async ({ targets, text }) => {

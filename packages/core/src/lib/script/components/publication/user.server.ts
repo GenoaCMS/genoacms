@@ -1,9 +1,8 @@
-import type { Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { ComponentHeader } from '../componentHeader/component/types'
 import type { ComponentHeaderReader } from '../composition/entry'
-import type { ComponentPublicationOrder, PublishedComponent } from './types'
+import type { ComponentPublicationOrder, PublishedComponent, PublicationWarning } from './types'
 
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { getComponentHeader } from '../componentHeader/io.server'
@@ -42,13 +41,13 @@ import { publishComponent, getPublishedComponent, listComposableComponentHeaders
 const publishUserComponent = async (
   ctx: AuthContext,
   order: ComponentPublicationOrder
-): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> =>
+): Promise<{ record: PublishedComponent, warnings: PublicationWarning[] }> =>
   await recordChange(ctx, 'component.publish', { component: order.componentId }, { component: order.componentId }, async () => await publish(ctx, order))
 
 const publish = async (
   ctx: AuthContext,
   order: ComponentPublicationOrder
-): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> => {
+): Promise<{ record: PublishedComponent, warnings: PublicationWarning[] }> => {
   requirePermission(ctx, 'components:modify')
 
   const header = await getComponentHeader(order.componentId)

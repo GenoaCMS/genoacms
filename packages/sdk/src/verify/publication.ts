@@ -19,8 +19,12 @@ type ComponentType = 'prebuilt' | 'dynamic'
 interface PublishedExecutable {
   /** The target this bundle was built for. */
   platform: string
-  /** The bundle itself, ready to execute. */
+  /** The bundle itself: the text to execute, or its bytes in base64, as `encoding` says. */
   executableCode: string
+  /** How `executableCode` holds the build. */
+  encoding: 'text' | 'base64'
+  /** Whether the build needs something only its own platform has. */
+  platformBound: boolean
   /** When the server compiled it. A different fact from `publishedAt`, which is when a person released it. */
   compiledAt: number
   /**
@@ -82,7 +86,7 @@ const isStringArray = (value: JsonValue | undefined): value is string[] =>
 const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
   if (!isRecord(candidate)) return failed('executable-not-an-object')
 
-  const { platform, executableCode, compiledAt, ceilings } = candidate
+  const { platform, executableCode, encoding, platformBound, compiledAt, ceilings } = candidate
 
   if (!nonEmptyString(platform)) return failed('executable-missing-platform')
   if (typeof compiledAt !== 'number') return failed('executable-missing-compiled-at')
@@ -90,8 +94,12 @@ const readExecutable = (candidate: JsonValue): Read<PublishedExecutable> => {
   if (!nonEmptyString(executableCode)) return failed('executable-missing-code')
   // SDK.PUBLICATION-1
   if (!isGuardCeilings(ceilings)) return failed('executable-missing-ceilings')
+  // SDK.PUBLICATION-1
+  if (encoding !== 'text' && encoding !== 'base64') return failed('executable-unknown-encoding')
+  // SDK.PUBLICATION-1
+  if (typeof platformBound !== 'boolean') return failed('executable-missing-platform-bound')
 
-  return { ok: true, value: { platform, executableCode, compiledAt, ceilings } }
+  return { ok: true, value: { platform, executableCode, encoding, platformBound, compiledAt, ceilings } }
 }
 
 // SDK.PUBLICATION-1

@@ -105,10 +105,10 @@ describe('component permissions', () => {
       throwingAnyRefusal(outcome)
     }],
     ['reading a source definition', ['components:code'], async auth => await editor.getUserComponentDefinition(auth, hero.uid)],
-    ['reading its signature preview', ['components:code'], async auth => await editor.getUserComponentSignature(auth, hero.uid)],
+    ['reading its signature preview', ['components:code'], async auth => await editor.getUserComponentSignature(auth, hero.uid, 'web-esmodule')],
     ['reading its history depth', ['components:code'], async auth => await editor.getUserComponentDefinitionDepth(auth, hero.uid)],
     ['saving a body', ['components:code'], async auth =>
-      await editor.saveUserComponentBody(auth, hero.uid, 'return 2', version(`.genoacms/components/dynamic/${hero.uid}/data.json`))],
+      await editor.saveUserComponentBody(auth, hero.uid, 'web-esmodule', 'return 2', version(`.genoacms/components/dynamic/${hero.uid}/data.json`))],
     ['stepping a body\'s history', ['components:code'], async auth =>
       await editor.undoUserComponentBody(auth, hero.uid, version(`.genoacms/components/dynamic/${hero.uid}/data.json`))],
     ['publishing a prebuilt component', ['components:modify'], async auth => await publication.publishUserComponent(auth, { componentId: card.uid, note: '' })],

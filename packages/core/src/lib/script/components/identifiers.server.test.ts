@@ -135,8 +135,8 @@ describe('a component identifier that is no name of its own', () => {
       deleteComponentPublications(id),
       deleteComponentDefinition(id),
       uploadComponentHeader({ ...card, uid: id } as never),
-      uploadComponentDefinition({ uid: id, language: 'typescript', body: '', publishedBody: '', publishedSignature: '' } as never),
-      saveUserComponentBody(everything, id, 'return 1', '1')
+      uploadComponentDefinition({ uid: id, language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } } }),
+      saveUserComponentBody(everything, id, 'web-esmodule', 'return 1', '1')
     ])
 
     expect(touched).toEqual([])

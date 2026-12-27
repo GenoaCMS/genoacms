@@ -10,35 +10,14 @@ import {
 } from './io'
 import { recordChange, undo, redo } from '#lib/script/undoRedo/index.js'
 import { writeConditionally, requireCurrent } from '../conflict'
+import { withBody, withTarget, withMissingTarget, withoutTarget } from './targets'
+import { host } from '#lib/script/host.server.js'
 
 /**
- * Editing a component's body, with the history that makes it reversible.
+ * Editing a component's source, with the history that makes it reversible.
  *
- * **This is what replaced commits.** Marking reference points in the source was an act of its own,
- * stored, identified and permissioned; what an author actually wanted from it — a way back to the
- * code as it was a moment ago — is the same thing the composition editor and the registrar already offer,
- * through the same `UndoRedoAdjunct`. Doing it here means one implementation of stepping backwards
- * rather than two, and the component editor stops being the one surface in the CMS with a lifecycle
- * of its own.
- *
- * The definition and its history are two stored objects, so every operation here touches both and
- * this is the only place that knows they belong together.
- *
- * ## The definition is the source of truth, the history is best effort
- *
- * There is no transaction across two objects, so a write can succeed and the next one fail. That is
- * resolved by always writing the **definition** first and the history second. The worst outcome is
- * then that an author loses undo depth, which is recoverable by editing again. The other order can
- * leave a history describing a change the definition never received — and applying it later would
- * corrupt the source rather than restore it.
- *
- * ## Only the body is ever recorded
- *
- * A step is the difference between two whole definitions, but the only member a save changes is
- * `body`, so a step only ever touches that path. `publishedBody`, `publishedSignature` and
- * `lastPublicationId` move when a component is **published**, which records no step — publishing is
- * not an edit and is not something undo reverses. An undo therefore cannot walk a component back to
- * claiming a publication it no longer has.
+ * The definition and its history are two stored objects, and there is no transaction across them.
+ * The **definition** is always written first, so the worst outcome is lost undo depth.
  */
 
 /** What the editor needs to know about a history without loading the whole of it. */
@@ -56,48 +35,60 @@ const getComponentDefinitionDepth = async (
   reference: ComponentReference
 ): Promise<HistoryDepth> => depthOf(await getComponentDefinitionHistory(reference))
 
-/**
- * Saves an edited body and records the step that produced it.
- *
- * The previous state is read back from storage rather than taken from the client. A client that
- * reported its own "before" could report anything, and the recorded step is what an undo replays —
- * so trusting it would let a save write a history that reverts to a state that never existed.
- *
- * **A save that changes nothing records nothing.** `recordChange` already refuses an empty step, so
- * this is stated rather than implemented — but it is the property that makes pressing Save twice
- * harmless, and undoing once afterwards actually undo something.
- *
- * **Returns the resulting depth**, because saving is a remote call rather than a form action and so
- * nothing re-runs the page's `load`. Without it the editor keeps whatever depth it was rendered
- * with, and an author who has just typed is told there is nothing to undo until they reload.
- */
 const objectOf = (reference: ComponentReference): string => `component source ${reference}`
 
 /** COMPONENTS.HISTORY-2: the version the stored definition has now, which is what a successful write has just made. */
 const currentVersion = async (reference: ComponentReference): Promise<string | undefined> =>
   (await getComponentDefinitionVersioned(reference)).version
 
-interface BodySaved extends HistoryDepth {
+interface SourceSaved extends HistoryDepth {
   version: string | undefined
 }
 
-const saveComponentBody = async (
+type DefinitionChange = (definition: ComponentDefinition) => ComponentDefinition
+
+/**
+ * Reads the definition, changes it, writes it on the given version and records the step. The previous
+ * state is read from storage, never taken from the client: it is what an undo replays.
+ */
+const changeDefinition = async (
   reference: ComponentReference,
-  body: string,
-  version: string
-): Promise<BodySaved> => {
+  version: string,
+  change: DefinitionChange
+): Promise<SourceSaved> => {
   const [previous, adjunct] = await Promise.all([getComponentDefiniton(reference), getComponentDefinitionHistory(reference)])
+  const changed = change(previous)
+  await writeConditionally(async options => { await uploadComponentDefinition(changed, options) }, objectOf(reference), version)
 
-  // A copy, because `recordChange` diffs two objects and the stored one is about to be edited. The
-  // header's equivalent is handed two distinct objects by its caller; here the caller supplies only
-  // a string, so the pair has to be made rather than received.
-  const saved: ComponentDefinition = { ...previous, body }
-  await writeConditionally(async options => { await uploadComponentDefinition(saved, options) }, objectOf(reference), version)
-
-  const recorded = recordChange(saved, adjunct, previous)
+  const recorded = recordChange(changed, adjunct, previous)
   const [, current] = await Promise.all([uploadComponentDefinitionHistory(reference, recorded), currentVersion(reference)])
   return { ...depthOf(recorded), version: current }
 }
+
+// COMPONENTS.CODE-4
+const saveComponentBody = async (
+  reference: ComponentReference,
+  target: string,
+  body: string,
+  version: string
+): Promise<SourceSaved> => await changeDefinition(reference, version, definition => withBody(definition, target, body))
+
+// AGENT.TOOL-31
+const saveComponentBodyAddingTarget = async (
+  reference: ComponentReference,
+  target: string,
+  body: string,
+  version: string
+): Promise<SourceSaved> => await changeDefinition(reference, version, definition =>
+  withBody(withMissingTarget(definition, target, host.platformsOf(definition.language)), target, body))
+
+// COMPONENTS.CODE-7
+const addTarget = async (reference: ComponentReference, target: string, version: string): Promise<SourceSaved> =>
+  await changeDefinition(reference, version, definition => withTarget(definition, target, host.platformsOf(definition.language)))
+
+// COMPONENTS.CODE-7
+const removeTarget = async (reference: ComponentReference, target: string, version: string): Promise<SourceSaved> =>
+  await changeDefinition(reference, version, definition => withoutTarget(definition, target))
 
 /**
  * Steps one move through the history, in whichever direction.
@@ -127,9 +118,12 @@ const redoComponentBody = step(redo)
 
 export {
   saveComponentBody,
+  saveComponentBodyAddingTarget,
+  addTarget,
+  removeTarget,
   undoComponentBody,
   redoComponentBody,
   getComponentDefinitionDepth,
   getComponentDefinitionVersioned
 }
-export type { HistoryDepth, BodySaved }
+export type { HistoryDepth, SourceSaved }

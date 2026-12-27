@@ -166,9 +166,15 @@ interface ComponentPublication {
 interface PublishedExecutable {
   platform: string             // 'web-esmodule' today
   executableCode: string
+  encoding: 'text' | 'base64'  // how executableCode holds the build: as it is, or bytes in base64
+  platformBound: boolean       // whether the build needs something only its platform has
   compiledAt: number           // when the server compiled it — not when a person released it
 }
 ```
+
+A dynamic component has one executable for each platform it is written for. A publication whose
+executables lack `encoding` or `platformBound` was released before targets existed and is refused until
+the component is published again.
 
 ### The four things a signature does not settle
 

@@ -74,7 +74,7 @@ const publicationOf = (code: string, declared: Declared[]) => ({
   name: 'Posts',
   attributes: Object.fromEntries(declared.map(([name], index) => [`a${index}`, { uid: `a${index}`, name, schema: { title: name } }])),
   attributeOrder: declared.map((_, index) => `a${index}`),
-  executables: [{ platform: 'web-esmodule', executableCode: code, compiledAt: 0, ceilings: { maxFuel: CEILINGS.fuel, maxDepth: CEILINGS.depth, maxAllocation: CEILINGS.allocation } }]
+  executables: [{ platform: 'web-esmodule', executableCode: code, encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: CEILINGS.fuel, maxDepth: CEILINGS.depth, maxAllocation: CEILINGS.allocation } }]
 })
 
 const verifierOf = (publication: ReturnType<typeof publicationOf>): Verifier => ({

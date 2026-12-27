@@ -602,7 +602,7 @@ function compilingFor (platforms: string[]): RuntimeManifest {
 const unloadable = () => vi.fn(async (specifier: string): Promise<never> => { throw new Error(`${specifier} must not be loaded`) })
 
 describe('the platforms of a language', () => {
-  it.fails('HOST.SERVICE-10: the platforms of a language are read without constructing its adapter', () => {
+  it('HOST.SERVICE-10: the platforms of a language are read without constructing its adapter', () => {
     const load = unloadable()
     const host = createHost({ manifest: compilingFor(['wasm', 'web-esmodule']), load })
 
@@ -610,7 +610,7 @@ describe('the platforms of a language', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it.fails('HOST.SERVICE-10: the platforms of a language that is not configured', () => {
+  it('HOST.SERVICE-10: the platforms of a language that is not configured', () => {
     const host = createHost({ manifest: compilingFor(['web-esmodule']), load: unloadable() })
 
     expect(() => platformsOf(host, 'kotlin')).toThrow(

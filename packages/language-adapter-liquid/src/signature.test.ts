@@ -5,7 +5,7 @@ import { render } from './testing/render.js'
 import { shapeOf, string, variable, type Variable } from './testing/shapes.js'
 
 const signatureOf = async (variables: Variable[]) =>
-  await createLanguageAdapter().emitSignature(shapeOf(variables))
+  await createLanguageAdapter().emitSignature({ shape: shapeOf(variables), platform: 'web-esmodule' })
 
 const docTag = (...parameters: string[]): string =>
   ['{% doc %}', ...parameters.map(parameter => `  @param ${parameter}`), '{% enddoc %}'].join('\n')

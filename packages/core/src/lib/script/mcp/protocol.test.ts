@@ -13,7 +13,7 @@ import corePackage from '../../../../package.json'
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 
 const TOOLS = [
-  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source',
+  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source', 'remove_component_target',
   'publish_component', 'delete_component', 'list_compositions', 'get_composition', 'create_composition', 'add_node', 'set_values', 'move_node',
   'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_composition', 'delete_composition',
   'list_collections', 'get_collection', 'list_documents', 'get_document', 'create_document', 'update_document', 'delete_document',

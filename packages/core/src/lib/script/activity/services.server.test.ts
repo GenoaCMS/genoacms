@@ -158,7 +158,7 @@ describe('changes', () => {
     await expectSucceeded(async () => await useTool(agent, 'update_component', { uid: card.uid, version: read.version, name: 'Card 2', attributes: read.attributes }), 'component.header.save', { component: card.uid })
     await expectSucceeded(async () => await components.undoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.undo', { component: card.uid, part: 'header' })
     await expectSucceeded(async () => await components.redoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.redo', { component: card.uid, part: 'header' })
-    await expectSucceeded(async () => await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + "!"' }), 'component.source.save', { component: source.uid })
+    await expectSucceeded(async () => await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return heading + "!"' }), 'component.source.save', { component: source.uid })
     await expectSucceeded(async () => await editor.undoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.undo', { component: source.uid, part: 'source' })
     await expectSucceeded(async () => await editor.redoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.redo', { component: source.uid, part: 'source' })
     await expectSucceeded(async () => await useTool(agent, 'publish_component', { uid: source.uid, note: 'by an agent' }), 'component.publish', { component: source.uid })
@@ -445,7 +445,7 @@ describe('webhook URLs of a composition', () => {
 describe('targets of a component', () => {
   const uid = source.uid
 
-  it.fails.each([
+  it.each([
     { action: 'component.target.add', command: 'addComponentTarget', held: { first: targetOf('one') } },
     { action: 'component.target.remove', command: 'removeComponentTarget', held: { first: targetOf('one'), second: targetOf('two') } }
   ])('ACTIVITY.RECORD-1: changing targets is recorded: $action', async ({ action, command, held }) => {

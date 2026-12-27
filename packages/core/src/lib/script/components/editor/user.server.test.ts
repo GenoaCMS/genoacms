@@ -38,7 +38,7 @@ vi.mock('./index', () => ({
 }))
 
 vi.mock('./editing.server', () => ({
-  saveComponentBody: async (uid: string, body: string) => {
+  saveComponentBody: async (uid: string, _target: string, body: string) => {
     calls.push(`save:${uid}:${body}`)
     return { historyLength: 1, futureLength: 0 }
   },
@@ -82,7 +82,7 @@ describe('every operation', () => {
     await expectDenied(() => editor.getUserComponent(nobody(), 'uid-1'))
     await expectDenied(() => editor.getUserComponentDefinition(nobody(), 'uid-1'))
     await expectDenied(() => editor.createUserComponent(nobody(), 'hero'))
-    await expectDenied(() => editor.saveUserComponentBody(nobody(), 'uid-1', 'return 1', 'v1'))
+    await expectDenied(() => editor.saveUserComponentBody(nobody(), 'uid-1', 'web-esmodule', 'return 1', 'v1'))
     await expectDenied(() => editor.undoUserComponentBody(nobody(), 'uid-1', 'v1'))
     await expectDenied(() => editor.redoUserComponentBody(nobody(), 'uid-1', 'v1'))
     await expectDenied(() => editor.getUserComponentDefinitionDepth(nobody(), 'uid-1'))
@@ -109,7 +109,7 @@ describe('reading', () => {
 
 describe('authoring', () => {
   it('COMPONENTS.CATALOG-11: writes the draft with components:code', async () => {
-    await editor.saveUserComponentBody(developer(), 'uid-1', 'return 1', 'v1')
+    await editor.saveUserComponentBody(developer(), 'uid-1', 'web-esmodule', 'return 1', 'v1')
     expect(calls).toEqual(['save:uid-1:return 1'])
   })
 
@@ -145,6 +145,6 @@ describe('managing a component', () => {
     // Deleting destroys source, which is why it is not implied by `edit` — and managing existence
     // is not a way to read what a component does either.
     await expectDenied(() => editor.getUserComponentDefinition(manager(), 'uid-1'))
-    await expectDenied(() => editor.saveUserComponentBody(manager(), 'uid-1', 'return 1', 'v1'))
+    await expectDenied(() => editor.saveUserComponentBody(manager(), 'uid-1', 'web-esmodule', 'return 1', 'v1'))
   })
 })

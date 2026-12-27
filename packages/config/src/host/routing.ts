@@ -29,13 +29,13 @@ const databaseNames = (config: HostConfig): string[] => Object.keys(config.datab
 const collectionsOf = (config: HostConfig): CollectionReference[] =>
   Object.values(config.database.databases).flatMap(database => database.collections)
 
-interface LanguageEntry { readonly language: string, readonly path: string, readonly entry: ProviderEntry }
+interface LanguageEntry { readonly language: string, readonly platforms: readonly string[], readonly path: string, readonly entry: ProviderEntry }
 
 // HOST.SERVICE-5
 const languageEntries = (manifest: RuntimeManifest): LanguageEntry[] =>
   manifest.config.languages.providers.flatMap((entry, index) => {
-    const language = manifest.adapters[entry.adapter]?.language
-    return language === undefined ? [] : [{ language, path: `languages.providers[${index}]`, entry }]
+    const { language, platforms = [] } = manifest.adapters[entry.adapter] ?? {}
+    return language === undefined ? [] : [{ language, platforms, path: `languages.providers[${index}]`, entry }]
   })
 
 export { languageEntries, bucketProvider, databaseProviderOfCollection, resourcesOf, bucketNames, databaseNames, collectionsOf }

@@ -92,6 +92,8 @@ interface DocumentVector {
  */
 interface ShapeExecutable {
   platform: string
+  encoding?: unknown
+  platformBound?: unknown
   /** Reproduced verbatim, and **omitted when the vector omits it** — absence is one of the cases. */
   ceilings?: unknown
 }
@@ -279,6 +281,8 @@ describe.skipIf(shapes.length === 0)('the shape of a publication', () => {
               executables: vector.payload.executables.map(executable => ({
                 platform: executable.platform,
                 executableCode: 'export default function component () { return 1 }',
+                encoding: 'encoding' in executable ? executable.encoding : 'text',
+                platformBound: 'platformBound' in executable ? executable.platformBound : true,
                 compiledAt: 0,
                 // Spread rather than defaulted: a vector that omits its bounds is testing exactly
                 // that, and filling one in here would make the case pass for the wrong reason.

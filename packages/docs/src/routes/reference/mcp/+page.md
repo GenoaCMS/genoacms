@@ -17,14 +17,19 @@ under [results and errors](/guide/agents#results-and-errors).
 | :--- | :--- | :--- | :--- | :--- |
 | `list_components` | Lists the catalog with each component's publication | none | `[{ uid, name, type, publication }]` | `components:read` |
 | `get_component` | Reads a component's attributes in order, its publication and its version | `uid` | `{ uid, name, type, attributes, publication, version }` | `components:read` |
-| `create_component` | Registers a component | `name`, `type` (`prebuilt` or `dynamic`) | `{ uid, version }` | `components:register` |
+| `create_component` | Registers a component | `name`, `type` (`prebuilt` or `dynamic`), `language` (*optional*), `targets` (*optional*) | `{ uid, version }` | `components:register` |
 | `update_component` | Saves a component's name and attributes | `uid`, `version`, `name`, `attributes` | `{ version }` | `components:modify` |
-| `get_component_source` | Reads the source of a dynamic component with its signature | `uid` | `{ language, body, signature, version }` | `components:code` |
-| `save_component_source` | Saves the body of a dynamic component | `uid`, `version`, `body` | `{ version, signature }` | `components:code` |
+| `get_component_source` | Reads the body and signature of each target of a dynamic component | `uid` | `{ language, targets: [{ platform, body, signature }], platforms, version }` | `components:code` |
+| `save_component_source` | Saves the body of one target, and adds the target when the component lacks it | `uid`, `version`, `target`, `body` | `{ version, signature }` | `components:code` |
+| `remove_component_target` | Removes a target with its body; the last one is refused | `uid`, `version`, `target` | `{ version }` | `components:code` |
 | `publish_component` | Publishes a component, with the agent as publisher | `uid`, `note` | `{ publicationId, publishedAt, warnings }` | `components:code` |
 | `delete_component` | Deletes a component no published composition pins | `uid` | `{ deleted }` | `components:register` |
 
 `publication` is `{ publicationId, publishedAt }`, or `null` for a component never published.
+
+A **target** is a platform a dynamic component is written for, such as `web-esmodule`. `platforms` are those that can
+still be added. `language` and `targets` are for a dynamic component alone: `language` is needed when several are
+configured, and without `targets` a component gets the first platform of its language.
 
 ### `attributes`
 

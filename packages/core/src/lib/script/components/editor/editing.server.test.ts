@@ -73,29 +73,28 @@ const {
 
 const UID = 'component-1'
 
+const TARGET = 'web-esmodule'
 const definitionOf = (): ComponentDefinition => stored.get(`definition:${UID}`) as ComponentDefinition
-const bodyOf = (): string => definitionOf().body
+const bodyOf = (): string => definitionOf().targets[TARGET].body
 
 beforeEach(() => {
   stored.clear()
   stored.set(`definition:${UID}`, {
     uid: UID,
     language: 'typescript',
-    body: 'first',
-    publishedBody: '',
-    publishedSignature: ''
+    targets: { [TARGET]: targetOf('first') }
   })
 })
 
 describe('saving', () => {
   it('COMPONENTS.CODE-4: writes the body', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     expect(bodyOf()).toBe('second')
   })
 
   it('COMPONENTS.HISTORY-1: records a step that can be undone', async () => {
-    const depth = await saveComponentBody(UID, 'second', VERSION)
+    const depth = await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     expect(depth).toMatchObject({ historyLength: 1, futureLength: 0 })
   })
@@ -103,15 +102,15 @@ describe('saving', () => {
   it('COMPONENTS.HISTORY-1: records nothing when the body has not changed', async () => {
     // Pressing save twice is harmless, and undoing once afterwards has to actually undo something.
     // An empty step would occupy a place in the history and appear to do nothing when replayed.
-    await saveComponentBody(UID, 'second', VERSION)
-    const depth = await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
+    const depth = await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     expect(depth).toMatchObject({ historyLength: 1, futureLength: 0 })
   })
 
   it('reports the depth without a reload being needed', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
-    await saveComponentBody(UID, 'third', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'third', VERSION)
 
     expect(await getComponentDefinitionDepth(UID)).toEqual({ historyLength: 2, futureLength: 0 })
   })
@@ -119,7 +118,7 @@ describe('saving', () => {
 
 describe('undoing', () => {
   it('COMPONENTS.HISTORY-1: returns the body to the state before the last save', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     await undoComponentBody(UID, VERSION)
 
@@ -127,8 +126,8 @@ describe('undoing', () => {
   })
 
   it('COMPONENTS.HISTORY-1: walks back through several saves in order', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
-    await saveComponentBody(UID, 'third', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'third', VERSION)
 
     await undoComponentBody(UID, VERSION)
     expect(bodyOf()).toBe('second')
@@ -145,7 +144,7 @@ describe('undoing', () => {
   })
 
   it('COMPONENTS.HISTORY-1: moves the step onto the future, so it can be redone', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
     await undoComponentBody(UID, VERSION)
 
     expect(await getComponentDefinitionDepth(UID)).toEqual({ historyLength: 0, futureLength: 1 })
@@ -154,7 +153,7 @@ describe('undoing', () => {
 
 describe('redoing', () => {
   it('COMPONENTS.HISTORY-1: reapplies what was undone', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
     await undoComponentBody(UID, VERSION)
 
     await redoComponentBody(UID, VERSION)
@@ -163,7 +162,7 @@ describe('redoing', () => {
   })
 
   it('COMPONENTS.HISTORY-1: does nothing at the end of the history', async () => {
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     await redoComponentBody(UID, VERSION)
 
@@ -174,10 +173,10 @@ describe('redoing', () => {
     // The abandoned branch is unreachable once the author writes over it, and its diffs were
     // computed against a state that no longer exists — replaying them would corrupt the body rather
     // than restore it.
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
     await undoComponentBody(UID, VERSION)
 
-    const depth = await saveComponentBody(UID, 'elsewhere', VERSION)
+    const depth = await saveComponentBody(UID, TARGET, 'elsewhere', VERSION)
 
     expect(depth.futureLength).toBe(0)
     expect(bodyOf()).toBe('elsewhere')
@@ -189,19 +188,18 @@ describe('what the history does not touch', () => {
     // Publishing records no step, so undo has nothing that would revert it. Were a step ever to
     // cover these members, an author could walk a component back to a body the last publication did
     // not compile, and `no change, no publication` would then refuse a release that had changed.
-    await saveComponentBody(UID, 'second', VERSION)
+    await saveComponentBody(UID, TARGET, 'second', VERSION)
 
     stored.set(`definition:${UID}`, {
       ...definitionOf(),
-      publishedBody: 'second',
-      publishedSignature: 'a signature'
+      targets: { [TARGET]: { ...definitionOf().targets[TARGET], publishedBody: 'second', publishedSignature: 'a signature' } }
     })
 
     await undoComponentBody(UID, VERSION)
 
     expect(bodyOf()).toBe('first')
-    expect(definitionOf().publishedBody).toBe('second')
-    expect(definitionOf().publishedSignature).toBe('a signature')
+    expect(definitionOf().targets[TARGET].publishedBody).toBe('second')
+    expect(definitionOf().targets[TARGET].publishedSignature).toBe('a signature')
   })
 })
 
@@ -273,7 +271,7 @@ describe('targets in the stored definition', () => {
     memory.set(headerPath(HERO.uid), JSON.stringify(HERO))
   })
 
-  it.fails('COMPONENTS.CODE-7, COMPONENTS.CODE-4: saving one target leaves the other', async () => {
+  it('COMPONENTS.CODE-7, COMPONENTS.CODE-4: saving one target leaves the other', async () => {
     storeTargets(HERO.uid, { first: targetOf('one'), second: targetOf('two') })
 
     expect(await services.save('second', 'changed')).toMatchObject({ status: 'success' })
@@ -281,7 +279,21 @@ describe('targets in the stored definition', () => {
     expect(storedDefinition(HERO.uid).targets).toEqual({ first: targetOf('one'), second: targetOf('changed') })
   })
 
-  it.fails('COMPONENTS.CODE-7, COMPONENTS.HISTORY-1: undo brings a removed target back with its body', async () => {
+  it.each([
+    { name: 'the second', query: '?target=second', shown: 'second' },
+    { name: 'none', query: '', shown: 'first' },
+    { name: 'one the component lacks', query: '?target=__proto__', shown: 'first' }
+  ])('COMPONENTS.CODE-2, COMPONENTS.CODE-7: the address names the target shown: $name', async ({ query, shown }) => {
+    storeTargets(HERO.uid, { first: targetOf('one'), second: targetOf('two') })
+    const { load } = await importModule('/src/routes/(admin)/components/editor/[componentId]/+page.server')
+
+    const opened = await load({ params: { componentId: HERO.uid }, locals: request.locals, url: new URL(`http://localhost/${query}`) })
+
+    expect(opened.target).toBe(shown)
+    expect(opened.signature.text).toBe(signatureText(shown))
+  })
+
+  it('COMPONENTS.CODE-7, COMPONENTS.HISTORY-1: undo brings a removed target back with its body', async () => {
     storeTargets(HERO.uid, { first: targetOf('one'), second: targetOf('two') })
     expect(await services.remove('second')).toMatchObject({ status: 'success', text: 'Target removed' })
 
@@ -292,7 +304,7 @@ describe('targets in the stored definition', () => {
     expect(storedDefinition(HERO.uid).targets).toEqual({ first: targetOf('one') })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'adding', change: 'add' as const, held: { first: targetOf('one') } },
     { name: 'removing', change: 'remove' as const, held: { first: targetOf('one'), second: targetOf('two') } }
   ])('COMPONENTS.CODE-7, COMPONENTS.HISTORY-2: changing targets with an old version writes nothing: $name', async ({ change, held }) => {
@@ -307,7 +319,7 @@ describe('targets in the stored definition', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('COMPONENTS.CODE-8: a definition from before is one target with an empty history', async () => {
+  it('COMPONENTS.CODE-8: a definition from before is one target with an empty history', async () => {
     storeFromBefore(historyOfThreeSteps())
 
     const opened = await services.open()
@@ -317,7 +329,7 @@ describe('targets in the stored definition', () => {
     expect({ historyLength: opened.historyLength, futureLength: opened.futureLength }).toEqual({ historyLength: 0, futureLength: 0 })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'saved', write: async (services: Services) => { await services.save('first', 'after') }, undone: targetOf('fourth') },
     { name: 'published', write: async (services: Services) => { await services.publish() }, undone: targetOf('fourth', 'fourth', signatureText('first')) }
   ])('COMPONENTS.CODE-8, COMPONENTS.HISTORY-1: steps from before are never applied, whatever wrote the definition last: $name', async ({ write, undone }) => {
@@ -332,7 +344,7 @@ describe('targets in the stored definition', () => {
     expect(stored).not.toHaveProperty('body')
   })
 
-  it.fails('COMPONENTS.CODE-8, COMPONENTS.HISTORY-1: a step undone before targets existed is not redone', async () => {
+  it('COMPONENTS.CODE-8, COMPONENTS.HISTORY-1: a step undone before targets existed is not redone', async () => {
     const [before, after] = [fromBefore('first'), fromBefore('second')]
     const recorded = recordChange(after, { history: [], future: [] }, before)
     storeFromBefore({ history: [], future: recorded.history }, 'first')
@@ -344,7 +356,7 @@ describe('targets in the stored definition', () => {
     expect(storedDefinition(HERO.uid)).toEqual(before)
   })
 
-  it.fails('COMPONENTS.CODE-4: saving a body does not add a target', async () => {
+  it('COMPONENTS.CODE-4: saving a body does not add a target', async () => {
     storeTargets(HERO.uid, { first: targetOf('one') })
     const before = memory.snapshot()
 
@@ -353,7 +365,7 @@ describe('targets in the stored definition', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('COMPONENTS.CODE-7: a target the adapter has ceased to declare is shown with its refusal and can be removed', async () => {
+  it('COMPONENTS.CODE-7: a target the adapter has ceased to declare is shown with its refusal and can be removed', async () => {
     storeTargets(HERO.uid, { gone: targetOf('old'), first: targetOf('one') })
 
     const opened = await services.open('gone')

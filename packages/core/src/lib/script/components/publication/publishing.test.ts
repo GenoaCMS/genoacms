@@ -47,6 +47,11 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) =>
     return { ok: true, policy: { ...(await import('#lib/script/testing/signingKeys.js')).testSecurityPolicy, fetchOrigins: fakes.fetchOrigins } }
   }
 }))
+vi.mock('#lib/script/host.server.js', async (importOriginal) => {
+  const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
+  const platformsOf = (language: string) => language === 'fake' ? ['first-platform', 'second-platform'] : host.platformsOf(language)
+  return { host: new Proxy(host, { get: (target, key) => key === 'platformsOf' ? platformsOf : Reflect.get(target, key) }) }
+})
 vi.mock('../language.server', async (importOriginal) => {
   const original = await importOriginal<typeof import('../language.server')>()
   return { getLanguageAdapter: async (language: string) => fakes.adapters[language] ?? await original.getLanguageAdapter(language) }
@@ -75,14 +80,14 @@ function fakeAdapter (over: { platforms?: string[], analysis?: Diagnostic[], com
     emitSignature: () => ({ text: 'SIGNATURE', diagnostics: [] }),
     compileBundle: async (compilation: unknown) => {
       fakes.calls.push(['compile', compilation])
-      return over.compiled ?? { executableCode: 'COMPILED', diagnostics: [] }
+      return over.compiled ?? { executableCode: 'COMPILED', platformBound: true, diagnostics: [] }
     }
   }
 }
 
 function storeFake (): void {
   storeComponent(dynamic, 'return heading')
-  memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake'))
+  memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake').replace('web-esmodule', 'first-platform'))
 }
 
 const canonical = (value: Parsed): string => {
@@ -137,7 +142,7 @@ describe('publishing', () => {
   it('COMPONENTS.PUBLICATION-1, COMPONENTS.PUBLICATION-4: an unqualified prop name is refused before the policy is read and anything is analyzed', async () => {
     fakes.adapters.fake = fakeAdapter()
     storeComponent(header(dynamic.uid, 'Hero', [{ ...attribute.string('heading', 'heading'), name: '' }], 'dynamic'), 'return heading')
-    memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake'))
+    memory.set(definitionPath(dynamic.uid), memory.text(definitionPath(dynamic.uid))!.replace('typescript', 'fake').replace('web-esmodule', 'first-platform'))
 
     await expect(publishComponent(order(dynamic.uid), 'publisher-7')).rejects.toThrow(/^components\/missing-prop-name: /)
 
@@ -207,7 +212,8 @@ describe('no change, no publication', () => {
     await expect(publishComponent(order(dynamic.uid), 'p')).resolves.toBeDefined()
     await expect(publishComponent(order(dynamic.uid), 'p')).rejects.toThrow(refusal)
 
-    const edited = { ...storedDefinition(dynamic.uid), body: 'return heading + 1' }
+    const edited = storedDefinition(dynamic.uid)
+    edited.targets['first-platform'].body = 'return heading + 1'
     memory.set(definitionPath(dynamic.uid), stringifyFlatted(edited))
     await expect(publishComponent(order(dynamic.uid), 'p')).resolves.toBeDefined()
   })
@@ -237,7 +243,7 @@ describe('analysis and compilation', () => {
     const shape = { attributes: dynamic.attributes, attributeOrder: dynamic.attributeOrder }
     const ceilings = guardCeilings({ ...testSecurityPolicy, fetchOrigins: ['https://api.test'] })
     expect(fakes.calls).toEqual([
-      ['analyze', { body: 'return heading', shape, fetchOrigins: ['https://api.test'] }],
+      ['analyze', { body: 'return heading', shape, platform: 'first-platform', fetchOrigins: ['https://api.test'] }],
       ['compile', { body: 'return heading', shape, platform: 'first-platform', ceilings: budgetsFrom(ceilings), fetchOrigins: ['https://api.test'] }]
     ])
     expect(fakes.policyReads).toBe(1)
@@ -261,12 +267,10 @@ describe('analysis and compilation', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it('COMPONENTS.PUBLICATION-3: an adapter with no platform refuses, as does a compilation with no code and no fatal diagnostic', async () => {
-    fakes.adapters.fake = fakeAdapter({ platforms: [] })
-    storeFake()
-    await expect(publishComponent(order(dynamic.uid), 'p')).rejects.toThrow("The adapter for 'fake' declares no platform to compile for")
-
+  it('COMPONENTS.PUBLICATION-3: a compilation with no code and no fatal diagnostic refuses', async () => {
     fakes.adapters.fake = fakeAdapter({ compiled: { diagnostics: [] } })
+    storeFake()
+
     await expect(publishComponent(order(dynamic.uid), 'p')).rejects.toThrow("The adapter for 'fake' returned no code and gave no reason")
     expect(publicationsOf(dynamic.uid)).toEqual([])
   })
@@ -306,7 +310,7 @@ describe('the publication', () => {
       attributeOrder: dynamic.attributeOrder
     })
     expect(envelope.payload.executables).toHaveLength(1)
-    expect(Object.keys(envelope.payload.executables[0]).sort()).toEqual(['ceilings', 'compiledAt', 'executableCode', 'platform'])
+    expect(Object.keys(envelope.payload.executables[0]).sort()).toEqual(['ceilings', 'compiledAt', 'encoding', 'executableCode', 'platform', 'platformBound'])
     expect(envelope.payload.executables[0].compiledAt).toBeGreaterThanOrEqual(before)
     expect(Object.keys(envelope.payload.executables[0].ceilings).sort()).toEqual(['maxAllocation', 'maxDepth', 'maxFuel'])
     expect(JSON.stringify(envelope)).toContain('genoacms.componentPublication.v1')
@@ -327,7 +331,7 @@ describe('the publication', () => {
   it('COMPONENTS.PUBLICATION-4: refuses a blank uid or name, an infinite timestamp, and ceilings that are not three positive whole numbers', async () => {
     const { buildComponentPublication } = await import('./payload')
     const subject = { publicationId: 'p', publisherId: 'u', publishedAt: 1, note: '' }
-    const bundle = (ceilings: Parsed) => ({ platform: 'web', executableCode: 'x', compiledAt: 1, ceilings })
+    const bundle = (ceilings: Parsed) => ({ platform: 'web', executableCode: 'x', encoding: 'text' as const, platformBound: true, compiledAt: 1, ceilings })
     const good = { maxFuel: 1, maxDepth: 1, maxAllocation: 1 }
     const dyn = (over: Parsed = {}) => ({ ...dynamic, ...over }) as never
 
@@ -366,9 +370,10 @@ describe('writing a publication', () => {
       publisherId: 'p',
       publishedAt: first.record.publishedAt,
       note: 'a note',
-      headerDigest: describingDigest(dynamic as never)
+      headerDigest: describingDigest(dynamic as never),
+      builds: [{ platform: 'first-platform', platformBound: true }]
     })
-    expect(storedDefinition(dynamic.uid)).toMatchObject({ publishedBody: 'return heading', publishedSignature: 'SIGNATURE', body: 'return heading' })
+    expect(storedDefinition(dynamic.uid).targets['first-platform']).toMatchObject({ publishedBody: 'return heading', publishedSignature: 'SIGNATURE', body: 'return heading' })
 
     memory.set(headerPath(dynamic.uid), JSON.stringify({ ...dynamic, name: 'Hero 2' }))
     const second = await publishComponent(order(dynamic.uid), 'p')

@@ -28,7 +28,8 @@ describe('checking what the author wrote', () => {
   it('says nothing about a body it can wrap', async () => {
     const result = await adapter.analyze({
       body: 'return heading',
-      shape: shapeOf(attribute('a', 'heading', 'string'))
+      shape: shapeOf(attribute('a', 'heading', 'string')),
+      platform: 'web-esmodule'
     })
 
     expect(result.diagnostics).toEqual([])
@@ -40,7 +41,8 @@ describe('checking what the author wrote', () => {
     // author never wrote.
     const result = await adapter.analyze({
       body: 'return null',
-      shape: shapeOf(attribute('a', 'heading', 'string'), attribute('b', 'heading', 'string'))
+      shape: shapeOf(attribute('a', 'heading', 'string'), attribute('b', 'heading', 'string')),
+      platform: 'web-esmodule'
     })
 
     expect(result.diagnostics).toMatchObject([{ severity: 'fatal', rule: 'colliding-attribute-names' }])
@@ -49,7 +51,7 @@ describe('checking what the author wrote', () => {
   it('has no attributes to report, whatever the body says', async () => {
     // The old contract returned them. A caller reading `attributes` off this result would now get
     // `undefined` and, if it were still trusted, would publish a component that accepts nothing.
-    const result = await adapter.analyze({ body: 'return 1', shape: shapeOf() })
+    const result = await adapter.analyze({ body: 'return 1', shape: shapeOf(), platform: 'web-esmodule' })
 
     expect(result).not.toHaveProperty('attributes')
   })
@@ -132,7 +134,8 @@ describe('compiling', () => {
     // consumer supplied, not the global primitive SAST-05 refuses.
     const result = await adapter.analyze({
       body: 'return passthrough.fetch("/products")',
-      shape: shapeOf(attribute('a', 'heading', 'string'))
+      shape: shapeOf(attribute('a', 'heading', 'string')),
+      platform: 'web-esmodule'
     })
 
     expect(result.diagnostics).toEqual([])
@@ -152,9 +155,8 @@ describe('compiling', () => {
 })
 
 describe('the adapter itself', () => {
-  it('declares the language it reads and the platforms it targets', () => {
+  it('CONTRACT.LANGUAGE-1: declares the language it reads', () => {
     expect(adapter.language).toBe('typescript')
-    expect(adapter.platforms).toContain('web-esmodule')
   })
 })
 
@@ -179,12 +181,12 @@ describe('a platform', () => {
     fetchOrigins: []
   }) as { platformBound?: boolean }
 
-  it.fails('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
+  it('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
     expect((await compiled('return heading')).platformBound).toBe(true)
     expect((await compiled('return eval(heading)')).platformBound).toBe(true)
   })
 
-  it.fails('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
+  it('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
     const signature = await adapter.emitSignature({ shape: HEADING, platform: PLATFORM } as never)
     const analysis = await adapter.analyze({ body: 'return eval(heading)', shape: HEADING, platform: PLATFORM, fetchOrigins: [] } as never)
 

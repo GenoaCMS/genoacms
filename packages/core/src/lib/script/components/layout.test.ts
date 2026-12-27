@@ -73,7 +73,7 @@ describe('what is stored, and where', () => {
     expect(version(headerPath(uid))).not.toBe(created1)
     expect(flattedText(headerHistoryPath(uid))).toBe(true)
 
-    await call(saveComponentForm, { uid, body: 'return 1', version: version(definitionPath(uid)) })
+    await call(saveComponentForm, { uid, target: 'web-esmodule', body: 'return 1', version: version(definitionPath(uid)) })
     expect(flattedText(definitionHistoryPath(uid))).toBe(true)
 
     await runAction(registrarOne.actions, 'undo', { version: version(headerPath(uid)) }, { auth: everything, params: { componentId: uid } })
@@ -84,10 +84,10 @@ describe('what is stored, and where', () => {
     expect(storedHeaderOf(uid).name).toBe('Renamed')
 
     await runAction(editorOne.actions, 'undo', { version: version(definitionPath(uid)) }, { auth: everything, params: { componentId: uid } })
-    expect(readFlatted(definitionPath(uid)).body).toBe('')
+    expect(readFlatted(definitionPath(uid)).targets['web-esmodule'].body).toBe('')
 
     const beforePublish = version(definitionPath(uid))
-    await call(saveComponentForm, { uid, body: 'return 2', version: beforePublish })
+    await call(saveComponentForm, { uid, target: 'web-esmodule', body: 'return 2', version: beforePublish })
     const saved = version(definitionPath(uid))
     const published = await call(publishForm, { componentId: uid, note: '' })
     expect(published.status).toBe('success')
@@ -139,7 +139,7 @@ describe('stepping a history', () => {
     storeComposition(compositionEntry('home', 'n1', [node('n1', card, { heading: 'first' })]))
 
     await call(updateComponentCommand, { header: { ...card, name: 'Renamed' }, version: version(headerPath(card.uid)) })
-    await call(saveComponentForm, { uid: hero.uid, body: 'return 1', version: version(definitionPath(hero.uid)) })
+    await call(saveComponentForm, { uid: hero.uid, target: 'web-esmodule', body: 'return 1', version: version(definitionPath(hero.uid)) })
 
     expect(writes.names.indexOf(headerPath(card.uid))).toBeGreaterThanOrEqual(0)
     expect(writes.names.indexOf(headerPath(card.uid))).toBeLessThan(writes.names.indexOf(headerHistoryPath(card.uid)))

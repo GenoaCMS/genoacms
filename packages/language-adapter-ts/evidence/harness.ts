@@ -165,7 +165,7 @@ const latencyOf = async (profile: Profile, size: number, runs = 15): Promise<Lat
 
   for (let i = 0; i < runs; i++) {
     const started = performance.now()
-    analyze({ body, shape, fetchOrigins: [] })
+    analyze({ body, shape, platform: 'web-esmodule', fetchOrigins: [] })
     samples.push(performance.now() - started)
   }
 

@@ -37,6 +37,7 @@ interface Descriptor {
   readonly kind: AdapterKind
   readonly runtime?: string
   readonly language?: string
+  readonly platforms?: readonly string[]
   readonly secretOptions?: Readonly<Record<string, SecretEncoding>>
   readonly developmentOnly?: boolean
   readonly validate?: (options: unknown) => string[]
@@ -95,7 +96,16 @@ const runtimeReasons = (candidate: Record<string, unknown>): string[] =>
   isNonEmptyString(candidate.runtime) ? [] : ['runtime must be a non-empty bare specifier']
 
 const languageReasons = (candidate: Record<string, unknown>): string[] =>
-  candidate.kind !== 'language' || isNonEmptyString(candidate.language) ? [] : ['language must be a non-empty string']
+  isNonEmptyString(candidate.language) ? [] : ['language must be a non-empty string']
+
+const isPlatformList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length > 0 && value.every(isNonEmptyString) && new Set(value).size === value.length
+
+const platformReasons = (candidate: Record<string, unknown>): string[] =>
+  isPlatformList(candidate.platforms) ? [] : ['platforms must be a non-empty array of distinct non-empty strings']
+
+const languageDescriptorReasons = (candidate: Record<string, unknown>): string[] =>
+  candidate.kind !== 'language' ? [] : [...languageReasons(candidate), ...platformReasons(candidate)]
 
 /** Reasons a loaded module is not a usable descriptor. */
 function descriptorShapeReasons (candidate: unknown): string[] {
@@ -103,7 +113,7 @@ function descriptorShapeReasons (candidate: unknown): string[] {
   if (typeof candidate.kind !== 'string' || !KINDS.has(candidate.kind)) return [`kind ${JSON.stringify(candidate.kind)} is not a service kind`]
   if (candidate.kind === 'deployment') return deploymentReasons(candidate)
   // CONFIG.LOADER-16
-  return [...runtimeReasons(candidate), ...languageReasons(candidate)]
+  return [...runtimeReasons(candidate), ...languageDescriptorReasons(candidate)]
 }
 
 /**

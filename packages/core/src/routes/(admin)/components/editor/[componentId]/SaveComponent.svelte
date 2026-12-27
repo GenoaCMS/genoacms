@@ -13,6 +13,7 @@
    */
   interface Props {
     uid: string;
+    target: string;
     body: string;
     unsaved: boolean;
     /** COMPONENTS.HISTORY-2: the version this save is based on. */
@@ -20,7 +21,7 @@
     /** Called with the resulting depth and version, so the history controls answer without a reload. */
     onsaved: (saved: { historyLength: number, futureLength: number, version: string }) => void;
   }
-  const { uid, body, unsaved, version, onsaved }: Props = $props()
+  const { uid, target, body, unsaved, version, onsaved }: Props = $props()
 
   const CONFLICT = 'Changed elsewhere. Reload to see the latest version.'
 
@@ -47,6 +48,7 @@
 
 <form {...enhance} class="h-full" enctype="multipart/form-data">
   <input {...saveComponentRemote.fields.uid.as('hidden', uid)} />
+  <input {...saveComponentRemote.fields.target.as('hidden', target)} />
   <input {...saveComponentRemote.fields.body.as('hidden', body)} />
   <input {...saveComponentRemote.fields.version.as('hidden', version)} />
   <button

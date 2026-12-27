@@ -26,7 +26,7 @@ const ada: User = { subject: 'e2e-ada', email: 'ada@e2e.test', password: passwor
 const impostor: User = { subject: AGENT, email: 'impostor@e2e.test', password: password() }
 
 const TOOLS = [
-  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source',
+  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source', 'remove_component_target',
   'publish_component', 'delete_component', 'list_compositions', 'get_composition', 'create_composition', 'add_node', 'set_values', 'move_node',
   'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_composition', 'delete_composition',
   'list_collections', 'get_collection', 'list_documents', 'get_document', 'create_document', 'update_document', 'delete_document',
@@ -137,8 +137,8 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect(typeof described.version).toBe('string')
 
     const source = await useTool('get_component_source', { uid: created.uid })
-    expect(source.signature.text).toContain('heading')
-    await useTool('save_component_source', { uid: created.uid, version: source.version, body: 'return heading' })
+    expect(source.targets[0].signature.text).toContain('heading')
+    await useTool('save_component_source', { uid: created.uid, version: source.version, target: 'web-esmodule', body: 'return heading' })
 
     const published = await useTool('publish_component', { uid: created.uid, note: 'by an agent' })
     expect(published.publicationId).toEqual(expect.any(String))

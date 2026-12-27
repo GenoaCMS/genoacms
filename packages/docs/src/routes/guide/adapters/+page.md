@@ -67,6 +67,7 @@ A descriptor is made with the helper for its service — `defineStorageAdapter`,
 | :--- | :--- |
 | `runtime` | the bare specifier of the runtime module, never a relative path |
 | `language` | language adapters only, and required: the language the adapter is for, such as `'typescript'` |
+| `platforms` | language adapters only, and required: the platforms the adapter compiles for, such as `['web-esmodule']`; at least one, each once |
 | `secretOptions` | which top-level options hold credentials, and whether each decodes as `'string'` or `'json'`; a reference in any other option is refused |
 | `developmentOnly` | `true` makes a production build refuse the adapter |
 | `validate` | checks the options before anything is resolved, and returns the reasons they are invalid; an empty array means valid |

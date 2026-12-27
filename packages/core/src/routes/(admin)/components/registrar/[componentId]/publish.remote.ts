@@ -37,6 +37,7 @@ export const publishComponentRemote = form('unchecked', async (data: { component
       // Reported alongside the success rather than swallowed by it: a warning names a line a runtime
       // guard is watching, which is the one moment the author is looking at that code.
       warnings: warnings.map(one => ({
+        ...(one.platform === undefined ? {} : { platform: one.platform }), // COMPONENTS.PUBLICATION-6
         rule: one.rule,
         message: one.message,
         ...(one.line === undefined ? {} : { line: one.line })

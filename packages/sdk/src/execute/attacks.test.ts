@@ -109,7 +109,7 @@ const publicationOf = (
         executables: [{
           platform: 'web-esmodule',
           executableCode: over.code,
-          compiledAt: 0,
+          encoding: 'text', platformBound: true, compiledAt: 0,
           ceilings: {
             maxFuel: CEILINGS.fuel,
             maxDepth: CEILINGS.depth,

@@ -5,7 +5,8 @@
   import { goto } from '$app/navigation'
   import ComponentTypeChoice from './ComponentTypeChoice.svelte'
   import LanguageChoice from './LanguageChoice.svelte'
-  import type { ComponentHeaderCreation, ComponentType } from '#lib/script/components/componentHeader/component/types.js'
+  import TargetChoice from './TargetChoice.svelte'
+  import type { ComponentHeaderCreation, ComponentType, LanguageOption } from '#lib/script/components/componentHeader/component/types.js'
 
   /**
    * Registering a component.
@@ -16,13 +17,18 @@
    * function and nothing to write against. The way to the code is the link the registrar shows once
    * there is a shape to write against.
    */
-  const { languages }: { languages: readonly string[] } = $props()
+  const { languages }: { languages: readonly LanguageOption[] } = $props()
 
   let name = $state('')
   let type = $state<ComponentType>('prebuilt')
   let language = $state<string>()
+  const names = $derived(languages.map(option => option.name))
   // COMPONENTS.CODE-6
   const asksLanguage = $derived(type === 'dynamic' && languages.length > 1)
+  const platforms = $derived(languages.find(option => option.name === (asksLanguage ? language : names[0]))?.platforms ?? [])
+  // COMPONENTS.CATALOG-6, COMPONENTS.CODE-7
+  const asksTargets = $derived(type === 'dynamic' && platforms.length > 1)
+  let targets = $derived(platforms.slice(0, 1))
   let isModalOpen = $state(false)
   const toggleModal = () => {
     isModalOpen = !isModalOpen
@@ -35,7 +41,7 @@
 
   function creation (): ComponentHeaderCreation {
     if (type === 'prebuilt') return { name, type }
-    return asksLanguage ? { name, type, language } : { name, type }
+    return { name, type, ...(asksLanguage ? { language } : {}), ...(asksTargets ? { targets } : {}) }
   }
 
   async function submit () {
@@ -73,7 +79,10 @@
       </Label>
       <ComponentTypeChoice bind:value={() => type, chooseType} />
       {#if asksLanguage}
-        <LanguageChoice {languages} bind:value={language} />
+        <LanguageChoice languages={names} bind:value={language} />
+      {/if}
+      {#if asksTargets}
+        <TargetChoice {platforms} bind:value={targets} />
       {/if}
       <Button preset="filled" class="w-full mt-4" type="submit">Create</Button>
     </form>

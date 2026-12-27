@@ -42,18 +42,21 @@ interface ComponentShape {
 parameters in any other order would produce a component that runs and is wrong — every value landing
 in the wrong parameter, with nothing failing to say so.
 
-## The four methods
+## The three methods
 
 ```ts
 interface LanguageAdapter {
   readonly language: string
-  readonly platforms: readonly ExecutablePlatform[]
 
-  analyze: (request: AnalysisRequest) => Promise<AnalysisResult> | AnalysisResult
-  emitSignature: (shape: ComponentShape) => Promise<SignaturePreview> | SignaturePreview
+  analyze: (request: SourceRequest & { platform: string, fetchOrigins: readonly string[] }) => Promise<AnalysisResult> | AnalysisResult
+  emitSignature: (request: { shape: ComponentShape, platform: string }) => Promise<SignaturePreview> | SignaturePreview
   compileBundle: (request: CompilationRequest) => Promise<CompilationResult> | CompilationResult
 }
 ```
+
+Each method is given one **platform**, such as `web-esmodule`, and answers for that one alone. The adapter's
+descriptor declares which platforms there are. A name or a construct the platform cannot have is a
+`fatal` diagnostic, not an exception.
 
 ### `analyze`
 
@@ -106,16 +109,21 @@ Assembles the body into an entry function and compiles it for one platform.
 
 ```ts
 interface CompilationResult {
-  executableCode?: string   // absent when compilation failed
+  executableCode?: string | Uint8Array   // text or bytes; absent only with a fatal diagnostic
+  platformBound: boolean                 // whether the build needs something only its platform has
   diagnostics: Diagnostic[]
 }
 ```
+
+`platformBound` is `true` for a build that runs only where its platform is, as a module that makes DOM
+nodes does. It is `false` for a build that any program can run. An adapter answers it in every case,
+also with a fatal diagnostic.
 
 Called only after an analysis with no fatal diagnostic. **Producing no `executableCode` is a failure
 and must carry a diagnostic saying why** — an empty result with nothing to explain it reads as
 "nothing to do", and would publish an empty artifact.
 
-The compiled bundle's entry point is a **default export**, which is what the SDK calls.
+For `web-esmodule`, the compiled bundle's entry point is a **default export**, which is what the SDK calls.
 
 ## Diagnostics are in the author's coordinates
 
@@ -157,11 +165,12 @@ export const languages = {
 language is a second entry in the list. Two adapters for one language are refused with
 `config/duplicate-language`.
 
-The adapter declares its language in its descriptor, beside its runtime:
+The adapter declares its language and its platforms in its descriptor, beside its runtime:
 
 ```ts
 export default defineLanguageAdapter<TypeScriptLanguageOptions>({
   language: 'typescript',
+  platforms: ['web-esmodule'],   // at least one; the first is offered first
   runtime: '@genoacms/language-adapter-ts/runtime',
   validate
 })
@@ -180,6 +189,13 @@ the configured names. The code editor shows the component's language beside its 
 
 A component whose language is taken out of the config stays where it is. It cannot be edited or
 published until the language is configured again.
+
+## Targets
+
+A component is written for one or more of its language's platforms, its **targets**, with a body for
+each. All are published together. With one platform nobody is asked. With several, the dialog that
+registers a component offers them, the first one checked, and the code editor adds and removes them.
+An agent names the target in `save_component_source`.
 
 ## How much work this is
 

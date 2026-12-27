@@ -1,6 +1,6 @@
-import type { Component, ComponentDefinition, ComponentReference } from './types'
+import type { Component, ComponentDefinition, ComponentReference, DefinitionFromBefore } from './types'
 import type { ComponentHeader, ComponentHeaderReference } from '../componentHeader/component/types'
-import type { UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
+import type { Change, UndoRedoAdjunct } from '#lib/script/undoRedo/types.js'
 import { noHistory } from '#lib/script/undoRedo/index.js'
 import type { UploadOptions } from '@genoacms/contracts/storage'
 
@@ -16,7 +16,9 @@ import { getComponentHeader, listOrCreateComponentHeaderList } from '../componen
 import { NoSuchComponentError } from './errors'
 import { identifierSegment } from '../identifiers.server'
 import { validator, type Json } from '@exodus/schemasafe'
-import { componentDefinitionSchema } from './schemas'
+import { componentDefinitionSchema, definitionFromBeforeSchema } from './schemas'
+import { definitionFromBefore } from './targets'
+import { host } from '#lib/script/host.server.js'
 
 /**
  * Where a dynamic component's source lives.
@@ -60,6 +62,10 @@ const uploadComponentDefinitionHistory = async (
   adjunct: UndoRedoAdjunct<ComponentDefinition>
 ): Promise<void> => await uploadInternalObjectFlatted(historyPath(reference), adjunct)
 
+// COMPONENTS.CODE-8
+const changesTargetsOnly = (step: Change<ComponentDefinition>): boolean =>
+  step.every(change => change.path?.[0] === 'targets')
+
 /**
  * A component's editing history. Absent is empty, not an error: nothing has been edited yet.
  *
@@ -82,6 +88,8 @@ const getComponentDefinitionHistory = async (
     console.warn(`[genoacms:components] ${reference} has an unreadable editing history; starting a new one`)
     return noHistory<ComponentDefinition>()
   }
+  // COMPONENTS.CODE-8
+  if (![...stored.history, ...stored.future].every(changesTargetsOnly)) return noHistory<ComponentDefinition>()
   return { history: stored.history, future: stored.future }
 }
 
@@ -110,10 +118,14 @@ async function getComponent (reference: ComponentHeaderReference): Promise<Compo
 }
 
 const validateComponentDefinition = validator(componentDefinitionSchema)
+const validateDefinitionFromBefore = validator(definitionFromBeforeSchema)
 
+// COMPONENTS.CODE-1, COMPONENTS.CODE-8
 function validDefinition (potential: unknown, reference: ComponentReference): ComponentDefinition {
-  if (!validateComponentDefinition(potential as Json)) throw Error(`Invalid component definition: ${reference}`)
-  return potential as ComponentDefinition
+  if (validateComponentDefinition(potential as Json)) return potential as unknown as ComponentDefinition
+  if (!validateDefinitionFromBefore(potential as Json)) throw Error(`Invalid component definition: ${reference}`)
+  const stored = potential as unknown as DefinitionFromBefore
+  return definitionFromBefore(stored, host.platformsOf(stored.language))
 }
 
 async function getComponentDefiniton (reference: ComponentReference) {

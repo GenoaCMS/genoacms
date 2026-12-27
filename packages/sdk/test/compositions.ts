@@ -34,7 +34,7 @@ const dynamicNode = (
   executable: {
     platform: 'web-esmodule',
     executableCode,
-    compiledAt: 0,
+    encoding: 'text', platformBound: true, compiledAt: 0,
     ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
   }
 })

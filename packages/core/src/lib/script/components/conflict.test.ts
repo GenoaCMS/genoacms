@@ -37,7 +37,7 @@ const compositionVersion = (): string => memory.versionOf(entryPath('home')) as 
 const saveHeader = async (name: string, version: string): Promise<Parsed> =>
   await updateComponent({ header: { ...card, name }, version })
 const saveBody = async (body: string, version: string): Promise<Parsed> =>
-  await saveComponentRemote({ uid: source.uid, body, version })
+  await saveComponentRemote({ uid: source.uid, target: 'web-esmodule', body, version })
 
 async function saveComposition (heading: string, version: string) {
   const sent = node('n1', card, { heading })
@@ -75,7 +75,7 @@ describe('conditional saves', () => {
     const savedBody = await saveBody('return 2', readBody)
     expect(savedBody).toMatchObject({ status: 'success', text: 'Code saved', version: bodyVersion() })
     expect(savedBody.version).not.toBe(readBody)
-    expect(storedDefinition(source.uid).body).toBe('return 2')
+    expect(storedDefinition(source.uid).targets['web-esmodule'].body).toBe('return 2')
 
     const readComposition = compositionVersion()
     const savedComposition = await saveComposition('second', readComposition)
@@ -137,7 +137,7 @@ describe('conditional saves', () => {
     expect(await editorStep('undo', readBody)).toEqual({ status: 409, data: { reason: modifiedSince(`component source ${source.uid}`, readBody) } })
     expect(memory.snapshot()).toEqual(before)
     expect((await editorStep('undo', bodyVersion())).status).toBeLessThan(400)
-    expect(storedDefinition(source.uid).body).toBe('return 1')
+    expect(storedDefinition(source.uid).targets['web-esmodule'].body).toBe('return 1')
 
     const readComposition = compositionVersion()
     await saveComposition('second', readComposition)

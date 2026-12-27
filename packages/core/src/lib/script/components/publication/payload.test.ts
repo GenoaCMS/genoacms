@@ -42,6 +42,8 @@ const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 
 const bundle = (over: Partial<PublishedExecutable> = {}): PublishedExecutable => ({
   platform: 'web-esmodule',
   executableCode: 'export default function component () { return 1 }',
+  encoding: 'text',
+  platformBound: true,
   compiledAt: 1_700_000_001_000,
   ceilings: CEILINGS,
   ...over
@@ -131,7 +133,7 @@ describe('a dynamic component', () => {
 })
 
 describe('an executable\'s encoding and flag', () => {
-  it.fails.each([
+  it.each([
     { name: 'another encoding', members: { encoding: 'hex', platformBound: true } },
     { name: 'none', members: { platformBound: true } },
     { name: 'no flag', members: { encoding: 'text' } },

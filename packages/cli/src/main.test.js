@@ -220,7 +220,7 @@ function developmentOnlyProject () {
     ...fakePackage('fake-authentication', "{ kind: 'authentication', runtime: 'fake-authentication/runtime', secretOptions: { credentials: 'json' } }"),
     ...fakePackage('fake-database', "{ kind: 'database', runtime: 'fake-database/runtime' }"),
     ...fakePackage('fake-storage', "{ kind: 'storage', runtime: 'fake-storage/runtime' }"),
-    ...fakePackage('fake-language', "{ kind: 'language', language: 'typescript', runtime: 'fake-language/runtime' }"),
+    ...fakePackage('fake-language', "{ kind: 'language', language: 'typescript', platforms: ['web-esmodule'], runtime: 'fake-language/runtime' }"),
     ...fakePackage('fake-deployment', `{
   kind: 'deployment',
   svelteKitAdapter: async () => ({ default: () => ({ name: 'fake', adapt () {} }) }),

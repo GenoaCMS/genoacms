@@ -67,7 +67,7 @@ describe('a remote function without a known principal', () => {
   const thrownBy = async (run: Promise<unknown>): Promise<unknown> => await run.then(answer => ({ answered: answer }), (thrown: unknown) => thrown)
 
   it.each([
-    ['saveComponentRemote', 'components/editor/[componentId]/save.remote.ts', { uid: source.uid, body: 'return 1', version: 'v' }],
+    ['saveComponentRemote', 'components/editor/[componentId]/save.remote.ts', { uid: source.uid, target: 'web-esmodule', body: 'return 1', version: 'v' }],
     ['publishComponentRemote', 'components/registrar/[componentId]/publish.remote.ts', { componentId: card.uid, note: 'n' }],
     ['compositionsPinningComponent', '../../lib/script/components/dependents.remote.ts', card.uid]
   ])('ACCESS.CHECK-2: %s answers the status, not a failure of its own', async (name, path, argument) => {
@@ -85,10 +85,28 @@ describe('denials a route answers itself', () => {
   it('ACTIVITY.RECORD-4: saving code without components:code answers as before and records the denial', async () => {
     const { saveComponentRemote } = await route('components/editor/[componentId]/save.remote.ts')
 
-    const answer = await saveComponentRemote({ uid: source.uid, body: 'return 1', version: 'v' })
+    const answer = await saveComponentRemote({ uid: source.uid, target: 'web-esmodule', body: 'return 1', version: 'v' })
 
     expect(answer).toMatchObject({ status: 'fail' })
     expect(denials()).toHaveLength(1)
+  })
+
+  it.each(['addComponentTarget', 'removeComponentTarget'])('COMPONENTS.CODE-4, ACTIVITY.RECORD-4: %s without components:code writes nothing and records the denial', async (name) => {
+    const change = (await route('components/editor/[componentId]/targets.remote.ts'))[name]
+    const before = memory.snapshot()
+
+    expect(await change({ uid: source.uid, target: 'web-esmodule', version: 'v' })).toMatchObject({ status: 'fail' })
+
+    expect(memory.snapshot()).toEqual(before)
+    expect(denials()).toHaveLength(1)
+  })
+
+  it.each(['addComponentTarget', 'removeComponentTarget'])('COMPONENTS.CODE-4: %s refuses arguments of another shape', async (name) => {
+    const change = (await route('components/editor/[componentId]/targets.remote.ts'))[name]
+
+    for (const argument of [{ uid: 'no-uuid', target: 'web-esmodule', version: 'v' }, { uid: source.uid, target: '', version: 'v' }, { uid: source.uid, target: 'web-esmodule' }]) {
+      expect(await change(argument)).toEqual({ status: 'fail', text: 'Invalid data' })
+    }
   })
 
   it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: publishing without components:modify throws the denial, which handleError records once', async () => {

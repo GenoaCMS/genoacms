@@ -112,13 +112,15 @@ const PUBLISHED_SIGNATURE =
 
 const writes: string[] = []
 
-const definition = {
+const source = { body: GOOD_SOURCE, publishedBody: '', publishedSignature: '' }
+
+const drafted = (over: Partial<typeof source> = {}) => ({
   uid: 'component-1',
   language: 'typescript',
-  body: GOOD_SOURCE,
-  publishedBody: '',
-  publishedSignature: ''
-}
+  targets: { 'web-esmodule': { ...source, ...over } }
+})
+
+const BUILDS = [{ platform: 'web-esmodule', platformBound: true }]
 
 const header = {
   uid: 'component-1',
@@ -137,7 +139,7 @@ const header = {
   attributeOrder: ['attr-1']
 }
 
-let draft = { ...definition }
+let draft = drafted()
 let stored = { ...header }
 /** What `getPublishedComponent` answers. `null` is a component nobody has published. */
 let published: Record<string, unknown> | null = null
@@ -146,11 +148,9 @@ let latestEnvelope: unknown = null
 const signedBy = (signer: string): unknown => ({ alg: SUBORDINATE_ALGORITHM, keyId: signer, type: PUBLICATION_DOCUMENT, payload: {}, signature: 'c2ln' })
 
 vi.mock('../editor/io', () => ({
-  getComponentDefiniton: async () => draft
-}))
-
-vi.mock('../editor/index', () => ({
-  updateComponentDefinition: async () => { writes.push('definition') }
+  getComponentDefiniton: async () => draft,
+  getComponentDefinitionVersioned: async () => ({ definition: draft, version: 'v1' }),
+  uploadComponentDefinition: async () => { writes.push('definition') }
 }))
 
 vi.mock('../componentHeader/io.server', () => ({
@@ -197,7 +197,7 @@ const asPrebuilt = (): void => {
 beforeEach(() => {
   writes.length = 0
   uploadPublication.mockClear()
-  draft = { ...definition }
+  draft = drafted()
   stored = { ...header }
   published = null
   latestEnvelope = signedBy(keyId)
@@ -374,20 +374,20 @@ describe('refusing a publication', () => {
     // An import is **inexpressible** in a body rather than refused: it is a module-level construct,
     // and a body is not a module, so it is a syntax error before the import rule is ever reached.
     // The rule stays for the assembled source it still guards; nothing an author types can trip it.
-    draft = { ...definition, body: `import { x } from "somewhere"\n${GOOD_SOURCE}` }
+    draft = drafted({ body: `import { x } from "somewhere"\n${GOOD_SOURCE}` })
 
     await expect(publishComponent(order, 'user-1')).rejects.toThrow(ComponentCodeError)
     expect(writes).toEqual([])
   })
 
   it('COMPONENTS.PUBLICATION-3: reports where a refusal is, so an author can find it', async () => {
-    draft = { ...definition, body: `import { x } from "somewhere"\n${GOOD_SOURCE}` }
+    draft = drafted({ body: `import { x } from "somewhere"\n${GOOD_SOURCE}` })
 
     await expect(publishComponent(order, 'user-1')).rejects.toThrow(/line 1/)
   })
 
   it('names the rule it refused on', async () => {
-    draft = { ...definition, body: `import { x } from "somewhere"\n${GOOD_SOURCE}` }
+    draft = drafted({ body: `import { x } from "somewhere"\n${GOOD_SOURCE}` })
 
     await expect(publishComponent(order, 'user-1')).rejects.toMatchObject({ code: expect.any(String) })
   })
@@ -406,13 +406,8 @@ describe('refusing a publication', () => {
     // Publishing again would write a second immutable, write-once directory with identical content
     // and a different identifier, and `components/public/` would fill with releases differing in
     // nothing.
-    published = { headerDigest: describingDigest(stored as never) }
-    draft = {
-      ...definition,
-      body: GOOD_SOURCE,
-      publishedBody: GOOD_SOURCE,
-      publishedSignature: PUBLISHED_SIGNATURE
-    }
+    published = { headerDigest: describingDigest(stored as never), builds: BUILDS }
+    draft = drafted({ body: GOOD_SOURCE, publishedBody: GOOD_SOURCE, publishedSignature: PUBLISHED_SIGNATURE })
 
     await expect(publishComponent(order, 'user-1')).rejects.toThrow(ComponentDiffError)
     expect(writes).toEqual([])
@@ -433,12 +428,7 @@ describe('refusing a publication', () => {
     // Renaming a component or an attribute changes what consumers are told, and for a dynamic
     // component it also changes what is compiled, because the signature is emitted from the shape.
     published = { headerDigest: 'a digest of some other description' }
-    draft = {
-      ...definition,
-      body: GOOD_SOURCE,
-      publishedBody: GOOD_SOURCE,
-      publishedSignature: PUBLISHED_SIGNATURE
-    }
+    draft = drafted({ body: GOOD_SOURCE, publishedBody: GOOD_SOURCE, publishedSignature: PUBLISHED_SIGNATURE })
 
     await publishComponent(order, 'user-1')
 
@@ -490,13 +480,8 @@ describe('refusing a publication', () => {
   })
 
   it('COMPONENTS.PUBLICATION-2: publishes a code change even though the description is untouched', async () => {
-    published = { headerDigest: describingDigest(stored as never) }
-    draft = {
-      ...definition,
-      body: 'return heading.toUpperCase()',
-      publishedBody: GOOD_SOURCE,
-      publishedSignature: PUBLISHED_SIGNATURE
-    }
+    published = { headerDigest: describingDigest(stored as never), builds: BUILDS }
+    draft = drafted({ body: 'return heading.toUpperCase()', publishedBody: GOOD_SOURCE, publishedSignature: PUBLISHED_SIGNATURE })
 
     await publishComponent(order, 'user-1')
 
@@ -512,7 +497,7 @@ describe('what the ruleset does to a publication', () => {
    * the CMS acting on it are different claims — and the second is the one an author experiences.
    */
   const withBody = (body: string): void => {
-    draft = { ...definition, body }
+    draft = drafted({ body })
   }
 
   it('refuses a component that violates a rule, and names the rule', async () => {
@@ -596,11 +581,7 @@ describe('publishing and prop names', () => {
     attributes: { 'attr-1': { ...header.attributes['attr-1'], name } }
   })
 
-  const unchangedDefinition = () => ({
-    ...definition,
-    publishedBody: GOOD_SOURCE,
-    publishedSignature: PUBLISHED_SIGNATURE
-  })
+  const unchangedDefinition = () => drafted({ publishedBody: GOOD_SOURCE, publishedSignature: PUBLISHED_SIGNATURE })
 
   it('COMPONENTS.PUBLICATION-4, COMPONENTS.PUBLICATION-6, COMPONENTS.CATALOG-15: publishComponent refuses a header of either kind with an unqualified prop name and writes nothing', async () => {
     const unqualified: Array<[string, RegExp]> = [

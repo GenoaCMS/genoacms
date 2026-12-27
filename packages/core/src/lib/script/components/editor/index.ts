@@ -1,4 +1,4 @@
-import type { Component, ComponentDefinition, ComponentReference } from './types'
+import type { Component, ComponentDefinition } from './types'
 import type { ComponentHeader, ComponentType } from '../componentHeader/component/types'
 
 import { deleteComponentHeader, uploadComponentHeader } from '../componentHeader/io.server'
@@ -9,6 +9,7 @@ import {
   listOrCreateComponentList,
   deleteComponentDefinition,
 } from './io'
+import { emptyTargets } from './targets'
 import { deleteComponentPublications } from '../publication/io.server'
 
 /**
@@ -19,14 +20,8 @@ import { deleteComponentPublications } from '../publication/io.server'
  * `publication/`. What is left is authoring, which is what this surface is for.
  */
 
-async function createComponentDefinition (uid: string, language: string) {
-  const emptyComponentDefinition: ComponentDefinition = {
-    uid,
-    language,
-    body: '',
-    publishedBody: '',
-    publishedSignature: ''
-  }
+async function createComponentDefinition (uid: string, language: string, targets: readonly string[]) {
+  const emptyComponentDefinition: ComponentDefinition = { uid, language, targets: emptyTargets(targets) }
   await uploadComponentDefinition(emptyComponentDefinition)
 }
 async function createComponentHeader (uid: string, type: ComponentType, name: string) {
@@ -39,19 +34,13 @@ async function createComponentHeader (uid: string, type: ComponentType, name: st
   }
   await uploadComponentHeader(emptyComponentHeader)
 }
-async function createComponent (name: string, language: string) {
+async function createComponent (name: string, language: string, targets: readonly string[]) {
   const uid = crypto.randomUUID()
 
   await createComponentHeader(uid, 'dynamic', name)
-  await createComponentDefinition(uid, language)
+  await createComponentDefinition(uid, language, targets)
 
   return uid
-}
-
-async function updateComponentDefinition (reference: ComponentReference, updater: (d: ComponentDefinition) => ComponentDefinition, d?: ComponentDefinition): Promise<void> {
-  const definition = d || await getComponentDefiniton(reference)
-  const updatedDefinition = updater(definition)
-  await uploadComponentDefinition(updatedDefinition)
 }
 
 /**
@@ -78,6 +67,5 @@ export {
   listOrCreateComponentList,
   getComponent,
   getComponentDefiniton,
-  updateComponentDefinition,
   deleteComponent
 }

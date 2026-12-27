@@ -114,7 +114,7 @@ describe('component tools', () => {
 
     const dynamic = await useTool(agent, 'create_component', { name: 'Script', type: 'dynamic' })
     expect(storedHeader(dynamic.uid)).toMatchObject({ type: 'dynamic', name: 'Script' })
-    expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
+    expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', targets: { 'web-esmodule': { body: '' } } })
   })
 
   it('AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language', async () => {
@@ -204,22 +204,23 @@ describe('component tools', () => {
 
   it('AGENT.TOOL-5: the source is read and saved with its signature, prebuilt refused', async () => {
     const read = await useTool(agent, 'get_component_source', { uid: source.uid })
-    expect(read).toMatchObject({ language: 'typescript', body: 'return heading', version: sourceVersion(source.uid) })
-    expect(typeof read.signature.text).toBe('string')
-    expect(read.signature.text).toContain('heading')
-    expect(Array.isArray(read.signature.diagnostics)).toBe(true)
+    expect(read).toMatchObject({ language: 'typescript', targets: [{ platform: 'web-esmodule', body: 'return heading' }], version: sourceVersion(source.uid) })
+    const [{ signature }] = read.targets
+    expect(typeof signature.text).toBe('string')
+    expect(signature.text).toContain('heading')
+    expect(Array.isArray(signature.diagnostics)).toBe(true)
 
-    const saved = await useTool(agent, 'save_component_source', { uid: source.uid, version: read.version, body: 'return heading + "!"' })
+    const saved = await useTool(agent, 'save_component_source', { uid: source.uid, version: read.version, target: 'web-esmodule', body: 'return heading + "!"' })
     expect(saved.version).toBe(sourceVersion(source.uid))
     expect(saved.version).not.toBe(read.version)
-    expect(saved.signature).toEqual(read.signature)
-    expect(storedDefinition(source.uid)).toMatchObject({ body: 'return heading + "!"', publishedBody: '', publishedSignature: '' })
+    expect(saved.signature).toEqual(signature)
+    expect(storedDefinition(source.uid)).toMatchObject({ targets: { 'web-esmodule': { body: 'return heading + "!"', publishedBody: '', publishedSignature: '' } } })
 
     const refusal = `components/no-such-component: ${card.uid} is a prebuilt component.`
     const readPrebuilt = await callTool(agent, 'get_component_source', { uid: card.uid })
     expect(readPrebuilt.isError).toBe(true)
     expect(readPrebuilt.text.startsWith(refusal), readPrebuilt.text).toBe(true)
-    const savePrebuilt = await callTool(agent, 'save_component_source', { uid: card.uid, version: headerVersion(card.uid), body: 'return 1' })
+    const savePrebuilt = await callTool(agent, 'save_component_source', { uid: card.uid, version: headerVersion(card.uid), target: 'web-esmodule', body: 'return 1' })
     expect(savePrebuilt.isError).toBe(true)
     expect(savePrebuilt.text.startsWith(refusal), savePrebuilt.text).toBe(true)
   })
@@ -259,7 +260,7 @@ describe('component tools', () => {
     })
     expect(historyLength(headerHistoryPath(card.uid))).toBe(1)
 
-    await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + 1' })
+    await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return heading + 1' })
     expect(historyLength(definitionHistoryPath(source.uid))).toBe(1)
 
     const compositionSteps = (): number => storedComposition('home').history.length
@@ -282,7 +283,7 @@ describe('component tools', () => {
       ['delete_component', ['components:register'], () => ({ uid: card.uid })],
       ['update_component', ['components:modify'], () => ({ uid: card.uid, version: headerVersion(card.uid), name: 'Renamed', attributes: [] })],
       ['get_component_source', ['components:code'], () => ({ uid: source.uid })],
-      ['save_component_source', ['components:code'], () => ({ uid: source.uid, version: sourceVersion(source.uid), body: 'return 1' })],
+      ['save_component_source', ['components:code'], () => ({ uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return 1' })],
       ['publish_component', ['components:modify'], () => ({ uid: card.uid, note: '' })],
       ['publish_component', ['components:modify', 'components:code'], () => ({ uid: source.uid, note: '' })],
       ['list_compositions', ['compositions:read'], () => ({})],
@@ -427,7 +428,7 @@ describe('component tools and targets', () => {
 
   afterEach(() => { clearLoggingAdapter() })
 
-  it.fails('AGENT.TOOL-31, AGENT.TOOL-5: an agent reads every target and what can be added', async () => {
+  it('AGENT.TOOL-31, AGENT.TOOL-5: an agent reads every target and what can be added', async () => {
     const read = await useTool(coder, 'get_component_source', { uid: WITH_TARGETS })
 
     expect(read).toEqual({
@@ -438,7 +439,7 @@ describe('component tools and targets', () => {
     })
   })
 
-  it.fails('AGENT.TOOL-31: saving a target the component lacks adds it in one step', async () => {
+  it('AGENT.TOOL-31: saving a target the component lacks adds it in one step', async () => {
     const saved = await useTool(coder, 'save_component_source', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second', body: 'two' })
 
     expect(storedDefinition(WITH_TARGETS).targets).toEqual({ first: targetOf('one'), second: targetOf('two') })
@@ -447,7 +448,7 @@ describe('component tools and targets', () => {
     expect(recordedActions()).toEqual(['component.source.save'])
   })
 
-  it.fails.each([
+  it.each([
     {
       name: 'saving an unknown one',
       held: { first: targetOf('one') },
@@ -486,7 +487,7 @@ describe('component tools and targets', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('AGENT.TOOL-31: removing a target takes it out in one step', async () => {
+  it('AGENT.TOOL-31: removing a target takes it out in one step', async () => {
     storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
 
     const removed = await useTool(coder, 'remove_component_target', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second' })
@@ -497,13 +498,13 @@ describe('component tools and targets', () => {
     expect(recordedActions()).toEqual(['component.target.remove'])
   })
 
-  it.fails('AGENT.TOOL-3, AGENT.TOOL-31: a component is created with targets', async () => {
+  it('AGENT.TOOL-3, AGENT.TOOL-31: a component is created with targets', async () => {
     const created = await useTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['second', 'first'] })
 
     expect(storedDefinition(created.uid).targets).toEqual({ first: targetOf(''), second: targetOf('') })
   })
 
-  it.fails('AGENT.TOOL-3, AGENT.TOOL-31: a component is not created with an unknown target', async () => {
+  it('AGENT.TOOL-3, AGENT.TOOL-31: a component is not created with an unknown target', async () => {
     const before = memory.snapshot()
 
     const outcome = await callTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['third'] })
@@ -512,7 +513,7 @@ describe('component tools and targets', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('AGENT.TOOL-31, AGENT.TOOL-17: removing a target needs components:code', async () => {
+  it('AGENT.TOOL-31, AGENT.TOOL-17: removing a target needs components:code', async () => {
     storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
     const lacking = principal(EVERY_PERMISSION.filter(permission => permission !== 'components:code'), 'agent:coder')
     const before = memory.snapshot()

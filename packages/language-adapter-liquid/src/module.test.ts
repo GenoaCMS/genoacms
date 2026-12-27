@@ -163,7 +163,7 @@ describe('the module', () => {
 describe('a platform', () => {
   const HEADING = [string('heading')]
 
-  it.fails('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
+  it('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
     const built = async (body: string): Promise<{ platformBound?: boolean }> =>
       await createLanguageAdapter().compileBundle(compilationOf(body, HEADING)) as { platformBound?: boolean }
 
@@ -171,7 +171,7 @@ describe('a platform', () => {
     expect((await built('<script></script>')).platformBound).toBe(true)
   })
 
-  it.fails('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
+  it('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
     const { shape, platform } = compilationOf('<script></script>', HEADING)
     const adapter = createLanguageAdapter()
 

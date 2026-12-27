@@ -90,6 +90,12 @@ interface ComponentHeader {
   attributeOrder: Array<AttributeReference>
 }
 
+// COMPONENTS.CATALOG-6
+interface LanguageOption {
+  name: string,
+  platforms: string[]
+}
+
 /**
  * What the registrar is given to make a component.
  *
@@ -101,11 +107,12 @@ interface ComponentHeader {
  */
 type ComponentHeaderCreation =
   | { name: string, type: 'prebuilt' }
-  | { name: string, type: 'dynamic', language?: string }
+  | { name: string, type: 'dynamic', language?: string, targets?: string[] }
 
 export type {
   ComponentType,
   ComponentHeaderReference,
   ComponentHeader,
-  ComponentHeaderCreation
+  ComponentHeaderCreation,
+  LanguageOption
 }

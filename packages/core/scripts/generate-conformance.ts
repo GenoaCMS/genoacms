@@ -143,6 +143,8 @@ const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 
 const webBundle = {
   platform: 'web-esmodule',
   executableCode: 'export default function component (heading) { return heading }',
+  encoding: 'text',
+  platformBound: true,
   compiledAt: 1_700_000_001_000,
   ceilings: CEILINGS
 }
@@ -249,6 +251,9 @@ const checkedDocuments = documentVectors.map(vector => {
  */
 interface ShapeExecutable {
   platform: string
+  /** A vector that says nothing about these two means `text` and `true`. */
+  encoding?: unknown
+  platformBound?: unknown
   ceilings?: unknown
 }
 
@@ -305,6 +310,18 @@ const shapeVectors: ShapeVector[] = [
     why: 'One release compiled for more than one target. A consumer selects the bundle it can run and must not refuse the release for also serving another runtime.',
     payload: { type: 'dynamic', executables: [bounded('android-dex'), bounded()] },
     accept: true
+  },
+  {
+    name: 'bundle-with-an-unknown-encoding',
+    why: 'A verifier that cannot tell what the code is written in cannot turn it back into the build that was signed.',
+    payload: { type: 'dynamic', executables: [{ ...bounded(), encoding: 'hex' }] },
+    accept: false
+  },
+  {
+    name: 'bundle-whose-platform-bound-is-text',
+    why: 'Whether a build runs on its own platform alone is a yes or a no. A verifier reading text would have to guess which.',
+    payload: { type: 'dynamic', executables: [{ ...bounded(), platformBound: 'true' }] },
+    accept: false
   },
   {
     name: 'bundle-without-ceilings',

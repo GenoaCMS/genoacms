@@ -12,9 +12,10 @@ import {
 import { getComponent } from '#lib/script/components/editor/index.js'
 import { NoSuchComponentError } from '#lib/script/components/editor/errors.js'
 import {
-  getUserComponentDefinitionVersioned,
   getUserComponentSignature,
-  saveUserComponentBody
+  readUserComponentTargets,
+  removeUserComponentTarget,
+  saveUserComponentBodyAddingTarget
 } from '#lib/script/components/editor/user.server.js'
 import { getUserPublishedComponent, publishUserComponent } from '#lib/script/components/publication/user.server.js'
 import { deleteUserComponentByReference, registerUserComponent } from '#lib/script/components/registration.server.js'
@@ -72,12 +73,14 @@ async function getComponentTool (ctx: AuthContext, { uid }: Args) {
   }
 }
 
-// AGENT.TOOL-3, COMPONENTS.CODE-6
-function creationOf ({ name, type, language }: Args): ComponentHeaderCreation {
-  if (type === 'dynamic') return { name: name as string, type, language: language as string | undefined }
-  if (language !== undefined) {
-    throw new ToolRefusal('tools/invalid-arguments', 'tools/invalid-arguments: a prebuilt component has no language')
-  }
+const refusedForPrebuilt = (member: string): ToolRefusal =>
+  new ToolRefusal('tools/invalid-arguments', `tools/invalid-arguments: a prebuilt component has no ${member}`)
+
+// AGENT.TOOL-3, COMPONENTS.CODE-6, COMPONENTS.CATALOG-6
+function creationOf ({ name, type, language, targets }: Args): ComponentHeaderCreation {
+  if (type === 'dynamic') return { name: name as string, type, language: language as string | undefined, targets: targets as string[] | undefined }
+  if (language !== undefined) throw refusedForPrebuilt('language')
+  if (targets !== undefined) throw refusedForPrebuilt('targets')
   return { name: name as string, type: 'prebuilt' }
 }
 
@@ -119,25 +122,28 @@ async function updateComponent (ctx: AuthContext, { uid, version, name, attribut
   return { version: saved.version }
 }
 
-/** AGENT.TOOL-5 */
+/** AGENT.TOOL-5, AGENT.TOOL-31 */
 async function getComponentSource (ctx: AuthContext, { uid }: Args) {
   requirePermission(ctx, 'components:code')
   await getComponent(uid as string)
-  const { definition, version } = await getUserComponentDefinitionVersioned(ctx, uid as string)
-  return {
-    language: definition.language,
-    body: definition.body,
-    signature: await getUserComponentSignature(ctx, uid as string),
-    version
-  }
+  const { language, targets, addable, version } = await readUserComponentTargets(ctx, uid as string)
+  return { language, targets, platforms: addable, version }
 }
 
-/** AGENT.TOOL-5 */
-async function saveComponentSource (ctx: AuthContext, { uid, version, body }: Args) {
+/** AGENT.TOOL-5, AGENT.TOOL-31 */
+async function saveComponentSource (ctx: AuthContext, { uid, version, target, body }: Args) {
   requirePermission(ctx, 'components:code')
   await getComponent(uid as string)
-  const saved = await saveUserComponentBody(ctx, uid as string, body as string, version as string)
-  return { version: saved.version, signature: await getUserComponentSignature(ctx, uid as string) }
+  const saved = await saveUserComponentBodyAddingTarget(ctx, uid as string, target as string, body as string, version as string)
+  return { version: saved.version, signature: await getUserComponentSignature(ctx, uid as string, target as string) }
+}
+
+/** AGENT.TOOL-31 */
+async function removeComponentTarget (ctx: AuthContext, { uid, version, target }: Args) {
+  requirePermission(ctx, 'components:code')
+  await getComponent(uid as string)
+  const removed = await removeUserComponentTarget(ctx, uid as string, target as string, version as string)
+  return { version: removed.version }
 }
 
 /** AGENT.TOOL-6 */
@@ -160,6 +166,7 @@ export {
   updateComponent,
   getComponentSource,
   saveComponentSource,
+  removeComponentTarget,
   publishComponent,
   deleteComponent
 }

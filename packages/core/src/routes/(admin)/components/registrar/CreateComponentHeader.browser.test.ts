@@ -18,8 +18,10 @@ afterEach(() => {
   createComponent.mockClear()
 })
 
+const asLanguage = (given: unknown): unknown => typeof given === 'string' ? { name: given, platforms: ['web-esmodule'] } : given
+
 async function openDialog (languages: string[]): Promise<void> {
-  mounted = mount(CreateComponentHeader as unknown as Component<Record<string, unknown>>, { target: document.body, props: { languages } })
+  mounted = mount(CreateComponentHeader as unknown as Component<Record<string, unknown>>, { target: document.body, props: { languages: languages.map(asLanguage) } })
   flushSync()
   await page.getByRole('button', { name: 'Register component' }).click()
   await page.getByLabelText('Component name:').fill('Hero')
@@ -98,12 +100,12 @@ const targetChoice = () => page.getByRole('group', { name: 'Targets' })
 const target = (platform: string) => page.getByRole('checkbox', { name: platform, exact: true })
 
 describe('the targets in the register dialog', () => {
-  it.fails('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: the dialog asks for targets, the first one checked', async () => {
+  it('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: the dialog asks for targets, the first one checked', async () => {
     await openDialogOf([{ name: 'test', platforms: ['first', 'second'] }])
 
     await codeItHere()
 
-    await expect.element(targetChoice(), { timeout: 500 }).toBeVisible()
+    await expect.element(targetChoice()).toBeVisible()
     await expect.element(target('first')).toBeChecked()
     await expect.element(target('second')).not.toBeChecked()
 

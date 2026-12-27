@@ -15,8 +15,10 @@
     unsaved: boolean
     /** COMPONENTS.HISTORY-2 */
     version: string
+    // COMPONENTS.CODE-7
+    target: string
   }
-  const { historyLength, unsaved, version }: Props = $props()
+  const { historyLength, unsaved, version, target }: Props = $props()
 
   const title = $derived(
     unsaved
@@ -36,7 +38,7 @@
   rebuilt from storage afterwards — so pressing it with an unsaved draft open would silently discard
   what the author had typed and show them an older state as though nothing had been lost.
 -->
-<form action="?/undo" method="post" use:enhance>
+<form action="?/undo&target={encodeURIComponent(target)}" method="post" use:enhance>
   <input type="hidden" name="version" value={version} />
   <button
     type="submit"
