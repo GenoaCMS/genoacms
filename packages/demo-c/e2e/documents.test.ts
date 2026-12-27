@@ -4,7 +4,7 @@ import { damaged, randomOf, valueOf } from './damage'
 import { gameScene, type Skins } from './game'
 import { digestsOf, directoryOf, pacman, removeDirectories, type Outcome } from './program'
 import {
-  MISPLACED, RULE_BREAKING, TREE_PATH, UNRESOLVABLE, UNVERIFIABLE, codedRefusal, exactRefusal,
+  MISMADE, MISPLACED, RULE_BREAKING, TREE_PATH, UNRESOLVABLE, UNVERIFIABLE, codedRefusal, exactRefusal, forgedHatWithoutParameter,
   type Refusal, type Tampering
 } from './refusals'
 import { documentsOf, nodeOf, pathOf, payloadOf, type Component, type Json } from './scene'
@@ -71,10 +71,11 @@ const nested = (levels: number): string => `${'['.repeat(levels)}${']'.repeat(le
 
 const NO_DOCUMENTS: ReadonlyArray<{ name: string, text: string | Buffer, control: string }> = [
   { name: 'a member twice', text: '{"a":1,"a":2}', control: '{"a":1,"b":2}' },
-  { name: 'a member twice, once with an escape', text: '{"a":1,"\\u0061":2}', control: '{"a":1,"\\u0062":2}' },
-  { name: 'half a surrogate pair', text: '{"a":"\\ud800"}', control: '{"a":"\\ud800\\udc00"}' },
+  { name: 'a member twice, once with an escape', text: '{"a":1,"\\u0061":2}', control: '{"a":1,"\\u0001":2}' },
+  { name: 'half a surrogate pair', text: '{"a":"\\ud800"}', control: '{"a":"\u{10000}"}' },
   { name: 'two values', text: '{} {}', control: ' {} ' },
   { name: 'broken UTF-8', text: Buffer.from([0x22, 0xc3, 0x28, 0x22]), control: '"é"' },
+  { name: 'a number too large', text: '1e400', control: '1e+300' },
   { name: '513 levels', text: nested(513), control: nested(512) }
 ]
 
@@ -89,25 +90,38 @@ const expectSurvived = (outcome: Outcome): void => {
 }
 
 describe('the documents of the game', () => {
-  it.fails.each(UNVERIFIABLE)('WASM.CONSUMER-1: a document that does not verify stops everything: $name', async (tampering) => {
+  it.each(UNVERIFIABLE)('WASM.CONSUMER-1: a document that does not verify stops everything: $name', async (tampering) => {
     const { refusal, outcome } = await refusalFor(tampering)
 
     expect(outcome.stderr).toMatch(exactRefusal(refusal.path, refusal.reason))
   })
 
-  it.fails.each(MISPLACED)('WASM.CONSUMER-1: a genuine document in another\'s place: $name', async (tampering) => {
+  it.each(MISMADE)('WASM.CONSUMER-1: a document signed or written in another way: $name', async (tampering) => {
+    const { refusal, outcome } = await refusalFor(tampering)
+
+    expect(outcome.stderr).toMatch(codedRefusal(refusal.path, refusal.reason.split(':')[0]))
+  })
+
+  it('WASM.CONSUMER-1: a publication verifies even when no parameter shows its node', async () => {
+    const outcome = await run(forgedHatWithoutParameter(await demoSkins()))
+
+    expectNoPicture(outcome, 1)
+    expect(outcome.stderr).toMatch(exactRefusal(pathOf('pacmanHat'), 'envelope-signature-invalid'))
+  })
+
+  it.each(MISPLACED)('WASM.CONSUMER-1: a genuine document in another\'s place: $name', async (tampering) => {
     const { refusal, outcome } = await refusalFor(tampering)
 
     expect(outcome.stderr).toMatch(exactRefusal(refusal.path, refusal.reason))
   })
 
-  it.fails.each(RULE_BREAKING)('WASM.CONSUMER-1: a signed document that breaks a rule: $name', async (tampering) => {
+  it.each(RULE_BREAKING)('WASM.CONSUMER-1: a signed document that breaks a rule: $name', async (tampering) => {
     const { refusal, outcome } = await refusalFor(tampering)
 
     expect(outcome.stderr).toMatch(codedRefusal(refusal.path, refusal.reason))
   })
 
-  it.fails('WASM.CONSUMER-1: a node without a publication or a value', async () => {
+  it('WASM.CONSUMER-1: a node without a publication or a value', async () => {
     for (const tampering of UNRESOLVABLE) {
       const { refusal, outcome } = await refusalFor(tampering)
 
@@ -115,7 +129,7 @@ describe('the documents of the game', () => {
     }
   })
 
-  it.fails('WASM.CONSUMER-1, DEMOS.ARTIFACT-1: a path is never left', async () => {
+  it('WASM.CONSUMER-1, DEMOS.ARTIFACT-1: a path is never left', async () => {
     const skins = await demoSkins()
     const { documents, decoy } = escapingNodeScene(skins)
     const escapingNode = await outcomesOfLeaving({ ...documents, ...decoy }, [])
@@ -137,7 +151,7 @@ describe('the documents of the game', () => {
     for (const path of [...escapingNode.requested, ...escapingName.requested]) expect(path).toMatch(PUBLISHED)
   })
 
-  it.fails('WASM.CONSUMER-3: an older manifest than the mark', async () => {
+  it('WASM.CONSUMER-3: an older manifest than the mark', async () => {
     const documents = { ...documentsOf(gameScene(await demoSkins())), [MANIFEST_PATH]: manifestText(4) }
     const reason = 'registry-rollback: sequence 4 is below 5'
     expect(await sdkVerdict(documents, { minimumRegistrySequence: 5 })).toBe(reason)
@@ -149,7 +163,7 @@ describe('the documents of the game', () => {
     expect(outcome.stderr).toMatch(exactRefusal(MANIFEST_PATH, reason))
   })
 
-  it.fails('WASM.CONSUMER-1: the canonical form agrees with the SDK\'s', async () => {
+  it('WASM.CONSUMER-1: the canonical form agrees with the SDK\'s', async () => {
     const random = randomOf(1)
     const values = Array.from({ length: 1000 }, () => valueOf(random))
 
@@ -159,14 +173,14 @@ describe('the documents of the game', () => {
     expect(lines).toEqual(values.map(value => hex(digest(value))))
   })
 
-  it.fails.each(NO_DOCUMENTS)('WASM.CONSUMER-1: a text that is no document is refused: $name', async ({ text, control }) => {
+  it.each(NO_DOCUMENTS)('WASM.CONSUMER-1: a text that is no document is refused: $name', async ({ text, control }) => {
     const { outcome, lines } = await digestsOf([text, control])
 
     expectSurvived(outcome)
     expect(lines).toEqual(['refused', hex(digest(JSON.parse(control)))])
   })
 
-  it.fails('WASM.CONSUMER-1: a damaged document never breaks the program', async () => {
+  it('WASM.CONSUMER-1: a damaged document never breaks the program', async () => {
     const documents = documentsOf(gameScene(await demoSkins()))
     const paths = [TREE_PATH, pathOf('pacmanHat')]
     const random = randomOf(2)
@@ -186,16 +200,17 @@ describe('the documents of the game', () => {
     })
   })
 
-  it.fails('WASM.CONSUMER-3: a name cannot steer the terminal', async () => {
+  it('WASM.CONSUMER-3: a name cannot steer the terminal', async () => {
     const skins = await demoSkins()
 
-    const outcome = await run(documentsNaming(skins, '\u001b[2J\u001b]0;owned\u0007\r\n\u007fevil'))
+    const outcome = await run(documentsNaming(skins, '\u001b[2J\u001b]0;owned\u0007\r\n\u007f\u009b2J\u0085evil'))
 
     expectNoPicture(outcome, 1)
     const line = Buffer.from(outcome.stderr, 'latin1')
     expect(line.subarray(0, 9).toString()).toBe('refused: ')
     expect(line.at(-1)).toBe(0x0a)
     expect([...line.subarray(0, -1)].filter(byte => byte < 32 || byte === 127)).toEqual([])
+    expect(line.toString('utf8')).not.toMatch(/[\u0080-\u009f\ufffd]/)
     expect(outcome.stderr).toContain('evil')
   })
 })

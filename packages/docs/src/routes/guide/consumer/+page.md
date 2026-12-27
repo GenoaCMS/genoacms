@@ -816,6 +816,73 @@ const tree = await verifier.compositionTree('home')   // undefined when never pu
 if (tree !== undefined && !tree.valid) log(tree.reason)
 ```
 
+## A program without a browser
+
+A consumer needs no browser, no JavaScript and no SDK. The documents are signed JSON, and a component
+[built for `wasm`](/guide/wasm/) is a small module that any program can run. A native program takes five steps:
+
+1. **Verify.** It holds the root public key, and verifies the key manifest and every document before it uses
+   it.
+2. **Read.** It reads the composition tree and each publication the tree pins, and refuses one that breaks a
+   rule. It also refuses a node without a publication, or without a value for an attribute.
+3. **Take the module.** For a dynamic node it takes the build for `wasm`, and refuses the composition when there
+   is none.
+4. **Call its own code.** For a prebuilt node it calls a function of its own, registered under the component's
+   name, with the node's values. It refuses the composition when none is registered. Under a module, that
+   function returns bytes.
+5. **Run.** It runs the children of a node before the node. A child that fails is left out of its slot.
+
+The shapes of the documents, and the order of the checks, are in
+[documents a consumer receives](/reference/sdk/documents/). The signature is made over the SHA-256 digest of the
+[RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) form of `{ alg, keyId, type, payload }`.
+
+### Calling a module
+
+A module imports nothing and exports `memory`, `input`, `run`, `output` and `exhausted`:
+
+```text
+address = input(length of the values)
+copy the values to memory at address
+length = run()
+result = copy of length bytes of memory at output()
+```
+
+The values follow each other in the order of the attributes, without padding, and `passthrough` comes last.
+Numbers are little-endian, and a `u32` is a whole number of 4 bytes:
+
+| Attribute type | Bytes |
+| :--- | :--- |
+| Boolean | one byte, 0 or 1 |
+| Number | 8 bytes, a 64-bit float |
+| String, Text, Markdown | the length in bytes as `u32`, then UTF-8 |
+| Link, Storage resource | the count as `u32`, then each URL as a string |
+| Document reference | the count as `u32`, then the collection and the `id` of each, as strings |
+| Components | the count as `u32`, then each child's result: its length as `u32`, then its bytes |
+| `passthrough` | the length as `u32`, then the bytes |
+
+Treat the module as data you do not trust with your memory. Check that each address and length lies inside the
+module's memory before you copy, and take the memory anew after `input` and `run`, because both can move it. Do
+not call `output` when the length is 0.
+
+The limits of the component are built into the module. When it stops itself, `exhausted` says why: 1 for fuel,
+2 for depth, 0 for anything else. Do not call that instance again.
+
+### The example: a game in C
+
+[Pac-Man in C](https://github.com/GenoaCMS/genoacms/tree/main/packages/demo-c) takes these steps with OpenSSL for
+the signatures and [wasm3](https://github.com/wasm3/wasm3) for the modules. Its player and ghosts are components
+built for `wasm`, so their look is edited in the CMS. Its crown is a prebuilt component, which the program draws
+itself.
+
+With the game published by `pnpm --filter @genoacms/core run demo:game`, build and start it:
+
+```sh
+make -C packages/demo-c
+packages/demo-c/build/pacman --from https://cdn.example.com --root-key "$ROOT_KEY"
+```
+
+The program is an example to copy from, not a library.
+
 ## What a consumer does not have to trust
 
 Nothing between you and the instance. Every signature is checked **in your process**, against the

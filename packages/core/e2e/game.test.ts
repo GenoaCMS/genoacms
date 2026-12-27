@@ -121,7 +121,7 @@ describe.skipIf(!enabled).sequential('the game in C, from a running CMS', { time
     await removeInstance()
   }, SETUP_TIMEOUT_MS)
 
-  it.fails('DEMOS.J-3a, DEMOS.CONTENT-3, WASM.J-1a, WASM.SOURCE-1: the script publishes the game, and the game shows it', async () => {
+  it('DEMOS.J-3a, DEMOS.CONTENT-3, WASM.J-1a, WASM.SOURCE-1: the script publishes the game, and the game shows it', async () => {
     await script('demo:game')
 
     const uids = await componentsNamed()
@@ -143,7 +143,7 @@ describe.skipIf(!enabled).sequential('the game in C, from a running CMS', { time
     }
   })
 
-  it.fails('WASM.J-2a, WASM.CONSUMER-2: a colour changed in the CMS changes the game', async () => {
+  it('WASM.J-2a, WASM.CONSUMER-2: a colour changed in the CMS changes the game', async () => {
     const before = await game(await publishedDocuments())
     expect(before.pixels).not.toContain(NEW_COLOR)
 
@@ -152,7 +152,7 @@ describe.skipIf(!enabled).sequential('the game in C, from a running CMS', { time
     expect((await game(await publishedDocuments())).pixels).toContain(NEW_COLOR)
   })
 
-  it.fails('DEMOS.CONTENT-3: running it again, and cleaning up', async () => {
+  it('DEMOS.CONTENT-3: running it again, and cleaning up', async () => {
     await script('demo:game')
     expect(await pacmanCompositions()).toBe(1)
 

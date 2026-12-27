@@ -1,7 +1,10 @@
 import type { JsonValue } from '../../sdk/src/verify/canonical'
 import { castOf, gameScene, type Skins } from './game'
 import { COLORS, documentsOf, nodeOf, pathOf, payloadOf, type Component, type Json, type Scene } from './scene'
-import { KEY_FILE_PATH, KEY_ID, MANIFEST_PATH, OTHER_ROOT_KEY, revokingManifestText, signed, type Documents } from './signed'
+import {
+  ENTRY, KEY_FILE_PATH, KEY_ID, MANIFEST_PATH, OTHER_ROOT_KEY, manifestOf, manifestSignedBySubordinate, revokingManifestText,
+  signed, signedByRootAsCurrent, type Documents
+} from './signed'
 
 const TREE_PATH = '.genoacms/compositions/readables/pacman'
 
@@ -37,6 +40,66 @@ const UNVERIFIABLE: Tampering[] = [
   tampering('a revoked key', TREE_PATH, `key-unresolvable: ${KEY_ID} is unknown or revoked`,
     documents => ({ ...documents, [MANIFEST_PATH]: revokingManifestText() })),
   tampering('another root', MANIFEST_PATH, 'envelope-signature-invalid', documents => documents, OTHER_ROOT_KEY)
+]
+
+const inKeyFile = (name: string, member: string, change: Json): Tampering =>
+  tampering(name, KEY_FILE_PATH, `key-file-mismatch: ${KEY_ID} ${member} does not match the key manifest`,
+    documents => ({ ...documents, [KEY_FILE_PATH]: JSON.stringify({ ...JSON.parse(documents[KEY_FILE_PATH]) as Json, ...change }) }))
+
+const signatureChanged = (change: (signature: string) => string) => (documents: Documents): Documents => {
+  const envelope = JSON.parse(documents[MANIFEST_PATH]) as { signature: string }
+  return changed(documents, MANIFEST_PATH, envelope.signature, change(envelope.signature))
+}
+
+const withPaddingBits = (signature: string): string => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const last = signature.replace(/=+$/, '').length - 1
+  if (last === signature.length - 1) throw new Error('demo-c/no-padding')
+  return `${signature.slice(0, last)}${alphabet[alphabet.indexOf(signature[last]) + 1]}${signature.slice(last + 1)}`
+}
+
+// SIGNING.ENVELOPE-1, SIGNING.ENVELOPE-6, SIGNING.REGISTRY-2
+const MISMADE: Tampering[] = [
+  tampering('a manifest signed by a key of the CMS', MANIFEST_PATH, 'envelope-algorithm-mismatch',
+    documents => ({ ...documents, [MANIFEST_PATH]: manifestSignedBySubordinate() })),
+  tampering('a tree signed by the root', TREE_PATH, 'envelope-algorithm-mismatch',
+    (documents, skins) => ({ ...documents, [TREE_PATH]: signedByRootAsCurrent('genoacms.compositionTree.v1', gameScene(skins).tree) })),
+  tampering('a manifest that is no envelope', MANIFEST_PATH, 'envelope-unknown-algorithm',
+    documents => ({ ...documents, [MANIFEST_PATH]: '{}' })),
+  tampering('a tree that is no envelope', TREE_PATH, 'not-an-envelope', documents => ({ ...documents, [TREE_PATH]: '{}' })),
+  tampering('a signature with bits left over', MANIFEST_PATH, 'envelope-signature-not-base64', signatureChanged(withPaddingBits)),
+  tampering('a signature without its padding', MANIFEST_PATH, 'envelope-signature-not-base64',
+    signatureChanged(signature => signature.replace(/=+$/, ''))),
+  inKeyFile('a key file of another key', 'keyId', { keyId: '0000000000000000' }),
+  inKeyFile('a key file of another algorithm', 'alg', { alg: 'SLH-DSA-SHA2-128s' }),
+  tampering('a key file with another member', KEY_FILE_PATH, 'key-file-mismatch',
+    documents => ({ ...documents, [KEY_FILE_PATH]: JSON.stringify({ ...JSON.parse(documents[KEY_FILE_PATH]) as Json, extra: 1 }) }))
+]
+
+const MANIFEST = { sequence: 4, current: KEY_ID, keys: [ENTRY] }
+
+const brokenManifest = (reason: string, change: Json): Tampering =>
+  tampering(reason, MANIFEST_PATH, reason, documents => ({ ...documents, [MANIFEST_PATH]: manifestOf({ ...MANIFEST, ...change }) }))
+
+const brokenEntry = (reason: string, change: Json): Tampering => brokenManifest(reason, { keys: [{ ...ENTRY, ...change }] })
+
+// SIGNING.REGISTRY-1
+const MANIFEST_RULES: Tampering[] = [
+  brokenManifest('registry-unexpected-member', { extra: 1 }),
+  brokenManifest('registry-sequence-not-a-positive-integer', { sequence: 0 }),
+  brokenManifest('registry-missing-current', { current: '' }),
+  brokenManifest('registry-keys-not-an-array', { keys: {} }),
+  brokenManifest('registry-keys-empty', { keys: [] }),
+  brokenManifest('registry-duplicate-key-id', { keys: [ENTRY, ENTRY] }),
+  brokenManifest('registry-current-not-listed', { current: '0000000000000000' }),
+  brokenEntry('registry-current-revoked', { revokedAt: 1 }),
+  brokenEntry('registry-current-superseded', { supersededAt: 1 }),
+  brokenEntry('registry-entry-missing-key-id', { keyId: '' }),
+  brokenEntry('registry-entry-unexpected-member', { extra: 1 }),
+  brokenEntry('registry-entry-wrong-algorithm', { alg: 'SLH-DSA-SHA2-128s' }),
+  brokenEntry('registry-entry-digest-malformed', { digest: ENTRY.digest.toUpperCase() }),
+  brokenEntry('registry-entry-digest-mismatch', { keyId: '0000000000000000' }),
+  brokenEntry('registry-entry-moment-invalid', { createdAt: null })
 ]
 
 const olderAtNewerPath = (documents: Documents, skins: Skins): Documents => {
@@ -149,7 +212,18 @@ const PARAMETER_RULES: Tampering[] = [
   brokenPublication('pacmanGame', 'publication-duplicate-prop-name', scene => { attributeOf(scene, 'pacmanGame', 'ghosts').name = 'player' })
 ]
 
-const RULE_BREAKING: Tampering[] = [...TREE_RULES, ...PUBLICATION_RULES, ...PARAMETER_RULES]
+const RULE_BREAKING: Tampering[] = [...MANIFEST_RULES, ...TREE_RULES, ...PUBLICATION_RULES, ...PARAMETER_RULES]
+
+const hatWithoutParameter = (skins: Skins): Scene => {
+  const scene = gameScene(skins)
+  dataOf(bareGhostOf(scene)).unlisted = [hatNodeOf(scene)]
+  dataOf(ghostsOf(scene)[0]).wears = []
+  return scene
+}
+
+// WASM.CONSUMER-1
+const forgedHatWithoutParameter = (skins: Skins): Documents =>
+  changed(documentsOf(hatWithoutParameter(skins)), pathOf('pacmanHat'), 'the game', 'the gamf')
 
 // SDK.RESOLVE-1
 const UNRESOLVABLE: Tampering[] = [
@@ -199,6 +273,7 @@ const codedRefusal = (path: string, code: string): RegExp =>
   new RegExp(`^refused: ${escaped(path)}: ${escaped(code)}(?:(?::| \\()[^\\n]*)?\\n$`)
 
 export {
-  TREE_PATH, UNVERIFIABLE, MISPLACED, RULE_BREAKING, UNRESOLVABLE, INABILITIES, exactRefusal, codedRefusal
+  TREE_PATH, MISMADE, UNVERIFIABLE, MISPLACED, RULE_BREAKING, UNRESOLVABLE, INABILITIES, exactRefusal, codedRefusal,
+  forgedHatWithoutParameter
 }
 export type { Refusal, Tampering, Inability }

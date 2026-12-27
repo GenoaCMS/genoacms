@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { castOf, crownedGhost, gameScene, hattedGhost, type Parts, type Skins } from './game'
 import { pacman, directoryOf, removeDirectories, pictureOf, type Outcome, type Picture } from './program'
+import { moduleOf } from './modules'
 import { INABILITIES } from './refusals'
 import { COLORS, documentsOf, nodeOf, pathOf, type Component } from './scene'
 import { sdkVerdict } from './sdk'
@@ -48,34 +49,45 @@ for (let i = 8; i < picture.length; i += 4) {
 return picture
 `
 
-const leb = (value: number): number[] => {
-  const low = value & 0x7f
-  const rest = value >> 7
-  const done = (rest === 0 && (low & 0x40) === 0) || (rest === -1 && (low & 0x40) !== 0)
-  return done ? [low] : [low | 0x80, ...leb(rest)]
+// WASM.MODULE-1
+const GROWING = `
+const filler = new Uint8Array(4 * 1024 * 1024)
+const picture = new Uint8Array(8 + 8 * 8 * 4)
+const view = new DataView(picture.buffer)
+view.setUint32(0, 8, true)
+view.setUint32(4, 8, true)
+const last = text.charCodeAt(text.length - 1)
+for (let i = 8; i < picture.length; i += 4) {
+  picture[i] = last as u8
+  picture[i + 1] = (text.length / 1000) as u8
+  picture[i + 2] = filler[0]
+  picture[i + 3] = 0xff
 }
+return picture
+`
 
-const section = (id: number, entries: number[][]): number[] => {
-  const content = [entries.length, ...entries.flat()]
-  return [id, ...leb(content.length), ...content]
+const DEEP = `
+function down (level: i32): i32 {
+  return level < 0 ? 0 : down(level + 1) + 1
 }
+return new Uint8Array(down(1))
+`
 
-const exported = (name: string, kind: number, index: number): number[] => [name.length, ...Buffer.from(name), kind, index]
+const VALUES: Component['attributes'] = [
+  ['off', 'boolean'], ['on', 'boolean'], ['names', 'storageResource'], ['related', 'documentReference'], ['size', 'number'], ['none', 'components']
+]
 
-const constant = (value: number): number[] => {
-  const body = [0x00, 0x41, ...leb(value), 0x0b]
-  return [body.length, ...body]
-}
-
-const moduleAnswering = (length: number, address: number): Uint8Array => new Uint8Array([
-  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-  ...section(1, [[0x60, 1, 0x7f, 1, 0x7f], [0x60, 0, 1, 0x7f]]),
-  ...section(3, [[0], [1], [1]]),
-  ...section(5, [[0x00, 0x01]]),
-  ...section(6, [[0x7f, 0x01, 0x41, 0x00, 0x0b]]),
-  ...section(7, [exported('memory', 2, 0), exported('input', 0, 0), exported('run', 0, 1), exported('output', 0, 2), exported('exhausted', 3, 0)]),
-  ...section(10, [constant(0), constant(length), constant(address)])
-])
+const SHOWING_VALUES = `
+const picture = new Uint8Array(8 + 8 * 8 * 4)
+const view = new DataView(picture.buffer)
+view.setUint32(0, 8, true)
+view.setUint32(4, 8, true)
+const right = !off && on && names.length == 2 && names[0] == 'https://a.example/ž' && names[1] == '' &&
+  related.length == 2 && related[0].collection == 'posts' && related[0].id == 'first' && related[1].id == 'second' &&
+  size == -1.5 && none.length == 0
+for (let i = 8; i < picture.length; i += 4) view.setUint32(i, right ? 0x01a7b2ff : 0xff0000ff)
+return picture
+`
 
 const skinNamed = (name: string, module: Uint8Array): Component => ({ name, type: 'dynamic', attributes: [], module })
 
@@ -160,7 +172,7 @@ const OPTION_FAULTS: ReadonlyArray<{ name: string, args: (from: string) => strin
 afterAll(removeDirectories)
 
 describe('the game', () => {
-  it.fails('WASM.J-2a, WASM.CONSUMER-1, WASM.CONSUMER-2: the figures wear their skins', async () => {
+  it('WASM.J-2a, WASM.CONSUMER-1, WASM.CONSUMER-2: the figures wear their skins', async () => {
     const documents = await demoDocuments()
     expect(await sdkVerdict(documents)).toBe('accepted')
 
@@ -172,7 +184,7 @@ describe('the game', () => {
     for (const [figure, color] of Object.entries(worn)) expect(picture.pixels, figure).toContain(color)
   })
 
-  it.fails('WASM.CONSUMER-2: a changed colour changes the picture', async () => {
+  it('WASM.CONSUMER-2: a changed colour changes the picture', async () => {
     const before = (await drawn(await demoDocuments())).picture
     const after = (await drawn(await demoDocuments({ colors: { bare: COLORS.changed } }))).picture
 
@@ -181,7 +193,7 @@ describe('the game', () => {
     expect(after.pixels).toEqual(before.pixels.map(pixel => pixel === COLORS.bare ? COLORS.changed : pixel))
   })
 
-  it.fails('WASM.CONSUMER-2: a skin gets the frame and the direction', async () => {
+  it('WASM.CONSUMER-2: a skin gets the frame and the direction', async () => {
     const skin = skinNamed('frameSkin', await compileSkin(FRAME_AND_DIRECTION))
     const documents = await demoDocuments({ player: nodeOf(skin), extra: [skin] })
 
@@ -192,7 +204,7 @@ describe('the game', () => {
     expect(colorsOfFrame(later, 5).length).toBeGreaterThan(0)
   })
 
-  it.fails('WASM.J-2b, WASM.CONSUMER-2, WASM.CONSUMER-3: a skin that never ends', async () => {
+  it('WASM.J-2b, WASM.CONSUMER-2, WASM.CONSUMER-3: a skin that never ends', async () => {
     const skins = await demoSkins()
     const endless = skinNamed('endlessSkin', await compileSkin(ENDLESS))
     const good = (await drawn(await demoDocuments(), 3)).picture
@@ -205,7 +217,7 @@ describe('the game', () => {
     expectPlainSquare(good, picture)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'too few bytes', body: headed(2, 2, 15) },
     { name: 'one too many', body: headed(2, 2, 17) },
     { name: 'a width of 0', body: headed(0, 2, 0) },
@@ -221,9 +233,9 @@ describe('the game', () => {
     expectPlainSquare(good, picture)
   })
 
-  it.fails.each([
-    { name: 'an address near 2^32 with a small length', module: moduleAnswering(32, -16), reason: /^skipped: hostileSkin: component-threw: [^\n]+\n$/ },
-    { name: 'a length of 0 with such an address', module: moduleAnswering(0, -16), reason: /^skipped: hostileSkin: not-a-picture\n$/ }
+  it.each([
+    { name: 'an address near 2^32 with a small length', module: moduleOf({ length: 32, address: -16 }), reason: /^skipped: hostileSkin: component-threw: [^\n]+\n$/ },
+    { name: 'a length of 0 with such an address', module: moduleOf({ length: 0, address: -16 }), reason: /^skipped: hostileSkin: not-a-picture\n$/ }
   ])('WASM.CONSUMER-1: an address outside the memory is never read: $name', async ({ module, reason }) => {
     expect(WebAssembly.validate(module as BufferSource)).toBe(true)
     const skins = await demoSkins()
@@ -236,7 +248,59 @@ describe('the game', () => {
     expectPlainSquare(good, picture)
   })
 
-  it.fails('WASM.CONSUMER-1: a child that fails is left out', async () => {
+  it.each([
+    { name: 'it imports something', module: moduleOf({ imports: true }), reason: 'module-evaluation-failed' },
+    { name: 'it exports no memory', module: moduleOf({ without: 'memory' }), reason: 'module-evaluation-failed' },
+    { name: 'it exports no exhausted', module: moduleOf({ without: 'exhausted' }), reason: 'module-evaluation-failed' },
+    { name: 'its exhausted is of another type', module: moduleOf({ exhausted: 'i64' }), reason: 'module-evaluation-failed' },
+    { name: 'it traps when it starts', module: moduleOf({ starts: 'trapping' }), reason: 'component-threw' }
+  ])('WASM.CONSUMER-1, WASM.CONSUMER-3: a module that cannot be used: $name', async ({ module, reason }) => {
+    expect(WebAssembly.validate(module as BufferSource)).toBe(true)
+    const skin = skinNamed('hostileSkin', module)
+
+    const { picture, stderr } = await drawn(await demoDocuments(withGhost(await demoSkins(), skin)))
+
+    expect(stderr).toMatch(new RegExp(`^skipped: hostileSkin: ${reason}: [^\\n]+\\n$`))
+    expectPlainSquare((await drawn(await demoDocuments())).picture, picture)
+  })
+
+  it('WASM.CONSUMER-3: a skin that calls itself without end', async () => {
+    const skin = skinNamed('deepSkin', await compileSkin(DEEP))
+
+    const { stderr } = await drawn(await demoDocuments(withGhost(await demoSkins(), skin)))
+
+    expect(stderr).toBe('skipped: deepSkin: guard-exhausted: depth (limit 100)\n')
+  })
+
+  it('WASM.CONSUMER-1: the memory of a module may grow and move', async () => {
+    const attributes: Component['attributes'] = [['text', 'string']]
+    const skin: Component = { name: 'growingSkin', type: 'dynamic', attributes, module: await compileSkin(GROWING, attributes) }
+    const node = nodeOf(skin, { text: `${'a'.repeat(199_999)}~` })
+
+    const { picture, stderr } = await drawn(await demoDocuments({ player: node, extra: [skin] }))
+
+    expect(stderr).toBe('')
+    expect(picture.pixels).toContain('#7ec800')
+  })
+
+  it('WASM.CONSUMER-1: a skin gets values of every type', async () => {
+    const skin: Component = { name: 'valuesSkin', type: 'dynamic', attributes: VALUES, module: await compileSkin(SHOWING_VALUES, VALUES) }
+    const node = nodeOf(skin, {
+      off: false,
+      on: true,
+      names: ['https://a.example/ž', ''],
+      related: [{ collection: 'posts', id: 'first' }, { collection: 'posts', id: 'second' }],
+      size: -1.5,
+      none: []
+    })
+
+    const { picture, stderr } = await drawn(await demoDocuments({ player: node, extra: [skin] }))
+
+    expect(stderr).toBe('')
+    expect(picture.pixels).toContain('#01a7b2')
+  })
+
+  it('WASM.CONSUMER-1: a child that fails is left out', async () => {
     const cast = castOf(await demoSkins())
     const endless = skinNamed('endlessHat', await compileSkin(ENDLESS))
     const ghostWearing = (wears: ReturnType<typeof nodeOf>[]): Parts => ({
@@ -251,7 +315,7 @@ describe('the game', () => {
     expect(picture.pixels).toEqual(bare.pixels)
   })
 
-  it.fails.each(INABILITIES)('WASM.CONSUMER-1: what the program cannot run is refused: $name', async (inability) => {
+  it.each(INABILITIES)('WASM.CONSUMER-1: what the program cannot run is refused: $name', async (inability) => {
     const documents = inability.documents(await demoSkins())
     expect(await sdkVerdict(documents)).toMatch(inability.verdict)
 
@@ -262,7 +326,7 @@ describe('the game', () => {
     expect(outcome.stdout.length).toBe(0)
   })
 
-  it.fails('WASM.CONSUMER-3: from an address', async () => {
+  it('WASM.CONSUMER-3: from an address', async () => {
     const documents = await demoDocuments()
     const local = (await drawn(documents)).picture
     const server = await serve(serving(documents))
@@ -278,7 +342,7 @@ describe('the game', () => {
     }
   })
 
-  it.fails.each(ADDRESS_FAILURES)('WASM.CONSUMER-3: an address that does not serve: $name', async ({ answer, status, line }) => {
+  it.each(ADDRESS_FAILURES)('WASM.CONSUMER-3: an address that does not serve: $name', async ({ answer, status, line }) => {
     const server = await serve(answer ?? answerWith(200))
     if (answer === undefined) await server.close()
     try {
@@ -293,7 +357,7 @@ describe('the game', () => {
     }
   })
 
-  it.fails.each(OPTION_FAULTS)('WASM.CONSUMER-3: options: $name', async ({ args }) => {
+  it.each(OPTION_FAULTS)('WASM.CONSUMER-3: options: $name', async ({ args }) => {
     const directory = await directoryOf(await demoDocuments())
 
     const outcome = await pacman(args(directory))
@@ -303,7 +367,7 @@ describe('the game', () => {
     expect(outcome.stdout.length).toBe(0)
   })
 
-  it.fails('WASM.CONSUMER-3: without a terminal', async () => {
+  it('WASM.CONSUMER-3: without a terminal', async () => {
     const outcome = await run(await demoDocuments())
 
     expect(outcome.stderr).toBe('terminal-too-small: 152 columns and 45 rows are needed\n')

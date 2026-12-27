@@ -1,7 +1,7 @@
 import type { JsonValue } from '../../sdk/src/verify/canonical'
 import {
-  MANIFEST_PATH, entryOf, keyFileOf, keyFilePathOf, keyIdOf, rootKeypair, signedBySubordinate, signedManifest,
-  subordinateKeypair, toBase64
+  MANIFEST_PATH, MANIFEST_TYPE, entryOf, keyFileOf, keyFilePathOf, keyIdOf, rootKeypair, signedByRoot, signedBySubordinate,
+  signedManifest, subordinateKeypair, toBase64
 } from '../../sdk/test/keyManifests'
 
 const root = rootKeypair(1)
@@ -30,11 +30,23 @@ const revokingManifestText = (): string => manifestOf({
 const signed = (type: string, payload: JsonValue): string =>
   JSON.stringify(signedBySubordinate(current, type, payload))
 
+const manifestSignedBySubordinate = (): string => JSON.stringify(
+  signedBySubordinate(current, MANIFEST_TYPE, { sequence: 4, current: KEY_ID, keys: [entryOf(current)] }))
+
+const signedByRootAsCurrent = (type: string, payload: JsonValue): string =>
+  JSON.stringify({ ...signedByRoot(root, type, payload), keyId: KEY_ID })
+
+const ENTRY = entryOf(current)
+
 const keyDocuments = (): Documents => ({
   [MANIFEST_PATH]: manifestText(),
   [KEY_FILE_PATH]: JSON.stringify(keyFileOf(current)),
   [keyFilePathOf(keyIdOf(successor.publicKey))]: JSON.stringify(keyFileOf(successor))
 })
 
-export { MANIFEST_PATH, KEY_ID, KEY_FILE_PATH, ROOT_KEY, OTHER_ROOT_KEY, keyDocuments, manifestText, revokingManifestText, signed, toBase64 }
+
+export {
+  ENTRY, KEY_FILE_PATH, KEY_ID, MANIFEST_PATH, OTHER_ROOT_KEY, ROOT_KEY, keyDocuments, manifestOf, manifestSignedBySubordinate,
+  manifestText, revokingManifestText, signed, signedByRootAsCurrent, toBase64
+}
 export type { Documents }

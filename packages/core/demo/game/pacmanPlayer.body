@@ -1,0 +1,25 @@
+const size = 12
+const picture = new Uint8Array(8 + size * size * 4)
+const view = new DataView(picture.buffer)
+view.setUint32(0, size, true)
+view.setUint32(4, size, true)
+
+const given = new DataView(passthrough.buffer, passthrough.byteOffset, passthrough.byteLength)
+const frame = given.getUint32(0, true)
+const direction = given.getUint32(4, true)
+
+const rgba = (U32.parseInt(color.slice(1), 16) << 8) | 0xff
+const beat = Math.abs((frame % 8) as f64 - 4) / 4
+const opening = mouth * beat * Math.PI / 3
+const heading = direction as f64 * Math.PI / 2
+
+for (let y = 0; y < size; y++) {
+  for (let x = 0; x < size; x++) {
+    const dx = x as f64 - 5.5
+    const dy = y as f64 - 5.5
+    const angle = Math.atan2(dy, dx) - heading
+    const inMouth = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < opening
+    if (dx * dx + dy * dy <= 36 && !inMouth) view.setUint32(8 + (y * size + x) * 4, rgba)
+  }
+}
+return picture
