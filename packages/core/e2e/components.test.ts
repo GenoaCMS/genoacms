@@ -680,7 +680,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(pageErrors).toStrictEqual([])
   })
 
-  it.fails('COMPONENTS.J-2d, COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: an author adds a target', async () => {
+  it('COMPONENTS.J-2d, COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: an author adds a target', async () => {
     const { page } = session
     const uid = await registerDynamic(page, `E2EAdded${run}`)
     await writeBody(page, uid, "return dom.text('added')")
@@ -705,7 +705,7 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     expect(pageErrors).toStrictEqual([])
   })
 
-  it.fails('WASM.J-1a, WASM.SOURCE-2: an author writes a skin, first with a mistake', async () => {
+  it('WASM.J-1a, WASM.SOURCE-2: an author writes a skin, first with a mistake', async () => {
     const { page } = session
     const uid = await registerFor(page, `E2ESkin${run}`, ['wasm'])
     await writeBody(page, uid, 'const size: any = 16\nreturn new Uint8Array(size)')

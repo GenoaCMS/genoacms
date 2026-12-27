@@ -34,7 +34,7 @@ describe('the TypeScript language descriptor', () => {
     expect(validate({ lowering: 'es5' })).toEqual(["unknown option 'lowering'"])
   })
 
-  it.fails('WASM.SOURCE-1: the TypeScript adapter builds for the web first, and for wasm', () => {
+  it('WASM.SOURCE-1: the TypeScript adapter builds for the web first, and for wasm', () => {
     expect((descriptor as { platforms?: readonly string[] }).platforms).toEqual(['web-esmodule', 'wasm'])
     expect(loaded).toEqual([])
   })

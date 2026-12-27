@@ -40,7 +40,7 @@ import { transform } from 'esbuild'
 
 /** What one compilation produced, before it is said whether the build is bound to its platform. */
 interface Build {
-  executableCode?: string
+  executableCode?: string | Uint8Array
   diagnostics: Diagnostic[]
 }
 
@@ -103,7 +103,7 @@ const unsupportedPlatform = (platform: ExecutablePlatform): Diagnostic => ({
   type: 'language-rule',
   severity: 'fatal',
   rule: 'unsupported-platform',
-  message: `The TypeScript adapter compiles for 'web-esmodule', not '${platform}'`
+  message: `The TypeScript adapter compiles for 'web-esmodule' and 'wasm', not '${platform}'`
 })
 
 /**
@@ -128,7 +128,7 @@ const compileToWebEsModule = async (
   if (platform !== 'web-esmodule') return { diagnostics: [unsupportedPlatform(platform)] }
 
   const compiled = await toEsModule(source, target)
-  if (compiled.executableCode === undefined) return compiled
+  if (typeof compiled.executableCode !== 'string') return compiled
   if (compiled.executableCode.trim() === '') {
     return { diagnostics: [...compiled.diagnostics, emptyOutput()] }
   }

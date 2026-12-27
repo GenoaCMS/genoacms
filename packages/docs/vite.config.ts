@@ -145,6 +145,10 @@ const config = defineConfig({
                   to: '/guide/liquid/'
                 },
                 {
+                  title: 'Components for WebAssembly',
+                  to: '/guide/wasm/'
+                },
+                {
                   title: 'Adding a language',
                   to: '/guide/language-adapters/'
                 }

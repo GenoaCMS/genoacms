@@ -3,13 +3,18 @@ import type {
   AnalysisResult,
   CompilationRequest,
   CompilationResult,
+  ComponentShape,
   Diagnostic,
   LanguageAdapter,
   SignaturePreview,
   SignatureRequest
 } from '@genoacms/internal/languageAdapter'
-import { assemble, signatureOf } from './emit.js'
+import { assembled, signatureOf as webSignatureOf, type Assembled, type Signature } from './emit.js'
 import { compileToWebEsModule, type Build } from './compile.js'
+import { compileToWasm } from './wasm/compile.js'
+import { signatureOf as wasmSignatureOf } from './wasm/signature.js'
+import { refusedNames } from './wasm/names.js'
+import { closedBody } from './sast/closed.js'
 import { scanBody, scanAssembled } from './sast/scan.js'
 import { injectGuards } from './guards/inject.js'
 import { DEFAULT_TARGET } from './target.js'
@@ -31,41 +36,81 @@ const reported = (diagnostics: Diagnostic[], prologueLines: number): Diagnostic[
 
 const isFatal = (diagnostic: Diagnostic): boolean => diagnostic.severity === 'fatal'
 
+interface PlatformCompiler {
+  signatureOf: (shape: ComponentShape) => Signature
+  refusalsOf: (assembly: Assembled) => Diagnostic[]
+  compile: (request: CompilationRequest, assembly: Assembled, target: string) => Promise<Build>
+  // CONTRACT.LANGUAGE-2
+  platformBound: boolean
+}
+
+const compileForWeb = async (request: CompilationRequest, assembly: Assembled, target: string): Promise<Build> => {
+  const refused = scanBody(request.body, request.shape)
+  if (refused.length > 0) return { diagnostics: refused }
+
+  const guarded = injectGuards(assembly.source, request.ceilings, assembly.prologueLines, request.fetchOrigins)
+  const compiled = await compileToWebEsModule(guarded.source, request.platform, target)
+  return { ...compiled, diagnostics: reported(compiled.diagnostics, guarded.prologueLines) }
+}
+
+const WEB: PlatformCompiler = {
+  signatureOf: webSignatureOf,
+  refusalsOf: () => [],
+  compile: compileForWeb,
+  platformBound: true
+}
+
+const PLATFORMS: Record<string, PlatformCompiler> = {
+  'web-esmodule': WEB,
+  wasm: { signatureOf: wasmSignatureOf, refusalsOf: refusedNames, compile: compileToWasm, platformBound: false }
+}
+
+const platformOf = (platform: string): PlatformCompiler =>
+  Object.hasOwn(PLATFORMS, platform) ? PLATFORMS[platform] : WEB
+
+const assemblyFor = (platform: PlatformCompiler, body: string, shape: ComponentShape): Assembled =>
+  assembled(body, platform.signatureOf(shape))
+
+// COMPONENTS.CODE-9
+const unfitForCompiling = (assembly: Assembled): Diagnostic[] =>
+  assembly.diagnostics.some(isFatal) ? [] : closedBody(assembly)
+
+const isUsable = (diagnostics: Diagnostic[]): boolean => !diagnostics.some(isFatal)
+
 /** Checks what the author wrote against the language's safety rules. */
 const analyze = (request: AnalysisRequest): AnalysisResult => {
-  const { source, prologueLines, diagnostics } = assemble(request.body, request.shape)
-  if (diagnostics.some(isFatal)) return { diagnostics }
+  const platform = platformOf(request.platform)
+  const assembly = assemblyFor(platform, request.body, request.shape)
+  const unfit = [...assembly.diagnostics, ...unfitForCompiling(assembly)]
+  if (!isUsable(unfit)) return { diagnostics: unfit }
 
   return {
     diagnostics: [
-      ...diagnostics,
+      ...unfit,
       ...scanBody(request.body, request.shape, request.fetchOrigins),
-      ...reported(scanAssembled(source, request.shape, request.fetchOrigins), prologueLines)
+      ...reported(scanAssembled(assembly.source, request.shape, request.fetchOrigins), assembly.prologueLines),
+      ...platform.refusalsOf(assembly)
     ]
   }
 }
 
 /** The signature, for the editor to show above the body. */
-const emitSignature = ({ shape }: SignatureRequest): SignaturePreview => signatureOf(shape)
+const emitSignature = (request: SignatureRequest): SignaturePreview =>
+  platformOf(request.platform).signatureOf(request.shape)
 
 const build = async (request: CompilationRequest, target: string): Promise<Build> => {
-  const { source, prologueLines, diagnostics } = assemble(request.body, request.shape)
-  if (diagnostics.some(isFatal)) return { diagnostics }
+  const platform = platformOf(request.platform)
+  const assembly = assemblyFor(platform, request.body, request.shape)
+  const unfit = [...assembly.diagnostics, ...unfitForCompiling(assembly)]
+  if (!isUsable(unfit)) return { diagnostics: unfit }
 
-  const refused = scanBody(request.body, request.shape)
-  if (refused.length > 0) return { diagnostics: [...diagnostics, ...refused] }
-
-  const guarded = injectGuards(source, request.ceilings, prologueLines, request.fetchOrigins)
-  const compiled = await compileToWebEsModule(guarded.source, request.platform, target)
-  return {
-    ...compiled,
-    diagnostics: [...diagnostics, ...reported(compiled.diagnostics, guarded.prologueLines)]
-  }
+  const built = await platform.compile(request, assembly, target)
+  return { ...built, diagnostics: [...unfit, ...built.diagnostics] }
 }
 
 // CONTRACT.LANGUAGE-2
 const createCompileBundle = (target: string) => async (request: CompilationRequest): Promise<CompilationResult> =>
-  ({ ...await build(request, target), platformBound: true })
+  ({ ...await build(request, target), platformBound: platformOf(request.platform).platformBound })
 
 /** A language adapter compiling to `target`. Each call returns an independent adapter. */
 const createLanguageAdapter = (target: string = DEFAULT_TARGET): LanguageAdapter => ({

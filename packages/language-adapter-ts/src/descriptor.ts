@@ -28,10 +28,10 @@ function validate (options: unknown): string[] {
   return reasons
 }
 
-/** SDK-free: importing this loads neither ts-morph nor esbuild. */
+/** SDK-free: importing this loads neither ts-morph, esbuild nor a compiler. */
 export default defineLanguageAdapter<TypeScriptLanguageOptions>({
   language: 'typescript',
-  platforms: ['web-esmodule'],
+  platforms: ['web-esmodule', 'wasm'],
   runtime: '@genoacms/language-adapter-ts/runtime',
   validate
 })

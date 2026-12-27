@@ -4,13 +4,16 @@ import {
   wrapBody,
   loopsIn,
   functionsIn,
+  computedInitializersIn,
+  asCountedCall,
   loopBodyOf,
   functionBodyOf
 } from './instrument.js'
 import type { Edit } from './instrument.js'
 
 /**
- * Spending fuel: a tick at every loop header and every function the author declared.
+ * Spending fuel: a tick at every loop header, every function the author declared, and every computed
+ * default and field value (COMPONENTS.CODE-10).
  *
  *     for (const row of rows) { __genoa.tick();   ← one per iteration
  *     while (more) { __genoa.tick();
@@ -31,11 +34,12 @@ import type { Edit } from './instrument.js'
  */
 
 const fuelEdits = (entry: FunctionDeclaration, tick: string): Edit[] => [
-  ...loopsIn(entry).flatMap(loop => wrapBody(loopBodyOf(loop), tick, '')),
+  ...loopsIn(entry).flatMap(loop => wrapBody(loopBodyOf(loop), `${tick};`, '')),
   ...functionsIn(entry).flatMap(fn => {
     const body = functionBodyOf(fn)
-    return body === undefined ? [] : wrapBody(body, tick, '')
-  })
+    return body === undefined ? [] : wrapBody(body, `${tick};`, '')
+  }),
+  ...computedInitializersIn(entry.getBodyOrThrow()).flatMap(value => asCountedCall(value, tick))
 ]
 
 /**
@@ -46,6 +50,6 @@ const fuelEdits = (entry: FunctionDeclaration, tick: string): Edit[] => [
  * the counting.
  */
 const spendFuel = (source: string, entry: FunctionDeclaration, guards: string): string =>
-  applyEdits(source, fuelEdits(entry, `${guards}.tick();`))
+  applyEdits(source, fuelEdits(entry, `${guards}.tick()`))
 
 export { spendFuel }

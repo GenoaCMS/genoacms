@@ -46,7 +46,7 @@ const REFUSAL = {
 }
 
 describe('a body that closes its function', () => {
-  it.fails.each(PLATFORMS.flatMap(({ platform, returned }) => CLOSINGS.map(({ name, after }) => ({ platform, name, body: `${returned}\n${after}` }))))(
+  it.each(PLATFORMS.flatMap(({ platform, returned }) => CLOSINGS.map(({ name, after }) => ({ platform, name, body: `${returned}\n${after}` }))))(
     'COMPONENTS.CODE-9: a body that closes its function is refused: $platform, $name',
     async ({ platform, body }) => {
       expect((await analyzed(body, platform)).diagnostics).toEqual([REFUSAL])
@@ -72,7 +72,7 @@ describe('a body that closes its function', () => {
     expect(diagnostics.map(diagnostic => diagnostic.rule)).not.toContain('body-closed')
   })
 
-  it.fails('COMPONENTS.CODE-9: code of a body cannot run uncounted', async () => {
+  it('COMPONENTS.CODE-9: code of a body cannot run uncounted', async () => {
     const built = await compiled('return later(dom)\n}\nfunction later (dom) {\n  while (true) {}', 'web-esmodule')
 
     expect(built.executableCode).toBeUndefined()

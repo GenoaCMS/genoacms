@@ -33,7 +33,7 @@
     }
   },
   "scripts": {
-    "build": "rimraf dist && tsc",
+    "build": "rimraf dist && tsc && node scripts/bundleCompiler.mjs",
     "prepare": "pnpm run build",
     "prepublishOnly": "pnpm run build",
     "test": "vitest run",
@@ -47,6 +47,9 @@
     "@genoacms/contracts": "workspace:^"
   },
   "devDependencies": {
+    "@types/node": "^22.17.0",
+    "assemblyscript": "0.28.21",
+    "binaryen": "131.0.0-nightly.20260721",
     "rimraf": "^6.0.1",
     "vite-node": "^6.0.0",
     "typescript": "^5.0.0",

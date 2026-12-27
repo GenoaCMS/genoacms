@@ -76,13 +76,24 @@ const orderedAttributes = (shape: ComponentShape): Attribute[] =>
     .map(reference => shape.attributes[reference])
     .filter((attribute): attribute is Attribute => attribute !== undefined)
 
+interface ParameterLanguage {
+  typeOf: (type: AttributeType) => string
+  noteOf?: (type: AttributeType) => string | undefined
+  reservedWords: ReadonlySet<string>
+}
+
+interface Parameter {
+  declaration: string
+  note?: string
+}
+
 interface Parameters {
-  text: string
+  declarations: Parameter[]
   diagnostics: Diagnostic[]
 }
 
 interface ParameterRefusal {
-  applies: (name: string, declared: ReadonlySet<string>) => boolean
+  applies: (name: string, declared: ReadonlySet<string>, reservedWords: ReadonlySet<string>) => boolean
   rule: 'unnameable-attribute' | 'reserved-parameter-name' | 'colliding-attribute-names'
   message: (name: string) => string
 }
@@ -107,7 +118,7 @@ const PARAMETER_REFUSALS: ParameterRefusal[] = [
     message: name => `The prop name "${name}" is reserved and cannot name a parameter. Choose another prop name.`
   },
   {
-    applies: name => RESERVED.has(name),
+    applies: (name, _declared, reservedWords) => reservedWords.has(name),
     rule: 'reserved-parameter-name',
     message: name =>
       `The prop name "${name}" is a reserved word in TypeScript and cannot name a parameter. Choose another prop name.`
@@ -119,30 +130,35 @@ const PARAMETER_REFUSALS: ParameterRefusal[] = [
   }
 ]
 
-const refusalOf = (name: string, declared: ReadonlySet<string>): Diagnostic | undefined => {
-  const refusal = PARAMETER_REFUSALS.find(candidate => candidate.applies(name, declared))
+const refusalOf = (
+  name: string, declared: ReadonlySet<string>, reservedWords: ReadonlySet<string>
+): Diagnostic | undefined => {
+  const refusal = PARAMETER_REFUSALS.find(candidate => candidate.applies(name, declared, reservedWords))
   if (refusal === undefined) return undefined
   return { type: 'language-rule', severity: 'fatal', rule: refusal.rule, message: refusal.message(name) }
 }
 
-const declarationOf = (attribute: Attribute): string => `  ${attribute.name}: ${runtimeType(attribute.type)}`
+const parameterOf = (attribute: Attribute, language: ParameterLanguage): Parameter => ({
+  declaration: `  ${attribute.name}: ${language.typeOf(attribute.type)}`,
+  note: language.noteOf?.(attribute.type)
+})
 
-const parametersOf = (shape: ComponentShape): Parameters => {
+const parametersOf = (shape: ComponentShape, language: ParameterLanguage): Parameters => {
   const diagnostics: Diagnostic[] = []
   const declared = new Set<string>()
-  const declarations: string[] = []
+  const declarations: Parameter[] = []
 
   for (const attribute of orderedAttributes(shape)) {
-    const refusal = refusalOf(attribute.name, declared)
+    const refusal = refusalOf(attribute.name, declared, language.reservedWords)
     if (refusal !== undefined) {
       diagnostics.push(refusal)
       continue
     }
     declared.add(attribute.name)
-    declarations.push(declarationOf(attribute))
+    declarations.push(parameterOf(attribute, language))
   }
 
-  return { text: declarations.join(',\n'), diagnostics }
+  return { declarations, diagnostics }
 }
 
 interface Assembly {
@@ -157,6 +173,13 @@ interface Assembly {
    */
   prologueLines: number
 }
+
+interface Signature {
+  text: string
+  diagnostics: Diagnostic[]
+}
+
+type Assembled = Assembly & { diagnostics: Diagnostic[] }
 
 /** The entry function's name, fixed so that a component's own name never has to be an identifier. */
 const ENTRY_FUNCTION = 'component'
@@ -179,9 +202,9 @@ const PASSTHROUGH = PASSTHROUGH_PARAMETER
 /**
  * The parameter a component builds its nodes with.
  *
- * **This adapter's, not the contract's.** It compiles for `web-esmodule`, so its components build a
- * DOM; an adapter targeting a native runtime would emit something else here or nothing at all, and
- * putting this name in the shared vocabulary would have claimed a DOM on every platform.
+ * **This adapter's, not the contract's.** A component built for `web-esmodule` builds a DOM, and one
+ * built for `wasm` has none, so putting this name in the shared vocabulary would have claimed a DOM on
+ * every platform.
  */
 const DOM = 'dom'
 
@@ -238,11 +261,11 @@ const RESERVED_DECLARATIONS =
  * The single source of both the assembled module and the preview the editor shows, so the two
  * cannot disagree about what an author is writing against.
  */
-const signatureOf = (shape: ComponentShape): { text: string, diagnostics: Diagnostic[] } => {
-  const parameters = parametersOf(shape)
-  const declarations = parameters.text.length === 0
-    ? RESERVED_DECLARATIONS
-    : `${parameters.text},\n${RESERVED_DECLARATIONS}`
+const WEB: ParameterLanguage = { typeOf: runtimeType, reservedWords: RESERVED }
+
+const signatureOf = (shape: ComponentShape): Signature => {
+  const parameters = parametersOf(shape, WEB)
+  const declarations = [...parameters.declarations.map(one => one.declaration), RESERVED_DECLARATIONS].join(',\n')
 
   return {
     text: `export default function ${ENTRY_FUNCTION} (\n${declarations}\n) {`,
@@ -250,15 +273,13 @@ const signatureOf = (shape: ComponentShape): { text: string, diagnostics: Diagno
   }
 }
 
-const assemble = (body: string, shape: ComponentShape): Assembly & { diagnostics: Diagnostic[] } => {
-  const { text, diagnostics } = signatureOf(shape)
+const assembled = (body: string, { text, diagnostics }: Signature): Assembled => ({
+  source: `${text}\n${body}\n}\n`,
+  prologueLines: text.split('\n').length,
+  diagnostics
+})
 
-  return {
-    source: `${text}\n${body}\n}\n`,
-    prologueLines: text.split('\n').length,
-    diagnostics
-  }
-}
+const assemble = (body: string, shape: ComponentShape): Assembled => assembled(body, signatureOf(shape))
 
 export {
   ENTRY_FUNCTION,
@@ -267,8 +288,12 @@ export {
   BRIDGE,
   NET,
   RESERVED_PARAMETER_NAMES,
+  RESERVED,
   assemble,
+  assembled,
+  orderedAttributes,
+  parametersOf,
   signatureOf,
   runtimeType
 }
-export type { Assembly }
+export type { Assembly, Assembled, Parameter, ParameterLanguage, Signature }

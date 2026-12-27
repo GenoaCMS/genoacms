@@ -100,11 +100,11 @@ const twiceShaped = (props: string[]): ComponentShape => {
 }
 
 describe('the signature for wasm', () => {
-  it.fails('WASM.SOURCE-1: the signature of a body for wasm', async () => {
+  it('WASM.SOURCE-1: the signature of a body for wasm', async () => {
     expect(await signatureFor(shapeOf(EVERY_TYPE), 'wasm')).toEqual({ text: SIGNATURE, diagnostics: [] })
   })
 
-  it.fails.each(REFUSED_PROP_NAMES)('WASM.SOURCE-1, COMPONENTS.CODE-3: a prop name that cannot be a parameter: $name', async ({ props, refusal }) => {
+  it.each(REFUSED_PROP_NAMES)('WASM.SOURCE-1, COMPONENTS.CODE-3: a prop name that cannot be a parameter: $name', async ({ props, refusal }) => {
     const signature = await signatureFor(twiceShaped(props), 'wasm')
 
     expect(signature.text).toContain('): Uint8Array {')
@@ -112,7 +112,7 @@ describe('the signature for wasm', () => {
     if (props[0] === 'of') expect((await signatureFor(twiceShaped(props), 'web-esmodule')).diagnostics).toEqual([])
   })
 
-  it.fails.each([
+  it.each([
     {
       name: 'two functions that use each other before they stand',
       expected: [1, 1],
@@ -171,7 +171,7 @@ describe('the signature for wasm', () => {
     expect(await resultOf(body)).toEqual(new Uint8Array(expected))
   })
 
-  it.fails('WASM.SOURCE-1: a declaration does not see an attribute', async () => {
+  it('WASM.SOURCE-1: a declaration does not see an attribute', async () => {
     const body = lines('const a0 = 1', 'function f(): i32 { return color.length }', 'return new Uint8Array(f())')
 
     const { diagnostics, executableCode } = await buildForWasm(body, COLOR)
@@ -182,7 +182,7 @@ describe('the signature for wasm', () => {
 })
 
 describe('what the compiler refuses', () => {
-  it.fails.each([
+  it.each([
     { name: 'any', line: 'const x: any = 1', message: "Cannot find name 'any'.", column: 10 },
     { name: 'a union type', line: 'const x: i32 | f64 = 1', message: 'Not implemented: union types', column: 16 },
     { name: 'a function that uses a variable around it', line: 'function f(): i32 { return passthrough.length }; f()', message: "Cannot find name 'passthrough'.", column: 28 },
@@ -199,7 +199,7 @@ describe('what the compiler refuses', () => {
     expect(executableCode).toBeUndefined()
   })
 
-  it.fails.each([
+  it.each([
     { name: 'a counted loop', body: onThirdLine('for (let i = 0; i < 4; i++) { const x: any = i }'), line: 3, column: 40 },
     { name: 'a moved declaration', body: lines('const a0 = 1', 'return new Uint8Array(f())', 'function f(): i32 {', '  const x: any = 1', '  return 0', '}'), line: 4, column: 12 }
   ])('WASM.SOURCE-2: the place is right in a counted loop and in a moved declaration: $name', async ({ body, line, column }) => {
@@ -208,14 +208,14 @@ describe('what the compiler refuses', () => {
     expect(diagnostics).toContainEqual(compilationFailed("Cannot find name 'any'.", line, column))
   })
 
-  it.fails('WASM.SOURCE-2: a body without a return is refused without a line', async () => {
+  it('WASM.SOURCE-2: a body without a return is refused without a line', async () => {
     const { diagnostics, executableCode } = await buildForWasm('let a = 1')
 
     expect(diagnostics).toEqual([fatal('compilation-failed', "A function whose declared type is not 'void' must return a value.")])
     expect(executableCode).toBeUndefined()
   })
 
-  it.fails.each([
+  it.each([
     { name: 'i32.load', body: onThirdLine('const x = i32.load(8)'), line: 3, column: 11 },
     { name: 'i32.store', body: onThirdLine('i32.store(8, 1)'), line: 3, column: 1 },
     { name: 'memory.copy', body: onThirdLine('memory.copy(8, 0, 4)'), line: 3, column: 1 },
@@ -326,7 +326,7 @@ const builtInFunctions = async (): Promise<string[]> => {
 }
 
 describe('the built-in functions', () => {
-  it.fails('WASM.SOURCE-2: each built-in function is known', async () => {
+  it('WASM.SOURCE-2: each built-in function is known', async () => {
     const installed = await builtInFunctions()
     const known = new Set([...BUILT_IN.allowed, ...BUILT_IN.refused])
 
@@ -352,7 +352,7 @@ describe('what stays refused from the web', () => {
 })
 
 describe('what the adapter refuses itself', () => {
-  it.fails.each([
+  it.each([
     { name: '__spend()', used: '__spend', body: lines('__spend()', 'return passthrough') },
     { name: 'a function __spend with @inline', used: '__spend', body: lines('@inline function __spend(): void {}', 'return passthrough') },
     { name: '__x as a variable', used: '__x', body: lines('const __x = 1', 'return passthrough') },
@@ -366,7 +366,52 @@ describe('what the adapter refuses itself', () => {
     expect(built.executableCode).toBeUndefined()
   })
 
-  it.fails('WASM.SOURCE-3: an attribute can be named memory', async () => {
+  it.each([
+    { name: 'a loop', hidden: 'while (true) {}' },
+    { name: 'a name of the module', hidden: '__spend();' },
+    { name: 'the reserved memory', hidden: 'memory.data(8);' }
+  ])('WASM.SOURCE-3, WASM.MODULE-5: code that only the compiler sees is refused: $name', async ({ hidden }) => {
+    const body = lines('let a = 1', `if (false) /[/; ${hidden} if (false) /]/;`, 'return passthrough')
+
+    const built = await buildForWasm(body)
+
+    expect(built.executableCode).toBeUndefined()
+    expect(built.diagnostics).toEqual([{
+      ...fatal('compilation-failed', 'The compiler reads this code otherwise than TypeScript does. Write it another way.'), line: 2, column: 17
+    }])
+  })
+
+  it.each([
+    { name: 'an import', hidden: 'import { HASH } from "~lib/util/hash";' },
+    { name: 'a decorator', hidden: '@inline' }
+  ])('WASM.SOURCE-3: what only the compiler sees outside the function is refused: $name', async ({ hidden }) => {
+    const body = lines(`if (false) /[/; } ${hidden} function f (): void { if (false) /]/;`, 'return passthrough')
+
+    const built = await buildForWasm(body)
+
+    expect(built.executableCode).toBeUndefined()
+    expect(built.diagnostics).toEqual([
+      compilationFailed('The compiler reads this code otherwise than TypeScript does. Write it another way.', 1, 19)
+    ])
+  })
+
+  it.each([
+    { name: 'inline', body: lines('let a = 1', '@inline function f (): void {}', 'return passthrough'), column: 1 },
+    { name: 'inline', body: lines('let a = 1', 'class A { constructor() {} @inline get v (): i32 { return 1 } }', 'return passthrough'), column: 28 },
+    { name: 'operator.other', body: lines('let a = 1', 'class A { constructor() {} @operator.other("+") add (o: A): A { return o } }', 'return passthrough'), column: 28 },
+    { name: 'unsafe', body: lines('let a = 1', '@unsafe function f (): void {}', 'return passthrough'), column: 1 },
+    { name: 'lazy', body: lines('let a = 1', '@lazy const b = 1', 'return passthrough'), column: 1 }
+  ])('WASM.SOURCE-3: a decorator a body cannot use: $name, column $column', async ({ name, body, column }) => {
+    const refusal = { ...fatal('refused-decorator', `A body cannot use the decorator "@${name}".`), line: 2, column }
+
+    const built = await buildForWasm(body)
+
+    expect((await analyzed(body)).diagnostics).toEqual([refusal])
+    expect(built.diagnostics).toEqual([refusal])
+    expect(built.executableCode).toBeUndefined()
+  })
+
+  it('WASM.SOURCE-3: an attribute can be named memory', async () => {
     const result = await resultOf(
       'return Uint8Array.wrap(String.UTF8.encode(memory))',
       shapeOf([['memory', 'string']]),
@@ -376,7 +421,7 @@ describe('what the adapter refuses itself', () => {
     expect(new TextDecoder().decode(result)).toBe('kept')
   })
 
-  it.fails.each([
+  it.each([
     { name: 'Math.random()', imported: 'env.seed', line: 'const x = Math.random()' },
     { name: 'Date.now()', imported: 'env.Date.now', line: 'const x = Date.now()' },
     { name: 'console.log', imported: 'env.console.log', line: "console.log('a')" },
@@ -389,12 +434,12 @@ describe('what the adapter refuses itself', () => {
     expect(executableCode).toBeUndefined()
   })
 
-  it.fails('WASM.MODULE-4, CONTRACT.LANGUAGE-2: a build for wasm is bound to nothing', async () => {
+  it('WASM.MODULE-4, CONTRACT.LANGUAGE-2: a build for wasm is bound to nothing', async () => {
     expect((await buildForWasm('return passthrough')).platformBound).toBe(false)
     expect((await buildForWasm('const x: any = 1')).platformBound).toBe(false)
   })
 
-  it.fails('WASM.MODULE-3: a build has its own ceilings', async () => {
+  it('WASM.MODULE-3: a build has its own ceilings', async () => {
     const body = lines('for (let i = 0; i < <i32>passthrough[0]; i++) {}', 'return passthrough')
     const low = await moduleOf(body, undefined, { fuel: 11 })
     const high = await moduleOf(body, undefined, { fuel: 21 })
@@ -405,7 +450,7 @@ describe('what the adapter refuses itself', () => {
     expect([await stoppedAfter(high, 20), await stoppedAfter(high, 21)]).toEqual([false, true])
   })
 
-  it.fails('WASM.SOURCE-2: the same body gives the same bytes', async () => {
+  it('WASM.SOURCE-2: the same body gives the same bytes', async () => {
     const body = lines(
       'const counts = new Map<string, i32>()',
       "counts.set('a', 1)",
@@ -433,7 +478,7 @@ const forked = async (before: number, build: Promise<unknown>): Promise<void> =>
 }
 
 describe('the process of the compiler', () => {
-  it.fails('WASM.SOURCE-3: a compiler that does not end is stopped', async () => {
+  it('WASM.SOURCE-3: a compiler that does not end is stopped', async () => {
     const [endless, other] = await Promise.all([buildForWasm(ENDLESS_TYPES), buildForWasm('return passthrough')])
 
     expect(endless.diagnostics).toEqual([stoppedCompiler('it could not finish this body')])
@@ -442,7 +487,7 @@ describe('the process of the compiler', () => {
     expect(other.executableCode).toBeInstanceOf(Uint8Array)
   })
 
-  it.fails.each([
+  it.each([
     { name: 'a default that calls its own function without its argument', body: lines('function f(a: i32 = f()): i32 { return a }', 'return new Uint8Array(f())') },
     { name: 'a heap that is too small', body: 'return passthrough', changed: (argument: string) => argument.replace(/^(--max-old-space-size=)\d+$/, '$18') }
   ])('WASM.SOURCE-3: a compiler that fails, or takes too long: $name', async ({ body, changed }) => {
@@ -454,7 +499,7 @@ describe('the process of the compiler', () => {
     expect(executableCode).toBeUndefined()
   })
 
-  it.fails('WASM.SOURCE-3: a compiler that fails, or takes too long: a limit that is reached', async () => {
+  it('WASM.SOURCE-3: a compiler that fails, or takes too long: a limit that is reached', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const before = processes.started.length
     const build = buildForWasm('return passthrough')
@@ -465,7 +510,7 @@ describe('the process of the compiler', () => {
     expect((await build).diagnostics).toEqual([stoppedCompiler('it took over 20 seconds')])
   })
 
-  it.fails('WASM.SOURCE-3: nothing of the CMS reaches the compiler', async () => {
+  it('WASM.SOURCE-3: nothing of the CMS reaches the compiler', async () => {
     vi.stubEnv('GENOA_TEST_SECRET', 'kept-from-the-compiler')
     const before = processes.started.length
 

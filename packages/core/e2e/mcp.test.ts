@@ -148,7 +148,7 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect(read.attributes).toEqual([expect.objectContaining({ type: 'string', schema: expect.objectContaining({ title: 'heading' }) })])
   })
 
-  it.fails('AGENT.TOOL-31, WASM.SOURCE-1: an agent writes a component for wasm', async () => {
+  it('AGENT.TOOL-31, WASM.SOURCE-1: an agent writes a component for wasm', async () => {
     const { uid } = await useTool('create_component', { name: `E2E module ${run}`, type: 'dynamic', language: 'typescript' })
     const source = await useTool('get_component_source', { uid })
     const web = await useTool('save_component_source', { uid, version: source.version, target: 'web-esmodule', body: "return dom.text('agent')" })

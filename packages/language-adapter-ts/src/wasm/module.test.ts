@@ -112,7 +112,7 @@ const randomValue = (random: Random, type: AttributeType): Value => {
 }
 
 describe('a module for wasm', () => {
-  it.fails('WASM.MODULE-1: a module exports what a program calls, and imports nothing', async () => {
+  it('WASM.MODULE-1: a module exports what a program calls, and imports nothing', async () => {
     const module = new WebAssembly.Module(new Uint8Array(await moduleOf('return passthrough')))
     const exported = WebAssembly.Module.exports(module).map(({ name, kind }) => `${name} ${kind}`).sort()
 
@@ -120,7 +120,7 @@ describe('a module for wasm', () => {
     expect(WebAssembly.Module.imports(module)).toEqual([])
   })
 
-  it.fails.each([{ length: 0 }, { length: 1 }, { length: 65_536 }, { length: 300_000 }])(
+  it.each([{ length: 0 }, { length: 1 }, { length: 65_536 }, { length: 300_000 }])(
     'WASM.MODULE-1: a result of any length is read back: $length',
     async ({ length }) => {
       const body = 'const out = new Uint8Array(<i32>size)\nfor (let i = 0; i < out.length; i++) out[i] = <u8>(i % 251)\nreturn out'
@@ -132,7 +132,7 @@ describe('a module for wasm', () => {
     }
   )
 
-  it.fails('WASM.MODULE-1: an instance is called many times', async () => {
+  it('WASM.MODULE-1: an instance is called many times', async () => {
     const body = [
       'const held = new Array<Uint8Array>()',
       'for (let i = 0; i < 16; i++) held.push(new Uint8Array(64))',
@@ -153,7 +153,7 @@ describe('a module for wasm', () => {
     expect(instance.pages()).toBe(early)
   })
 
-  it.fails('WASM.MODULE-1: equal values give a new instance an equal result', async () => {
+  it('WASM.MODULE-1: equal values give a new instance an equal result', async () => {
     const body = [
       'class Counter { static runs: u8 = 0 }',
       'Counter.runs++',
@@ -176,7 +176,7 @@ describe('a module for wasm', () => {
 })
 
 describe('the values of a module', () => {
-  it.fails.each(VALUES)('WASM.MODULE-2: $type arrives as it was written', async ({ type, values }) => {
+  it.each(VALUES)('WASM.MODULE-2: $type arrives as it was written', async ({ type, values }) => {
     const code = await echoOf([type])
 
     for (const value of values) {
@@ -185,7 +185,7 @@ describe('the values of a module', () => {
     }
   })
 
-  it.fails('WASM.MODULE-2: the values stand in the attribute order, passthrough last', async () => {
+  it('WASM.MODULE-2: the values stand in the attribute order, passthrough last', async () => {
     const body = 'return Uint8Array.wrap(String.UTF8.encode(name + ":" + count.toString() + ":" + flag.toString() + ":" + passthrough[0].toString()))'
     const values: Record<string, Written> = {
       name: { type: 'string', value: 'x' },
@@ -201,7 +201,7 @@ describe('the values of a module', () => {
     }
   })
 
-  it.fails.each<{ name: string, type: AttributeType, values: number[] }>([
+  it.each<{ name: string, type: AttributeType, values: number[] }>([
     { name: 'nothing', type: 'string', values: [] },
     { name: 'half a length', type: 'string', values: [1, 0] },
     { name: 'a length beyond the end', type: 'string', values: [100, 0, 0, 0, 97, 98, 99] },
@@ -215,7 +215,7 @@ describe('the values of a module', () => {
     expect(instance.pages()).toBe(pages)
   })
 
-  it.fails('WASM.MODULE-2: a component in a component', async () => {
+  it('WASM.MODULE-2: a component in a component', async () => {
     const leaf = await moduleOf('return Uint8Array.wrap(String.UTF8.encode(name))', shapeOf([['name', 'string']]))
     const parent = await moduleOf([
       'let length = 0',
@@ -236,7 +236,7 @@ describe('the values of a module', () => {
 })
 
 describe('any values', () => {
-  it.fails('WASM.MODULE-2: any values arrive as they were written', async () => {
+  it('WASM.MODULE-2: any values arrive as they were written', async () => {
     const random = seeded(98)
     const types = VALUES.map(({ type }) => type)
 

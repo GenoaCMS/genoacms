@@ -60,11 +60,51 @@ const FUNCTIONS = [
   SyntaxKind.FunctionDeclaration,
   SyntaxKind.FunctionExpression,
   SyntaxKind.ArrowFunction,
-  SyntaxKind.MethodDeclaration
+  SyntaxKind.MethodDeclaration,
+  SyntaxKind.GetAccessor,
+  SyntaxKind.SetAccessor,
+  SyntaxKind.Constructor
 ]
 
 const descendantsOfKinds = (node: TsNode, kinds: SyntaxKind[]): TsNode[] =>
   kinds.flatMap(kind => node.getDescendantsOfKind(kind) as TsNode[])
+
+const LITERALS = [
+  SyntaxKind.NumericLiteral,
+  SyntaxKind.BigIntLiteral,
+  SyntaxKind.StringLiteral,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.RegularExpressionLiteral,
+  SyntaxKind.TrueKeyword,
+  SyntaxKind.FalseKeyword,
+  SyntaxKind.NullKeyword
+]
+
+const FUNCTION_VALUES = [SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression]
+
+const isLiteral = (value: TsNode): boolean =>
+  Node.isPrefixUnaryExpression(value) ? isLiteral(value.getOperand()) : LITERALS.includes(value.getKind())
+
+const isComputed = (value: TsNode): boolean =>
+  !isLiteral(value) && !FUNCTION_VALUES.includes(value.getKind())
+
+const initializerOf = (holder: TsNode): TsNode | undefined =>
+  (holder as unknown as { getInitializer: () => TsNode | undefined }).getInitializer()
+
+const isPartOfParameter = (element: TsNode): boolean => {
+  const holder = element.getParent()?.getParent()
+  return holder !== undefined && (Node.isParameterDeclaration(holder) || (Node.isBindingElement(holder) && isPartOfParameter(holder)))
+}
+
+const holdersIn = (node: TsNode): TsNode[] => [
+  ...descendantsOfKinds(node, [SyntaxKind.Parameter, SyntaxKind.PropertyDeclaration]),
+  ...descendantsOfKinds(node, [SyntaxKind.BindingElement]).filter(isPartOfParameter)
+]
+
+const computedInitializersIn = (node: TsNode): TsNode[] =>
+  holdersIn(node)
+    .map(initializerOf)
+    .filter((value): value is TsNode => value !== undefined && isComputed(value))
 
 /** The loops inside a component, in no particular order. */
 const loopsIn = (node: TsNode): TsNode[] => descendantsOfKinds(node, LOOPS)
@@ -119,13 +159,18 @@ const wrapBody = (body: TsNode, preamble: string, epilogue: string): Edit[] => {
  * contain something being wrapped. `new Array(n)` becomes `new Array(__genoa.size(n))`: the size is
  * evaluated once and the charge lands before the memory is taken.
  */
-const wrapExpression = (node: TsNode, callee: string): Edit[] => {
+const surround = (node: TsNode, opening: string, closing: string): Edit[] => {
   const ownerStart = node.getStart()
   return [
-    { at: node.getStart(), text: `${callee}(`, ownerStart },
-    { at: node.getEnd(), text: ')', ownerStart }
+    { at: node.getStart(), text: opening, ownerStart },
+    { at: node.getEnd(), text: closing, ownerStart }
   ]
 }
+
+const wrapExpression = (node: TsNode, callee: string): Edit[] => surround(node, `${callee}(`, ')')
+
+const asCountedCall = (value: TsNode, call: string): Edit[] =>
+  surround(value, `(() => { ${call}; return (`, ') })()')
 
 /**
  * Furthest into the source first, and enclosing before enclosed.
@@ -141,5 +186,8 @@ const applyEdits = (source: string, edits: Edit[]): string =>
     .sort(inApplicationOrder)
     .reduce((text, edit) => text.slice(0, edit.at) + edit.text + text.slice(edit.at), source)
 
-export { applyEdits, wrapBody, wrapExpression, loopsIn, isLoop, functionsIn, loopBodyOf, functionBodyOf }
+export {
+  applyEdits, wrapBody, wrapExpression, asCountedCall, loopsIn, isLoop, functionsIn, computedInitializersIn,
+  loopBodyOf, functionBodyOf
+}
 export type { Edit }

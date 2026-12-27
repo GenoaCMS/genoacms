@@ -58,7 +58,7 @@ const built = await adapter.compileBundle({
   fetchOrigins: []
 })
 const require = createRequire(process.argv[1])
-const found = ['assemblyscript', 'binaryen'].filter(name => { try { require.resolve(name); return true } catch { return false } })
+const found = ['assemblyscript', 'binaryen'].filter(name => { try { require.resolve(name + '/package.json'); return true } catch { return false } })
 const module = built.executableCode instanceof Uint8Array && WebAssembly.validate(built.executableCode)
 console.log(JSON.stringify({ module, found, diagnostics: built.diagnostics }))
 process.exit(0)
@@ -74,15 +74,15 @@ describe('the packed package', () => {
 
   afterAll(() => { rmSync(consumer, { recursive: true, force: true }) })
 
-  it.fails('WASM.SOURCE-1: the packed package builds without AssemblyScript installed', () => {
+  it('WASM.SOURCE-1: the packed package builds without AssemblyScript installed', () => {
     writeFileSync(join(consumer, 'build.mjs'), BUILD)
 
-    const output = execFileSync(process.execPath, [join(consumer, 'build.mjs')], { cwd: consumer, encoding: 'utf8' })
+    const output = execFileSync(process.execPath, [join(consumer, 'build.mjs')], { cwd: consumer, encoding: 'utf8', env: { ...process.env, NODE_PATH: '' } })
 
     expect(JSON.parse(output)).toEqual({ module: true, found: [], diagnostics: [] })
   })
 
-  it.fails('WASM.SOURCE-1: the compiler stays small', () => {
+  it('WASM.SOURCE-1: the compiler stays small', () => {
     const bundle = join(installed, 'dist', 'wasm')
     expect(existsSync(join(bundle, 'compiler.worker.js'))).toBe(true)
     const files = filesUnder(bundle)

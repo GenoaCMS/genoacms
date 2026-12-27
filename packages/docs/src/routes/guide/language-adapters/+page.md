@@ -14,9 +14,9 @@ setting. Two languages can coexist in one instance.
 Two adapters ship: `@genoacms/language-adapter-ts` for TypeScript, and
 `@genoacms/language-adapter-liquid` for [Liquid templates](/guide/liquid/).
 
-:::caution[Both compile text to a JavaScript module]
-Expect the contract to move when it meets a language without a text-based compilation target.
-:::
+The TypeScript adapter builds for two platforms: `web-esmodule`, a JavaScript module for a browser, and
+`wasm`, a [WebAssembly module](/guide/wasm/) that any program can run. The Liquid adapter builds for
+`web-esmodule` alone.
 
 ## What an author writes, and what the adapter does
 
@@ -170,7 +170,7 @@ The adapter declares its language and its platforms in its descriptor, beside it
 ```ts
 export default defineLanguageAdapter<TypeScriptLanguageOptions>({
   language: 'typescript',
-  platforms: ['web-esmodule'],   // at least one; the first is offered first
+  platforms: ['web-esmodule', 'wasm'],   // at least one; the first is offered first
   runtime: '@genoacms/language-adapter-ts/runtime',
   validate
 })
