@@ -329,7 +329,7 @@ target up with `Object.hasOwn`. The refusals keep their exact messages for agent
 - `getComponentDefinitionHistory` answers an empty history when any change of any step, in `history` or in `future`, has a `path` that does not start with `targets`. That is how a history from before is told, whoever wrote the definition last.
 - `editing.server.ts` gets `addTarget`, `removeTarget` and a `target` for `saveComponentBody`. The three share one function that reads, changes, writes conditionally and records the step. Only the tool asks `saveComponentBody` to add a missing target.
 - `user.server.ts` checks `components:code` and records the activity. `openUserComponentSource(ctx, reference, requested)` answers `target`, `targets` in order, `addable` and the signature of that target only.
-- A target the adapter has ceased to declare gets the signature `{ text: '', diagnostics: [fatal, rule 'unknown-target'] }` from core, with the refusal's message, and publishing it is refused with the same message.
+- A target the adapter has ceased to declare gets the signature `{ text: '', diagnostics: [fatal, rule 'unknown-target'] }` from core, with the refusal's message. Publishing it is refused with exactly that message, no platform before it.
 
 **Core, publishing.** `compilation.ts` takes a `platform` in each function. `soleTargetOf` goes. `CompiledComponent` gets `encoding` and `platformBound`: a
 `Uint8Array` becomes padded base64, a string stays. In `publication/index.ts`, `build` goes through the targets in order, one after the other, so that the first
@@ -339,7 +339,7 @@ optional in the type and its schema.
 
 **Screens.** The editor's `load` reads `target` from the address. A new component `TargetBar.svelte` shows a link for each target, a button for each
 addable platform, and `Remove target` beside them, disabled while the body is unsaved. It is not rendered with one target and nothing addable. `+page.svelte` keys the
-editor by definition and target. `Undo` and `Redo` post to `?/undo&target=<target>`, so that the address keeps it without JavaScript. After removing, the editor goes to
+editor by definition and target. `addComponentTarget` and `removeComponentTarget` are commands of a new `targets.remote.ts` beside `save.remote.ts`. Removing asks with `confirmationModal`, as other screens do. `Undo` and `Redo` post to `?/undo&target=<target>`, so that the address keeps it without JavaScript. After removing, the editor goes to
 the first target by name and loads the data again. The dialog gets `languages: Array<{ name, platforms }>` and a new `TargetChoice.svelte`, made like `LanguageChoice.svelte`, with checkboxes.
 
 **Tools.** `registry.server.ts` gets `targets` for `create_component`, a required `target` for `save_component_source`, and `remove_component_target`.
@@ -469,6 +469,9 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | :-- | :-- | :-- | :-- |
 | `AGENT.TOOL-31, AGENT.TOOL-5: an agent reads every target and what can be added` | One target of two | `get_component_source` | `targets` with body and signature, and `platforms: ['second']` |
 | `AGENT.TOOL-31: saving a target the component lacks adds it in one step` | One target | `save_component_source` with `second` | Both are there, the answer has the signature of `second`, the depth grew by one, and one `component.source.save` is recorded |
+| `AGENT.TOOL-31: removing a target takes it out in one step` | Two targets | `remove_component_target` | The other one is left, the depth grew by one, and one record is made |
+| `AGENT.TOOL-3, AGENT.TOOL-31: a component is created with targets` | The test language | `create_component` with `targets` | The definition holds them, empty |
+| `AGENT.TOOL-3, AGENT.TOOL-31: a component is not created with an unknown target` | The same | `create_component` with one it lacks | `isError` with the exact message, and nothing is stored |
 | `AGENT.TOOL-31, AGENT.ENDPOINT-4: refusals of targets: $name` | Saving an unknown one, saving without `target`, removing the last, removing one it lacks | The tool | `isError` with the exact message, and nothing is written |
 | `AGENT.TOOL-31, AGENT.TOOL-17: removing a target needs components:code` | An agent without it | `remove_component_target` | A denial |
 
@@ -486,13 +489,13 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: a component left with a dropped target can be mended` | `gone` held, `first` declared | The editor is shown | `first` can be added |
 | `COMPONENTS.CODE-4: targets cannot be changed while the body is unsaved` | Two targets, one addable, an edited body | The editor is shown | Adding and removing are disabled |
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: a target is added, then shown` | `second` can be added | It is added | The command gets uid, target and version, and the address names `second` |
-| `COMPONENTS.CODE-7, COMPONENTS.CODE-4: removing asks first` | Two targets | Removing is declined, then confirmed | Nothing, then the command, then the first target |
+| `COMPONENTS.CODE-7, COMPONENTS.CODE-4: removing asks first` | Two targets, the first one shown | Removing is declined, then confirmed | Nothing, then the command, then the target that is left |
 
 ### `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: the dialog asks for targets, the first one checked` | A language with two | `Code it here` | Both are offered, the first checked, and with none checked `Create` sends nothing |
+| `COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: the dialog asks for targets, the first one checked` | A language with two | `Code it here` | Both are offered, the first checked. With none checked `Create` sends nothing, and otherwise the command gets the checked ones |
 | `COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: with one platform the dialog does not ask` | A language with one | `Code it here`, then `Create` | No choice, and the command gets no `targets` |
 
 ### `packages/core/src/routes/(admin)/components/registrar/[componentId]/PublishComponent.browser.test.ts` (unit)
@@ -505,6 +508,7 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
+| `SDK.PUBLICATION-1: a build in base64 that is bound to no platform is read as it is` | One in `base64`, its flag `false` | It is read | The executable, unchanged |
 | `SDK.PUBLICATION-1: an executable needs its encoding and its flag: $name` | No `encoding`, an unknown one, no `platformBound`, a text for it | It is read | The exact reason |
 
 ### `packages/core/e2e/components.test.ts` (e2e)

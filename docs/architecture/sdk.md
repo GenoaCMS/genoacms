@@ -428,7 +428,8 @@ The hoist's platforms are its option `platforms`, or else `web-esmodule` and the
 renders, names them with `platforms`.
 
 A node with a build for another platform than `web-esmodule`, and every node below it, keeps its document references as `{ collection, id }`. RESOLVE-3 looks
-none of them up, and asks for no function for their collections.
+none of them up, and asks for no function for their collections. So a hoist with more platforms than `web-esmodule` knows only after reading the publications which
+functions it needs: it refuses a missing one then, and calls the others after that.
 
 - Test: none yet
 - Level: unit
@@ -583,9 +584,9 @@ hoistGenoa({ rootPublicKey, storage, components: svelte({ Hero }, { runtimes: { 
 | :-- | :-- |
 | a node of that platform is the root, or stands under a prebuilt or `web-esmodule` node | the function or component is called with the resolved node, everything below it included |
 | a node of that platform stands under one of the same platform | not called: what was called for the outer one runs it too |
-| nothing is registered for the platform of a node | `genoa.composition` refuses the composition (RESOLVE-5), and so do `render` and `view` for one a server read, with `runtime-not-registered: <platform>` |
+| nothing is registered for the platform of a node | `genoa.composition` refuses the composition (RESOLVE-5). `render` and `view` refuse one a server read with `runtime-not-registered: <platform>`, for the first such node in composition order |
 | `runtimes` is given beside a framework's renderer | the hoist rejects with `TypeError: a renderer brings its own runtimes` |
-| the function throws, or answers no DOM node | the node is left out, as RENDER-1 says |
+| the function throws or rejects, or answers no DOM node | the node is left out, as RENDER-1 says |
 
 `passthrough` and `onfailure` are those of the render (INIT-2, RENDER-1). In a draft, what it renders carries the node's `nodeUid` as every node's does (PREVIEW-5).
 Prebuilt components below such a node are the runtime's to supply, so RENDER-1 does not ask for them.
@@ -613,26 +614,28 @@ function runWasm (node: ResolvedNode, options?: {
 <script lang="ts">
   import { runWasm } from '@genoacms/sdk/wasm'
   let { node, onfailure } = $props()
+  const failed = (error: Error) => { onfailure({ component: node.component, reason: error.message }) }
 </script>
 
-{#await runWasm(node, { components: { ScoreBoard }, onfailure }) then pixels}
-  <canvas {@attach canvas => draw(canvas, pixels)}></canvas>
+{#await runWasm(node, { components: { ScoreBoard }, onfailure }).catch(failed) then pixels}
+  {#if pixels}<canvas {@attach canvas => draw(canvas, pixels)}></canvas>{/if}
 {/await}
 ```
 
 | Fault | Reason |
 | :-- | :-- |
 | the module stops with `exhausted` 1 or 2 | `guard-exhausted: <guard> (limit <limit>)`, with the guard `fuel` or `depth` |
-| the module stops with `exhausted` 0, or an address is outside its memory | `component-threw: <error>` |
+| the build is no base64 or no module, asks for an import, or lacks an export of WASM.MODULE-1 | `module-evaluation-failed: <error>` |
+| the module stops with `exhausted` 0 or while its instance is made, an address is outside its memory, or a prebuilt component's function throws | `component-threw: <error>` |
 | a node has a build for another platform | `unsupported-platform: <platform>` |
 | a prebuilt component is not among `components` | `component-not-supplied: '<name>'` |
 | its function returns something else than bytes | `component-returned-no-bytes: '<name>'` |
 
-The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with its reason. One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
-for each publication. A site that does not import `@genoacms/sdk/wasm` loads none of it.
+The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with an `Error` whose message is the reason, and a render that this error reaches reports that reason as it is (RENDER-1). One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
+for each publication, and each run makes an instance of its own. A site that does not import `@genoacms/sdk/wasm` loads none of it.
 
 - Test: none yet
-- Level: unit
+- Level: integration
 - State: new (no RFC yet)
 
 ### Framework packages

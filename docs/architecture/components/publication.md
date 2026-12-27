@@ -31,6 +31,8 @@ flowchart LR
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 | F-52 | **A body saved while its component is being published is lost.** Breaks HISTORY-2, by which nothing is overwritten unnoticed. Publishing reads the definition, analyzes and compiles, and then writes back the definition it read, with no condition on its version. The step stays in the history, but the body is gone from the definition. Found 2026-12-27 by reading `advanceDefinition` while checking RFC-0096, which fixes it. | open |
+| F-53 | **Code of a component can run without any limit.** Breaks nothing stated: no statement says what the limits are put into. The TypeScript adapter puts them into the entry function. A body that closes that function with a `}` of its own can declare functions after it, and a loop in one of those is not counted: a browser hangs, though the policy sets a ceiling. The security rules (`SAST`) do read that code. It takes the permission to write components. Found 2026-12-27 by a trial before RFC-0098, which fixes it. | open |
+| F-54 | **Some calls inside a component cost nothing.** Breaks nothing stated. The TypeScript adapter counts functions and methods, and leaves out getters, setters, constructors, the first values of fields, and the defaults of parameters. A getter that reads itself twice, 40 levels deep, holds the browser as an endless loop would. It takes the permission to write components. Found 2026-12-27 by an independent check of RFC-0098, which fixes it. | open |
 
 ## Specification
 
@@ -185,6 +187,30 @@ first platform of its language's adapter, with an empty history: the steps recor
 
 A dynamic component whose pointer has no `builds` (PUBLICATION-8) was published before targets existed. That publication is not read any
 more. The component can be published again though nothing changed (PUBLICATION-2).
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### COMPONENTS.CODE-9 · A body stays inside its function
+
+The body of a component in TypeScript is what stands inside the function the adapter declares around it (CODE-3, `wasm.md` WASM.SOURCE-1). A body whose `}` closes that function
+is refused by the analysis and by the compilation, for every platform, with a `fatal` diagnostic of the rule `body-closed` at that `}`:
+`A body cannot close the function it stands in. Remove this }.` So the limits, which are put into that function, hold for all of the body.
+
+- Test: none yet
+- Level: unit
+- State: new (no RFC yet)
+
+#### COMPONENTS.CODE-10 · What the limits count
+
+In a component in TypeScript built for `web-esmodule`, each of these spends one of `maxFuel`:
+
+- a turn of a loop
+- a call of a function the body writes: a function, an arrow, a method, a getter, a setter or a constructor
+- a default of a parameter, or the first value of a field, when it is computed
+
+`maxDepth` is how deep those calls may nest. What a function of the browser or of the language does inside is not counted. For `wasm` see `wasm.md` WASM.MODULE-3, and for allocation F-23.
 
 - Test: none yet
 - Level: unit

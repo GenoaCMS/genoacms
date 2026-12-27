@@ -570,6 +570,8 @@ flowchart LR
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-7 · A component's targets (new) | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-8 · Components from before targets (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-9 · A body stays inside its function (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-10 · What the limits count (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
@@ -718,6 +720,7 @@ flowchart LR
 | DEMOS.ARTIFACT-3 · The identity that reads the bucket | unit | — | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-1 · The small compositions | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-2 · The voyage site | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-3 · The game (new) | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-1 · Four sites and two functions | e2e | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential | e2e | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-3 · Building the deployment | integration | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
@@ -900,7 +903,7 @@ flowchart LR
 | SDK.RENDER-2 · Running a dynamic component | unit | LIQUID.J-1a, SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-4 · Other runtimes (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RENDER-5 · Running a WebAssembly build (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-5 · Running a WebAssembly build (new) | integration | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-1 · Resolving a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-2 · The prebuilt components a composition needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-3 · Resolving documents | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
@@ -975,12 +978,15 @@ flowchart LR
 | STORAGE.BUCKET-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
 | WASM.CONSUMER-1 · Running a composition natively (new) | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.CONSUMER-2 · The game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-1 · Calling a module (new) | unit, integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-2 · How values are written (new) | unit, integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-3 · Limits and faults (new) | unit, integration | WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-4 · A module reaches nothing (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.SOURCE-1 · The signature of a body (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.SOURCE-2 · What a body may use (new) | unit | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-3 · Starting the game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-1 · Calling a module (new) | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-2 · How values are written (new) | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-3 · Limits and faults (new) | integration | WASM.J-1a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-4 · A module reaches nothing (new) | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-5 · What a module counts (new) | integration | — | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-1 · The signature of a body (new) | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-2 · What a body may use (new) | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-3 · What the adapter refuses itself (new) | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
 | WEBHOOKS.DELIVERY-1 · Delivering an event | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-2 · The delivery record | unit | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-3 · Resending | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |

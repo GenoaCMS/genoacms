@@ -503,8 +503,8 @@ high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collecti
 #### COMPONENTS.COMPOSITION-25 · Which component fits under which
 
 A dynamic component fits in a slot when it can run wherever the node above it runs. The node above is the nearest dynamic one: prebuilt nodes
-between are looked through. A build is one of the pointer's `builds` (PUBLICATION-8). A dynamic component whose pointer has none (CODE-8) is refused on either side, with
-`components/publish-again: <component> was published before components had targets. Publish it again.`
+between are looked through. A build is one of the pointer's `builds` (PUBLICATION-8). A dynamic one whose pointer has none (CODE-8) is refused on either side, with
+`components/publish-again: <component> was published before components had targets. Publish it again.` One never published is not judged, and counts as nothing above.
 
 ```pseudo
 fits(above, component):
@@ -517,14 +517,14 @@ fits(above, component):
 | nothing, or only prebuilt nodes | any | fits |
 | any | prebuilt | fits, whatever stands below is judged on its own |
 | for the web | for the web, or `wasm` | fits |
-| `wasm` | `wasm` | fits, to any depth |
+| `wasm` | `wasm` | fits |
 | `wasm` | for the web only | refused |
 | for the web and `wasm` | for the web only | refused |
 
-The slot picker offers only components that fit, and those to publish again. Saving checks every node that was added or moved, with all below it, and refuses with
-`compositions/does-not-fit: <component> cannot stand under <component above>: it has no build for <platform>.` It names both components by `name`, and the first node and
-platform that do not fit, depth first. The agent tools that add or move a node
-refuse alike.
+The slot picker leaves out what does not fit. The editor, saving and the agent tools judge each node an edit adds, or moves under another node, with all below
+it. The refusal is
+`compositions/does-not-fit: <component> cannot stand under <component above>: it has no build for <platform>.` It names both by `name`, and the first node and
+platform that do not fit, depth first. Undo and redo are not judged. Building judges every node (TREE-7).
 
 - Test: none yet
 - Level: unit, e2e
@@ -649,9 +649,11 @@ sequenceDiagram
   participant S as Default bucket
   U->>G: open the slot of a component built for wasm
   G-->>U: only components that can run there (COMPOSITION-25)
-  U->>G: paste a node built for the web only, and save
+  U->>G: paste a node built for the web only
+  G-->>U: compositions/does-not-fit, and nothing changes (COMPOSITION-25)
+  U->>G: add a component that fits, which loses its build for wasm meanwhile, and save
   G-->>U: compositions/does-not-fit, and nothing is written (COMPOSITION-25)
-  Note over U,S: later, a component already in the composition loses its build for wasm
+  Note over U,S: later, the same happens to a component already in the composition
   U->>G: build
   G-->>U: compositions/does-not-fit, naming the node, and the old tree stays (TREE-7)
 ```

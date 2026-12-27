@@ -43,12 +43,12 @@ flowchart LR
 | `demo-support` | what the sites share: reading the bucket, the settings, the sentences of a refusal, the styles, the galaxy |
 | `demo-deploy` | the Firebase configuration, the two functions, the build script and the leak check |
 
-The compositions come from two scripts of core, `packages/core/demo/` (CONTENT-1, CONTENT-2). Every package here is private: none
+The compositions come from the scripts of core, `packages/core/demo/` (CONTENT-1, CONTENT-2, CONTENT-3). Every package here is private: none
 is published to npm.
 
 Out of scope, and specified elsewhere: verifying, resolving and rendering a composition, and following drafts
 ([`sdk.md`](sdk.md)); how the composition editor sends a draft ([`components/`](components/README.md)
-COMPONENTS.PREVIEW); the adapter that builds the SvelteKit demo
+COMPONENTS.PREVIEW); the game in C, which shows a composition without a browser ([`wasm.md`](wasm.md) WASM.CONSUMER-2); the adapter that builds the SvelteKit demo
 ([`adapter-gcp/deployment.md`](adapter-gcp/deployment.md) GCP.SVELTEKIT). How the sites look is not specified.
 
 ### Use cases
@@ -273,6 +273,26 @@ The dynamic ones are `siteCountdown`, `siteFareEstimator`, `siteVoyageTracker` a
 - Test: unverified (the script is run by hand)
 - Level: e2e
 
+#### DEMOS.CONTENT-3 · The game
+
+`pnpm --filter @genoacms/core run demo:game` publishes the components of the game in C (`wasm.md` WASM.CONSUMER-2) and builds the composition `pacman` from them, with the
+same endpoint, token and refusals as CONTENT-2. A `color` is written `#rrggbb`.
+
+| Component | Type | Attributes |
+| :-- | :-- | :-- |
+| `pacmanGame` | prebuilt | `player` components, `ghosts` components |
+| `pacmanPlayer` | dynamic, for `wasm` | `color` string, `mouth` number: how far it opens, 0 to 1 |
+| `pacmanGhost` | dynamic, for `wasm` | `color` string, `wears` components: pictures drawn on its head |
+| `pacmanHat` | dynamic, for `wasm` | `color` string |
+| `pacmanCrown` | prebuilt | `color` string |
+
+The composition holds a player and three ghosts, each of another colour. The first ghost wears a hat, and the second a crown. Running it again replaces the composition, and
+`demo:game:clean` deletes it, then the components.
+
+- Test: none yet
+- Level: e2e
+- State: new (no RFC yet)
+
 ### Deployment
 
 #### DEMOS.DEPLOYMENT-1 · Four sites and two functions
@@ -402,7 +422,7 @@ sequenceDiagram
 
 ### DEMOS.J-3a · An operator publishes the demo compositions
 
-CONTENT-1, CONTENT-2.
+CONTENT-1, CONTENT-2, CONTENT-3.
 
 ```mermaid
 sequenceDiagram
@@ -417,6 +437,10 @@ sequenceDiagram
     O->>P: demo:site, with an agent token
     P->>C: register and publish the components, over MCP (CONTENT-2)
     P->>C: replace and build siteHome (CONTENT-2)
+  else the game in C
+    O->>P: demo:game, with an agent token
+    P->>C: publish the components, their bodies for wasm (CONTENT-3)
+    P->>C: replace and build pacman (CONTENT-3)
   end
 ```
 

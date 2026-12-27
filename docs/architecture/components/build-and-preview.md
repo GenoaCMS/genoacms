@@ -116,9 +116,9 @@ naming each URL that failed with its reason.
 
 #### COMPONENTS.TREE-7 · Building checks that components fit
 
-Before anything is signed, building applies COMPOSITION-25 to every node, against the publications it is about to pin. It fails with the first refusal
-in depth-first order, `compositions/does-not-fit: …` followed by ` (node <node uid>)`, and writes nothing. A node of a component never
-published has no builds, and is not checked. One to publish again is refused as COMPOSITION-25 says.
+After the minimum of the slots (TREE-1), and before anything is signed, building applies COMPOSITION-25 to every node, against the publications it is about
+to pin. It fails with the first refusal, depth first, followed by ` (node <node uid>)`, and writes nothing. A node of a component never published is
+not judged, as COMPOSITION-25 says.
 
 A draft (PREVIEW-3) is refused alike, and the editor shows the reason (PREVIEW-4). For that, each of the grant's `publications` and the answer of `resolvePreviewComponentPin`
 (PREVIEW-1) also carry the pointer's `builds` (PUBLICATION-8).

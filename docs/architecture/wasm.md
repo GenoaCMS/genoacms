@@ -98,11 +98,13 @@ result = copy of length bytes of memory at output()
 Addresses and lengths are unsigned. Before each copy the consumer checks that it lies inside the memory, and refuses the module when it does not. It takes
 the memory anew after `input` and `run`, because both can grow and move it. A result of length 0 has no address to read.
 
-`output` holds until `input` or `run` is called again. An instance can be called any number of times, and equal
-values give an equal result, unless a body reads memory it did not write.
+The consumer then does not call `output`.
+
+Making the instance may run code of the body, for a static field. `output` holds until `input` or `run` is called again. An instance can be called any number of times. Equal values give a new instance an equal result. What a body
+keeps in a static field, its next call in the same instance finds, and a consumer may take a new instance at any time.
 
 - Test: none yet
-- Level: unit, integration
+- Level: integration
 - State: new (no RFC yet)
 
 #### WASM.MODULE-2 · How values are written
@@ -123,7 +125,7 @@ A value is what the composition tree holds (COMPONENTS.TREE-3), so `markdown` ar
 results stand in the order of the slot.
 
 - Test: none yet
-- Level: unit, integration
+- Level: integration
 - State: new (no RFC yet)
 
 #### WASM.MODULE-3 · Limits and faults
@@ -132,17 +134,15 @@ The ceilings of the security policy (`signing.md` SIGNING.POLICY-1) are built in
 
 | Ceiling | In the module | When it is reached |
 | :-- | :-- | :-- |
-| `maxFuel` | each turn of a loop and each call of a function in the body counts one, anew for each `run` | the module stops, and `exhausted` is 1 |
+| `maxFuel` | what MODULE-5 counts, anew for each `run` and for making the instance | the module stops, and `exhausted` is 1 |
 | `maxDepth` | how deep the functions of the body may nest | the module stops, and `exhausted` is 2 |
 | `maxAllocation` | the memory grows to at most `1 + ceil(maxAllocation / 65536)` pages of 64 KiB, 65536 at most | the module stops, and `exhausted` is 0 |
 
-The counts are kept in globals of the module, not in its memory, so a body cannot reach them. To stop is to trap, as WebAssembly calls it, in `input` or in `run`. `run` sets `exhausted` to 0 when it begins. Any other fault, such as reading past the
-end of an array, stops the module with `exhausted` 0 too. An instance that stopped is not called again: the consumer makes a new one.
-
-What a function of the standard library does inside is not counted, as for the web (D-4).
+The counts are kept in globals of the module, so a body cannot reach them. To stop is to trap, as WebAssembly calls it, in `input` or in `run`. `run` sets `exhausted` to 0 when it begins. Any other fault, such as reading past the
+end of an array, stops the module with `exhausted` 0 too. An instance that stopped is not called again: the consumer makes a new one. When making the instance stops, there is none, and no `exhausted` to read.
 
 - Test: none yet
-- Level: unit, integration
+- Level: integration
 - State: new (no RFC yet)
 
 #### WASM.MODULE-4 · A module reaches nothing
@@ -152,7 +152,18 @@ clock, no randomness, no output but its result, and no network. A build for `was
 (`contracts/language.md` CONTRACT.LANGUAGE-2).
 
 - Test: none yet
-- Level: unit
+- Level: integration
+- State: new (no RFC yet)
+
+#### WASM.MODULE-5 · What a module counts
+
+Each turn of a loop in the body counts one, and so does each call of a function the body writes, a method, an accessor and a constructor among them. A call that leaves out an argument whose default has
+to be computed may count two. Reading or writing a field counts nothing.
+
+What a function of the standard library does inside is not counted, as for the web (D-4).
+
+- Test: none yet
+- Level: integration
 - State: new (no RFC yet)
 
 ### The source
@@ -173,8 +184,11 @@ export default function component (
 
 There is no `dom` and no `bridge`. A prop name is refused as COMPONENTS.CODE-3 says, with the same rules and messages. `of` is refused too, as a reserved word.
 
+Functions, classes, enums, interfaces, types, and each `const` whose value is a number, a text or a boolean written out, belong to the whole module when they stand outside any block of the
+body. So they can use each other in any order, and call themselves. They do not see the attributes, which have to be passed to them.
+
 - Test: none yet
-- Level: unit
+- Level: integration, e2e
 - State: new (no RFC yet)
 
 #### WASM.SOURCE-2 · What a body may use
@@ -185,16 +199,32 @@ its line and column in the body:
 | Not possible | The compiler says |
 | :-- | :-- |
 | `any`, union types | `Cannot find name 'any'.`, `Not implemented: union types` |
-| a function that uses a variable around it | `Not implemented: Closures` |
+| a function that uses a variable around it | `Cannot find name '<variable>'.`, or `Not implemented: Closures` in a function written inside another |
+| `for … of` | `Not implemented: Iterators` |
+| memory by its address, such as `load`, `i32.store`, `memory`, `changetype` or `unchecked` | `Operation is unsafe.` |
 | `try` and `catch` | `Not implemented: Exceptions` |
-| `document`, `window` and everything else of a browser | `Cannot find name 'document'.` |
 
-A body also declares no import and uses no name starting with `__`. It may read and write its module's memory: it can spoil only its own result, since the consumer
-checks what it copies (MODULE-1). The security rules (`SAST`) that are about a browser, evaluation or requests have
-nothing to find here. Those about loops, recursion and allocation hold as for the web.
+A message about the signature, such as `A function whose declared type is not 'void' must return a value.`, has no line. The security rules (`SAST`)
+hold as for the web, and come first: they refuse `document`, `window` and `eval`, which a module does not have either.
 
 - Test: none yet
-- Level: unit
+- Level: integration, e2e
+- State: new (no RFC yet)
+
+#### WASM.SOURCE-3 · What the adapter refuses itself
+
+Three more diagnostics are fatal:
+
+| `rule` | When | `message` |
+| :-- | :-- | :-- |
+| `refused-name` | the body uses or declares a name that starts with `__`, which are the module's own | `A body cannot use the name "<name>".` |
+| `wasm-import` | MODULE-4 | `A component cannot import. "<module>.<name>" would have to come from the program that runs it.` |
+| `compiler-stopped` | the compiler takes over 20 seconds, or ends without an answer, for want of memory for example | `The compiler was stopped: <it took over 20 seconds \| it could not finish this body>.` |
+
+A body also declares no import, as for the web.
+
+- Test: none yet
+- Level: integration
 - State: new (no RFC yet)
 
 ### A consumer without a browser
@@ -203,13 +233,15 @@ nothing to find here. Those about loops, recursion and allocation hold as for th
 
 A native program does what the SDK does, with the same documents:
 
-1. It holds the root public key, and verifies the key manifest and every document (`signing.md` SIGNING.VERIFY-1).
-2. It reads the composition tree and each publication the tree pins, as `sdk.md` SDK.READ-2, SDK.PUBLICATION-1 and SDK.PUBLICATION-2 say.
+1. It holds the root public key, and verifies the key manifest and every document (`signing.md` SIGNING.VERIFY-1, SIGNING.VERIFY-3).
+2. It reads the composition tree and each publication the tree pins, by every rule of `sdk.md` SDK.READ-2, SDK.READ-3, SDK.PUBLICATION-1 and SDK.PUBLICATION-2. A node without a publication, or without a value for an attribute, is refused as SDK.RESOLVE-1 says.
 3. For a dynamic node it takes the build for `wasm`, and refuses the composition when there is none.
-4. For a prebuilt node it calls a function of its own, registered under the component's name, with the node's values. Under a component built for `wasm`, that function returns bytes.
-5. It runs the children of a node before the node (MODULE-1).
+4. For a prebuilt node it calls a function of its own, registered under the component's name, with the node's values. It refuses the composition when none is registered. Under a component built for `wasm`, that function returns bytes.
+5. It runs the children of a node before the node (MODULE-1). A child that fails is left out of its slot.
 
-A composition with a document that does not verify is not run at all.
+Nothing runs before every document has verified. The program asks only for the paths of `demos.md` DEMOS.ARTIFACT-1.
+
+It MAY make the canonical form (SIGNING.ENVELOPE-2) from the document's text, keeping strings and numbers as written. A document that writes them in another way than the CMS is then refused.
 
 - Test: none yet
 - Level: e2e
@@ -217,17 +249,43 @@ A composition with a document that does not verify is not run at all.
 
 #### WASM.CONSUMER-2 · The game
 
-`packages/demo-c` is a small Pac-Man written in C. It shows CONSUMER-1 with nothing of GenoaCMS linked in:
+`packages/demo-c` is a small Pac-Man written in C, drawn in a terminal. It shows CONSUMER-1 with nothing of GenoaCMS linked in. DEMOS.CONTENT-3 publishes its composition.
 
 | Part | Where it comes from |
 | :-- | :-- |
-| the rules, the maze and the drawing | the program |
-| `pacmanGame`, the root | a prebuilt component, with the slots `player` and `ghosts` |
-| the look of the player and of each ghost | dynamic components built for `wasm`, their colour and other values edited in the CMS |
+| the rules and the maze | the program |
+| `pacmanGame`, the root | a prebuilt component. The first node of `player` is the player's skin, and each of the first four of `ghosts` is a ghost |
+| the look of the player and of each ghost, a skin | dynamic components built for `wasm`, their colour and other values edited in the CMS |
+| `pacmanCrown`, which a skin can wear | a prebuilt component, whose function returns a picture |
 
-The program passes a skin the frame number and the direction as `passthrough`: two `u32`, little-endian. It gets the width and the height back, as two `u32`,
-and then the pixels as RGBA. Changing a colour in the CMS and building the composition changes the game at its next start. A skin that stops
-or returns too few bytes is drawn as a plain square, and the reason is printed.
+`passthrough` is two `u32`, little-endian: the number of the frame, and the direction, 0 to 3 for right, down, left and up. A picture is its width and its height, each a `u32` from 1 to 16, and then exactly
+`width * height * 4` bytes, RGBA from the top left. It is drawn centred on its figure.
+
+A change built in the CMS shows at the next start. A figure without a skin is a plain square of 8 by 8. So is one
+whose skin stops or returns no picture. It is not run again, and its reason is printed once (CONSUMER-3).
+
+- Test: none yet
+- Level: e2e
+- State: new (no RFC yet)
+
+#### WASM.CONSUMER-3 · Starting the game
+
+```sh
+pacman --from <directory or URL> --root-key <base64> [--composition <name>] [--minimum-sequence <n>] [--frame <n>]
+```
+
+`--from` holds the documents under their paths in the bucket. It is an address when it starts with `http://` or `https://`. `--composition` is `pacman` by default. `--minimum-sequence` is the mark of SIGNING.VERIFY-2. The arrow keys steer, and `q` ends the
+game. With `--frame` nothing is played: the program writes that frame of a game nobody steers, counted from 0, to its output as a PPM picture of 152 by 88 pixels.
+
+| Case | On the error output | Exit code |
+| :-- | :-- | :-- |
+| The game ended, or the frame is written | `skipped: <component>: <reason>` for each node left out, with SDK.RENDER-5's reasons, or `not-a-picture` | 0 |
+| A document is missing, whichever it is | `absent: <path>` | 1 |
+| A document does not verify or breaks a rule | `refused: <path>: <reason>`. The reason is the one `signing.md` or `sdk.md` gives, and MAY end before its colon | 1 |
+| The composition verifies, and the program cannot run it | `refused: <component>: <reason>`: `not-the-game`, `component-not-supplied` or `publication-unsupported-platform` | 1 |
+| An option is missing, unknown or malformed, such as a key that is not 32 bytes | the line above, after `usage: ` | 2 |
+| Without `--frame`, no terminal of 152 columns and 45 rows | `terminal-too-small: 152 columns and 45 rows are needed` | 2 |
+| A document cannot be read | `unreachable: <path>: <cause>` | 3 |
 
 - Test: none yet
 - Level: e2e
@@ -239,17 +297,18 @@ Read a decision's reasons before changing a statement it names.
 
 | # | Decision | Statements | |
 | :-- | :-- | :-- | :-- |
-| D-1 | WebAssembly is a target of the TypeScript adapter, compiled by AssemblyScript | SOURCE-1, SOURCE-2 | [why](wasm.background.md#d-1) |
+| D-1 | WebAssembly is a target of the TypeScript adapter, compiled by AssemblyScript | SOURCE-1, SOURCE-2, SOURCE-3 | [why](wasm.background.md#d-1) |
 | D-2 | A component returns bytes, and gets its children as bytes | MODULE-1, MODULE-2 | [why](wasm.background.md#d-2) |
 | D-3 | A module imports nothing | MODULE-4 | [why](wasm.background.md#d-3) |
-| D-4 | The limits are built into the module | MODULE-3 | [why](wasm.background.md#d-4) |
+| D-4 | The limits are built into the module | MODULE-3, MODULE-5 | [why](wasm.background.md#d-4) |
 | D-5 | How a module is called names no language | MODULE-1, MODULE-2 | [why](wasm.background.md#d-5) |
+| D-6 | The native example is one plain program in C, drawn in a terminal | CONSUMER-1, CONSUMER-2, CONSUMER-3 | [why](wasm.background.md#d-6) |
 
 ## Scenarios
 
 ### WASM.J-1a · An author writes a skin
 
-SOURCE-1, SOURCE-2, MODULE-4. The body is one of the component's bodies, COMPONENTS.CODE-7.
+SOURCE-1, SOURCE-2, SOURCE-3, MODULE-3, MODULE-4. The body is one of the component's bodies, COMPONENTS.CODE-7.
 
 ```mermaid
 sequenceDiagram
@@ -263,31 +322,38 @@ sequenceDiagram
   A->>P: publish
   P->>L: analyze and compile for wasm (SOURCE-2)
   alt the compiler refuses the body
-    L-->>A: its message, with the line in the body (SOURCE-2)
+    L-->>A: its message, with the line in the body (SOURCE-2, SOURCE-3)
   else it compiles
-    L-->>P: a module without imports (MODULE-4)
+    L-->>P: a module without imports (MODULE-4), its limits built in (MODULE-3)
     P-->>A: published
   end
 ```
 
 ### WASM.J-2a · A game shows a composition
 
-CONSUMER-1, CONSUMER-2, MODULE-1, MODULE-2.
+CONSUMER-1, CONSUMER-2, CONSUMER-3, MODULE-1, MODULE-2.
 
 ```mermaid
 sequenceDiagram
+  actor P as Player
   participant G as Game in C
   participant B as Default bucket
   participant M as Skin, a module
+  P->>G: the root public key, where the documents are (CONSUMER-3)
   G->>B: the key manifest, the tree, its publications
-  G->>G: verify each, or stop (CONSUMER-1)
-  loop each frame
-    G->>M: input, the values, the frame and the direction (MODULE-1, MODULE-2)
-    G->>M: run (MODULE-1)
-    M-->>G: width, height, pixels (CONSUMER-2)
+  G->>G: verify each (CONSUMER-1)
+  alt one is missing, refused or cannot be read
+    G-->>P: which one, and why (CONSUMER-3)
+  else all verify
+    loop each frame
+      G->>M: input, the values, the frame and the direction (MODULE-1, MODULE-2)
+      G->>M: run (MODULE-1)
+      M-->>G: width, height, pixels (CONSUMER-2)
+      G-->>P: the maze, and each figure in its skin (CONSUMER-2)
+    end
   end
 ```
 
 ### WASM.J-2b · A skin that never ends
 
-MODULE-3, CONSUMER-2. The module stops itself with `exhausted` 1. The game draws a plain square, and goes on.
+MODULE-3, CONSUMER-2, CONSUMER-3. The module stops itself with `exhausted` 1. The game draws a plain square, goes on, and names the skin and the limit when it ends.
