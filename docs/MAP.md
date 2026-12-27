@@ -596,7 +596,7 @@ flowchart LR
 | COMPONENTS.COMPOSITION-22 · Ordered list editing parity | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-23 · Composition tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-24 · Editing a markdown attribute | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
-| COMPONENTS.COMPOSITION-25 · Which component fits under which (new) | unit, e2e | COMPONENTS.J-5f | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-25 · Which component fits under which | unit, e2e | COMPONENTS.J-5f | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -617,7 +617,7 @@ flowchart LR
 | COMPONENTS.TREE-3 · Values in the tree | unit | — | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-5 · Document references in the tree | unit, e2e | COMPONENTS.J-5d | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-6 · Building tells the composition's webhooks | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
-| COMPONENTS.TREE-7 · Building checks that components fit (new) | unit, e2e | COMPONENTS.J-5f | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-7 · Building checks that components fit | unit, e2e | COMPONENTS.J-5f | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | CONFIG.FILE-1 · Where the config is | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |

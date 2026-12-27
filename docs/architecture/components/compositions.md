@@ -2,7 +2,7 @@
 type: architecture
 title: Compositions and the composition editor
 codes: [COMPOSITION]
-verified: ea57a18c
+verified: 8676c224
 ---
 
 # Compositions and the composition editor
@@ -73,13 +73,14 @@ The form action `createComposition` of `/components/compositions` reads `name` a
 missing it fails with 400 `{ reason: 'no-composition-name' }`. A name COMPOSITION-11 refuses fails with 400
 `{ reason: 'compositions/invalid-name' }`; a name taken, with 409 `{ reason: 'compositions/exists' }`; a
 component with no valid header or no publication, with 400
-`{ reason: 'compositions/unpublished-component' }`. Otherwise it creates an entry named `name`, with an
+`{ reason: 'compositions/unpublished-component' }`. A dynamic component to publish again (COMPOSITION-25) fails with 400
+`{ reason: 'components/publish-again', message }`, and the dialog then shows `message` instead of `Creation failed`. Otherwise it creates an entry named `name`, with an
 empty preview URL and one root node of the component, written only if no entry of that name exists,
 and answers 307 to `compositions/<name>`. A new node has a value for every attribute of the component's
 stored header: the schema's `default` when it is truthy, otherwise `false`, `0`, `''`, or `[]` for
 `link`, `storageResource`, `documentReference` and `components`.
 
-- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/CreateComposition.browser.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-3 · Opening a composition
@@ -125,6 +126,10 @@ the component's current header (COMPOSITION-3). What differs from the stored ent
 | an added node | its component is stored and published | `compositions/unpublished-component: <component uid>` |
 | a slot that gained a child | its `items.enum` accepts every child | `compositions/not-accepted: <component name>` |
 | a slot that gained a child | it holds at most `maxItems` | `compositions/slot-full: <attribute uid>` |
+| a node that was added, or stands under another node than before, checked once the permissions of the edit are | COMPOSITION-25, for it and all below it | `compositions/does-not-fit: …` or `components/publish-again: …` |
+
+For the last row only the publications of the judged components, and of those directly above them, are read. One that cannot be read
+fails the save, as an added component's does.
 
 A value of an added node that equals its default is not checked, so an unfinished node can be saved. A slot
 that gained no child is not checked either, so a header narrowed since does not stop other edits. A node
@@ -138,20 +143,20 @@ answer is COMPOSITION-19's snapshot of the saved composition. `buildComposition`
 `webhooks`, the outcome of TREE-6. When the entry is written and building fails, it answers
 `{ ok: false, status: 400, reason, saved }`, with `saved` the snapshot of the saved composition.
 
-- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-5 · Adding a child node
 
 Adding a child puts a node of the chosen component into a slot of the working copy (COMPOSITION-19). The node takes
 its `name` and each attribute's `schema` from the component's header, and holds the default value of each
-attribute (COMPOSITION-2). AGENT.TOOL-10's refusals of a slot apply, and are shown.
+attribute (COMPOSITION-2). AGENT.TOOL-10's refusals of a slot and COMPOSITION-25's apply, and are shown.
 
 The node is inserted at a 0-based `position`, limited to the slot's length, or at the end without one. A
 node offers `Add child`, `Add above` and `Add below` (COMPOSITION-23). Removing a child also removes every node
 below it. Both are stored by the next save (COMPOSITION-4).
 
-- Test: `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/e2e/compositions.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/actions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/editorState.browser.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-6 · The preview URL and files
@@ -443,11 +448,13 @@ and persist atomically on `saveComposition`:
 | Paste subtree | Validates a `{ version: 1, rootUid, nodes }` snapshot (connected, acyclic, `<= 200` nodes, published components, AGENT.TOOL-11, COMPOSITION-14, slot rules), remaps UUIDs, and inserts at `position` |
 | Remove node | Removes `node` and its descendant subtree from working `contents`; refuses removing root |
 
+Moving, duplicating and pasting also refuse what COMPOSITION-25 refuses. While dragging, a place where the node does not fit is not offered.
+
 On `saveComposition`, adding default-valued nodes, moving, reordering, or removing requires
 `compositions:structure_edit`; any changed value or new node carrying non-default values also requires
 `compositions:content_edit`, plus `db:collection:read` for every `documentReference` on new nodes (COMPOSITION-14).
 
-- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/editorState.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/treeDrag.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/CompositionTree.browser.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.COMPOSITION-22 · Ordered list editing parity
@@ -504,7 +511,7 @@ high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collecti
 
 A dynamic component fits in a slot when it can run wherever the node above it runs. The node above is the nearest dynamic one: prebuilt nodes
 between are looked through. A build is one of the pointer's `builds` (PUBLICATION-8). A dynamic one whose pointer has none (CODE-8) is refused on either side, with
-`components/publish-again: <component> was published before components had targets. Publish it again.` One never published is not judged, and counts as nothing above.
+`components/publish-again: <component> was published before components had targets. Publish it again.` One never published is not judged, and counts as nothing above. So does a node whose component has no header.
 
 ```pseudo
 fits(above, component):
@@ -526,9 +533,8 @@ it. The refusal is
 `compositions/does-not-fit: <component> cannot stand under <component above>: it has no build for <platform>.` It names both by `name`, and the first node and
 platform that do not fit, depth first. Undo and redo are not judged. Building judges every node (TREE-7).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/composition/fit.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/editorState.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/treeDrag.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/CompositionTree.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/compositions.test.ts`, `packages/core/e2e/mcp.test.ts`
 - Level: unit, e2e
-- State: new (no RFC yet)
 
 ## Decisions
 

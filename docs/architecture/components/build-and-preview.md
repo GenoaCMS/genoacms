@@ -2,7 +2,7 @@
 type: architecture
 title: Building and previewing a composition
 codes: [TREE, PREVIEW]
-verified: ea57a18c
+verified: 8676c224
 ---
 
 # Building and previewing a composition
@@ -40,7 +40,7 @@ flowchart LR
 
 Building validates every node's `components` slots against their header's `minItems` first: if any
 slot holds fewer children than `minItems`, building fails with `compositions/slot-under-minimum: <node uid>:
-<slot uid> needs at least <minItems> items` and writes nothing. Otherwise building turns the stored
+<slot uid> needs at least <minItems> items` and writes nothing. It then checks that every node fits (TREE-7). Otherwise building turns the stored
 entry into a tree (TREE-2) from its root node, signs it as an envelope of the type
 `genoacms.compositionTree.v1` with the current subordinate key, as COLLECTIONS.CATALOG-7 describes the envelope, and writes
 it to `.genoacms/compositions/readables/<name>`, replacing any tree there. The tree records neither who
@@ -123,9 +123,8 @@ not judged, as COMPOSITION-25 says.
 A draft (PREVIEW-3) is refused alike, and the editor shows the reason (PREVIEW-4). For that, each of the grant's `publications` and the answer of `resolvePreviewComponentPin`
 (PREVIEW-1) also carry the pointer's `builds` (PUBLICATION-8).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/lib/script/components/composition/preview/clientDraft.browser.test.ts`, `packages/core/src/lib/script/components/composition/preview/grant.server.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
-- State: new (no RFC yet)
 
 ### Composition preview
 
@@ -139,7 +138,12 @@ interface PreviewGrantContext {
   grant: SignedEnvelope    // genoacms.previewGrant.v1, sdk.md SDK.PREVIEW-4
   issuedAt: number
   expiresAt: number        // issuedAt + 600_000
-  publications: Record<string, { type: 'prebuilt' | 'dynamic', uid?: string, publicationId?: string }>   // by component uid
+  publications: Record<string, {   // by component uid
+    type: 'prebuilt' | 'dynamic'
+    uid?: string
+    publicationId?: string
+    builds?: Array<{ platform: string, platformBound: boolean }>   // the pointer's (PUBLICATION-8); not in the tree of a draft
+  }>
   compositionURLs: Record<string, string>      // composition name -> its preview URL, for internal links to compositions that exist
   storageURLs: Record<string, string>   // JSON.stringify([bucket, name]) -> public URL
 }
@@ -170,7 +174,7 @@ publication has no pin, and the site refuses such a draft with `node-unpublished
 None of these commands writes anything, records an activity or tells a webhook (TREE-6). A draft is never read
 as a published tree: stored at a tree's path, reading it fails with `compositions/tree-unverifiable:` (TREE-1).
 
-- Test: `packages/core/src/lib/script/components/composition/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/draft.remote.test.ts`, `packages/core/e2e/preview.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/preview/grant.server.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/draft.remote.test.ts`, `packages/core/src/lib/script/components/composition/preview/clientDraft.browser.test.ts`, `packages/core/e2e/preview.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PREVIEW-2 · The preview frame

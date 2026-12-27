@@ -2,7 +2,7 @@
 type: architecture
 title: Component code and publication
 codes: [CODE, HISTORY, PUBLICATION]
-verified: 7584051c
+verified: 8676c224
 ---
 
 # Component code and publication
@@ -399,7 +399,11 @@ composable components. Until they arrive, the slot picker shows `Loading compone
 cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
 message that reaches the browser (`Internal Error` in production through `handleError`).
 
-- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/CreateComposition.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/compositions.test.ts` (unverified: e2e fault injection for the loading and failure states)
+Each dynamic component comes with the `builds` of its pointer (PUBLICATION-8). One whose pointer cannot be read stays in the list, and the
+editor does not judge it. The slot picker leaves out the components that `compositions/does-not-fit` (COMPOSITION-25) would refuse there. When
+none is left of those the slot accepts, it shows `None of the components this slot accepts can run under <component above>.`
+
+- Test: `packages/core/src/lib/script/components/publication/composition.test.ts`, `packages/core/src/lib/script/components/composition/compositions.test.ts`, `packages/core/src/routes/(admin)/components/compositions/ComposableComponentsState.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/CreateComposition.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/CompositionTree.browser.test.ts`, `packages/core/e2e/compositions.test.ts` (unverified: e2e fault injection for the loading and failure states)
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-8 · Publishing every target

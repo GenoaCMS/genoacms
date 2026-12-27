@@ -329,6 +329,6 @@ node docs/tools/check-diagrams.mjs docs   # 0 error(s)
 
 The built package is also tried from an artifact of `genoa build`, in a container with 1 GB of memory and in one with 512 MB. The bundle is found, a component is published, and the peak of both processes is noted here.
 
-The end-to-end files `components`, `compositions` and `mcp` run against a bucket, so they run once, when the code is ready.
+The end-to-end files `components`, `compositions` and `mcp` run against a bucket, so they run once, when the code of RFC-0096 to RFC-0100 is ready.
 
 A falsification audit of the statements, and a scenario audit of WASM.J-1a, are due (WORKFLOW §6.3). They are deferred with the others.

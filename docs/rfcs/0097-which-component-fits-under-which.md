@@ -2,8 +2,8 @@
 type: rfc
 number: 97
 title: Which component fits under which
-status: draft
-commits: []
+status: auditing
+commits: [4a0b9ec9, 8676c224]
 audit: []
 depends: [96]
 architecture: [architecture/components/compositions.md, architecture/components/build-and-preview.md, architecture/components/publication.md, architecture/agent-access.md]
@@ -402,6 +402,6 @@ node docs/tools/check-docs.mjs docs       # 0 error(s)
 node docs/tools/check-diagrams.mjs docs   # 0 error(s)
 ```
 
-The end-to-end files `compositions`, `mcp` and `preview` run against a bucket, so they run once, when the code is ready, together with those of RFC-0096 when both are.
+The end-to-end files `compositions`, `mcp` and `preview` run against a bucket, so they run once, when the code of RFC-0096 to RFC-0100 is ready.
 
 A falsification audit of the statements, and a scenario audit of COMPONENTS.J-5f, are due (WORKFLOW §6.3). They are deferred with the others.

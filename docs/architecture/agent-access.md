@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 namespace: AGENT
 codes: [ACCOUNT, ENDPOINT, TOOL]
-verified: 7584051c
+verified: 8676c224
 ---
 
 # Agent access
@@ -433,7 +433,8 @@ when the composition links to a composition that does not exist, `<name>` being 
 `components.md` COMPONENTS.COMPOSITION-2 does, and returns `{ version }`. The name has 1 to 200 characters, none of
 them `/`, `\` or a control character, and is not `.` or `..`; another fails with
 `compositions/invalid-name: <name>`. A name already taken fails with `compositions/exists: <name>`. A component
-without a publication fails with `compositions/unpublished-component: <uid>`.
+without a publication fails with `compositions/unpublished-component: <uid>`, and one to publish again with
+`components/publish-again: …` (COMPONENTS.COMPOSITION-25).
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/src/routes/mcp/server.test.ts`
 - Level: unit, e2e
@@ -446,9 +447,10 @@ without a publication fails with `compositions/unpublished-component: <uid>`.
 `compositions/no-such-node: <uid>` for a parent the composition lacks, `compositions/not-a-slot: <uid>` for an attribute
 that is not of type `components`, `compositions/unpublished-component: <uid>` for a component without a
 publication, `compositions/not-accepted: <name>` for a component whose name the slot's non-empty
-`items.enum` lacks, and `compositions/slot-full: <uid>` when the slot holds `maxItems` nodes.
+`items.enum` lacks, `compositions/slot-full: <uid>` when the slot holds `maxItems` nodes, and `compositions/does-not-fit: …` and
+`components/publish-again: …` as COMPONENTS.COMPOSITION-25 says.
 
-- Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`, `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`
 - Level: unit, e2e
 
 #### AGENT.TOOL-11 · Setting values
@@ -463,9 +465,10 @@ publication, `compositions/not-accepted: <name>` for a component whose name the 
 `move_node({ composition, version, node, parent, slot, position? })` removes the node's uid from the slot
 holding it and inserts it into `slot` of `parent`, at `position`, or at the end, and returns
 `{ version }`. Moving the root, or a node into itself or one of its descendants, fails with
-`compositions/invalid-move: <uid>`; TOOL-10's refusals for the parent, the slot and the component apply.
+`compositions/invalid-move: <uid>`; TOOL-10's refusals for the parent, the slot and the component apply. Those of
+COMPONENTS.COMPOSITION-25 apply when the node gets another parent, for it and all below it.
 
-- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`
+- Test: `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/lib/script/components/composition/user.server.test.ts`, `packages/core/src/lib/script/mcp/tools/compositions.test.ts`
 - Level: unit
 
 #### AGENT.TOOL-13 · Removing a node
