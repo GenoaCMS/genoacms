@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderResolved } from './render.js'
 import { hoistGenoa } from '../index.js'
-import { renderTree, prebuiltNode, compositionOf } from '../../test/compositions.js'
+import { renderTree, prebuiltNode, dynamicNode, builtFor, compositionOf } from '../../test/compositions.js'
+import { handModule, base64Of, wasmNode, DEFAULT_CEILINGS } from '../../test/wasmModules.js'
 import { bridgeCallerNode } from '../../test/bridgeComponent.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadableCompositionNode } from '../verify/compositionTree.js'
@@ -1010,5 +1011,161 @@ describe('marking a rendered node for selection', () => {
     const rendered = await renderTree(verifier, node({ nodeUid: 'hero-1' } as never), { components: { Hero: () => text } })
 
     expect(rendered.ok && rendered.value).toBe(text)
+  })
+})
+
+describe('other runtimes', () => {
+  const RUN = '../wasm/index.js'
+  const page = (): Document => new JSDOM('<!doctype html><body></body>').window.document
+
+  interface Given {
+    document: Document
+    passthrough: Record<string, unknown>
+    onfailure: (failure: { component: string, reason: string }) => void
+  }
+
+  const module = (name = 'Wasm', values: unknown[] = [], slots: number[] = []) =>
+    builtFor(dynamicNode(name, values, slots), 'wasm')
+
+  const canvas = () => vi.fn((_node: unknown, { document }: Given): unknown => document.createElement('canvas'))
+
+  const sectionLoader = async () => ({
+    default: (children: Node[], _net: unknown, _bridge: unknown, dom: { element: (tag: string) => Element }) => {
+      const section = dom.element('section')
+      section.append(...children)
+      return section
+    }
+  })
+
+  const holder = (document: Document) => ({ body }: { body: Node[] }) => {
+    const section = document.createElement('section')
+    section.append(...body)
+    return section
+  }
+
+  const held = (...children: unknown[]) => prebuiltNode('Holder', { body: children }, ['body'])
+
+  const hoisted = async (options: Record<string, unknown>) => await hoistGenoa(options as never) as any
+
+  const markupOf = (document: Document, node: Node): string => {
+    const box = document.createElement('div')
+    box.append(node.cloneNode(true))
+    return box.innerHTML
+  }
+
+  const rendered = async (root: unknown, options: Record<string, unknown>) =>
+    await renderResolved(root as never, options as never) as { ok: boolean, value: Node, failures: unknown[], reason?: string }
+
+  it.fails.each([
+    { name: 'as the root', root: () => module(), calledWith: () => module(), markup: '<canvas></canvas>' },
+    { name: 'under a prebuilt', root: () => held(module()), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
+    { name: 'under a web', root: () => dynamicNode('Web', [[module()]], [0]), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
+    {
+      name: 'with wasm below',
+      root: () => module('Outer', [[module(), prebuiltNode('Score')]], [0]),
+      calledWith: () => module('Outer', [[module(), prebuiltNode('Score')]], [0]),
+      markup: '<canvas></canvas>'
+    }
+  ])('SDK.RENDER-4: a runtime gets the resolved node, and its answer stands in the tree: $name', async ({ root, calledWith, markup }) => {
+    const document = page()
+    const runtime = canvas()
+
+    const result = await rendered(root(), { document, loader: sectionLoader, components: { Holder: holder(document) }, runtimes: { wasm: runtime } })
+
+    expect(result).toMatchObject({ ok: true, failures: [] })
+    expect(runtime).toHaveBeenCalledTimes(1)
+    expect(runtime.mock.calls[0][0]).toEqual(calledWith())
+    expect(markupOf(document, result.value)).toBe(markup)
+  })
+
+  it.fails('SDK.RENDER-4: what a runtime is given', async () => {
+    const granted = page()
+    const failure = { component: 'Below', reason: 'component-threw: Error: below' }
+    const given: Given[] = []
+    const onfailure = vi.fn()
+    const genoa = await hoisted({
+      grants: { document: granted, passthrough: { a: 1, b: 1 } },
+      runtimes: {
+        wasm: (_node: unknown, context: Given) => {
+          given.push(context)
+          context.onfailure(failure)
+          return context.document.createElement('canvas')
+        }
+      }
+    })
+
+    const result = await genoa.render(compositionOf(module()), { passthrough: { b: 2 }, onfailure })
+
+    expect(given).toHaveLength(1)
+    expect(given[0].document).toBe(granted)
+    expect(given[0].passthrough).toEqual({ a: 1, b: 2 })
+    expect(result.failures).toEqual([failure])
+    expect(onfailure).toHaveBeenCalledTimes(1)
+    expect(onfailure).toHaveBeenCalledWith(failure)
+  })
+
+  it.fails.each([
+    { name: 'it throws', runtime: () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
+    { name: 'it rejects', runtime: async () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
+    { name: 'it answers a text', runtime: () => 'pixels', reason: "component-returned-not-a-node: 'Wasm' returned string" }
+  ])('SDK.RENDER-4: a runtime that fails leaves the node out: $name', async ({ runtime, reason }) => {
+    const document = page()
+    const components = { Holder: holder(document), Card: () => document.createElement('article') }
+
+    const result = await rendered(held(module(), prebuiltNode('Card')), { document, components, runtimes: { wasm: runtime } })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.failures).toEqual([{ component: 'Wasm', reason }])
+    expect(markupOf(document, result.value)).toBe('<section><article></article></section>')
+  })
+
+  const inherited = vi.fn()
+
+  it.fails.each([
+    { name: 'none', runtimes: undefined },
+    { name: 'a text in its place', runtimes: { wasm: 'PixelCanvas' } },
+    { name: 'an inherited property', runtimes: Object.create({ wasm: inherited }) as object }
+  ])('SDK.RENDER-4: nothing registered: $name', async ({ runtimes }) => {
+    const component = vi.fn()
+    const loader = vi.fn(sectionLoader)
+    vi.stubGlobal('document', page())
+    const genoa = await hoisted({ components: { Holder: component }, loader, runtimes })
+    const composition = compositionOf(held(module()))
+    const refused = { ok: false, reason: 'runtime-not-registered: wasm' }
+
+    const result = await genoa.render(composition)
+    const viewed = genoa.view(composition)
+    vi.unstubAllGlobals()
+
+    expect(result).toEqual(refused)
+    expect(viewed).toEqual(refused)
+    expect([component, loader, inherited].map(one => one.mock.calls.length)).toEqual([0, 0, 0])
+  })
+
+  it.fails('SDK.RENDER-4, SDK.PREVIEW-5: what a runtime renders carries the node', async () => {
+    const result = await rendered({ ...module(), nodeUid: 'wasm-1' }, { document: page(), runtimes: { wasm: canvas() } })
+
+    expect(result).toMatchObject({ ok: true })
+    expect((result.value as Element).tagName).toBe('CANVAS')
+    expect((result.value as Element).getAttribute('data-genoa-node')).toBe('wasm-1')
+  })
+
+  it.fails('SDK.RENDER-1: a prebuilt component below another platform is not asked for', async () => {
+    const root = module('Wasm', [[prebuiltNode('Score')]], [0])
+
+    const result = await rendered(root, { document: page(), runtimes: { wasm: canvas() } })
+
+    expect(result).toMatchObject({ ok: true, failures: [] })
+  })
+
+  it.fails('SDK.RENDER-1, SDK.RENDER-5: the reason of a run is reported as it is', async () => {
+    const { runWasm } = await import(/* @vite-ignore */ RUN) as { runWasm: (node: unknown) => Promise<Uint8Array> }
+    const document = page()
+    const spent = wasmNode(base64Of(handModule({ run: 'out-of-fuel' })), { ceilings: { ...DEFAULT_CEILINGS, maxFuel: 1000 } })
+    const runtimes = { wasm: async (node: unknown) => { await runWasm(node); return document.createElement('canvas') } }
+
+    const result = await rendered(held(spent), { document, components: { Holder: holder(document) }, runtimes })
+
+    expect(result.failures).toEqual([{ component: 'Wasm', reason: 'guard-exhausted: fuel (limit 1000)' }])
   })
 })

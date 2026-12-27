@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { createContext, useContext, act, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { hoistGenoa } from '@genoacms/sdk'
@@ -354,5 +354,67 @@ describe('selecting a node in React', () => {
     expect(drafted.target.firstElementChild?.getAttribute('data-genoa-node')).toBe('hero-1')
     expect(drafted.target.firstElementChild?.getAttribute('data-uid')).toBe('hero-1')
     expect(drafted.target.querySelectorAll('div')).toHaveLength(0)
+  })
+})
+
+describe('a runtime component in React', () => {
+  const moduleNode = () => {
+    const node = dynamicNode('Pixels')
+    return { ...node, executable: { ...node.executable, platform: 'wasm' } }
+  }
+
+  interface RuntimeProps {
+    node: { component: string }
+    passthrough: { locale?: string, gone?: () => void }
+    onfailure: unknown
+  }
+
+  const PixelCanvas = ({ node, passthrough, onfailure }: RuntimeProps) => {
+    useEffect(() => passthrough.gone, [passthrough.gone])
+    return <canvas data-component={node.component} data-locale={passthrough.locale} data-onfailure={typeof onfailure} />
+  }
+
+  const hoistedWith = async (runtime: unknown) => {
+    const { react, Children } = await entry()
+    const components = react(componentsUsing(Children), { runtimes: { wasm: runtime } })
+    return await hoistGenoa({ components } as never) as any
+  }
+
+  const holdingModule = () => gallery([moduleNode()], [card('three')])
+
+  it.fails('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
+    const genoa = await hoistedWith(PixelCanvas)
+
+    const { target } = await show(await shown(genoa, holdingModule(), { passthrough: { locale: 'cs' } }))
+
+    await vi.waitFor(() => expect(target.querySelector('[data-start] canvas')).not.toBeNull())
+    const canvas = target.querySelector('[data-start] canvas')!
+    expect(canvas.getAttribute('data-component')).toBe('Pixels')
+    expect(canvas.getAttribute('data-locale')).toBe('cs')
+    expect(canvas.getAttribute('data-onfailure')).toBe('function')
+  })
+
+  it.fails('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
+    const genoa = await hoistedWith(() => { throw new Error('broken') })
+    const onfailure = vi.fn()
+
+    const { target } = await show(await shown(genoa, holdingModule(), { onfailure }))
+
+    await vi.waitFor(() => expect(onfailure)
+      .toHaveBeenCalledWith({ component: 'Pixels', reason: 'component-threw: Error: broken' }))
+    expect(textsOf(target, PARTS)).toEqual(['Voyage', 'three'])
+  })
+
+  it.fails('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
+    const genoa = await hoistedWith(PixelCanvas)
+    const gone = vi.fn()
+    const { target, root } = await show(await shown(genoa, holdingModule(), { passthrough: { gone } }))
+    await vi.waitFor(() => expect(target.querySelector('canvas')).not.toBeNull())
+
+    const next = await shown(genoa, compositionOf(card('fresh')))
+    await inAct(() => root.render(next))
+
+    await vi.waitFor(() => expect(gone).toHaveBeenCalledTimes(1))
+    expect(target.querySelector('canvas')).toBeNull()
   })
 })

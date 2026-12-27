@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { Verifier, UnreachableError, compositionTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
-import { hoistGenoa } from './index.js'
+import { hoistGenoa, defineRenderer } from './index.js'
 import * as packageRoot from './index.js'
 import * as keys from '../test/keyManifests.js'
 import { dynamicNode, compositionOf } from '../test/compositions.js'
@@ -317,4 +317,96 @@ describe('grants to components written in the CMS', () => {
     expect(received[1]).toBe(hoistedPassthrough)
     expect(hoistedPassthrough).toEqual(original)
   })
+})
+
+describe('other runtimes at the hoist', () => {
+  const WEB = 'web-esmodule'
+  const WASM_ID = 'publication-wasm'
+
+  const wasmPublication = {
+    uid: UID,
+    publicationId: WASM_ID,
+    publisherId: 'user-1',
+    publishedAt: 1_700_000_000_000,
+    note: 'released',
+    type: 'dynamic',
+    name: 'Canvas',
+    attributes: {},
+    attributeOrder: [],
+    executables: [{
+      platform: 'wasm',
+      executableCode: 'AGFzbQEAAAA=',
+      encoding: 'base64',
+      platformBound: false,
+      compiledAt: 1_700_000_001_000,
+      ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
+    }]
+  } as JsonValue
+
+  const wasmBucket = (): Record<string, unknown> => ({
+    ...bucket(),
+    [publicationPath(UID, WASM_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', wasmPublication),
+    [compositionTreePath('pixels')]: keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', {
+      component: 'Canvas', type: 'dynamic', uid: UID, publicationId: WASM_ID, data: {}
+    } as JsonValue)
+  })
+
+  const reading = async (options: Record<string, unknown>) =>
+    await hoistGenoa({ rootPublicKey: root.publicKey, storage: keys.recordingSource(wasmBucket()).source, ...options } as never) as any
+
+  const canvas = (_node: unknown, { document }: { document: Document }): Element => document.createElement('canvas')
+
+  const renderer = () => defineRenderer({
+    components: {}, mount: () => {}, runtimes: { wasm: 'PixelCanvas' }, mountRuntime: () => {}
+  } as never)
+
+  const read = { ok: true, root: { executable: { platform: 'wasm' } } }
+  const unread = {
+    ok: false,
+    kind: 'refused',
+    reason: `publication-unsupported-platform: this SDK runs ${WEB}, and this publication was built for wasm`
+  }
+
+  const readsAs = async (options: () => Record<string, unknown>, expected: object) => {
+    const genoa = await reading(options())
+
+    expect(await genoa.composition('pixels')).toMatchObject(expected)
+  }
+
+  it.each([
+    { name: 'none', options: () => ({}), expected: unread },
+    { name: 'an entry for web-esmodule', options: () => ({ runtimes: { [WEB]: canvas } }), expected: unread },
+    { name: 'one that is undefined', options: () => ({ runtimes: { wasm: undefined } }), expected: unread },
+    { name: 'platforms given', options: () => ({ platforms: [WEB, 'wasm'] }), expected: read }
+  ])('SDK.INIT-1, SDK.RESOLVE-5: the platforms follow the runtimes: $name', async ({ options, expected }) => {
+    await readsAs(options, expected)
+  }, SIGNING_MS)
+
+  it.fails.each([
+    { name: 'wasm', options: () => ({ runtimes: { wasm: canvas } }), expected: read },
+    { name: "a renderer's", options: () => ({ components: renderer() }), expected: read }
+  ])('SDK.INIT-1, SDK.RESOLVE-5: the platforms follow the runtimes: $name', async ({ options, expected }) => {
+    await readsAs(options, expected)
+  }, SIGNING_MS)
+
+  it.fails('SDK.RENDER-4: runtimes beside a renderer', async () => {
+    const hoisting = hoistGenoa({ components: renderer(), runtimes: { wasm: canvas } } as never)
+
+    const failure = await hoisting.catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(TypeError)
+    expect((failure as Error).message).toBe('a renderer brings its own runtimes')
+  })
+
+  it.fails('SDK.INIT-1: a hoist for rendering alone runs what a server read', async () => {
+    const server = await reading({ platforms: [WEB, 'wasm'] })
+    const sent = JSON.parse(JSON.stringify(await server.composition('pixels')))
+    const document = new JSDOM('<!doctype html><body></body>').window.document
+    const browser = await hoistGenoa({ runtimes: { wasm: canvas }, grants: { document } } as never) as any
+
+    const rendered = await browser.render(sent)
+
+    expect(rendered).toMatchObject({ ok: true, failures: [] })
+    expect(rendered.value.nodeName).toBe('CANVAS')
+  }, SIGNING_MS)
 })

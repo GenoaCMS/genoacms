@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { hoistGenoa, defineRenderer } from '../index.js'
-import { prebuiltNode, dynamicNode, compositionOf } from '../../test/compositions.js'
+import { prebuiltNode, dynamicNode, builtFor, compositionOf } from '../../test/compositions.js'
 
 /** SDK.RENDER-3: the renderer contract, with a `mount` that builds plain DOM in place of a framework. */
 
@@ -229,5 +229,58 @@ describe('the renderer contract', () => {
 
     expect(rendered.ok).toBe(false)
     expect(rendered.reason).toMatch(/^no-document: /)
+  })
+})
+
+describe('a renderer\'s runtimes', () => {
+  const module = () => builtFor(dynamicNode('Wasm'), 'wasm')
+
+  const runtimeRenderer = (mountRuntime: unknown, components: Record<string, string> = {}) => defineRenderer({
+    components,
+    mount: ((_component: string, _node: unknown, element: Element) => { appended(element, 'em') }) as never,
+    runtimes: { wasm: 'PixelCanvas' },
+    mountRuntime
+  } as never)
+
+  it.fails('SDK.RENDER-3: a renderer mounts a runtime', async () => {
+    const unmount = vi.fn()
+    const mountRuntime = vi.fn((_component: string, _props: Record<string, unknown>, _host: Element, _view: View) => unmount)
+    const genoa = await hoistGenoa({ components: runtimeRenderer(mountRuntime) } as never) as any
+
+    const rendered = await genoa.render(compositionOf(module()), { passthrough: { locale: 'cs' } })
+    expect(rendered.ok).toBe(true)
+    rendered.unmount()
+    rendered.unmount()
+
+    expect(mountRuntime).toHaveBeenCalledTimes(1)
+    const [component, props, element, view] = mountRuntime.mock.calls[0]
+    expect(component).toBe('PixelCanvas')
+    expect(props.node).toEqual(module())
+    expect(props.passthrough).toEqual({ locale: 'cs' })
+    expect(typeof props.onfailure).toBe('function')
+    expect(element.tagName).toBe('DIV')
+    expect((element as HTMLElement).style.display).toBe('contents')
+    expect(typeof view.render).toBe('function')
+    expect(unmount).toHaveBeenCalledTimes(1)
+  })
+
+  it.fails('SDK.RENDER-3: runtimes need mountRuntime', () => {
+    const define = (): unknown => defineRenderer({ components: {}, mount: () => {}, runtimes: { wasm: 'PixelCanvas' } } as never)
+
+    expect(define).toThrow(TypeError)
+    expect(define).toThrow(/^runtimes need mountRuntime$/)
+  })
+
+  it.fails('SDK.RENDER-3: a mountRuntime that throws leaves the node out', async () => {
+    const mountRuntime = (): never => { throw new Error('broken mount') }
+    const components = runtimeRenderer(mountRuntime, { Good: 'Good' })
+    const genoa = await hoistGenoa({ components, loader: sectionLoader } as never) as any
+    const root = dynamicNode('Root', [[module(), prebuiltNode('Good')]], [0])
+
+    const rendered = await genoa.render(compositionOf(root))
+
+    expect(rendered.ok).toBe(true)
+    expect(rendered.failures).toEqual([{ component: 'Wasm', reason: 'component-threw: Error: broken mount' }])
+    expect((rendered.value as Element).querySelectorAll('em')).toHaveLength(1)
   })
 })

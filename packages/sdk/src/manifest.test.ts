@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SOURCES = fileURLToPath(new URL('.', import.meta.url))
@@ -18,7 +18,30 @@ const sourceFiles = (directory: string): string[] =>
 const importsOf = (path: string): string[] =>
   [...readFileSync(path, 'utf-8').matchAll(SPECIFIER)].map(match => match[1])
 
+const sourceImportedBy = (path: string): string[] =>
+  importsOf(path)
+    .filter(specifier => specifier.startsWith('.'))
+    .map(specifier => resolve(dirname(path), specifier.replace(/\.js$/, '.ts')))
+
+const reachableFrom = (entry: string): string[] => {
+  const reached = new Set([entry])
+  for (const path of reached) sourceImportedBy(path).forEach(next => reached.add(next))
+  return [...reached]
+}
+
 describe('the package', () => {
+  it.fails('SDK.RENDER-5: the package root loads nothing of wasm', () => {
+    const folder = join(SOURCES, 'wasm') + sep
+    const manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8')) as { exports: Record<string, unknown> }
+
+    const reached = reachableFrom(join(SOURCES, 'index.ts'))
+
+    expect(reached.length).toBeGreaterThan(1)
+    expect(reached.filter(path => path.startsWith(folder))).toEqual([])
+    expect(sourceFiles(SOURCES).filter(path => path.startsWith(folder))).toContain(join(folder, 'index.ts'))
+    expect(manifest.exports['./wasm']).toEqual({ import: './dist/wasm/index.js', types: './dist/wasm/index.d.ts' })
+  })
+
   it('SDK.RENDER-3: the SDK depends on no framework and imports none', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8')) as Record<string, Record<string, string> | undefined>
     const dependencies = ['dependencies', 'peerDependencies', 'optionalDependencies']

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { resolveTree, componentsUsed, missingComponents } from './resolve.js'
 import { renderResolved } from './render.js'
-import { renderTree } from '../../test/compositions.js'
+import { renderTree, dynamicNode, prebuiltNode, builtFor } from '../../test/compositions.js'
 import type { ResolvedNode } from './resolve.js'
 import type { Verifier } from '../verify/client.js'
 import type { ReadableCompositionNode } from '../verify/compositionTree.js'
@@ -835,5 +835,222 @@ describe('the node uid of a draft', () => {
 
     const bare = await resolveAlone(verifier, node({ component: 'Leaf', uid: 'component-2', publicationId: 'publication-2' }))
     expect(bare.ok && 'nodeUid' in bare.value).toBe(false)
+  })
+})
+
+describe('which build a node gets', () => {
+  const WEB = 'web-esmodule'
+  const BOTH_ORDERS = [[WEB, 'wasm'], ['wasm', WEB]]
+  const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
+
+  const webBuild = { platform: WEB, executableCode: 'web', encoding: 'text', platformBound: true, compiledAt: 0, ceilings: CEILINGS }
+  const wasmBuild = { platform: 'wasm', executableCode: 'AA==', encoding: 'base64', platformBound: false, compiledAt: 0, ceilings: CEILINGS }
+
+  type Kind = 'web' | 'wasm' | 'frame' | 'both'
+  type Publication = ReturnType<typeof publicationOf> & { executables?: Array<typeof webBuild> }
+
+  const BODY = { reference: 'b', name: 'body', title: 'Body' }
+  const RELATED = { reference: 'r', name: 'related', title: 'Related' }
+
+  const releaseOf = (uid: string, attributes: AttributeSpec[], executables?: Array<typeof webBuild>): Publication => ({
+    ...publicationOf({ uid, publicationId: 'p', type: executables === undefined ? 'prebuilt' : 'dynamic', name: uid, attributes }),
+    ...(executables === undefined ? {} : { executables })
+  })
+
+  const BUILDS: Record<Kind, Array<typeof webBuild> | undefined> = {
+    web: [webBuild], wasm: [wasmBuild], frame: undefined, both: [webBuild, wasmBuild]
+  }
+
+  const resolveFor = resolveTree as unknown as (
+    from: Verifier, tree: ReadableCompositionNode, documents: Record<string, (id: string) => Promise<unknown>>,
+    platforms: readonly string[]
+  ) => ReturnType<typeof resolveTree>
+
+  const answerTo = (publication: Publication, platforms: readonly string[]): unknown => {
+    if (publication.executables === undefined) return { valid: true, value: { publication } }
+    const executable = platforms
+      .map(platform => publication.executables?.find(one => one.platform === platform))
+      .find(one => one !== undefined)
+    if (executable !== undefined) return { valid: true, value: { publication, executable } }
+    const built = publication.executables.map(one => one.platform).join(', ')
+    return {
+      valid: false,
+      reason: `publication-unsupported-platform: this SDK runs ${platforms.join(', ')}, and this publication was built for ${built}`
+    }
+  }
+
+  const releases = new Map<string, Publication>()
+
+  const release = (publication: Publication): void => { releases.set(`${publication.uid}/p`, publication) }
+
+  const verifierFor = (platforms: readonly string[]): Verifier => ({
+    component: async ({ uid, publicationId }: { uid: string, publicationId: string }) => {
+      const key = `${uid}/${publicationId}`
+      asked.push(key)
+      return answerTo(releases.get(key) as Publication, platforms)
+    }
+  } as unknown as Verifier)
+
+  beforeEach(() => {
+    releases.clear()
+    for (const kind of ['web', 'wasm', 'frame'] as const) release(releaseOf(kind, [BODY], BUILDS[kind]))
+    release(releaseOf('both', [], BUILDS.both))
+  })
+
+  const pinned = (uid: string, data: Record<string, unknown> = {}): ReadableCompositionNode =>
+    node({ component: uid, uid, publicationId: 'p', type: releases.get(`${uid}/p`)?.type ?? 'dynamic', data: data as never })
+
+  const holding = (uid: string, ...children: ReadableCompositionNode[]): ReadableCompositionNode =>
+    pinned(uid, { Body: children })
+
+  const childrenIn = (resolved: ResolvedNode): ResolvedNode[] =>
+    (resolved.type === 'prebuilt' ? resolved.values.body : resolved.values[0]) as ResolvedNode[]
+
+  const valueOf = (resolved: Awaited<ReturnType<typeof resolveTree>>): ResolvedNode => {
+    if (!resolved.ok) throw new Error(resolved.reason)
+    return resolved.value
+  }
+
+  const ABOVE: Array<{ label: string, above: Kind[], same?: string }> = [
+    { label: 'nothing above', above: [] },
+    { label: 'a prebuilt above', above: ['frame'] },
+    { label: 'under web', above: ['web'], same: WEB },
+    { label: 'under wasm', above: ['wasm'], same: 'wasm' },
+    { label: 'a prebuilt under web', above: ['web', 'frame'], same: WEB },
+    { label: 'a prebuilt under wasm', above: ['wasm', 'frame'], same: 'wasm' }
+  ]
+
+  const builds = ABOVE.flatMap(row => BOTH_ORDERS.map(platforms => ({
+    ...row,
+    name: `${row.label}, asked ${platforms.join(' then ')}`,
+    platforms,
+    expected: row.same ?? platforms[0]
+  })))
+
+  const chosenByTheVerifier = (row: typeof builds[number]): boolean => row.expected === row.platforms[0]
+
+  const chosenBuild = async ({ above, platforms }: typeof builds[number]): Promise<unknown> => {
+    const tree = above.reduceRight((child, kind) => holding(kind, child), pinned('both'))
+    let resolved = valueOf(await resolveFor(verifierFor(platforms), tree, {}, platforms))
+    above.forEach(() => { resolved = childrenIn(resolved)[0] })
+    return resolved.executable
+  }
+
+  const buildOf = (platform: string): unknown => platform === WEB ? webBuild : wasmBuild
+
+  it.each(builds.filter(chosenByTheVerifier))('SDK.RESOLVE-5: which build a node gets: $name', async row => {
+    expect(await chosenBuild(row)).toEqual(buildOf(row.expected))
+  })
+
+  it.fails.each(builds.filter(row => !chosenByTheVerifier(row)))('SDK.RESOLVE-5: which build a node gets: $name', async row => {
+    expect(await chosenBuild(row)).toEqual(buildOf(row.expected))
+  })
+
+  it.fails('SDK.RESOLVE-5: one publication gives two nodes different builds', async () => {
+    const platforms = [WEB, 'wasm']
+    const tree = holding('frame', holding('web', pinned('both')), holding('wasm', pinned('both')))
+
+    const [underWeb, underWasm] = childrenIn(valueOf(await resolveFor(verifierFor(platforms), tree, {}, platforms)))
+
+    expect(childrenIn(underWeb)[0].executable).toEqual(webBuild)
+    expect(childrenIn(underWasm)[0].executable).toEqual(wasmBuild)
+    expect(asked.filter(key => key === 'both/p')).toHaveLength(1)
+  })
+
+  const noBuild = async (platforms: string[], tree: () => ReadableCompositionNode) =>
+    await resolveFor(verifierFor(platforms), tree(), {}, platforms)
+
+  const refusal = (runs: string, built: string): unknown => ({
+    ok: false,
+    reason: `publication-unsupported-platform: this SDK runs ${runs}, and this publication was built for ${built}`
+  })
+
+  it.fails.each([
+    { name: 'web under wasm', platforms: [WEB, 'wasm'], tree: () => holding('wasm', pinned('web', { Body: [] })), runs: 'wasm', built: WEB }
+  ])('SDK.RESOLVE-5, SDK.RESOLVE-1: no build for a node: $name', async ({ platforms, tree, runs, built }) => {
+    expect(await noBuild(platforms, tree)).toEqual(refusal(runs, built))
+  })
+
+  it.each([
+    { name: 'wasm without a runtime for it', platforms: [WEB], tree: () => holding('wasm'), runs: WEB, built: 'wasm' }
+  ])('SDK.RESOLVE-5, SDK.RESOLVE-1: no build for a node: $name', async ({ platforms, tree, runs, built }) => {
+    expect(await noBuild(platforms, tree)).toEqual(refusal(runs, built))
+  })
+
+  const reference = (collection: string) => ({ collection, id: '1' })
+
+  it.fails('SDK.RESOLVE-5, SDK.RESOLVE-3: references stay under another platform', async () => {
+    const platforms = [WEB, 'wasm']
+    release(releaseOf('wasm', [RELATED, BODY], [wasmBuild]))
+    release(releaseOf('frame', [RELATED]))
+    const tree = pinned('wasm', { Related: [reference('posts')], Body: [pinned('frame', { Related: [reference('authors')] })] })
+
+    const root = valueOf(await resolveFor(verifierFor(platforms), tree, {}, platforms))
+    const [related, body] = root.values as unknown as [unknown[], ResolvedNode[]]
+    const below = (body[0].values as unknown as { related: unknown[] }).related
+
+    expect(related).toEqual([reference('posts')])
+    expect(below).toEqual([reference('authors')])
+    expect([Object.isFrozen(related), Object.isFrozen(below)]).toEqual([true, true])
+  })
+
+  const referringWebs = (): ReadableCompositionNode => {
+    release(releaseOf('web', [RELATED, BODY], [webBuild]))
+    release(releaseOf('other', [RELATED], [webBuild]))
+    return pinned('web', { Related: [reference('unknown')], Body: [pinned('other', { Related: [reference('authors')] })] })
+  }
+
+  const missingFunction = async (platforms: string[]) => {
+    const requested: string[] = []
+    const documents = { authors: async (id: string) => { requested.push(id); return { id } } }
+    const resolved = await resolveFor(verifierFor(platforms), referringWebs(), documents, platforms)
+    return { resolved, requested }
+  }
+
+  const MISSING = { ok: false, reason: "document-resolver-missing: 'unknown'" }
+
+  it('SDK.RESOLVE-3: a missing function is refused before any is called, with more platforms', async () => {
+    const { resolved, requested } = await missingFunction([WEB, 'wasm'])
+
+    expect(resolved).toEqual(MISSING)
+    expect(requested).toEqual([])
+  })
+
+  it('SDK.RESOLVE-3: with web-esmodule alone the refusal comes before any request', async () => {
+    const { resolved } = await missingFunction([WEB])
+
+    expect(resolved).toEqual(MISSING)
+    expect(asked).toEqual([])
+  })
+
+  it('SDK.RESOLVE-1: the first fault in composition order, with more platforms', async () => {
+    const platforms = [WEB, 'wasm']
+    const pending = new Map<string, (verdict: unknown) => void>()
+    const held = {
+      component: async ({ uid }: { uid: string }) =>
+        await new Promise(resolve => { pending.set(uid, resolve) })
+    } as unknown as Verifier
+    const settle = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 0)) }
+    const tree = holding('web', pinned('first', {}), pinned('second', {}))
+
+    const resolving = resolveFor(held, tree, {}, platforms)
+    resolving.catch(() => {})
+    await settle()
+    pending.get('web')?.(answerTo(releases.get('web/p') as Publication, platforms))
+    await settle()
+    pending.get('second')?.({ valid: false, reason: 'second-fault' })
+    await settle()
+    pending.get('first')?.({ valid: false, reason: 'first-fault' })
+
+    expect(await resolving).toEqual({ ok: false, reason: 'first-fault' })
+  })
+
+  it.fails('SDK.RESOLVE-2: components below another platform are not missing', () => {
+    const under = prebuiltNode('Under')
+    const module = builtFor(dynamicNode('Module', [[under]], [0]), 'wasm')
+    const root = dynamicNode('Root', [[module, prebuiltNode('Beside')]], [0]) as unknown as ResolvedNode
+
+    expect(missingComponents(root, [])).toEqual(['Beside'])
+    expect(componentsUsed(root)).toEqual(['Root', 'Module', 'Under', 'Beside'])
   })
 })

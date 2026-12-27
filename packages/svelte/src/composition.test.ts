@@ -355,3 +355,55 @@ describe('selecting a node in Svelte', () => {
     expect(mounted.target.querySelector('section')?.getAttribute('data-genoa-node')).toBeNull()
   })
 })
+
+describe('a runtime component in Svelte', () => {
+  const moduleNode = () => {
+    const node = dynamicNode('Pixels')
+    return { ...node, executable: { ...node.executable, platform: 'wasm' } }
+  }
+
+  const hoistedWith = async (runtime: unknown) => {
+    const { svelte } = await entry()
+    return await hoistGenoa({ components: svelte(await components(), { runtimes: { wasm: runtime } }) } as never) as any
+  }
+
+  const pixelCanvas = async () => (await import('../test/fixtures/PixelCanvas.svelte')).default
+
+  const holdingModule = () => gallery([moduleNode()], [card('three')])
+
+  it.fails('SDK.FRAMEWORK-1, SDK.RENDER-4: a component is the runtime of a platform', async () => {
+    const genoa = await hoistedWith(await pixelCanvas())
+
+    const { target } = await show(genoa, holdingModule(), { passthrough: { locale: 'cs' } })
+
+    await vi.waitFor(() => expect(target.querySelector('[data-start] canvas')).not.toBeNull())
+    const canvas = target.querySelector('[data-start] canvas')!
+    expect(canvas.getAttribute('data-component')).toBe('Pixels')
+    expect(canvas.getAttribute('data-locale')).toBe('cs')
+    expect(canvas.getAttribute('data-onfailure')).toBe('function')
+  })
+
+  it.fails('SDK.FRAMEWORK-1: a runtime component that throws is reported', async () => {
+    const genoa = await hoistedWith((await import('../test/fixtures/Broken.svelte')).default)
+    const onfailure = vi.fn()
+
+    const { target } = await show(genoa, holdingModule(), { onfailure })
+
+    await vi.waitFor(() => expect(onfailure)
+      .toHaveBeenCalledWith({ component: 'Pixels', reason: 'component-threw: Error: broken' }))
+    expect(textsOf(target, PARTS)).toEqual(['Voyage', 'three'])
+  })
+
+  it.fails('SDK.FRAMEWORK-1: a runtime component goes with its composition', async () => {
+    const genoa = await hoistedWith(await pixelCanvas())
+    const gone = vi.fn()
+    const { target, app } = await show(genoa, holdingModule(), { passthrough: { gone } })
+    await vi.waitFor(() => expect(target.querySelector('canvas')).not.toBeNull())
+
+    app.show(compositionOf(card('fresh')))
+    flushSync()
+
+    await vi.waitFor(() => expect(gone).toHaveBeenCalledTimes(1))
+    expect(target.querySelector('canvas')).toBeNull()
+  })
+})

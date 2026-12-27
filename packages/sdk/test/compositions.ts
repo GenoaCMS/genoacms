@@ -39,6 +39,10 @@ const dynamicNode = (
   }
 })
 
+/** The same node with a build for another platform (SDK.RESOLVE-5). */
+const builtFor = <N extends { executable: object }>(node: N, platform: string): N =>
+  ({ ...node, executable: { ...node.executable, platform } })
+
 const compositionOf = (root: unknown, name = 'home') => ({ ok: true as const, name, root }) as never
 
-export { renderTree, prebuiltNode, dynamicNode, compositionOf }
+export { renderTree, prebuiltNode, dynamicNode, builtFor, compositionOf }

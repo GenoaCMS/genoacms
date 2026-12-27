@@ -4,6 +4,8 @@ import {
 } from './publication.js'
 import * as publications from './publication.js'
 import type { JsonValue } from './canonical.js'
+import { Verifier, publicationPath } from './client.js'
+import * as keys from '../../test/keyManifests.js'
 
 /**
  * Reading a verified payload as a publication.
@@ -448,4 +450,38 @@ describe('the encoding and the flag of an executable', () => {
 
     expect(readPublication(publication({ executables: [{ ...without, ...members }] }))).toEqual({ ok: false, reason })
   })
+})
+
+describe('the order of the platforms a verifier is given', () => {
+  const root = keys.rootKeypair(1)
+  const current = keys.subordinateKeypair(2)
+  const currentId = keys.keyIdOf(current.publicKey)
+
+  const signed = publication({
+    executables: [
+      bundle({ encoding: 'text', platformBound: true }),
+      bundle({ platform: 'wasm', executableCode: 'AA==', encoding: 'base64', platformBound: false })
+    ]
+  })
+
+  const source = keys.recordingSource({
+    [keys.MANIFEST_PATH]: keys.signedManifest(root, {
+      sequence: 3, current: currentId, keys: [keys.entryOf(current, { createdAt: 1 })]
+    } as JsonValue),
+    [keys.keyFilePathOf(currentId)]: keys.keyFileOf(current),
+    [publicationPath('component-1', 'publication-2')]:
+      keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', signed)
+  }).source
+
+  const chosen = async (platforms: string[]): Promise<unknown> => {
+    const verifier = new Verifier({ rootPublicKey: root.publicKey, source, platforms })
+    const verdict = await verifier.component({ uid: 'component-1', publicationId: 'publication-2', type: 'dynamic' })
+    if (verdict === undefined || !verdict.valid) throw new Error(verdict?.reason ?? 'absent')
+    return verdict.value.executable?.platform
+  }
+
+  it.fails('SDK.PUBLICATION-1: the bundle is chosen in the verifier\'s order', async () => {
+    expect(await chosen(['web-esmodule', 'wasm'])).toBe('web-esmodule')
+    expect(await chosen(['wasm', 'web-esmodule'])).toBe('wasm')
+  }, 60_000)
 })
