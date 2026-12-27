@@ -148,6 +148,19 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect(read.attributes).toEqual([expect.objectContaining({ type: 'string', schema: expect.objectContaining({ title: 'heading' }) })])
   })
 
+  it.fails('AGENT.TOOL-31, WASM.SOURCE-1: an agent writes a component for wasm', async () => {
+    const { uid } = await useTool('create_component', { name: `E2E module ${run}`, type: 'dynamic', language: 'typescript' })
+    const source = await useTool('get_component_source', { uid })
+    const web = await useTool('save_component_source', { uid, version: source.version, target: 'web-esmodule', body: "return dom.text('agent')" })
+
+    const saved = await useTool('save_component_source', { uid, version: web.version, target: 'wasm', body: 'return passthrough' })
+    expect(saved.signature).toEqual({ text: 'export default function component (\n  passthrough: Uint8Array\n): Uint8Array {', diagnostics: [] })
+
+    const { publicationId } = await useTool('publish_component', { uid, note: 'by an agent' })
+    const publication = await readObject(`.genoacms/components/public/${uid}/${publicationId}.json`)
+    expect((publication as Parsed).payload.executables.map((build: { platform: string }) => build.platform)).toEqual(['web-esmodule', 'wasm'])
+  })
+
   it('AGENT.J-3a, AGENT.TOOL-9, AGENT.TOOL-10, AGENT.TOOL-11, AGENT.TOOL-15: an agent composes a composition and builds it, and the tree verifies', async () => {
     const card = await publishedPrebuilt(`E2E card ${run}`, [stringAttribute('heading')])
     const section = await publishedPrebuilt(`E2E section ${run}`, [slotAttribute('children', [`E2E card ${run}`])])
