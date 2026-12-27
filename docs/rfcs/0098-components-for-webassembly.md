@@ -2,8 +2,8 @@
 type: rfc
 number: 98
 title: Components for WebAssembly
-status: draft
-commits: []
+status: auditing
+commits: [1910b84b, a26a8985]
 audit: []
 depends: [96, 97]
 architecture: [architecture/wasm.md, architecture/components/publication.md, architecture/contracts/language.md]

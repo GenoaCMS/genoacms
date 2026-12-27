@@ -2,7 +2,7 @@
 type: architecture
 title: Component code and publication
 codes: [CODE, HISTORY, PUBLICATION]
-verified: 8676c224
+verified: a26a8985
 ---
 
 # Component code and publication
@@ -30,10 +30,8 @@ flowchart LR
 | :-- | :-- | :-- |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
-| F-53 | **Code of a component can run without any limit.** Breaks nothing stated: no statement says what the limits are put into. The TypeScript adapter puts them into the entry function. A body that closes that function with a `}` of its own can declare functions after it, and a loop in one of those is not counted: a browser hangs, though the policy sets a ceiling. The security rules (`SAST`) do read that code. It takes the permission to write components. Found 2026-12-27 by a trial before RFC-0098, which fixes it. | open |
-| F-54 | **Some calls inside a component cost nothing.** Breaks nothing stated. The TypeScript adapter counts functions and methods, and leaves out getters, setters, constructors, the first values of fields, and the defaults of parameters. A getter that reads itself twice, 40 levels deep, holds the browser as an endless loop would. It takes the permission to write components. Found 2026-12-27 by an independent check of RFC-0098, which fixes it. | open |
 | F-55 | **A body for the web with a certain regular expression cannot be published, and the author does not see why.** Breaks CONTRACT.LANGUAGE-1, by which an adapter answers with a diagnostic and does not throw. With the flag `v` a class can stand in a class, as in `/[[/]a]/v`. TypeScript 5.9 reads the text up to the first slash after the inner class, so the adapter's own code does not fit in, and it throws instead of answering. Nothing uncounted runs. Older than RFC-0098. Found 2026-12-27 by its review. | open |
-| F-56 | **Code of a component for the web can still reach the page around it, and run without any limit.** Breaks the purpose of the security rules (`SAST-01`, `SAST-02`, `SAST-05`), which no document lists yet. They refuse names one by one, such as `window` and `eval`, and miss others for the same things: `self`, `top`, `parent`, `frames`, `cookieStore`, `sessionStorage`, `location`. So `self['ev' + 'al']('…')` is published and runs. `WebAssembly` is missing too: a loop in its bytes spends nothing. It takes the permission to write components. Older than RFC-0098. Found 2026-12-27 by its second independent check. | open |
+| F-56 | **Code of a component for the web can still reach the page around it, and run without any limit.** Breaks the purpose of the security rules (`SAST-01`, `SAST-02`, `SAST-05`), which no document lists yet. They refuse names one by one, such as `window` and `eval`, and miss others for the same things: `self`, `top`, `parent`, `frames`, `cookieStore`, `sessionStorage`, `location`. So `self['ev' + 'al']('…')` is published and runs. `WebAssembly` is missing too: a loop in its bytes spends nothing. It takes the permission to write components. Older than RFC-0098. Found 2026-12-27 by its second independent check. The author decided the same day: a list of the names a component may use replaces the lists of refused ones, in an RFC of its own after RFC-0100. | open |
 
 ## Specification
 
@@ -203,9 +201,8 @@ The body of a component in TypeScript is what stands inside the function the ada
 is refused by the analysis and by the compilation, for every platform, with a `fatal` diagnostic of the rule `body-closed` at that `}`:
 `A body cannot close the function it stands in. Remove this }.` So the limits, which are put into that function, hold for all of the body.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/sast/closed.test.ts`
 - Level: unit
-- State: new (no RFC yet)
 
 #### COMPONENTS.CODE-10 · What the limits count
 
@@ -217,9 +214,8 @@ In a component in TypeScript built for `web-esmodule`, each of these spends one 
 
 `maxDepth` is how deep those calls may nest. A computed default or first value counts as a call there too. What a function of the browser or of the language does inside is not counted. For `wasm` see `wasm.md` WASM.MODULE-3, and for allocation F-23.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/guards/inject.test.ts`
 - Level: unit
-- State: new (no RFC yet)
 
 ### History
 

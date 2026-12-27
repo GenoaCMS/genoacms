@@ -570,8 +570,8 @@ flowchart LR
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-7 · A component's targets | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-8 · Components from before targets | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-9 · A body stays inside its function (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-10 · What the limits count (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-9 · A body stays inside its function | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-10 · What the limits count | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
@@ -979,14 +979,14 @@ flowchart LR
 | WASM.CONSUMER-1 · Running a composition natively (new) | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.CONSUMER-2 · The game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.CONSUMER-3 · Starting the game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-1 · Calling a module (new) | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-2 · How values are written (new) | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-3 · Limits and faults (new) | integration | WASM.J-1a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-4 · A module reaches nothing (new) | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.MODULE-5 · What a module counts (new) | integration | — | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.SOURCE-1 · The signature of a body (new) | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.SOURCE-2 · What a body may use (new) | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.SOURCE-3 · What the adapter refuses itself (new) | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-1 · Calling a module | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-2 · How values are written | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-3 · Limits and faults | integration | WASM.J-1a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-4 · A module reaches nothing | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-5 · What a module counts | integration | — | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-1 · The signature of a body | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-2 · What a body may use | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-3 · What the adapter refuses itself | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
 | WEBHOOKS.DELIVERY-1 · Delivering an event | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-2 · The delivery record | unit | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-3 · Resending | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |

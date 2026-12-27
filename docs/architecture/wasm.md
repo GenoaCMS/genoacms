@@ -3,7 +3,7 @@ type: architecture
 title: WebAssembly target
 namespace: WASM
 codes: [MODULE, SOURCE, CONSUMER]
-verified: 106b7de0
+verified: a26a8985
 ---
 
 # WebAssembly target
@@ -12,7 +12,7 @@ verified: 106b7de0
 
 A dynamic component can be built for `wasm`: a small binary module that needs no browser and no JavaScript. A
 program in C, a game for example, takes it from the bucket, verifies it and runs it, as a website does with a
-component built for the web. Everything here is decided and not built (issue #70).
+component built for the web. The adapter builds such modules since RFC-0098. A consumer without a browser (CONSUMER) is decided and not built (issue #70).
 
 An author writes the body in TypeScript's syntax, in the strict subset that
 [AssemblyScript](https://www.assemblyscript.org) compiles. The component gets its values, and returns bytes:
@@ -103,9 +103,8 @@ The consumer then does not call `output`.
 Making the instance may run code of the body, for a static field. `output` holds until `input` or `run` is called again. An instance can be called any number of times. Equal values give a new instance an equal result. What a body
 keeps in a static field, its next call in the same instance finds, and a consumer may take a new instance at any time.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/module.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 #### WASM.MODULE-2 · How values are written
 
@@ -124,9 +123,8 @@ The values follow each other in `attributeOrder`, without padding, and `passthro
 A value is what the composition tree holds (COMPONENTS.TREE-3), so `markdown` arrives as HTML, and a reference as its collection and its `id`. The children run first, and their
 results stand in the order of the slot.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/module.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 #### WASM.MODULE-3 · Limits and faults
 
@@ -141,9 +139,8 @@ The ceilings of the security policy (`signing.md` SIGNING.POLICY-1) are built in
 The counts are kept in globals of the module, so a body cannot reach them. To stop is to trap, as WebAssembly calls it, in `input` or in `run`. `run` sets `exhausted` to 0 when it begins. Any other fault, such as reading past the
 end of an array, stops the module with `exhausted` 0 too. An instance that stopped is not called again: the consumer makes a new one. When making the instance stops, there is none, and no `exhausted` to read.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/limits.test.ts`, `packages/language-adapter-ts/src/wasm/source.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 #### WASM.MODULE-4 · A module reaches nothing
 
@@ -151,9 +148,8 @@ A build that would import anything is refused with the fatal diagnostic `wasm-im
 clock, no randomness, no output but its result, and no network. A build for `wasm` is therefore never platform-bound
 (`contracts/language.md` CONTRACT.LANGUAGE-2).
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/source.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 #### WASM.MODULE-5 · What a module counts
 
@@ -162,9 +158,8 @@ to be computed may count two. Reading or writing a field counts nothing.
 
 What a function of the standard library does inside is not counted, as for the web (D-4).
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/limits.test.ts`, `packages/language-adapter-ts/src/wasm/source.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 ### The source
 
@@ -187,9 +182,8 @@ The comment is there for each attribute of that type. There is no `dom` and no `
 Functions, classes, enums, interfaces, types, and each `const` whose value is a number, a text or a boolean written out, belong to the whole module when they stand outside any block of the
 body. So they can use each other in any order, and call themselves. They do not see the attributes, which have to be passed to them.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/descriptor.test.ts`, `packages/language-adapter-ts/src/wasm/source.test.ts`, `packages/language-adapter-ts/src/wasm/package.test.ts`, `packages/core/e2e/mcp.test.ts`
 - Level: integration, e2e
-- State: new (no RFC yet)
 
 #### WASM.SOURCE-2 · What a body may use
 
@@ -207,9 +201,8 @@ its line and column in the body:
 A message about the signature, such as `A function whose declared type is not 'void' must return a value.`, has no line. The security rules (`SAST`)
 hold as for the web, and come first: they refuse `document`, `window` and `eval`, which a module does not have either.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/source.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: integration, e2e
-- State: new (no RFC yet)
 
 #### WASM.SOURCE-3 · What the adapter refuses itself
 
@@ -225,9 +218,8 @@ Five more diagnostics are fatal:
 
 A body also declares no import, as for the web.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/wasm/source.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 ### A consumer without a browser
 

@@ -52,7 +52,7 @@ flowchart LR
 | [`conformance.md`](conformance.md) | CONFORMANCE | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATABASE | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |
 | [`logging.md`](logging.md) | LOGGING | writing durable structured log records, retention | current, RFC-0051 |
-| [`language.md`](language.md) | LANGUAGE | what a language adapter answers for a platform, and whether a build is bound to it | current (RFC-0096); no build for `wasm` yet |
+| [`language.md`](language.md) | LANGUAGE | what a language adapter answers for a platform, and whether a build is bound to it | current (RFC-0096, RFC-0098) |
 | secrets, deployment | — | not specified yet: `packages/contracts/src/<service>/` is the only description | none |
 
 ## Specification

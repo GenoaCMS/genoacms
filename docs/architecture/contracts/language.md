@@ -2,7 +2,7 @@
 type: architecture
 title: The language contract
 codes: [LANGUAGE]
-verified: 7584051c
+verified: a26a8985
 ---
 
 # The language contract
@@ -22,7 +22,7 @@ flowchart LR
   click adapter "../language-adapter-liquid.md"
 ```
 
-No adapter builds for `wasm` yet (issue #70). The type stays in `@genoacms/internal`, and `@genoacms/contracts` exports it
+The TypeScript adapter builds for both ([`wasm.md`](../wasm.md)). The type stays in `@genoacms/internal`, and `@genoacms/contracts` exports it
 ([`adapter-model.md`](adapter-model.md)).
 
 ### Open findings
@@ -85,7 +85,7 @@ no list of them, and knows none by name.
 | `web-esmodule`, TypeScript or Liquid | `true` | it makes DOM nodes, and needs JavaScript |
 | `wasm` | `false` | it imports nothing (`wasm.md` WASM.MODULE-4), so any program can run it |
 
-- Test: `packages/language-adapter-ts/src/index.test.ts`, `packages/language-adapter-liquid/src/module.test.ts`
+- Test: `packages/language-adapter-ts/src/index.test.ts`, `packages/language-adapter-ts/src/wasm/source.test.ts`, `packages/language-adapter-liquid/src/module.test.ts`
 - Level: unit (wanted conformance: there is no suite for language adapters yet)
 
 ## Decisions
