@@ -3,10 +3,11 @@ import { randomBytes } from 'node:crypto'
 import type { Locator, Page } from 'playwright'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { startServer, type RunningServer, type User } from './server'
-import { enabled, removeInstance } from './bucket'
+import { enabled, removeInstance, setPointerBuilds } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
 import { createDocument, deleteDocuments } from './database'
 import { signIn, COOKIE_NAME } from './client'
+import { parse as parseFlatted } from 'flatted'
 import { attributeTypeLabel } from '../src/lib/components/components/utils'
 import type { AttributeType } from '../src/lib/script/components/componentHeader/component/types'
 
@@ -741,6 +742,84 @@ describe.skipIf(!enabled).sequential('compositions through the running server', 
 
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(async () => await nodeMenus(page, WORK_COMPONENT).count(), { timeout: SLOW_MS }).toBe(0)
+    })
+  })
+
+  describe('components that do not fit', () => {
+    const UPPER = `E2EUpper${run}`
+    const THIRD = `E2EThird${run}`
+    const LOWER = `E2ELower${run}`
+    const WASM_ONLY = [{ platform: 'wasm', platformBound: false }]
+    const WEB_ONLY = [{ platform: 'web-esmodule', platformBound: true }]
+    const refusal = (component: string): string =>
+      `compositions/does-not-fit: ${component} cannot stand under ${UPPER}: it has no build for wasm.`
+
+    async function publishedDynamic (page: Page, name: string, slot?: string): Promise<string> {
+      const uid = await register(page, name, 'Code it here')
+      if (slot !== undefined) {
+        await addAttribute(page, 'components', slot)
+        await submitHeader(page)
+      }
+      await publishBody(page, uid, "return 'built'\n")
+      return uid
+    }
+
+    const openPicker = async (page: Page): Promise<Locator> => {
+      await button(page, 'Add component').click()
+      return page.getByRole('dialog', { name: 'Add a new component' })
+    }
+    const offered = (dialog: Locator, name: string): Locator => dialog.getByRole('button', { name, exact: true })
+
+    const storedEntry = async (name: string): Promise<{ contents: { nodes: Record<string, { uid: string, entryReference: string }> } }> =>
+      parseFlatted(await objectText(`.genoacms/compositions/entries/${name}`))
+
+    it.fails('COMPONENTS.J-5f, COMPONENTS.COMPOSITION-25, COMPONENTS.TREE-7: a component does not fit', async () => {
+      const { page } = session
+      const name = `e2e-${run}-fit`
+      const source = `e2e-${run}-fit-source`
+      const upper = await publishedDynamic(page, UPPER, SLOT)
+      const third = await publishedDynamic(page, THIRD)
+      await publishedDynamic(page, LOWER)
+      await setPointerBuilds(upper, WASM_ONLY)
+      await setPointerBuilds(third, WASM_ONLY)
+
+      await createComposition(page, source, LOWER)
+      await page.getByRole('tab', { name: 'Structure' }).click()
+      await page.getByRole('tree').getByRole('button', { name: `Node actions ${LOWER} menu`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Copy' }).click()
+
+      await createComposition(page, name, UPPER)
+      await build(page, name)
+      const tree = await objectText(`.genoacms/compositions/readables/${name}`)
+      const entry = await objectText(`.genoacms/compositions/entries/${name}`)
+
+      const dialog = await openPicker(page)
+      await shown(offered(dialog, THIRD))
+      expect(await offered(dialog, LOWER).count()).toBe(0)
+      await page.keyboard.press('Escape')
+
+      await button(page, 'Paste into slot').click()
+      await reported(page, refusal(LOWER))
+      expect(await nestedCards(page).count()).toBe(0)
+
+      await openComposition(page, name)
+      await nest(page, THIRD)
+      await setPointerBuilds(third, WEB_ONLY)
+      await button(page, 'Save').click()
+      await reported(page, refusal(THIRD))
+      expect(await objectText(`.genoacms/compositions/entries/${name}`)).toBe(entry)
+
+      await setPointerBuilds(third, WASM_ONLY)
+      await openComposition(page, name)
+      await nest(page, THIRD)
+      await pressAndWait(page, 'Save', 'Saved')
+      await setPointerBuilds(third, WEB_ONLY)
+      await openComposition(page, name)
+      await button(page, 'Build').click()
+
+      const node = Object.values((await storedEntry(name)).contents.nodes).find(candidate => candidate.entryReference === third)
+      await reported(page, `${refusal(THIRD)} (node ${node?.uid})`)
+      expect(await objectText(`.genoacms/compositions/readables/${name}`)).toBe(tree)
     })
   })
 })

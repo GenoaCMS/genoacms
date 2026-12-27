@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import { acceptingSlots, rowTarget, siblingTarget, slotTarget, zoneOf, type DragScene } from './treeDrag.js'
+import { SLOT, web, wasm, frame, fitHeaders, fitPublications, contentsOf, tree as branch } from '#lib/script/testing/fitComponents.js'
 
 const MAIN = 'main-uid'
 const ASIDE = 'aside-uid'
@@ -66,5 +67,32 @@ describe('outline drop targets', () => {
     expect(slotTarget(scene('box'), 'root', ASIDE)).toBeUndefined()
     expect(slotTarget(scene('w1'), 'box', ONE)).toBeUndefined()
     expect(siblingTarget(scene('w1'), 'held', 'after')).toBeUndefined()
+  })
+})
+
+describe('outline drop targets and what fits', () => {
+  it.fails('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: a place where the node does not fit is not offered', () => {
+    const contents = contentsOf(branch('root', frame, [
+      branch('dragged', web),
+      branch('w', wasm, [branch('f', frame)]),
+      branch('h', web, [branch('g', frame)])
+    ]))
+    const judging = { dragged: 'dragged', headers: fitHeaders(), contents, publications: fitPublications() }
+
+    for (const uid of ['w', 'f']) {
+      expect(slotTarget(judging, uid, SLOT), uid).toBeUndefined()
+      expect(acceptingSlots(judging, uid), uid).toEqual([])
+      expect(rowTarget(judging, uid, 'into'), uid).toBeUndefined()
+    }
+    for (const zone of ['before', 'after'] as const) {
+      expect(siblingTarget(judging, 'f', zone), zone).toBeUndefined()
+      expect(rowTarget(judging, 'f', zone), zone).toBeUndefined()
+    }
+    for (const uid of ['h', 'g']) {
+      expect(slotTarget(judging, uid, SLOT), uid).toEqual({ parentUid: uid, slotUid: SLOT, position: uid === 'h' ? 1 : 0 })
+      expect(acceptingSlots(judging, uid), uid).toHaveLength(1)
+      expect(rowTarget(judging, uid, 'into'), uid).toBeDefined()
+    }
+    expect(siblingTarget(judging, 'g', 'before')).toEqual({ parentUid: 'h', slotUid: SLOT, position: 0 })
   })
 })

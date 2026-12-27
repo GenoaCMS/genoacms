@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
+import { memory } from '#lib/script/testing/memoryStorage.js'
+import { storeComposition, storedComposition, entryPath, pointerPath } from '#lib/script/testing/componentStorage.js'
+import { SLOT, OTHER_SLOT, web, wasm, frame, split, tree, entryOf, contentsOf, doesNotFit, type Tree } from '#lib/script/testing/fitComponents.js'
+import { storeFitComponents } from '#lib/script/testing/fitStorage.js'
 
 /**
  * Enforcement in the user-facing composition layer.
@@ -133,5 +137,75 @@ describe('setting the webhook URLs', () => {
 
     await set(['compositions:read', 'compositions:publish'])
     expect(calls).toContain('webhooks:home')
+  })
+})
+
+const realService = async () => {
+  vi.doUnmock('./composition.server')
+  vi.doMock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
+  vi.doMock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
+  vi.resetModules()
+  return await importModule('#lib/script/components/composition/user.server.js')
+}
+
+describe('adding and moving where a component does not fit', () => {
+  const ADDED = 'aaaaaaaa-0000-4000-8000-000000000001'
+  const everything = contextWith(['compositions:read', 'compositions:structure_edit', 'compositions:content_edit'])
+  const version = (): string => memory.versionOf(entryPath('fitted')) as string
+  const slotOf = (node: string, slot = SLOT): string[] => storedComposition('fitted').contents.nodes[node].data[slot].value
+
+  beforeEach(() => {
+    memory.clear()
+    storeFitComponents()
+  })
+
+  const store = (root: Tree): void => { storeComposition(entryOf('fitted', root)) }
+
+  const add = async (service: Awaited<ReturnType<typeof realService>>): Promise<unknown> =>
+    await service.addUserChildNode(everything, 'fitted', version(), { parent: 'w', slot: SLOT, componentUID: web.uid })
+
+  const move = async (service: Awaited<ReturnType<typeof realService>>, slot: string): Promise<unknown> =>
+    await service.moveUserNode(everything, 'fitted', version(), { node: 'x', parent: 'w', slot })
+
+  const WEB_UNDER_SPLIT = { code: 'compositions/does-not-fit', message: doesNotFit('web', 'split') }
+
+  it.fails.each([
+    { name: 'web added under wasm', root: tree('root', frame, [tree('w', split)]), act: add },
+    {
+      name: 'web moved under it',
+      root: tree('root', frame, [tree('w', split), tree('x', web)]),
+      act: async (service: Awaited<ReturnType<typeof realService>>) => await move(service, SLOT)
+    }
+  ])('AGENT.TOOL-10, AGENT.TOOL-12, COMPONENTS.COMPOSITION-25: adding and moving a node refuse what does not fit: $name', async ({ root, act }) => {
+    const service = await realService()
+    store(root)
+    const before = memory.text(entryPath('fitted'))
+
+    await expect(act(service)).rejects.toMatchObject(WEB_UNDER_SPLIT)
+
+    expect(memory.text(entryPath('fitted'))).toBe(before)
+  })
+
+  it.each([
+    { name: 'moved to another slot of the same node', root: tree('root', frame, [tree('w', split, [tree('x', web)])]) }
+  ])('AGENT.TOOL-10, AGENT.TOOL-12, COMPONENTS.COMPOSITION-25: adding and moving a node refuse what does not fit: $name', async ({ root }) => {
+    const service = await realService()
+    store(root)
+
+    await move(service, OTHER_SLOT)
+
+    expect([slotOf('w'), slotOf('w', OTHER_SLOT)]).toEqual([[], ['x']])
+  })
+
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-10: the permission is checked before the fit', async () => {
+    const service = await realService()
+    store(tree('root', frame, [tree('w', wasm)]))
+    const contentEditor = contextWith(['compositions:read', 'compositions:content_edit'])
+    const before = memory.reads(pointerPath(wasm.uid))
+
+    await expect(service.saveUserCompositionContents(contentEditor, 'fitted', version(), contentsOf(tree('root', frame, [tree('w', wasm, [tree(ADDED, web)])]))))
+      .rejects.toMatchObject({ permission: 'compositions:structure_edit' })
+
+    expect(memory.reads(pointerPath(wasm.uid))).toBe(before)
   })
 })

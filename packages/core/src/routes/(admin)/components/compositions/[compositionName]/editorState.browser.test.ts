@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Parsed } from '#lib/script/testing/requests.js'
+import { extractSubtreeSnapshot } from '#lib/script/components/composition/summary.js'
+import { SLOT, web, wasm, frame, FIT_COMPONENTS, composableOf, tree, contentsOf, doesNotFit, type Tree } from '#lib/script/testing/fitComponents.js'
+
+const toastError = vi.hoisted(() => vi.fn())
+
+vi.mock('#lib/script/alert.svelte.js', () => ({ toastError, toastSuccess: vi.fn(), toastWarning: vi.fn() }))
 
 const contentsWith = (heading: string): Parsed => ({
   rootNodeUid: 'root',
@@ -65,5 +71,51 @@ describe('the undo steps of unsaved edits', () => {
     const undone = undoneHeadings(editor)
     expect(undone).toHaveLength(50)
     expect(undone.at(-1)).toBe('10')
+  })
+})
+
+const fitEditorOf = async (root: Tree): Promise<Parsed> => {
+  const path = './editorState.svelte'
+  const { CompositionEditorState } = await import(/* @vite-ignore */ path)
+  return new CompositionEditorState({
+    version: 'v1',
+    composition: { name: 'home', previewURL: '', contents: contentsOf(root), history: [], future: [], lastModified: new Date(0).toISOString() },
+    componentSchemas: FIT_COMPONENTS,
+    canUndo: false,
+    canRedo: false,
+    built: false
+  })
+}
+
+const besideWasm = (): Tree => tree('root', frame, [tree('w', wasm), tree('x', web)])
+const misplaced = (): Tree => tree('root', frame, [tree('w', wasm, [tree('x', web)])])
+
+describe('edits that do not fit', () => {
+  beforeEach(() => { toastError.mockReset() })
+
+  it.fails.each([
+    { name: 'add', root: besideWasm, edit: (editor: Parsed) => editor.addChild('w', SLOT, web) },
+    { name: 'move', root: besideWasm, edit: (editor: Parsed) => editor.moveNode('x', 'w', SLOT) },
+    { name: 'duplicate', root: misplaced, edit: (editor: Parsed) => editor.duplicateNode('x') },
+    { name: 'paste', root: besideWasm, edit: (editor: Parsed) => editor.pasteSubtree('w', SLOT, extractSubtreeSnapshot(editor.workingContents, 'x')) }
+  ])('COMPONENTS.COMPOSITION-5, COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: an edit that does not fit changes nothing: $name', async ({ root, edit }) => {
+    const editor = await fitEditorOf(root())
+    editor.mergeComposable(FIT_COMPONENTS.map(composableOf))
+    const before = editor.workingContents
+
+    edit(editor)
+
+    expect(toastError.mock.calls).toEqual([[doesNotFit('web', 'wasm')]])
+    expect(editor.workingContents).toBe(before)
+    expect(editor.localHistory).toEqual([])
+  })
+
+  it('COMPONENTS.COMPOSITION-25: until the list is there the editor does not judge', async () => {
+    const editor = await fitEditorOf(besideWasm())
+
+    const added = editor.addChild('w', SLOT, web)
+
+    expect(editor.workingContents.nodes.w.data[SLOT].value).toEqual([added])
+    expect(toastError).not.toHaveBeenCalled()
   })
 })

@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte'
 import { page } from 'vitest/browser'
 import type { ComponentHeader, ComponentsAttributeType } from '#lib/script/components/componentHeader/component/types.js'
 import type { AttributeData } from '#lib/script/components/composition/entry/types.js'
+import { SLOT, web, wasm, both, old, frame, FIT_COMPONENTS, composableOf, tree, contentsOf, publishAgain, type Tree } from '#lib/script/testing/fitComponents.js'
 
 const mockedPage = vi.hoisted(() => ({
   data: {
@@ -12,6 +13,12 @@ const mockedPage = vi.hoisted(() => ({
   }
 }))
 
+const toastError = vi.hoisted(() => vi.fn())
+
+vi.mock('#lib/script/alert.svelte.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#lib/script/alert.svelte.js')>(),
+  toastError
+}))
 vi.mock('$app/state', () => ({ page: mockedPage }))
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }))
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }))
@@ -170,5 +177,59 @@ describe('the slot component rows', () => {
     }
     expect(page.getByRole('button', { name: /Move (Up|Down)|Add (above|below)/ }).elements()).toHaveLength(0)
     expect(page.getByRole('button', { name: 'Duplicate' }).elements()).toHaveLength(2)
+  })
+})
+
+function openFitSlot (root: Tree, active: string, offered: typeof FIT_COMPONENTS, accepted?: string[]) {
+  const contents = contentsOf(root)
+  mockedPage.data = {
+    composition: { contents, version: 'v1' } as never,
+    version: 'v1',
+    composableComponents: Promise.resolve(offered.map(composableOf))
+  }
+  const slot = contents.nodes[active].data[SLOT] as AttributeData<ComponentsAttributeType>
+  slot.schema = slotData(accepted).schema
+  const editor = new CompositionEditorState({
+    version: 'v1',
+    composition: { name: 'home', previewURL: '', contents, history: [], future: [], lastModified: new Date(0).toISOString() },
+    componentSchemas: FIT_COMPONENTS,
+    canUndo: false,
+    canRedo: false,
+    built: false
+  } as never)
+  editor.nodeUidSource = () => active
+  mounted = mount(Components, {
+    target: document.body,
+    context: new Map([[EDITOR_STATE, editor]]),
+    props: { data: slot, onvalue: () => {} }
+  })
+  flushSync()
+  return editor
+}
+
+const offeredButton = (name: string) => page.getByRole('button', { name, exact: true })
+
+describe('the slot component picker and what fits', () => {
+  it.fails('COMPONENTS.PUBLICATION-7, COMPONENTS.COMPOSITION-25: the picker leaves out what does not fit', async () => {
+    const editor = openFitSlot(tree('root', wasm), 'root', [web, wasm, both, old, frame])
+    const before = editor.workingContents
+
+    await page.getByRole('button', { name: 'Add component' }).click()
+
+    for (const name of ['wasm', 'both', 'old', 'frame']) await expect.element(offeredButton(name)).toBeVisible()
+    await expect.element(offeredButton('web')).not.toBeInTheDocument()
+
+    await offeredButton('old').click()
+
+    await expect.poll(() => toastError.mock.calls).toEqual([[publishAgain('old')]])
+    expect(editor.workingContents).toBe(before)
+  })
+
+  it.fails('COMPONENTS.PUBLICATION-7: the picker says when nothing can run there', async () => {
+    openFitSlot(tree('root', wasm, [tree('f', frame)]), 'f', [web, wasm, frame], ['web'])
+
+    await page.getByRole('button', { name: 'Add component' }).click()
+
+    await expect.element(page.getByText('None of the components this slot accepts can run under wasm.')).toBeVisible()
   })
 })

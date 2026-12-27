@@ -7,6 +7,8 @@ import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
+import { SLOT, web, wasm, old, frame, tree, entryOf, doesNotFit, publishAgain } from '#lib/script/testing/fitComponents.js'
+import { storeFitComponents } from '#lib/script/testing/fitStorage.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
@@ -288,5 +290,29 @@ describe('composition tools and failures', () => {
     expect(outcome.text).not.toContain('robot@project')
     expect(lines.join('\n')).toContain(`[genoacms:mcp] [${errorId}] set_values failed`)
     expect(lines.join('\n')).toContain('robot@project')
+  })
+})
+
+describe('composition tools where a component does not fit', () => {
+  beforeEach(() => {
+    storeFitComponents()
+    storeComposition(entryOf('fitted', tree('root', frame, [tree('w', wasm), tree('x', web)])))
+  })
+
+  const into = () => ({ composition: 'fitted', version: compositionVersion('fitted') })
+
+  it.fails.each([
+    { name: 'old as the root', tool: 'create_composition', args: () => ({ name: 'fresh', component: old.uid }), message: publishAgain('old') },
+    { name: 'old as a child', tool: 'add_node', args: () => ({ ...into(), parent: 'root', slot: SLOT, component: old.uid }), message: publishAgain('old') },
+    { name: 'web added under wasm', tool: 'add_node', args: () => ({ ...into(), parent: 'w', slot: SLOT, component: web.uid }), message: doesNotFit('web', 'wasm') },
+    { name: 'web moved under wasm', tool: 'move_node', args: () => ({ ...into(), node: 'x', parent: 'w', slot: SLOT }), message: doesNotFit('web', 'wasm') }
+  ])('AGENT.TOOL-9, AGENT.TOOL-10, AGENT.TOOL-12: the refusals of COMPONENTS.COMPOSITION-25 reach an agent: $name', async ({ tool, args, message }) => {
+    const before = memory.snapshot()
+
+    const outcome = await callTool(agent, tool, args())
+
+    expect(outcome).toMatchObject({ isError: true, text: message })
+    expect(memory.text(entryPath('fitted'))).toBe(before.get(`${memory.bucket}/${entryPath('fitted')}`))
+    expect(memory.has(entryPath('fresh'))).toBe(false)
   })
 })

@@ -7,6 +7,8 @@ import { signingKey, testKeyResolution } from '#lib/script/testing/signingKeys.j
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 import { verify, type DocumentType } from '#lib/script/signing/envelope.js'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
+import { WEB_BUILD, WASM_BUILD, both, old, never, frame, tree, entryOf } from '#lib/script/testing/fitComponents.js'
+import { storeFitComponents } from '#lib/script/testing/fitStorage.js'
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
@@ -127,6 +129,34 @@ describe('signing a preview grant', () => {
     for (const spelling of [`${publicKey}\n`, ` ${publicKey}`, publicKey.replace(/=+$/, ''), publicKey.replaceAll('+', '-').replaceAll('/', '_')]) {
       expect(spelling).not.toBe(publicKey)
       await expect(issue(spelling)).rejects.toMatchObject({ code: 'compositions/invalid-preview-key' })
+    }
+  })
+})
+
+describe('the builds the grant and a pin carry', () => {
+  beforeEach(() => { storeFitComponents() })
+
+  const answersFor = async (component: typeof both): Promise<Parsed[]> => {
+    const { issueUserPreviewGrant, resolveUserPreviewComponentPin } = await userService()
+    storeComposition(entryOf('fitted', tree('root', component)))
+    const context = await issueUserPreviewGrant(principal(['*']), 'fitted', publicKey)
+    return [context.publications[component.uid], await resolveUserPreviewComponentPin(principal(['*']), component.uid)]
+  }
+
+  it.fails.each([
+    { name: 'both', component: both, builds: [WEB_BUILD, WASM_BUILD] }
+  ])('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-7: the grant and a pin carry the builds of the pointer: $name', async ({ component, builds }) => {
+    for (const answer of await answersFor(component)) expect(answer.builds).toEqual(builds)
+  })
+
+  it.each([
+    { name: 'old', component: old },
+    { name: 'never', component: never },
+    { name: 'frame', component: frame }
+  ])('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-7: the grant and a pin carry the builds of the pointer: $name', async ({ component }) => {
+    for (const answer of await answersFor(component)) {
+      expect(answer.type).toBe(component.type)
+      expect(answer).not.toHaveProperty('builds')
     }
   })
 })

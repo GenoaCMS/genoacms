@@ -3,9 +3,18 @@ import { flushSync, mount, unmount } from 'svelte'
 import { page } from 'vitest/browser'
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 
+type Answer = (input: { result: unknown }) => Promise<void>
+
+const enhanced = vi.hoisted(() => ({ submit: undefined as unknown }))
+const toastError = vi.hoisted(() => vi.fn())
+
+vi.mock('#lib/script/alert.svelte.js', () => ({ toastError, toastSuccess: vi.fn(), alertPending: () => ({ close: () => {} }) }))
 vi.mock('$app/forms', () => ({
   applyAction: vi.fn(),
-  enhance: () => ({ destroy: () => {} })
+  enhance: (_form: unknown, submit: unknown) => {
+    enhanced.submit = submit
+    return { destroy: () => {} }
+  }
 }))
 
 const { default: CreateComposition } = await import('./CreateComposition.svelte')
@@ -64,5 +73,23 @@ describe('the create-composition dialog', () => {
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('Could not load components: bucket down')
     await expect.element(page.getByText('Nothing to compose')).not.toBeInTheDocument()
+  })
+})
+
+describe('the create-composition dialog and a component to publish again', () => {
+  it.fails('COMPONENTS.COMPOSITION-2: the dialog says that a component has to be published again', async () => {
+    const message = 'components/publish-again: Hero was published before components had targets. Publish it again.'
+    openCreateComposition(Promise.resolve([header('c1', 'Hero')]))
+    await page.getByRole('button', { name: 'Create composition' }).click()
+    await expect.element(page.getByRole('option', { name: 'Hero' })).toBeInTheDocument()
+    const answer = async (data: Record<string, string>): Promise<void> => {
+      const submit = enhanced.submit as () => Answer
+      await submit()({ result: { type: 'failure', status: 400, data } })
+    }
+
+    await answer({ reason: 'components/publish-again', message })
+    await answer({ reason: 'compositions/exists' })
+
+    expect(toastError.mock.calls).toEqual([[message], ['Creation failed']])
   })
 })

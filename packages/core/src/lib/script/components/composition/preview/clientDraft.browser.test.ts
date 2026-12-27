@@ -6,6 +6,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { digest, type JsonValue } from '#lib/script/signing/canonical.js'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
+import { WEB_BUILD, WASM_BUILD, web, wasm, both, old, never, frame, fitHeaders, fitPublications, tree, contentsOf, doesNotFit, publishAgain } from '#lib/script/testing/fitComponents.js'
 
 /** COMPONENTS.PREVIEW-3, SDK.PREVIEW-4: what the browser signs, read by the SDK's own verifier. */
 
@@ -153,4 +154,43 @@ describe('the live draft of the browser', () => {
     expect(await verifier.compositionDraft(other.signDraft('home', tree, ISSUED_AT + 500), grant, NOW))
       .toEqual({ valid: false, reason: 'preview-grant-key-mismatch' })
   }, SIGNING_MS)
+})
+
+const fitContext = () => {
+  const published = [...fitPublications()].map(([uid, publication]): [string, object] => {
+    const type = uid === frame.uid ? 'prebuilt' : 'dynamic'
+    return [uid, { type, uid, publicationId: `pub-${uid}`, ...publication }]
+  })
+  const unpublished: [string, object] = [never.uid, { type: 'dynamic' }]
+  return { publications: Object.fromEntries([...published, unpublished]), compositionURLs: {}, storageURLs: {} }
+}
+
+describe('a draft where a component does not fit', () => {
+  const draftOf = async (root: ReturnType<typeof tree>): Promise<Parsed> => {
+    const { buildClientReadableTree } = await clientDraft()
+    return await buildClientReadableTree(contentsOf(root), fitHeaders(), fitContext())
+  }
+
+  it.fails.each([
+    { name: 'a misfit', root: tree('root', frame, [tree('w', wasm, [tree('x', web)])]), message: `${doesNotFit('web', 'wasm')} (node x)` },
+    { name: 'an old', root: tree('root', frame, [tree('o', old)]), message: `${publishAgain('old')} (node o)` }
+  ])('COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a draft is refused as a build is: $name', async ({ root, message }) => {
+    await expect(draftOf(root)).rejects.toMatchObject({ message })
+  })
+
+  it.each([
+    { name: 'a never under wasm', root: tree('w', wasm, [tree('n', never)]) }
+  ])('COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a draft is refused as a build is: $name', async ({ root }) => {
+    const built = await draftOf(root)
+
+    expect(built.data['slot-uid']).toEqual([{ component: 'never', type: 'dynamic', nodeUid: 'n', data: { 'slot-uid': [] } }])
+  })
+
+  it.fails('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-2: the builds are not in the tree of a draft', async () => {
+    expect(fitPublications().get(both.uid)).toEqual({ builds: [WEB_BUILD, WASM_BUILD] })
+
+    const built = await draftOf(tree('b', both))
+
+    expect(Object.keys(built).sort()).toEqual(['component', 'data', 'nodeUid', 'publicationId', 'type', 'uid'])
+  })
 })

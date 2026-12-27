@@ -3,6 +3,7 @@ import { flushSync, mount, unmount, type Component } from 'svelte'
 import { page } from 'vitest/browser'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
+import { web, wasm, frame, fitPublications, contentsOf, tree as branch } from '#lib/script/testing/fitComponents.js'
 import '../../../../../app.css'
 import { EDITOR_STATE } from './editorContext.js'
 
@@ -142,5 +143,38 @@ describe('the composition tree outline', () => {
     await page.getByRole('link', { name: /Section/ }).click()
 
     expect(goto).toHaveBeenCalledWith('/components/compositions/home/root', expect.objectContaining({ shallow: true }))
+  })
+})
+
+describe('the composition tree outline and what fits', () => {
+  it.fails('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: the outline drags by the builds of the list', async () => {
+    const fitted = branch('root', frame, [branch('w', wasm), branch('x', web)])
+    mounted = mount(await component('CompositionTree'), {
+      target: document.body,
+      props: {
+        contents: contentsOf(fitted),
+        componentSchemas: { [frame.uid]: frame, [wasm.uid]: wasm, [web.uid]: web },
+        activeNodeUid: 'root'
+      },
+      context: new Map([[EDITOR_STATE, { moveNode, publications: fitPublications() }]])
+    })
+    flushSync()
+    const row = (uid: string): HTMLElement => document.querySelector(`[data-tree-row="${uid}"]`) as HTMLElement
+    const dataTransfer = new DataTransfer()
+    const drag = (element: HTMLElement, type: string, clientY = 0): boolean =>
+      element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }))
+
+    drag(row('x'), 'dragstart')
+    await new Promise(resolve => setTimeout(resolve))
+    flushSync()
+    const box = row('w').getBoundingClientRect()
+    const isRefused = drag(row('w'), 'dragover', box.top + box.height / 2)
+    flushSync()
+
+    expect(isRefused).toBe(true)
+    expect(row('w').classList.contains('ring-2')).toBe(false)
+    expect(document.querySelectorAll('[data-tree-slot-parent="w"]')).toHaveLength(0)
+    drag(row('w'), 'drop')
+    expect(moveNode).not.toHaveBeenCalled()
   })
 })

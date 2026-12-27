@@ -15,8 +15,11 @@ import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { createAuthContext } from '#lib/script/authorization/context.js'
 import type { Grant } from '#lib/script/authorization/grants.js'
 import { CompositionEditError } from './edits'
+import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { compositionRequest, runCompositionAction } from '#lib/script/testing/compositionCommands.js'
+import { web, wasm, old, never, frame, tree, contentsOf, entryOf, doesNotFit, publishAgain, WEB_BUILD, WASM_BUILD, type Tree } from '#lib/script/testing/fitComponents.js'
+import { storePointer, storeFitComponents, damagePointer } from '#lib/script/testing/fitStorage.js'
 
 vi.mock('$app/server', async () => (await import('#lib/script/testing/compositionCommands.js')).appServerMock)
 vi.mock('#lib/script/storage/providers.server.js', async () => {
@@ -52,7 +55,7 @@ const nodeRoute = await import('../../../../routes/(admin)/components/compositio
 const compositionRemote = await import('../../../../routes/(admin)/components/compositions/[compositionName]/composition.remote') as unknown as Record<string, (argument: unknown) => Promise<Parsed>>
 const { getReadableCompositionTree } = await import('./tree/io.server')
 const { getUserCompositionEntry, generateUserReadableCompositionTree, editUserNode, setUserPreviewURL, setUserValues } = await import('./user.server')
-const { deleteCompositionEntry } = await import('./composition.server')
+const { deleteCompositionEntry, applyCompositionContents, createCompositionIfAbsent } = await import('./composition.server')
 
 const editor = principal(['*'])
 
@@ -932,5 +935,182 @@ describe('setting webhook URLs and telling them', { timeout: 15_000 }, () => {
     stored(['n1'])
     await build()
     expect(receiver.requests).toHaveLength(1)
+  })
+})
+
+const ADDED = 'aaaaaaaa-0000-4000-8000-000000000001'
+const ADDED_AGAIN = 'aaaaaaaa-0000-4000-8000-000000000002'
+const WEB_UNDER_WASM = { code: 'compositions/does-not-fit', message: doesNotFit('web', 'wasm') }
+
+const storeFit = (root: Tree): void => { storeComposition(entryOf('fitted', root)) }
+const saveFit = async (root: Tree): Promise<unknown> =>
+  await applyCompositionContents('fitted', versionOf('fitted'), contentsOf(root), () => {})
+const storedSlot = (uid: string): string[] => storedComposition('fitted').contents.nodes[uid].data['slot-uid'].value
+const pointerReads = (): number[] => [web, wasm, old, frame].map(component => memory.reads(pointerPath(component.uid)))
+
+describe('saving where a component does not fit', () => {
+  beforeEach(() => { storeFitComponents() })
+
+  const upper = tree('w', wasm)
+  const lower = tree('x', web)
+
+  it.fails.each([
+    { name: 'web added under wasm', stored: tree('root', frame, [upper]), sent: tree('root', frame, [tree('w', wasm, [tree(ADDED, web)])]) },
+    { name: 'web moved there', stored: tree('root', frame, [upper, lower]), sent: tree('root', frame, [tree('w', wasm, [lower])]) },
+    {
+      name: 'frame holding web moved there',
+      stored: tree('root', frame, [upper, tree('f', frame, [lower])]),
+      sent: tree('root', frame, [tree('w', wasm, [tree('f', frame, [lower])])])
+    }
+  ])('COMPONENTS.COMPOSITION-25, COMPONENTS.COMPOSITION-4: saving refuses what does not fit: $name', async ({ stored, sent }) => {
+    storeFit(stored)
+    const version = versionOf('fitted')
+    const before = storedComposition('fitted')
+
+    await expect(saveFit(sent)).rejects.toMatchObject(WEB_UNDER_WASM)
+
+    expect(versionOf('fitted')).toBe(version)
+    expect(storedComposition('fitted')).toEqual(before)
+  })
+
+  it.fails('COMPONENTS.COMPOSITION-25: saving is judged by the publications of that moment', async () => {
+    storeFit(tree('root', frame, [upper]))
+
+    storePointer(wasm.uid, [WEB_BUILD])
+    await saveFit(tree('root', frame, [tree('w', wasm, [tree(ADDED, web)])]))
+    expect(storedSlot('w')).toEqual([ADDED])
+
+    storePointer(wasm.uid, [WASM_BUILD])
+    await expect(saveFit(tree('root', frame, [tree('w', wasm, [tree(ADDED, web), tree(ADDED_AGAIN, web)])])))
+      .rejects.toMatchObject(WEB_UNDER_WASM)
+    expect(storedSlot('w')).toEqual([ADDED])
+  })
+
+  it('COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-25: a change elsewhere is saved beside a misfit, reading no pointer', async () => {
+    const misfit = tree('w', wasm, [tree('x', web)])
+    const text = tree('t', hero as ComponentHeader)
+    const first = tree('a', frame)
+    const second = tree('b', frame)
+    storeFit(tree('root', frame, [misfit, text, first, second]))
+    const before = pointerReads()
+    const edited = contentsOf(tree('root', frame, [misfit, text, first, second]))
+    Object.assign(edited.nodes.t.data[HEADING], { value: 'changed' })
+
+    await applyCompositionContents('fitted', versionOf('fitted'), edited, () => {})
+    await saveFit(tree('root', frame, [misfit, first, second]))
+    await saveFit(tree('root', frame, [misfit, second, first]))
+
+    expect(storedSlot('root')).toEqual(['w', 'b', 'a'])
+    expect(pointerReads()).toEqual(before)
+  })
+
+  it('COMPONENTS.COMPOSITION-4: an unrelated damaged pointer does not stop a move', async () => {
+    storeFit(tree('root', frame, [tree('a', frame), tree('x', web), tree('o', old)]))
+    damagePointer(old.uid)
+
+    await saveFit(tree('root', frame, [tree('a', frame, [tree('x', web)]), tree('o', old)]))
+
+    expect(storedSlot('a')).toEqual(['x'])
+  })
+
+  it.fails.each([
+    { name: 'of the moved component', damaged: web },
+    { name: 'of the one above', damaged: wasm }
+  ])('COMPONENTS.COMPOSITION-4: a pointer that cannot be read fails the save it is needed for: $name', async ({ damaged }) => {
+    storeFit(tree('root', frame, [upper, lower]))
+    damagePointer(damaged.uid)
+    const before = memory.snapshot()
+
+    await expect(saveFit(tree('root', frame, [tree('w', wasm, [lower])])))
+      .rejects.toThrow(`Invalid publication record for component ${damaged.uid}`)
+
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it.fails('COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-25: a composition cannot start from a component to publish again', async () => {
+    await expect(createCompositionIfAbsent('fresh', old.uid))
+      .rejects.toMatchObject({ code: 'components/publish-again', message: publishAgain('old') })
+    expect(memory.has(entryPath('fresh'))).toBe(false)
+
+    await createCompositionIfAbsent('fresh', frame.uid)
+    expect(memory.has(entryPath('fresh'))).toBe(true)
+  })
+})
+
+describe('building where a component does not fit', () => {
+  const strict = header('8e9f0a1b-2c3d-4e5f-8a9b-0c1d2e3f4a5b', 'Strict', [attribute.components('strict-slot', 'needed', undefined, { minItems: 1 })])
+  const misfit = tree('w', wasm, [tree('x', web)])
+
+  beforeEach(() => {
+    storeFitComponents()
+    storePublishedComponent(strict)
+  })
+
+  const build = async (): Promise<unknown> =>
+    await generateUserReadableCompositionTree(editor, await getUserCompositionEntry(editor, 'fitted'))
+  const builtObjects = (): Array<string | undefined> => [memory.text(treePath('fitted')), memory.text(buildRecordPath('fitted'))]
+
+  const refusedBuild = async (root: Tree, message: string | RegExp): Promise<void> => {
+    storeFit(tree('root', frame))
+    await build()
+    const before = builtObjects()
+    storeFit(root)
+
+    await expect(build()).rejects.toThrow(message)
+
+    expect(builtObjects()).toEqual(before)
+  }
+
+  const exactly = (message: string): RegExp => new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+
+  it.fails.each([
+    { name: 'a web under a wasm', root: tree('root', frame, [misfit]), message: exactly(`${doesNotFit('web', 'wasm')} (node x)`) },
+    { name: 'an old', root: tree('root', frame, [tree('o', old)]), message: exactly(`${publishAgain('old')} (node o)`) }
+  ])('COMPONENTS.TREE-7: a build refuses a misfit and keeps the old tree: $name', async ({ root, message }) => {
+    await refusedBuild(root, message)
+  })
+
+  it.each([
+    { name: 'both a slot under its minimum and a misfit', root: tree('root', frame, [misfit, tree('s', strict as ComponentHeader)]), message: /^compositions\/slot-under-minimum: s: / }
+  ])('COMPONENTS.TREE-7: a build refuses a misfit and keeps the old tree: $name', async ({ root, message }) => {
+    await refusedBuild(root, message)
+  })
+
+  const FIRST_ID = '33333333-3333-4333-8333-333333333333'
+  const LATER_ID = '44444444-4444-4444-8444-444444444444'
+
+  const changeAfterFirstRead = (first: typeof WEB_BUILD, later: typeof WEB_BUILD): void => {
+    storePointer(wasm.uid, [first], FIRST_ID)
+    const read = memoryProviders.getObject
+    let changed = false
+    vi.spyOn(memoryProviders, 'getObject').mockImplementation(async reference => {
+      const answer = await read(reference)
+      if (!changed && reference.name === pointerPath(wasm.uid)) {
+        changed = true
+        storePointer(wasm.uid, [later], LATER_ID)
+      }
+      return answer
+    })
+  }
+
+  it.fails('COMPONENTS.TREE-7, COMPONENTS.TREE-1: a build judges the publications it pins', async () => {
+    storeFit(misfit)
+
+    changeAfterFirstRead(WEB_BUILD, WASM_BUILD)
+    await build()
+    expect((await getReadableCompositionTree('fitted'))).toMatchObject({ publicationId: FIRST_ID })
+    vi.restoreAllMocks()
+
+    changeAfterFirstRead(WASM_BUILD, WEB_BUILD)
+    await expect(build()).rejects.toThrow(exactly(`${doesNotFit('web', 'wasm')} (node x)`))
+  })
+
+  it('COMPONENTS.TREE-7: a node never published does not stop a build', async () => {
+    storeFit(tree('w', wasm, [tree('n', never)]))
+
+    await build()
+
+    const built = await getReadableCompositionTree('fitted') as Parsed
+    expect(built.data['slot-uid']).toEqual([{ component: 'never', type: 'dynamic', data: { 'slot-uid': [] } }])
   })
 })

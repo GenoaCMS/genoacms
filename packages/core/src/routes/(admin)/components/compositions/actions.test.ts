@@ -8,6 +8,8 @@ import { declareWebhooks, clearDeclarations } from '#lib/script/testing/host.js'
 import { startReceiver, closeReceivers } from '#lib/script/testing/receiver.js'
 import { storeWebhookPolicy } from '#lib/script/testing/webhooks.js'
 import { memorySecrets } from '#lib/script/testing/memorySecrets.js'
+import { old, publishAgain } from '#lib/script/testing/fitComponents.js'
+import { storeFitComponents } from '#lib/script/testing/fitStorage.js'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -269,5 +271,17 @@ describe('webhooks of a composition', () => {
     }, principal(['*']))
 
     expect(answer).toEqual({ status: 200, data: { webhooks: { delivered: [], failed: [{ url: receiver.url, reason: 'status 500' }] } } })
+  })
+})
+
+describe('creating from a component to publish again', () => {
+  it.fails('COMPONENTS.COMPOSITION-2: creating from a component to publish again is answered with its message', async () => {
+    storeFitComponents()
+
+    const refused = await createComposition({ name: 'about', componentUID: old.uid })
+
+    expect(refused).toEqual({ status: 400, data: { reason: 'components/publish-again', message: publishAgain('old') } })
+    expect(await createComposition({ name: 'about', componentUID: draft.uid })).toEqual({ status: 400, data: { reason: 'compositions/unpublished-component' } })
+    expect(memory.has(entryPath('about'))).toBe(false)
   })
 })

@@ -6,7 +6,7 @@ import { parseKeyManifest, findKey } from '../src/lib/script/signing/registry'
 import { keyFilePath, parseKeyFile } from '../src/lib/script/signing/keyFile'
 import { startServer, type RunningServer, type User } from './server'
 import { signIn } from './client'
-import { enabled, removeInstance, whileHeld } from './bucket'
+import { enabled, removeInstance, whileHeld, setPointerBuilds } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, type Session } from './browser'
 
 type Parsed = ReturnType<typeof JSON.parse>
@@ -204,6 +204,31 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect(stale.isError).toBe(true)
     expect(stale.text).toBe(`conflict/modified-since: component ${uid} has changed since version ${read.version}; read it again.`)
     expect((await useTool('get_component', { uid })).name).toBe(`E2E renamed by a person ${run}`)
+  })
+
+  it.fails('AGENT.TOOL-10, COMPONENTS.COMPOSITION-25: an agent cannot add a component where it cannot run', async () => {
+    const published = async (name: string, attributes: unknown[]): Promise<{ uid: string, slot: string }> => {
+      const { uid, version } = await useTool('create_component', { name, type: 'dynamic', language: 'typescript' })
+      await useTool('update_component', { uid, version, name, attributes })
+      const source = await useTool('get_component_source', { uid })
+      await useTool('save_component_source', { uid, version: source.version, target: 'web-esmodule', body: "return 'built'" })
+      await useTool('publish_component', { uid, note: 'e2e' })
+      return { uid, slot: (await useTool('get_component', { uid })).attributes[0]?.uid }
+    }
+    const child = await published(`E2E web child ${run}`, [])
+    const parent = await published(`E2E wasm parent ${run}`, [slotAttribute('children', [`E2E web child ${run}`])])
+    await setPointerBuilds(parent.uid, [{ platform: 'wasm', platformBound: false }])
+    const composition = `e2e-fit-${run}`
+    const { version } = await useTool('create_composition', { name: composition, component: parent.uid })
+    const view = await useTool('get_composition', { name: composition })
+
+    const refused = await callTool('add_node', { composition, version, parent: view.root, slot: parent.slot, component: child.uid })
+
+    expect(refused).toMatchObject({
+      isError: true,
+      text: `compositions/does-not-fit: E2E web child ${run} cannot stand under E2E wasm parent ${run}: it has no build for wasm.`
+    })
+    expect((await useTool('get_composition', { name: composition })).version).toBe(version)
   })
 
   it('AGENT.J-1b, AGENT.ACCOUNT-4: the agent\'s subject cannot sign in on the sign-in page', async () => {
