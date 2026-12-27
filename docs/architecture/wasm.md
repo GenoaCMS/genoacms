@@ -3,7 +3,7 @@ type: architecture
 title: WebAssembly target
 namespace: WASM
 codes: [MODULE, SOURCE, CONSUMER]
-verified: a26a8985
+verified: ae9115bb
 ---
 
 # WebAssembly target
@@ -12,7 +12,8 @@ verified: a26a8985
 
 A dynamic component can be built for `wasm`: a small binary module that needs no browser and no JavaScript. A
 program in C, a game for example, takes it from the bucket, verifies it and runs it, as a website does with a
-component built for the web. The adapter builds such modules since RFC-0098. A consumer without a browser (CONSUMER) is decided and not built (issue #70).
+component built for the web. The TypeScript adapter builds such modules, and a small game in C
+shows what a consumer without a browser does (CONSUMER).
 
 An author writes the body in TypeScript's syntax, in the strict subset that
 [AssemblyScript](https://www.assemblyscript.org) compiles. The component gets its values, and returns bytes:
@@ -237,9 +238,8 @@ Nothing runs before every document has verified. The program asks only for the p
 
 It MAY make the canonical form (SIGNING.ENVELOPE-2) from the document's text, keeping strings and numbers as written. A document that writes them in another way than the CMS is then refused.
 
-- Test: none yet
+- Test: `packages/demo-c/e2e/game.test.ts`, `packages/demo-c/e2e/documents.test.ts`
 - Level: e2e
-- State: new (no RFC yet)
 
 #### WASM.CONSUMER-2 · The game
 
@@ -258,9 +258,8 @@ It MAY make the canonical form (SIGNING.ENVELOPE-2) from the document's text, ke
 A change built in the CMS shows at the next start. A figure without a skin is a plain square of 8 by 8. So is one
 whose skin stops or returns no picture. It is not run again, and its reason is printed once (CONSUMER-3).
 
-- Test: none yet
+- Test: `packages/demo-c/e2e/game.test.ts`, `packages/core/e2e/game.test.ts`
 - Level: e2e
-- State: new (no RFC yet)
 
 #### WASM.CONSUMER-3 · Starting the game
 
@@ -291,9 +290,8 @@ Three reasons after `refused: <path>` are the program's own:
 
 When the memory runs out, the program prints `out-of-memory` and ends with 1. What a document holds is printed with `?` for every control character, U+0000 to U+001F and U+007F to U+009F, so that a name cannot steer the terminal.
 
-- Test: none yet
+- Test: `packages/demo-c/e2e/game.test.ts`, `packages/demo-c/e2e/documents.test.ts`
 - Level: e2e
-- State: new (no RFC yet)
 
 ## Decisions
 

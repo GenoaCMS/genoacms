@@ -2,8 +2,8 @@
 type: rfc
 number: 100
 title: A game in C
-status: draft
-commits: []
+status: auditing
+commits: [c40131a2, ae9115bb]
 audit: []
 depends: [96, 97, 98]
 architecture: [architecture/wasm.md, architecture/demos.md]

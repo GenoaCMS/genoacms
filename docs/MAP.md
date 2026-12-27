@@ -720,7 +720,7 @@ flowchart LR
 | DEMOS.ARTIFACT-3 · The identity that reads the bucket | unit | — | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-1 · The small compositions | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-2 · The voyage site | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
-| DEMOS.CONTENT-3 · The game (new) | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-3 · The game | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-1 · Four sites and two functions | e2e | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential | e2e | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-3 · Building the deployment | integration | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
@@ -976,9 +976,9 @@ flowchart LR
 | STORAGE.BUCKET-5 · The CMS's state is read-only for users | unit, e2e | STORAGE.J-2h | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-6 · Objects read as text are decoded whole | unit | — | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
-| WASM.CONSUMER-1 · Running a composition natively (new) | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.CONSUMER-2 · The game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
-| WASM.CONSUMER-3 · Starting the game (new) | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-1 · Running a composition natively | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-2 · The game | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-3 · Starting the game | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.MODULE-1 · Calling a module | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.MODULE-2 · How values are written | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
 | WASM.MODULE-3 · Limits and faults | integration | WASM.J-1a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |

@@ -289,9 +289,8 @@ same endpoint, token and refusals as CONTENT-2. A `color` is written `#rrggbb`.
 The composition holds a player and three ghosts, each of another colour. The first ghost wears a hat, and the second a crown. Running it again replaces the composition, and
 `demo:game:clean` deletes it, then the components.
 
-- Test: none yet
+- Test: `packages/core/e2e/game.test.ts`
 - Level: e2e
-- State: new (no RFC yet)
 
 ### Deployment
 
