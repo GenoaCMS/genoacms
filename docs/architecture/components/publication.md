@@ -217,6 +217,62 @@ In a component in TypeScript built for `web-esmodule`, each of these spends one 
 - Test: `packages/language-adapter-ts/src/guards/inject.test.ts`
 - Level: unit
 
+#### COMPONENTS.CODE-11 · Names a component for the web may use
+
+A body in TypeScript for `web-esmodule` uses the parameters of its signature (CODE-3), what it declares itself, and these names:
+
+| Group | Names |
+| :-- | :-- |
+| values | `undefined`, `NaN`, `Infinity` |
+| basics | `Object`, `Array`, `String`, `Number`, `Boolean`, `Symbol`, `BigInt`, `Math`, `JSON`, `Date`, `Intl`, `RegExp`, `Map`, `Set`, `WeakMap`, `WeakSet`, `Promise` |
+| errors | `Error`, `TypeError`, `RangeError` |
+| bytes | `ArrayBuffer`, `DataView`, `Int8Array`, `Uint8Array`, `Uint8ClampedArray`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array`, `BigUint64Array` |
+| functions | `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `encodeURI`, `decodeURI`, `encodeURIComponent`, `decodeURIComponent`, `structuredClone`, `atob`, `btoa` |
+| text, addresses | `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder` |
+| time | `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `requestAnimationFrame`, `cancelAnimationFrame`, `queueMicrotask`, `performance` |
+| page | `Node`, `Element`, `HTMLElement`, `SVGElement`, each name of the form `HTML…Element` or `SVG…Element`, `Event`, `CustomEvent`, `IntersectionObserver`, `ResizeObserver`, `matchMedia` |
+| drawing | `Path2D`, `ImageData` |
+| other | `console`, `crypto` |
+
+Any other name is refused with a `fatal` diagnostic where it stands, once for each use. The first matching row decides it:
+
+| Name | `rule` | `message` |
+| :-- | :-- | :-- |
+| `eval`, `Function` | `SAST-01` | `"<name>" turns text into code, so what runs is not what was signed. It is not available to a component.` |
+| `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `Worker`, `SharedWorker`, `Image`, `importScripts` | `SAST-05` | `"<name>" reaches the network directly. Use the data bridge, which checks a request against the origins this instance allows.` |
+| `require`, called | `SAST-04` and `SAST-06` | those of `import()`, with its argument as written |
+| any other | `SAST-02` | `"<name>" is not declared here, and is not a name a component may use. A component gets everything else as a parameter.` |
+
+In a message the name stands between backticks. A name in a type is not counted, since nothing of a type runs. A declaration that leaves nothing in the build,
+such as `declare const self: any` or a function without a body, declares nothing. In `HTML…Element` the middle is ASCII letters, the first of them a capital.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0101)
+
+#### COMPONENTS.CODE-12 · What a component may not reach or change
+
+In a body in TypeScript, for every platform, each of these is a `fatal` diagnostic:
+
+| What the body does | `rule` |
+| :-- | :-- |
+| reads `constructor` or `__proto__` | `SAST-03` |
+| reads `ownerDocument` or `defaultView`, which lead from a node to the page | `SAST-02` |
+| changes a member of a parameter of the signature, at any depth, or calls a method on one that changes an array | `SAST-11` |
+| changes a member of a name CODE-11 allows, at any depth, such as `Array.prototype.map` | `SAST-03` |
+| gives one of those two to `Object.assign`, `Object.defineProperty` or `Object.defineProperties` as the object to change | the rule of its row |
+| reads `setPrototypeOf` of `Object` | `SAST-03` |
+
+A member is **read** as `a.b`, as `a['b']` with the name written out, or in a pattern, `const { b } = a`. It is **changed** by an assignment of any kind, also one
+through a pattern or the head of a `for`, by `++` and `--`, and by `delete`. Comparing it changes nothing. The body's own functions may change what they are given.
+
+These rules see what is written where it stands, and follow no value (D-52). So `a['constr' + 'uctor']` is not refused, though it reaches the page. Nor is a change to a parameter through another variable,
+or to what `Object.getPrototypeOf` answers.
+
+- Test: none yet
+- Level: unit
+- State: new (RFC-0101)
+
 ### History
 
 #### COMPONENTS.HISTORY-1 · Undo and redo
@@ -443,6 +499,7 @@ Read a decision's reasons before changing a statement it names.
 | D-30 | A dynamic component's parameter is its prop name, or nothing | CODE-3, PUBLICATION-1 | [why](publication.background.md#d-30) |
 | D-46 | A dynamic component's language is chosen when it is created, and never changes | CODE-6 | [why](publication.background.md#d-46) |
 | D-49 | A component is built for several targets, each from a body of its own | CODE-7, CODE-8, PUBLICATION-8 | [why](publication.background.md#d-49) |
+| D-52 | The rules for TypeScript stop mistakes and direct use. Whoever needs more uses Liquid | CODE-11, CODE-12 | [why](publication.background.md#d-52) |
 
 ## Scenarios
 

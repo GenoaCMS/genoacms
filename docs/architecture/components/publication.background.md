@@ -94,6 +94,22 @@ set of fields, and each consumer gets the build it can run.
 publication never lacks a target it says it has. A component published before has to be published again, and
 its undo history is lost. Its code stays (U-32).
 
+### D-52
+
+**The rules for TypeScript stop mistakes and direct use. Whoever needs more uses Liquid (CODE-11, CODE-12).**
+
+```ts
+self.location.href                          // refused: self is not on the list
+const reach = (() => 0)['constr' + 'uctor']  // not refused: no rule sees a name that is not written
+```
+
+*Why:* a list of refused names always misses some, as F-56 shows, and each browser adds more. A list of allowed names misses none. It is also
+short enough to read. But no list sees a name that is put together while the component runs. To refuse that, every `list[key]` would have to be refused too, and much
+ordinary code with it. A template in Liquid cannot express any of it (`language-adapter-liquid.md` LIQUID.ADAPTER-6), so the stronger guarantee is there already,
+as a choice of the component's language (CODE-6). The author decided so on 2026-12-27.
+*Cost:* the permission to write a component in TypeScript means trusting that person with the pages that show it. A name the list lacks needs a new release of
+the adapter, and a component that used one has to be corrected before it is published again.
+
 ## Closed findings
 
 | # | Finding | State |

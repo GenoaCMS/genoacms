@@ -199,8 +199,8 @@ its line and column in the body:
 | memory by its address, such as `load`, `i32.store`, `memory`, `changetype` or `unchecked` | `Operation is unsafe.` |
 | `try` and `catch` | `Not implemented: Exceptions` |
 
-A message about the signature, such as `A function whose declared type is not 'void' must return a value.`, has no line. The security rules (`SAST`)
-hold as for the web, and come first: they refuse `document`, `window` and `eval`, which a module does not have either.
+A message about the signature, such as `A function whose declared type is not 'void' must return a value.`, has no line. The security rules (`SAST`,
+`components/publication.md` COMPONENTS.CODE-12) hold as for the web, and come first. The list of allowed names (COMPONENTS.CODE-11) is for the web alone: here the compiler refuses a name it does not know. The rules still refuse first `eval`, `Function`, the names of the network, `globalThis`, `window`, `global`, `process`, `localStorage`, `document`, `navigator` and `arguments`.
 
 - Test: `packages/language-adapter-ts/src/wasm/source.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: integration, e2e
