@@ -47,7 +47,7 @@ describe('the actor', () => {
 describe('the error code', () => {
   it('ACTIVITY.LOG-1: errorCodeOf extracts coded prefixes and falls back to error', () => {
     expect(errorCodeOf(new Error('conflict/modified-since: details'))).toBe('conflict/modified-since')
-    expect(errorCodeOf(new Error("permission-denied: 'u1' lacks pages:read"))).toBe('permission-denied')
+    expect(errorCodeOf(new Error("permission-denied: 'u1' lacks compositions:read"))).toBe('permission-denied')
     expect(errorCodeOf(new Error('Something broke'))).toBe('error')
     expect(errorCodeOf(new Error('UPPER/case: x'))).toBe('error')
     expect(errorCodeOf(new Error('collection/not-found'))).toBe('collection/not-found')

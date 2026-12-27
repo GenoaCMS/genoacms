@@ -33,10 +33,10 @@ vi.mock('./publication/io.server', async (importOriginal) => ({
   deleteComponentPublications: async () => {}
 }))
 
-vi.mock('./page/tree/dependents.server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./page/tree/dependents.server')>(),
+vi.mock('./composition/tree/dependents.server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./composition/tree/dependents.server')>(),
   requireNoPublishedDependents: async () => {},
-  listPagesPinning: async () => []
+  listCompositionsPinning: async () => []
 }))
 
 vi.mock('./componentHeader/io.server', () => ({
@@ -98,7 +98,7 @@ describe('what registering demands', () => {
 
   it('COMPONENTS.CATALOG-11: is not implied by being able to describe a component, or to write code', async () => {
     // Registering is a component's existence. Neither adjusting an existing component's shape nor
-    // holding the key to its source is a licence to add components pages can then be built on.
+    // holding the key to its source is a licence to add components compositions can then be built on.
     for (const permission of ['components:modify', 'components:code', 'components:read'] as const) {
       await expect(
         registerUserComponent(contextWith([permission]), { name: 'Nothing', type: 'prebuilt' })

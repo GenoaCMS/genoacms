@@ -1,7 +1,7 @@
 # `@genoacms/core`
 
 The GenoaCMS application: the SvelteKit app that editors sign in to, with collections, storage,
-components, pages, publication, authorization and agent access. It runs on the infrastructure you
+components, compositions, publication, authorization and agent access. It runs on the infrastructure you
 already have, through adapters for each service.
 
 Core is not imported as a library. A project installs it, describes itself in a config, and the

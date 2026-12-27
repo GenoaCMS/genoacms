@@ -77,8 +77,8 @@ reporting attributes would be reporting back what it had just been handed.
 
 What went with it was a live hazard, not merely redundant work: re-derivation produced fresh
 attributes on every publication, which had to be rematched to the stored ones **by parameter name**
-to preserve each attribute's uid. A page node holds that uid, so a match that failed detached every
-page using the attribute — silently.
+to preserve each attribute's uid. A composition node holds that uid, so a match that failed detached every
+composition using the attribute — silently.
 :::
 
 ### `emitSignature`

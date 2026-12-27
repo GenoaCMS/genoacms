@@ -13,7 +13,7 @@ import { transform } from 'esbuild'
  * ## A component brings its own code and nothing else
  *
  * **Every value import is refused.** A component may not pull in another component — nesting is
- * arranged on the page through slot attributes, so no import graph between components exists and
+ * arranged on the composition through slot attributes, so no import graph between components exists and
  * cycles are impossible by construction — and it may not pull in a package either.
  *
  * Refusing packages is the part worth justifying, because it costs authors convenience. What the CMS
@@ -105,7 +105,7 @@ const unsupportedPlatform = (platform: ExecutablePlatform): Diagnostic => ({
  * An empty module is a failure, not a success with nothing in it.
  *
  * A source of only comments compiles cleanly to no code at all. Publishing that would give every
- * page using the component a signed artifact that renders nothing, and the signature would say it
+ * composition using the component a signed artifact that renders nothing, and the signature would say it
  * was intended.
  */
 const emptyOutput = (): Diagnostic => ({

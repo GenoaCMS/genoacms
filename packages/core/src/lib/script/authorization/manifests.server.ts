@@ -20,7 +20,7 @@ import type { JsonValue } from '#lib/script/signing/canonical.js'
  * Storage of the authorization manifests in the primary private bucket.
  *
  * These are CMS-internal objects, not user-facing bucket contents, so no `storage:bucket:*`
- * permission is demanded here — a copywriter saving a page must not need bucket-write. The
+ * permission is demanded here — a copywriter saving a composition must not need bucket-write. The
  * permission governing who may change roles and users is `config:roles:manage` /
  * `config:users:manage`, and it belongs to the configuration service that calls these functions.
  *

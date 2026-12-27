@@ -18,14 +18,14 @@ import {
 import type { HistoryDepth } from './editing.server'
 import { deleteComponentPublications } from '../publication/io.server'
 import { NoSuchComponentError } from '../editor/errors'
-import { listPagesPinning, requireNoPublishedDependents } from '../page/tree/dependents.server'
-import type { ComponentDependents } from '../page/tree/dependents.server'
+import { listCompositionsPinning, requireNoPublishedDependents } from '../composition/tree/dependents.server'
+import type { ComponentDependents } from '../composition/tree/dependents.server'
 
 /**
  * Prebuilt component operations performed **by a user**.
  *
- * `io.server` is the primary service and stays unprivileged: `page/entry/index.ts` reads component
- * headers while deserializing page nodes, which happens during rendering rather than in response to
+ * `io.server` is the primary service and stays unprivileged: `composition/entry/index.ts` reads component
+ * headers while deserializing composition nodes, which happens during rendering rather than in response to
  * a user's action on the catalog.
  *
  * Content permissions are **instance-scoped** — the architecture defines no per-component grants —
@@ -80,7 +80,7 @@ const requirePrebuilt = async (reference: ComponentHeaderReference): Promise<Com
  *
  * `register` rather than `modify`, and the same permission deletion demands: a principal who may
  * adjust an existing component's attributes is not thereby allowed to add components to the catalog
- * that pages can then be built on.
+ * that compositions can then be built on.
  *
  * **Prebuilt only.** A dynamic component is registered through `registration.server.ts`, which
  * routes it to the editor's service so that its source definition is created too and
@@ -103,7 +103,7 @@ const registerUserComponentHeader = async (
  * **The listing is not filtered.** It was narrowed to prebuilt components when the catalog could
  * destroy a dynamic one through the wrong service; the answer to that is the refusal on each write
  * below, not a shorter list. Filtering hid components that exist, and it hid them from every reader
- * of this function — including the page editor's component picker, where it meant **no page could be
+ * of this function — including the composition editor's component picker, where it meant **no composition could be
  * rooted in a component authored in the CMS at all**.
  *
  * Describing both kinds in one place is the point of the registrar: a component's kind decides what
@@ -194,7 +194,7 @@ const redoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHea
  *
  * Gated on `register` rather than `modify`: removal is the inverse of registration, so a principal
  * who may not add a component may not delete one either. Letting `modify` cover it would mean a role
- * meant to edit attributes could destroy a component that pages depend on.
+ * meant to edit attributes could destroy a component that compositions depend on.
  */
 /**
  * Removes a prebuilt component, and everything it published.
@@ -207,26 +207,26 @@ const redoUserComponentHeader = async (ctx: AuthContext, reference: ComponentHea
 /**
  * What a deletion would break, for the confirmation to name.
  *
- * **On `components:register`, the permission that deletes**, rather than on `pages:read`. That is a
- * deliberate crossing of the two domains and worth the sentence: this is not a page-reading feature
+ * **On `components:register`, the permission that deletes**, rather than on `compositions:read`. That is a
+ * deliberate crossing of the two domains and worth the sentence: this is not a composition-reading feature
  * that happens to be useful here, it is part of the deletion act — the impact of a thing the
  * principal is about to do, computed from documents the CMS already holds.
  *
- * Gating it on `pages:read` would have been the tidier line and would have made the warning useless:
- * a principal holding component permissions and not page ones is exactly who deletes components, and
+ * Gating it on `compositions:read` would have been the tidier line and would have made the warning useless:
+ * a principal holding component permissions and not composition ones is exactly who deletes components, and
  * they would have been shown an empty list rather than told they could not be shown one. An empty
  * list that means "you may not see this" is indistinguishable from one that means "nothing depends
  * on it", and the two lead to opposite decisions.
  *
- * What it discloses is page *names*, to someone who can already delete the components those pages
+ * What it discloses is composition *names*, to someone who can already delete the components those compositions
  * are built from.
  */
-const listUserPagesPinningComponent = async (
+const listUserCompositionsPinningComponent = async (
   ctx: AuthContext,
   reference: ComponentHeaderReference
 ): Promise<ComponentDependents> => {
   requirePermission(ctx, 'components:register')
-  return await listPagesPinning(reference)
+  return await listCompositionsPinning(reference)
 }
 
 const deleteUserComponentHeader = async (ctx: AuthContext, name: string) =>
@@ -255,5 +255,5 @@ export {
   undoUserComponentHeader,
   redoUserComponentHeader,
   deleteUserComponentHeader,
-  listUserPagesPinningComponent
+  listUserCompositionsPinningComponent
 }

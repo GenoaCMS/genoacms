@@ -4,7 +4,7 @@ type Json = Record<string, Parsed>
 
 const LINK_ITEMS = {
   type: 'object',
-  properties: { isExternal: { type: 'boolean' }, url: { type: ['string', 'null'] }, pageName: { type: ['string', 'null'] } },
+  properties: { isExternal: { type: 'boolean' }, url: { type: ['string', 'null'] }, compositionName: { type: ['string', 'null'] } },
   required: ['isExternal']
 }
 
@@ -79,7 +79,7 @@ function node (uid: string, of: Json, values: Json = {}): Json {
   }
 }
 
-function pageEntry (name: string, root: string, nodes: Json[]): Json {
+function compositionEntry (name: string, root: string, nodes: Json[]): Json {
   return {
     name,
     previewURL: '',
@@ -90,4 +90,4 @@ function pageEntry (name: string, root: string, nodes: Json[]): Json {
   }
 }
 
-export { attribute, header, node, pageEntry }
+export { attribute, header, node, compositionEntry }

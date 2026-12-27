@@ -75,7 +75,7 @@ describe('building a publication', () => {
 
   it('COMPONENTS.PUBLICATION-4: carries the bundles as a list', () => {
     // A list rather than one bundle, so a second target is an extra element rather than a second
-    // signed format — and so a page never has to pin a platform.
+    // signed format — and so a composition never has to pin a platform.
     const publication = build({}, [bundle()])
 
     expect(publication.executables).toHaveLength(1)

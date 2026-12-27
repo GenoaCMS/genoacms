@@ -27,7 +27,7 @@
    * it too, and it signs the header as well as the code — so it belongs to the registrar, which is
    * the one surface both kinds share.
    *
-   * What is here is drafting, with the same lifecycle the registrar and the page editor have:
+   * What is here is drafting, with the same lifecycle the registrar and the composition editor have:
    * **edit, undo, redo, save**. That lifecycle is what replaced commits. Undo and redo step through
    * *saved* states, so they are only as useful as the saves are deliberate — which is why the
    * autosave went with them.

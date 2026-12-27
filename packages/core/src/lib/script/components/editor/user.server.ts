@@ -1,5 +1,5 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
-import { requireNoPublishedDependents } from '../page/tree/dependents.server'
+import { requireNoPublishedDependents } from '../composition/tree/dependents.server'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { Component, ComponentDefinition, ComponentReference } from './types'
@@ -33,7 +33,7 @@ import {
  * Dynamic component operations performed **by a user**.
  *
  * The module beside this one is the primary service and stays unprivileged, matching the split used
- * by storage, database, prebuilt components and pages: the CMS reads and writes its own component
+ * by storage, database, prebuilt components and compositions: the CMS reads and writes its own component
  * state during bootstrap and compilation, before any principal exists.
  *
  * Every export here takes an `AuthContext` first and checks a permission before delegating, so
@@ -51,7 +51,7 @@ import {
  *
  * - `components:register` — a component's **existence**: creating one, and deleting it. Deleting
  *   destroys the source and every publication outright, which no amount of authoring should imply,
- *   and creating brings a component into the catalog that pages can then be built on. It is the same
+ *   and creating brings a component into the catalog that compositions can then be built on. It is the same
  *   permission that registers a component whose code lives in the consuming application, because
  *   existence is the same act for both kinds.
  * - `components:code` — **everything a component's source is**: reading it, writing the draft, and

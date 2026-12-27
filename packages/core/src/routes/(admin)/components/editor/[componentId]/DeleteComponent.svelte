@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Button, Input, Label, Modal } from '#lib/components/ui/index.js'
-    import PagesPinningComponent from '#lib/components/components/PagesPinningComponent.svelte'
+    import CompositionsPinningComponent from '#lib/components/components/CompositionsPinningComponent.svelte'
     import { toastError, toastSuccess } from '#lib/script/alert.svelte.js'
     import { deleteComponentRemote } from './delete.remote.js'
     import { goto } from '$app/navigation'
@@ -53,7 +53,7 @@
       <!-- Rendered only while the dialog is open: the scan reads every published tree, which is the
            right price for a warning somebody is about to act on and the wrong one for a page load. -->
       {#if isModalOpen}
-        <PagesPinningComponent {uid} />
+        <CompositionsPinningComponent {uid} />
       {/if}
       <form
         {...enhance}

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, pageEntry, node } from '#lib/script/testing/components.js'
-import { storeComponent, storePublication, storePage, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, storedHeader, storedDefinition, readFlatted } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, compositionEntry, node } from '#lib/script/testing/components.js'
+import { storeComponent, storePublication, storeComposition, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, storedHeader, storedDefinition, readFlatted } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
 import { stringify as stringifyFlatted } from 'flatted'
 import { sign } from '#lib/script/signing/envelope.js'
@@ -22,7 +22,7 @@ vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import
 const { createComponent: createComponentCommand } = await import('../../../routes/(admin)/components/registrar/create.remote')
 const { saveComponentRemote: saveComponentForm } = await import('../../../routes/(admin)/components/editor/[componentId]/save.remote')
 const { deleteComponentRemote: deleteComponentForm } = await import('../../../routes/(admin)/components/editor/[componentId]/delete.remote')
-const { pagesPinningComponent: pagesPinningQuery } = await import('./dependents.remote')
+const { compositionsPinningComponent: compositionsPinningQuery } = await import('./dependents.remote')
 const { updateComponent: updateComponentCommand } = await import('../../../routes/(admin)/components/registrar/[componentId]/update.remote')
 const registrarList = await import('../../../routes/(admin)/components/registrar/+page.server')
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
@@ -36,7 +36,7 @@ const call = async (fn: unknown, argument: unknown): Promise<Parsed> => await (f
 const createComponent = async (argument: unknown) => await call(createComponentCommand, argument)
 const saveComponentRemote = async (argument: unknown) => await call(saveComponentForm, argument)
 const deleteComponentRemote = async (argument: unknown) => await call(deleteComponentForm, argument)
-const pagesPinningComponent = async (uid: string) => await call(pagesPinningQuery, uid)
+const compositionsPinningComponent = async (uid: string) => await call(compositionsPinningQuery, uid)
 
 const everything = principal(['*'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -62,7 +62,7 @@ function storeEverythingOf (stored: Parsed): void {
 }
 
 function storeTree (name: string, root: Parsed): void {
-  memory.set(`.genoacms/pages/readables/${name}`, JSON.stringify({ ...sign('genoacms.pageTree.v1', root, signingKey), payload: root }))
+  memory.set(`.genoacms/compositions/readables/${name}`, JSON.stringify({ ...sign('genoacms.compositionTree.v1', root, signingKey), payload: root }))
 }
 
 const pinning = (uid: string, children: Parsed[] = []): Parsed => ({
@@ -245,7 +245,7 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('COMPONENTS.CATALOG-9: a published page pinning the component refuses the deletion with components/in-use, naming the pages, and nothing is removed', async () => {
+  it('COMPONENTS.CATALOG-9: a published composition pinning the component refuses the deletion with components/in-use, naming the compositions, and nothing is removed', async () => {
     storeEverythingOf(card)
     storeTree('home', pinning(card.uid))
     storeTree('about', other([pinning(card.uid)]))
@@ -266,9 +266,9 @@ describe('deleting a component', () => {
     expect(remains(hero.uid)).not.toEqual([])
   })
 
-  it('COMPONENTS.CATALOG-9: a current draft page referencing the component refuses the deletion with components/in-use, and nothing is removed', async () => {
+  it('COMPONENTS.CATALOG-9: a current draft composition referencing the component refuses the deletion with components/in-use, and nothing is removed', async () => {
     storeEverythingOf(card)
-    storePage(pageEntry('sketch', 'n1', [node('n1', card)]))
+    storeComposition(compositionEntry('sketch', 'n1', [node('n1', card)]))
     const before = memory.snapshot()
 
     const outcome = await runAction(registrarOne.actions, 'delete', {}, { auth: everything, params: { componentId: card.uid } })
@@ -359,20 +359,20 @@ describe('deleting a component', () => {
   })
 })
 
-describe('the pages that pin a component', () => {
-  it('COMPONENTS.CATALOG-10: every published page and current draft entry with a node of the component at any depth is reported with its node count', async () => {
+describe('the compositions that pin a component', () => {
+  it('COMPONENTS.CATALOG-10: every published composition and current draft entry with a node of the component at any depth is reported with its node count', async () => {
     storeComponent(card)
     storeTree('shallow', pinning(card.uid))
     storeTree('deep', other([other([pinning(card.uid), pinning(card.uid)]), pinning(card.uid)]))
     storeTree('elsewhere', other([pinning('another-component')]))
-    storePage(pageEntry('draft-only', 'n1', [node('n1', card)]))
-    storePage(pageEntry('draft-elsewhere', 'n1', [node('n1', hero)]))
+    storeComposition(compositionEntry('draft-only', 'n1', [node('n1', card)]))
+    storeComposition(compositionEntry('draft-elsewhere', 'n1', [node('n1', hero)]))
 
-    const answer = await pagesPinningComponent(card.uid)
+    const answer = await compositionsPinningComponent(card.uid)
 
     expect(answer.status).toBe('success')
     expect(answer.unreadable).toEqual([])
-    expect([...answer.pages].sort((a: Parsed, b: Parsed) => a.name.localeCompare(b.name))).toEqual([
+    expect([...answer.compositions].sort((a: Parsed, b: Parsed) => a.name.localeCompare(b.name))).toEqual([
       { name: 'deep', nodes: 3 },
       { name: 'draft-only', nodes: 1 },
       { name: 'shallow', nodes: 1 }
@@ -382,20 +382,20 @@ describe('the pages that pin a component', () => {
   it('COMPONENTS.CATALOG-10: a tree that does not verify is reported unreadable and does not refuse a deletion', async () => {
     storeEverythingOf(card)
     storeTree('good', pinning('another-component'))
-    const tampered = JSON.stringify({ ...sign('genoacms.pageTree.v1', pinning('another-component'), signingKey), payload: pinning(card.uid) })
-    memory.set('.genoacms/pages/readables/tampered', tampered)
+    const tampered = JSON.stringify({ ...sign('genoacms.compositionTree.v1', pinning('another-component'), signingKey), payload: pinning(card.uid) })
+    memory.set('.genoacms/compositions/readables/tampered', tampered)
 
-    const answer = await pagesPinningComponent(card.uid)
+    const answer = await compositionsPinningComponent(card.uid)
 
-    expect(answer).toEqual({ status: 'success', pages: [], unreadable: ['tampered'] })
+    expect(answer).toEqual({ status: 'success', compositions: [], unreadable: ['tampered'] })
     expect(await runAction(registrarOne.actions, 'delete', {}, { auth: everything, params: { componentId: card.uid } })).toMatchObject({ status: 307 })
   })
 
   it('COMPONENTS.CATALOG-10: a tree that cannot be read is reported unreadable', async () => {
     storeComponent(card)
-    memory.set('.genoacms/pages/readables/garbled', 'not json')
+    memory.set('.genoacms/compositions/readables/garbled', 'not json')
 
-    const answer = await pagesPinningComponent(card.uid)
+    const answer = await compositionsPinningComponent(card.uid)
 
     expect(answer.unreadable).toEqual(['garbled'])
   })
@@ -403,9 +403,9 @@ describe('the pages that pin a component', () => {
   it('COMPONENTS.CATALOG-10: a failure is answered as fail with empty lists', async () => {
     request.locals = { auth: principal(['components:read']) }
 
-    const answer = await pagesPinningComponent(card.uid)
+    const answer = await compositionsPinningComponent(card.uid)
 
-    expect(answer).toEqual({ status: 'fail', text: expect.any(String), pages: [], unreadable: [] })
+    expect(answer).toEqual({ status: 'fail', text: expect.any(String), compositions: [], unreadable: [] })
   })
 })
 
@@ -576,6 +576,6 @@ describe('where everything is stored', () => {
     expect(memory.text(headerPath(dynamic.uid))!.startsWith('{')).toBe(true)
     expect(memory.text(definitionPath(dynamic.uid))!.startsWith('[')).toBe(true)
     expect(pointerPath('x')).toBe('.genoacms/components/publications/x.json')
-    expect(entryPath('x')).toBe('.genoacms/pages/entries/x')
+    expect(entryPath('x')).toBe('.genoacms/compositions/entries/x')
   })
 })

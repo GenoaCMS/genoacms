@@ -1,6 +1,6 @@
 # `@genoacms/svelte`
 
-The Svelte integration of [`@genoacms/sdk`](../sdk/README.md). It shows a page published by a
+The Svelte integration of [`@genoacms/sdk`](../sdk/README.md). It shows a composition published by a
 GenoaCMS instance with your own Svelte 5 components.
 
 ```bash
@@ -20,34 +20,34 @@ const genoa = await hoistGenoa({
   storage: httpSource('https://storage.example.com/cms-bucket'),
   components: svelte({ Hero, Card })
 })
-const page = await genoa.page('home')
+const composition = await genoa.composition('home')
 ```
 
-Provide the hoisted SDK in a component, and show pages anywhere below it:
+Provide the hoisted SDK in a component, and show compositions anywhere below it:
 
 ```svelte
 <script lang="ts">
-  import { provideGenoa, GenoaPage } from '@genoacms/svelte'
+  import { provideGenoa, GenoaComposition } from '@genoacms/svelte'
 
-  let { genoa, page } = $props()
+  let { genoa, composition } = $props()
   provideGenoa(genoa)
 </script>
 
-<GenoaPage {page} />
+<GenoaComposition {composition} />
 ```
 
 `provideGenoa` reads the hoist once, when the component is created.
 
-## `GenoaPage`
+## `GenoaComposition`
 
 | Prop | |
 | :--- | :--- |
-| `page` | What `genoa.page` answered |
-| `passthrough` | Merged over the hoisted `passthrough`, read when `page` changes |
-| `onrefused` | Called with the reason when the page cannot be shown; `console.error` without it |
+| `composition` | What `genoa.composition` answered |
+| `passthrough` | Merged over the hoisted `passthrough`, read when `composition` changes |
+| `onrefused` | Called with the reason when the composition cannot be shown; `console.error` without it |
 | `onfailure` | Called for each component that failed |
 
-A page that was not read, or that uses a component you did not supply, shows nothing.
+A composition that was not read, or that uses a component you did not supply, shows nothing.
 
 ## Your components
 
@@ -65,6 +65,6 @@ list of nodes, rendered with `Children`:
 <Children nodes={cards} />
 ```
 
-`GenoaPage` renders your components in Svelte's own tree, where their errors are yours to catch with
+`GenoaComposition` renders your components in Svelte's own tree, where their errors are yours to catch with
 `<svelte:boundary>`. A component under one written in the CMS is mounted on its own: it does not see
 your application's context, and its errors go to `onfailure`.

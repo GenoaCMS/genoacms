@@ -1,7 +1,7 @@
 import type { JsonValue } from './canonical.js'
 import { fromBase64 } from './envelope.js'
 import { deriveKeyId } from './registry.js'
-import type { Read } from './pageTree.js'
+import type { Read } from './compositionTree.js'
 
 const PREVIEW_GRANT_DOCUMENT = 'genoacms.previewGrant.v1'
 
@@ -11,9 +11,9 @@ const MAX_PREVIEW_GRANT_TTL_MS = 900_000
 const PREVIEW_PUBLIC_KEY_BYTES = 1952
 const DELEGATED_ALGORITHM = 'ML-DSA-65'
 
-/** A grant the CMS signed, delegating the signing of one page's drafts to a browser's key (SDK.PREVIEW-4). */
+/** A grant the CMS signed, delegating the signing of one composition's drafts to a browser's key (SDK.PREVIEW-4). */
 interface PreviewGrant {
-  page: string
+  composition: string
   alg: 'ML-DSA-65'
   keyId: string
   publicKey: string
@@ -27,7 +27,7 @@ interface VerifiedPreviewGrant extends PreviewGrant {
   publicKeyBytes: Uint8Array
 }
 
-const MEMBERS: ReadonlyArray<keyof PreviewGrant> = ['page', 'alg', 'keyId', 'publicKey', 'issuedAt', 'expiresAt']
+const MEMBERS: ReadonlyArray<keyof PreviewGrant> = ['composition', 'alg', 'keyId', 'publicKey', 'issuedAt', 'expiresAt']
 
 const malformed = (what: string): Read<never> => ({ ok: false, reason: `preview-grant-malformed: ${what}` })
 
@@ -48,7 +48,7 @@ const hasLifetime = ({ issuedAt, expiresAt }: Record<string, JsonValue>): boolea
 /** Reads a verified payload as a preview grant, or says which member breaks its shape. */
 const readPreviewGrant = (payload: JsonValue): Read<Omit<VerifiedPreviewGrant, 'issuerKeyId'>> => {
   if (!hasExactMembers(payload)) return malformed('payload')
-  if (typeof payload.page !== 'string' || payload.page === '') return malformed('page')
+  if (typeof payload.composition !== 'string' || payload.composition === '') return malformed('composition')
   if (payload.alg !== DELEGATED_ALGORITHM) return malformed('alg')
   const publicKeyBytes = decodedKey(payload.publicKey)
   if (publicKeyBytes === undefined) return malformed('publicKey')
@@ -57,7 +57,7 @@ const readPreviewGrant = (payload: JsonValue): Read<Omit<VerifiedPreviewGrant, '
   return {
     ok: true,
     value: {
-      page: payload.page,
+      composition: payload.composition,
       alg: DELEGATED_ALGORITHM,
       keyId: payload.keyId,
       publicKey: payload.publicKey as string,

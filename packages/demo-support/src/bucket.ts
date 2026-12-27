@@ -49,8 +49,8 @@ const bucketFor = (credentials: string, bucket: string) => {
  * One object's bytes, or `undefined` when nothing is stored there.
  *
  * The two are kept apart because the SDK's `Source` draws the same line: an absent object is an
- * ordinary answer — a page that was never published — while a failure to reach storage is not a
- * verdict about any document. Collapsing them would let an outage read as "this page does not exist".
+ * ordinary answer — a composition that was never published — while a failure to reach storage is not a
+ * verdict about any document. Collapsing them would let an outage read as "this composition does not exist".
  */
 const readObject = async (
   path: string, credentials: string, bucket: string

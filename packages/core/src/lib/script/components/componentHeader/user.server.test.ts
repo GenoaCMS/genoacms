@@ -8,7 +8,7 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
  *
  * Two things are worth pinning. Reading the catalog is its own permission, so a role can exist
  * that cannot browse components at all. And **removal is gated on `register`, not `modify`**: a
- * component is a dependency of every page using it, so a role meant to adjust attribute schemas must
+ * component is a dependency of every composition using it, so a role meant to adjust attribute schemas must
  * not be able to delete one.
  */
 
@@ -29,10 +29,10 @@ vi.mock('../publication/io.server', async (importOriginal) => ({
   deleteComponentPublications: async () => {}
 }))
 
-vi.mock('../page/tree/dependents.server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../page/tree/dependents.server')>(),
+vi.mock('../composition/tree/dependents.server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../composition/tree/dependents.server')>(),
   requireNoPublishedDependents: async () => {},
-  listPagesPinning: async () => []
+  listCompositionsPinning: async () => []
 }))
 
 vi.mock('./io.server', () => ({
@@ -126,7 +126,7 @@ describe('modifying', () => {
 describe('deleting', () => {
   it('COMPONENTS.CATALOG-11: is denied to a principal holding only modify', async () => {
     // Removal is the inverse of registration. Letting modify cover it would mean a role meant to
-    // edit attribute schemas could destroy a component that pages depend on.
+    // edit attribute schemas could destroy a component that compositions depend on.
     await expectDenied(() =>
       components.deleteUserComponentHeader(contextWith(['components:modify']), 'hero'))
   })
@@ -221,8 +221,8 @@ describe('components the editor owns', () => {
   it('lists it beside the prebuilt ones', async () => {
     // The listing was narrowed to prebuilt components while deleting through this service could
     // strand a dynamic one. Routing the deletion is what closed that, so the list is whole again —
-    // and it has to be: every reader of this function saw the shortened one, including the page
-    // editor's component picker, where it meant no page could be rooted in a coded component.
+    // and it has to be: every reader of this function saw the shortened one, including the composition
+    // editor's component picker, where it meant no composition could be rooted in a coded component.
     const listed = await components.listUserComponentHeaders(registrar())
 
     expect(listed.map(entry => entry.uid).sort()).toEqual(['card', 'hero'])

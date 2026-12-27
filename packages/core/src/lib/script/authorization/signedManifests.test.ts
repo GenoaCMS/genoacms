@@ -75,7 +75,7 @@ const registryWith = (...keys: Array<typeof signer>): KeyManifest => {
 }
 
 const roles: Role[] = [
-  { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }
+  { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: '*' }] }
 ]
 
 const signedRoles = (key: typeof signer) =>
@@ -110,7 +110,7 @@ describe('stored authorization that is rejected', () => {
     memory.set(ROLES_PATH, NOT_AN_ENVELOPE)
   })
 
-  it.fails('ACCESS.MANIFEST-1, ACCESS.MANIFEST-3: a stored role with a permission of pages sets the roles aside', async () => {
+  it('ACCESS.MANIFEST-1, ACCESS.MANIFEST-3: a stored role with a permission of pages sets the roles aside', async () => {
     const stored = JSON.stringify(sign('genoacms.roles.v1', {
       roles: {
         'Stored page reader': [{ permission: 'pages:read', resource: '*' }],

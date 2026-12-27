@@ -22,22 +22,22 @@ interface ComponentCodeActivityRecord extends ActivityRecordBase {
   componentId: string,
   componentName: string
 }
-interface PageActivityRecord extends ActivityRecordBase {
-  type: 'page',
-  pageId: string,
-  pageName: string
+interface CompositionActivityRecord extends ActivityRecordBase {
+  type: 'composition',
+  compositionId: string,
+  compositionName: string
 }
 type ActivityRecord = StorageActivityRecord
 | CollectionsActivityRecord
 | ComponentHeaderActivityRecord
 | ComponentCodeActivityRecord
-| PageActivityRecord
+| CompositionActivityRecord
 
 export type {
   StorageActivityRecord,
   CollectionsActivityRecord,
   ComponentHeaderActivityRecord,
   ComponentCodeActivityRecord,
-  PageActivityRecord,
+  CompositionActivityRecord,
   ActivityRecord
 }

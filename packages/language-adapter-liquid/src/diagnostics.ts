@@ -16,7 +16,7 @@ export type LiquidRule =
   | 'script-url'
   | 'misplaced-child'
 
-const PLACING_ADVICE = ' Give this component a slot, and choose its children on the page.'
+const PLACING_ADVICE = ' Give this component a slot, and choose its children in the composition.'
 
 // LIQUID.ADAPTER-4
 const MESSAGES: Record<LiquidRule, (name: string) => string> = {

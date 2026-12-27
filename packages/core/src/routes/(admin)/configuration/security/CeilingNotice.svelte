@@ -3,7 +3,7 @@
    * What changing a ceiling does not do.
    *
    * Without this an administrator lowering a ceiling would reasonably believe every component on
-   * every page had just come under it. A ceiling is compiled into a component when it is published
+   * every composition had just come under it. A ceiling is compiled into a component when it is published
    * and covered by that publication's signature, so it cannot be changed from here afterwards.
    */
 </script>

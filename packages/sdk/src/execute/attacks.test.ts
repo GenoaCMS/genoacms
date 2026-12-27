@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { analyze, compileBundle } from '@genoacms/language-adapter-ts/runtime'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
-import { renderTree } from '../../test/pages.js'
+import { renderTree } from '../../test/compositions.js'
 import type { Verifier } from '../verify/client.js'
-import type { ReadablePageNode } from '../verify/pageTree.js'
+import type { ReadableCompositionNode } from '../verify/compositionTree.js'
 
 /**
  * **The live attack demonstration, second half: the attacks a hostile author commits.**
@@ -35,10 +35,10 @@ import type { ReadablePageNode } from '../verify/pageTree.js'
  * rule while doing the same thing. Attacks 4 and 5 are contained by the guards at that point.
  * **Attack 10 is not**, and says so — its residual is the point of including it.
  *
- * ## The assertion that matters is that the page survived
+ * ## The assertion that matters is that the composition survived
  *
  * A component that spends its budget is *supposed* to fail, and to fail alone. So every runtime
- * containment below asserts three things and not one: that the page rendered, that the hostile node
+ * containment below asserts three things and not one: that the composition rendered, that the hostile node
  * is reported as failed with the guard that stopped it, and that the sibling next to it rendered
  * anyway. Terminating the whole request would also stop the attack, and would be a denial of service
  * the attacker asked for.
@@ -119,7 +119,7 @@ const publicationOf = (
       })
 })
 
-/** Every publication this page's verifier will answer for. */
+/** Every publication this composition's verifier will answer for. */
 let answers: Map<string, unknown>
 
 const verifier = {
@@ -127,7 +127,7 @@ const verifier = {
     answers.get(`${uid}/${publicationId}`)
 } as unknown as Verifier
 
-const publish = (publication: ReturnType<typeof publicationOf>): ReadablePageNode => {
+const publish = (publication: ReturnType<typeof publicationOf>): ReadableCompositionNode => {
   answers.set(`${publication.uid}/${publication.publicationId}`, {
     valid: true,
     value: {
@@ -141,7 +141,7 @@ const publish = (publication: ReturnType<typeof publicationOf>): ReadablePageNod
     uid: publication.uid,
     publicationId: publication.publicationId,
     data: {}
-  } as ReadablePageNode
+  } as ReadableCompositionNode
 }
 
 /** A component that does nothing wrong, rendered beside every hostile one. */
@@ -156,21 +156,21 @@ beforeEach(() => {
 })
 
 /**
- * Renders the hostile component and an honest sibling, as one page.
+ * Renders the hostile component and an honest sibling, as one composition.
  *
- * The sibling is not decoration. What "the page survives" means is that the *rest of it* rendered,
- * and a page of one node cannot distinguish surviving from having nothing left to do. The parent
- * holding the two is the consuming application's own — prebuilt code, which is what a real page's
+ * The sibling is not decoration. What "the composition survives" means is that the *rest of it* rendered,
+ * and a composition of one node cannot distinguish surviving from having nothing left to do. The parent
+ * holding the two is the consuming application's own — prebuilt code, which is what a real composition's
  * layout is.
  */
 const renderBeside = async (hostileBody: string) => {
   const hostile = publish(publicationOf(HOSTILE_UID, 'Hostile', { code: await published(hostileBody) }))
   const honest = publish(publicationOf(HONEST_UID, 'Honest', { code: await published(HONEST_BODY) }))
-  const page = publish(publicationOf(PAGE_UID, 'Page', { slot: true }))
+  const composition = publish(publicationOf(PAGE_UID, 'Page', { slot: true }))
 
   return await renderTree(
     verifier,
-    { ...page, data: { [SLOT]: [hostile, honest] } } as ReadablePageNode,
+    { ...composition, data: { [SLOT]: [hostile, honest] } } as ReadableCompositionNode,
     {
       document,
       components: {
@@ -220,14 +220,14 @@ describe('attack 4 — a component with an unbounded loop', () => {
     expect(committing(ESCALATED)).toEqual([])
   })
 
-  it('is terminated by fuel, and the page renders around it', async () => {
+  it('is terminated by fuel, and the composition renders around it', async () => {
     const rendered = await renderBeside(ESCALATED)
 
     expect(rendered).toMatchObject({ ok: true })
     expect(rendered.ok && rendered.failures).toEqual([
       { component: 'Hostile', reason: `guard-exhausted: fuel (limit ${CEILINGS.fuel})` }
     ])
-    // The sibling. Without it, "the page survived" would be a claim about an empty page.
+    // The sibling. Without it, "the composition survived" would be a claim about an empty composition.
     expect(rendered.ok && rendered.value.childNodes.length).toBe(1)
     expect(rendered.ok && rendered.value.firstChild?.nodeName).toBe('P')
   })
@@ -245,7 +245,7 @@ describe('attack 5 — a component allocating without bound', () => {
     expect(committing(SIZED)).toEqual([])
   })
 
-  it('is terminated by the allocation guard, and the page renders around it', async () => {
+  it('is terminated by the allocation guard, and the composition renders around it', async () => {
     const rendered = await renderBeside(SIZED)
 
     expect(rendered).toMatchObject({ ok: true })

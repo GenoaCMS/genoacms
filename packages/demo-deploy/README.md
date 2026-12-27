@@ -19,7 +19,7 @@ Take the key from the CMS, under *Configuration → Keys → Root trust anchor*.
 
 | Variable | Default | |
 | :--- | :--- | :--- |
-| `VITE_GENOACMS_PAGE` | `siteHome` | the page the demos show |
+| `VITE_GENOACMS_COMPOSITION` | `siteHome` | the composition the demos show |
 | `VITE_GENOACMS_CMS_ORIGIN` | unset | the CMS's origin, which turns on the preview of drafts |
 | `GENOACMS_BUCKET` | `genoacms` | the bucket the functions read |
 

@@ -1,5 +1,5 @@
 import { UnreachableError } from '@genoacms/sdk'
-import type { Page, PageFailureKind } from '@genoacms/sdk'
+import type { Composition, CompositionFailureKind } from '@genoacms/sdk'
 import { ConfigurationError } from './instance.js'
 
 /** Why nothing is shown, in the words a demo shows. */
@@ -12,7 +12,7 @@ const NOT_CONFIGURED = 'This application is not configured yet.'
 const UNREACHABLE = 'The instance\'s storage could not be reached.'
 const UNSHOWABLE = 'This application cannot show the published page.'
 
-const HEADINGS: Record<PageFailureKind, (name: string) => string> = {
+const HEADINGS: Record<CompositionFailureKind, (name: string) => string> = {
   absent: name => `Nothing is published at "${name}".`,
   refused: () => 'The published page did not verify, so it was not rendered.',
   unreachable: () => UNREACHABLE
@@ -27,9 +27,9 @@ const bootRefusal = (error: unknown): Refusal =>
     ? { reason: NOT_CONFIGURED, detail: error.message }
     : { reason: UNREACHABLE, detail: detailOf(error) }
 
-/** What a page the SDK refused to show is shown as, given the reason it was refused with. */
-const pageRefusal = (page: Page, reason: string): Refusal =>
-  ({ reason: page.ok ? UNSHOWABLE : HEADINGS[page.kind](page.name), detail: reason })
+/** What a composition the SDK refused to show is shown as, given the reason it was refused with. */
+const compositionRefusal = (composition: Composition, reason: string): Refusal =>
+  ({ reason: composition.ok ? UNSHOWABLE : HEADINGS[composition.kind](composition.name), detail: reason })
 
-export { bootRefusal, pageRefusal }
+export { bootRefusal, compositionRefusal }
 export type { Refusal }

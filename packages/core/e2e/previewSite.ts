@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 
 export interface PreviewSite {
   origin: string
-  url: (page: string, refuse?: string, node?: string) => string
+  url: (composition: string, refuse?: string, node?: string) => string
   close: () => Promise<void>
 }
 
@@ -21,7 +21,7 @@ const SITE = `<!doctype html>
   window.highlights = []
   addEventListener('click', () => {
     const node = query.get('node')
-    if (node !== null) parent.postMessage({ protocol: PROTOCOL, kind: 'select', page: query.get('page'), nodeUid: node }, '*')
+    if (node !== null) parent.postMessage({ protocol: PROTOCOL, kind: 'select', composition: query.get('composition'), nodeUid: node }, '*')
   })
   addEventListener('message', event => {
     const message = event.data
@@ -31,7 +31,7 @@ const SITE = `<!doctype html>
     const answer = refuse === null ? { kind: 'accepted' } : { kind: 'refused', reason: refuse }
     parent.postMessage({ protocol: PROTOCOL, id: message.id, ...answer }, event.origin)
   })
-  parent.postMessage({ protocol: PROTOCOL, kind: 'ready', page: query.get('page') }, '*')
+  parent.postMessage({ protocol: PROTOCOL, kind: 'ready', composition: query.get('composition') }, '*')
 </script>
 `
 
@@ -56,7 +56,7 @@ export async function startPreviewSite (): Promise<PreviewSite> {
   const origin = await listening(server)
   return {
     origin,
-    url: (page, refuse, node) => `${origin}/?${new URLSearchParams({ page, ...(refuse === undefined ? {} : { refuse }), ...(node === undefined ? {} : { node }) }).toString()}`,
+    url: (composition, refuse, node) => `${origin}/?${new URLSearchParams({ composition, ...(refuse === undefined ? {} : { refuse }), ...(node === undefined ? {} : { node }) }).toString()}`,
     close: async () => { await closed(server) }
   }
 }

@@ -1,7 +1,7 @@
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import * as collections from './collections.server'
 import * as components from './components.server'
-import * as pages from './pages.server'
+import * as compositions from './compositions.server'
 import * as storage from './storage.server'
 
 type JsonSchema = Record<string, unknown>
@@ -31,7 +31,7 @@ const condition = object({
 const ATTRIBUTE_TYPES = ['boolean', 'number', 'string', 'text', 'markdown', 'link', 'storageResource', 'documentReference', 'components']
 
 const attributeInput = object({
-  uid: { ...identifier, description: 'Keeps the attribute and its values on pages; omit for a new attribute.' },
+  uid: { ...identifier, description: 'Keeps the attribute and its values on compositions; omit for a new attribute.' },
   name: { type: 'string', description: 'Prop name (COMPONENTS.CATALOG-15); empty string allowed on save.' },
   type: { enum: ATTRIBUTE_TYPES },
   schema: { type: 'object', description: 'The meta-schema of the attribute, with title, description and required.' }
@@ -50,20 +50,20 @@ const toolRegistry: Tool[] = [
   tool('get_component_source', 'Reads the source of a dynamic component with its signature and version.', object({ uid: identifier }, ['uid']), components.getComponentSource),
   tool('save_component_source', 'Saves the body of a dynamic component.', object({ uid: identifier, version, body: text }, ['uid', 'version', 'body']), components.saveComponentSource),
   tool('publish_component', 'Publishes a component.', object({ uid: identifier, note: text }, ['uid', 'note']), components.publishComponent),
-  tool('delete_component', 'Deletes a component that no published page pins.', object({ uid: identifier }, ['uid']), components.deleteComponent),
-  tool('list_pages', 'Lists the pages.', object({}, []), pages.listPages),
-  tool('get_page', 'Reads a page: its reachable nodes, their values in attribute order, and its version.', object({ name: identifier }, ['name']), pages.getPage),
-  tool('create_page', 'Creates a page whose root is a new node of a published component.', object({ name: identifier, component: identifier }, ['name', 'component']), pages.createPage),
+  tool('delete_component', 'Deletes a component that no published composition pins.', object({ uid: identifier }, ['uid']), components.deleteComponent),
+  tool('list_compositions', 'Lists the compositions.', object({}, []), compositions.listCompositions),
+  tool('get_composition', 'Reads a composition: its reachable nodes, their values in attribute order, and its version.', object({ name: identifier }, ['name']), compositions.getComposition),
+  tool('create_composition', 'Creates a composition whose root is a new node of a published component.', object({ name: identifier, component: identifier }, ['name', 'component']), compositions.createComposition),
   tool('add_node', 'Adds a node of a published component to a slot of a node.',
-    object({ page: identifier, version, parent: identifier, slot: identifier, component: identifier, position }, ['page', 'version', 'parent', 'slot', 'component']), pages.addNode),
-  tool('set_values', 'Sets values of a node, by attribute uid.', object({ page: identifier, version, node: identifier, values: { type: 'object' } }, ['page', 'version', 'node', 'values']), pages.setValues),
+    object({ composition: identifier, version, parent: identifier, slot: identifier, component: identifier, position }, ['composition', 'version', 'parent', 'slot', 'component']), compositions.addNode),
+  tool('set_values', 'Sets values of a node, by attribute uid.', object({ composition: identifier, version, node: identifier, values: { type: 'object' } }, ['composition', 'version', 'node', 'values']), compositions.setValues),
   tool('move_node', 'Moves a node into a slot of a node.',
-    object({ page: identifier, version, node: identifier, parent: identifier, slot: identifier, position }, ['page', 'version', 'node', 'parent', 'slot']), pages.moveNode),
-  tool('remove_node', 'Removes a node and every node below it.', object({ page: identifier, version, node: identifier }, ['page', 'version', 'node']), pages.removeNode),
-  tool('set_preview_url', 'Sets the preview URL of a page.', object({ page: identifier, version, url: text }, ['page', 'version', 'url']), pages.setPreviewUrl),
-  tool('set_webhook_urls', 'Sets the webhook URLs of a page.', object({ page: identifier, version, urls: { type: 'array', items: text } }, ['page', 'version', 'urls']), pages.setWebhookUrls),
-  tool('build_page', 'Builds the stored page into its signed tree.', object({ page: identifier }, ['page']), pages.buildPage),
-  tool('delete_page', 'Deletes a page and its built tree.', object({ page: identifier }, ['page']), pages.deletePage),
+    object({ composition: identifier, version, node: identifier, parent: identifier, slot: identifier, position }, ['composition', 'version', 'node', 'parent', 'slot']), compositions.moveNode),
+  tool('remove_node', 'Removes a node and every node below it.', object({ composition: identifier, version, node: identifier }, ['composition', 'version', 'node']), compositions.removeNode),
+  tool('set_preview_url', 'Sets the preview URL of a composition.', object({ composition: identifier, version, url: text }, ['composition', 'version', 'url']), compositions.setPreviewUrl),
+  tool('set_webhook_urls', 'Sets the webhook URLs of a composition.', object({ composition: identifier, version, urls: { type: 'array', items: text } }, ['composition', 'version', 'urls']), compositions.setWebhookUrls),
+  tool('build_composition', 'Builds the stored composition into its signed tree.', object({ composition: identifier }, ['composition']), compositions.buildComposition),
+  tool('delete_composition', 'Deletes a composition and its built tree.', object({ composition: identifier }, ['composition']), compositions.deleteComposition),
   tool('list_collections', 'Lists the collections you hold a grant on.', object({}, []), collections.listCollections),
   tool('get_collection', 'Reads a collection\'s schema and primary key.', object({ collection: identifier }, ['collection']), collections.getCollection),
   tool('list_documents', 'Lists one page of a collection\'s documents, filtered by conditions on top-level fields; pass next back as pageToken.',

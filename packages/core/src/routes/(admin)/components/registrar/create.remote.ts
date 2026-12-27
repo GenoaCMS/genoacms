@@ -14,7 +14,7 @@ const validate = validator(componentHeaderCreationSchema)
  *
  * The type arrives from the switch on the form, and is validated as one of the two the schema names
  * before anything reads it — an unrecognized value would otherwise be stored as a component's type
- * and decide, for the rest of its life, how a page resolves it.
+ * and decide, for the rest of its life, how a composition resolves it.
  *
  * **The permission is not checked here.** `registerUserComponent` dispatches on the type and each
  * branch demands its own, so a principal who may register a prebuilt component cannot obtain a

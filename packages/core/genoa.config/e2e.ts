@@ -19,7 +19,7 @@ const projectId = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
 const bucket = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 const BUILDER_PERMISSIONS: Permission[] = [
   'components:read', 'components:register', 'components:modify', 'components:code',
-  'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'
+  'compositions:read', 'compositions:content_edit', 'compositions:structure_edit', 'compositions:publish', 'compositions:delete'
 ]
 const loggingProjectId = process.env.GENOACMS_E2E_LOGGING_PROJECT ?? projectId
 const logName = process.env.GENOACMS_E2E_LOG_NAME ?? 'genoacms-e2e'
@@ -63,10 +63,10 @@ export default defineConfig({
       TestReader: [{ permission: 'db:collection:read', resource: { scope: 'collection', id: 'test' } }],
       StorageReader: [{ permission: 'storage:bucket:read', resource: { scope: 'bucket', id: bucket } }],
       Builder: BUILDER_PERMISSIONS.map(permission => ({ permission, resource: '*' })),
-      PageEditor: [
+      CompositionEditor: [
         { permission: 'components:read', resource: '*' },
-        { permission: 'pages:read', resource: '*' },
-        { permission: 'pages:content_edit', resource: '*' },
+        { permission: 'compositions:read', resource: '*' },
+        { permission: 'compositions:content_edit', resource: '*' },
         { permission: 'db:collection:read', resource: { scope: 'collection', id: 'authors' } }
       ]
     },
@@ -80,7 +80,7 @@ export default defineConfig({
       'passkey:e2e-ida': ['Administrator'],
       'primary:e2e-carol': ['TestReader'],
       'primary:e2e-dan': ['StorageReader'],
-      'primary:e2e-erin': ['PageEditor'],
+      'primary:e2e-erin': ['CompositionEditor'],
       'agent:e2e-builder': ['Builder']
     }
   },

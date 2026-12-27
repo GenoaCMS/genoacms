@@ -1,30 +1,30 @@
 <script setup lang="ts">
 import { onMounted, shallowRef } from 'vue'
-import { GenoaPage, provideGenoa } from '@genoacms/vue'
-import type { Page } from '@genoacms/sdk'
-import { pageRefusal } from '@genoacms/demo-support/refusal'
-import { pageName } from './env'
+import { GenoaComposition, provideGenoa } from '@genoacms/vue'
+import type { Composition } from '@genoacms/sdk'
+import { compositionRefusal } from '@genoacms/demo-support/refusal'
+import { compositionName } from './env'
 import { genoa } from './genoa'
 import Loading from './Loading.vue'
 import RefusalUnlessDrafted from './RefusalUnlessDrafted.vue'
 
 provideGenoa(genoa)
 
-const page = shallowRef<Page>()
-onMounted(async () => { page.value = await genoa.page(pageName) })
+const composition = shallowRef<Composition>()
+onMounted(async () => { composition.value = await genoa.composition(compositionName) })
 
 const refused = shallowRef<string>()
 const refuse = (reason: string): void => { refused.value = reason }
 </script>
 
 <template>
-  <Loading v-if="page === undefined" />
+  <Loading v-if="composition === undefined" />
   <template v-else>
-    <GenoaPage :page="page" :onrefused="refuse" />
+    <GenoaComposition :composition="composition" :onrefused="refuse" />
     <RefusalUnlessDrafted
       v-if="refused !== undefined"
-      :name="page.name"
-      :refusal="pageRefusal(page, refused)"
+      :name="composition.name"
+      :refusal="compositionRefusal(composition, refused)"
     />
   </template>
 </template>

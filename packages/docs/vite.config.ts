@@ -108,7 +108,7 @@ const config = defineConfig({
                   to: '/guide/agents/'
                 },
                 {
-                  title: 'Page webhooks',
+                  title: 'Composition webhooks',
                   to: '/guide/webhooks/'
                 },
                 {
@@ -137,7 +137,7 @@ const config = defineConfig({
               title: 'Consumers',
               items: [
                 {
-                  title: 'Rendering pages in your app',
+                  title: 'Rendering compositions in your app',
                   to: '/guide/consumer/'
                 },
                 {

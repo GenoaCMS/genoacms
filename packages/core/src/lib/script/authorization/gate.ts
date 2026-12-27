@@ -45,7 +45,7 @@ const demandedPermissions = (demand: PermissionDemand): Permission[] =>
 /**
  * Whether a principal holds what a gate demands.
  *
- * **A list means `and`**, because that is the only form the service layer takes: reverting a page
+ * **A list means `and`**, because that is the only form the service layer takes: reverting a composition
  * demands content *and* structure editing, publishing demands content editing *and* publish.
  * Offering an element on the weaker of two demands would show a control certain to be refused,
  * which is exactly the dishonesty these gates exist to remove.

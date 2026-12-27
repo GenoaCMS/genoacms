@@ -25,8 +25,36 @@ old adapters. The [npm organization](https://www.npmjs.com/org/genoacms) shows t
 
 Besides `@genoacms/core` and `@genoacms/cli`, a project installs the adapters for its setup, plus
 `@genoacms/language-adapter-ts`, which every config uses. `@genoacms/sdk` is for the applications that
-read the published pages, with `@genoacms/react`, `@genoacms/vue` or `@genoacms/svelte` for those
+read the published compositions, with `@genoacms/react`, `@genoacms/vue` or `@genoacms/svelte` for those
 frameworks.
+
+## Updating: pages are now compositions
+
+A release renames what you build from components from a page to a composition. No old name keeps working,
+and nothing stored is moved. Update the CMS and the sites that read it together.
+
+Before you update, take `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish` and
+`pages:delete` out of every stored role. One stored role that still holds one sets **all** stored roles
+aside. A role of the config that holds one does not type-check. If it is deployed all the same, nobody
+gets in until the config is corrected and deployed again.
+
+After the update:
+
+| Before | After |
+| :--- | :--- |
+| `pages:*` permissions | `compositions:*` |
+| `/components/pages` | `/components/compositions` |
+| `.genoacms/pages/` in the bucket | `.genoacms/compositions/` |
+| `genoacms.pageTree.v1`, `pageDraft.v1`, `pageWebhook.v1` | `genoacms.compositionTree.v1`, `compositionDraft.v1`, `compositionWebhook.v1` |
+| `page.built` with `page` | `composition.built` with `composition` |
+| `page.*` actions with the target `page` in the activity record | `composition.*` with `composition`; older entries stay as they are |
+| `genoa.page()`, `<GenoaPage page>` | `genoa.composition()`, `<GenoaComposition composition>` |
+| `list_pages`, `get_page`, `create_page`, `build_page`, `delete_page` | `list_compositions`, `get_composition`, `create_composition`, `build_composition`, `delete_composition` |
+
+Pages stored before the update, their trees and their build records are not listed and not served. The
+files stay where they are. A failed webhook delivery of a page can only be deleted. A preview that is open
+during the update stops until you reload it. Change any storage rule or CDN rewrite of your own that names
+`.genoacms/pages/`.
 
 ## Combinations of adapters
 

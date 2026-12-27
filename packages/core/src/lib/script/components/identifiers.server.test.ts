@@ -103,7 +103,7 @@ describe('a component identifier that is no name of its own', () => {
     expect(everyObject()).toEqual(before)
   })
 
-  it('COMPONENTS.CATALOG-16: the page of a planted header is not found', async () => {
+  it('COMPONENTS.CATALOG-16: the composition of a planted header is not found', async () => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('x', 'prebuilt')))
     const event = { locals: { auth: everything }, params: { componentId: `../../../${PLANTED}` } }
 

@@ -1,18 +1,18 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { resolveTree, componentsUsed, missingComponents } from './resolve.js'
 import { renderResolved } from './render.js'
-import { renderTree } from '../../test/pages.js'
+import { renderTree } from '../../test/compositions.js'
 import type { ResolvedNode } from './resolve.js'
 import type { Verifier } from '../verify/client.js'
-import type { ReadablePageNode } from '../verify/pageTree.js'
+import type { ReadableCompositionNode } from '../verify/compositionTree.js'
 
 /**
- * Preparing a verified page for a renderer that is not the DOM one.
+ * Preparing a verified composition for a renderer that is not the DOM one.
  *
  * **What this exists to make possible**: a consumer whose components are React, Vue or Svelte
- * components rather than functions returning nodes. Everything between verifying a page and building
+ * components rather than functions returning nodes. Everything between verifying a composition and building
  * a document is identical whatever the answer is made of — fetching each node's publication, checking
- * the pin, and joining the page's *keyed* values to the component's *positional* parameters — and
+ * the pin, and joining the composition's *keyed* values to the component's *positional* parameters — and
  * this is that work, on its own.
  *
  * Nothing here builds a node, evaluates a module or calls a component, and the tests below are
@@ -56,16 +56,16 @@ const valuesOf = (resolved: ResolvedNode): Record<string, unknown> =>
 const slotsOf = (resolved: unknown): unknown => (resolved as { slots?: unknown }).slots
 
 /** Resolves a tree without documents. */
-const resolveAlone = async (from: Verifier, tree: ReadablePageNode) => await resolveTree(from, tree, {})
+const resolveAlone = async (from: Verifier, tree: ReadableCompositionNode) => await resolveTree(from, tree, {})
 
-const node = (over: Partial<ReadablePageNode> = {}): ReadablePageNode => ({
+const node = (over: Partial<ReadableCompositionNode> = {}): ReadableCompositionNode => ({
   component: 'Hero',
   type: 'prebuilt',
   uid: 'component-1',
   publicationId: 'publication-1',
   data: {},
   ...over
-} as ReadablePageNode)
+} as ReadableCompositionNode)
 
 let answers: Map<string, unknown>
 let asked: string[]
@@ -94,7 +94,7 @@ beforeEach(() => {
 
 describe('resolving one node', () => {
   it('SDK.RESOLVE-1: carries the name the publication was released under', async () => {
-    // Not the page's, which holds whatever the component was called when the page was built. A
+    // Not the composition's, which holds whatever the component was called when the composition was built. A
     // consumer's component map is keyed by the stable one.
     published(publicationOf({ name: 'Hero' }))
 
@@ -105,7 +105,7 @@ describe('resolving one node', () => {
   })
 
   it('SDK.RESOLVE-1: puts the values in the publication\'s parameter order', async () => {
-    // **The join this exists for.** The page's keys are written in the opposite order on purpose: a
+    // **The join this exists for.** The composition's keys are written in the opposite order on purpose: a
     // resolver reading `data` would hand them over the wrong way round, and every signature would
     // still be valid.
     published(publicationOf({
@@ -168,10 +168,10 @@ describe('resolving children', () => {
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Card' }))
   }
 
-  const child = (): ReadablePageNode =>
+  const child = (): ReadableCompositionNode =>
     node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
 
-  it('SDK.RESOLVE-1: resolves a slot into resolved nodes rather than page nodes', async () => {
+  it('SDK.RESOLVE-1: resolves a slot into resolved nodes rather than composition nodes', async () => {
     withChild()
 
     const resolved = await resolveAlone(verifier, node({ data: { Body: [child()] } as never }))
@@ -181,7 +181,7 @@ describe('resolving children', () => {
     expect((slot as ResolvedNode[])[0].name).toBe('Card')
   })
 
-  it('SDK.RESOLVE-1: keeps the children in the order the page holds them', async () => {
+  it('SDK.RESOLVE-1: keeps the children in the order the composition holds them', async () => {
     withChild()
     published(publicationOf({ uid: 'component-3', publicationId: 'publication-3', name: 'Other' }))
     const other = node({ component: 'Other', uid: 'component-3', publicationId: 'publication-3' })
@@ -192,7 +192,7 @@ describe('resolving children', () => {
     expect(slot.map(one => one.name)).toEqual(['Other', 'Card'])
   })
 
-  it('SDK.RESOLVE-1: resolves to whatever depth the page has', async () => {
+  it('SDK.RESOLVE-1: resolves to whatever depth the composition has', async () => {
     withChild()
     const nested = node({ data: { Body: [child()] } as never })
 
@@ -211,9 +211,9 @@ describe('resolving children', () => {
     expect(resolved.ok && resolved.value.values).toEqual({ body: [] })
   })
 
-  it('SDK.RESOLVE-1: fails the whole page for a fault in a child', async () => {
+  it('SDK.RESOLVE-1: fails the whole composition for a fault in a child', async () => {
     // A child whose publication does not verify is not a child to leave out. There is no safe
-    // partial version of a tampered page.
+    // partial version of a tampered composition.
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     answers.set('component-2/publication-2', { valid: false, reason: 'signature-invalid' })
 
@@ -223,7 +223,7 @@ describe('resolving children', () => {
   })
 })
 
-describe('what fails the page', () => {
+describe('what fails the composition', () => {
   /*
    * Everything resolution can discover is a fact about the **documents** — tampering, or two signed
    * documents disagreeing. The other kind of failure, a verified artifact whose code will not run,
@@ -232,7 +232,7 @@ describe('what fails the page', () => {
 
   it('SDK.RESOLVE-1: refuses a node that was never published', async () => {
     const resolved = await resolveAlone(
-      verifier, { component: 'Hero', type: 'prebuilt', data: {} } as ReadablePageNode
+      verifier, { component: 'Hero', type: 'prebuilt', data: {} } as ReadableCompositionNode
     )
 
     expect(!resolved.ok && resolved.reason).toContain('node-unpublished')
@@ -252,7 +252,7 @@ describe('what fails the page', () => {
     expect(!resolved.ok && resolved.reason).toBe('signature-invalid')
   })
 
-  it('SDK.RESOLVE-1: refuses a page holding no value for a parameter', async () => {
+  it('SDK.RESOLVE-1: refuses a composition holding no value for a parameter', async () => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] }))
 
     const resolved = await resolveAlone(verifier, node({ data: {} }))
@@ -272,7 +272,7 @@ describe('what fails the page', () => {
 })
 
 describe('fetching one publication once', () => {
-  const threeCards = (): ReadablePageNode => {
+  const threeCards = (): ReadableCompositionNode => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Card' }))
     const card = node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
@@ -329,9 +329,9 @@ describe('fetching one publication once', () => {
 describe('telling a consumer what it has not supplied', () => {
   /*
    * **The rule lives here rather than in each wrapper**, because it is easy to get wrong in a way
-   * nothing reveals: a page naming a component the consumer does not have must be *refused*, not
+   * nothing reveals: a composition naming a component the consumer does not have must be *refused*, not
    * rendered with a gap. Four wrappers each deciding that for themselves is four chances to serve a
-   * page quietly missing part of itself.
+   * composition quietly missing part of itself.
    */
   const identity = (name: string) => ({ component: name, name, uid: name, publicationId: 'p' })
   const tree = (): ResolvedNode => ({
@@ -387,7 +387,7 @@ describe('telling a slot from a list of URLs', () => {
   })
 })
 
-describe('fetching a page\'s publications at once', () => {
+describe('fetching a composition\'s publications at once', () => {
   interface Pending { pin: string, answer: (verdict: unknown) => void, fail: (error: Error) => void }
 
   const held = (): { verifier: Verifier, pending: Pending[] } => {
@@ -405,7 +405,7 @@ describe('fetching a page\'s publications at once', () => {
 
   const settle = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 0)) }
 
-  const nested = (): ReadablePageNode => {
+  const nested = (): ReadableCompositionNode => {
     const leaf = node({ component: 'Leaf', uid: 'leaf', publicationId: 'p' })
     const card = (uid: string) => node({ component: 'Card', uid, publicationId: 'p', data: { Body: [leaf] } as never })
     return node({ uid: 'root', publicationId: 'p', data: { Body: [card('first'), card('second')] } as never })
@@ -434,7 +434,7 @@ describe('fetching a page\'s publications at once', () => {
     expect(pending.filter(one => one.pin === 'leaf/p')).toHaveLength(1)
   })
 
-  it('SDK.RESOLVE-1: reports the first fault in page order, not the first to arrive', async () => {
+  it('SDK.RESOLVE-1: reports the first fault in composition order, not the first to arrive', async () => {
     const { verifier, pending } = held()
     const answer = (pin: string, verdict: unknown): void => { pending.find(one => one.pin === pin)?.answer(verdict) }
 
@@ -450,7 +450,7 @@ describe('fetching a page\'s publications at once', () => {
     expect(await resolving).toEqual({ ok: false, reason: 'first-fault' })
   })
 
-  it('SDK.RESOLVE-1: reports a refusal earlier in the page over a fetch that throws later in it', async () => {
+  it('SDK.RESOLVE-1: reports a refusal earlier in the composition over a fetch that throws later in it', async () => {
     const { verifier, pending } = held()
     const unhandled: unknown[] = []
     const record = (reason: unknown): void => { unhandled.push(reason) }
@@ -488,10 +488,10 @@ describe('resolving documents', () => {
   const element = (name: string): Node => ({ nodeType: 1, nodeName: name, children: [] }) as unknown as Node
   const reference = (collection: string, id: string) => ({ collection, id })
   const withAuthors = (uid: string) => publicationOf({ uid, attributes: [{ reference: 'r', name: 'authors', title: 'Authors' }] })
-  const authorsNode = (uid: string, authors: Array<{ collection: string, id: string }>): ReadablePageNode =>
+  const authorsNode = (uid: string, authors: Array<{ collection: string, id: string }>): ReadableCompositionNode =>
     node({ uid, data: { Authors: authors } as never })
 
-  it('SDK.RESOLVE-3: a reference without a resolver refuses the page before anything is fetched', async () => {
+  it('SDK.RESOLVE-3: a reference without a resolver refuses the composition before anything is fetched', async () => {
     published(publicationOf({ uid: 'root', attributes: [{ reference: 'r', name: 'authors', title: 'Authors' }, { reference: 'b', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'child', attributes: [{ reference: 'r', name: 'authors', title: 'Authors' }, { reference: 'c', name: 'others', title: 'Others' }] }))
     const called: string[] = []
@@ -621,7 +621,7 @@ describe('resolving documents', () => {
     expect(slotsOf((empty as { ok: true, value: ResolvedNode }).value)).toEqual([])
   })
 
-  it('SDK.RESOLVE-3: a rejecting resolver rejects, after a refusal earlier in the page', async () => {
+  it('SDK.RESOLVE-3: a rejecting resolver rejects, after a refusal earlier in the composition', async () => {
     published(withAuthors('child'))
     published(withAuthors('root'))
     const failing = { a: async () => { throw new Error('database-down') } }
@@ -640,7 +640,7 @@ describe('resolving documents', () => {
     await expect(resolveTree(verifier, authorsNode('root', [reference('a', '1')]), failing)).rejects.toThrow('database-down')
   })
 
-  it('SDK.RESOLVE-3: resolveTree and renderTree without documents refuse a page with references', async () => {
+  it('SDK.RESOLVE-3: resolveTree and renderTree without documents refuse a composition with references', async () => {
     published(withAuthors('root'))
     const tree = authorsNode('root', [reference('a', '1')])
 
@@ -729,14 +729,14 @@ describe('prop names in resolution', () => {
   })
 })
 
-describe('the slots of a resolved page', () => {
-  const resolvedValue = async (tree: ReadablePageNode, documents: Record<string, (id: string) => Promise<unknown>> = {}) => {
+describe('the slots of a resolved composition', () => {
+  const resolvedValue = async (tree: ReadableCompositionNode, documents: Record<string, (id: string) => Promise<unknown>> = {}) => {
     const resolved = await resolveTree(verifier, tree, documents)
     if (!resolved.ok) throw new Error(resolved.reason)
     return resolved.value
   }
 
-  const leaf = (): ReadablePageNode => {
+  const leaf = (): ReadableCompositionNode => {
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Card' }))
     return node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
   }

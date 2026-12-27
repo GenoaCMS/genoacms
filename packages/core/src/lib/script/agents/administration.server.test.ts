@@ -67,7 +67,7 @@ beforeEach(() => {
   hooks.afterRead = undefined
   hooks.locked = false
   hooks.grantCacheSeconds = 0
-  declared.roles.Builder = [{ permission: 'pages:read', resource: '*' }, { permission: 'components:read', resource: '*' }]
+  declared.roles.Builder = [{ permission: 'compositions:read', resource: '*' }, { permission: 'components:read', resource: '*' }]
   declareAgent('agent:e2e-builder', DECLARED_TOKEN, ['Builder'])
 })
 
@@ -129,7 +129,7 @@ describe('administering agents', () => {
     const { createAgent, reissueAgentToken, updateAgent, revokeAgent } = await administration()
     await createAgent(administrator, { name: 'writer', label: 'W', roles: [] })
     const before = memory.snapshot()
-    const others = principal(['config:roles:manage', 'config:keys:manage', 'pages:read'], 'admin-2')
+    const others = principal(['config:roles:manage', 'config:keys:manage', 'compositions:read'], 'admin-2')
 
     await expect(createAgent(others, { name: 'other', label: 'O', roles: [] })).rejects.toBeInstanceOf(PermissionDeniedError)
     await expect(reissueAgentToken(others, 'agent:writer')).rejects.toBeInstanceOf(PermissionDeniedError)
@@ -285,7 +285,7 @@ describe('the roles of agents, after the audit', () => {
 
   it('AGENT.ACCOUNT-5: assigning an agent a role beyond the ceiling is refused', async () => {
     const { createAgent, updateAgent } = await administration()
-    declared.roles.Keys = [{ permission: 'pages:read', resource: '*' }, { permission: 'config:keys:manage', resource: '*' }]
+    declared.roles.Keys = [{ permission: 'compositions:read', resource: '*' }, { permission: 'config:keys:manage', resource: '*' }]
     await createAgent(bothAdministrator, { name: 'seed', label: 'S', roles: [] })
     const empty = memory.snapshot()
 
@@ -353,7 +353,7 @@ describe('the roles of agents, after the audit', () => {
     forgetAllSubjects()
     await createAgent(bothAdministrator, { name: 'writer', label: 'W', roles: ['Builder'] })
 
-    expect((await getAuthContext('agent:writer'))?.grants.map((grant: Parsed) => grant.permission)).toContain('pages:read')
+    expect((await getAuthContext('agent:writer'))?.grants.map((grant: Parsed) => grant.permission)).toContain('compositions:read')
 
     await updateAgent(bothAdministrator, 'agent:writer', { label: 'W', roles: [] })
     expect((await getAuthContext('agent:writer'))?.grants).toEqual([])

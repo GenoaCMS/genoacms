@@ -47,8 +47,8 @@ import { bytesToHex } from '@noble/hashes/utils.js'
  * format.
  *
  * Today there is exactly one entry, because `language-adapter-ts` emits `web-esmodule` and nothing
- * else. Writing it as a list anyway costs nothing now and keeps the page from ever having to pin a
- * platform: a page pins `{uid, publicationId}`, so if publications were per-platform, a page built
+ * else. Writing it as a list anyway costs nothing now and keeps the composition from ever having to pin a
+ * platform: a composition pins `{uid, publicationId}`, so if publications were per-platform, a composition built
  * on a web instance could not be served to a native consumer.
  *
  * **The cost, stated:** a consumer downloads the bundles for platforms it cannot run. That is zero

@@ -77,7 +77,7 @@ const historyPath = (reference: ComponentHeaderReference): string =>
  * Storage signals absence by **throwing**, so a caller that wants "or nothing" has to catch. That
  * covers reads whose object may not exist, and deletes of an object that may already be gone —
  * removing something that is not there is the state the caller wanted, not a failure. The
- * page tree does the same thing inline; this is the same pattern named, because two reads here need
+ * composition tree does the same thing inline; this is the same pattern named, because two reads here need
  * it, and a read that cannot tell absence from failure would be the bug it exists to fix.
  *
  * Absence is `ObjectNotFoundError`, and a stored object that is not valid JSON counts as absent too

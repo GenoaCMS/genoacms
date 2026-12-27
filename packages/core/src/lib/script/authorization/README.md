@@ -7,7 +7,7 @@ Authentication asks *"who are you?"* — a standardized question that identity p
 better than an application can, so it remains a `@genoacms/contracts` service with adapters.
 Authorization asks *"what may you do in this application?"*. Cloud IAM can grant "read bucket X";
 it cannot express which collections or which fields a principal may reach, it would require a cloud
-identity for every copywriter and translator, and a permission such as `pages:publish` has no
+identity for every copywriter and translator, and a permission such as `compositions:publish` has no
 meaning outside GenoaCMS. So there are no adapters here; `genoa.config` declares only Tier-1 roles and
 assignments in its `authorization` stanza.
 

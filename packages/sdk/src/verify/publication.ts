@@ -3,7 +3,7 @@ import type { GuardCeilings } from '@genoacms/internal/guards'
 import { propNameIssue } from '@genoacms/internal/attributes'
 import type { PropNameIssue } from '@genoacms/internal/attributes'
 import type { JsonValue } from './canonical.js'
-import type { Read } from './pageTree.js'
+import type { Read } from './compositionTree.js'
 
 // SDK.PUBLICATION-1, SDK.PUBLICATION-2, COMPONENTS.D-7, SDK.D-24
 
@@ -36,7 +36,7 @@ interface PublishedExecutable {
 interface ComponentPublication {
   /** The component this describes. */
   uid: string
-  /** The release it came from. What a page pins. */
+  /** The release it came from. What a composition pins. */
   publicationId: string
   /** The principal who published it. Attribution, and the audit trail. */
   publisherId: string
@@ -51,7 +51,7 @@ interface ComponentPublication {
    * The attributes, by reference.
    *
    * Read only for each attribute's **name** — see `attributeNames`, which is what connects this to a
-   * page's `data`. Everything else in an attribute is the CMS's validation vocabulary and is passed
+   * composition's `data`. Everything else in an attribute is the CMS's validation vocabulary and is passed
    * over: a renderer receives values that have already been resolved, and re-checking a constraint
    * the CMS enforced would be a second opinion nobody asked for.
    */
@@ -62,7 +62,7 @@ interface ComponentPublication {
    * The compiled bundles, one per target.
    *
    * Absent — not empty — for a prebuilt component. A publication carrying several targets is one
-   * release compiled more than once, which is why a page pins a publication and never a platform.
+   * release compiled more than once, which is why a composition pins a publication and never a platform.
    */
   executables?: PublishedExecutable[]
 }
@@ -169,21 +169,21 @@ const readPublication = (payload: JsonValue): Read<ComponentPublication> => {
 }
 
 /**
- * Refuses a publication that is not the one the page pinned, or not the kind it said.
+ * Refuses a publication that is not the one the composition pinned, or not the kind it said.
  *
  * Whoever can write to storage can move a **genuine, correctly signed** release of an older
  * publication onto the path a newer one occupies. Every signature involved stays valid; only
- * comparing what the page pinned against what the document says it is catches it.
+ * comparing what the composition pinned against what the document says it is catches it.
  *
  * ## Why the kind is compared too
  *
- * The page tree and the publication both state it, under **different signatures made at different
- * times** — so they can disagree, and the disagreement is the finding. A page saying `prebuilt`
+ * The composition tree and the publication both state it, under **different signatures made at different
+ * times** — so they can disagree, and the disagreement is the finding. A composition saying `prebuilt`
  * where the publication says `dynamic` means a consumer is about to render its own local component
  * under a name the CMS published code for; the reverse means it will look for a bundle the
  * publication never had. Neither is caught by verifying either document on its own.
  *
- * `expected.type` is optional because a caller that resolves a publication **without a page** — a
+ * `expected.type` is optional because a caller that resolves a publication **without a composition** — a
  * tool inspecting storage, a prefetcher given a uid — has no claim to compare against, and demanding
  * one would make it invent the answer it is checking.
  */
@@ -201,7 +201,7 @@ const matchesPin = (
   }
   if (expected.type !== undefined && publication.type !== expected.type) {
     return failed(
-      `publication-wrong-type: the page pinned a ${expected.type} component and the published ` +
+      `publication-wrong-type: the composition pinned a ${expected.type} component and the published ` +
       `document describes a ${publication.type} one`
     )
   }
@@ -245,7 +245,7 @@ const runnableOn = (
 interface AttributeProp {
   /** The prop name a prebuilt component receives the value under. */
   name: string
-  /** The key the value is stored under in page node data. */
+  /** The key the value is stored under in composition node data. */
   key: string
 }
 
@@ -282,7 +282,7 @@ const describedAttribute = (
   if (titles.has(title.trim())) {
     return failed(
       `publication-duplicate-attribute-name: two attributes are named "${title.trim()}", so a ` +
-      'page stores one value where two belong'
+      'composition stores one value where two belong'
     )
   }
   titles.add(title.trim())
@@ -321,24 +321,24 @@ const propOf = ({ reference, attribute, title }: DescribedAttribute, taken: Set<
 /**
  * The name of each attribute, in the order the component's parameters take them.
  *
- * **This is what joins a publication to a page.** A publication states its parameter order as
+ * **This is what joins a publication to a composition.** A publication states its parameter order as
  * attribute *references* — uids, which exist so that renaming an attribute in the CMS does not lose
- * the value already bound to it. A published page, meanwhile, keys each node's `data` by the
+ * the value already bound to it. A published composition, meanwhile, keys each node's `data` by the
  * attribute's **name**, the one a person typed. So a renderer walks the order, turns each reference
  * into a name here, and looks the value up under it.
  *
- * The name is returned **exactly as it was signed**, because that is the key a page used. Two names
+ * The name is returned **exactly as it was signed**, because that is the key a composition used. Two names
  * are compared with their ends trimmed, though, which is a slightly wider net than equality: `Body`
  * and `Body ` are different keys and the same name to anybody reading them.
  *
  * ## Why a duplicate is refused here as well
  *
  * The CMS refuses to save a component whose attributes share a name, for the reason this exists: the
- * page's `data` is keyed by name, so the second value overwrites the first as the tree is built, and
+ * composition's `data` is keyed by name, so the second value overwrites the first as the tree is built, and
  * the tree is signed **afterwards**. One parameter silently receives another's value and every
  * signature is valid.
  *
- * A consumer checks it again anyway. Publications are immutable and a page pins one, so a release
+ * A consumer checks it again anyway. Publications are immutable and a composition pins one, so a release
  * made before the CMS enforced this is still out there, still verifying, and still reachable — the
  * same reason this SDK refuses a bundle whose entry was never exported. A rule the producer enforces
  * protects documents made after it; a rule the consumer enforces protects the documents it is handed.
@@ -346,7 +346,7 @@ const propOf = ({ reference, attribute, title }: DescribedAttribute, taken: Set<
 const attributeNames = (publication: ComponentPublication): Read<string[]> =>
   readInOrder(publication, ({ title }) => ({ ok: true, value: title }))
 
-/** Each attribute's prop name and page-data key, in attribute order: what a prebuilt component takes. */
+/** Each attribute's prop name and composition-data key, in attribute order: what a prebuilt component takes. */
 const attributeProps = (publication: ComponentPublication): Read<AttributeProp[]> => {
   const taken = new Set<string>()
   return readInOrder(publication, described => propOf(described, taken))

@@ -1,0 +1,49 @@
+<script lang="ts">
+  import type { AttributeData } from '#lib/script/components/composition/entry/types.js'
+  import type { MarkdownAttributeType } from '#lib/script/components/componentHeader/component/types.js'
+  import { Button, Card, Modal } from '#lib/components/ui/index.js'
+  import CodeEditor from '#lib/components/ui/CodeEditor.svelte'
+  import MarkdownViewer from '#lib/components/MarkdownViewer.svelte'
+  import AttributeTypeIcon from '#lib/components/components/AttributeTypeIcon.svelte'
+
+  interface Props {
+    data: AttributeData<MarkdownAttributeType>
+    onvalue: (v: string) => void
+  }
+  const { data, onvalue }: Props = $props()
+
+  let isModalOpen = $state(false)
+
+  function toggleModal () {
+    isModalOpen = !isModalOpen
+  }
+</script>
+
+<Card size="xl" class="p-4">
+  <div class="flex">
+    <div class="me-3">
+      <AttributeTypeIcon type={data.type} />
+    </div>
+    <h3 class="text-xl pb-3">
+      {data.name}
+    </h3>
+  </div>
+  <Button preset="outlined" class="w-full" onclick={toggleModal}>
+    Open markdown editor
+  </Button>
+</Card>
+
+<Modal
+  bind:open={isModalOpen}
+  title="Edit {data.name}"
+  size="xl"
+>
+  <div class="h-[80vh] w-full flex">
+    <div class="w-1/2 border-e">
+      <CodeEditor language="markdown" value={data.value} {onvalue} />
+    </div>
+    <div class="w-1/2 p-4">
+      <MarkdownViewer markdown={data.value} />
+    </div>
+  </div>
+</Modal>

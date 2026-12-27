@@ -16,7 +16,7 @@ import { writeConditionally, requireCurrent } from '../conflict'
  *
  * **This is what replaced commits.** Marking reference points in the source was an act of its own,
  * stored, identified and permissioned; what an author actually wanted from it — a way back to the
- * code as it was a moment ago — is the same thing the page editor and the registrar already offer,
+ * code as it was a moment ago — is the same thing the composition editor and the registrar already offer,
  * through the same `UndoRedoAdjunct`. Doing it here means one implementation of stepping backwards
  * rather than two, and the component editor stops being the one surface in the CMS with a lifecycle
  * of its own.

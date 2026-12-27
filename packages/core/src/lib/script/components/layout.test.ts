@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { validator } from '@exodus/schemasafe'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { storeComponent, storePublishedComponent, storePage, storedPage, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, treePath } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storeComposition, storedComposition, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath, treePath } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
-import { pageRequest as request, runPageAction } from '#lib/script/testing/pageCommands.js'
+import { compositionRequest as request, runCompositionAction } from '#lib/script/testing/compositionCommands.js'
 import { attributeTypeInits } from './componentHeader/component/attributeInits'
 import { componentHeaderSchema } from './componentHeader/component/schemas'
 import { requireDistinctAttributeNames, requireUnreservedAttributeNames } from './componentHeader/component/attributeNames'
@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 30_000 })
 const writes = vi.hoisted(() => ({ names: [] as string[] }))
 
 vi.mock('$app/server', async () => ({
-  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  ...(await import('#lib/script/testing/compositionCommands.js')).appServerMock,
   form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/storage/providers.server.js', async () => {
@@ -39,7 +39,7 @@ const { saveComponentRemote: saveComponentForm } = await import('../../../routes
 const { publishComponentRemote: publishForm } = await import('../../../routes/(admin)/components/registrar/[componentId]/publish.remote')
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const editorOne = await import('../../../routes/(admin)/components/editor/[componentId]/+page.server')
-const pagesList = await import('../../../routes/(admin)/components/pages/+page.server')
+const compositionsList = await import('../../../routes/(admin)/components/compositions/+page.server')
 const { listComponentHeaderReferences, getComponentHeaderHistory } = await import('./componentHeader/io.server')
 const { getComponentDefinitionHistory } = await import('./editor/io')
 
@@ -100,24 +100,24 @@ describe('what is stored, and where', () => {
     expect(readFlatted(pointerPath(uid)).publicationId).toBe(published.publicationId)
   })
 
-  it('COMPONENTS.CATALOG-1: a page entry is flatted, written on every page edit, and a published tree is signed JSON written on every build', async () => {
+  it('COMPONENTS.CATALOG-1: a composition entry is flatted, written on every composition edit, and a published tree is signed JSON written on every build', async () => {
     storePublishedComponent(card)
-    await runAction(pagesList.actions, 'createPage', { name: 'home', componentUID: card.uid }, { auth: everything })
+    await runAction(compositionsList.actions, 'createComposition', { name: 'home', componentUID: card.uid }, { auth: everything })
     const created = version(entryPath('home'))
     expect(memory.text(entryPath('home'))!.startsWith('[')).toBe(true)
-    const rootUid = storedPage('home').contents.rootNodeUid
+    const rootUid = storedComposition('home').contents.rootNodeUid
 
     const sent = JSON.stringify(node(rootUid, card, { heading: 'edited' }))
-    await runPageAction('update', { componentNode: sent, version: created }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runCompositionAction('update', { componentNode: sent, version: created }, { auth: everything, params: { compositionName: 'home', nodeUid: rootUid } })
     const edited = version(entryPath('home'))
     expect(edited).not.toBe(created)
     expect(memory.has(treePath('home'))).toBe(false)
 
-    await runPageAction('updateAndGenerateTree', { componentNode: sent, version: edited }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runCompositionAction('updateAndGenerateTree', { componentNode: sent, version: edited }, { auth: everything, params: { compositionName: 'home', nodeUid: rootUid } })
     expect(memory.text(treePath('home'))!.startsWith('{')).toBe(true)
     expect(memory.json(treePath('home'))).toHaveProperty('signature')
     const firstBuild = version(treePath('home'))
-    await runPageAction('updateAndGenerateTree', { componentNode: sent, version: version(entryPath('home')) }, { auth: everything, params: { pageName: 'home', nodeUid: rootUid } })
+    await runCompositionAction('updateAndGenerateTree', { componentNode: sent, version: version(entryPath('home')) }, { auth: everything, params: { compositionName: 'home', nodeUid: rootUid } })
     expect(version(treePath('home'))).not.toBe(firstBuild)
   })
 
@@ -136,7 +136,7 @@ describe('stepping a history', () => {
   it('COMPONENTS.HISTORY-1: the state is written before its history', async () => {
     storeComponent(card)
     storeComponent(hero)
-    storePage(pageEntry('home', 'n1', [node('n1', card, { heading: 'first' })]))
+    storeComposition(compositionEntry('home', 'n1', [node('n1', card, { heading: 'first' })]))
 
     await call(updateComponentCommand, { header: { ...card, name: 'Renamed' }, version: version(headerPath(card.uid)) })
     await call(saveComponentForm, { uid: hero.uid, body: 'return 1', version: version(definitionPath(hero.uid)) })
@@ -162,19 +162,19 @@ describe('stepping a history', () => {
     expect(await getComponentDefinitionHistory(hero.uid)).toEqual({ history: [], future: [] })
   })
 
-  it('COMPONENTS.HISTORY-1: for a header and a body an undo with nothing to step writes nothing; a page entry is written anyway', async () => {
+  it('COMPONENTS.HISTORY-1: for a header and a body an undo with nothing to step writes nothing; a composition entry is written anyway', async () => {
     storeComponent(card)
     storeComponent(hero)
-    storePage(pageEntry('home', 'n1', [node('n1', card)]))
+    storeComposition(compositionEntry('home', 'n1', [node('n1', card)]))
     const before = memory.snapshot()
 
     await runAction(registrarOne.actions, 'undo', { version: version(headerPath(card.uid)) }, { auth: everything, params: { componentId: card.uid } })
     await runAction(editorOne.actions, 'undo', { version: version(definitionPath(hero.uid)) }, { auth: everything, params: { componentId: hero.uid } })
     expect(memory.snapshot()).toEqual(before)
 
-    const page = version(entryPath('home'))
-    await runPageAction('undo', { version: page }, { auth: everything, params: { pageName: 'home', nodeUid: 'n1' } })
-    expect(version(entryPath('home'))).not.toBe(page)
+    const composition = version(entryPath('home'))
+    await runCompositionAction('undo', { version: composition }, { auth: everything, params: { compositionName: 'home', nodeUid: 'n1' } })
+    expect(version(entryPath('home'))).not.toBe(composition)
   })
 })
 
@@ -278,11 +278,11 @@ describe('attributes', () => {
     }
   })
 
-  it('COMPONENTS.CATALOG-3: a link attribute may carry a default list of links, the value form of a page', () => {
+  it('COMPONENTS.CATALOG-3: a link attribute may carry a default list of links, the value form of a composition', () => {
     expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: true, url: 'https://a.test' }] }))).toBe(true)
   })
 
-  it('COMPONENTS.CATALOG-3: a storageResource attribute may carry a default list of objects, the value form of a page', () => {
+  it('COMPONENTS.CATALOG-3: a storageResource attribute may carry a default list of objects, the value form of a composition', () => {
     expect(withAttribute(attribute.storageResource('a', 't', { default: [{ bucket: 'b', name: 'n' }] }))).toBe(true)
   })
 
@@ -295,7 +295,7 @@ describe('attributes', () => {
 
   it('COMPONENTS.CATALOG-3: link and storageResource default meta-schemas accept value items and refuse schema objects', () => {
     const schemaItem = { type: 'object', properties: {}, required: [] }
-    expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: false, pageName: 'home' }] }))).toBe(true)
+    expect(withAttribute(attribute.link('a', 't', { default: [{ isExternal: false, compositionName: 'home' }] }))).toBe(true)
     expect(withAttribute(attribute.link('a', 't', { default: [schemaItem] }))).toBe(false)
     expect(withAttribute(attribute.storageResource('a', 't', { default: [schemaItem] }))).toBe(false)
   })

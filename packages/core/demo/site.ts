@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { COMPONENTS, type AttributeSpec, type ComponentSpec } from './site/components.ts'
-import { PAGE, PAGE_NAME, type NodeSpec } from './site/page.ts'
+import { COMPOSITION, COMPOSITION_NAME, type NodeSpec } from './site/page.ts'
 
 const ORIGIN = process.env.GENOACMS_DEMO_ORIGIN ?? 'http://localhost:5173'
 const NOTHING_CHANGED = 'Nothing has changed since the last publication'
 
 interface ToolResult { isError?: boolean, content?: Array<{ text?: string }>, structuredContent?: unknown }
 interface ComponentView { uid: string, name: string, attributes: Array<{ uid: string, type: string, schema: { title: string } }>, version: string }
-interface PageView { root: string, nodes: Array<{ uid: string }>, version: string }
+interface CompositionView { root: string, nodes: Array<{ uid: string }>, version: string }
 
 function required (name: string): string {
   const value = process.env[name]
@@ -102,7 +102,7 @@ async function publishComponents (): Promise<Map<string, ComponentView>> {
   return views
 }
 
-class PageWriter {
+class CompositionWriter {
   version = ''
   readonly components: Map<string, ComponentView>
 
@@ -123,19 +123,19 @@ class PageWriter {
   }
 
   async create (): Promise<string> {
-    const pages = await tool<Array<{ name: string }>>('list_pages', {})
-    if (pages.some(page => page.name === PAGE_NAME)) await tool('delete_page', { page: PAGE_NAME })
-    await tool('create_page', { name: PAGE_NAME, component: this.view(PAGE.component).uid })
-    const page = await tool<PageView>('get_page', { name: PAGE_NAME })
-    this.version = page.version
-    return page.root
+    const compositions = await tool<Array<{ name: string }>>('list_compositions', {})
+    if (compositions.some(composition => composition.name === COMPOSITION_NAME)) await tool('delete_composition', { composition: COMPOSITION_NAME })
+    await tool('create_composition', { name: COMPOSITION_NAME, component: this.view(COMPOSITION.component).uid })
+    const composition = await tool<CompositionView>('get_composition', { name: COMPOSITION_NAME })
+    this.version = composition.version
+    return composition.root
   }
 
   async fill (uid: string, spec: NodeSpec): Promise<void> {
     const values = Object.fromEntries(Object.entries(spec.values ?? {})
       .map(([name, value]) => [this.attributeUid(spec.component, name), value]))
     if (Object.keys(values).length > 0) {
-      this.version = (await tool<{ version: string }>('set_values', { page: PAGE_NAME, version: this.version, node: uid, values })).version
+      this.version = (await tool<{ version: string }>('set_values', { composition: COMPOSITION_NAME, version: this.version, node: uid, values })).version
     }
     for (const [slot, children] of Object.entries(spec.slots ?? {})) {
       for (const child of children) await this.add(uid, this.attributeUid(spec.component, slot), child)
@@ -144,7 +144,7 @@ class PageWriter {
 
   private async add (parent: string, slot: string, spec: NodeSpec): Promise<void> {
     const added = await tool<{ node: string, version: string }>('add_node', {
-      page: PAGE_NAME, version: this.version, parent, slot, component: this.view(spec.component).uid
+      composition: COMPOSITION_NAME, version: this.version, parent, slot, component: this.view(spec.component).uid
     })
     this.version = added.version
     await this.fill(added.node, spec)
@@ -152,15 +152,15 @@ class PageWriter {
 }
 
 async function publish (): Promise<void> {
-  const writer = new PageWriter(await publishComponents())
-  await writer.fill(await writer.create(), PAGE)
-  await tool('build_page', { page: PAGE_NAME })
-  console.log(`Page built: ${PAGE_NAME}`)
+  const writer = new CompositionWriter(await publishComponents())
+  await writer.fill(await writer.create(), COMPOSITION)
+  await tool('build_composition', { composition: COMPOSITION_NAME })
+  console.log(`Composition built: ${COMPOSITION_NAME}`)
 }
 
 async function clean (): Promise<void> {
-  const pages = await tool<Array<{ name: string }>>('list_pages', {})
-  if (pages.some(page => page.name === PAGE_NAME)) await tool('delete_page', { page: PAGE_NAME })
+  const compositions = await tool<Array<{ name: string }>>('list_compositions', {})
+  if (compositions.some(composition => composition.name === COMPOSITION_NAME)) await tool('delete_composition', { composition: COMPOSITION_NAME })
   const catalog = await tool<Array<{ uid: string, name: string }>>('list_components', {})
   for (const spec of COMPONENTS) {
     const entry = catalog.find(each => each.name === spec.name)

@@ -25,7 +25,7 @@
     selection: NamedSelection
     /** The form action to post to, e.g. `?/deleteSelected`. */
     action: string
-    /** What is being removed, for the wording: "component" or "page". */
+    /** What is being removed, for the wording: "component" or "composition". */
     noun: string
   }
   const { selection, action, noun }: Props = $props()

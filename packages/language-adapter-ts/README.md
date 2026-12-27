@@ -26,8 +26,8 @@ fill this in arrives later; the seam exists so that it has somewhere to land.
 An earlier version of this adapter **derived** attributes by reading parameter type annotations.
 That is gone, and the removal fixed a live hazard rather than merely redundant work: re-derivation
 produced fresh attributes on every publication, which had to be rematched to the stored ones by
-parameter name to preserve each attribute's uid — and a page node holds that uid, so a match that
-failed detached every page using the attribute, silently.
+parameter name to preserve each attribute's uid — and a composition node holds that uid, so a match that
+failed detached every composition using the attribute, silently.
 :::
 
 ## It is one of two implementations

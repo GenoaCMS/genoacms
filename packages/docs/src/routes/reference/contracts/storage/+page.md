@@ -9,7 +9,7 @@ shaped and registered is under [adapters](/guide/adapters).
 
 The only write an object store offers is *replace the whole object*. Two writers who both read an
 object and both write it back produce a **lost update**: the second silently erases the first, and
-nothing records that it happened. GenoaCMS stores mutable documents — page trees, component
+nothing records that it happened. GenoaCMS stores mutable documents — composition trees, component
 definitions, its own manifests — this way, so the contract addresses it directly.
 
 ### Version tokens

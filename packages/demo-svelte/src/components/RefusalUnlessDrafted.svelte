@@ -3,7 +3,7 @@
   import { genoa } from '#lib/genoa.js'
   import RefusalBox from './RefusalBox.svelte'
 
-  /** What the published page was refused with, for as long as no draft is shown in its place. */
+  /** What the published composition was refused with, for as long as no draft is shown in its place. */
   const { name, refusal }: { name: string, refusal: Refusal } = $props()
 
   // SDK.D-15

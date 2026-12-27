@@ -58,9 +58,9 @@ const databasePermissions = {
 }
 
 /**
- * Component and page permissions follow the two lifecycles they govern: component development and
- * page publishing. They are instance-scoped — the architecture does not define per-component or
- * per-page grants.
+ * Component and composition permissions follow the two lifecycles they govern: component development and
+ * composition publishing. They are instance-scoped — the architecture does not define per-component or
+ * per-composition grants.
  *
  * The four component permissions govern one component vocabulary, not two. A component's kind —
  * whether its code lives in the consuming application or is written here — decides what the CMS
@@ -81,11 +81,11 @@ const contentPermissions = {
   'components:register': { domain: 'content', scope: 'instance' },
   'components:modify': { domain: 'content', scope: 'instance' },
   'components:code': { domain: 'content', scope: 'instance' },
-  'pages:read': { domain: 'content', scope: 'instance' },
-  'pages:content_edit': { domain: 'content', scope: 'instance' },
-  'pages:structure_edit': { domain: 'content', scope: 'instance' },
-  'pages:publish': { domain: 'content', scope: 'instance' },
-  'pages:delete': { domain: 'content', scope: 'instance' }
+  'compositions:read': { domain: 'content', scope: 'instance' },
+  'compositions:content_edit': { domain: 'content', scope: 'instance' },
+  'compositions:structure_edit': { domain: 'content', scope: 'instance' },
+  'compositions:publish': { domain: 'content', scope: 'instance' },
+  'compositions:delete': { domain: 'content', scope: 'instance' }
 }
 
 /**

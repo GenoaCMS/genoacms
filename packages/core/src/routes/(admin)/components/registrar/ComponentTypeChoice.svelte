@@ -7,7 +7,7 @@
    *
    * The one question that cannot be answered later: the type decides whether the component gets a
    * source definition in the CMS, and changing it afterwards would orphan that definition or
-   * invalidate every page that resolved the component the other way. So it is asked once, at
+   * invalidate every composition that resolved the component the other way. So it is asked once, at
    * creation, and the wording is about *where the code is* rather than about the two words the
    * system stores — an author knows whether they have already written the component, and does not
    * need to know what the CMS calls that.

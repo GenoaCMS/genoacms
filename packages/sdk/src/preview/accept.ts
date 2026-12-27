@@ -1,17 +1,17 @@
 import { UnreachableError, type Verifier } from '../verify/client.js'
-import type { PageDraft } from '../verify/pageDraft.js'
-import type { Read } from '../verify/pageTree.js'
+import type { CompositionDraft } from '../verify/compositionDraft.js'
+import type { Read } from '../verify/compositionTree.js'
 import type { DocumentResolvers } from '../execute/resolve.js'
 import type { Viewed } from '../execute/renderer.js'
-import { pageOfTree, unreachableReason } from '../page.js'
-import type { DraftBoard, DraftPage } from './board.js'
+import { compositionOfTree, unreachableReason } from '../composition.js'
+import type { DraftBoard, DraftComposition } from './board.js'
 
 // SDK.PREVIEW-3
 interface Accepting {
   verifier: Verifier
   documents: DocumentResolvers
   board: DraftBoard
-  view: (page: DraftPage) => Viewed
+  view: (composition: DraftComposition) => Viewed
   isOpen: () => boolean
 }
 
@@ -21,35 +21,35 @@ type Answer = { kind: 'accepted' } | { kind: 'refused', reason: string } | undef
 const refused = (reason: string): Answer => ({ kind: 'refused', reason })
 
 // SDK.PREVIEW-1, SDK.PREVIEW-4
-const verifiedDraft = async (verifier: Verifier, candidate: unknown, grant: unknown): Promise<Read<PageDraft>> => {
-  const verdict = await verifier.pageDraft(candidate, grant)
+const verifiedDraft = async (verifier: Verifier, candidate: unknown, grant: unknown): Promise<Read<CompositionDraft>> => {
+  const verdict = await verifier.compositionDraft(candidate, grant)
   return verdict.valid ? { ok: true, value: verdict.value } : { ok: false, reason: verdict.reason }
 }
 
-const boardRefusal = (board: DraftBoard, { name, signedAt }: PageDraft): string | undefined => {
-  if (!board.follows(name)) return `preview-page-not-shown: '${name}'`
+const boardRefusal = (board: DraftBoard, { name, signedAt }: CompositionDraft): string | undefined => {
+  if (!board.follows(name)) return `preview-composition-not-shown: '${name}'`
   if (board.isSuperseded(name, signedAt)) return `preview-draft-superseded: '${name}'`
   return undefined
 }
 
 // SDK.RESOLVE-1, SDK.RESOLVE-3
 const resolvedDraft = async (
-  { verifier, documents }: Accepting, { name, root }: PageDraft
-): Promise<Read<DraftPage>> => {
-  const page = await pageOfTree(verifier, name, root, documents)
-  return page.ok ? { ok: true, value: page } : { ok: false, reason: page.reason }
+  { verifier, documents }: Accepting, { name, root }: CompositionDraft
+): Promise<Read<DraftComposition>> => {
+  const composition = await compositionOfTree(verifier, name, root, documents)
+  return composition.ok ? { ok: true, value: composition } : { ok: false, reason: composition.reason }
 }
 
 // SDK.RENDER-3
-const viewRefusal = ({ view }: Accepting, page: DraftPage): string | undefined => {
-  const viewed = view(page)
+const viewRefusal = ({ view }: Accepting, composition: DraftComposition): string | undefined => {
+  const viewed = view(composition)
   return viewed.ok ? undefined : viewed.reason
 }
 
-const showUnlessRefused = (accepting: Accepting, draft: PageDraft, page: DraftPage): Answer => {
-  const refusal = viewRefusal(accepting, page) ?? boardRefusal(accepting.board, draft)
+const showUnlessRefused = (accepting: Accepting, draft: CompositionDraft, composition: DraftComposition): Answer => {
+  const refusal = viewRefusal(accepting, composition) ?? boardRefusal(accepting.board, draft)
   if (refusal !== undefined) return refused(refusal)
-  accepting.board.show(page, draft.signedAt)
+  accepting.board.show(composition, draft.signedAt)
   return { kind: 'accepted' }
 }
 
@@ -59,10 +59,10 @@ const judge = async (accepting: Accepting, candidate: unknown, grant: unknown): 
   if (!draft.ok) return refused(draft.reason)
   const early = boardRefusal(accepting.board, draft.value)
   if (early !== undefined) return refused(early)
-  const page = await resolvedDraft(accepting, draft.value)
-  if (!page.ok) return refused(page.reason)
+  const composition = await resolvedDraft(accepting, draft.value)
+  if (!composition.ok) return refused(composition.reason)
   if (!accepting.isOpen()) return undefined
-  return showUnlessRefused(accepting, draft.value, page.value)
+  return showUnlessRefused(accepting, draft.value, composition.value)
 }
 
 const failureReason = (error: unknown): string => {

@@ -55,7 +55,7 @@ Authorization used to be a service with cloud adapters, on the assumption that a
 inherit access control from its cloud platform's IAM. It has been removed. Cloud IAM can grant
 "read bucket X"; it cannot express which collections or which fields a principal may reach, it
 would require a cloud identity for every copywriter and translator, and permissions such as
-`pages:publish` have no meaning outside GenoaCMS.
+`compositions:publish` have no meaning outside GenoaCMS.
 
 Authentication is federated because *"who are you?"* is a standardized question. Authorization
 answers *"what may you do in this application?"*, so it is a core module of GenoaCMS with no

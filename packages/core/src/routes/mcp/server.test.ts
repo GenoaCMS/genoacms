@@ -23,7 +23,7 @@ const WRONG = 'gat_this-token-was-never-issued-to-any-agent-00'
 const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }
 const ROLELESS_TOKEN = 'declared-token-of-an-agent-without-roles-0123'
 
-const listPages = { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'list_pages', arguments: {} } }
+const listCompositions = { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'list_compositions', arguments: {} } }
 const listTools = { jsonrpc: '2.0', id: 2, method: 'tools/list' }
 const initialized = { jsonrpc: '2.0', method: 'notifications/initialized' }
 
@@ -44,8 +44,8 @@ const propertyNames = (schema: unknown): string[] => typeof schema !== 'object' 
 beforeEach(() => {
   memory.clear()
   clearDeclarations()
-  declared.roles['Page builder'] = [{ permission: 'pages:read', resource: '*' }]
-  declareAgent('agent:site-builder', TOKEN, ['Page builder'])
+  declared.roles['Composition builder'] = [{ permission: 'compositions:read', resource: '*' }]
+  declareAgent('agent:site-builder', TOKEN, ['Composition builder'])
   declareAgent('agent:roleless', ROLELESS_TOKEN, [])
 })
 
@@ -93,7 +93,7 @@ describe('the MCP endpoint', () => {
     await expectUnauthorized(await callEndpoint({ token: WRONG, body: initialize }))
     const admitted = await callEndpoint({ token: TOKEN, body: listTools })
     expect(admitted.status).toBe(200)
-    await callEndpoint({ token: TOKEN, body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_page', arguments: { name: 'absent' } } } })
+    await callEndpoint({ token: TOKEN, body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_composition', arguments: { name: 'absent' } } } })
 
     for (const line of lines) {
       expect(line).not.toContain(TOKEN)
@@ -105,23 +105,23 @@ describe('the MCP endpoint', () => {
     const records: LogRecord[] = []
     captureConsole()
     const { createAgent } = await importModule('#lib/script/agents/administration.server.js')
-    const { token } = await createAgent(principal(['config:users:manage', 'config:roles:manage']), { name: 'writer', label: 'W', roles: ['Page builder'] })
+    const { token } = await createAgent(principal(['config:users:manage', 'config:roles:manage']), { name: 'writer', label: 'W', roles: ['Composition builder'] })
     expect((await callEndpoint({ token, body: listTools })).status).toBe(200)
     setLoggingAdapter({ write: async (record) => { records.push(record) } })
     refuseStorage('getObject', `.genoacms/security/${manifest}`, 'storage/outage')
 
-    for (const body of [listPages, listTools, initialize, initialized, '{', [listTools]]) {
+    for (const body of [listCompositions, listTools, initialize, initialized, '{', [listTools]]) {
       const refused = await callEndpoint({ token, body })
       expect(refused.status, JSON.stringify(body)).toBe(503)
       expect(await refused.text()).toBe('')
     }
 
     expect(records).toEqual([])
-    const declaredAnswer = await callEndpoint({ token: TOKEN, body: listPages })
+    const declaredAnswer = await callEndpoint({ token: TOKEN, body: listCompositions })
     expect(await declaredAnswer.json()).toMatchObject({ result: { structuredContent: expect.any(Object) } })
   })
 
-  it.fails('AGENT.TOOL-8, AGENT.TOOL-9, AGENT.TOOL-15: the tools name compositions, and none names a page', async () => {
+  it('AGENT.TOOL-8, AGENT.TOOL-9, AGENT.TOOL-15: the tools name compositions, and none names a page', async () => {
     const response = await callEndpoint({ token: TOKEN, body: listTools })
     const { result } = await response.json() as { result: { tools: ListedTool[] } }
     const names = result.tools.map(tool => tool.name)
@@ -135,14 +135,14 @@ describe('the MCP endpoint', () => {
 
   it('AGENT.ACCOUNT-6: an agent without roles is answered, and denied what it asks for', async () => {
     expect((await callEndpoint({ token: ROLELESS_TOKEN, body: listTools })).status).toBe(200)
-    expect(await (await callEndpoint({ token: ROLELESS_TOKEN, body: listPages })).json()).toMatchObject({ result: { isError: true } })
+    expect(await (await callEndpoint({ token: ROLELESS_TOKEN, body: listCompositions })).json()).toMatchObject({ result: { isError: true } })
   })
 
   it('ACTIVITY.RECORD-6: an MCP call records the request\'s address', async () => {
     const records: LogRecord[] = []
     setLoggingAdapter({ write: async (record) => { records.push(record) } })
     const route = await importModule('/src/routes/mcp/+server')
-    const event = { ...endpointEvent({ token: TOKEN, body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'create_page', arguments: { name: 'about', component: 'x' } } } }), getClientAddress: () => '203.0.113.7' }
+    const event = { ...endpointEvent({ token: TOKEN, body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'create_composition', arguments: { name: 'about', component: 'x' } } } }), getClientAddress: () => '203.0.113.7' }
 
     await route.POST(event)
 

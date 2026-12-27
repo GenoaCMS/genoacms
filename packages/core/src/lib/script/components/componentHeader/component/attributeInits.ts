@@ -58,7 +58,7 @@ const linkSchemaInit: LinkMetaSchema = {
   properties: {
     isExternal: { type: 'boolean' },
     url: { type: ['string', 'null'] },
-    pageName: { type: ['string', 'null'] }
+    compositionName: { type: ['string', 'null'] }
   },
   required: ['isExternal']
 }

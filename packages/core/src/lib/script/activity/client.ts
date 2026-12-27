@@ -14,8 +14,8 @@ function areActivitiesSame (a: ActivityRecord, b: ActivityRecord): boolean {
     (a.type === 'componentCode' && b.type === 'componentCode')
   ) return a.componentId === b.componentId
   if (
-    a.type === 'page' && b.type === 'page'
-  ) return a.pageId === b.pageId
+    a.type === 'composition' && b.type === 'composition'
+  ) return a.compositionId === b.compositionId
   return false
 }
 

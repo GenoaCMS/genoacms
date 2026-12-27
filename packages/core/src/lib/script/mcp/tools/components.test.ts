@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { publicationIdOf, storeComponent, storePublishedComponent, storePage, storeTreePinning, storedHeader, storedDefinition, storedPage, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { publicationIdOf, storeComponent, storePublishedComponent, storeComposition, storeTreePinning, storedHeader, storedDefinition, storedComposition, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
 import { captureConsole } from '#lib/script/testing/host.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
@@ -31,7 +31,7 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) =>
 
 const EVERY_PERMISSION = [
   'components:read', 'components:register', 'components:modify', 'components:code',
-  'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'
+  'compositions:read', 'compositions:content_edit', 'compositions:structure_edit', 'compositions:publish', 'compositions:delete'
 ] as const
 
 const agent = principal([...EVERY_PERMISSION], 'agent:site-builder')
@@ -47,7 +47,7 @@ const CHILDREN = section.attributeOrder[0]
 
 const headerVersion = (uid: string): string => memory.versionOf(headerPath(uid)) as string
 const sourceVersion = (uid: string): string => memory.versionOf(definitionPath(uid)) as string
-const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+const compositionVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
 const historyLength = (path: string): number => readFlatted(path)?.history?.length ?? 0
 
 beforeEach(() => {
@@ -57,7 +57,7 @@ beforeEach(() => {
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
   storePublishedComponent(section)
-  storePage(pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
+  storeComposition(compositionEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
 })
 
 type ToolCall = [string, readonly string[], () => Record<string, unknown>]
@@ -231,7 +231,7 @@ describe('component tools', () => {
     expect(again).toMatchObject({ isError: true, text: "Nothing has changed since the last publication: neither the component's description nor, where it has one, its code." })
   })
 
-  it('AGENT.TOOL-7: a component a published page pins is not deleted', async () => {
+  it('AGENT.TOOL-7: a component a published composition pins is not deleted', async () => {
     storeTreePinning('home', card.uid)
 
     const refused = await callTool(agent, 'delete_component', { uid: card.uid })
@@ -257,19 +257,19 @@ describe('component tools', () => {
     await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + 1' })
     expect(historyLength(definitionHistoryPath(source.uid))).toBe(1)
 
-    const pageSteps = (): number => storedPage('home').history.length
-    const added = await useTool(agent, 'add_node', { page: 'home', version: pageVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid })
-    expect(pageSteps()).toBe(1)
-    await useTool(agent, 'set_values', { page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })
-    expect(pageSteps()).toBe(2)
-    await useTool(agent, 'move_node', { page: 'home', version: pageVersion('home'), node: added.node, parent: 'root', slot: CHILDREN, position: 0 })
-    expect(pageSteps()).toBe(3)
-    await useTool(agent, 'remove_node', { page: 'home', version: pageVersion('home'), node: added.node })
-    expect(pageSteps()).toBe(4)
+    const compositionSteps = (): number => storedComposition('home').history.length
+    const added = await useTool(agent, 'add_node', { composition: 'home', version: compositionVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid })
+    expect(compositionSteps()).toBe(1)
+    await useTool(agent, 'set_values', { composition: 'home', version: compositionVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })
+    expect(compositionSteps()).toBe(2)
+    await useTool(agent, 'move_node', { composition: 'home', version: compositionVersion('home'), node: added.node, parent: 'root', slot: CHILDREN, position: 0 })
+    expect(compositionSteps()).toBe(3)
+    await useTool(agent, 'remove_node', { composition: 'home', version: compositionVersion('home'), node: added.node })
+    expect(compositionSteps()).toBe(4)
   })
 
   it('AGENT.TOOL-17: every tool demands its permissions', async () => {
-    const ADD = { page: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
+    const ADD = { composition: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
     const calls: ToolCall[] = [
       ['list_components', ['components:read'], () => ({})],
       ['get_component', ['components:read'], () => ({ uid: card.uid })],
@@ -280,24 +280,24 @@ describe('component tools', () => {
       ['save_component_source', ['components:code'], () => ({ uid: source.uid, version: sourceVersion(source.uid), body: 'return 1' })],
       ['publish_component', ['components:modify'], () => ({ uid: card.uid, note: '' })],
       ['publish_component', ['components:modify', 'components:code'], () => ({ uid: source.uid, note: '' })],
-      ['list_pages', ['pages:read'], () => ({})],
-      ['get_page', ['pages:read'], () => ({ name: 'home' })],
-      ['create_page', ['pages:read', 'pages:structure_edit'], () => ({ name: 'about', component: card.uid })],
-      ['add_node', ['pages:read', 'pages:structure_edit'], () => ({ ...ADD, version: pageVersion('home') })],
-      ['move_node', ['pages:read', 'pages:structure_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1', parent: 'root', slot: CHILDREN, position: 0 })],
-      ['remove_node', ['pages:read', 'pages:structure_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1' })],
-      ['set_values', ['pages:read', 'pages:content_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })],
-      ['set_preview_url', ['pages:read', 'pages:content_edit'], () => ({ page: 'home', version: pageVersion('home'), url: 'https://example.com/home' })],
-      ['build_page', ['pages:read', 'pages:content_edit', 'pages:publish'], () => ({ page: 'home' })],
-      ['delete_page', ['pages:delete'], () => ({ page: 'home' })]
+      ['list_compositions', ['compositions:read'], () => ({})],
+      ['get_composition', ['compositions:read'], () => ({ name: 'home' })],
+      ['create_composition', ['compositions:read', 'compositions:structure_edit'], () => ({ name: 'about', component: card.uid })],
+      ['add_node', ['compositions:read', 'compositions:structure_edit'], () => ({ ...ADD, version: compositionVersion('home') })],
+      ['move_node', ['compositions:read', 'compositions:structure_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1', parent: 'root', slot: CHILDREN, position: 0 })],
+      ['remove_node', ['compositions:read', 'compositions:structure_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1' })],
+      ['set_values', ['compositions:read', 'compositions:content_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })],
+      ['set_preview_url', ['compositions:read', 'compositions:content_edit'], () => ({ composition: 'home', version: compositionVersion('home'), url: 'https://example.com/home' })],
+      ['build_composition', ['compositions:read', 'compositions:content_edit', 'compositions:publish'], () => ({ composition: 'home' })],
+      ['delete_composition', ['compositions:delete'], () => ({ composition: 'home' })]
     ]
 
     await expectEachPermissionDemanded(calls)
   })
 
-  it('AGENT.TOOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
+  it('AGENT.TOOL-17: set_webhook_urls needs compositions:read and compositions:publish', async () => {
     await expectEachPermissionDemanded([
-      ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
+      ['set_webhook_urls', ['compositions:read', 'compositions:publish'], () => ({ composition: 'home', version: compositionVersion('home'), urls: ['https://hooks.test/h'] })]
     ])
   })
 })

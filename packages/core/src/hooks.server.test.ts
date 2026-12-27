@@ -31,7 +31,7 @@ describe('hooks.server handle', () => {
 
     const locals: Record<string, unknown> = {}
     const event = {
-      url: new URL('https://cms.example/components/pages'),
+      url: new URL('https://cms.example/components/compositions'),
       cookies: {},
       locals,
       getClientAddress: () => '127.0.0.1'

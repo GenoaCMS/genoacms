@@ -2,17 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PermissionDeniedError } from '#lib/script/authorization/enforce.js'
 import type { Permission } from '#lib/script/authorization/permissions.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { storeComponent, storePublishedComponent, storePage, headerPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storeComposition, headerPath, entryPath } from '#lib/script/testing/componentStorage.js'
 import { principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
-import { pageRequest as request, runPageAction } from '#lib/script/testing/pageCommands.js'
+import { compositionRequest as request, runCompositionAction } from '#lib/script/testing/compositionCommands.js'
 import { setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
 import type { LogRecord } from '@genoacms/contracts/logging'
 
 vi.setConfig({ testTimeout: 30_000 })
 
 vi.mock('$app/server', async () => ({
-  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  ...(await import('#lib/script/testing/compositionCommands.js')).appServerMock,
   form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
@@ -31,15 +31,15 @@ const registrarList = await import('../../../routes/(admin)/components/registrar
 const registrarOne = await import('../../../routes/(admin)/components/registrar/[componentId]/+page.server')
 const { createComponent } = await import('../../../routes/(admin)/components/registrar/create.remote')
 const { updateComponent } = await import('../../../routes/(admin)/components/registrar/[componentId]/update.remote')
-const pagesList = await import('../../../routes/(admin)/components/pages/+page.server')
-const pageLayout = await import('../../../routes/(admin)/components/pages/[pageName]/+layout.server')
+const compositionsList = await import('../../../routes/(admin)/components/compositions/+page.server')
+const compositionLayout = await import('../../../routes/(admin)/components/compositions/[compositionName]/+layout.server')
 const editor = await import('./editor/user.server')
 const headers = await import('./componentHeader/user.server')
 const publication = await import('./publication/user.server')
-const pageService = await import('./page/user.server')
+const compositionService = await import('./composition/user.server')
 
 const COMPONENT_PERMISSIONS: Permission[] = ['components:read', 'components:register', 'components:modify', 'components:code']
-const PAGE_PERMISSIONS: Permission[] = ['pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete']
+const COMPOSITION_PERMISSIONS: Permission[] = ['compositions:read', 'compositions:content_edit', 'compositions:structure_edit', 'compositions:publish', 'compositions:delete']
 
 const card = header('3c1d7c52-6f4e-4f47-9d0e-1a2b3c4d5e6f', 'Card', [attribute.string('heading', 'heading')])
 const hero = header('7d2e8f63-7a5f-4a58-8e1f-2b3c4d5e6f70', 'Hero', [attribute.string('heading', 'heading')], 'dynamic')
@@ -94,7 +94,7 @@ describe('component permissions', () => {
     ['registering', ['components:register'], async auth => { asRequest(auth); return await (createComponent as never as (a: unknown) => Promise<unknown>)({ name: 'New', type: 'prebuilt' }) }],
     ['deleting', ['components:register'], async auth =>
       await runAction(registrarOne.actions, 'delete', {}, { auth, params: { componentId: card.uid } }).then(throwingAnyRefusal)],
-    ['listing the pages that pin a component', ['components:register'], async auth => await headers.listUserPagesPinningComponent(auth, card.uid)],
+    ['listing the compositions that pin a component', ['components:register'], async auth => await headers.listUserCompositionsPinningComponent(auth, card.uid)],
     ['saving a header', ['components:modify'], async auth => {
       asRequest(auth)
       const saved = await (updateComponent as never as (a: unknown) => Promise<Parsed>)({ header: { ...card, name: 'Renamed' }, version: version(headerPath(card.uid)) })
@@ -133,45 +133,45 @@ describe('component permissions', () => {
   })
 })
 
-describe('page permissions', () => {
-  const stored = (auth: ReturnType<typeof principal>, nodeUid = 'n1') => ({ auth, params: { pageName: 'home', nodeUid }, path: `/components/pages/home/${nodeUid}` })
-  const page = () => memory.versionOf(entryPath('home')) as string
+describe('composition permissions', () => {
+  const stored = (auth: ReturnType<typeof principal>, nodeUid = 'n1') => ({ auth, params: { compositionName: 'home', nodeUid }, path: `/components/compositions/home/${nodeUid}` })
+  const composition = () => memory.versionOf(entryPath('home')) as string
   const edited = (heading: string) => JSON.stringify(node('n1', card, { heading }))
   const reorder = () => JSON.stringify(node('root', section, { children: ['n2', 'n1'] }))
 
   beforeEach(() => {
     storePublishedComponent(card)
     storePublishedComponent(section)
-    storePage(pageEntry('home', 'root', [
+    storeComposition(compositionEntry('home', 'root', [
       node('root', section, { children: ['n1', 'n2'] }),
       node('n1', card, { heading: 'first' }),
       node('n2', card, { heading: 'second' })
     ]))
   })
 
-  type PageOperation = (auth: ReturnType<typeof principal>) => Promise<Parsed>
-  const operations: Array<[string, Permission[], PageOperation]> = [
-    ['listing pages', ['pages:read'], async auth => await pagesList.load({ locals: { auth } } as never)],
-    ['reading an entry', ['pages:read'], async auth => await pageService.getUserPageEntry(auth, 'home') as never],
-    ['creating a page', ['pages:structure_edit'], async auth =>
-      await runAction(pagesList.actions, 'createPage', { name: `created-${Math.random()}`, componentUID: card.uid }, { auth })],
-    ['adding a child node', ['pages:read', 'pages:structure_edit'], async auth =>
-      await runPageAction('addChildNode', { componentUID: card.uid, attributeUID: 'children', version: page() }, stored(auth, 'root'))],
-    ['editing the values of a node', ['pages:read', 'pages:content_edit'], async auth =>
-      await runPageAction('update', { componentNode: edited('x'), version: page() }, stored(auth))],
-    ['editing the preview URL', ['pages:read', 'pages:content_edit'], async auth =>
-      await runPageAction('changePreviewURL', { value: 'https://a.test/', version: page() }, stored(auth))],
-    ['changing a slot of a node', ['pages:read', 'pages:structure_edit'], async auth =>
-      await runPageAction('update', { componentNode: reorder(), version: page() }, stored(auth, 'root'))],
-    ['undoing', ['pages:read', 'pages:content_edit', 'pages:structure_edit'], async auth =>
-      await runPageAction('undo', { version: page() }, stored(auth))],
-    ['redoing', ['pages:read', 'pages:content_edit', 'pages:structure_edit'], async auth =>
-      await runPageAction('redo', { version: page() }, stored(auth))],
-    ['building', ['pages:read', 'pages:content_edit', 'pages:publish'], async auth =>
-      await runPageAction('updateAndGenerateTree', { componentNode: edited('built'), version: page() }, stored(auth))],
-    ['deleting', ['pages:delete'], async auth => {
+  type CompositionOperation = (auth: ReturnType<typeof principal>) => Promise<Parsed>
+  const operations: Array<[string, Permission[], CompositionOperation]> = [
+    ['listing compositions', ['compositions:read'], async auth => await compositionsList.load({ locals: { auth } } as never)],
+    ['reading an entry', ['compositions:read'], async auth => await compositionService.getUserCompositionEntry(auth, 'home') as never],
+    ['creating a composition', ['compositions:structure_edit'], async auth =>
+      await runAction(compositionsList.actions, 'createComposition', { name: `created-${Math.random()}`, componentUID: card.uid }, { auth })],
+    ['adding a child node', ['compositions:read', 'compositions:structure_edit'], async auth =>
+      await runCompositionAction('addChildNode', { componentUID: card.uid, attributeUID: 'children', version: composition() }, stored(auth, 'root'))],
+    ['editing the values of a node', ['compositions:read', 'compositions:content_edit'], async auth =>
+      await runCompositionAction('update', { componentNode: edited('x'), version: composition() }, stored(auth))],
+    ['editing the preview URL', ['compositions:read', 'compositions:content_edit'], async auth =>
+      await runCompositionAction('changePreviewURL', { value: 'https://a.test/', version: composition() }, stored(auth))],
+    ['changing a slot of a node', ['compositions:read', 'compositions:structure_edit'], async auth =>
+      await runCompositionAction('update', { componentNode: reorder(), version: composition() }, stored(auth, 'root'))],
+    ['undoing', ['compositions:read', 'compositions:content_edit', 'compositions:structure_edit'], async auth =>
+      await runCompositionAction('undo', { version: composition() }, stored(auth))],
+    ['redoing', ['compositions:read', 'compositions:content_edit', 'compositions:structure_edit'], async auth =>
+      await runCompositionAction('redo', { version: composition() }, stored(auth))],
+    ['building', ['compositions:read', 'compositions:content_edit', 'compositions:publish'], async auth =>
+      await runCompositionAction('updateAndGenerateTree', { componentNode: edited('built'), version: composition() }, stored(auth))],
+    ['deleting', ['compositions:delete'], async auth => {
       const fields = { ids: JSON.stringify(['home']), names: JSON.stringify(['home']), confirmation: 'home' }
-      return await runAction(pagesList.actions, 'deleteSelected', fields, { auth })
+      return await runAction(compositionsList.actions, 'deleteSelected', fields, { auth })
     }]
   ]
 
@@ -185,11 +185,11 @@ describe('page permissions', () => {
 
   it.each(operations)('COMPONENTS.COMPOSITION-10: %s needs its permissions, and holding all the others is not enough', async (_name, needed, run) => {
     for (const missing of needed) {
-      const others = [...PAGE_PERMISSIONS, 'components:read' as Permission].filter(permission => permission !== missing)
+      const others = [...COMPOSITION_PERMISSIONS, 'components:read' as Permission].filter(permission => permission !== missing)
       expect(await refused(async () => await run(principal(others))), `without ${missing}`).toBe(true)
     }
     storePublishedComponent(card)
-    storePage(pageEntry('home', 'root', [
+    storeComposition(compositionEntry('home', 'root', [
       node('root', section, { children: ['n1', 'n2'] }), node('n1', card, { heading: 'first' }), node('n2', card, { heading: 'second' })
     ]))
     const granted = await outcomeOf(async () => await run(principal(needed)))
@@ -197,32 +197,32 @@ describe('page permissions', () => {
     expect(granted.returned?.thrown, 'with exactly its permissions').toBeUndefined()
   })
 
-  it('COMPONENTS.COMPOSITION-10: opening /components/pages/<name> requires components:read', async () => {
-    storePage(pageEntry('home', 'n1', [node('n1', card)]))
+  it('COMPONENTS.COMPOSITION-10: opening /components/compositions/<name> requires components:read', async () => {
+    storeComposition(compositionEntry('home', 'n1', [node('n1', card)]))
     const openEditor = async (auth: ReturnType<typeof principal>) =>
-      await pageLayout.load({ params: { pageName: 'home' }, locals: { auth }, depends: () => {} } as never)
+      await compositionLayout.load({ params: { compositionName: 'home' }, locals: { auth }, depends: () => {} } as never)
 
-    expect(await refused(async () => await openEditor(principal(['pages:read'])))).toBe(true)
-    expect(await refused(async () => await openEditor(principal(['pages:read', 'components:read'])))).toBe(false)
+    expect(await refused(async () => await openEditor(principal(['compositions:read'])))).toBe(true)
+    expect(await refused(async () => await openEditor(principal(['compositions:read', 'components:read'])))).toBe(false)
   })
 
-  it('COMPONENTS.COMPOSITION-10, COMPONENTS.F-34: /components/pages opens with pages:read alone and offers no component', async () => {
+  it('COMPONENTS.COMPOSITION-10, COMPONENTS.F-34: /components/compositions opens with compositions:read alone and offers no component', async () => {
     storePublishedComponent(card)
-    storePage(pageEntry('home', 'n1', [node('n1', card)]))
+    storeComposition(compositionEntry('home', 'n1', [node('n1', card)]))
     const records: LogRecord[] = []
     setLoggingAdapter({ write: async (record) => { records.push(record) } })
     const openList = async (auth: ReturnType<typeof principal>): Promise<Parsed> =>
-      await pagesList.load({ locals: { auth } } as never)
+      await compositionsList.load({ locals: { auth } } as never)
 
     vi.useFakeTimers()
     try {
-      const withoutComponents = await openList(principal(['pages:read']))
+      const withoutComponents = await openList(principal(['compositions:read']))
       await vi.runAllTimersAsync()
-      expect(withoutComponents.pages).toEqual(['home'])
+      expect(withoutComponents.compositions).toEqual(['home'])
       expect(withoutComponents.composableComponents).toBeNull()
       expect(records.filter(record => record.labels?.action === 'permission.denied')).toEqual([])
 
-      const withComponents = await openList(principal(['pages:read', 'components:read']))
+      const withComponents = await openList(principal(['compositions:read', 'components:read']))
       expect((await withComponents.composableComponents).map((item: Parsed) => item.uid)).toContain(card.uid)
     } finally {
       vi.useRealTimers()

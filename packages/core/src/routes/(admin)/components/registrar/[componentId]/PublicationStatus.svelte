@@ -3,9 +3,9 @@
    * Whether this component has ever been published.
    *
    * The registrar is where a component is described, and a description nobody has released is not
-   * yet something a page can be built on — which was previously invisible: a component looked
+   * yet something a composition can be built on — which was previously invisible: a component looked
    * complete here whether or not anything had ever been published, and the difference only surfaced
-   * as a page that rendered nothing.
+   * as a composition that rendered nothing.
    *
    * Shown for **both kinds**. A prebuilt component publishes a signed header and no executable, so
    * "published" means slightly different things for each; that it has been published at all means
@@ -35,7 +35,7 @@
 {#if publishedAt === undefined}
   <span
     class="badge preset-tonal-warning"
-    title="Nothing has been published yet, so no page can serve this component."
+    title="Nothing has been published yet, so no composition can serve this component."
   >
     Unpublished
   </span>

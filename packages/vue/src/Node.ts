@@ -3,7 +3,7 @@ import type { ResolvedNode } from '@genoacms/sdk'
 import { provideNodeUid, providedView } from './context.js'
 import { DynamicNode } from './DynamicNode.js'
 
-const PageNode = defineComponent({
+const CompositionNode = defineComponent({
   name: 'GenoaNode',
   props: {
     node: { type: Object as PropType<ResolvedNode>, required: true }
@@ -17,4 +17,4 @@ const PageNode = defineComponent({
   }
 })
 
-export { PageNode }
+export { CompositionNode }

@@ -23,10 +23,10 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 
 const calls: string[] = []
 
-vi.mock('../page/tree/dependents.server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../page/tree/dependents.server')>(),
+vi.mock('../composition/tree/dependents.server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../composition/tree/dependents.server')>(),
   requireNoPublishedDependents: async () => {},
-  listPagesPinning: async () => []
+  listCompositionsPinning: async () => []
 }))
 
 vi.mock('./index', () => ({
@@ -128,7 +128,7 @@ describe('authoring', () => {
 
   it('COMPONENTS.CATALOG-11: does not permit creating or destroying a component', async () => {
     // Existence is `components:register`. Holding the key to a component's source is not a licence
-    // to add components pages can be built on, or to destroy one every page depends on.
+    // to add components compositions can be built on, or to destroy one every composition depends on.
     await expectDenied(() => editor.createUserComponent(developer(), 'hero'))
     await expectDenied(() => editor.deleteUserComponent(developer(), component))
   })

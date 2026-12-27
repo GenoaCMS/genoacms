@@ -20,9 +20,9 @@ files from unexpected ones.
 │   ├── passkeys.json          people's passkeys and open setup links
 │   └── rejected/              documents that failed verification
 ├── components/                component definitions and revisions
-└── pages/
-    ├── entries/<name>         the page as it is edited, with its undo history
-    ├── readables/<name>       the built page, signed: what your site reads
+└── compositions/
+    ├── entries/<name>         the composition as it is edited, with its undo history
+    ├── readables/<name>       the built composition, signed: what your site reads
     └── builds/<name>          a digest of what the last build used
 ```
 
@@ -149,20 +149,20 @@ A rejected document is the only record of what was written. Read it before remov
 difference between "storage corrupted a file" and "someone edited our permissions".
 :::
 
-### `pages/`
+### `compositions/`
 
-`pages/entries/<name>` is the saved page: its nodes and values, its preview URL and its undo history. It
+`compositions/entries/<name>` is the saved composition: its nodes and values, its preview URL and its undo history. It
 is internal, so it is not signed, and it holds changes nobody has published yet.
 
-`pages/readables/<name>` is written by **building** the page. It is signed, and it is the only one of
+`compositions/readables/<name>` is written by **building** the composition. It is signed, and it is the only one of
 the three that a consumer reads.
 
-`pages/builds/<name>` is written with it, and holds a SHA-256 digest of the contents that were built.
-The page editor compares it with the saved page when it opens, to decide whether to send your site a
+`compositions/builds/<name>` is written with it, and holds a SHA-256 digest of the contents that were built.
+The composition editor compares it with the saved composition when it opens, to decide whether to send your site a
 [draft](/guide/consumer/#Previewing-drafts). It is not signed and nothing else reads it. Without it
-the page counts as changed until it is built again, as do pages last built by an earlier version.
+the composition counts as changed until it is built again, as do compositions last built by an earlier version.
 
-Deleting a page removes all three.
+Deleting a composition removes all three.
 
 ## After a key rotation
 

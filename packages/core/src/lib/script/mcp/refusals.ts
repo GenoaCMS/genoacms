@@ -6,8 +6,8 @@ import {
   PropNameError,
   ReservedAttributeNameError
 } from '#lib/script/components/componentHeader/component/attributeNames.js'
-import { PageEditError } from '#lib/script/components/page/edits.js'
-import { ComponentInUseError } from '#lib/script/components/page/tree/dependents.server.js'
+import { CompositionEditError } from '#lib/script/components/composition/edits.js'
+import { ComponentInUseError } from '#lib/script/components/composition/tree/dependents.server.js'
 import { PublicationPayloadError } from '#lib/script/components/publication/payload.js'
 import { DocumentNotFoundError, DocumentValidationError } from '#lib/script/database/errors.js'
 import { InternalReadOnlyError } from '#lib/script/storage/user.server.js'
@@ -28,7 +28,7 @@ const REFUSAL_CLASSES = [
   ToolRefusal, PermissionDeniedError, ConflictError, UnversionedError,
   NoSuchComponentError, ComponentDiffError, ComponentCodeError, ComponentInUseError,
   DuplicateAttributeNameError, ReservedAttributeNameError, PropNameError, PublicationPayloadError,
-  PageEditError, DocumentValidationError, DocumentNotFoundError, InternalReadOnlyError
+  CompositionEditError, DocumentValidationError, DocumentNotFoundError, InternalReadOnlyError
 ]
 
 // AGENT.ENDPOINT-4, AGENT.D-9

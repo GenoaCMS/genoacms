@@ -18,8 +18,8 @@ describe('what a consumer may read', () => {
     expect(isPublishedDocument(REGISTRY)).toBe(true)
   })
 
-  it('DEMOS.ARTIFACT-1: serves a published page tree', () => {
-    expect(isPublishedDocument('.genoacms/pages/readables/home')).toBe(true)
+  it('DEMOS.ARTIFACT-1: serves a published composition tree', () => {
+    expect(isPublishedDocument('.genoacms/compositions/readables/home')).toBe(true)
   })
 
   it('DEMOS.ARTIFACT-1: serves a publication', () => {
@@ -35,8 +35,8 @@ describe('what it refuses', () => {
    * every path here begins with `.genoacms/`.
    */
 
-  it('DEMOS.ARTIFACT-1: refuses a draft page', () => {
-    expect(isPublishedDocument('.genoacms/pages/entries/home')).toBe(false)
+  it('DEMOS.ARTIFACT-1: refuses a draft composition', () => {
+    expect(isPublishedDocument('.genoacms/compositions/entries/home')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses a component header, which is a draft', () => {
@@ -55,7 +55,7 @@ describe('what it refuses', () => {
 
   it('DEMOS.ARTIFACT-1: refuses a directory listing dressed as a path', () => {
     expect(isPublishedDocument('.genoacms/components/public/')).toBe(false)
-    expect(isPublishedDocument('.genoacms/pages/readables/')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses anything outside .genoacms', () => {
@@ -66,14 +66,14 @@ describe('what it refuses', () => {
 
 describe('traversal, in the forms it actually arrives in', () => {
   it('DEMOS.ARTIFACT-1: refuses a parent reference', () => {
-    expect(isPublishedDocument('.genoacms/pages/readables/../entries/home')).toBe(false)
-    expect(isPublishedDocument('.genoacms/pages/readables/..')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/../entries/home')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/..')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses a nested path where one segment belongs', () => {
-    // A page name is one segment. Accepting a slash inside it would make the pattern's shape
+    // A composition name is one segment. Accepting a slash inside it would make the pattern's shape
     // decorative, since anything under the prefix would then match.
-    expect(isPublishedDocument('.genoacms/pages/readables/a/b')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/a/b')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses an absolute path', () => {
@@ -81,7 +81,7 @@ describe('traversal, in the forms it actually arrives in', () => {
   })
 
   it('DEMOS.ARTIFACT-1: refuses a doubled separator', () => {
-    expect(isPublishedDocument('.genoacms/pages/readables//home')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables//home')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses surrounding whitespace', () => {
@@ -101,8 +101,8 @@ describe('traversal, in the forms it actually arrives in', () => {
      * was dead code; this is what makes its absence safe, and what would fail if the flag ever
      * changed.
      */
-    expect(isPublishedDocument('.genoacms/pages/readables/home\n')).toBe(false)
-    expect(isPublishedDocument('.genoacms/pages/readables/home ')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/home\n')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/home ')).toBe(false)
     expect(isPublishedDocument(
       '.genoacms/components/public/component-1/publication-1.json\n'
     )).toBe(false)
@@ -111,7 +111,7 @@ describe('traversal, in the forms it actually arrives in', () => {
   it('DEMOS.ARTIFACT-1: refuses a hidden segment', () => {
     // A segment must begin with a letter or digit, so nothing starting with a dot gets through —
     // which is what makes `..` unmatchable rather than merely searched for.
-    expect(isPublishedDocument('.genoacms/pages/readables/.secret')).toBe(false)
+    expect(isPublishedDocument('.genoacms/compositions/readables/.secret')).toBe(false)
   })
 
   it('DEMOS.ARTIFACT-1: refuses a publication path that is not a publication', () => {

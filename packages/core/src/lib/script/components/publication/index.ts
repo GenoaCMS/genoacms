@@ -1,5 +1,5 @@
 import type { ComponentHeader } from '../componentHeader/component/types'
-import type { ComponentHeaderReader } from '../page/entry'
+import type { ComponentHeaderReader } from '../composition/entry'
 import type { ComponentDefinition } from '../editor/types'
 import type { ComponentShape, Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { PublishedExecutable, SignedComponentPublication } from './payload'
@@ -252,7 +252,7 @@ const store = async (
  * recovered from the header.
  *
  * **The publication identifier is not recorded here.** The definition used to keep a copy of it for
- * a page build to pin, which meant one fact in two places — and the copy could only ever answer for
+ * a composition build to pin, which meant one fact in two places — and the copy could only ever answer for
  * a dynamic component, so a prebuilt one had no pin at all. The pointer record holds it for both.
  */
 const advanceDefinition = async (
@@ -302,22 +302,22 @@ const publishComponent = async (
 }
 
 /**
- * The components a page may be composed from: those that have been published.
+ * The components a composition may be composed from: those that have been published.
  *
- * A page is built against a component's shape, and a shape nobody has published is one no
- * consumer can verify — so composing from it produces a page whose nodes name a publication that
+ * A composition is built against a component's shape, and a shape nobody has published is one no
+ * consumer can verify — so composing from it produces a composition whose nodes name a publication that
  * does not exist. Refusing at render time would be discovering it too late; the editor is where the
  * choice is made, so the editor is where the choice is narrowed.
  *
  * A filter over the whole catalog rather than a listing of the publication directory, because the
  * **header** is what the editor needs and the pointer record holds no shape. The publications are
- * read as a *set of uids* — two listings, not one listing and a read per component. The page editor
+ * read as a *set of uids* — two listings, not one listing and a read per component. The composition editor
  * asks this on every load, so an answer costing a round trip per component in the catalog would get
  * slower as the catalog grew, on the path an author waits on.
  *
  * This does not decide which shape a node is built from. That stays the header the registrar holds,
- * so an author editing a published component's description still sees their edits in the page
- * editor — what is gated here is whether the component may be *introduced* to a page at all.
+ * so an author editing a published component's description still sees their edits in the composition
+ * editor — what is gated here is whether the component may be *introduced* to a composition at all.
  */
 const listComposableComponentHeaders = async (
   readHeader: ComponentHeaderReader = getComponentHeader

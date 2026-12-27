@@ -1,10 +1,10 @@
 import { computed, inject, provide, type Component, type ComputedRef, type InjectionKey } from 'vue'
-import type { Genoa, NodeFailure, Page, PageView, ResolvedNode } from '@genoacms/sdk'
+import type { Genoa, NodeFailure, Composition, CompositionView, ResolvedNode } from '@genoacms/sdk'
 
-type VueView = PageView<Component>
+type VueView = CompositionView<Component>
 
-interface GenoaPageProps {
-  page: Page
+interface GenoaCompositionProps {
+  composition: Composition
   passthrough?: Record<string, unknown>
   onrefused?: (reason: string) => void
   onfailure?: (failure: NodeFailure) => void
@@ -17,14 +17,14 @@ interface ChildrenProps {
 const GENOA: InjectionKey<Genoa> = Symbol('genoa')
 const VIEW: InjectionKey<VueView> = Symbol('genoa.view')
 
-/** Provides the hoisted SDK to every `GenoaPage` below the component whose `setup` calls it. */
+/** Provides the hoisted SDK to every `GenoaComposition` below the component whose `setup` calls it. */
 const provideGenoa = (genoa: Genoa): void => {
   provide(GENOA, genoa)
 }
 
 const providedGenoa = (): Genoa => {
   const genoa = inject(GENOA, undefined)
-  if (genoa === undefined) throw new Error('genoa-not-provided: GenoaPage is outside a provided hoist')
+  if (genoa === undefined) throw new Error('genoa-not-provided: GenoaComposition is outside a provided hoist')
   return genoa
 }
 
@@ -35,7 +35,7 @@ const provideView = (view: VueView): void => {
 const providedView = (): VueView => {
   const view = inject(VIEW, undefined)
   if (view === undefined) {
-    throw new Error('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
+    throw new Error('genoa-not-provided: Children is outside a GenoaComposition or a mounted component')
   }
   return view
 }
@@ -58,4 +58,4 @@ const useGenoaNode = (): ComputedRef<Record<string, string>> => {
 }
 
 export { provideGenoa, providedGenoa, provideView, providedView, provideNodeUid, useGenoaNode, useGenoaNodeUid }
-export type { VueView, GenoaPageProps, ChildrenProps }
+export type { VueView, GenoaCompositionProps, ChildrenProps }

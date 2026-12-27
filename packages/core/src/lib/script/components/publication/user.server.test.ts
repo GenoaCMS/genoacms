@@ -138,7 +138,7 @@ describe('attribution', () => {
 
 describe('reading publication status', () => {
   it('COMPONENTS.CATALOG-11: rides on the catalog permission, not on modify', async () => {
-    // Which components are actually usable on a page is catalog-order information. A principal who
+    // Which components are actually usable on a composition is catalog-order information. A principal who
     // may see that a component exists needs to know whether anything has been released of it.
     await publication.getUserPublishedComponent(reader(), 'uid-1')
     expect(calls).toEqual(['published:uid-1'])
@@ -151,10 +151,10 @@ describe('reading publication status', () => {
   })
 })
 
-describe('listing what a page may be composed from', () => {
+describe('listing what a composition may be composed from', () => {
   it('COMPONENTS.CATALOG-11: rides on the catalog permission', async () => {
-    // Which components can be put on a page is the same order of fact as which components exist, and
-    // a principal composing a page is not thereby permitted to change anything.
+    // Which components can be put on a composition is the same order of fact as which components exist, and
+    // a principal composing a composition is not thereby permitted to change anything.
     await publication.listUserComposableComponents(reader())
     expect(calls).toEqual(['composable'])
   })

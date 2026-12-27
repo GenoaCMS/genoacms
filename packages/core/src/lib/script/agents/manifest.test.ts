@@ -31,7 +31,7 @@ const authentication = async () => await importModule('#lib/script/agents/authen
 beforeEach(() => {
   memory.clear()
   clearDeclarations()
-  declared.roles.Builder = [{ permission: 'pages:read', resource: '*' }]
+  declared.roles.Builder = [{ permission: 'compositions:read', resource: '*' }]
   declareAgent('agent:e2e-builder', DECLARED_TOKEN, ['Builder'])
 })
 

@@ -46,8 +46,8 @@ import type { GuardBudgets } from './guards'
  *
  * What went with it is worth stating, because it was a live hazard rather than merely redundant
  * work. Re-derivation produced fresh attributes on every publication, which had to be rematched to
- * the stored ones **by parameter name** to preserve each attribute's uid — and a page node holds
- * that uid, so a match that failed detached every page using the attribute, silently.
+ * the stored ones **by parameter name** to preserve each attribute's uid — and a composition node holds
+ * that uid, so a match that failed detached every composition using the attribute, silently.
  */
 
 /** How much a diagnostic matters. A `fatal` one stops a commit; a `warning` is reported and does not. */

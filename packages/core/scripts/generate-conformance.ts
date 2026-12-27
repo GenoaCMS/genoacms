@@ -68,7 +68,7 @@ const seed = new Uint8Array(algorithm.lengths.seed).fill(42)
 const keypair = algorithm.generateKeypair(seed)
 const keyId = deriveKeyId(keypair.publicKey)
 
-const payload: JsonValue = { roles: { Editor: [{ permission: 'pages:content_edit', resource: '*' }] } }
+const payload: JsonValue = { roles: { Editor: [{ permission: 'compositions:content_edit', resource: '*' }] } }
 const valid = sign('genoacms.roles.v1', payload, {
   alg: SUBORDINATE_ALGORITHM,
   keyId,
@@ -213,9 +213,9 @@ const documentVectors: DocumentVector[] = [
     accept: false
   },
   {
-    name: 'component-publication-presented-as-page-tree',
+    name: 'component-publication-presented-as-composition-tree',
     why: 'The envelope binds the document type into the digest, so a publication cannot be accepted where another kind of document belongs.',
-    expectedType: 'genoacms.pageTree.v1',
+    expectedType: 'genoacms.compositionTree.v1',
     envelope: signedPublication,
     accept: false
   }
@@ -238,7 +238,7 @@ const checkedDocuments = documentVectors.map(vector => {
  * pair, still expressible by whoever holds the signing key.
  *
  * A verifier that skips them runs code for a component whose author never published any, or ignores
- * code a page was told to run. Both render something nobody released.
+ * code a composition was told to run. Both render something nobody released.
  */
 /**
  * One bundle, as a shape vector varies it.
@@ -352,16 +352,16 @@ const shapeVectors: ShapeVector[] = [
 ]
 
 /**
- * Whether a published document is the one the **page** pinned.
+ * Whether a published document is the one the **composition** pinned.
  *
  * Signature-free for the same reason the shape vectors are: the documents involved are properly
  * signed, and what these describe is the comparison that comes after each verifies on its own.
  *
- * The pair compared here is the **page tree** against the publication — two documents signed at
+ * The pair compared here is the **composition tree** against the publication — two documents signed at
  * different times, by different acts, each perfectly valid, that can nonetheless disagree about what
  * a node is.
  *
- * `type` is the member a second-language implementer is most likely to skip, because a page renders
+ * `type` is the member a second-language implementer is most likely to skip, because a composition renders
  * correctly without ever checking it. A node claiming `prebuilt` where the publication says
  * `dynamic` makes a consumer render its own local component under a name the CMS published code for;
  * the reverse sends it looking for a bundle that was never built. Neither is visible from either
@@ -370,7 +370,7 @@ const shapeVectors: ShapeVector[] = [
 interface PinVector {
   name: string
   why: string
-  /** What the page node claimed. */
+  /** What the composition node claimed. */
   pin: { uid: string, publicationId: string, type: string }
   /** What the published document says, under its own signature. */
   publication: { uid: string, publicationId: string, type: string }
@@ -383,14 +383,14 @@ const dynamicPin = { uid: componentUid, publicationId, type: 'dynamic' }
 const pinVectors: PinVector[] = [
   {
     name: 'pinned-publication-agrees',
-    why: 'The ordinary case: the page pinned this publication and it is what was published there.',
+    why: 'The ordinary case: the composition pinned this publication and it is what was published there.',
     pin: dynamicPin,
     publication: dynamicPin,
     accept: true
   },
   {
     name: 'pinned-prebuilt-published-dynamic',
-    why: 'The page composed a component whose code it supplies itself, and the publication carries code of its own. Both documents verify.',
+    why: 'The composition composed a component whose code it supplies itself, and the publication carries code of its own. Both documents verify.',
     pin: { ...dynamicPin, type: 'prebuilt' },
     publication: dynamicPin,
     accept: false
@@ -419,17 +419,17 @@ const pinVectors: PinVector[] = [
 ]
 
 /**
- * How a page's values reach a component's parameters.
+ * How a composition's values reach a component's parameters.
  *
  * **The join a second implementation is most likely to miss entirely**, because nothing in either
  * document points at the other. A publication states its parameter order as attribute *references* —
  * uids, which exist so that renaming an attribute in the CMS does not lose the value bound to it. A
- * published page keys each node's `data` by the attribute's **name**, the one a person typed. So a
+ * published composition keys each node's `data` by the attribute's **name**, the one a person typed. So a
  * consumer walks the order, turns each reference into a name through the publication's `attributes`,
  * and looks the value up under it.
  *
- * An implementation that instead read the page's `data` in its own key order would render every
- * ordinary page correctly and silently mis-assign values the moment an author reordered anything.
+ * An implementation that instead read the composition's `data` in its own key order would render every
+ * ordinary composition correctly and silently mis-assign values the moment an author reordered anything.
  * That is why the accepted vectors carry the expected `names`: agreeing that a publication is
  * acceptable is not the property under test, the **order** is.
  *
@@ -439,10 +439,10 @@ const pinVectors: PinVector[] = [
  *
  * ## Why a duplicate name is refused rather than resolved
  *
- * The page's `data` is keyed by name, so when two attributes share one the second value overwrites
+ * The composition's `data` is keyed by name, so when two attributes share one the second value overwrites
  * the first as the tree is built — and the tree is signed **afterwards**. One parameter silently
  * receives another's value and every signature over the result is valid. The CMS refuses to save such
- * a component, but publications are immutable and a page pins one, so a release made before that rule
+ * a component, but publications are immutable and a composition pins one, so a release made before that rule
  * existed still verifies and is still reachable. A consumer that does not check is a consumer that
  * renders it.
  *
@@ -470,7 +470,7 @@ const describes = (reference: string, title: unknown): [string, unknown] =>
 const attributeNameVectors: AttributeNameVector[] = [
   {
     name: 'attribute-names-in-parameter-order',
-    why: 'The order is the publication\'s: not the order the attributes are written in, and not alphabetical. Three names arranged so that reading them by insertion order, by sorting, or by reversing each produces a different answer — because each of those is a plausible implementation that renders every ordinary page correctly and shuffles the arguments of this one.',
+    why: 'The order is the publication\'s: not the order the attributes are written in, and not alphabetical. Three names arranged so that reading them by insertion order, by sorting, or by reversing each produces a different answer — because each of those is a plausible implementation that renders every ordinary composition correctly and shuffles the arguments of this one.',
     attributes: Object.fromEntries([
       describes('attr-1', 'Body'), describes('attr-2', 'Alpha'), describes('attr-3', 'Zebra')
     ]),
@@ -480,7 +480,7 @@ const attributeNameVectors: AttributeNameVector[] = [
   },
   {
     name: 'attribute-name-taken-verbatim',
-    why: 'The name is a storage key, not a label: it is what the page wrote. Tidying it would look for a value under something no page ever stored.',
+    why: 'The name is a storage key, not a label: it is what the composition wrote. Tidying it would look for a value under something no composition ever stored.',
     attributes: Object.fromEntries([describes('attr-1', ' Heading ')]),
     attributeOrder: ['attr-1'],
     accept: true,
@@ -496,7 +496,7 @@ const attributeNameVectors: AttributeNameVector[] = [
   },
   {
     name: 'attribute-names-differing-in-case',
-    why: 'Two names a person chose to write differently. They key a page differently and survive into two distinct parameters, so folding case here would refuse a perfectly good release.',
+    why: 'Two names a person chose to write differently. They key a composition differently and survive into two distinct parameters, so folding case here would refuse a perfectly good release.',
     attributes: Object.fromEntries([describes('attr-1', 'Body'), describes('attr-2', 'body')]),
     attributeOrder: ['attr-2', 'attr-1'],
     accept: true,
@@ -504,7 +504,7 @@ const attributeNameVectors: AttributeNameVector[] = [
   },
   {
     name: 'attribute-names-duplicated',
-    why: 'The page stores one value where two belong, because its data is keyed by name and the tree is signed after the collision. One parameter receives another\'s value with every signature valid.',
+    why: 'The composition stores one value where two belong, because its data is keyed by name and the tree is signed after the collision. One parameter receives another\'s value with every signature valid.',
     attributes: Object.fromEntries([describes('attr-1', 'Heading'), describes('attr-2', 'Heading')]),
     attributeOrder: ['attr-1', 'attr-2'],
     accept: false
@@ -525,7 +525,7 @@ const attributeNameVectors: AttributeNameVector[] = [
   },
   {
     name: 'attribute-without-a-name',
-    why: 'There is nothing to look a value up by. Passing nothing would leave the parameter undefined with no way to tell that from an attribute a page genuinely left empty.',
+    why: 'There is nothing to look a value up by. Passing nothing would leave the parameter undefined with no way to tell that from an attribute a composition genuinely left empty.',
     attributes: Object.fromEntries([describes('attr-1', undefined)]),
     attributeOrder: ['attr-1'],
     accept: false

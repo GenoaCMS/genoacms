@@ -30,7 +30,7 @@ interface ComponentDeletion extends ComponentCreation {
  * There is no third body and no commit history. Marking reference points in the source was tried and
  * removed: publication is the only act that produces anything, and a second gate in front of it made
  * a shape change something neither act could record. **Undo and redo during drafting are the
- * `UndoRedoAdjunct`'s**, the same one the page and registrar editors use — which is what a commit
+ * `UndoRedoAdjunct`'s**, the same one the composition and registrar editors use — which is what a commit
  * would mostly have been used for, done in the surface where the editing happens rather than as a
  * stored revision of its own.
  *

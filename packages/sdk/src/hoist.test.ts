@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
-import { Verifier, UnreachableError, pageTreePath, publicationPath, type Source } from './verify/client.js'
+import { Verifier, UnreachableError, compositionTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
 import { hoistGenoa } from './index.js'
 import * as packageRoot from './index.js'
 import * as keys from '../test/keyManifests.js'
-import { dynamicNode, pageOf } from '../test/pages.js'
+import { dynamicNode, compositionOf } from '../test/compositions.js'
 import { BRIDGE_URL, bridgeCallerNode } from '../test/bridgeComponent.js'
 
 const SIGNING_MS = 60_000
@@ -64,7 +64,7 @@ const tree = {
 const bucket = (): Record<string, unknown> => ({
   [keys.MANIFEST_PATH]: manifest(),
   [keys.keyFilePathOf(currentId)]: keys.keyFileOf(current),
-  [pageTreePath('home')]: keys.signedBySubordinate(current, 'genoacms.pageTree.v1', tree),
+  [compositionTreePath('home')]: keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', tree),
   [publicationPath(UID, PUBLICATION_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', publication),
   [publicationPath(UID, ELSEWHERE_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', builtElsewhere)
 })
@@ -89,7 +89,7 @@ describe('hoisting the SDK', () => {
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
   }, SIGNING_MS)
 
-  it.fails('SDK.INIT-1: no export and no member of the hoist names a page', async () => {
+  it('SDK.INIT-1: no export and no member of the hoist names a page', async () => {
     const { source } = keys.recordingSource(bucket())
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source })
@@ -130,7 +130,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it('SDK.INIT-1, SDK.J-1b, SDK.RESOLVE-3: a hoisted SDK renders a page with its documents', async () => {
+  it('SDK.INIT-1, SDK.J-1b, SDK.RESOLVE-3: a hoisted SDK renders a composition with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []
@@ -139,11 +139,11 @@ describe('hoisting the SDK', () => {
     const components = { Hero: (...args: unknown[]) => { received = args; return element('ARTICLE') } }
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, documents, components } as never) as any
-    const page = await genoa.page('home')
-    expect(page).toMatchObject({ ok: true })
-    expect(page.root.values).toEqual({ authors: [ada] })
+    const composition = await genoa.composition('home')
+    expect(composition).toMatchObject({ ok: true })
+    expect(composition.root.values).toEqual({ authors: [ada] })
     expect(requested.splice(0)).toEqual(['1'])
-    const rendered = await genoa.render(page)
+    const rendered = await genoa.render(composition)
 
     expect(rendered.ok).toBe(true)
     expect(requested).toEqual([])
@@ -168,13 +168,13 @@ describe('hoisting the SDK', () => {
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: slow }) as any
 
     expect(delivered).toBe(true)
-    expect(typeof genoa.page).toBe('function')
+    expect(typeof genoa.composition).toBe('function')
     expect(typeof genoa.render).toBe('function')
     expect(typeof genoa.view).toBe('function')
     expect(genoa.verifier).toBeInstanceOf(Verifier)
   }, SIGNING_MS)
 
-  it('SDK.INIT-1, SDK.J-1c: a rendering hoist reads nothing and has no page', async () => {
+  it('SDK.INIT-1, SDK.J-1c: a rendering hoist reads nothing and has no composition', async () => {
     const network = vi.fn()
     vi.stubGlobal('fetch', network)
 
@@ -182,7 +182,7 @@ describe('hoisting the SDK', () => {
 
     expect(typeof genoa.render).toBe('function')
     expect(typeof genoa.view).toBe('function')
-    expect(genoa).not.toHaveProperty('page')
+    expect(genoa).not.toHaveProperty('composition')
     expect(genoa).not.toHaveProperty('verifier')
     expect(network).not.toHaveBeenCalled()
   })
@@ -236,7 +236,7 @@ describe('observing the selection after hoisting', () => {
     genoa.onselection('home', listener)
     genoa.preview({ origin: ORIGIN })
 
-    const data = { protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: 'n1' }
+    const data = { protocol: PROTOCOL, kind: 'highlight', composition: 'home', nodeUid: 'n1' }
     framed.dispatchEvent(Object.assign(new Event('message'), { data, origin: ORIGIN, source: framed.parent }))
 
     expect(listener.mock.calls.map(([nodeUid]) => nodeUid)).toEqual(['n1'])
@@ -258,7 +258,7 @@ describe('grants to components written in the CMS', () => {
     for (const grants of [undefined, { fetch: false }]) {
       const genoa = await hoisted(grants === undefined ? {} : { grants })
 
-      expect(await genoa.render(pageOf(caller)))
+      expect(await genoa.render(compositionOf(caller)))
         .toMatchObject({ ok: false, reason: expect.stringContaining('NoNetwork') })
     }
     expect(network).not.toHaveBeenCalled()
@@ -272,12 +272,12 @@ describe('grants to components written in the CMS', () => {
     vi.stubGlobal('document', newDocument())
 
     const open = await hoisted({ grants: { fetch: true } })
-    expect(await open.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(await open.render(compositionOf(caller))).toMatchObject({ ok: true, failures: [] })
     expect(environment).toHaveBeenCalledTimes(1)
     expect(environment.mock.calls[0][0]).toBe(BRIDGE_URL)
 
     const routed = await hoisted({ grants: { fetch: granted } })
-    expect(await routed.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(await routed.render(compositionOf(caller))).toMatchObject({ ok: true, failures: [] })
     expect(granted).toHaveBeenCalledTimes(1)
     expect(granted.mock.calls[0][0]).toBe(BRIDGE_URL)
     expect(environment).toHaveBeenCalledTimes(1)
@@ -293,7 +293,7 @@ describe('grants to components written in the CMS', () => {
       })
     })
 
-    const rendered = await genoa.render(pageOf(dynamicNode('Box')))
+    const rendered = await genoa.render(compositionOf(dynamicNode('Box')))
 
     expect(rendered).toMatchObject({ ok: true })
     expect(rendered.value.ownerDocument).toBe(granted)
@@ -307,10 +307,10 @@ describe('grants to components written in the CMS', () => {
       grants: { passthrough: hoistedPassthrough },
       loader: async () => ({ default: (...args: unknown[]) => { received.push(args.at(-1)); return element('DIV') } })
     })
-    const page = pageOf(dynamicNode('Box'))
+    const composition = compositionOf(dynamicNode('Box'))
 
-    await genoa.render(page, { passthrough: { b: 2, c: { x: 2 } } })
-    await genoa.render(page)
+    await genoa.render(composition, { passthrough: { b: 2, c: { x: 2 } } })
+    await genoa.render(composition)
 
     expect(received).toHaveLength(2)
     expect(received[0]).toEqual({ a: 1, b: 2, c: { x: 2 } })

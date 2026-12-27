@@ -70,7 +70,7 @@ interface HeaderSaved extends HistoryDepth {
  * action and so nothing re-runs the page's `load`.
  */
 const saveComponentHeader = async (entry: ComponentHeader, version: string): Promise<HeaderSaved> => {
-  // Before anything is read or written. A published page keys each value by its attribute's name, so
+  // Before anything is read or written. A published composition keys each value by its attribute's name, so
   // two attributes sharing one silently lose a value with every signature over the result still
   // valid — and this is the one place both kinds of component are written through.
   requireDistinctAttributeNames(entry)

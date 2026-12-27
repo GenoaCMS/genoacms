@@ -13,7 +13,7 @@ const COMPONENTS = {
   note: { name: `${PREFIX}Note`, attributes: [{ type: 'string', name: 'text' }, { type: 'number', name: 'order' }] }
 } as const satisfies Record<string, DemoComponent>
 
-const PAGES = { home: `${PREFIX}Home`, flat: `${PREFIX}Flat`, empty: `${PREFIX}Empty` } as const
+const COMPOSITIONS = { home: `${PREFIX}Home`, flat: `${PREFIX}Flat`, empty: `${PREFIX}Empty` } as const
 
 function required (name: string): string {
   const value = process.env[name]
@@ -76,18 +76,18 @@ async function createComponent (page: Page, component: DemoComponent): Promise<v
   await shown(page.getByText('Published', { exact: true }))
 }
 
-async function createPage (page: Page, name: string, root: string): Promise<void> {
-  await visit(page, '/components/pages')
-  await page.getByRole('button', { name: 'Create page' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Create a new page' })
+async function createComposition (page: Page, name: string, root: string): Promise<void> {
+  await visit(page, '/components/compositions')
+  await page.getByRole('button', { name: 'Create composition' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create a new composition' })
   await dialog.getByLabel('Name:').fill(name)
   await dialog.getByLabel('Component:').selectOption({ label: root })
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await shown(page.getByRole('heading', { name }))
 }
 
-async function openPage (page: Page, name: string): Promise<void> {
-  await visit(page, `/components/pages/${encodeURIComponent(name)}`)
+async function openComposition (page: Page, name: string): Promise<void> {
+  await visit(page, `/components/compositions/${encodeURIComponent(name)}`)
   await shown(page.getByRole('heading', { name }))
 }
 
@@ -116,13 +116,13 @@ async function saveNode (page: Page): Promise<void> {
   await shown(page.getByText(/saved/i))
 }
 
-async function buildPage (page: Page): Promise<void> {
+async function buildComposition (page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Build' }).click()
   await shown(page.getByText(/saved|built|success/i))
 }
 
 async function publishHome (page: Page): Promise<void> {
-  await createPage(page, PAGES.home, COMPONENTS.page.name)
+  await createComposition(page, COMPOSITIONS.home, COMPONENTS.page.name)
   await nest(page, COMPONENTS.section.name)
   await openNested(page, COMPONENTS.section.name)
   await fill(page, 'heading', 'Welcome')
@@ -134,13 +134,13 @@ async function publishHome (page: Page): Promise<void> {
   await fill(page, 'title', 'What this is')
   await fill(page, 'body', 'One page, fetched and verified by four different frameworks.')
   await saveNode(page)
-  await openPage(page, PAGES.home)
+  await openComposition(page, COMPOSITIONS.home)
   await openNested(page, COMPONENTS.section.name)
   await openNested(page, COMPONENTS.note.name)
   await fill(page, 'text', 'Every signature was checked in the browser.')
   await fill(page, 'order', '1')
   await saveNode(page)
-  await openPage(page, PAGES.home)
+  await openComposition(page, COMPOSITIONS.home)
   await openNested(page, COMPONENTS.section.name)
   await openNested(page, COMPONENTS.section.name)
   await fill(page, 'heading', 'Going deeper')
@@ -150,12 +150,12 @@ async function publishHome (page: Page): Promise<void> {
   await fill(page, 'title', 'Nested twice')
   await fill(page, 'body', 'This card is four levels below the root.')
   await saveNode(page)
-  await openPage(page, PAGES.home)
-  await buildPage(page)
+  await openComposition(page, COMPOSITIONS.home)
+  await buildComposition(page)
 }
 
 async function publishFlat (page: Page): Promise<void> {
-  await createPage(page, PAGES.flat, COMPONENTS.page.name)
+  await createComposition(page, COMPOSITIONS.flat, COMPONENTS.page.name)
   await nest(page, COMPONENTS.card.name)
   await nest(page, COMPONENTS.card.name)
   await nest(page, COMPONENTS.note.name)
@@ -163,23 +163,23 @@ async function publishFlat (page: Page): Promise<void> {
   await fill(page, 'title', 'First')
   await fill(page, 'body', 'The first of two cards.')
   await saveNode(page)
-  await openPage(page, PAGES.flat)
+  await openComposition(page, COMPOSITIONS.flat)
   await openNested(page, COMPONENTS.card.name, 1)
   await fill(page, 'title', 'Second')
   await fill(page, 'body', 'The second, which must not borrow the first\'s text.')
   await saveNode(page)
-  await openPage(page, PAGES.flat)
+  await openComposition(page, COMPOSITIONS.flat)
   await openNested(page, COMPONENTS.note.name)
   await fill(page, 'text', 'A note beside them.')
   await fill(page, 'order', '2')
   await saveNode(page)
-  await openPage(page, PAGES.flat)
-  await buildPage(page)
+  await openComposition(page, COMPOSITIONS.flat)
+  await buildComposition(page)
 }
 
 async function publishEmpty (page: Page): Promise<void> {
-  await createPage(page, PAGES.empty, COMPONENTS.page.name)
-  await buildPage(page)
+  await createComposition(page, COMPOSITIONS.empty, COMPONENTS.page.name)
+  await buildComposition(page)
 }
 
 async function publish (page: Page): Promise<void> {
@@ -187,7 +187,7 @@ async function publish (page: Page): Promise<void> {
   await publishHome(page)
   await publishFlat(page)
   await publishEmpty(page)
-  console.log(`Demo pages published: ${Object.values(PAGES).join(', ')}`)
+  console.log(`Demo compositions published: ${Object.values(COMPOSITIONS).join(', ')}`)
 }
 
 async function removeSelected (page: Page, path: string, name: string): Promise<void> {
@@ -203,7 +203,7 @@ async function removeSelected (page: Page, path: string, name: string): Promise<
 
 // COMPONENTS.CATALOG-10
 async function clean (page: Page): Promise<void> {
-  for (const name of Object.values(PAGES)) await removeSelected(page, '/components/pages', name)
+  for (const name of Object.values(COMPOSITIONS)) await removeSelected(page, '/components/compositions', name)
   for (const component of Object.values(COMPONENTS)) await removeSelected(page, '/components/registrar', component.name)
   console.log('Demo content removed')
 }

@@ -1,4 +1,4 @@
-type SelectionType = null | 'page-data'
+type SelectionType = null | 'composition-data'
 
 export type {
   SelectionType

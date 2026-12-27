@@ -3,7 +3,7 @@ import { propNameIssue } from '@genoacms/internal/attributes'
 import type { Attribute, ComponentHeader } from './types'
 
 /**
- * An attribute's name is its identity in a published page, so no two may share one.
+ * An attribute's name is its identity in a published composition, so no two may share one.
  *
  * ## Why the name, and not the uid
  *
@@ -13,7 +13,7 @@ import type { Attribute, ComponentHeader } from './types'
  * edited. A consumer therefore reads the order as uids and looks each value up by name, and the whole
  * mapping of values onto a component's parameters rests on a name naming exactly one attribute.
  *
- * When two share one, the second silently overwrites the first as the tree is built. The page loses
+ * When two share one, the second silently overwrites the first as the tree is built. The composition loses
  * an attribute, the component is called with a value in the wrong parameter, and **every signature
  * over it stays valid** — the tree is signed after the collision, not before it. Nothing downstream
  * can tell it happened, which is why this is refused where a component is written rather than
@@ -71,7 +71,7 @@ class DuplicateAttributeNameError extends Error {
   constructor (readonly names: string[]) {
     super(
       `components/duplicate-attribute-name: ${describeNames(names)} used by more than one ` +
-      'attribute. A published page stores each value under its attribute\'s name, so two ' +
+      'attribute. A published composition stores each value under its attribute\'s name, so two ' +
       'attributes sharing one would leave a component missing a value and receiving another in ' +
       'its place. Rename one of each pair.'
     )

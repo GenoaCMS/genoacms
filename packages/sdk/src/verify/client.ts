@@ -4,7 +4,7 @@ import {
   KEY_REGISTRY_DOCUMENT, readRegistry, readKeyFile, type KeyRegistry, type RegistryKey, type ResolvedKey
 } from './registry.js'
 import { ManifestCache } from './manifestCache.js'
-import { PAGE_TREE_DOCUMENT, readPageTree, type ReadablePageNode, type Read } from './pageTree.js'
+import { COMPOSITION_TREE_DOCUMENT, readCompositionTree, type ReadableCompositionNode, type Read } from './compositionTree.js'
 import {
   PUBLICATION_DOCUMENT,
   WEB_ESMODULE,
@@ -16,8 +16,8 @@ import {
   type ComponentType
 } from './publication.js'
 import type { JsonValue } from './canonical.js'
-import { PAGE_EVENT_DOCUMENT, readPageEvent, type PageEvent } from './pageEvent.js'
-import { PAGE_DRAFT_DOCUMENT, readPageDraft, type PageDraft } from './pageDraft.js'
+import { COMPOSITION_EVENT_DOCUMENT, readCompositionEvent, type CompositionEvent } from './compositionEvent.js'
+import { COMPOSITION_DRAFT_DOCUMENT, readCompositionDraft, type CompositionDraft } from './compositionDraft.js'
 import {
   PREVIEW_GRANT_DOCUMENT, MAX_PREVIEW_GRANT_TTL_MS, readPreviewGrant, type VerifiedPreviewGrant
 } from './previewGrant.js'
@@ -35,7 +35,7 @@ type Verdict<T> =
  * is better placed to make.
  *
  * **The two failure shapes are different answers and must stay apart.** `undefined` means nothing is
- * stored at that path — an ordinary state, such as a page that was never published. A **throw** means
+ * stored at that path — an ordinary state, such as a composition that was never published. A **throw** means
  * storage could not be reached, which is not a verdict about any document: a caller that read an
  * outage as "does not verify" would reject good documents whenever the network faltered.
  *
@@ -111,8 +111,8 @@ const REGISTRY_PATH = '.genoacms/keys/public.json'
 /** Where a key's public key lives (SIGNING.REGISTRY-2). Fetched only when a document it signed is verified. */
 const keyFilePath = (keyId: string): string => `.genoacms/keys/public/${keyId}.json`
 
-/** Where a published page lives. The CMS's layout, which is why a consumer never assembles one. */
-const pageTreePath = (name: string): string => `.genoacms/pages/readables/${name}`
+/** Where a published composition lives. The CMS's layout, which is why a consumer never assembles one. */
+const compositionTreePath = (name: string): string => `.genoacms/compositions/readables/${name}`
 
 /**
  * Where a publication lives. Immutable, which is what lets a consumer cache forever.
@@ -308,14 +308,14 @@ class Verifier {
   }
 
   /**
-   * An event a webhook received: its signature verified, then its payload read. Fetch the page's tree
-   * with `pageTree` and compare `pageTreeDigest` of it with the event's `treeDigest`.
+   * An event a webhook received: its signature verified, then its payload read. Fetch the composition's tree
+   * with `compositionTree` and compare `compositionTreeDigest` of it with the event's `treeDigest`.
    */
-  async pageEvent (candidate: unknown): Promise<Verdict<PageEvent>> {
-    const verified = await this.verifyDocument(candidate, PAGE_EVENT_DOCUMENT)
+  async compositionEvent (candidate: unknown): Promise<Verdict<CompositionEvent>> {
+    const verified = await this.verifyDocument(candidate, COMPOSITION_EVENT_DOCUMENT)
     if (!verified.valid) return verified
 
-    const read = readPageEvent(verified.value)
+    const read = readCompositionEvent(verified.value)
     if (!read.ok) return { valid: false, reason: read.reason }
     return { valid: true, value: read.value }
   }
@@ -340,7 +340,7 @@ class Verifier {
   }
 
   /**
-   * A grant the CMS signed, delegating the signing of one page's drafts to a browser's ephemeral key
+   * A grant the CMS signed, delegating the signing of one composition's drafts to a browser's ephemeral key
    * (SDK.PREVIEW-4): its signature verified, its payload read, and its lifetime judged against `now`.
    */
   async previewGrant (candidate: unknown, now: number = Date.now()): Promise<Verdict<VerifiedPreviewGrant>> {
@@ -362,25 +362,25 @@ class Verifier {
 
   /**
    * A draft the editor's ephemeral key signed under a grant (SDK.PREVIEW-1, SDK.PREVIEW-4): the grant verified first,
-   * then the draft against the key the grant delegates, then the page the grant is scoped to.
+   * then the draft against the key the grant delegates, then the composition the grant is scoped to.
    */
-  async pageDraft (candidate: unknown, grant: unknown, now: number = Date.now()): Promise<Verdict<PageDraft>> {
+  async compositionDraft (candidate: unknown, grant: unknown, now: number = Date.now()): Promise<Verdict<CompositionDraft>> {
     const delegation = await this.previewGrant(grant, now)
     if (!delegation.valid) return delegation
-    const { alg, keyId, page, publicKeyBytes } = delegation.value
+    const { alg, keyId, composition, publicKeyBytes } = delegation.value
 
     const header = peekUnverifiedHeader(candidate)
     if (header === undefined) return { valid: false, reason: 'not-an-envelope' }
-    const premature = rejectBeforeKey(candidate, PAGE_DRAFT_DOCUMENT, alg)
+    const premature = rejectBeforeKey(candidate, COMPOSITION_DRAFT_DOCUMENT, alg)
     if (premature !== undefined) return { valid: false, reason: premature }
     if (header.keyId !== keyId) return { valid: false, reason: 'preview-grant-key-mismatch' }
 
-    const verified = verifyEnvelope(candidate, PAGE_DRAFT_DOCUMENT, { alg, publicKey: publicKeyBytes })
+    const verified = verifyEnvelope(candidate, COMPOSITION_DRAFT_DOCUMENT, { alg, publicKey: publicKeyBytes })
     if (!verified.valid) return { valid: false, reason: verified.reason }
 
-    const read = readPageDraft(verified.payload)
+    const read = readCompositionDraft(verified.payload)
     if (!read.ok) return { valid: false, reason: read.reason }
-    if (read.value.name !== page) return { valid: false, reason: `preview-grant-wrong-page: '${read.value.name}'` }
+    if (read.value.name !== composition) return { valid: false, reason: `preview-grant-wrong-composition: '${read.value.name}'` }
     return { valid: true, value: read.value }
   }
 
@@ -397,15 +397,15 @@ class Verifier {
    * 1. **Is it shaped like a publication?** A signature attests to bytes, not to their shape, and
    *    whoever holds the signing key can sign a malformed payload. This is also where a prebuilt
    *    component carrying code, and a dynamic one carrying none, are refused.
-   * 2. **Is it the publication the page pinned?** Whoever can write to storage can move a genuine,
+   * 2. **Is it the publication the composition pinned?** Whoever can write to storage can move a genuine,
    *    correctly signed older release onto the path a newer one occupies, and every signature stays
    *    valid.
-   * 3. **Is it the kind the page said?** Stated in two documents signed at different times, so they
+   * 3. **Is it the kind the composition said?** Stated in two documents signed at different times, so they
    *    can disagree — see `matchesPin`.
    * 4. **Can this runtime run it?** A release compiled only for other platforms is a correctly
    *    signed artifact meant for somebody else.
    *
-   * `undefined` means nothing is published there — a page pinning a publication that was never
+   * `undefined` means nothing is published there — a composition pinning a publication that was never
    * written, or has since been deleted. That is an ordinary answer and a different one from a
    * publication that failed to verify.
    */
@@ -475,29 +475,29 @@ class Verifier {
   }
 
   /**
-   * The published page for a name: fetched, verified, and read into a tree.
+   * The published composition for a name: fetched, verified, and read into a tree.
    *
    * **A tree that does not verify is not returned in any form.** There is no safe degraded shape to
    * fall back to — the plausible tampering repoints a node at a different component, or at an older
    * revision of the same one, and leaves a document that looks entirely ordinary. Rendering it would
    * be rendering whatever was written to the bucket.
    *
-   * `undefined` means the page was never published, which is an ordinary answer and a different one
-   * from a page that failed to verify.
+   * `undefined` means the composition was never published, which is an ordinary answer and a different one
+   * from a composition that failed to verify.
    */
-  async pageTree (name: string): Promise<Verdict<ReadablePageNode> | undefined> {
-    const verified = await this.fetchVerified(pageTreePath(name), PAGE_TREE_DOCUMENT)
+  async compositionTree (name: string): Promise<Verdict<ReadableCompositionNode> | undefined> {
+    const verified = await this.fetchVerified(compositionTreePath(name), COMPOSITION_TREE_DOCUMENT)
     if (verified === undefined) return undefined
     if (!verified.valid) return verified
 
     // SDK.READ-2
-    const tree = readPageTree(verified.value)
+    const tree = readCompositionTree(verified.value)
     if (!tree.ok) return { valid: false, reason: tree.reason }
     return { valid: true, value: tree.value }
   }
 }
 
 export {
-  Verifier, UnreachableError, REGISTRY_PATH, keyFilePath, pageTreePath, publicationPath, httpSource
+  Verifier, UnreachableError, REGISTRY_PATH, keyFilePath, compositionTreePath, publicationPath, httpSource
 }
 export type { VerifierOptions, Verdict, Source, PublishedComponent }

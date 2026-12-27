@@ -2,7 +2,7 @@
   "name": "@genoacms/sdk",
   "version": "0.4.0",
   "type": "module",
-  "description": "Client SDK for GenoaCMS: verifies signed documents against an embedded root anchor, and executes and renders published pages in the browser",
+  "description": "Client SDK for GenoaCMS: verifies signed documents against an embedded root anchor, and executes and renders published compositions in the browser",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/GenoaCMS/genoacms.git",

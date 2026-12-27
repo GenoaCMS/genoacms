@@ -6,7 +6,7 @@ import {
   redoUserComponentHeader
 } from '#lib/script/components/componentHeader/user.server.js'
 import { deleteUserComponentByReference } from '#lib/script/components/registration.server.js'
-import { isComponentInUse } from '#lib/script/components/page/tree/dependents.server.js'
+import { isComponentInUse } from '#lib/script/components/composition/tree/dependents.server.js'
 import { getUserPublishedComponent } from '#lib/script/components/publication/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 import { withPermissionActions } from '#lib/script/authorization/http.server.js'
@@ -82,8 +82,8 @@ export const actions = withPermissionActions({
     try {
       await deleteUserComponentByReference(ctx, componentId)
     } catch (error) {
-      // A component a published page is built on is refused. Reported rather than thrown: the
-      // author is meant to go and change those pages, and a 500 page tells them nothing about which.
+      // A component a published composition is built on is refused. Reported rather than thrown: the
+      // author is meant to go and change those compositions, and a 500 page tells them nothing about which.
       if (isComponentInUse(error)) return fail(409, { reason: (error as Error).message })
       throw error
     }

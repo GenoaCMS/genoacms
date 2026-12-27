@@ -6,9 +6,9 @@ import type { Attribute, AttributeType, ComponentHeaderAttributes } from '@genoa
 import type { ComponentShape, CompilationResult } from '@genoacms/internal/languageAdapter'
 import { renderResolved, type Rendered } from './render.js'
 import { resolveTree, type ResolvedNode } from './resolve.js'
-import { dynamicNode } from '../../test/pages.js'
+import { dynamicNode } from '../../test/compositions.js'
 import type { Verifier } from '../verify/client.js'
-import type { ReadablePageNode } from '../verify/pageTree.js'
+import type { ReadableCompositionNode } from '../verify/compositionTree.js'
 
 type Declared = [name: string, type: AttributeType]
 
@@ -58,7 +58,7 @@ const hostDocument = (): Document => new JSDOM('').window.document
 const rendered = async (root: unknown, passthrough: Record<string, unknown> = {}): Promise<{ node: Node, html: string, failures: Extract<Rendered, { ok: true }>['failures'] }> => {
   const document = hostDocument()
   const result = await renderResolved(root as ResolvedNode, { document, passthrough })
-  if (!result.ok) throw new Error(`the page was refused: ${result.reason}`)
+  if (!result.ok) throw new Error(`the composition was refused: ${result.reason}`)
   const holder = document.createElement('div')
   holder.append(result.value.cloneNode(true))
   return { node: result.value, html: holder.innerHTML, failures: result.failures }
@@ -111,7 +111,7 @@ describe('a Liquid template on a page', () => {
       uid: 'component-1',
       publicationId: 'publication-1',
       data: { posts: [{ collection: 'posts', id: 'first' }, { collection: 'posts', id: 'second' }] }
-    } as unknown as ReadablePageNode
+    } as unknown as ReadableCompositionNode
     const resolved = await resolveTree(verifierOf(publicationOf(code, declared)), tree, { posts: async id => documents[id] })
     if (!resolved.ok) throw new Error(resolved.reason)
 

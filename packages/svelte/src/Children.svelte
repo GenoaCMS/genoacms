@@ -1,11 +1,11 @@
 <script lang="ts">
   import { providedView, type ChildrenProps } from './context.js'
-  import PageNode from './Node.svelte'
+  import CompositionNode from './Node.svelte'
 
   let { nodes }: ChildrenProps = $props()
   providedView()
 </script>
 
 {#each nodes as node, index (index)}
-  <PageNode {node} />
+  <CompositionNode {node} />
 {/each}

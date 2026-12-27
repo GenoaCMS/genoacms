@@ -75,7 +75,7 @@ const linkMetaSchema: Schema = {
           },
           required: ['type']
         },
-        pageName: {
+        compositionName: {
           type: 'object',
           properties: {
             type: {

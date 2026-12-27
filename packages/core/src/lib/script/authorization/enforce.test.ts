@@ -30,8 +30,8 @@ describe('fail-closed baseline', () => {
   })
 
   it('denies a permission the principal was not granted', () => {
-    const context = contextWith([{ permission: 'pages:publish', resource: WILDCARD }])
-    expect(hasPermission(context, 'pages:delete')).toBe(false)
+    const context = contextWith([{ permission: 'compositions:publish', resource: WILDCARD }])
+    expect(hasPermission(context, 'compositions:delete')).toBe(false)
   })
 })
 
@@ -104,8 +104,8 @@ describe('resource-specific grants against instance-scoped permissions', () => {
   })
 
   it('rejects even an exactly-named instance permission granted against a resource', () => {
-    const context = contextWith([{ permission: 'pages:publish', resource: collection('products') }])
-    expect(hasPermission(context, 'pages:publish')).toBe(false)
+    const context = contextWith([{ permission: 'compositions:publish', resource: collection('products') }])
+    expect(hasPermission(context, 'compositions:publish')).toBe(false)
   })
 
   it('satisfies instance-scoped permissions only from a wildcard-resource grant', () => {
@@ -118,25 +118,25 @@ describe('resource-specific grants against instance-scoped permissions', () => {
 
 describe('grantSatisfies', () => {
   it('ignores a grant for an unrelated permission regardless of resource', () => {
-    const grant: Grant = { permission: 'pages:publish', resource: WILDCARD }
-    expect(grantSatisfies(grant, 'pages:delete')).toBe(false)
+    const grant: Grant = { permission: 'compositions:publish', resource: WILDCARD }
+    expect(grantSatisfies(grant, 'compositions:delete')).toBe(false)
   })
 
   it('treats a missing resource as unsatisfiable by a resource-specific grant', () => {
     const grant: Grant = { permission: WILDCARD, resource: collection('products') }
-    expect(grantSatisfies(grant, 'pages:publish', undefined)).toBe(false)
+    expect(grantSatisfies(grant, 'compositions:publish', undefined)).toBe(false)
   })
 })
 
 describe('requirePermission', () => {
   it('returns nothing when the permission is held', () => {
     const context = contextWith([SUPER_ADMIN_GRANT])
-    expect(requirePermission(context, 'pages:publish')).toBeUndefined()
+    expect(requirePermission(context, 'compositions:publish')).toBeUndefined()
   })
 
   it('throws PermissionDeniedError when it is not', () => {
     const context = contextWith([])
-    expect(() => requirePermission(context, 'pages:publish')).toThrow(PermissionDeniedError)
+    expect(() => requirePermission(context, 'compositions:publish')).toThrow(PermissionDeniedError)
   })
 
   it('reports the subject, permission and resource on the error', () => {
@@ -180,7 +180,7 @@ describe('misuse of a permission check', () => {
   })
 
   it('rejects an instance-scoped permission checked with a resource', () => {
-    expect(() => untyped(context, 'pages:publish', 'products')).toThrow(/unexpected-resource/)
+    expect(() => untyped(context, 'compositions:publish', 'products')).toThrow(/unexpected-resource/)
   })
 
   it('rejects a wildcard as the demanded resource', () => {
@@ -225,14 +225,14 @@ describe('a declared administrator context', () => {
 })
 
 describe('composeGrants', () => {
-  const editor: Role = { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] }
-  const publisher: Role = { name: 'Publisher', grants: [{ permission: 'pages:publish', resource: WILDCARD }] }
+  const editor: Role = { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: WILDCARD }] }
+  const publisher: Role = { name: 'Publisher', grants: [{ permission: 'compositions:publish', resource: WILDCARD }] }
 
   it('unions the grants of several roles', () => {
     const context = contextWith(composeGrants([editor, publisher]))
-    expect(hasPermission(context, 'pages:content_edit')).toBe(true)
-    expect(hasPermission(context, 'pages:publish')).toBe(true)
-    expect(hasPermission(context, 'pages:delete')).toBe(false)
+    expect(hasPermission(context, 'compositions:content_edit')).toBe(true)
+    expect(hasPermission(context, 'compositions:publish')).toBe(true)
+    expect(hasPermission(context, 'compositions:delete')).toBe(false)
   })
 
   it('removes exact duplicates so overlapping roles do not inflate the token', () => {

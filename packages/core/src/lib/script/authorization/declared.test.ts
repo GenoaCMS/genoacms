@@ -12,7 +12,7 @@ import type { UserRecord } from './manifests'
  * still has exactly the principals its configuration declares, and nobody else.
  */
 
-const editorGrants = [{ permission: 'pages:content_edit', resource: WILDCARD }]
+const editorGrants = [{ permission: 'compositions:content_edit', resource: WILDCARD }]
 const adminGrants = [{ permission: WILDCARD, resource: WILDCARD }]
 
 const role = (name: string, grants: unknown = editorGrants): Role =>

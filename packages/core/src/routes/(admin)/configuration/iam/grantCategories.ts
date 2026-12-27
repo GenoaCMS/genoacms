@@ -5,9 +5,9 @@ import { permissions, type Permission } from '#lib/script/authorization/permissi
  *
  * Twenty-three permissions in one list is a scan, not a choice. Choosing the category first cuts it
  * to a handful, and the category is what an administrator already has in mind — "this role is about
- * pages".
+ * compositions".
  *
- * **Not the same as the permission domains.** The vocabulary puts pages and components in one
+ * **Not the same as the permission domains.** The vocabulary puts compositions and components in one
  * `content` domain, which is right for the taxonomy and wrong for this control: they are separate
  * jobs, and a role is rarely about both. The split lives here because it is a presentation
  * judgment, not a change to what the domains mean.
@@ -23,7 +23,7 @@ interface GrantCategory {
 const grantCategories: GrantCategory[] = [
   { id: 'storage', label: 'Storage', icon: 'folder2', prefixes: ['storage:'] },
   { id: 'database', label: 'Database', icon: 'collection', prefixes: ['db:'] },
-  { id: 'content', label: 'Content', icon: 'layout-text-window-reverse', prefixes: ['pages:', 'components:'] },
+  { id: 'content', label: 'Content', icon: 'layout-text-window-reverse', prefixes: ['compositions:', 'components:'] },
   { id: 'configuration', label: 'Configuration', icon: 'toggles', prefixes: ['config:'] }
 ]
 
@@ -84,7 +84,7 @@ function labeled (group: Permission[]): Option[] {
 /**
  * The select options for a category, grouped where the group is meaningful.
  *
- * Content covers two lifecycles — building pages, and the components pages are built from — so those
+ * Content covers two lifecycles — building compositions, and the components compositions are built from — so those
  * are grouped apart. Components are **not** subdivided further: prebuilt and dynamic components are
  * described and governed identically, and the one permission that only a dynamic component can use,
  * `components:code`, is a capability rather than a kind.
@@ -96,7 +96,7 @@ function optionGroups (id: string): OptionGroup[] {
       available.filter(permission => permission.startsWith(prefix))
 
     return [
-      { label: 'Pages', options: labeled(startingWith('pages:')) },
+      { label: 'Compositions', options: labeled(startingWith('compositions:')) },
       { label: 'Components', options: labeled(startingWith('components:')) }
     ].filter(group => group.options.length > 0)
   }

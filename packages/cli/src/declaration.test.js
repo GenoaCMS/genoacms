@@ -34,7 +34,7 @@ describe('the permissions offered', () => {
 
   test('CLI.COMMAND-11: say which resource kind a scoped permission needs', () => {
     const bucketOption = permissionOptions().find(option => option.value === 'storage:bucket:read')
-    const instanceOption = permissionOptions().find(option => option.value === 'pages:read')
+    const instanceOption = permissionOptions().find(option => option.value === 'compositions:read')
 
     assert.match(bucketOption.hint, /per bucket/)
     assert.doesNotMatch(instanceOption.hint, /per /)
@@ -49,7 +49,7 @@ describe('the printed declaration', () => {
       resource: { scope: 'collection', id: 'products' },
       fields: ['name', 'price']
     },
-    { permission: 'pages:publish', resource: '*' }
+    { permission: 'compositions:publish', resource: '*' }
   ]
 
   test('CLI.COMMAND-11: is valid JavaScript that means what was composed', () => {
@@ -70,7 +70,7 @@ describe('the printed declaration', () => {
   test('CLI.COMMAND-11: renders the wildcard resource as a string, not an object', () => {
     // `resource: '*'` and `resource: { ... }` mean different things; printing one as the other would
     // silently widen or narrow the grant.
-    const snippet = `roles: {\n  Admin: ${render([{ permission: 'pages:read', resource: '*' }], 2)}\n}`
+    const snippet = `roles: {\n  Admin: ${render([{ permission: 'compositions:read', resource: '*' }], 2)}\n}`
     assert.equal(evaluate(snippet).roles.Admin[0].resource, '*')
   })
 

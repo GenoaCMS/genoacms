@@ -85,8 +85,8 @@ example:
 There is no variable "titel" here. (line 2, column 10)
 ```
 
-**5. Put it on a page.** In the page editor, create a page with this component, fill in the values and
-add children to `cards`. Then **Build** the page.
+**5. Put it on a composition.** In the composition editor, create a composition with this component, fill in the values and
+add children to `cards`. Then **Build** the composition.
 
 With the title `Summer sale`, the intro `Some *text*`, `dark` on and two children, a site renders:
 
@@ -100,7 +100,7 @@ With the title `Summer sale`, the intro `Some *text*`, `dark` on and two childre
 </section>
 ```
 
-See [rendering pages in your app](/guide/consumer/) for the site.
+See [rendering compositions in your app](/guide/consumer/) for the site.
 
 ## Variables
 
@@ -191,7 +191,7 @@ A value between elements becomes text. Markup inside a text is shown, never buil
 <p>{{ title }}</p>
 ```
 
-With the title `<b>bold</b>` the page shows those characters:
+With the title `<b>bold</b>` the composition shows those characters:
 
 ```html
 <p>&lt;b&gt;bold&lt;/b&gt;</p>
@@ -340,7 +340,7 @@ With an empty title:
 - an ISO 8601 text such as `2026-12-25` or `2026-12-25T20:30`;
 - the same with `Z` or an offset. The time is shown as written, never converted;
 - a number of seconds since 1970, or a JavaScript `Date`, shown in UTC;
-- `'now'` or `'today'`, the moment the page is rendered, in UTC.
+- `'now'` or `'today'`, the moment the composition is rendered, in UTC.
 
 Anything else, and a day that does not exist, such as `2026-02-31`, is shown unchanged. The output never
 depends on the visitor's time zone or language.
@@ -379,7 +379,7 @@ Two more are described above: a prop name that is a word of Liquid, and a range 
 attribute without a limit.
 
 A script address that comes from a value cannot be seen when publishing. That attribute is left out
-when the page is rendered, and the rest of the element stays.
+when the composition is rendered, and the rest of the element stays.
 
 ## Ceilings
 
@@ -393,7 +393,7 @@ of the component.
 | depth | each list inside a list that is shown or filtered |
 | allocation | each element, each list item a filter makes, and the length of text and formatted text produced |
 
-A component that reaches a ceiling fails alone. The rest of the page renders, and the site is told
+A component that reaches a ceiling fails alone. The rest of the composition renders, and the site is told
 `guard-exhausted`.
 
 ## Differences from Shopify's Liquid
@@ -401,7 +401,7 @@ A component that reaches a ceiling fails alone. The rest of the page renders, an
 This is Liquid for new components. Templates from a Shopify theme do not run as they are.
 
 - There is no `render`, `include` or `section`. Give the component a Components attribute, and choose its
-  children on the page.
+  children on the composition.
 - Only the tags and filters on this page exist. `echo`, `liquid`, `cycle`, `tablerow`, `increment` and
   `decrement` are refused.
 - There are no Shopify objects such as `product` or `shop`.

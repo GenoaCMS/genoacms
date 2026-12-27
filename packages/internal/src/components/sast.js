@@ -201,7 +201,7 @@ const componentContractRules = {
     intent:
       'A component may not write to what it was given: the capability object, a slot, or an ' +
       'attribute\'s contents. That state is shared with the host application and with sibling ' +
-      'components on the same page.'
+      'components in the same composition.'
   }
 }
 

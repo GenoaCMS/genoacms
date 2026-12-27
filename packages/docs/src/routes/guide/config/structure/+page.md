@@ -60,7 +60,7 @@ and there is no provider to register or adapter to choose.
 
 Only *"who are you?"* is delegated, because it is a standardized question with interchangeable
 answers. *"What may you do here?"* is not: permissions are defined over GenoaCMS's own resources —
-buckets, collections, components, pages — which no external system can enumerate or evaluate. See
+buckets, collections, components, compositions — which no external system can enumerate or evaluate. See
 [roles and permissions](/guide/authorization).
 
 ## One file per environment

@@ -9,7 +9,7 @@
  */
 
 export {
-  Verifier, UnreachableError, REGISTRY_PATH, keyFilePath, pageTreePath, publicationPath, httpSource
+  Verifier, UnreachableError, REGISTRY_PATH, keyFilePath, compositionTreePath, publicationPath, httpSource
 } from './client.js'
 export type { VerifierOptions, Verdict, Source, PublishedComponent } from './client.js'
 
@@ -25,17 +25,17 @@ export type { SignedEnvelope, UnverifiedHeader, VerificationKey, VerificationRes
 export { KEY_REGISTRY_DOCUMENT, deriveKeyId, readRegistry, readKeyFile } from './registry.js'
 export type { KeyRegistry, RegistryKey, KeyFile, ResolvedKey } from './registry.js'
 
-export { PAGE_TREE_DOCUMENT, readPageTree, readNode, walkTree, pinnedPublications } from './pageTree.js'
-export type { ReadablePageNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read } from './pageTree.js'
+export { COMPOSITION_TREE_DOCUMENT, readCompositionTree, readNode, walkTree, pinnedPublications } from './compositionTree.js'
+export type { ReadableCompositionNode, ReadableAttributeValue, DocumentReference, PublicationPin, Read } from './compositionTree.js'
 
-export { PAGE_DRAFT_DOCUMENT, readPageDraft } from './pageDraft.js'
-export type { PageDraft } from './pageDraft.js'
+export { COMPOSITION_DRAFT_DOCUMENT, readCompositionDraft } from './compositionDraft.js'
+export type { CompositionDraft } from './compositionDraft.js'
 
 export { PREVIEW_GRANT_DOCUMENT, MAX_PREVIEW_GRANT_TTL_MS, readPreviewGrant } from './previewGrant.js'
 export type { PreviewGrant, VerifiedPreviewGrant } from './previewGrant.js'
 
-export { PAGE_EVENT_DOCUMENT, readPageEvent, pageTreeDigest } from './pageEvent.js'
-export type { PageEvent } from './pageEvent.js'
+export { COMPOSITION_EVENT_DOCUMENT, readCompositionEvent, compositionTreeDigest } from './compositionEvent.js'
+export type { CompositionEvent } from './compositionEvent.js'
 
 export {
   PUBLICATION_DOCUMENT, WEB_ESMODULE, readPublication, matchesPin, runnableOn, attributeNames, attributeProps

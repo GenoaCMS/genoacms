@@ -2,7 +2,7 @@
   import type { SubmitFunction } from '$app/forms'
   import { applyAction, enhance } from '$app/forms'
   import { Button, Input, Label, Modal } from '#lib/components/ui/index.js'
-  import PagesPinningComponent from '#lib/components/components/PagesPinningComponent.svelte'
+  import CompositionsPinningComponent from '#lib/components/components/CompositionsPinningComponent.svelte'
 
   const { uid, name } = $props()
   let confirmName = $state('')
@@ -17,15 +17,15 @@
   /**
    * Reports what the server actually said.
    *
-   * A component a published page is built on is **refused**, and the refusal comes back as a
-   * returned failure naming the pages. Bare `use:enhance` applied it silently: the dialog stayed
+   * A component a published composition is built on is **refused**, and the refusal comes back as a
+   * returned failure naming the compositions. Bare `use:enhance` applied it silently: the dialog stayed
    * open, nothing was said, and the component was still there — a destructive control that looks
    * like it did nothing at all.
    *
    * Reported **in the dialog** rather than as a toast. A toast is the right shape for something that
    * happened elsewhere; this is an answer to the button the author is looking at, and it has to
    * survive next to the confirmation they are about to retype. It is also the thing they act on: the
-   * message names the pages to go and change.
+   * message names the compositions to go and change.
    */
   const enhanceDeletion: SubmitFunction = () => async ({ result }) => {
     if (result.type === 'failure') {
@@ -47,7 +47,7 @@
         <!-- Rendered only while the dialog is open, so the scan is paid for by an author who is
              actually about to delete something rather than by everyone who opens the registrar. -->
         {#if isModalOpen}
-            <PagesPinningComponent {uid} />
+            <CompositionsPinningComponent {uid} />
         {/if}
         {#if refusal}
             <p class="text-sm text-error-700-300 mb-2">{refusal}</p>

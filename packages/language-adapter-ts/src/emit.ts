@@ -63,7 +63,7 @@ const runtimeType = (type: AttributeType): string => {
      * landed in the signature of every component anyone writes.
      *
      * `readonly` because the array is the renderer's, handed to a component to place. A component
-     * that sorted or spliced it would be editing the page's structure from inside one of its nodes,
+     * that sorted or spliced it would be editing the composition's structure from inside one of its nodes,
      * and the next render would not remember it.
      */
     case 'components': return 'readonly Node[]'

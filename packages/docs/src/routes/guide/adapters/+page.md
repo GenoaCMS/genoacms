@@ -46,7 +46,7 @@ as signed documents.
 This is a deliberate boundary rather than an omission. Authentication is delegable because *"who are
 you?"* has interchangeable answers — one identity provider can stand in for another. *"What may you
 do here?"* does not: permissions are defined over GenoaCMS's own resources, and no external system
-can enumerate a bucket the CMS knows about or decide what `pages:publish` means. An adapter for it
+can enumerate a bucket the CMS knows about or decide what `compositions:publish` means. An adapter for it
 would be an interface with exactly one possible implementation.
 
 The **secrets** service exists for the opposite reason: secret storage genuinely is interchangeable,

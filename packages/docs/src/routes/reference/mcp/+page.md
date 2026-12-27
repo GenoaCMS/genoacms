@@ -22,7 +22,7 @@ under [results and errors](/guide/agents#results-and-errors).
 | `get_component_source` | Reads the source of a dynamic component with its signature | `uid` | `{ language, body, signature, version }` | `components:code` |
 | `save_component_source` | Saves the body of a dynamic component | `uid`, `version`, `body` | `{ version, signature }` | `components:code` |
 | `publish_component` | Publishes a component, with the agent as publisher | `uid`, `note` | `{ publicationId, publishedAt, warnings }` | `components:code` |
-| `delete_component` | Deletes a component no published page pins | `uid` | `{ deleted }` | `components:register` |
+| `delete_component` | Deletes a component no published composition pins | `uid` | `{ deleted }` | `components:register` |
 
 `publication` is `{ publicationId, publishedAt }`, or `null` for a component never published.
 
@@ -33,56 +33,56 @@ attributes' order. Each item is:
 
 | Field | |
 | :--- | :--- |
-| `uid` | *optional*. Keeps the attribute, and its values on pages; omit it for a new attribute. A `uid` the component does not have, or one given twice, fails with `components/unknown-attribute:` |
+| `uid` | *optional*. Keeps the attribute, and its values on compositions; omit it for a new attribute. A `uid` the component does not have, or one given twice, fails with `components/unknown-attribute:` |
 | `name` | *required*. The prop name: an ASCII letter followed by ASCII letters, digits or `_`, unique in the component and not reserved. `''` saves a draft, which cannot be published |
 | `type` | one of `boolean`, `number`, `string`, `text`, `markdown`, `link`, `storageResource`, `documentReference`, `components` |
-| `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; `title` is its label in the page editor |
+| `schema` | the attribute's meta-schema, an object with `title`, `description` and `required`; `title` is its label in the composition editor |
 
 `get_component` returns the attributes in this same shape, so a read can be edited and saved back.
 The component's `type` cannot change.
 
-## Pages
+## Compositions
 
 | Tool | Purpose | Arguments | Returns | Permissions |
 | :--- | :--- | :--- | :--- | :--- |
-| `list_pages` | Lists the pages | none | `[{ name, lastModified, built }]` | `pages:read` |
-| `get_page` | Reads a page's nodes, their values and its version | `name` | `{ name, previewURL, webhookURLs, root, nodes, version }`, `webhookURLs` only with `pages:publish` | `pages:read` |
-| `create_page` | Creates a page whose root is a new node of a published component | `name`, `component` | `{ version }` | `pages:read`, `pages:structure_edit` |
-| `add_node` | Adds a node of a published component to a slot of a node | `page`, `version`, `parent`, `slot`, `component`, `position` (*optional*) | `{ node, version }` | `pages:read`, `pages:structure_edit` |
-| `set_values` | Sets values of a node by attribute uid | `page`, `version`, `node`, `values` | `{ version }` | `pages:read`, `pages:content_edit`, and `db:collection:read` on the collection of each added document reference |
-| `move_node` | Moves a node into a slot of a node | `page`, `version`, `node`, `parent`, `slot`, `position` (*optional*) | `{ version }` | `pages:read`, `pages:structure_edit` |
-| `remove_node` | Removes a node and every node below it | `page`, `version`, `node` | `{ version }` | `pages:read`, `pages:structure_edit` |
-| `set_preview_url` | Sets the page's preview URL | `page`, `version`, `url` | `{ version }` | `pages:read`, `pages:content_edit` |
-| `set_webhook_urls` | Sets the page's [webhook](/guide/webhooks) URLs | `page`, `version`, `urls` | `{ version }` | `pages:read`, `pages:publish` |
-| `build_page` | Builds the stored page into its signed tree and tells its webhooks | `page` | `{ built, webhooks }` | `pages:read`, `pages:content_edit`, `pages:publish` |
-| `delete_page` | Deletes a page and its built tree | `page` | `{ deleted }` | `pages:delete` |
+| `list_compositions` | Lists the compositions | none | `[{ name, lastModified, built }]` | `compositions:read` |
+| `get_composition` | Reads a composition's nodes, their values and its version | `name` | `{ name, previewURL, webhookURLs, root, nodes, version }`, `webhookURLs` only with `compositions:publish` | `compositions:read` |
+| `create_composition` | Creates a composition whose root is a new node of a published component | `name`, `component` | `{ version }` | `compositions:read`, `compositions:structure_edit` |
+| `add_node` | Adds a node of a published component to a slot of a node | `composition`, `version`, `parent`, `slot`, `component`, `position` (*optional*) | `{ node, version }` | `compositions:read`, `compositions:structure_edit` |
+| `set_values` | Sets values of a node by attribute uid | `composition`, `version`, `node`, `values` | `{ version }` | `compositions:read`, `compositions:content_edit`, and `db:collection:read` on the collection of each added document reference |
+| `move_node` | Moves a node into a slot of a node | `composition`, `version`, `node`, `parent`, `slot`, `position` (*optional*) | `{ version }` | `compositions:read`, `compositions:structure_edit` |
+| `remove_node` | Removes a node and every node below it | `composition`, `version`, `node` | `{ version }` | `compositions:read`, `compositions:structure_edit` |
+| `set_preview_url` | Sets the composition's preview URL | `composition`, `version`, `url` | `{ version }` | `compositions:read`, `compositions:content_edit` |
+| `set_webhook_urls` | Sets the composition's [webhook](/guide/webhooks) URLs | `composition`, `version`, `urls` | `{ version }` | `compositions:read`, `compositions:publish` |
+| `build_composition` | Builds the stored composition into its signed tree and tells its webhooks | `composition` | `{ built, webhooks }` | `compositions:read`, `compositions:content_edit`, `compositions:publish` |
+| `delete_composition` | Deletes a composition and its built tree | `composition` | `{ deleted }` | `compositions:delete` |
 
 - `component` is a component `uid`. A component without a publication cannot be used:
-  `pages/unpublished-component:`.
+  `compositions/unpublished-component:`.
 - `parent`, `node` and `slot` are a node's `uid` and the `uid` of one of its attributes of type
   `components`. `position` is 0-based; without it the node goes at the end.
 - `values` maps attribute `uid`s to values. Each must match its attribute's type and meta-schema, or
-  the call fails with `pages/invalid-value:` and writes nothing. Attributes of type `components`
+  the call fails with `compositions/invalid-value:` and writes nothing. Attributes of type `components`
   change through `add_node`, `move_node` and `remove_node`, not `set_values`
-  (`pages/slot-not-a-value:`).
+  (`compositions/slot-not-a-value:`).
 - `url` is empty, or an absolute `http:` or `https:` URL without a user name or password. Any other
-  fails with `pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`
+  fails with `compositions/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials`
   and writes nothing.
 - `urls` is the whole list, at most 16 `https:` or `http:` URLs of origins the security policy lists
-  (`pages/too-many-webhook-urls:`, `pages/duplicate-webhook-url:`, `pages/invalid-webhook-url:`,
-  `pages/webhook-origin-not-allowed:`).
+  (`compositions/too-many-webhook-urls:`, `compositions/duplicate-webhook-url:`, `compositions/invalid-webhook-url:`,
+  `compositions/webhook-origin-not-allowed:`).
 - `webhooks` is `{ delivered: [url], failed: [{ url, reason }] }`. A failed webhook does not fail the
   build.
-- A page name has 1 to 200 characters, none of them `/`, `\` or a control character, and is not `.`
-  or `..` (`pages/invalid-name:`). A name already taken fails with `pages/exists:`.
+- A composition name has 1 to 200 characters, none of them `/`, `\` or a control character, and is not `.`
+  or `..` (`compositions/invalid-name:`). A name already taken fails with `compositions/exists:`.
 
-### What `get_page` returns
+### What `get_composition` returns
 
 ```ts
 {
   name: string
   previewURL: string
-  webhookURLs?: string[]             // only with pages:publish
+  webhookURLs?: string[]             // only with compositions:publish
   root: string                       // the root node's uid
   nodes: Array<{                     // only nodes reachable from the root
     uid: string
@@ -157,14 +157,14 @@ fails with `storage/internal-read-only:`. A bucket the config does not have fail
 - Moving without `overwrite` looks the destination up in a listing, so it needs `storage:bucket:read`
   as well.
 
-## Page edit errors
+## Composition edit errors
 
 | Error | When |
 | :--- | :--- |
-| `pages/no-such-page: <name>` | the page does not exist, in any tool that takes the name of an existing page; `build_page` also answers it for a missing page that the page links to |
-| `pages/no-such-node:` | the parent is not a node of the page |
-| `pages/not-a-slot:` | the attribute is not of type `components` |
-| `pages/not-accepted:` | the slot lists accepted components and this one is not among them |
-| `pages/slot-full:` | the slot already holds its `maxItems` nodes |
-| `pages/invalid-move:` | moving or removing the root, or moving a node into itself or below itself |
+| `compositions/no-such-composition: <name>` | the composition does not exist, in any tool that takes the name of an existing composition; `build_composition` also answers it for a missing composition that the composition links to |
+| `compositions/no-such-node:` | the parent is not a node of the composition |
+| `compositions/not-a-slot:` | the attribute is not of type `components` |
+| `compositions/not-accepted:` | the slot lists accepted components and this one is not among them |
+| `compositions/slot-full:` | the slot already holds its `maxItems` nodes |
+| `compositions/invalid-move:` | moving or removing the root, or moving a node into itself or below itself |
 | `conflict/modified-since:` | the object changed since `version`; read it again |

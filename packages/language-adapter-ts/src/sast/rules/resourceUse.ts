@@ -179,7 +179,7 @@ const noGlobalSideEffects = (sourceFile: SourceFile): SecurityRuleDiagnostic[] =
     sourceFile,
     node.getStart(),
     'This writes to something the component was given rather than to its own state. That value is ' +
-    'shared with the application rendering the page and with the other components on it.'
+    'shared with the application rendering the composition and with the other components in it.'
   ))
 }
 

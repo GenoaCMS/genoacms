@@ -5,7 +5,7 @@ import type { Resolution } from './resolution'
 import { WILDCARD } from './grants'
 
 const resolutionFor = (subject: string): Resolution => ({
-  context: createAuthContext(subject, [{ permission: 'pages:publish', resource: WILDCARD }]),
+  context: createAuthContext(subject, [{ permission: 'compositions:publish', resource: WILDCARD }]),
   known: true,
   warnings: []
 })
@@ -144,7 +144,7 @@ describe('failure handling', () => {
 
     expect(first.outage).toBe(true)
     expect(second.known).toBe(true)
-    expect(second.context.grants).toEqual([{ permission: 'pages:publish', resource: WILDCARD }])
+    expect(second.context.grants).toEqual([{ permission: 'compositions:publish', resource: WILDCARD }])
     expect(third).toBe(second)
     expect(resolve).toHaveBeenCalledTimes(2)
   })

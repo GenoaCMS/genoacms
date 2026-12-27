@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 /**
- * Which components a page may be composed from.
+ * Which components a composition may be composed from.
  *
- * A page is built against a component's shape, and a shape nobody has published is one no
- * consumer can verify — so a page composed from it names a publication that does not exist. The
- * refusal belongs where the choice is made rather than where the page is rendered.
+ * A composition is built against a component's shape, and a shape nobody has published is one no
+ * consumer can verify — so a composition composed from it names a publication that does not exist. The
+ * refusal belongs where the choice is made rather than where the composition is rendered.
  *
  * Its own file rather than a block inside `index.test.ts`, because the two need opposite stubs: that
  * file publishes **one** component and stands in a single publication record for it, while this one
@@ -56,7 +56,7 @@ beforeEach(() => {
   listings = 0
 })
 
-describe('listing what a page may be composed from', () => {
+describe('listing what a composition may be composed from', () => {
   it('COMPONENTS.PUBLICATION-7: offers a component that has been published', async () => {
     expect(await namesOf()).toContain('published-dynamic')
   })
@@ -87,7 +87,7 @@ describe('listing what a page may be composed from', () => {
 
   it('asks storage once, however large the catalog', async () => {
     // A read per component would grow with the catalog, on the path an author waits on every time
-    // the page editor loads. One listing answers the whole question, because the pointer filenames
+    // the composition editor loads. One listing answers the whole question, because the pointer filenames
     // are the uids.
     await listComposableComponentHeaders()
 

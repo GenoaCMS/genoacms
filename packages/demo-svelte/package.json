@@ -2,7 +2,7 @@
   "name": "@genoacms/demo-svelte",
   "version": "0.0.0",
   "private": true,
-  "description": "A Svelte consumer rendering a GenoaCMS page through @genoacms/sdk",
+  "description": "A Svelte consumer rendering a GenoaCMS composition through @genoacms/sdk",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*",

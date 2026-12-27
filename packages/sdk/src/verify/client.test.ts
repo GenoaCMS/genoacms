@@ -209,17 +209,17 @@ describe('rollback', () => {
 
 describe('verifying a document', () => {
   const document = (payload: JsonValue = { hello: 'world' }, keyId = subordinateId, secret = subordinate.secretKey) =>
-    sign('ML-DSA-65', keyId, 'genoacms.pageTree.v1', payload, secret, subordinateScheme)
+    sign('ML-DSA-65', keyId, 'genoacms.compositionTree.v1', payload, secret, subordinateScheme)
 
   it('accepts one signed by a key the registry lists', async () => {
-    expect(await verifier().verifyDocument(document(), 'genoacms.pageTree.v1'))
+    expect(await verifier().verifyDocument(document(), 'genoacms.compositionTree.v1'))
       .toEqual({ valid: true, value: { hello: 'world' } })
   })
 
   it('refuses one whose payload was edited after signing', async () => {
     const envelope = { ...document(), payload: { hello: 'tampered' } }
 
-    expect(await verifier().verifyDocument(envelope, 'genoacms.pageTree.v1'))
+    expect(await verifier().verifyDocument(envelope, 'genoacms.compositionTree.v1'))
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
@@ -231,7 +231,7 @@ describe('verifying a document', () => {
   })
 
   it('refuses one signed by a key the registry does not list', async () => await pastRefreshWait(async () => {
-      expect(await verifier().verifyDocument(document({ hello: 'world' }, otherId, other.secretKey), 'genoacms.pageTree.v1'))
+      expect(await verifier().verifyDocument(document({ hello: 'world' }, otherId, other.secretKey), 'genoacms.compositionTree.v1'))
         .toMatchObject({ valid: false, reason: expect.stringContaining('key-unresolvable') })
   }))
 
@@ -244,7 +244,7 @@ describe('verifying a document', () => {
       ]
     }))
 
-    expect(await verifier().verifyDocument(document(), 'genoacms.pageTree.v1'))
+    expect(await verifier().verifyDocument(document(), 'genoacms.compositionTree.v1'))
       .toMatchObject({ valid: false, reason: expect.stringContaining('key-unresolvable') })
   })
 
@@ -258,19 +258,19 @@ describe('verifying a document', () => {
       ]
     }))
 
-    expect(await verifier().verifyDocument(document(), 'genoacms.pageTree.v1'))
+    expect(await verifier().verifyDocument(document(), 'genoacms.compositionTree.v1'))
       .toEqual({ valid: true, value: { hello: 'world' } })
   })
 
   it('refuses an algorithm it does not recognize, rather than defaulting', async () => {
     const envelope = { ...document(), alg: 'ML-DSA-44' }
 
-    expect(await verifier().verifyDocument(envelope, 'genoacms.pageTree.v1'))
+    expect(await verifier().verifyDocument(envelope, 'genoacms.compositionTree.v1'))
       .toMatchObject({ valid: false, reason: 'not-an-envelope' })
   })
 })
 
-describe('fetching a page tree', () => {
+describe('fetching a composition tree', () => {
   const treePayload = {
     component: 'Page',
     type: 'dynamic',
@@ -280,39 +280,39 @@ describe('fetching a page tree', () => {
   }
 
   const publish = (payload: JsonValue = treePayload as JsonValue) => {
-    served['.genoacms/pages/readables/home'] =
-      sign('ML-DSA-65', subordinateId, 'genoacms.pageTree.v1', payload, subordinate.secretKey, subordinateScheme)
+    served['.genoacms/compositions/readables/home'] =
+      sign('ML-DSA-65', subordinateId, 'genoacms.compositionTree.v1', payload, subordinate.secretKey, subordinateScheme)
   }
 
   it('SDK.READ-2: returns the tree when it verifies', async () => {
     publish()
 
-    const verdict = await verifier().pageTree('home')
+    const verdict = await verifier().compositionTree('home')
 
     expect(verdict).toMatchObject({ valid: true })
     expect(verdict?.valid === true && verdict.value.component).toBe('Page')
   })
 
-  it('SDK.READ-2: reports a page that was never published as absent', async () => {
+  it('SDK.READ-2: reports a composition that was never published as absent', async () => {
     // A different answer from one that failed to verify, and the caller has to be able to tell.
-    expect(await verifier().pageTree('never-built')).toBeUndefined()
+    expect(await verifier().compositionTree('never-built')).toBeUndefined()
   })
 
-  it.fails('SDK.READ-2: a tree signed under the type of before is refused', async () => {
+  it('SDK.READ-2: a tree signed under the type of before is refused', async () => {
     served['.genoacms/compositions/readables/home'] =
       sign('ML-DSA-65', subordinateId, 'genoacms.pageTree.v1', treePayload as JsonValue, subordinate.secretKey, subordinateScheme)
 
-    expect(await (verifier() as any).compositionTree('home')).toEqual({
+    expect(await verifier().compositionTree('home')).toEqual({
       valid: false,
       reason: 'envelope-wrong-type: expected genoacms.compositionTree.v1, found genoacms.pageTree.v1'
     })
   })
 
-  it.fails('SDK.READ-1, SDK.READ-2: a tree at the path of before is absent', async () => {
+  it('SDK.READ-1, SDK.READ-2: a tree at the path of before is absent', async () => {
     served['.genoacms/pages/readables/home'] =
       sign('ML-DSA-65', subordinateId, 'genoacms.compositionTree.v1', treePayload as JsonValue, subordinate.secretKey, subordinateScheme)
     const { source, reads } = keys.recordingSource(served)
-    const reading = new Verifier({ rootPublicKey: root.publicKey, source }) as any
+    const reading = new Verifier({ rootPublicKey: root.publicKey, source })
 
     expect(await reading.compositionTree('home')).toBeUndefined()
     expect(reads).not.toContain('.genoacms/pages/readables/home')
@@ -320,23 +320,23 @@ describe('fetching a page tree', () => {
 
   it('SDK.READ-2: refuses a tree whose node was repointed after signing', async () => {
     publish()
-    const envelope = served['.genoacms/pages/readables/home'] as { payload: Record<string, unknown> }
-    served['.genoacms/pages/readables/home'] =
+    const envelope = served['.genoacms/compositions/readables/home'] as { payload: Record<string, unknown> }
+    served['.genoacms/compositions/readables/home'] =
       { ...envelope, payload: { ...envelope.payload, component: 'Attacker' } }
 
     // Asserted on the reason, not merely on the verdict: a tree that fell through the signature
     // check and then failed to parse is also `valid: false`, and the two must not be conflated.
-    expect(await verifier().pageTree('home'))
+    expect(await verifier().compositionTree('home'))
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
   it('SDK.READ-2: refuses a tree whose publication pin was rolled back after signing', async () => {
     publish()
-    const envelope = served['.genoacms/pages/readables/home'] as { payload: Record<string, unknown> }
-    served['.genoacms/pages/readables/home'] =
+    const envelope = served['.genoacms/compositions/readables/home'] as { payload: Record<string, unknown> }
+    served['.genoacms/compositions/readables/home'] =
       { ...envelope, payload: { ...envelope.payload, publicationId: 'an-older-publication' } }
 
-    expect(await verifier().pageTree('home'))
+    expect(await verifier().compositionTree('home'))
       .toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
   })
 
@@ -344,7 +344,7 @@ describe('fetching a page tree', () => {
     // A signature attests to the bytes, not to their shape. Whoever holds the key can sign this.
     publish({ component: 'Page', type: 'dynamic' } as JsonValue)
 
-    expect(await verifier().pageTree('home'))
+    expect(await verifier().compositionTree('home'))
       .toMatchObject({ valid: false, reason: 'node-missing-data' })
   })
 
@@ -352,7 +352,7 @@ describe('fetching a page tree', () => {
     // There is no safe partial form: the plausible tampering leaves a document that looks entirely
     // ordinary, so anything handed back would be whatever was written to the bucket.
     publish({ component: 'Page', type: 'dynamic' } as JsonValue)
-    const verdict = await verifier().pageTree('home')
+    const verdict = await verifier().compositionTree('home')
 
     expect(verdict?.valid).toBe(false)
     expect(verdict !== undefined && 'value' in verdict).toBe(false)
@@ -460,12 +460,12 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-wrong-component')
   })
 
-  it('SDK.PUBLICATION-1: refuses a publication whose kind is not the one the page pinned', async () => {
+  it('SDK.PUBLICATION-1: refuses a publication whose kind is not the one the composition pinned', async () => {
     /*
-     * The page tree states the kind under its own signature; the publication states it under
+     * The composition tree states the kind under its own signature; the publication states it under
      * another, made at a different time. Verifying either alone settles nothing about the other.
      *
-     * Here the page composed a prebuilt component — code the consuming application supplies — and
+     * Here the composition composed a prebuilt component — code the consuming application supplies — and
      * the publication carries code of its own.
      */
     publish()
@@ -475,7 +475,7 @@ describe('fetching a publication', () => {
     expect(verdict?.valid === false && verdict.reason).toContain('publication-wrong-type')
   })
 
-  it('SDK.PUBLICATION-1: accepts a publication whose kind is the one the page pinned', async () => {
+  it('SDK.PUBLICATION-1: accepts a publication whose kind is the one the composition pinned', async () => {
     publish()
 
     expect(await verifier().component({ ...pin, type: 'dynamic' })).toMatchObject({ valid: true })
@@ -515,7 +515,7 @@ describe('fetching a publication', () => {
   })
 
   it('SDK.PUBLICATION-1: runs the supported bundle from a release that also serves another runtime', async () => {
-    // What the list of targets buys: one release, several platforms, and a page that pins the
+    // What the list of targets buys: one release, several platforms, and a composition that pins the
     // release rather than the platform.
     publish(payload({ executables: [bundle({ platform: 'android-dex' }), bundle()] }))
 
@@ -544,9 +544,9 @@ describe('fetching a publication', () => {
   })
 
   it('SDK.PUBLICATION-1: refuses a publication signed as some other kind of document', async () => {
-    // The envelope binds the document type into the digest, so a page tree cannot be served here.
+    // The envelope binds the document type into the digest, so a composition tree cannot be served here.
     served[path] = sign(
-      'ML-DSA-65', subordinateId, 'genoacms.pageTree.v1',
+      'ML-DSA-65', subordinateId, 'genoacms.compositionTree.v1',
       payload() as JsonValue, subordinate.secretKey, subordinateScheme
     )
 
@@ -559,9 +559,9 @@ describe('fetching a publication', () => {
 
 describe('unreachable is neither answer', () => {
   it('SDK.READ-1: reports an object that is not there as absent, not as invalid', async () => {
-    // A page that was never published is an ordinary answer, and a different one from a page that
+    // A composition that was never published is an ordinary answer, and a different one from a composition that
     // failed to verify.
-    expect(await verifier().fetchVerified('.genoacms/pages/readables/absent', 'genoacms.pageTree.v1'))
+    expect(await verifier().fetchVerified('.genoacms/compositions/readables/absent', 'genoacms.compositionTree.v1'))
       .toBeUndefined()
   })
 
@@ -587,8 +587,8 @@ describe('unreachable is neither answer', () => {
 })
 
 describe('loading the registry alongside a fetch', () => {
-  const PAGE = '.genoacms/somewhere/page.json'
-  const signedPage = () => sign('ML-DSA-65', subordinateId, 'genoacms.pageTree.v1', { hello: 'world' }, subordinate.secretKey, subordinateScheme)
+  const COMPOSITION = '.genoacms/somewhere/composition.json'
+  const signedComposition = () => sign('ML-DSA-65', subordinateId, 'genoacms.compositionTree.v1', { hello: 'world' }, subordinate.secretKey, subordinateScheme)
 
   const recording = (respond: (path: string) => Promise<string | undefined>) => {
     const reads: string[] = []
@@ -598,12 +598,12 @@ describe('loading the registry alongside a fetch', () => {
       source: {
         read: async (path) => {
           reads.push(path)
-          if (path === PAGE) await new Promise<void>(resolve => held.set(path, resolve))
+          if (path === COMPOSITION) await new Promise<void>(resolve => held.set(path, resolve))
           return await respond(path)
         }
       }
     })
-    return { instance, reads, release: () => held.get(PAGE)?.() }
+    return { instance, reads, release: () => held.get(COMPOSITION)?.() }
   }
 
   const fromServed = async (path: string): Promise<string | undefined> =>
@@ -612,16 +612,16 @@ describe('loading the registry alongside a fetch', () => {
   const settle = async (): Promise<void> => { await new Promise(resolve => setTimeout(resolve, 0)) }
 
   it('asks for the registry while the document is still on its way', async () => {
-    served[PAGE] = signedPage()
+    served[COMPOSITION] = signedComposition()
     const { instance, reads, release } = recording(fromServed)
 
-    const fetching = instance.fetchVerified(PAGE, 'genoacms.pageTree.v1')
+    const fetching = instance.fetchVerified(COMPOSITION, 'genoacms.compositionTree.v1')
     await settle()
     const readBeforeArrival = [...reads]
     release()
 
     expect({ readBeforeArrival: readBeforeArrival.sort(), verdict: await fetching }).toEqual({
-      readBeforeArrival: [PAGE, REGISTRY_PATH].sort(),
+      readBeforeArrival: [COMPOSITION, REGISTRY_PATH].sort(),
       verdict: { valid: true, value: { hello: 'world' } }
     })
   })
@@ -632,9 +632,9 @@ describe('loading the registry alongside a fetch', () => {
       rootPublicKey: root.publicKey,
       source: { read: async (path) => { reads.push(path); return await fromServed(path) } }
     })
-    const envelope = signedPage()
+    const envelope = signedComposition()
 
-    await Promise.all([1, 2, 3].map(async () => await instance.verifyDocument(structuredClone(envelope), 'genoacms.pageTree.v1')))
+    await Promise.all([1, 2, 3].map(async () => await instance.verifyDocument(structuredClone(envelope), 'genoacms.compositionTree.v1')))
 
     expect(reads.filter(path => path === REGISTRY_PATH)).toHaveLength(1)
   })
@@ -653,7 +653,7 @@ describe('loading the registry alongside a fetch', () => {
     const record = (reason: unknown): void => { unhandled.push(reason) }
     process.on('unhandledRejection', record)
 
-    const verdict = await instance.fetchVerified(PAGE, 'genoacms.pageTree.v1')
+    const verdict = await instance.fetchVerified(COMPOSITION, 'genoacms.compositionTree.v1')
     await settle()
     process.off('unhandledRejection', record)
 
@@ -685,7 +685,7 @@ describe('keys on demand', () => {
   const currentId = keys.keyIdOf(current.publicKey)
   const olderId = keys.keyIdOf(older.publicKey)
   const strangerId = keys.keyIdOf(stranger.publicKey)
-  const PAGE = '.genoacms/pages/readables/home'
+  const COMPOSITION = '.genoacms/compositions/readables/home'
 
   const manifest = (sequence = 3, olderMoments: { supersededAt?: number, revokedAt?: number } = { supersededAt: 2 }) =>
     keys.signedManifest(v2Root, {
@@ -717,12 +717,12 @@ describe('keys on demand', () => {
       await pastRefreshWait(async () => {
         const { client, reads } = verifierOver(published({
           [keys.MANIFEST_PATH]: manifest(3, { revokedAt: 2 }),
-          [PAGE]: keys.signedBySubordinate(key, 'genoacms.pageTree.v1', treePayload)
+          [COMPOSITION]: keys.signedBySubordinate(key, 'genoacms.compositionTree.v1', treePayload)
         }))
 
-        expect(await client.fetchVerified(PAGE, 'genoacms.pageTree.v1'))
+        expect(await client.fetchVerified(COMPOSITION, 'genoacms.compositionTree.v1'))
           .toEqual({ valid: false, reason: `key-unresolvable: ${keyId} is unknown or revoked` })
-        expect(reads.filter(path => path !== keys.MANIFEST_PATH)).toEqual([PAGE])
+        expect(reads.filter(path => path !== keys.MANIFEST_PATH)).toEqual([COMPOSITION])
         expect(reads.filter(path => path === keys.MANIFEST_PATH)).toHaveLength(manifestReads)
       })
     }
@@ -730,10 +730,10 @@ describe('keys on demand', () => {
 
   it('SIGNING.VERIFY-1, SIGNING.ENVELOPE-6: an envelope naming another algorithm than its entry is refused before the key file is fetched', async () => {
     const slh = keys.rootKeypair(7)
-    const envelope = keys.signEnvelope('SLH-DSA-SHA2-128s', currentId, 'genoacms.pageTree.v1', treePayload, slh.secretKey, rootScheme)
+    const envelope = keys.signEnvelope('SLH-DSA-SHA2-128s', currentId, 'genoacms.compositionTree.v1', treePayload, slh.secretKey, rootScheme)
     const { client, reads } = verifierOver(published())
 
-    expect(await client.verifyDocument(envelope, 'genoacms.pageTree.v1')).toEqual({
+    expect(await client.verifyDocument(envelope, 'genoacms.compositionTree.v1')).toEqual({
       valid: false,
       reason: `envelope-algorithm-mismatch: ${currentId} is registered for ML-DSA-65, the envelope names SLH-DSA-SHA2-128s`
     })
@@ -741,21 +741,21 @@ describe('keys on demand', () => {
   }, 60_000)
 
   it('SIGNING.VERIFY-1: a verifier fetches each key file once, for any number of documents', async () => {
-    const names = Array.from({ length: 10 }, (_, index) => `page-${index}`)
+    const names = Array.from({ length: 10 }, (_, index) => `composition-${index}`)
     const bucket = published(Object.fromEntries(names.map(name => [
-      `.genoacms/pages/readables/${name}`,
-      keys.signedBySubordinate(current, 'genoacms.pageTree.v1', { ...treePayload as object, uid: name } as JsonValue)
+      `.genoacms/compositions/readables/${name}`,
+      keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', { ...treePayload as object, uid: name } as JsonValue)
     ])))
     const { client, reads } = verifierOver(bucket)
 
-    const verdicts = await Promise.all(names.map(async name => await client.pageTree(name)))
+    const verdicts = await Promise.all(names.map(async name => await client.compositionTree(name)))
 
     expect(verdicts.map(verdict => verdict?.valid)).toEqual(names.map(() => true))
     expect(keyFileReads(reads)).toEqual([keys.keyFilePathOf(currentId)])
   }, 60_000)
 
   it('SIGNING.VERIFY-1: a key file that fails to load is fetched again, and a mismatch is not', async () => {
-    const document = keys.signedBySubordinate(current, 'genoacms.pageTree.v1', treePayload)
+    const document = keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', treePayload)
     const bucket = published()
     let failures = 1
     const reads: string[] = []
@@ -770,16 +770,16 @@ describe('keys on demand', () => {
       }
     })
 
-    await expect(flaky.verifyDocument(structuredClone(document), 'genoacms.pageTree.v1')).rejects.toThrow()
-    expect(await flaky.verifyDocument(structuredClone(document), 'genoacms.pageTree.v1'))
+    await expect(flaky.verifyDocument(structuredClone(document), 'genoacms.compositionTree.v1')).rejects.toThrow()
+    expect(await flaky.verifyDocument(structuredClone(document), 'genoacms.compositionTree.v1'))
       .toEqual({ valid: true, value: treePayload })
     expect(keyFileReads(reads)).toEqual([keys.keyFilePathOf(currentId), keys.keyFilePathOf(currentId)])
 
     const mismatch = { valid: false, reason: `key-file-mismatch: ${currentId} publicKey does not match the key manifest` }
     const { client, reads: mismatchReads } = verifierOver(published({ [keys.keyFilePathOf(currentId)]: keys.keyFileOf(stranger, currentId) }))
-    expect(await client.verifyDocument(structuredClone(document), 'genoacms.pageTree.v1')).toEqual(mismatch)
+    expect(await client.verifyDocument(structuredClone(document), 'genoacms.compositionTree.v1')).toEqual(mismatch)
     const readsAfterFirst = mismatchReads.length
-    expect(await client.verifyDocument(structuredClone(document), 'genoacms.pageTree.v1')).toEqual(mismatch)
+    expect(await client.verifyDocument(structuredClone(document), 'genoacms.compositionTree.v1')).toEqual(mismatch)
     expect(mismatchReads.length).toBe(readsAfterFirst)
   }, 60_000)
 
@@ -788,7 +788,7 @@ describe('keys on demand', () => {
     delete bucket[keys.keyFilePathOf(currentId)]
     const { client } = verifierOver(bucket)
 
-    expect(await client.verifyDocument(keys.signedBySubordinate(current, 'genoacms.pageTree.v1', treePayload), 'genoacms.pageTree.v1'))
+    expect(await client.verifyDocument(keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', treePayload), 'genoacms.compositionTree.v1'))
       .toEqual({ valid: false, reason: `key-file-absent: ${currentId}` })
   }, 60_000)
 
@@ -854,7 +854,7 @@ describe('reading documents over HTTP', () => {
     const broken = await source.read('broken.json').catch((error: unknown) => error)
     expect(broken).toBeInstanceOf(UnreachableError)
     expect(broken).toMatchObject({ reason: 'fetch-failed', message: 'broken.json: HTTP 500' })
-    const bad = await client.fetchVerified('bad.json', 'genoacms.pageTree.v1').catch((error: unknown) => error)
+    const bad = await client.fetchVerified('bad.json', 'genoacms.compositionTree.v1').catch((error: unknown) => error)
     expect(bad).toBeInstanceOf(UnreachableError)
     expect(bad).toMatchObject({ reason: 'not-json', message: 'bad.json is not JSON' })
     expect(requested.filter(url => url in answers)).toEqual(['https://cdn.example/absent.json', 'https://cdn.example/broken.json', 'https://cdn.example/bad.json'])
@@ -862,41 +862,41 @@ describe('reading documents over HTTP', () => {
 })
 
 
-type EventVerdict = { valid: true, value: { page: string, treeDigest: string } } | { valid: false, reason: string }
+type EventVerdict = { valid: true, value: { composition: string, treeDigest: string } } | { valid: false, reason: string }
 
-const pageEventVerdict = async (client: Verifier, candidate: unknown): Promise<EventVerdict> =>
-  await (client as unknown as { pageEvent: (candidate: unknown) => Promise<EventVerdict> }).pageEvent(candidate)
+const compositionEventVerdict = async (client: Verifier, candidate: unknown): Promise<EventVerdict> =>
+  await (client as unknown as { compositionEvent: (candidate: unknown) => Promise<EventVerdict> }).compositionEvent(candidate)
 
 const signedBySubordinate = (type: string, payload: JsonValue) =>
   sign('ML-DSA-65', subordinateId, type, payload, subordinate.secretKey, subordinateScheme)
 
 const eventPayload = (treeDigest: string) => ({
-  event: 'page.built',
+  event: 'composition.built',
   deliveryId: '3f2b8c1a-5d6e-4f70-8a9b-0c1d2e3f4a5b',
-  page: 'home',
+  composition: 'home',
   treeDigest,
   sentAt: '2026-12-13T10:00:00.000Z'
 })
 
-describe('receiving a page event', () => {
+describe('receiving a composition event', () => {
   const treeWith = (title: string) => ({ component: 'Page', type: 'dynamic', data: { title } })
 
   const publishTree = (title: string): void => {
-    served['.genoacms/pages/readables/home'] = signedBySubordinate('genoacms.pageTree.v1', treeWith(title))
+    served['.genoacms/compositions/readables/home'] = signedBySubordinate('genoacms.compositionTree.v1', treeWith(title))
   }
 
   it('WEBHOOKS.J-3a, SIGNING.VERIFY-4, WEBHOOKS.EVENT-2: a receiver verifies the event, fetches the tree it names and matches its digest', async () => {
-    const { pageTreeDigest } = publicEntry as unknown as { pageTreeDigest: (tree: unknown) => string }
+    const { compositionTreeDigest } = publicEntry as unknown as { compositionTreeDigest: (tree: unknown) => string }
     const client = verifier()
     publishTree('first')
-    const event = signedBySubordinate('genoacms.pageWebhook.v1', eventPayload(pageTreeDigest(treeWith('first'))))
+    const event = signedBySubordinate('genoacms.compositionWebhook.v1', eventPayload(compositionTreeDigest(treeWith('first'))))
 
     const walk = async (): Promise<{ named: string, fetched: string }> => {
-      const received = await pageEventVerdict(client, event)
+      const received = await compositionEventVerdict(client, event)
       if (!received.valid) throw new Error(received.reason)
-      const tree = await client.pageTree(received.value.page)
+      const tree = await client.compositionTree(received.value.composition)
       if (tree?.valid !== true) throw new Error('the tree did not verify')
-      return { named: received.value.treeDigest, fetched: pageTreeDigest(tree.value) }
+      return { named: received.value.treeDigest, fetched: compositionTreeDigest(tree.value) }
     }
 
     const built = await walk()
@@ -907,25 +907,25 @@ describe('receiving a page event', () => {
     expect(rebuilt.fetched).not.toBe(rebuilt.named)
   })
 
-  it('WEBHOOKS.J-3b, SIGNING.VERIFY-4: verifier.pageEvent verifies the envelope and reads the event, and refuses a forged one', async () => await pastRefreshWait(async () => {
+  it('WEBHOOKS.J-3b, SIGNING.VERIFY-4: verifier.compositionEvent verifies the envelope and reads the event, and refuses a forged one', async () => await pastRefreshWait(async () => {
       const client = verifier()
       const payload = eventPayload('ab'.repeat(32))
-      const event = signedBySubordinate('genoacms.pageWebhook.v1', payload)
+      const event = signedBySubordinate('genoacms.compositionWebhook.v1', payload)
 
-      expect(await pageEventVerdict(client, event)).toEqual({ valid: true, value: payload })
+      expect(await compositionEventVerdict(client, event)).toEqual({ valid: true, value: payload })
 
-      expect(await pageEventVerdict(client, { ...event, payload: { ...payload, page: 'other' } }))
+      expect(await compositionEventVerdict(client, { ...event, payload: { ...payload, composition: 'other' } }))
         .toEqual({ valid: false, reason: 'envelope-signature-invalid' })
 
-      const unlisted = sign('ML-DSA-65', otherId, 'genoacms.pageWebhook.v1', payload, other.secretKey, subordinateScheme)
-      expect(await pageEventVerdict(client, unlisted))
+      const unlisted = sign('ML-DSA-65', otherId, 'genoacms.compositionWebhook.v1', payload, other.secretKey, subordinateScheme)
+      expect(await compositionEventVerdict(client, unlisted))
         .toEqual({ valid: false, reason: expect.stringMatching(/^key-unresolvable: /) })
 
-      expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageTree.v1', treeWith('first'))))
+      expect(await compositionEventVerdict(client, signedBySubordinate('genoacms.compositionTree.v1', treeWith('first'))))
         .toEqual({ valid: false, reason: expect.stringMatching(/^envelope-wrong-type: /) })
 
-      expect(await pageEventVerdict(client, signedBySubordinate('genoacms.pageWebhook.v1', { ...payload, event: 'page.deleted' })))
-        .toEqual({ valid: false, reason: expect.stringMatching(/^page-event-malformed: /) })
+      expect(await compositionEventVerdict(client, signedBySubordinate('genoacms.compositionWebhook.v1', { ...payload, event: 'composition.deleted' })))
+        .toEqual({ valid: false, reason: expect.stringMatching(/^composition-event-malformed: /) })
   }))
 })
 
@@ -951,7 +951,7 @@ describe('a long-lived verifier', () => {
   const second = keys.subordinateKeypair(3)
   const firstId = keys.keyIdOf(first.publicKey)
   const secondId = keys.keyIdOf(second.publicKey)
-  const TYPE = 'genoacms.pageTree.v1'
+  const TYPE = 'genoacms.compositionTree.v1'
   const PAYLOAD = { component: 'Page', type: 'dynamic', data: {} } as JsonValue
 
   type Keypair = ReturnType<typeof keys.subordinateKeypair>

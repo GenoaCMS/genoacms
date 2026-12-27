@@ -9,7 +9,7 @@ import type { JsonValue } from './canonical.js'
  * Reading a verified payload as a publication.
  *
  * Signature verification is `client.test.ts`'s. What is left here is everything a valid signature
- * does not settle: whether the payload is shaped like a publication, whether it is the one the page
+ * does not settle: whether the payload is shaped like a publication, whether it is the one the composition
  * pinned, and whether this runtime can run what it carries.
  *
  * ## What the merge changed about this file
@@ -199,10 +199,10 @@ describe('the two rules the merge brought inside one document', () => {
   })
 })
 
-describe('checking a publication against what the page pinned', () => {
+describe('checking a publication against what the composition pinned', () => {
   const pin = { uid: 'component-1', publicationId: 'publication-2' }
 
-  it('SDK.PUBLICATION-1: accepts the publication the page pinned', () => {
+  it('SDK.PUBLICATION-1: accepts the publication the composition pinned', () => {
     expect(matchesPin(read(publication()), pin)).toMatchObject({ ok: true })
   })
 
@@ -220,7 +220,7 @@ describe('checking a publication against what the page pinned', () => {
     expect(!result.ok && result.reason).toContain('publication-wrong-component')
   })
 
-  it('SDK.PUBLICATION-1: refuses a kind the page did not claim', () => {
+  it('SDK.PUBLICATION-1: refuses a kind the composition did not claim', () => {
     // Two documents, two signatures, made at different times. Verifying either says nothing about
     // the other, which is why the comparison lives here and not in the reader.
     const result = matchesPin(read(publication()), { ...pin, type: 'prebuilt' })
@@ -229,7 +229,7 @@ describe('checking a publication against what the page pinned', () => {
     expect(!result.ok && result.reason).toContain('publication-wrong-type')
   })
 
-  it('SDK.PUBLICATION-1: does not invent a kind for a caller resolving without a page', () => {
+  it('SDK.PUBLICATION-1: does not invent a kind for a caller resolving without a composition', () => {
     // A tool inspecting storage has no claim to compare against. Demanding one would make it supply
     // the answer it is checking, which is not a check.
     expect(matchesPin(read(prebuilt()), pin)).toMatchObject({ ok: true })
@@ -269,11 +269,11 @@ describe('choosing the bundle this runtime will run', () => {
   })
 })
 
-describe('the names a page stores its values under', () => {
+describe('the names a composition stores its values under', () => {
   /*
-   * **What joins a publication to a page.** A publication states its parameter order as attribute
+   * **What joins a publication to a composition.** A publication states its parameter order as attribute
    * *references* — uids, which exist so renaming an attribute in the CMS does not lose the value
-   * bound to it. A published page keys each node's `data` by the attribute's **name**. So a renderer
+   * bound to it. A published composition keys each node's `data` by the attribute's **name**. So a renderer
    * walks the order, turns each reference into a name here, and looks the value up under it.
    *
    * Getting this wrong is not visible from either document on its own: every signature stays valid
@@ -295,7 +295,7 @@ describe('the names a page stores its values under', () => {
 
   it('SDK.PUBLICATION-2: answers with the name exactly as it was signed', () => {
     // It is a storage key, not a label. Tidying it here would look for a value under something the
-    // page never wrote.
+    // composition never wrote.
     const payload = described([['a1', ' Heading ']])
 
     expect(attributeNames(read(payload))).toEqual({ ok: true, value: [' Heading '] })
@@ -306,8 +306,8 @@ describe('the names a page stores its values under', () => {
   })
 
   it('SDK.PUBLICATION-2: refuses two attributes named the same thing', () => {
-    // The CMS refuses to save such a component, but publications are immutable and a page pins one:
-    // a release made before that rule existed still verifies and is still reachable. The page would
+    // The CMS refuses to save such a component, but publications are immutable and a composition pins one:
+    // a release made before that rule existed still verifies and is still reachable. The composition would
     // hold one value where two belong, and one parameter would silently receive the other's.
     const refused = attributeNames(read(described([['a1', 'Heading'], ['a2', 'Heading']])))
 

@@ -8,7 +8,7 @@ import { isString } from '#lib/script/utils.js'
  * convenience for the person; a request arriving without a matching phrase must delete nothing,
  * whatever produced it.
  *
- * Shared by the component and page lists so the rule is stated once — two copies would eventually
+ * Shared by the component and composition lists so the rule is stated once — two copies would eventually
  * disagree about what counts as confirmed, and the weaker one would be the one that mattered.
  */
 

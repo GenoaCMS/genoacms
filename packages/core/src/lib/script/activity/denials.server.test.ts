@@ -5,15 +5,15 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { storeComponent, storePublishedComponent, storePage } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storeComposition } from '#lib/script/testing/componentStorage.js'
 import { importModule, principal, runAction, type Parsed } from '#lib/script/testing/requests.js'
-import { pageRequest as request } from '#lib/script/testing/pageCommands.js'
+import { compositionRequest as request } from '#lib/script/testing/compositionCommands.js'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 
 vi.mock('$app/server', async () => ({
-  ...(await import('#lib/script/testing/pageCommands.js')).appServerMock,
+  ...(await import('#lib/script/testing/compositionCommands.js')).appServerMock,
   form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } })
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
@@ -54,7 +54,7 @@ beforeEach(() => {
   setLoggingAdapter({ write: async (record) => { records.push(record) } })
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
-  storePage(pageEntry('home', 'root', [node('root', card)]))
+  storeComposition(compositionEntry('home', 'root', [node('root', card)]))
 })
 
 afterEach(() => {
@@ -69,7 +69,7 @@ describe('a remote function without a known principal', () => {
   it.each([
     ['saveComponentRemote', 'components/editor/[componentId]/save.remote.ts', { uid: source.uid, body: 'return 1', version: 'v' }],
     ['publishComponentRemote', 'components/registrar/[componentId]/publish.remote.ts', { componentId: card.uid, note: 'n' }],
-    ['pagesPinningComponent', '../../lib/script/components/dependents.remote.ts', card.uid]
+    ['compositionsPinningComponent', '../../lib/script/components/dependents.remote.ts', card.uid]
   ])('ACCESS.CHECK-2: %s answers the status, not a failure of its own', async (name, path, argument) => {
     const remote = (await route(path))[name]
 
@@ -124,11 +124,11 @@ describe('denials a route answers itself', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: opening a page without pages:read throws the denial, which handleError records once', async () => {
-    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+  it('ACCESS.GRANT-5, ACTIVITY.RECORD-4: opening a composition without compositions:read throws the denial, which handleError records once', async () => {
+    const { load } = await route('components/compositions/[compositionName]/+layout.server.ts')
     const { handleError } = await importModule('../../../hooks.server.ts')
 
-    const answer = await load({ params: { pageName: 'home' }, locals: { auth: reader }, depends: () => undefined }).catch((error: unknown) => error)
+    const answer = await load({ params: { compositionName: 'home' }, locals: { auth: reader }, depends: () => undefined }).catch((error: unknown) => error)
     expect(denials()).toHaveLength(0)
     await handleError({ kind: 'unknown', error: answer, event: { locals: { auth: reader } } })
 
@@ -209,29 +209,29 @@ describe('denials that end a request in handleError', () => {
     expect(denials()).toHaveLength(1)
   })
 
-  it('ACTIVITY.RECORD-4, COMPONENTS.COMPOSITION-10: opening a page editor without pages:read and components:read records both denials', async () => {
+  it('ACTIVITY.RECORD-4, COMPONENTS.COMPOSITION-10: opening a composition editor without compositions:read and components:read records both denials', async () => {
     request.locals = { auth: nobody }
-    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+    const { load } = await route('components/compositions/[compositionName]/+layout.server.ts')
 
-    const answer = await load({ params: { pageName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
+    const answer = await load({ params: { compositionName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
     const permissions = (): string[] => denials().map(record => (record.payload as Parsed).payload.target.permission).sort()
     const recordedBeforeRejection = permissions()
     await handleError(answer, nobody)
 
     expect(answer).toBeInstanceOf(PermissionDeniedError)
     expect(answer).toMatchObject({ permission: 'components:read' })
-    expect(recordedBeforeRejection).toEqual(['pages:read'])
-    expect(permissions()).toEqual(['components:read', 'pages:read'])
+    expect(recordedBeforeRejection).toEqual(['compositions:read'])
+    expect(permissions()).toEqual(['components:read', 'compositions:read'])
   })
 
   it('ACTIVITY.RECORD-4: a request that meets two denials records two', async () => {
     request.locals = { auth: nobody }
-    const { load } = await route('components/pages/[pageName]/+layout.server.ts')
+    const { load } = await route('components/compositions/[compositionName]/+layout.server.ts')
 
-    const answer = await load({ params: { pageName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
+    const answer = await load({ params: { compositionName: 'home' }, locals: { auth: nobody }, depends: () => undefined }).catch((error: unknown) => error)
     await handleError(answer, nobody)
 
-    expect(denials().map(record => (record.payload as Parsed).payload.target.permission).sort()).toEqual(['components:read', 'pages:read'])
+    expect(denials().map(record => (record.payload as Parsed).payload.target.permission).sort()).toEqual(['components:read', 'compositions:read'])
   })
 })
 

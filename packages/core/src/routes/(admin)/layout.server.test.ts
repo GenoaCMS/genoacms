@@ -30,7 +30,7 @@ describe('the admin area', () => {
   })
 
   it('ACCESS.CHECK-4: a known principal gets its grants', async () => {
-    const auth = principal(['pages:read'])
+    const auth = principal(['compositions:read'])
 
     expect(await loadWith({ user: USER, auth })).toEqual({ user: USER, grants: auth.grants })
   })

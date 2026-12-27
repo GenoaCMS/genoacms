@@ -4,7 +4,7 @@ import type { Change, UndoRedoAdjunct } from './types'
 /**
  * The four things an editing history can do, written once.
  *
- * These were the page editor's, inlined into `pageEntry` and duplicated nowhere else because the
+ * These were the composition editor's, inlined into `compositionEntry` and duplicated nowhere else because the
  * component editor's equivalent was never written. Extracted so both have one implementation to
  * share, and so a component's description can be stored — and signed — without its history riding
  * along. See `types.ts` for why that separation matters.
@@ -14,7 +14,7 @@ import type { Change, UndoRedoAdjunct } from './types'
  * An adjunct holds no current state, so every operation takes the state as its first argument.
  * `deep-diff` applies and reverts against an object in place, so that state is **edited rather than
  * replaced**. Copying it first would be the tidier contract and would cost a deep clone of the whole
- * page on every keystroke-sized edit, which is what a diff-based history exists to avoid.
+ * composition on every keystroke-sized edit, which is what a diff-based history exists to avoid.
  *
  * The adjunct is returned rather than mutated, because `future` is *cleared* rather than emptied and
  * a caller relying on mutation alone would silently miss it.

@@ -83,7 +83,7 @@
 <Modal title="Publish the component" bind:open={isModalOpen}>
   <div class="w-full space-y-4">
     <p class="text-sm opacity-80">
-      Publishing signs this component's description so pages can be built on it. If the component has
+      Publishing signs this component's description so compositions can be built on it. If the component has
       code, the draft is checked, compiled and signed as well.
     </p>
     <form {...enhance} class="w-full space-y-2" enctype="multipart/form-data">

@@ -3,10 +3,10 @@ import { noHistory, recordChange, undo, redo } from './index'
 import type { UndoRedoAdjunct } from './types'
 
 /**
- * Editing history on its own, tested on a shape that is neither a page nor a component.
+ * Editing history on its own, tested on a shape that is neither a composition nor a component.
  *
- * Using a plain object is the point: these operations were extracted from the page editor precisely
- * because nothing in them is about pages, and a test written against `PageContents` would not show
+ * Using a plain object is the point: these operations were extracted from the composition editor precisely
+ * because nothing in them is about compositions, and a test written against `CompositionContents` would not show
  * that.
  */
 

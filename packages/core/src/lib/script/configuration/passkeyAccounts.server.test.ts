@@ -90,7 +90,7 @@ async function storedAccounts (): Promise<Parsed[]> {
 const writtenDocuments = (): Array<string | undefined> => [memory.text(USERS_PATH), memory.text(PATH)]
 
 function declare (...subjects: string[]): void {
-  declared.roles.Declared = [{ permission: 'pages:read', resource: '*' }]
+  declared.roles.Declared = [{ permission: 'compositions:read', resource: '*' }]
   for (const subject of subjects) declared.assignments[subject] = ['Declared']
 }
 
@@ -149,7 +149,7 @@ describe('adding a passkey account', () => {
   })
 
   it('PASSKEYS.KEY-10, ACCESS.CHECK-3: a passkey account with roles needs the right to give them', async () => {
-    await storeAccounts([], [{ name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] }])
+    await storeAccounts([], [{ name: 'Editor', grants: [{ permission: 'compositions:read', resource: '*' }] }])
     const before = writtenDocuments()
     const { createUserPasskeyAccount } = await configuration()
 

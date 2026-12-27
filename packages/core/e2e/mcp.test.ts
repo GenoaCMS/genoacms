@@ -27,8 +27,8 @@ const impostor: User = { subject: AGENT, email: 'impostor@e2e.test', password: p
 
 const TOOLS = [
   'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source',
-  'publish_component', 'delete_component', 'list_pages', 'get_page', 'create_page', 'add_node', 'set_values', 'move_node',
-  'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_page', 'delete_page',
+  'publish_component', 'delete_component', 'list_compositions', 'get_composition', 'create_composition', 'add_node', 'set_values', 'move_node',
+  'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_composition', 'delete_composition',
   'list_collections', 'get_collection', 'list_documents', 'get_document', 'create_document', 'update_document', 'delete_document',
   'list_buckets', 'list_directory', 'get_object', 'upload_object', 'move_object', 'delete_object', 'create_directory',
   'move_directory', 'delete_directory'
@@ -79,16 +79,16 @@ async function readObject (name: string): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-async function verifiedTree (page: string): Promise<Parsed> {
+async function verifiedTree (composition: string): Promise<Parsed> {
   const manifest = parseKeyManifest(((await readObject('.genoacms/keys/public.json')) as { payload: unknown }).payload)
   if (!manifest.ok) throw new Error(`e2e/manifest: ${manifest.reason}`)
-  const candidate = await readObject(`.genoacms/pages/readables/${page}`)
+  const candidate = await readObject(`.genoacms/compositions/readables/${composition}`)
   const keyId = peekUnverifiedHeader(candidate)?.keyId ?? ''
   const entry = findKey(manifest.manifest, keyId)
   if (entry === undefined) throw new Error(`e2e/unknown-key: ${keyId}`)
   const keyFile = parseKeyFile(entry, await readObject(keyFilePath(keyId)))
   if (!keyFile.ok) throw new Error(`e2e/key-file: ${keyFile.reason}`)
-  const verified = verify(candidate, 'genoacms.pageTree.v1', keyFile.key)
+  const verified = verify(candidate, 'genoacms.compositionTree.v1', keyFile.key)
   if (!verified.valid) throw new Error(`e2e/tree-unverifiable: ${verified.reason}`)
   return verified.payload
 }
@@ -148,21 +148,21 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect(read.attributes).toEqual([expect.objectContaining({ type: 'string', schema: expect.objectContaining({ title: 'heading' }) })])
   })
 
-  it('AGENT.J-3a, AGENT.TOOL-9, AGENT.TOOL-10, AGENT.TOOL-11, AGENT.TOOL-15: an agent composes a page and builds it, and the tree verifies', async () => {
+  it('AGENT.J-3a, AGENT.TOOL-9, AGENT.TOOL-10, AGENT.TOOL-11, AGENT.TOOL-15: an agent composes a composition and builds it, and the tree verifies', async () => {
     const card = await publishedPrebuilt(`E2E card ${run}`, [stringAttribute('heading')])
     const section = await publishedPrebuilt(`E2E section ${run}`, [slotAttribute('children', [`E2E card ${run}`])])
-    const page = `e2e-${run}`
+    const composition = `e2e-${run}`
     const sectionHeader = await useTool('get_component', { uid: section })
     const cardHeader = await useTool('get_component', { uid: card })
 
-    let { version } = await useTool('create_page', { name: page, component: section })
-    const view = await useTool('get_page', { name: page })
-    const added = await useTool('add_node', { page, version, parent: view.root, slot: sectionHeader.attributes[0].uid, component: card })
-    ;({ version } = await useTool('set_values', { page, version: added.version, node: added.node, values: { [cardHeader.attributes[0].uid]: 'Hello from an agent' } }))
+    let { version } = await useTool('create_composition', { name: composition, component: section })
+    const view = await useTool('get_composition', { name: composition })
+    const added = await useTool('add_node', { composition, version, parent: view.root, slot: sectionHeader.attributes[0].uid, component: card })
+    ;({ version } = await useTool('set_values', { composition, version: added.version, node: added.node, values: { [cardHeader.attributes[0].uid]: 'Hello from an agent' } }))
     expect(typeof version).toBe('string')
-    await useTool('build_page', { page })
+    await useTool('build_composition', { composition })
 
-    const tree = await verifiedTree(page)
+    const tree = await verifiedTree(composition)
     expect(tree).toMatchObject({ component: `E2E section ${run}`, uid: section })
     expect(tree.data.children).toEqual([expect.objectContaining({ component: `E2E card ${run}`, uid: card, data: { heading: 'Hello from an agent' } })])
   })
@@ -170,22 +170,22 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
   it('AGENT.J-3b, AGENT.TOOL-11, AGENT.ENDPOINT-4: a save the storage service refuses answers its likely cause and a reference', async () => {
     const card = await publishedPrebuilt(`E2E held card ${run}`, [stringAttribute('heading')])
     const heading = (await useTool('get_component', { uid: card })).attributes[0].uid
-    const page = `e2e-held-${run}`
-    const { version } = await useTool('create_page', { name: page, component: card })
-    const before = await useTool('get_page', { name: page })
-    const save = { page, version, node: before.root, values: { [heading]: 'Saved after the outage' } }
+    const composition = `e2e-held-${run}`
+    const { version } = await useTool('create_composition', { name: composition, component: card })
+    const before = await useTool('get_composition', { name: composition })
+    const save = { composition, version, node: before.root, values: { [heading]: 'Saved after the outage' } }
 
-    const refused = await whileHeld(`.genoacms/pages/entries/${page}`, async () => await callTool('set_values', save))
+    const refused = await whileHeld(`.genoacms/compositions/entries/${composition}`, async () => await callTool('set_values', save))
 
     expect(refused.isError).toBe(true)
     const [, errorId] = refused.text.match(/^storage\/access-denied: The storage service refused access\. Ask an administrator to check the storage permissions\. Reference: ([0-9a-f-]{36})$/) ?? []
     expect(errorId, refused.text).toBeDefined()
     await expect.poll(() => server.output()).toContain(`[genoacms:mcp] [${errorId}] set_values failed`)
     await expect.poll(() => server.output().split(`[${errorId}] set_values failed`)[1]).toMatch(/temporary hold/i)
-    expect(await useTool('get_page', { name: page })).toEqual(before)
+    expect(await useTool('get_composition', { name: composition })).toEqual(before)
 
     await useTool('set_values', save)
-    expect((await useTool('get_page', { name: page })).nodes[0].values[0].value).toBe('Saved after the outage')
+    expect((await useTool('get_composition', { name: composition })).nodes[0].values[0].value).toBe('Saved after the outage')
   })
 
   it('AGENT.J-2b, AGENT.TOOL-1: a save from a version a person has since changed in the browser is refused', async () => {

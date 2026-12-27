@@ -52,7 +52,7 @@ describe('a failed delivery\'s card', () => {
       ok: true,
       record: {
         deliveryId: DELIVERY,
-        event: { event: 'page.built', page: 'landing', treeDigest: 'ab'.repeat(32) },
+        event: { event: 'composition.built', composition: 'landing', treeDigest: 'ab'.repeat(32) },
         createdAt: CREATED_AT,
         outstanding: [
           { url: 'https://a.test/h', reason: 'status 503', at: CREATED_AT },
@@ -60,7 +60,7 @@ describe('a failed delivery\'s card', () => {
         ]
       }
     })
-    for (const shown of ['landing', 'page.built', DELIVERY, 'https://a.test/h', 'status 503', 'https://b.test/h', 'timeout']) {
+    for (const shown of ['landing', 'composition.built', DELIVERY, 'https://a.test/h', 'status 503', 'https://b.test/h', 'timeout']) {
       expect(shownText()).toContain(shown)
     }
     expect(showsMoment(CREATED_AT)).toBe(true)

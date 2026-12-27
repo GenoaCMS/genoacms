@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { hoistGenoa, defineRenderer } from '../index.js'
-import { prebuiltNode, dynamicNode, pageOf } from '../../test/pages.js'
+import { prebuiltNode, dynamicNode, compositionOf } from '../../test/compositions.js'
 
 /** SDK.RENDER-3: the renderer contract, with a `mount` that builds plain DOM in place of a framework. */
 
@@ -52,7 +52,7 @@ describe('the renderer contract', () => {
     const root = prebuiltNode('Hero', { body: [prebuiltNode('Card')] }, ['body'])
     const genoa = await hoistGenoa({ components } as never)
 
-    const rendered = await (genoa as any).render(pageOf(root))
+    const rendered = await (genoa as any).render(compositionOf(root))
 
     expect(rendered).toMatchObject({ ok: true })
     expect(mounted).toHaveLength(1)
@@ -75,7 +75,7 @@ describe('the renderer contract', () => {
     const root = prebuiltNode('Root', { body: [middle] }, ['body'])
     const genoa = await hoistGenoa({ components, loader: sectionLoader } as never)
 
-    const rendered = await (genoa as any).render(pageOf(root))
+    const rendered = await (genoa as any).render(compositionOf(root))
     await Promise.all(pending)
 
     expect(rendered).toMatchObject({ ok: true })
@@ -90,7 +90,7 @@ describe('the renderer contract', () => {
     const root = dynamicNode('Root', [[prebuiltNode('Bad'), prebuiltNode('Good')]], [0])
     const genoa = await hoistGenoa({ components, loader: sectionLoader } as never)
 
-    const rendered = await (genoa as any).render(pageOf(root))
+    const rendered = await (genoa as any).render(compositionOf(root))
 
     expect(rendered).toMatchObject({
       ok: true,
@@ -108,7 +108,7 @@ describe('the renderer contract', () => {
     const onfailure = vi.fn()
     const genoa = await hoistGenoa({ components } as never)
 
-    const rendered = await (genoa as any).render(pageOf(prebuiltNode('Hero')), { onfailure })
+    const rendered = await (genoa as any).render(compositionOf(prebuiltNode('Hero')), { onfailure })
     await new Promise(resolve => setTimeout(resolve, 5))
 
     expect(rendered).toMatchObject({ ok: true })
@@ -125,7 +125,7 @@ describe('the renderer contract', () => {
     const root = dynamicNode('Root', [[prebuiltNode('First'), prebuiltNode('Second')]], [0])
     const genoa = await hoistGenoa({ components, loader: sectionLoader } as never)
 
-    const rendered = await (genoa as any).render(pageOf(root))
+    const rendered = await (genoa as any).render(compositionOf(root))
     rendered.unmount()
     rendered.unmount()
 
@@ -148,7 +148,7 @@ describe('the renderer contract', () => {
     const root = prebuiltNode('Root', { body: [prebuiltNode('Leaf')] }, ['body'])
     const genoa = await hoistGenoa({ components } as never)
 
-    const rendered = await (genoa as any).render(pageOf(root))
+    const rendered = await (genoa as any).render(compositionOf(root))
     await Promise.all(pending)
     rendered.unmount()
     rendered.unmount()
@@ -165,7 +165,7 @@ describe('the renderer contract', () => {
     const onfailure = vi.fn()
     const genoa = await hoistGenoa({ components } as never)
 
-    const rendered = await (genoa as any).render(pageOf(prebuiltNode('Hero')), { onfailure })
+    const rendered = await (genoa as any).render(compositionOf(prebuiltNode('Hero')), { onfailure })
 
     expect(rendered).toMatchObject({ ok: true })
     expect(rendered.failures).toEqual([failure])
@@ -181,7 +181,7 @@ describe('the renderer contract', () => {
     const components = rendererOf((_component, _node, element) => { hosts.push(element) }, ['Hero'])
     const genoa = await hoistGenoa({ components, grants: { document: granted } } as never)
 
-    const rendered = await (genoa as any).render(pageOf(prebuiltNode('Hero')))
+    const rendered = await (genoa as any).render(compositionOf(prebuiltNode('Hero')))
 
     expect(hosts[0].ownerDocument).toBe(host)
     target.body.append(rendered.value as Node)
@@ -193,7 +193,7 @@ describe('the renderer contract', () => {
     const mount = vi.fn((_props: unknown) => built)
     const genoa = await hoistGenoa({ components: { mount } } as never)
 
-    const rendered = await (genoa as any).render(pageOf(prebuiltNode('mount')))
+    const rendered = await (genoa as any).render(compositionOf(prebuiltNode('mount')))
 
     expect(mount).toHaveBeenCalledTimes(1)
     expect(mount).toHaveBeenCalledWith({})
@@ -206,14 +206,14 @@ describe('the renderer contract', () => {
     const root = prebuiltNode('Hero', { body: [prebuiltNode('Card')] }, ['body'])
     const genoa = await hoistGenoa({ components } as never)
 
-    const viewed = (genoa as any).view(pageOf(root))
+    const viewed = (genoa as any).view(compositionOf(root))
 
     expect(viewed.ok).toBe(false)
     expect(viewed.reason).toMatch(/^component-not-supplied: .*'Card'/)
   })
 
-  it('SDK.RENDER-3: view refuses a failed page with its reason', async () => {
-    const reason = "page-absent: nothing is published as 'home'"
+  it('SDK.RENDER-3: view refuses a failed composition with its reason', async () => {
+    const reason = "composition-absent: nothing is published as 'home'"
     const genoa = await hoistGenoa({ components: rendererOf(() => {}, []) } as never)
 
     const viewed = (genoa as any).view({ ok: false, name: 'home', kind: 'absent', reason })
@@ -225,7 +225,7 @@ describe('the renderer contract', () => {
     vi.unstubAllGlobals()
     const genoa = await hoistGenoa({ components: rendererOf(() => {}, ['Hero']) } as never)
 
-    const rendered = await (genoa as any).render(pageOf(prebuiltNode('Hero')))
+    const rendered = await (genoa as any).render(compositionOf(prebuiltNode('Hero')))
 
     expect(rendered.ok).toBe(false)
     expect(rendered.reason).toMatch(/^no-document: /)

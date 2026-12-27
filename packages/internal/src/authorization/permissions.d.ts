@@ -19,7 +19,7 @@ export type PermissionScope = 'instance' | 'bucket' | 'collection'
 
 /**
  * The four functional domains. Domain membership is not derivable from the permission string:
- * `components:*` and `pages:*` both belong to the component and page service.
+ * `components:*` and `compositions:*` both belong to the component and composition service.
  */
 export type PermissionDomain = 'storage' | 'database' | 'content' | 'configuration'
 
@@ -46,11 +46,11 @@ export type Permission =
   | 'components:register'
   | 'components:modify'
   | 'components:code'
-  | 'pages:read'
-  | 'pages:content_edit'
-  | 'pages:structure_edit'
-  | 'pages:publish'
-  | 'pages:delete'
+  | 'compositions:read'
+  | 'compositions:content_edit'
+  | 'compositions:structure_edit'
+  | 'compositions:publish'
+  | 'compositions:delete'
   | 'config:users:manage'
   | 'config:roles:manage'
   | 'config:keys:manage'

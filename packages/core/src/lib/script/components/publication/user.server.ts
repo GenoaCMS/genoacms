@@ -2,7 +2,7 @@ import type { Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { ComponentHeader } from '../componentHeader/component/types'
-import type { ComponentHeaderReader } from '../page/entry'
+import type { ComponentHeaderReader } from '../composition/entry'
 import type { ComponentPublicationOrder, PublishedComponent } from './types'
 
 import { requirePermission } from '#lib/script/authorization/enforce.js'
@@ -68,7 +68,7 @@ const publish = async (
  *
  * Gated on the **catalog** permission rather than on `modify`. That a component has been published,
  * by whom and when, is the same order of fact as its name — and a principal who may see the catalog
- * but not change it still needs to know which components are actually usable on a page.
+ * but not change it still needs to know which components are actually usable on a composition.
  */
 const getUserPublishedComponent = async (
   ctx: AuthContext,
@@ -79,11 +79,11 @@ const getUserPublishedComponent = async (
 }
 
 /**
- * The catalog a page may be composed from, for the page editor's pickers.
+ * The catalog a composition may be composed from, for the composition editor's pickers.
  *
  * On `components:read`, like the catalog listing it narrows: this answers *which* components exist
  * and can be used, which is the same order of fact as which components exist. A principal composing
- * a page needs it and is not thereby permitted to change anything.
+ * a composition needs it and is not thereby permitted to change anything.
  *
  * Not `async`: a refusal throws before any read starts, rather than as a rejected promise (COMPONENTS.D-14).
  */

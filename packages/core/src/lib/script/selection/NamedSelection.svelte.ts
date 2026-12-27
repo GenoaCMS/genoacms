@@ -1,7 +1,7 @@
 import { Selection } from './Selection.svelte'
 
 /**
- * A selection of named entries — components, pages — for acting on several at once.
+ * A selection of named entries — components, compositions — for acting on several at once.
  *
  * Everything about membership comes from `Selection`. What is added here is the one thing these
  * lists need and the others do not: a **name** per entry, because a bulk deletion is confirmed by
@@ -9,7 +9,7 @@ import { Selection } from './Selection.svelte'
  */
 
 interface NamedEntry {
-  /** What the operation names: a uid for components, a name for pages. */
+  /** What the operation names: a uid for components, a name for compositions. */
   id: string
   /** What the person sees, and types to confirm. */
   name: string

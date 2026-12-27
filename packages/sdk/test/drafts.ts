@@ -2,10 +2,10 @@ import type { JsonValue } from '../src/verify/canonical.js'
 import { publicationPath } from '../src/verify/client.js'
 import * as keys from './keyManifests.js'
 
-/** Signed page drafts (SDK.PREVIEW-1), and the publications their trees pin. */
+/** Signed composition drafts (SDK.PREVIEW-1), and the publications their trees pin. */
 
-const DRAFT_DOCUMENT = 'genoacms.pageDraft.v1'
-const TREE_DOCUMENT = 'genoacms.pageTree.v1'
+const DRAFT_DOCUMENT = 'genoacms.compositionDraft.v1'
+const TREE_DOCUMENT = 'genoacms.compositionTree.v1'
 const SIGNED_AT = 1_797_206_400_000
 const PUBLICATION_ID = 'publication-1'
 const OLDER_PUBLICATION_ID = 'publication-older'
@@ -78,7 +78,7 @@ const ephemeralId = keys.keyIdOf(ephemeral.publicKey)
 const otherEphemeral = keys.subordinateKeypair(8)
 
 const grantPayload = (over: Record<string, unknown> = {}) => ({
-  page: 'home',
+  composition: 'home',
   alg: 'ML-DSA-65',
   keyId: ephemeralId,
   publicKey: keys.toBase64(ephemeral.publicKey),
@@ -94,7 +94,7 @@ const signedGrant = (over: Record<string, unknown> = {}) => signed(GRANT_DOCUMEN
 const delegatedDraft = (tree: unknown, over: Record<string, unknown> = {}, key = ephemeral) =>
   signed(DRAFT_DOCUMENT, draftPayload(tree, over), key)
 
-/** The instance's keys and publications, with no published page. */
+/** The instance's keys and publications, with no published composition. */
 const bucket = (): Record<string, unknown> => ({
   [keys.MANIFEST_PATH]: manifest(),
   [keys.keyFilePathOf(currentId)]: keys.keyFileOf(current),

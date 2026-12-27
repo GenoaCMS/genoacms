@@ -3,15 +3,15 @@ type SelectionListener = (nodeUid?: string) => void
 
 // SDK.PREVIEW-6
 interface SelectionBoard {
-  /** The node of `page` selected in the page editor, if any (SDK.PREVIEW-6). */
-  selected: (page: string) => string | undefined
-  /** Calls `listener` when the node of `page` selected in the page editor changes (SDK.PREVIEW-6). */
-  follow: (page: string, listener: SelectionListener) => () => void
-  highlight: (page: string, nodeUid: string | null) => void
+  /** The node of `composition` selected in the composition editor, if any (SDK.PREVIEW-6). */
+  selected: (composition: string) => string | undefined
+  /** Calls `listener` when the node of `composition` selected in the composition editor changes (SDK.PREVIEW-6). */
+  follow: (composition: string, listener: SelectionListener) => () => void
+  highlight: (composition: string, nodeUid: string | null) => void
   clear: () => void
 }
 
-interface Held { page: string, nodeUid: string }
+interface Held { composition: string, nodeUid: string }
 
 interface Follower { notify: SelectionListener }
 
@@ -27,57 +27,57 @@ const hand = (follower: Follower, nodeUid?: string): void => {
 // SDK.PREVIEW-6
 const createSelectionBoard = (): SelectionBoard => {
   let held: Held | undefined
-  const pages = new Map<string, Set<Follower>>()
+  const compositions = new Map<string, Set<Follower>>()
 
-  const selected = (page: string): string | undefined => held?.page === page ? held.nodeUid : undefined
+  const selected = (composition: string): string | undefined => held?.composition === composition ? held.nodeUid : undefined
 
-  const isStillDue = (page: string, follower: Follower, expected: string | undefined): boolean =>
-    pages.get(page)?.has(follower) === true && selected(page) === expected
+  const isStillDue = (composition: string, follower: Follower, expected: string | undefined): boolean =>
+    compositions.get(composition)?.has(follower) === true && selected(composition) === expected
 
-  const deliver = (page: string, expected: string | undefined): void => {
-    for (const follower of [...pages.get(page) ?? []]) {
-      if (isStillDue(page, follower, expected)) hand(follower, expected)
+  const deliver = (composition: string, expected: string | undefined): void => {
+    for (const follower of [...compositions.get(composition) ?? []]) {
+      if (isStillDue(composition, follower, expected)) hand(follower, expected)
     }
   }
 
-  const unfollow = (page: string, follower: Follower): void => {
-    const followers = pages.get(page)
+  const unfollow = (composition: string, follower: Follower): void => {
+    const followers = compositions.get(composition)
     if (followers?.delete(follower) !== true) return
-    if (followers.size === 0) pages.delete(page)
+    if (followers.size === 0) compositions.delete(composition)
   }
 
-  const follow: SelectionBoard['follow'] = (page, listener) => {
+  const follow: SelectionBoard['follow'] = (composition, listener) => {
     const follower = { notify: listener }
-    const followers = pages.get(page) ?? new Set<Follower>()
-    pages.set(page, followers)
+    const followers = compositions.get(composition) ?? new Set<Follower>()
+    compositions.set(composition, followers)
     followers.add(follower)
-    if (held?.page === page) hand(follower, held.nodeUid)
-    return () => { unfollow(page, follower) }
+    if (held?.composition === composition) hand(follower, held.nodeUid)
+    return () => { unfollow(composition, follower) }
   }
 
-  const clearHeld = (page: string): void => {
+  const clearHeld = (composition: string): void => {
     held = undefined
-    deliver(page, undefined)
+    deliver(composition, undefined)
   }
 
-  const replaceHeld = (page: string, nodeUid: string): void => {
+  const replaceHeld = (composition: string, nodeUid: string): void => {
     const previous = held
-    held = { page, nodeUid }
-    if (previous !== undefined && previous.page !== page) deliver(previous.page, undefined)
-    deliver(page, nodeUid)
+    held = { composition, nodeUid }
+    if (previous !== undefined && previous.composition !== composition) deliver(previous.composition, undefined)
+    deliver(composition, nodeUid)
   }
 
-  const highlight: SelectionBoard['highlight'] = (page, nodeUid) => {
+  const highlight: SelectionBoard['highlight'] = (composition, nodeUid) => {
     if (nodeUid === null) {
-      if (held?.page === page) clearHeld(page)
+      if (held?.composition === composition) clearHeld(composition)
       return
     }
-    if (selected(page) === nodeUid) return
-    replaceHeld(page, nodeUid)
+    if (selected(composition) === nodeUid) return
+    replaceHeld(composition, nodeUid)
   }
 
   const clear = (): void => {
-    if (held !== undefined) clearHeld(held.page)
+    if (held !== undefined) clearHeld(held.composition)
   }
 
   return { selected, follow, highlight, clear }

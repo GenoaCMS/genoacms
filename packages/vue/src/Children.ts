@@ -1,7 +1,7 @@
 import { defineComponent, h, type PropType } from 'vue'
 import type { ResolvedNode } from '@genoacms/sdk'
 import { providedView } from './context.js'
-import { PageNode } from './Node.js'
+import { CompositionNode } from './Node.js'
 
 /** Renders a slot's child nodes (SDK.FRAMEWORK-2). */
 const Children = defineComponent({
@@ -11,7 +11,7 @@ const Children = defineComponent({
   },
   setup (props) {
     providedView()
-    return () => props.nodes.map((node, index) => h(PageNode, { node, key: index }))
+    return () => props.nodes.map((node, index) => h(CompositionNode, { node, key: index }))
   }
 })
 
