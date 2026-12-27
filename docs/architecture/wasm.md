@@ -213,13 +213,15 @@ hold as for the web, and come first: they refuse `document`, `window` and `eval`
 
 #### WASM.SOURCE-3 · What the adapter refuses itself
 
-Three more diagnostics are fatal:
+Five more diagnostics are fatal:
 
 | `rule` | When | `message` |
 | :-- | :-- | :-- |
 | `refused-name` | the body uses or declares a name that starts with `__`, which are the module's own | `A body cannot use the name "<name>".` |
+| `refused-decorator` | the body uses a decorator of AssemblyScript, such as `@inline`; only `@operator`, `@operator.binary`, `@operator.prefix` and `@operator.postfix` are allowed | `A body cannot use the decorator "@<name>".` |
 | `wasm-import` | MODULE-4 | `A component cannot import. "<module>.<name>" would have to come from the program that runs it.` |
 | `compiler-stopped` | the compiler takes over 20 seconds, or ends without an answer, for want of memory for example | `The compiler was stopped: <it took over 20 seconds \| it could not finish this body>.` |
+| `compilation-failed` | the compiler reads a part of the body otherwise than TypeScript does, and finds a loop, a name of the module, a decorator or an import there that TypeScript does not see | `The compiler reads this code otherwise than TypeScript does. Write it another way.` |
 
 A body also declares no import, as for the web.
 

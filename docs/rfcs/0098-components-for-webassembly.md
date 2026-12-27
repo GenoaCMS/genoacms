@@ -68,6 +68,8 @@ The decisions of the WebAssembly document hold the main ones, with their reasons
 | :-- | :-- | :-- |
 | Functions and classes of a body belong to the module | AssemblyScript cannot call a function declared inside another by its name, so helpers could not use each other | They do not see the attributes |
 | Memory by its address is refused | A body could spoil the module's own lists and leave it turning in a circle that nothing counts | No `unchecked`, so each access to an array is checked |
+| What the compiler has read is checked once more, before it compiles | It and TypeScript's parser differ on some regular expressions, so a loop could hide from the counting (WASM.S-6) | An odd regular expression is refused, though none can be used for `wasm` anyway |
+| No decorators but `@operator` | `@inline` takes a function out of the counting | An author cannot ask for inlining; the optimizer does it by itself, after the counting |
 | Each build runs in a process of its own, one at a time | The compiler ends its process when it fails, keeps memory, and keeps the limits of the build before | A build takes about 0.7 seconds instead of 0.1 |
 | The compiler is bundled into our package | Installed as it is published, it takes 106 MB, most of it copies nothing uses | Our build takes it apart, and a new version can need a look there |
 | The version of AssemblyScript is fixed | Another version makes other bytes | Raising it is a change of ours, not of whoever installs it |
@@ -89,7 +91,7 @@ The decisions of the WebAssembly document hold the main ones, with their reasons
 
 **Cons & trade-offs**
 - An installation of the CMS grows by about 3.5 MB.
-- A build takes about 215 MB of memory beside the CMS while it runs, and none after. A CMS with 512 MB may be too small for it.
+- A build takes about 230 MB of memory beside the CMS while it runs, and none after. 512 MB were enough for both in a trial, and with 320 MB the system ended the CMS.
 - AssemblyScript is below 1.0. Its messages are short and sometimes about its own words.
 - A published component whose body closes its function cannot be published again until it is corrected.
 - A component for the web with many getters or constructors spends more of its limit once it is published again. The default of 1,000,000 leaves room.
@@ -111,8 +113,10 @@ All of it is in `packages/language-adapter-ts`. `package.json` gets `"assemblysc
 
 ```ts
 interface PlatformCompiler {
-  signatureOf: (shape: ComponentShape) => SignaturePreview
-  compile: (request: CompilationRequest, assembly: Assembly) => Promise<CompilationResult>
+  signatureOf: (shape: ComponentShape) => Signature
+  refusalsOf: (assembly: Assembled) => Diagnostic[]   // what `analyze` refuses for this platform alone
+  compile: (request: CompilationRequest, assembly: Assembled, target: string) => Promise<Build>
+  platformBound: boolean
 }
 ```
 
@@ -121,8 +125,8 @@ What both share stays shared: `parametersOf` in `emit.ts` takes the platform's t
 **A closed body (COMPONENTS.CODE-9).** `sast/closed.ts` parses the signature, the body and the closing brace, and looks where the entry function ends. When it ends at a `}` before the one the adapter wrote, the body is refused at that `}`. A comment or a text left open swallows the adapter's brace, and is not this mistake. It runs before
 the scans, in `analyze` and in `compileBundle`, for both platforms.
 
-**Counting for the web (COMPONENTS.CODE-10).** `FUNCTIONS` in `guards/instrument.ts` gets accessors and constructors. The value of a parameter's default and of a field, static ones too, becomes `(${guards}.tick(), <value>)` when it is no literal, by two insertions as
-`wrapExpression` makes them. They are looked for in the body of the entry function only: its own defaults, `bridge` and `passthrough`, are computed before the guards exist.
+**Counting for the web (COMPONENTS.CODE-10).** `FUNCTIONS` in `guards/instrument.ts` gets accessors and constructors. The value of a parameter's default, also inside a pattern, and of a field, static ones too, becomes `(() => { ${guards}.tick(); return (<value>) })()` when it is no literal and no function. Two insertions do it, as
+`wrapExpression` makes them. The pass for the depth comes after and finds that arrow, so the value is one level deep. They are looked for in the body of the entry function only: its own defaults, `bridge` and `passthrough`, are computed before the guards exist.
 
 **The folder `wasm/`:**
 
@@ -132,8 +136,10 @@ the scans, in `analyze` and in `compileBundle`, for both platforms.
 | `assembly.ts` | the source: the entry function, then a copy of the body in which everything but the declarations of WASM.SOURCE-1 is blank. In the first copy they are blank. Both copies keep every line and column |
 | `counting.ts` | `__spend();` at the start of each loop, with `loopsIn` and `wrapBody` of `guards/instrument.ts`, and the way back from an offset in the counted source to one in the body |
 | `library.ts` | the module's own code, with the ceilings written in: reading the values, `input`, `output`, the counters |
-| `names.ts` | the rule `refused-name`, for each identifier of the body, used, declared or a property. It also refuses `memory.data` as the compiler would, which reserves that memory first |
+| `names.ts` | the rule `refused-name`, for each identifier of the body, used, declared or a property. `refused-decorator`, for each decorator but the operators. It refuses `memory.data` too, which the compiler would reserve first |
+| `parsed.ts` | the transform that compares what AssemblyScript read with what was counted |
 | `unsafe.ts` | the transform that marks what touches memory as unsafe |
+| `calls.ts` | the transform that counts calls |
 | `compiler.worker.ts` | the program of the process: one message with files as texts, one answer. It imports only `assemblyscript/asc` and `binaryen`, and types |
 | `compiler.ts` | one build at a time, each in a process of its own |
 | `compile.ts` | puts these together, and answers a `CompilationResult` |
@@ -156,7 +162,10 @@ the scans, in `analyze` and in `compileBundle`, for both platforms.
 **What touches memory.** A transform with `afterInitialize` goes through `program.elementsByName`. It sets the flag `Unsafe` on what touches memory: `changetype`, the functions of `memory`, `atomic` and `table`, and each `load…`, `store…` and `atomic…` of a type.
 `noUnsafe` then refuses them in a body and allows them in libraries.
 
-**Counting calls.** A transform with `afterCompile` changes the module before it is optimized. Each function whose name starts with `component/` becomes `<name>|body`, and a new
+**What the compiler read.** A transform with `afterParse` walks AssemblyScript's syntax tree of the body. It ends the build at a loop whose first statement is not `__spend()`, at any other name that starts with `__`, at `memory.data`, at a decorator other than the operators, and at an import.
+The answer is the last diagnostic of WASM.SOURCE-3, with its place.
+
+**Counting calls.** A transform with `afterCompile` changes the module before it is optimized. Each function whose name starts with `component/`, `start:component/` or `start:component~` becomes `<name>|body`, and a new
 one takes its name: `__enter`, the call, `__exit`, the result. It leaves out names that end with `@override` or `~visit`, which hold no code of the body, and `#get:` and `#set:` of a field. A field is one that `program.elementsByName` holds as a field of the class, its type arguments taken off, so `constructor (public v: T)` makes one too. What is not found there is counted. `__enter` and `__exit`
 are exported by the module file so that they are compiled, and the transform removes the two exports.
 
@@ -197,11 +206,11 @@ to write numbers into bytes with `DataView`. `guide/language-adapters` names the
 | `packages/language-adapter-ts/src/wasm/**` | New, as above |
 | `packages/language-adapter-ts/src/sast/closed.ts` | New: a body that closes its function |
 | `packages/language-adapter-ts/src/guards/instrument.ts`, `fuel.ts`, `depth.ts` | What was not counted |
-| `packages/language-adapter-ts/testing/runModule.ts`, `build.ts` | New: the helpers of the tests |
+| `packages/language-adapter-ts/testing/runModule.ts`, `build.ts`, `bundle.ts` | New: the helpers of the tests, and the set-up that makes the bundle |
 | `scripts/test-level.mjs` | The tests of `src/wasm/` are of the level `integration` |
 | `packages/language-adapter-ts/scripts/bundleCompiler.mjs`, `vitest.config.ts` | The bundle is new, and the tests make it |
 | `packages/language-adapter-ts/src/index.ts`, `descriptor.ts`, `emit.ts`, `compile.ts` | The table of platforms, and what they share |
-| `packages/language-adapter-ts/package.json`, `pnpm-lock.yaml`, `README.md` | The two dependencies, and what the package can build |
+| `packages/language-adapter-ts/package.json`, `pnpm-lock.yaml`, `README.md` | The two dependencies and `@types/node`, and what the package can build |
 | `packages/core/e2e/components.test.ts`, `packages/core/e2e/mcp.test.ts` | The new tests, and the target that registering now asks for |
 | `packages/docs/src/routes/guide/wasm/+page.md`, `guide/language-adapters/+page.md`, and the list of pages | The guide |
 | The test files below, and existing tests that count the platforms of the TypeScript adapter | The tests |
@@ -234,11 +243,12 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 | `WASM.MODULE-5, WASM.MODULE-3: each turn and each call counts one: $name` | `for`, `while`, `do`, a loop without a block, a callback, a method, an accessor, one of a generic class, a constructor, a constant default | A ceiling of exactly the count, then of one less | A result, then a stop with `exhausted` 1 |
 | `WASM.MODULE-5: reading and writing a field counts nothing` | A field of a number, one of an object, one made by `constructor (public v: T)` in a generic class, each read and written ten times | A ceiling of the constructor and the entry | A result |
 | `WASM.MODULE-5: tidying up counts nothing` | Many objects that hold each other, with a ceiling of exactly the count | 1,000 calls of one instance | A result each time |
-| `WASM.MODULE-3: endless code stops: $name` | A loop, and calls: the component itself, two functions in turn, a method, an arrow in a static field, an overridden method, a default, a field that makes its class, a generic accessor | `run` | It stops with `exhausted` 1, or 2 for the calls |
+| `WASM.MODULE-3: endless code stops: $name` | A loop; the component itself, two functions, a method, one overridden, an arrow put into a static field or as its value, a default, a field that makes its class, a generic accessor, an operator | `run` | It stops with `exhausted` 1, or 2 |
 | `WASM.MODULE-3: how deep calls nest: $name` | Calls that nest as deep as the ceiling, then one deeper; siblings one after the other | `run` | A result, a stop with 2, a result |
 | `WASM.MODULE-3: memory grows to its ceiling` | A body that asks for more and more | `run` | It stops with `exhausted` 0, at no more pages than the ceiling gives |
 | `WASM.MODULE-3: what runs while the instance is made is limited too: $name` | A static field whose value comes from an endless loop, one from endless calls | The instance is made | It fails |
 | `WASM.MODULE-3: the count is anew for each run` | A ceiling that one run nearly spends | Three runs | Three results |
+| `WASM.MODULE-3: a run forgets why the one before it stopped` | A body that loops for ever or faults, by `passthrough` | It loops, then it faults | `exhausted` is 1, then 0 |
 | `WASM.MODULE-3: a fault stops with exhausted 0` | Reading past the end of an array | `run` | It stops, and `exhausted` is 0 |
 
 ### `packages/language-adapter-ts/src/wasm/source.test.ts` (integration)
@@ -256,6 +266,9 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 | `WASM.SOURCE-2: nothing reaches memory by its address: $name` | `i32.load(8)`, `i32.store`, `memory.copy`, `memory` above a `let memory`, `changetype` in a function below a `let changetype`, `memory.data(2000000000)` | A build | `Operation is unsafe.`, at its place |
 | `WASM.SOURCE-2: each built-in function is known` | The built-in functions of the installed AssemblyScript | Each is looked up in a list of allowed and refused ones | None is missing, so a new version has to be looked at |
 | `WASM.SOURCE-2, WASM.SOURCE-1: the security rules hold: $name` | `document`, `eval`, an `import`, on line 3 and in a function below | `analyze` | The rule of the web, and the line of the body |
+| `WASM.SOURCE-3, WASM.MODULE-5: code that only the compiler sees is refused: $name` | A loop, `__spend()` and `memory.data(8)`, each behind `/[/` | A build | `compilation-failed` with the exact message, at its place, and no code |
+| `WASM.SOURCE-3: what only the compiler sees outside the function is refused: $name` | An import and `@inline`, behind `/[/; }` | A build | The same message, at its place, and no code |
+| `WASM.SOURCE-3: a decorator a body cannot use: $name, column $column` | `@inline` on a function and on a getter, `@operator.other`, `@unsafe`, `@lazy`, on line 2 | `analyze`, and a build | `refused-decorator` alone, at its place, and no code |
 | `WASM.SOURCE-3: an attribute can be named memory` | A `string` attribute `memory` | A build and `run` | Its value |
 | `WASM.SOURCE-3: a compiler that does not end is stopped` | A generic function that calls itself with a larger type | A build, and another one beside it | `compiler-stopped`, `it could not finish this body`, and the other one succeeds |
 | `WASM.SOURCE-3: a compiler that fails, or takes too long: $name` | A default that calls its own function without its argument, a heap that is too small, and the 20 seconds passed on a clock of the test | A build | The exact message of each |
@@ -277,10 +290,10 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.CODE-10: each spends one: $name` | A getter, a setter, a constructor, a field, a static field, a default, and what was counted before | The built code runs, with a ceiling of the count, then of one less | A result, then `guard-exhausted: fuel` |
-| `COMPONENTS.CODE-10: calls nest to the ceiling: $name` | A getter, a setter and a constructor that call themselves | The built code runs | `guard-exhausted: depth` |
+| `COMPONENTS.CODE-10: each spends one: $name` | A getter, a setter, a constructor, a field, a static field, a default, one in an object pattern and in a nested array pattern, and what was counted before | The built code runs, with a ceiling of the count, then of one less | A result, then `guard-exhausted: fuel` |
+| `COMPONENTS.CODE-10: calls nest to the ceiling: $name` | A getter, a setter, a constructor, a default, one in a pattern and a field that call themselves | The built code runs | `guard-exhausted: depth` |
 | `COMPONENTS.CODE-10: a getter that reads itself twice is stopped` | The body of COMPONENTS.F-54 | The built code runs | `guard-exhausted: fuel`, within a second |
-| `COMPONENTS.CODE-10: counting changes no value: $name` | A body that only returns a node, `super()` in a constructor, a field of `this`, defaults that use the parameter before | The built code runs | What the body says |
+| `COMPONENTS.CODE-10: counting changes no value: $name` | A body that only returns a node, `super()` in a constructor, a field of `this`, defaults that use an earlier parameter, `this`, `arguments`, names of functions as defaults | The built code runs | What the body says |
 
 ### `packages/language-adapter-ts/src/descriptor.test.ts` (unit)
 
@@ -292,7 +305,7 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `WASM.SOURCE-1: the packed package builds without AssemblyScript installed` | The packed package in an empty directory, its dependencies linked | A build | A module, and no `assemblyscript` or `binaryen` to be found |
+| `WASM.SOURCE-1: the packed package builds without AssemblyScript installed` | The packed package in an empty directory, its dependencies linked, and no `NODE_PATH` | A build | A module, and no `assemblyscript` or `binaryen` to be found |
 | `WASM.SOURCE-1: the compiler stays small` | The packed package | `dist/wasm/` is measured | Under 5 MB, with each licence in it |
 
 ### `packages/core/e2e/components.test.ts` (e2e)
@@ -327,7 +340,14 @@ node docs/tools/check-docs.mjs docs       # 0 error(s)
 node docs/tools/check-diagrams.mjs docs   # 0 error(s)
 ```
 
-The built package is also tried from an artifact of `genoa build`, in a container with 1 GB of memory and in one with 512 MB. The bundle is found, a component is published, and the peak of both processes is noted here.
+The built package was also tried from an artifact of `genoa build`, on 2026-12-27. The server ran in a container, and an agent published a component with both targets five times. The bundle was found each time.
+
+| Memory of the container | Result | Peak of both together | A publication |
+| :-- | :-- | :-- | :-- |
+| 1 GB | published | 449 MB: the CMS at most 293 MB, the compiler 237 MB | 1.0 to 1.2 seconds |
+| 512 MB | published | 401 MB | 1.6 to 1.8 seconds |
+| 384 MB | published | 392 MB, which leaves nothing | 1.5 to 1.8 seconds |
+| 320 MB | the system ended the CMS | | |
 
 The end-to-end files `components`, `compositions` and `mcp` run against a bucket, so they run once, when the code of RFC-0096 to RFC-0100 is ready.
 

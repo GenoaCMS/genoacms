@@ -15,7 +15,7 @@ Why [`wasm.md`](wasm.md) is as it is, and how it came to be. Nothing here is nor
 keeps the syntax and the editor they know. A language of our own would be a compiler to maintain.
 *Cost:* it looks like TypeScript and is not: no closures, no unions, no `try`. The compiler's messages say so, one at a time.
 AssemblyScript cannot call a function declared inside another by its name, nor declare a class there, so the declarations of a body move to the module (S-3).
-The compiler and its optimizer are 106 MB as they are published. Our package carries what it needs of them, about 3.5 MB (S-5, U-6). A process of its own takes about 215 MB of memory for each build, and gives it back.
+The compiler and its optimizer are 106 MB as they are published. Our package carries what it needs of them, about 3.5 MB (S-5, U-6). A process of its own takes about 230 MB of memory for each build, and gives it back.
 AssemblyScript is below 1.0, so its version is pinned, and raising it changes the bytes of later builds.
 
 ### D-2
@@ -47,6 +47,10 @@ keeps them in. They are refused in a body all the same: one that wrote over the 
 *Cost:* the count is of the author's loops and calls. A function of the standard library that runs long, such as sorting a large array, counts as nothing, so a
 body that calls one in a loop can hold a consumer for minutes. A component for the web can do the same. Who may write code is trusted that far (U-5, S-2). A
 program that cannot wait sets a time limit of its own.
+
+Loops are found by TypeScript's parser and compiled by AssemblyScript's, and the two do not agree everywhere. So a loop could stand where only the compiler sees it, and run without end (S-6). The
+adapter therefore looks at what AssemblyScript has read, before it compiles, and refuses a loop that got no counting call (SOURCE-3).
+`@inline` puts a function into its caller before calls are counted, so nothing would be counted (S-6). The other decorators change how a declaration is compiled too, and no body needs them. Only those that give a class an operator stay, and a call of an operator is counted.
 
 ### D-5
 
@@ -146,3 +150,15 @@ SDK's own libraries had signed it.
 | A process for each build | 215 MB while it runs, nothing after; 0.7 seconds instead of 0.1 |
 | Several builds in one process | the second build got the ceilings of the first: `asc` keeps the files of `--lib` |
 | A body that breaks the compiler, or a heap that is too small | the process ends with 1 or `SIGABRT`, and the CMS goes on |
+
+**S-6, 2026-12-27, trying to get past the limits, during the review of RFC-0098's code.**
+
+| Question | Result |
+| :-- | :-- |
+| A regular expression with a slash inside brackets: `if (false) /[/; while (true) {} if (false) /]/;` | AssemblyScript ends it at the second slash. The loop was compiled without a counting call and ran without end, and `__spend()` could be called there. Both are refused now |
+| An arrow written as the value of a static field, calling itself | it was not counted, since AssemblyScript names it otherwise than other functions. It is counted now |
+| `@inline` on functions, methods and getters | 256 calls, nine deep, ran with limits of 2. Decorators are refused now, but for `@operator` |
+| `exhausted` after a run that stopped, and one that then fails for another reason | 0, as MODULE-3 says; no test looked at it before |
+| For the web: a default inside a pattern, `function f({ a = f({}) })` | neither fuel nor depth was spent. Both are now |
+| For the web: a default, or the first value of a field, that calls its own function or makes its own class | fuel was spent, and depth was not, so the browser's stack overflowed. Depth is spent now |
+| The same kind of trick for the web: 17 bodies that TypeScript and esbuild might read differently | each loop that was compiled is counted, and the others are refused |
