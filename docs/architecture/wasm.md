@@ -281,6 +281,16 @@ game. With `--frame` nothing is played: the program writes that frame of a game 
 | Without `--frame`, no terminal of 152 columns and 45 rows | `terminal-too-small: 152 columns and 45 rows are needed` | 2 |
 | A document cannot be read | `unreachable: <path>: <cause>` | 3 |
 
+Three reasons after `refused: <path>` are the program's own:
+
+| Reason | When |
+| :-- | :-- |
+| `not-json` | the text is not one JSON value, names a member twice, or holds a number that no 64-bit float can hold. For the SDK a text that is not JSON is unreachable |
+| `not-an-envelope` | the tree or a publication is JSON, and no envelope. The key manifest gets the reason of SIGNING.ENVELOPE-1 |
+| `node-pin-not-a-segment` | the tree pins a `uid` or a `publicationId` that is no segment of a path (DEMOS.ARTIFACT-1) |
+
+When the memory runs out, the program prints `out-of-memory` and ends with 1. What a document holds is printed with `?` for every control character, U+0000 to U+001F and U+007F to U+009F, so that a name cannot steer the terminal.
+
 - Test: none yet
 - Level: e2e
 - State: new (no RFC yet)

@@ -91,7 +91,7 @@ refused: sitePage: not-the-game
 **Pros**
 - It proves that the documents can be used without our code, in another language, from their description alone.
 - It exercises everything of issue #70 at once, from the editor to a program without a browser.
-- Whoever writes a native consumer starts from about 1,500 lines, most of them reading and checking.
+- Whoever writes a native consumer starts from about 3,400 lines, half of them reading and checking.
 
 **Cons & trade-offs**
 - A second implementation of the rules for documents. When a rule changes, the C program has to follow, and only its tests notice.
@@ -103,6 +103,7 @@ refused: sitePage: not-the-game
 - A program that stays open sees neither a revoked key nor a new composition until it starts again.
 - The live CMS answers for a composition only after the demo sites are deployed again with the new paths of RFC-0095.
 - A document written by another tool than the CMS, with a number such as `1.0`, is refused here and accepted by the SDK.
+- A module that counts nothing, made by hand and signed, can hold the game for ever. The adapter makes none.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
 
@@ -118,6 +119,7 @@ refused: sitePage: not-the-game
 | `registry.c` | The manifest and the key files (SIGNING.REGISTRY-1, SIGNING.REGISTRY-2, SIGNING.VERIFY-1) |
 | `source.c` | A document by its path, from a directory or an address |
 | `composition.c` | The tree, the publications, and the nodes joined with their values |
+| `arena.c`, `buffer.c`, `text.c`, `base64.c`, `blame.h` | Memory, bytes, UTF-8, strict base64, and which document or component a reason is about |
 | `values.c` | A node's values as WASM.MODULE-2 writes them |
 | `module.c` | WASM.MODULE-1 on wasm3: an instance, a call, checked addresses, `exhausted` |
 | `run.c` | The children, then the node, by module or by a registered function |
@@ -126,14 +128,14 @@ refused: sitePage: not-the-game
 - Every function that can refuse returns `const char *`: `NULL`, or the reason. `main.c` turns it into the line and the exit code of WASM.CONSUMER-3.
 - Memory of the documents and nodes comes from one arena that lives as long as the program, so nothing is freed by hand. Allocation failure ends the program.
 - `source.c` checks each part of a path against the segment of DEMOS.ARTIFACT-1 before it uses it. A document over 16 MiB is unreachable: the limit holds while it is read, from a file and from `curl` alike.
-- From an address it runs `curl` with a list of arguments and without a shell: `-sS`, `--proto =https,http`, `--max-time 20`, `--write-out` with `%{stderr}%{http_code}`, and `--` before the address. It follows no redirect.
+- From an address it runs `curl` with a list of arguments and without a shell: `-q`, `-g`, `-sS`, `--proto =https,http`, `--max-time 20`, `--write-out` with `%{stderr}%{http_code}`, and `--` before the address. `-q` leaves out the settings of the user, `-g` takes the address as it is, and no redirect is followed.
 - The status counts only when `curl` ended with 0, and `curl` is ended when the document is too long. The status 404 is absent, 200 a document, all else unreachable.
 - `module.c` compares an address in 64 bits, so that a sum cannot wrap, and does not ask for `output` when the length is 0.
 - `module.c` makes one instance for each node and keeps it. After a trap it reads `exhausted`, and never calls the instance again. The runtime's stack is 1 MiB. It sets no other limit, since those of the module hold.
 - An export of WASM.MODULE-1 that is missing or of another type is `module-evaluation-failed`, as is any import. A module that cannot start is left out like one that stops: a plain square, and exit 0.
 - `not-the-game` is a root that is not prebuilt, has another name, or lacks the slot `player` or `ghosts`.
 - `terminal.c` draws two pixels in each character (`▀`, foreground and background colour), 15 frames a second. It restores the terminal on `q`, on `SIGINT`, `SIGTERM` and `SIGHUP`. The lines `skipped:` come after that.
-- What a document holds is printed with every byte below 32 and 127 replaced, so that a name cannot steer the terminal.
+- What a document holds is printed as WASM.CONSUMER-3 says. A terminal can take U+0080 to U+009F as commands too, so they are replaced like the older control characters.
 - `Makefile`: `-std=c11 -O2 -Wall -Wextra -Werror` for our files, `-O2` for the runtime, whose calls need it. `openssl/opensslv.h` below 3.5 stops the build with a message. `SANITIZE=1` adds `-fsanitize=address,undefined` to our files.
 - CI needs no change: `ubuntu-latest` is Ubuntu 26.04 by now, with OpenSSL 3.5, a compiler and `curl`.
 
@@ -158,6 +160,7 @@ content, the directory of the bodies, and the note of a publication. A component
 | `packages/core/package.json` | `demo:game`, `demo:game:clean` |
 | `packages/docs/src/routes/guide/consumer/+page.md` | The guide |
 | `docs/README.md`, `docs/architecture/demos.md` | Placement, the test level |
+| `packages/language-adapter-ts/src/sast/rules/resourceUse.ts` | `SAST-11` refuses an assignment only, not a comparison |
 | The test files below | The tests |
 
 ## Tests
@@ -175,6 +178,10 @@ compiled by the TypeScript adapter. A picture is read from `--frame`.
 | `WASM.J-2b, WASM.CONSUMER-2, WASM.CONSUMER-3: a skin that never ends` | An endless skin on one ghost | `--frame 3` | A plain square, the other figures as before, exit 0, and one line `skipped: … guard-exhausted: fuel (limit …)` |
 | `WASM.CONSUMER-2: what is no picture is a plain square: $name` | Too few bytes, one too many, a width of 0, a width of 17 | `--frame 0` | A plain square, `not-a-picture` |
 | `WASM.CONSUMER-1: an address outside the memory is never read: $name` | Modules written as bytes: an address near 2^32 with a small length, a length of 0 with such an address | `--frame 0` | A plain square and the reason, exit 0 |
+| `WASM.CONSUMER-1, WASM.CONSUMER-3: a module that cannot be used: $name` | Modules that import something, lack `memory` or `exhausted`, have an `exhausted` of another type, or trap when they start | `--frame 0` | A plain square and the reason, exit 0 |
+| `WASM.CONSUMER-3: a skin that calls itself without end` | One on a ghost | `--frame 0` | `guard-exhausted: depth (limit 100)` |
+| `WASM.CONSUMER-1: the memory of a module may grow and move` | A text of 200,000 letters, and a skin that takes 4 MiB before its picture | `--frame 0` | The colour made of the text's length and last letter |
+| `WASM.CONSUMER-1: a skin gets values of every type` | Two booleans, links, document references, a number, an empty slot | `--frame 0` | The colour the skin draws only when each is right |
 | `WASM.CONSUMER-1: a child that fails is left out` | An endless hat | `--frame 0` | The ghost in its colour, without a hat, and one `skipped:` |
 | `WASM.CONSUMER-1: what the program cannot run is refused: $name` | A component for the web only, an unregistered prebuilt, another root | `--frame 0` | The exact line, exit 1, and no picture |
 | `WASM.CONSUMER-3: from an address` | The directory behind a server on `127.0.0.1` | `--from http://…` | The same picture; the paths asked for are the manifest, one key, the tree, the publications |
@@ -187,15 +194,17 @@ compiled by the TypeScript adapter. A picture is read from `--frame`.
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `WASM.CONSUMER-1: a document that does not verify stops everything: $name` | One changed byte in the manifest, the tree, a publication or a key file, a revoked key, another root | `--frame 0` | `refused:` with the path and the exact reason, exit 1, and no picture |
+| `WASM.CONSUMER-1: a document signed or written in another way: $name` | Each kind of document signed by the other's algorithm, one that is no envelope, base64 with bits left over or no padding, a key file with another key, algorithm or member | `--frame 0` | The code of each reason |
+| `WASM.CONSUMER-1: a publication verifies even when no parameter shows its node` | A changed byte in the publication of a node under an unlisted value | `--frame 0` | `envelope-signature-invalid`, and no picture |
 | `WASM.CONSUMER-1: a genuine document in another's place: $name` | An older publication at a newer path, another component's, a tree signed as another type | `--frame 0` | The exact reason |
-| `WASM.CONSUMER-1: a signed document that breaks a rule: $name` | One for each rule of SDK.READ-2, SDK.PUBLICATION-1 and SDK.PUBLICATION-2, but `node-uid-invalid`, which only a draft can break | `--frame 0` | The code of each reason |
+| `WASM.CONSUMER-1: a signed document that breaks a rule: $name` | One for each rule of SIGNING.REGISTRY-1, SDK.READ-2, SDK.PUBLICATION-1 and SDK.PUBLICATION-2, but `node-uid-invalid`, which only a draft can break | `--frame 0` | The code of each reason |
 | `WASM.CONSUMER-1: a node without a publication or a value` | One each | `--frame 0` | `node-unpublished`, `node-missing-attribute` |
 | `WASM.CONSUMER-1, DEMOS.ARTIFACT-1: a path is never left` | A signed tree whose `uid` is `../../secrets`, a `--composition` with `/` | The program is started, on a directory and an address | `refused:`, then `usage:`, and nothing outside was asked for |
 | `WASM.CONSUMER-3: an older manifest than the mark` | `--minimum-sequence 5`, a manifest of 4 | The program is started | `registry-rollback`, exit 1 |
 | `WASM.CONSUMER-1: the canonical form agrees with the SDK's` | 1,000 generated values, written by `JSON.stringify`: nested, all escapes, letters outside the first 65,536, numbers of every size | `digest` on all in one start | The SDK's digests |
-| `WASM.CONSUMER-1: a text that is no document is refused: $name` | A member twice, once with an escape, half a surrogate pair, two values, broken UTF-8, 513 levels | `digest` | Refused |
+| `WASM.CONSUMER-1: a text that is no document is refused: $name` | A member twice, once with an escape, half a surrogate pair, two values, broken UTF-8, a number too large, 513 levels | `digest` | Refused |
 | `WASM.CONSUMER-1: a damaged document never breaks the program` | 2,000 changes of a tree and a publication, with bytes replaced, cut or doubled, and 100,000 opening brackets | `digest` on all in one start, the program on 100 | Exit 0 or 1, never a signal, never a finding of the compiler's checks |
-| `WASM.CONSUMER-3: a name cannot steer the terminal` | A signed component name with an escape sequence | It is refused | The line holds no byte below 32 but its end |
+| `WASM.CONSUMER-3: a name cannot steer the terminal` | A signed component name with escape sequences, of one byte and of two | It is refused | The line holds no control character but its end |
 
 ### `packages/core/e2e/game.test.ts` (e2e)
 
@@ -210,9 +219,10 @@ compiled by the TypeScript adapter. A picture is read from `--frame`.
 1. Baseline: the tests of `core` and `language-adapter-ts`, and `node docs/tools/check-docs.mjs docs`. RFC-0096, RFC-0097 and RFC-0098 are committed.
 2. Tests: the tests above, marked as expected failures, by another agent than the implementer.
 3. The script, with `demo:site` working as before.
-4. The runtime, then the program, from `json.c` down the table. The markers go, and no assertion changes.
-5. The guide and the README.
-6. Documents: the four statements become current with their tests, `docs/README.md` gets the game in Placement, on a person's machine, and the compiler in the row of the level `e2e`. This RFC is `auditing`.
+4. The comparison in `SAST-11`, found here: the rule took `passthrough.length != 1` for a write, and refused it. It is a commit of its own.
+5. The runtime, then the program, from `json.c` down the table. The markers go, and no assertion changes.
+6. The guide and the README.
+7. Documents: the four statements become current with their tests, `docs/README.md` gets the game in Placement, on a person's machine, and the compiler in the row of the level `e2e`. This RFC is `auditing`.
 
 ## Verification
 
