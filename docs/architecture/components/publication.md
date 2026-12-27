@@ -30,6 +30,7 @@ flowchart LR
 | :-- | :-- | :-- |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
+| F-52 | **A body saved while its component is being published is lost.** Breaks HISTORY-2, by which nothing is overwritten unnoticed. Publishing reads the definition, analyzes and compiles, and then writes back the definition it read, with no condition on its version. The step stays in the history, but the body is gone from the definition. Found 2026-12-27 by reading `advanceDefinition` while checking RFC-0096, which fixes it. | open |
 
 ## Specification
 
@@ -142,8 +143,8 @@ are configured, with none chosen beforehand, and does not ask when there is one.
 
 #### COMPONENTS.CODE-7 · A component's targets
 
-A dynamic component has one or more **targets**: platforms its language's adapter builds for (`contracts/language.md`
-CONTRACT.LANGUAGE-1). Each has a body of its own, and all share the header's attributes:
+A dynamic component has one or more **targets**: platforms its language's adapter declares (`contracts/adapter-model.md`
+CONTRACT.ADAPTER-1). Each has a body of its own, and all share the header's attributes:
 
 ```ts
 interface ComponentDefinition {          // CODE-1, with the bodies per target
@@ -160,20 +161,33 @@ interface ComponentDefinition {          // CODE-1, with the bodies per target
 | Action | Outcome |
 | :-- | :-- |
 | creating a component in a language with one platform | it gets that target, and nobody is asked |
-| creating one in a language with several | the targets are chosen, the adapter's first already marked |
+| creating one in a language with several | the targets are chosen, the first declared one already marked |
 | adding a target | it starts with an empty body |
 | removing a target | its body goes too, and undo brings both back (HISTORY-1) |
-| removing the last target | refused with `components/target-required: a dynamic component needs at least one target.` |
-| a platform the adapter does not list | refused with `components/unknown-target: <platform>` |
+| removing the last target, or creating a component with none | refused with `components/target-required: a dynamic component needs at least one target.` |
+| a platform the adapter does not declare | refused with `components/unknown-target: <platform>` |
 
-A definition stored before targets existed holds one `body`, `publishedBody` and `publishedSignature`. It is read as one target, the first platform of its
-language's adapter, with an empty history. The next save or publication writes `targets`, and empties that history.
+Targets stand in the order of the declared platforms. One the adapter has ceased to declare stands last, can be removed, and shows that
+refusal in place of its signature.
 
-Changing targets needs `components:code`, conditional on the version (HISTORY-2). The code editor shows one target, with its signature
-(CODE-3) and its body, and guards an unsaved one when another target is chosen (CODE-5). Saving a body (CODE-4) names its `target`. What is published stays until the next publication.
+Changing targets needs `components:code`, conditional on the version (HISTORY-2). The code editor shows the target its address
+names, `/components/editor/<uid>?target=<platform>`, or else the first, with its signature (CODE-3) and its body. Choosing another
+one is a navigation (CODE-5). Saving a body (CODE-4) names its `target`. What is published stays until the next publication.
 
 - Test: none yet
 - Level: unit, e2e
+- State: new (no RFC yet)
+
+#### COMPONENTS.CODE-8 · Components from before targets
+
+A definition stored before targets existed holds one `body`, `publishedBody` and `publishedSignature`. It is read as one target, the
+first platform of its language's adapter, with an empty history: the steps recorded before are never applied. The next save or publication writes `targets`.
+
+A dynamic component whose pointer has no `builds` (PUBLICATION-8) was published before targets existed. That publication is not read any
+more. The component can be published again though nothing changed (PUBLICATION-2).
+
+- Test: none yet
+- Level: unit
 - State: new (no RFC yet)
 
 ### History
@@ -375,13 +389,10 @@ interface PublishedExecutable {
 }
 ```
 
-A fatal diagnostic of any target refuses the whole publication, with `<platform>: ` before its message, and a warning (PUBLICATION-6) carries its `platform`. There is something to publish when the
+Targets are analyzed and compiled in their order (CODE-7). A fatal diagnostic of any target refuses the whole publication, with `<platform>: ` before its message
+when the component has several, and a warning (PUBLICATION-6) then carries its `platform`. There is something to publish when the
 set of targets, or any target's body or signature, differs from what was published (PUBLICATION-2). The pointer (PUBLICATION-5) also holds
-`builds: Array<{ platform, platformBound }>`, so that COMPOSITION-25 is decided without reading publications.
-
-A dynamic component whose pointer has no `builds` was published before targets existed. Its publication is not read any more: it can be published again though nothing
-changed (PUBLICATION-2). Until then the picker offers it (PUBLICATION-7), but adding or moving it, or a node under it, is refused, and so is building or previewing a composition that holds it, with
-`components/publish-again: <component> was published before components had targets. Publish it again.`
+`builds: Array<{ platform, platformBound }>`, in the same order, so that COMPOSITION-25 is decided without reading publications.
 
 - Test: none yet
 - Level: unit, e2e
@@ -401,7 +412,7 @@ Read a decision's reasons before changing a statement it names.
 | D-9 | The language adapter assembles and compiles; core never sees assembled source | PUBLICATION-3, CODE-3 | [why](publication.background.md#d-9) |
 | D-30 | A dynamic component's parameter is its prop name, or nothing | CODE-3, PUBLICATION-1 | [why](publication.background.md#d-30) |
 | D-46 | A dynamic component's language is chosen when it is created, and never changes | CODE-6 | [why](publication.background.md#d-46) |
-| D-49 | A component is built for several targets, each from a body of its own | CODE-7, PUBLICATION-8 | [why](publication.background.md#d-49) |
+| D-49 | A component is built for several targets, each from a body of its own | CODE-7, CODE-8, PUBLICATION-8 | [why](publication.background.md#d-49) |
 
 ## Scenarios
 

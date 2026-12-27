@@ -27,6 +27,18 @@ would know the web and `wasm`, and be wrong about the next one. The adapter made
 `dom` that is not there.
 *Cost:* every language adapter changes, one of another author too.
 
+### D-29
+
+**The descriptor declares the platforms (LANGUAGE-1).**
+
+```ts
+export default defineLanguageAdapter({ language: 'typescript', platforms: ['web-esmodule'], runtime, validate })
+```
+
+*Why:* creating a component asks for its targets, and constructing an adapter to answer that loads its compiler, which takes seconds in a
+new container. The language stands in the descriptor for the same reason (CONFIG.D-28).
+*Cost:* the descriptor and the runtime can disagree. Publishing then fails with what the runtime says about that platform.
+
 ## Author decisions
 
 | # | Decision | Where |

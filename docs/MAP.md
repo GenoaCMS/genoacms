@@ -569,6 +569,7 @@ flowchart LR
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-7 · A component's targets (new) | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-8 · Components from before targets (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |

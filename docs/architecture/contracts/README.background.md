@@ -105,6 +105,7 @@ Every `C` ID, where it lives, and its state.
 | D-26 | One JSON rule, stated once | current | [`adapter-model.md`](adapter-model.md) |
 | D-27 | The adapter says whether a build is bound to its platform | new | [`language.md`](language.md) |
 | D-28 | Everything a language adapter answers is for one platform | new | [`language.md`](language.md) |
+| D-29 | The descriptor of a language adapter declares its platforms | new | [`language.md`](language.md) |
 | F-51 | No adapter honours `QueryParams` | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | F-52 | `QueryParams` cannot be implemented as typed | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |
 | F-53 | Who chooses an ID differs | fixed, RFC-0042 (`9b97ef12`) | [`database.md`](database.md) |

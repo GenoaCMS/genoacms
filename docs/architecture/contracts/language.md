@@ -22,8 +22,9 @@ flowchart LR
   click adapter "../language-adapter-liquid.md"
 ```
 
-Today the contract stands in `@genoacms/internal`, only compiling knows its platform, and a build is text. What is here is decided and not
-built (issue #70). It moves to `@genoacms/contracts` with the others.
+Today only compiling knows its platform, a build is text, and the adapter lists its platforms only once it is constructed. What is here is
+decided and not built (issue #70). The type stays in `@genoacms/internal`, and `@genoacms/contracts` exports it
+([`adapter-model.md`](adapter-model.md)).
 
 ### Open findings
 
@@ -36,7 +37,6 @@ None.
 ```ts
 interface LanguageAdapter {
   readonly language: string
-  readonly platforms: readonly string[]        // at least one; the first is offered first
   emitSignature: (request: { shape: ComponentShape, platform: string }) => SignaturePreview | Promise<SignaturePreview>
   analyze: (request: SourceRequest & { platform: string, fetchOrigins: readonly string[] }) => AnalysisResult | Promise<AnalysisResult>
   compileBundle: (request: CompilationRequest) => CompilationResult | Promise<CompilationResult>
@@ -69,7 +69,8 @@ interface Diagnostic {
 }
 ```
 
-Each method is given a platform of `platforms`, and answers for that one alone. An attribute, a name or a construct the platform cannot
+The platforms are declared by the adapter's descriptor, as its language is ([`adapter-model.md`](adapter-model.md) CONTRACT.ADAPTER-1), so
+that core knows them without constructing the adapter. Each method is given one of them, and answers for that one alone. An attribute, a name or a construct the platform cannot
 have is a fatal diagnostic, not an exception. `analyze` reaches neither the network nor the file system.
 
 - Test: none yet
@@ -98,3 +99,4 @@ Read a decision's reasons before changing a statement it names.
 | :-- | :-- | :-- | :-- |
 | D-27 | The adapter says whether a build is bound to its platform | LANGUAGE-2 | [why](language.background.md#d-27) |
 | D-28 | Everything an adapter answers is for one platform | LANGUAGE-1 | [why](language.background.md#d-28) |
+| D-29 | The descriptor declares the platforms | LANGUAGE-1 | [why](language.background.md#d-29) |

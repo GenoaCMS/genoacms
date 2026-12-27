@@ -80,7 +80,7 @@ fixed for the same reason.
 
 ### D-49
 
-**A component is built for several targets, each from a body of its own (CODE-7, PUBLICATION-8).**
+**A component is built for several targets, each from a body of its own (CODE-7, CODE-8, PUBLICATION-8).**
 
 ```text
 Ghost skin        attributes: color, size          shared by both

@@ -35,7 +35,7 @@ type: background
 | U-29 | 2026-12-27, issue #70: a component can have several targets, which can be changed at any time. Each target has a body of its own, and the attributes are shared. | D-49; CODE-7, PUBLICATION-8 |
 | U-30 | 2026-12-27, issue #70: compositions may mix targets. A component for the web can hold one for `wasm`, and never the other way round. The rule is general, and names no platform. | D-50; COMPOSITION-25, TREE-7 |
 | U-31 | 2026-12-27: prebuilt components are allowed below `wasm` too, because refusing them would limit programs in C severely. They are not marked with platforms for now. | D-51; COMPOSITION-25 |
-| U-32 | 2026-12-27: the code of a dynamic component stored before targets existed is read as its first target. Anything else about it may break. | D-49; CODE-7, PUBLICATION-8 |
+| U-32 | 2026-12-27: the code of a dynamic component stored before targets existed is read as its first target. Anything else about it may break. | D-49; CODE-8, COMPOSITION-25 |
 
 ## Closed findings
 

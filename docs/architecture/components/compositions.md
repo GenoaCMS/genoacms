@@ -503,7 +503,8 @@ high as the dialog, and behaves as the table of COLLECTIONS.EDITOR-10 (`collecti
 #### COMPONENTS.COMPOSITION-25 · Which component fits under which
 
 A dynamic component fits in a slot when it can run wherever the node above it runs. The node above is the nearest dynamic one: prebuilt nodes
-between are looked through. A build is one of the pointer's `builds`; a dynamic component without them is refused on either side (PUBLICATION-8).
+between are looked through. A build is one of the pointer's `builds` (PUBLICATION-8). A dynamic component whose pointer has none (CODE-8) is refused on either side, with
+`components/publish-again: <component> was published before components had targets. Publish it again.`
 
 ```pseudo
 fits(above, component):
@@ -520,7 +521,7 @@ fits(above, component):
 | `wasm` | for the web only | refused |
 | for the web and `wasm` | for the web only | refused |
 
-The slot picker offers only components that fit. Saving checks every node that was added or moved, with all below it, and refuses with
+The slot picker offers only components that fit, and those to publish again. Saving checks every node that was added or moved, with all below it, and refuses with
 `compositions/does-not-fit: <component> cannot stand under <component above>: it has no build for <platform>.` It names both components by `name`, and the first node and
 platform that do not fit, depth first. The agent tools that add or move a node
 refuse alike.
