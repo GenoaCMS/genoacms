@@ -140,6 +140,9 @@ const rootOf = (node: TsNode): TsNode => {
   return current
 }
 
+const isAssignment = (operator: SyntaxKind): boolean =>
+  operator >= SyntaxKind.FirstAssignment && operator <= SyntaxKind.LastAssignment
+
 /** Whether an expression is rooted in something the component was handed. */
 const isGiven = (node: TsNode): boolean => {
   const root = rootOf(node)
@@ -159,7 +162,7 @@ const isGiven = (node: TsNode): boolean => {
 const noGlobalSideEffects = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
   const assignments = sourceFile
     .getDescendantsOfKind(SyntaxKind.BinaryExpression)
-    .filter(expression => expression.getOperatorToken().getText().endsWith('='))
+    .filter(expression => isAssignment(expression.getOperatorToken().getKind()))
     .map(expression => expression.getLeft())
     .filter(target =>
       (Node.isPropertyAccessExpression(target) || Node.isElementAccessExpression(target)) &&
