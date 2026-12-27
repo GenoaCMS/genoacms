@@ -633,7 +633,7 @@ function runWasm (node: ResolvedNode, options?: {
 | a prebuilt component is not among `components` | `component-not-supplied: '<name>'` |
 | its function returns something else than bytes | `component-returned-no-bytes: '<name>'` |
 
-The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with an `Error` whose message is the reason, and a render that this error reaches reports that reason as it is (RENDER-1). One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
+The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with an `Error` whose message is the reason, and a render whose runtime function rejects with it reports that reason as it is (RENDER-1, RENDER-4). One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
 for each publication, and each run makes an instance of its own. A site that does not import `@genoacms/sdk/wasm` loads none of it.
 
 - Test: none yet

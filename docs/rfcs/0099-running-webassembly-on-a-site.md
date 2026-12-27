@@ -229,16 +229,16 @@ and the preview get the same list. A runtime is registered when it is an own pro
 | `index.ts` | `runWasm` and its types |
 
 - A compilation that failed is not kept.
-- After a trap `exhausted` is read from the instance. The limit in the reason is that of the build's `ceilings`.
+- After a trap `exhausted` is read from the instance. Any other error, such as an address outside the memory, is `component-threw: …`, whatever `exhausted` says, and so is a trap whose `exhausted` cannot be read. The limit in the reason is that of the build's `ceilings`.
 - A prebuilt component's function gets a new object with the node's `values`, its slots as `Uint8Array[]`.
 - A slot of a prebuilt node below is run like any other.
 - `sideEffects: false` holds, and `src/index.ts` leads to nothing of the folder. `manifest.test.ts` checks it.
 
 **Framework packages.** Each `mountInto` splits into the part that mounts a component with given props and the two callers, `mount` with `node.values` and `mountRuntime` with the
-runtime's props. The factories take `(components, { runtimes } = {})`. `RenderOptions` gets `runtimes`, and the package exports `RuntimeFunction` and `RuntimeProps`.
+runtime's props. The factories take `(components, { runtimes } = {})`. `RenderOptions` gets `runtimes`, and `@genoacms/sdk` exports `RuntimeFunction` and `RuntimeProps`. The three packages ask for `@genoacms/sdk` `>=0.5.0`, since an older one would ignore their runtimes.
 
 **Docs.** `guide/consumer` gets the section "Components for other platforms", with the example of the Summary, the content policy, and a function for a site without a framework.
-`reference/sdk` describes `runtimes` and `runWasm`.
+`reference/sdk` is a new page, which describes `runtimes` and `runWasm`. `WRAPPERS.md`, the guide for authors of a renderer, describes `mountRuntime`.
 
 ## Files
 
@@ -251,9 +251,11 @@ runtime's props. The factories take `(components, { runtimes } = {})`. `RenderOp
 | `packages/sdk/src/hoist.ts`, `composition.ts`, `index.ts`, `preview/accept.ts` | The option, and the platforms where trees are resolved |
 | `packages/sdk/src/verify/publication.ts`, `client.ts` | `buildFor` |
 | `packages/sdk/package.json` | The export `./wasm` |
-| `scripts/test-level.mjs` | `run.test.ts` is of the level `integration`, beside the test of Liquid |
+| `scripts/test-level.mjs` | `run.test.ts` is of the level `integration`, beside the test of Liquid, and so are the tests of `src/wasm/` in `language-adapter-ts`, which RFC-0098 left out |
 | `packages/svelte/src/renderer.ts`, `Mounted.svelte`, `packages/react/src/renderer.tsx`, `packages/vue/src/renderer.ts` | The second argument |
-| `packages/docs/src/routes/guide/consumer/+page.md`, `reference/sdk/+page.md` | The guide and the reference |
+| `packages/{svelte,react,vue}/package.json` | The version of the SDK they ask for |
+| `packages/sdk/WRAPPERS.md` | `runtimes` and `mountRuntime` |
+| `packages/docs/src/routes/guide/consumer/+page.md`, `guide/wasm/+page.md`, `reference/sdk/+page.md`, and the list of pages | The guide and the reference |
 | The test files below | The tests |
 | `.changeset/runtimes.md` | A minor for `sdk`, `svelte`, `react` and `vue` |
 
@@ -268,6 +270,7 @@ Modules are built by the TypeScript adapter, as in `liquid.test.ts` for template
 | :-- | :-- | :-- | :-- |
 | `SDK.RESOLVE-5: which build a node gets: $name` | Nothing, `web`, `wasm`, a prebuilt under each, above `both`; the platforms in both orders | The tree is resolved | The `executable` of each row, and the first platform where nothing is above |
 | `SDK.RESOLVE-5: one publication gives two nodes different builds` | `both` under `web`, and under `wasm` | The tree is resolved | Two builds, and one request |
+| `SDK.RESOLVE-5: under another platform a node gets a build that is not bound to its own` | `wasm` under `web` | The tree is resolved | The build for `wasm` |
 | `SDK.RESOLVE-5, SDK.RESOLVE-1: no build for a node: $name` | `web` under `wasm`; `wasm` without a runtime for it | The tree is resolved | The exact reason, naming the platforms |
 | `SDK.RESOLVE-5, SDK.RESOLVE-3: references stay under another platform` | `wasm` and a prebuilt below it, each with a reference; no function for their collection | The tree is resolved | `{ collection, id }` in both, a frozen list, and no refusal |
 | `SDK.RESOLVE-3: a missing function is refused before any is called, with more platforms` | A `web` with a reference into an unknown collection, another into a known one | The tree is resolved | `document-resolver-missing: …`, and no call |
@@ -282,6 +285,7 @@ Modules are built by the TypeScript adapter, as in `liquid.test.ts` for template
 | `SDK.RENDER-4: a runtime gets the resolved node, and its answer stands in the tree: $name` | `wasm` as root, under a prebuilt, under a `web`, with `wasm` below | It is rendered | One call with the whole subtree, and the canvas in its place |
 | `SDK.RENDER-4: what a runtime is given` | `grants`, a call's `passthrough` | It is rendered | The document, the merged `passthrough`, and an `onfailure` whose failure is in `failures` and reaches the site's |
 | `SDK.RENDER-4: a runtime that fails leaves the node out: $name` | It throws, rejects, answers a text | It is rendered | The exact reason, and the rest of the tree |
+| `SDK.RENDER-4: without a document a runtime is not called` | No document anywhere | It is rendered | `no-document: …`, and no call |
 | `SDK.RENDER-4: nothing registered: $name` | None, a text in its place, an inherited property | `render`, and `view` | `runtime-not-registered: wasm`, and nothing ran |
 | `SDK.RENDER-4, SDK.PREVIEW-5: what a runtime renders carries the node` | A draft's `nodeUid` | It is rendered | `data-genoa-node` |
 | `SDK.RENDER-1: a prebuilt component below another platform is not asked for` | One under `wasm`, not supplied | It is rendered | It is not refused |
@@ -319,10 +323,18 @@ Modules are built by the TypeScript adapter, as in `liquid.test.ts` for template
 | `SDK.RENDER-5: passthrough reaches every module, and is empty when absent` | Two levels | `runWasm` with and without it | The bytes, and length 0 |
 | `SDK.RENDER-5: a fault of the outer node: $name` | Each row of the table of faults | `runWasm` | It rejects with an `Error` whose message is the exact reason |
 | `SDK.RENDER-5: a fault below leaves that node out` | Three children, the second endless | `runWasm` | The other two in the slot, and one failure with its component |
-| `SDK.RENDER-5: an address outside the memory is refused: $name` | Modules written as bytes: `input`, `output` or the length beyond the end, a negative one | `runWasm` | `component-threw: …`, and nothing was read |
+| `SDK.RENDER-5: an address outside the memory is refused: $name` | Modules written as bytes: `input`, `output` or the length beyond the end, a negative one, one that claims to be exhausted | `runWasm` | `component-threw: …`, and nothing was read |
 | `SDK.RENDER-5: the memory is taken anew when it grew` | A body that grows it, a large value | `runWasm` | The right bytes |
 | `SDK.RENDER-5: a module is compiled once for each publication` | One node in three places, two publications of a component | `runWasm`, twice | Two compilations |
+| `SDK.RENDER-5: a compilation that failed is tried again` | A browser that fails once | `runWasm`, twice | The reason, then the bytes |
+| `SDK.RENDER-5, WASM.MODULE-1: a result of no bytes is not asked for` | A module whose `output` stops | `runWasm` | No bytes, and no failure |
 | `SDK.RENDER-5: a run does not see the one before` | A body with a static counter | `runWasm`, twice | Equal bytes |
+
+### `packages/sdk/src/preview/channel.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `SDK.PREVIEW-3, SDK.RESOLVE-5: a draft gets the builds of the hoisted runtimes` | A draft with a `wasm` node that holds a reference, a runtime for it, no function for the collection | The draft is sent | It is accepted, with that build and the reference as it was |
 
 ### `packages/sdk/src/manifest.test.ts` (unit)
 
@@ -332,7 +344,8 @@ Modules are built by the TypeScript adapter, as in `liquid.test.ts` for template
 
 ### `packages/svelte/src/composition.test.ts` (unit)
 
-The same three tests stand in `packages/react/src/composition.test.tsx` and `packages/vue/src/composition.test.ts`.
+The same three tests stand in `packages/react/src/composition.test.tsx` and `packages/vue/src/composition.test.ts`. In React the second one renders outside `act`, which would throw the error itself instead of
+reporting it.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
