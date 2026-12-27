@@ -126,7 +126,7 @@ refused: sitePage: not-the-game
 - Every function that can refuse returns `const char *`: `NULL`, or the reason. `main.c` turns it into the line and the exit code of WASM.CONSUMER-3.
 - Memory of the documents and nodes comes from one arena that lives as long as the program, so nothing is freed by hand. Allocation failure ends the program.
 - `source.c` checks each part of a path against the segment of DEMOS.ARTIFACT-1 before it uses it. A document over 16 MiB is unreachable: the limit holds while it is read, from a file and from `curl` alike.
-- From an address it runs `curl` with a list of arguments and without a shell: `-sS`, `--proto =https,http`, `--max-time 20`, `--write-out '%{stderr}%{http_code}'`, and `--` before the address. It follows no redirect.
+- From an address it runs `curl` with a list of arguments and without a shell: `-sS`, `--proto =https,http`, `--max-time 20`, `--write-out` with `%{stderr}%{http_code}`, and `--` before the address. It follows no redirect.
 - The status counts only when `curl` ended with 0, and `curl` is ended when the document is too long. The status 404 is absent, 200 a document, all else unreachable.
 - `module.c` compares an address in 64 bits, so that a sum cannot wrap, and does not ask for `output` when the length is 0.
 - `module.c` makes one instance for each node and keeps it. After a trap it reads `exhausted`, and never calls the instance again. The runtime's stack is 1 MiB. It sets no other limit, since those of the module hold.
@@ -153,7 +153,7 @@ content, the directory of the bodies, and the note of a publication. A component
 | :-- | :-- |
 | `packages/demo-c/src/*.c`, `*.h`, `Makefile`, `README.md`, `package.json`, `vitest.config.ts`, `.gitignore` | New: the program |
 | `packages/demo-c/vendor/wasm3/**` | New: the runtime |
-| `packages/demo-c/test/digest.c` | New: reads many texts, and prints for each the digest of its canonical form, or that it is refused |
+| `packages/demo-c/test/digest.c` | New: reads texts, each after its length as a little-endian `u32`, and prints a line for each: the digest of its canonical form in hexadecimal, or `refused` |
 | `packages/core/demo/publisher.ts`, `game.ts`, `game/**`, `site.ts` | The script |
 | `packages/core/package.json` | `demo:game`, `demo:game:clean` |
 | `packages/docs/src/routes/guide/consumer/+page.md` | The guide |
@@ -179,7 +179,7 @@ compiled by the TypeScript adapter. A picture is read from `--frame`.
 | `WASM.CONSUMER-1: what the program cannot run is refused: $name` | A component for the web only, an unregistered prebuilt, another root | `--frame 0` | The exact line, exit 1, and no picture |
 | `WASM.CONSUMER-3: from an address` | The directory behind a server on `127.0.0.1` | `--from http://…` | The same picture; the paths asked for are the manifest, one key, the tree, the publications |
 | `WASM.CONSUMER-3: an address that does not serve: $name` | 404, 500, a redirect, no server, 17 MiB with and without a length | `--from http://…` | `absent:` with 1, `unreachable:` with 3 |
-| `WASM.CONSUMER-3: options: $name` | None, one unknown, a key that is not base64, one of 31 bytes, a frame that is no number | The program is started | `usage: …`, exit 2 |
+| `WASM.CONSUMER-3: options: $name` | None, one unknown, a key that is not base64, one of 31 bytes, a composition `../outside`, a frame that is no number | The program is started | `usage: …`, exit 2 |
 | `WASM.CONSUMER-3: without a terminal` | The output is a pipe | The program is started without `--frame` | `terminal-too-small: 152 columns and 45 rows are needed`, exit 2 |
 
 ### `packages/demo-c/e2e/documents.test.ts` (e2e)
@@ -190,7 +190,7 @@ compiled by the TypeScript adapter. A picture is read from `--frame`.
 | `WASM.CONSUMER-1: a genuine document in another's place: $name` | An older publication at a newer path, another component's, a tree signed as another type | `--frame 0` | The exact reason |
 | `WASM.CONSUMER-1: a signed document that breaks a rule: $name` | One for each rule of SDK.READ-2, SDK.PUBLICATION-1 and SDK.PUBLICATION-2, but `node-uid-invalid`, which only a draft can break | `--frame 0` | The code of each reason |
 | `WASM.CONSUMER-1: a node without a publication or a value` | One each | `--frame 0` | `node-unpublished`, `node-missing-attribute` |
-| `WASM.CONSUMER-1, DEMOS.ARTIFACT-1: a path is never left` | A signed tree whose `uid` is `../../secrets`, a `--composition` with `/` | The program is started, on a directory and an address | Refused, and nothing outside was asked for |
+| `WASM.CONSUMER-1, DEMOS.ARTIFACT-1: a path is never left` | A signed tree whose `uid` is `../../secrets`, a `--composition` with `/` | The program is started, on a directory and an address | `refused:`, then `usage:`, and nothing outside was asked for |
 | `WASM.CONSUMER-3: an older manifest than the mark` | `--minimum-sequence 5`, a manifest of 4 | The program is started | `registry-rollback`, exit 1 |
 | `WASM.CONSUMER-1: the canonical form agrees with the SDK's` | 1,000 generated values, written by `JSON.stringify`: nested, all escapes, letters outside the first 65,536, numbers of every size | `digest` on all in one start | The SDK's digests |
 | `WASM.CONSUMER-1: a text that is no document is refused: $name` | A member twice, once with an escape, half a surrogate pair, two values, broken UTF-8, 513 levels | `digest` | Refused |

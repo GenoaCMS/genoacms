@@ -116,8 +116,8 @@ The `executable` of a dynamic node is the build SDK.RESOLVE-5 chooses. In its ta
 
 | The node stands | `<platforms>` the message says the SDK runs |
 | :-- | :-- |
-| under no dynamic node | those of the hoist |
-| under a dynamic node | the platform of that node's build |
+| under no dynamic node, or without a build for any platform of the hoist | those of the hoist |
+| under a dynamic node, with a build for a platform of the hoist | the platform of that node's build |
 
 #### SDK.RESOLVE-2 · The prebuilt components a composition needs
 

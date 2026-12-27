@@ -366,6 +366,7 @@ the first target by name and loads the data again. The dialog gets `languages: A
 | `packages/core/src/lib/script/activity/**` | The two actions, where actions are typed |
 | `packages/core/src/routes/(admin)/components/editor/[componentId]/**` | The target bar, the commands, the address |
 | `packages/core/src/routes/(admin)/components/registrar/**` | The dialog, and the warnings of publishing |
+| `packages/core/demo/site.ts` | The `target` that saving a body now needs |
 | `packages/core/src/lib/script/testing/**`, `packages/core/scripts/generate-conformance.ts`, `packages/core/evidence/**` | Definitions, pointers and publications in the new shape |
 | `packages/sdk/src/verify/publication.ts`, `packages/sdk/test/**`, `packages/{svelte,react,vue}/test/compositions.ts` | The two members |
 | `packages/config/src/testing/fixtures.ts` | Descriptors with `platforms` |

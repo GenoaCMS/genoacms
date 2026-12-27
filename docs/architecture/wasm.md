@@ -157,7 +157,7 @@ clock, no randomness, no output but its result, and no network. A build for `was
 
 #### WASM.MODULE-5 · What a module counts
 
-Each turn of a loop in the body counts one, and so does each call of a function the body writes, a method, an accessor and a constructor among them. A call that leaves out an argument whose default has
+Each turn of a loop in the body counts one, and so does each call of the body itself and of a function it writes, a method, an accessor and a constructor among them. A constructor counts also when it only gives the fields their first values. A call that leaves out an argument whose default has
 to be computed may count two. Reading or writing a field counts nothing.
 
 What a function of the standard library does inside is not counted, as for the web (D-4).
@@ -182,7 +182,7 @@ export default function component (
 ): Uint8Array {
 ```
 
-There is no `dom` and no `bridge`. A prop name is refused as COMPONENTS.CODE-3 says, with the same rules and messages. `of` is refused too, as a reserved word.
+The comment is there for each attribute of that type. There is no `dom` and no `bridge`. A prop name is refused as COMPONENTS.CODE-3 says, with the same rules and messages. `of` is refused too, as a reserved word.
 
 Functions, classes, enums, interfaces, types, and each `const` whose value is a number, a text or a boolean written out, belong to the whole module when they stand outside any block of the
 body. So they can use each other in any order, and call themselves. They do not see the attributes, which have to be passed to them.
@@ -281,9 +281,9 @@ game. With `--frame` nothing is played: the program writes that frame of a game 
 | :-- | :-- | :-- |
 | The game ended, or the frame is written | `skipped: <component>: <reason>` for each node left out, with SDK.RENDER-5's reasons, or `not-a-picture` | 0 |
 | A document is missing, whichever it is | `absent: <path>` | 1 |
-| A document does not verify or breaks a rule | `refused: <path>: <reason>`. The reason is the one `signing.md` or `sdk.md` gives, and MAY end before its colon | 1 |
+| A document does not verify or breaks a rule | `refused: <path>: <reason>`, with the path of the document that names the key, the node or the value. The reason is the one `signing.md` or `sdk.md` gives, and MAY end before its colon | 1 |
 | The composition verifies, and the program cannot run it | `refused: <component>: <reason>`: `not-the-game`, `component-not-supplied` or `publication-unsupported-platform` | 1 |
-| An option is missing, unknown or malformed, such as a key that is not 32 bytes | the line above, after `usage: ` | 2 |
+| An option is missing, unknown or malformed, such as a key that is not 32 bytes, or a name that is no segment of a path (DEMOS.ARTIFACT-1) | the line above, after `usage: ` | 2 |
 | Without `--frame`, no terminal of 152 columns and 45 rows | `terminal-too-small: 152 columns and 45 rows are needed` | 2 |
 | A document cannot be read | `unreachable: <path>: <cause>` | 3 |
 

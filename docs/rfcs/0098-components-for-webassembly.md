@@ -118,7 +118,7 @@ interface PlatformCompiler {
 
 What both share stays shared: `parametersOf` in `emit.ts` takes the platform's types and reserved words, and the scans of `sast/` run on the body inside the signature of its platform, before `wasm/` moves anything.
 
-**A closed body (COMPONENTS.CODE-9).** `sast/closed.ts` parses the signature, the body and the closing brace, and looks where the entry function ends. Anywhere but at the closing brace the adapter wrote, the body is refused at that `}`. It runs before
+**A closed body (COMPONENTS.CODE-9).** `sast/closed.ts` parses the signature, the body and the closing brace, and looks where the entry function ends. When it ends at a `}` before the one the adapter wrote, the body is refused at that `}`. A comment or a text left open swallows the adapter's brace, and is not this mistake. It runs before
 the scans, in `analyze` and in `compileBundle`, for both platforms.
 
 **Counting for the web (COMPONENTS.CODE-10).** `FUNCTIONS` in `guards/instrument.ts` gets accessors and constructors. The value of a parameter's default and of a field, static ones too, becomes `(${guards}.tick(), <value>)` when it is no literal, by two insertions as
@@ -135,7 +135,7 @@ the scans, in `analyze` and in `compileBundle`, for both platforms.
 | `names.ts` | the rule `refused-name`, for each identifier of the body, used, declared or a property. It also refuses `memory.data` as the compiler would, which reserves that memory first |
 | `unsafe.ts` | the transform that marks what touches memory as unsafe |
 | `compiler.worker.ts` | the program of the process: one message with files as texts, one answer. It imports only `assemblyscript/asc` and `binaryen`, and types |
-| `compiler.ts` | one build at a time, each in a new `Worker` |
+| `compiler.ts` | one build at a time, each in a process of its own |
 | `compile.ts` | puts these together, and answers a `CompilationResult` |
 
 **The module's own code** is a library file of AssemblyScript, so `noUnsafe` does not hold for it and its exports are global. Every name in it starts with `__`, but for
@@ -171,15 +171,16 @@ fork(worker, [], {
 })
 ```
 
-- It is ended after its answer, and after 20 seconds without one. Any other end is `it could not finish this body`, and the last 2,000 characters of its error output go to the log of the CMS.
-- It ends itself when the CMS does, on `disconnect`.
+- It is ended with `SIGKILL` after its answer, and after 20 seconds without one. Any other end is `it could not finish this body`, and the last 2,000 characters of its error output go to the log of the CMS.
+- So is the event `error`, when the process cannot be started or the message not sent. The next build in the queue then begins.
+- When the CMS exits, it ends a running process. One that waits ends itself on `disconnect`. If the CMS is killed, a build runs to its own end.
 
-**The bundle.** `scripts/bundleCompiler.mjs` runs after `tsc` in `build`, with the `esbuild` the package has, and writes over what `tsc` made of the worker. It takes about two seconds.
+**The bundle.** `scripts/bundleCompiler.mjs` runs after `tsc` in `build`, with the `esbuild` the package has, and writes over what `tsc` made of the worker. It removes nothing else of `dist/wasm/`. It takes about two seconds.
 
 - `binaryen/index.js` holds its WebAssembly as one text. The script cuts it out, checks its first bytes, and writes `binaryen.wasm.br`, with Brotli at quality 9. The bundle reads that file instead.
 - It fails when that text is not found, when it is found twice, or when the bundle does not compile a first component.
-- The licences of `assemblyscript`, `binaryen` and `long`, the `NOTICE` of the first, and a note of this change go to `dist/wasm/licenses/`. Apache-2.0 asks for them.
-- The tests run the bundle too. Vitest's `globalSetup` makes it, so that a change in the worker is tested.
+- The licences of `assemblyscript`, `binaryen` and `long`, the `NOTICE` of the first, and a note of this change go to `dist/wasm/licenses/`. Apache-2.0 asks for them. `long` is found from the directory of `assemblyscript`, since pnpm links it nowhere else.
+- The tests run the bundle too. Vitest's `globalSetup` makes it, after `tsc`, so that a change in the worker is tested. `package.test.ts` packs with `--ignore-scripts`, because `prepare` would empty `dist/` under the other tests.
 
 **Diagnostics.** `reportDiagnostic` gives a message and an offset. An offset in the entry function's signature, on its closing brace, in the module file or in the library gives no line. The same message at the same place
 is reported once. `rule` is `compilation-failed`. The imports are read with `WebAssembly.Module.imports`.
@@ -196,7 +197,7 @@ to write numbers into bytes with `DataView`. `guide/language-adapters` names the
 | `packages/language-adapter-ts/src/wasm/**` | New, as above |
 | `packages/language-adapter-ts/src/sast/closed.ts` | New: a body that closes its function |
 | `packages/language-adapter-ts/src/guards/instrument.ts`, `fuel.ts`, `depth.ts` | What was not counted |
-| `packages/language-adapter-ts/testing/runModule.ts` | New: the helper of the tests |
+| `packages/language-adapter-ts/testing/runModule.ts`, `build.ts` | New: the helpers of the tests |
 | `scripts/test-level.mjs` | The tests of `src/wasm/` are of the level `integration` |
 | `packages/language-adapter-ts/scripts/bundleCompiler.mjs`, `vitest.config.ts` | The bundle is new, and the tests make it |
 | `packages/language-adapter-ts/src/index.ts`, `descriptor.ts`, `emit.ts`, `compile.ts` | The table of platforms, and what they share |
@@ -236,7 +237,7 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 | `WASM.MODULE-3: endless code stops: $name` | A loop, and calls: the component itself, two functions in turn, a method, an arrow in a static field, an overridden method, a default, a field that makes its class, a generic accessor | `run` | It stops with `exhausted` 1, or 2 for the calls |
 | `WASM.MODULE-3: how deep calls nest: $name` | Calls that nest as deep as the ceiling, then one deeper; siblings one after the other | `run` | A result, a stop with 2, a result |
 | `WASM.MODULE-3: memory grows to its ceiling` | A body that asks for more and more | `run` | It stops with `exhausted` 0, at no more pages than the ceiling gives |
-| `WASM.MODULE-3: what runs while the instance is made is limited too` | A static field whose value comes from an endless loop, one from endless calls | The instance is made | It fails |
+| `WASM.MODULE-3: what runs while the instance is made is limited too: $name` | A static field whose value comes from an endless loop, one from endless calls | The instance is made | It fails |
 | `WASM.MODULE-3: the count is anew for each run` | A ceiling that one run nearly spends | Three runs | Three results |
 | `WASM.MODULE-3: a fault stops with exhausted 0` | Reading past the end of an array | `run` | It stops, and `exhausted` is 0 |
 
@@ -257,7 +258,7 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 | `WASM.SOURCE-2, WASM.SOURCE-1: the security rules hold: $name` | `document`, `eval`, an `import`, on line 3 and in a function below | `analyze` | The rule of the web, and the line of the body |
 | `WASM.SOURCE-3: an attribute can be named memory` | A `string` attribute `memory` | A build and `run` | Its value |
 | `WASM.SOURCE-3: a compiler that does not end is stopped` | A generic function that calls itself with a larger type | A build, and another one beside it | `compiler-stopped`, `it could not finish this body`, and the other one succeeds |
-| `WASM.SOURCE-3: a compiler that fails, or takes too long: $name` | A default that calls its own function without its argument, a heap that is too small, and a limit of 1 ms | A build | The exact message of each |
+| `WASM.SOURCE-3: a compiler that fails, or takes too long: $name` | A default that calls its own function without its argument, a heap that is too small, and the 20 seconds passed on a clock of the test | A build | The exact message of each |
 | `WASM.MODULE-4, WASM.SOURCE-3: a body that would import is refused: $name` | `Math.random()`, `Date.now()`, `console.log`, `trace`, a declared external function | A build | `wasm-import` naming the import, and no code |
 | `WASM.MODULE-4, CONTRACT.LANGUAGE-2: a build for wasm is bound to nothing` | A body, and one with a mistake | A build | `platformBound` is `false` in both |
 | `WASM.MODULE-3: a build has its own ceilings` | One body, two ceilings, one build after the other | Both run | Each stops at its own |
@@ -269,7 +270,7 @@ A property test runs beside them, `WASM.MODULE-2: any values arrive as they were
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.CODE-9: a body that closes its function is refused: $platform, $name` | A function after it, a loop after it, a block, only a comment, nothing at all, for each platform | `analyze`, and a build | `body-closed` at the `}`, in both, and no code |
-| `COMPONENTS.CODE-9: braces inside the body are its own: $name` | A `}` in a text, a template, a comment, a regular expression, nested functions | `analyze` for the web | No such diagnostic |
+| `COMPONENTS.CODE-9: braces inside the body are its own: $name` | A `}` in a text, a template, a comment, a regular expression, nested functions; a comment and a template left open | `analyze` for the web | No such diagnostic |
 | `COMPONENTS.CODE-9: code of a body cannot run uncounted` | The body of COMPONENTS.F-53 | A build for the web | No code |
 
 ### `packages/language-adapter-ts/src/guards/inject.test.ts` (unit)
