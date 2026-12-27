@@ -3,7 +3,7 @@ type: architecture
 title: Agent access
 namespace: AGENT
 codes: [ACCOUNT, ENDPOINT, TOOL]
-verified: ea57a18c
+verified: 7584051c
 ---
 
 # Agent access
@@ -273,7 +273,7 @@ that a refusal caused is not one:
 | :-- | :-- |
 | a permission denial | `permission-denied: …` |
 | a conflict, or an object read without a version | `conflict/modified-since: …`, `storage/unversioned: …` (`components.md` COMPONENTS.HISTORY-2) |
-| a component tool's refusal | as the statements TOOL-2 to TOOL-7 name it |
+| a component tool's refusal | as the statements TOOL-2 to TOOL-7 and TOOL-31 name it |
 | a composition tool's refusal | as the statements TOOL-8 to TOOL-15 and TOOL-30 name it |
 | a document that is invalid or missing, a field the agent may not read, a collection that does not exist | `documents/invalid: …`, `documents/not-found: …`, `documents/unreadable-field: …`, `collection/not-found: …` |
 | what the database contract refuses before any request | `database/invalid-query: …`, `database/key-immutable: …`, `database/unsupported-value: …` |
@@ -341,8 +341,8 @@ can be saved back through TOOL-4 without losing prop names. An unknown `uid` fai
 
 #### AGENT.TOOL-3 · Creating a component
 
-`create_component({ name, type, language? })` registers a component as `components.md` COMPONENTS.CATALOG-6 does, and returns
-`{ uid, version }`. A refused language answers the message of COMPONENTS.CODE-6.
+`create_component({ name, type, language?, targets? })` registers a component as `components.md` COMPONENTS.CATALOG-6 does, and returns
+`{ uid, version }`. A refused language answers the message of COMPONENTS.CODE-6, and refused targets that of COMPONENTS.CODE-7.
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
 - Level: unit, e2e
@@ -373,9 +373,9 @@ values on compositions exactly when its `uid` is kept.
 
 #### AGENT.TOOL-5 · A component's source
 
-`get_component_source({ uid })` returns `{ language, body, signature, version }`, where `signature`
-is the preview of `components.md` COMPONENTS.CODE-3 (`{ text, diagnostics }`). `save_component_source({ uid,
-version, body })` saves the body as COMPONENTS.CODE-4 does and returns `{ version, signature }`. Both refuse a
+`get_component_source({ uid })` returns `{ language, targets, platforms, version }`, with the body and the `signature` of each target as TOOL-31
+says. A signature is the preview of `components.md` COMPONENTS.CODE-3 (`{ text, diagnostics }`). `save_component_source({ uid, version, target,
+body })` saves the body of that target as COMPONENTS.CODE-4 does, and returns `{ version, signature }` with its signature. Both refuse a
 prebuilt component as COMPONENTS.CODE-2 does.
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
@@ -384,7 +384,7 @@ prebuilt component as COMPONENTS.CODE-2 does.
 #### AGENT.TOOL-6 · Publishing a component
 
 `publish_component({ uid, note })` publishes as `components.md` COMPONENTS.PUBLICATION-1 does, with the agent as
-publisher, and returns `{ publicationId, publishedAt, warnings }`. A refusal's message is COMPONENTS.PUBLICATION-2's,
+publisher, and returns `{ publicationId, publishedAt, warnings }`, with the warnings of COMPONENTS.PUBLICATION-6. A refusal's message is COMPONENTS.PUBLICATION-2's,
 COMPONENTS.PUBLICATION-3's (with the line and column of a diagnostic included), or COMPONENTS.PUBLICATION-4's.
 
 - Test: `packages/core/e2e/mcp.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`
@@ -516,7 +516,7 @@ Each tool requires the permissions of the operation it performs, checked by the 
 | `list_components`, `get_component` | `components:read` |
 | `create_component`, `delete_component` | `components:register` |
 | `update_component` | `components:modify` |
-| `get_component_source`, `save_component_source` | `components:code` |
+| `get_component_source`, `save_component_source`, `remove_component_target` | `components:code` |
 | `publish_component` | as COMPONENTS.CATALOG-11 (component permissions) |
 | `list_compositions`, `get_composition` | `compositions:read` |
 | `create_composition`, `add_node`, `move_node`, `remove_node` | `compositions:read`, `compositions:structure_edit` |
@@ -552,9 +552,8 @@ The tools know the targets of `components.md` COMPONENTS.CODE-7:
 
 Refusals carry the messages of COMPONENTS.CODE-7. `remove_component_target` needs what saving a source needs (TOOL-17).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/mcp.test.ts`
 - Level: unit, e2e
-- State: new (no RFC yet)
 
 ### Collection tools
 
@@ -759,8 +758,8 @@ sequenceDiagram
   G->>C: create_component (TOOL-3)
   C->>S: register the component (COMPONENTS.CATALOG-6)
   C-->>G: uid, version
-  G->>C: describe_component with version (TOOL-4)
-  G->>C: set_component_source with version (TOOL-5)
+  G->>C: update_component with version (TOOL-4)
+  G->>C: save_component_source with version and target (TOOL-5, TOOL-31)
   G->>C: publish_component (TOOL-6)
   C->>S: compile, sign and write the publication (COMPONENTS.PUBLICATION-1)
   C-->>G: publicationId, publishedAt, warnings (TOOL-6)

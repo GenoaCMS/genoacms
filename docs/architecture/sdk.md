@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 namespace: SDK
 codes: [INIT, READ, PUBLICATION, RESOLVE, RENDER, FRAMEWORK, PREVIEW]
-verified: ea57a18c
+verified: 7584051c
 ---
 
 # Consumer SDK
@@ -261,6 +261,8 @@ shown:
 | `type` is `prebuilt` or `dynamic` | `publication-unknown-type` |
 | a prebuilt one has no `executables` | `publication-unexpected-executables: …` |
 | a dynamic one has a non-empty `executables`, each with a non-empty `platform` and `executableCode`, a number `compiledAt` and guard `ceilings`, no two of one platform | `publication-missing-executables`, `executable-…`, `publication-duplicate-platforms: …` |
+| each executable then has an `encoding` of `text` or `base64` | `executable-unknown-encoding` |
+| and a boolean `platformBound` | `executable-missing-platform-bound` |
 | `uid`, `publicationId` and, when given, `type` equal the pin's | `publication-wrong-component: …`, `publication-wrong-publication: …`, `publication-wrong-type: …` |
 | a dynamic one has a bundle for one of the verifier's `platforms` (default `['web-esmodule']`), the first in its own order | `publication-unsupported-platform: this SDK runs <platforms>, and this publication was built for <platforms>` |
 

@@ -2,7 +2,7 @@
 type: architecture
 title: Component catalog
 codes: [CATALOG]
-verified: ea57a18c
+verified: 7584051c
 ---
 
 # Component catalog
@@ -126,20 +126,23 @@ read or written, saving a header of either kind also enforces CATALOG-15 (Prop n
 
 #### COMPONENTS.CATALOG-6 · Registering a component
 
-The remote command `createComponent({ name, type, language })` validates its argument: `name` a non-empty
-string, `type` `prebuilt` or `dynamic`, `language` a non-empty string that only a `dynamic` one may have,
-nothing else. It creates a header with a new random UUID, the given name and type, no attributes and an
-empty `attributeOrder`. A dynamic component also gets a source definition in its language (CODE-1, CODE-6).
-It answers:
+The remote command `createComponent({ name, type, language, targets })` validates its argument: `name` a non-empty
+string, `type` `prebuilt` or `dynamic`, `language` a non-empty string and `targets` a list of distinct non-empty strings, which only a
+`dynamic` one may have, nothing else. It creates a header with a new random UUID, the given name and type, no attributes and an
+empty `attributeOrder`. A dynamic component also gets a source definition in its language (CODE-1, CODE-6), with the given
+`targets` (CODE-7), or without them the first platform its adapter declares. It answers:
 
 | Case | Result |
 | :-- | :-- |
 | an invalid argument | `{ status: 'fail', text: 'Invalid data' }` |
 | a language refused by CODE-6 | `{ status: 'fail', text }` with its message |
+| `targets` that are empty, or hold a platform that is not declared | `{ status: 'fail', text }` with the message of CODE-7 |
 | created | `{ status: 'success', text: 'Component created', uid }` |
 | a permission denial | thrown |
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/e2e/components.test.ts`
+The dialog asks `Targets` with checkboxes when the chosen language has several platforms, the first one checked. `Create` waits for at least one.
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/src/lib/script/components/editor/targets.test.ts`, `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CATALOG-7 · Reading the catalog

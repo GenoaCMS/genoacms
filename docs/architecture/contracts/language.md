@@ -2,7 +2,7 @@
 type: architecture
 title: The language contract
 codes: [LANGUAGE]
-verified: 106b7de0
+verified: 7584051c
 ---
 
 # The language contract
@@ -22,8 +22,7 @@ flowchart LR
   click adapter "../language-adapter-liquid.md"
 ```
 
-Today only compiling knows its platform, a build is text, and the adapter lists its platforms only once it is constructed. What is here is
-decided and not built (issue #70). The type stays in `@genoacms/internal`, and `@genoacms/contracts` exports it
+No adapter builds for `wasm` yet (issue #70). The type stays in `@genoacms/internal`, and `@genoacms/contracts` exports it
 ([`adapter-model.md`](adapter-model.md)).
 
 ### Open findings
@@ -73,9 +72,8 @@ The platforms are declared by the adapter's descriptor, as its language is ([`ad
 that core knows them without constructing the adapter. Each method is given one of them, and answers for that one alone. An attribute, a name or a construct the platform cannot
 have is a fatal diagnostic, not an exception. `analyze` reaches neither the network nor the file system.
 
-- Test: none yet
-- Level: unit, conformance
-- State: new (no RFC yet)
+- Test: `packages/language-adapter-ts/src/index.test.ts`, `packages/language-adapter-liquid/src/module.test.ts`
+- Level: unit (wanted conformance: there is no suite for language adapters yet)
 
 #### CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform
 
@@ -87,9 +85,8 @@ no list of them, and knows none by name.
 | `web-esmodule`, TypeScript or Liquid | `true` | it makes DOM nodes, and needs JavaScript |
 | `wasm` | `false` | it imports nothing (`wasm.md` WASM.MODULE-4), so any program can run it |
 
-- Test: none yet
-- Level: unit, conformance
-- State: new (no RFC yet)
+- Test: `packages/language-adapter-ts/src/index.test.ts`, `packages/language-adapter-liquid/src/module.test.ts`
+- Level: unit (wanted conformance: there is no suite for language adapters yet)
 
 ## Decisions
 

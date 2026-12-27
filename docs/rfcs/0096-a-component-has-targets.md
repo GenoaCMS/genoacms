@@ -2,8 +2,8 @@
 type: rfc
 number: 96
 title: A component has targets
-status: draft
-commits: []
+status: auditing
+commits: [1d03b3e6, 7584051c]
 audit: []
 depends: [95]
 architecture: [architecture/contracts/language.md, architecture/contracts/adapter-model.md, architecture/configuration.md, architecture/host.md, architecture/components/publication.md, architecture/components/catalog.md, architecture/agent-access.md, architecture/activity.md, architecture/sdk.md, architecture/language-adapter-liquid.md]

@@ -2,7 +2,7 @@
 type: architecture
 title: Component code and publication
 codes: [CODE, HISTORY, PUBLICATION]
-verified: ea57a18c
+verified: 7584051c
 ---
 
 # Component code and publication
@@ -30,7 +30,6 @@ flowchart LR
 | :-- | :-- | :-- |
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
-| F-52 | **A body saved while its component is being published is lost.** Breaks HISTORY-2, by which nothing is overwritten unnoticed. Publishing reads the definition, analyzes and compiles, and then writes back the definition it read, with no condition on its version. The step stays in the history, but the body is gone from the definition. Found 2026-12-27 by reading `advanceDefinition` while checking RFC-0096, which fixes it. | open |
 | F-53 | **Code of a component can run without any limit.** Breaks nothing stated: no statement says what the limits are put into. The TypeScript adapter puts them into the entry function. A body that closes that function with a `}` of its own can declare functions after it, and a loop in one of those is not counted: a browser hangs, though the policy sets a ceiling. The security rules (`SAST`) do read that code. It takes the permission to write components. Found 2026-12-27 by a trial before RFC-0098, which fixes it. | open |
 | F-54 | **Some calls inside a component cost nothing.** Breaks nothing stated. The TypeScript adapter counts functions and methods, and leaves out getters, setters, constructors, the first values of fields, and the defaults of parameters. A getter that reads itself twice, 40 levels deep, holds the browser as an endless loop would. It takes the permission to write components. Found 2026-12-27 by an independent check of RFC-0098, which fixes it. | open |
 
@@ -40,35 +39,27 @@ flowchart LR
 
 #### COMPONENTS.CODE-1 · A source definition
 
-```ts
-interface ComponentDefinition {
-  uid: string                 // the header's uid
-  language: string            // selects the language adapter configured for it
-  body: string                // the draft: the entry function's body, as the author wrote it
-  publishedBody: string       // the body the last publication compiled; '' before the first
-  publishedSignature: string  // the signature it was compiled around; '' before the first
-}
-```
+A definition is `{ uid, language, targets }`, where `targets` is CODE-7's. `uid` is the header's, and `language` selects the language adapter
+configured for it. A component is created with the `language` of CODE-6, and for each chosen target an empty `body`, `publishedBody` and
+`publishedSignature`. A stored definition that matches neither this nor CODE-8 fails the read with `Invalid component definition: <uid>`.
 
-A dynamic component is created with the `language` of CODE-6 and every other field empty. A stored
-definition that does not match fails the read with `Invalid component definition: <uid>`.
-
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`
 - Level: unit
 
 #### COMPONENTS.CODE-2 · Opening a component's source
 
-`/components/editor/<uid>` shows the body, the signature preview (CODE-3) and the history depth. A
+`/components/editor/<uid>` shows the target the address names (CODE-7), its body, its signature preview (CODE-3) and the history
+depth, which is the component's and not the target's. A
 reference with no header answers 404 `components/no-such-component: <uid> does not exist.`; a
 prebuilt component answers 404 `components/no-such-component: <uid> is a prebuilt component. …`.
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/io.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/io.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CODE-3 · The signature preview
 
 The preview is the language adapter's `emitSignature` of the header's `attributes` and
-`attributeOrder`: the declaration a body is wrapped in, as text, and the diagnostics that stop the
+`attributeOrder` and the target's platform: the declaration a body is wrapped in, as text, and the diagnostics that stop the
 shape being emitted. It is returned, not raised, when it has diagnostics.
 
 The `typescript` adapter declares one parameter per attribute, in `attributeOrder`, before the
@@ -100,14 +91,28 @@ typeof var void while with yield
 
 #### COMPONENTS.CODE-4 · Saving a body
 
-The remote form `saveComponentRemote({ uid, body, version })` validates `uid` as a UUID, `body` and
-`version` as strings, writes the body into the definition conditionally on `version` (HISTORY-2) and
-records the step (HISTORY-1). It answers `{ status: 'success', text: 'Code saved', historyLength,
-futureLength, version }`, or `{ status: 'fail', text }` with `Invalid data` or any error's message.
-Saving does not touch `publishedBody` or `publishedSignature`. The form actions `undo` and `redo` of
-`/components/editor/<uid>` take the form field `version` and step its history.
+The remote form `saveComponentRemote({ uid, target, body, version })` writes the body of that target and records the step (HISTORY-1). Two
+commands change the targets, and record a step too. All three are conditional on `version` (HISTORY-2). Saving leaves `publishedBody` and `publishedSignature` as they are:
 
-- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/e2e/components.test.ts`
+| Call | Answer on success |
+| :-- | :-- |
+| `saveComponentRemote`, for a target the component has | `{ status: 'success', text: 'Code saved', historyLength, futureLength, version }` |
+| `addComponentTarget({ uid, target, version })` | `{ status: 'success', text: 'Target added', version }` |
+| `removeComponentTarget({ uid, target, version })` | `{ status: 'success', text: 'Target removed', version }` |
+
+| Case | Refusal, `{ status: 'fail', text }` |
+| :-- | :-- |
+| a `uid` that is no UUID, an empty `target`, a member missing or no string | `Invalid data` |
+| saving or removing a target the component does not have | `components/unknown-target: <platform>` |
+| adding a target it already has | `components/target-exists: <platform>`, and its body stays |
+| any other error, such as those of CODE-7 | its message |
+
+After adding a target the editor shows it, and after removing one the first that is left. Removing asks `Remove the target <platform> and its code?`
+first. Both wait until the body shown is saved, as undo and redo do. None of this is shown while the component has one target and no other can be
+added, and the only target left has no `Remove target`. The form actions `undo` and `redo` of `/components/editor/<uid>` take the form field `version` and
+step its history.
+
+- Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/activity/denials.server.test.ts`, `packages/core/src/routes/(admin)/components/editor/[componentId]/TargetBar.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.CODE-5 · Leaving with unsaved changes
@@ -149,7 +154,7 @@ A dynamic component has one or more **targets**: platforms its language's adapte
 CONTRACT.ADAPTER-1). Each has a body of its own, and all share the header's attributes:
 
 ```ts
-interface ComponentDefinition {          // CODE-1, with the bodies per target
+interface ComponentDefinition {
   uid: string
   language: string
   targets: Record<string, {              // keyed by platform, at least one
@@ -176,9 +181,8 @@ Changing targets needs `components:code`, conditional on the version (HISTORY-2)
 names, `/components/editor/<uid>?target=<platform>`, or else the first, with its signature (CODE-3) and its body. Choosing another
 one is a navigation (CODE-5). Saving a body (CODE-4) names its `target`. What is published stays until the next publication.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/editor/targets.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/language.creation.test.ts`, `packages/core/src/lib/script/components/publication/targets.test.ts`, `packages/core/src/routes/(admin)/components/editor/[componentId]/TargetBar.browser.test.ts`, `packages/core/src/routes/(admin)/components/registrar/CreateComponentHeader.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (no RFC yet)
 
 #### COMPONENTS.CODE-8 · Components from before targets
 
@@ -188,9 +192,8 @@ first platform of its language's adapter, with an empty history: the steps recor
 A dynamic component whose pointer has no `builds` (PUBLICATION-8) was published before targets existed. That publication is not read any
 more. The component can be published again though nothing changed (PUBLICATION-2).
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/src/lib/script/components/publication/targets.test.ts`
 - Level: unit
-- State: new (no RFC yet)
 
 #### COMPONENTS.CODE-9 · A body stays inside its function
 
@@ -247,11 +250,11 @@ version cannot be saved: the save fails with an error whose message starts with
 
 | Surface | Carries the version | On a conflict |
 | :-- | :-- | :-- |
-| `updateComponent` (CATALOG-8), `saveComponentRemote` (CODE-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
+| `updateComponent` (CATALOG-8), `saveComponentRemote`, `addComponentTarget` and `removeComponentTarget` (CODE-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
 | the composition commands `saveComposition`, `buildComposition`, `undoComposition`, `redoComposition`, `setPreviewURL` and `setWebhookURLs` (COMPOSITION-4, COMPOSITION-6, COMPOSITION-7, COMPOSITION-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
 | the undo and redo actions of the registrar and the editor | the form field `version` | 409 `{ reason }` with the message |
 
-- Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/src/lib/script/components/editor/editing.server.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 ### Publication
@@ -283,25 +286,24 @@ The publisher is the principal's subject, never a value of the request.
 A component may be published when it has no pointer, or when the pointer's `headerDigest` differs
 from the description's digest, or when the publication envelope named by the pointer is absent,
 unparseable, or signed by a key that no longer resolves in the key manifest (`signing.md` SIGNING.VERIFY-1),
-or, for a dynamic component, when `body` differs from `publishedBody`, or the emitted signature's
-text differs from `publishedSignature`. Otherwise publishing is refused with `Nothing has changed
+or, for a dynamic component, when the pointer has no `builds`, the platforms of `builds` are not those of its targets, or a
+target's `body` differs from its `publishedBody`, or the text of its emitted signature from its `publishedSignature`. Otherwise publishing is refused with `Nothing has changed
 since the last publication: neither the component's description nor, where it has one, its code.`
 The description's digest is the lowercase hex of SHA-256 over the RFC 8785 form of `{ type, name,
 attributes, attributeOrder }`.
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/targets.test.ts`
 - Level: unit
 
 #### COMPONENTS.PUBLICATION-3 · Analysis and compilation
 
-The language adapter of the definition's `language` analyzes `{ body, shape, fetchOrigins }` and
+For each target, the language adapter of the definition's `language` analyzes `{ body, shape, platform, fetchOrigins }` and
 compiles `{ body, shape, platform, ceilings, fetchOrigins }`, where `shape` is the header's
-`attributes` and `attributeOrder`, `platform` the first the adapter declares, and `ceilings` and
+`attributes` and `attributeOrder`, `platform` the target's, and `ceilings` and
 `fetchOrigins` come from the one reading of the security policy. The first `fatal` diagnostic of
 either refuses the publication with its message, followed by ` (line <l>)` or
-` (line <l>, column <c>)` when it has them. An adapter with no platform refuses with
-`The adapter for '<language>' declares no platform to compile for`; a compilation with no code and
-no fatal diagnostic with `The adapter for '<language>' returned no code and gave no reason`. The
+` (line <l>, column <c>)` when it has them. A compilation with no code and
+no fatal diagnostic refuses with `The adapter for '<language>' returned no code and gave no reason`. The
 analysis's warnings are returned to the publisher (PUBLICATION-6).
 
 - Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/language-adapter-ts/src/sast/rules/declaredBounds.test.ts`, `packages/core/e2e/components.test.ts`
@@ -323,12 +325,7 @@ interface ComponentPublication {
   name: string
   attributes: Record<string, Attribute>
   attributeOrder: string[]
-  executables?: Array<{        // absent, never empty, for a prebuilt component
-    platform: string
-    executableCode: string     // the compiled bundle
-    compiledAt: number
-    ceilings: { maxFuel: number, maxDepth: number, maxAllocation: number }
-  }>
+  executables?: PublishedExecutable[]   // PUBLICATION-8, one for each target; absent, never empty, for a prebuilt component
 }
 ```
 
@@ -340,12 +337,13 @@ Building it refuses, before signing, when any of these holds:
 | Timestamp that is not a finite number | Refused |
 | Prebuilt component with `executables`, or dynamic component with none | Refused |
 | Empty `executableCode`, non-positive/non-integer ceilings, or duplicate platform | Refused |
+| An `encoding` other than `text` and `base64`, or a `platformBound` that is no boolean | Refused |
 | Attribute with a `schema.title` whose `name` is empty (`''`) | Refused with `components/missing-prop-name: attribute "<title>" (<uid>) has no prop name. Set a prop name on every attribute before publishing.` |
 | Attribute whose `name` is empty and `schema.title` empty or absent | Refused with `components/missing-prop-name: attribute <uid> has no prop name. Set a prop name on every attribute before publishing.` |
 | Attribute whose `name` is invalid, reserved, or duplicated (CATALOG-15) | Refused with the exact CATALOG-15 message (`components/invalid-prop-name:`, `components/reserved-prop-name:`, or `components/duplicate-prop-name:`) |
 
 Prop names of both component kinds are checked in `attributeOrder` in the order missing, invalid
-syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUBLICATION-3's analysis, so both kinds are refused with these messages (PUBLICATION-1). A dynamic component's publication has one executable.
+syntax, reserved, duplicate. Each attribute is checked for all four before the next, and the first violation is reported. Publishing checks them before PUBLICATION-3's analysis, so both kinds are refused with these messages (PUBLICATION-1).
 
 - Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/payload.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/mcp/tools/components.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
@@ -354,9 +352,8 @@ syntax, reserved, duplicate. Each attribute is checked for all four before the n
 
 The publication is written at the path its own `uid` and `publicationId` name, only if no object is
 there; one that is fails with an error whose message starts with `components/publication-exists:`.
-Then, in either order, the pointer is written, and for a dynamic component the definition with
-`publishedBody` set to the body that was compiled and `publishedSignature` to the signature it was
-compiled around:
+Then, in either order, the pointer is written, and for a dynamic component the definition. Each target that was published and that it
+still has gets `publishedBody`, the body that was compiled, and `publishedSignature`, the signature it was compiled around:
 
 ```ts
 interface PublishedComponent {   // the pointer
@@ -366,25 +363,31 @@ interface PublishedComponent {   // the pointer
   publishedAt: number
   note: string
   headerDigest: string           // PUBLICATION-2
+  builds?: Array<{ platform: string, platformBound: boolean }>   // PUBLICATION-8; absent for a prebuilt component
 }
 ```
+
+The definition is read again for this and written on its version (HISTORY-2), so a body or a target saved while the component was being
+published stays. When it keeps changing, those two members are left as they were: the publication stands, and the component can be
+published once more though nothing changed.
 
 A pointer read failing with `ObjectNotFoundError` is no pointer; any other storage failure
 propagates. A stored pointer that is not valid flatted or does not match fails the read with
 `Invalid publication record for component <uid>`.
 
-- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/targets.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/compositions.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-6 · What publishing answers
 
 `publishComponentRemote` answers `{ status: 'success', text: 'Component published', publicationId,
-publishedAt, warnings }`, where each warning is `{ rule, message, line? }`. It answers
+publishedAt, warnings }`, where each warning is `{ platform?, rule, message, line? }`. `platform` is the target it is about, present when the
+component has several, and the screen then shows it before the message. It answers
 `{ status: 'fail', text: 'Invalid data' }` for an invalid argument, throws `PermissionDeniedError`
 when denied (matching `collections.md` COLLECTIONS.DOCUMENT-5 and CATALOG-6), and answers `{ status: 'fail', text }` with
 the error's message for every other refusal.
 
-- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/e2e/components.test.ts`
+- Test: `packages/core/src/lib/script/components/publication/publishing.test.ts`, `packages/core/src/lib/script/components/publication/index.test.ts`, `packages/core/src/lib/script/components/publication/targets.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/PublishComponent.browser.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
 
 #### COMPONENTS.PUBLICATION-7 · Composable components
@@ -420,9 +423,8 @@ when the component has several, and a warning (PUBLICATION-6) then carries its `
 set of targets, or any target's body or signature, differs from what was published (PUBLICATION-2). The pointer (PUBLICATION-5) also holds
 `builds: Array<{ platform, platformBound }>`, in the same order, so that COMPOSITION-25 is decided without reading publications.
 
-- Test: none yet
+- Test: `packages/core/src/lib/script/components/publication/targets.test.ts`, `packages/core/e2e/components.test.ts`
 - Level: unit, e2e
-- State: new (no RFC yet)
 
 ## Decisions
 

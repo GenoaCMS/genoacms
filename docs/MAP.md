@@ -420,7 +420,7 @@ flowchart LR
 | AGENT.TOOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-30 · The webhook URLs | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGENT.TOOL-31 · Targets of a component (new) | unit, e2e | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-31 · Targets of a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AWS.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-2 · Collections are tables | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-3 · Values | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
@@ -568,8 +568,8 @@ flowchart LR
 | COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-7 · A component's targets (new) | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-8 · Components from before targets (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-7 · A component's targets | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-8 · Components from before targets | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-9 · A body stays inside its function (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-10 · What the limits count (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
@@ -611,7 +611,7 @@ flowchart LR
 | COMPONENTS.PUBLICATION-5 · Writing a publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-6 · What publishing answers | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-7 · Composable components | unit, e2e | COMPONENTS.J-5a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.PUBLICATION-8 · Publishing every target (new) | unit, e2e | COMPONENTS.J-2d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.PUBLICATION-8 · Publishing every target | unit, e2e | COMPONENTS.J-2d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.TREE-1 · Building a composition | unit, e2e | AGENT.J-3a, COMPONENTS.J-6a, COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-2 · A node of the tree | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-3 · Values in the tree | unit | — | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -673,8 +673,8 @@ flowchart LR
 | CONTRACT.DATABASE-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-13 · Searching text | unit, conformance, contract | COLLECTIONS.J-1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
-| CONTRACT.LANGUAGE-1 · The language adapter (new) | unit, conformance | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
-| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform (new) | unit, conformance | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-1 · The language adapter | unit | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform | unit | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
 | CONTRACT.LOGGING-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-2 · Writing a record | unit, contract, conformance | ACTIVITY.J-1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-3 · A failed write | unit | ACTIVITY.J-1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
@@ -1021,6 +1021,8 @@ flowchart LR
 | ACCESS.RESOLUTION-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | BUILD.RUN-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CONFIG.FILE-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
+| CONTRACT.LANGUAGE-1 · The language adapter | required |  |  |  | wanted | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform | required |  |  |  | wanted | [architecture/contracts/language.md](architecture/contracts/language.md) |
 | CONTRACT.SIGNIN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | DEMOS.ARTIFACT-3 · The identity that reads the bucket | unverified |  |  |  |  | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-1 · The small compositions |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |

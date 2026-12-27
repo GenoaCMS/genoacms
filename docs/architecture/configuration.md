@@ -3,7 +3,7 @@ type: architecture
 title: Configuration
 namespace: CONFIG
 codes: [FILE, LOADER]
-verified: af084cf7
+verified: 7584051c
 ---
 
 # Configuration
@@ -405,8 +405,8 @@ line of the error>`. A module whose default export is not a descriptor gives `co
 `<specifier>: <reasons>`, a reason being `its default export is not a descriptor object`, `kind
 <kind as JSON> is not a service kind`, the service kinds being `storage`, `database`, `authentication`,
 `secrets`, `logging`, `language` and `deployment`, `a deployment descriptor needs svelteKitAdapter and procedure
-functions`, `runtime must be a non-empty bare specifier`, or `language must be a non-empty string` for a language
-descriptor. A descriptor with both reasons has them in this order, with `; ` between. The descriptor's package is the
+functions`, `runtime must be a non-empty bare specifier`, or, for a language
+descriptor, `language must be a non-empty string` and `platforms must be a non-empty array of distinct non-empty strings`. A descriptor with several reasons has them in this order, with `; ` between. The descriptor's package is the
 specifier's first segment, or first two for a scoped name, and its version is that of the nearest
 `package.json` above the resolved file that carries that name.
 
@@ -426,6 +426,7 @@ interface Manifest {
     readonly kind: 'storage' | 'database' | 'authentication' | 'secrets' | 'logging' | 'language' | 'deployment'
     readonly runtime?: string                          // absent for deployment descriptors
     readonly language?: string                         // language descriptors only: the language they declare
+    readonly platforms?: readonly string[]             // language descriptors only: the platforms they declare, in their order
     readonly secretOptions: Readonly<Record<string, 'string' | 'json'>>   // {} when none
     readonly developmentOnly: boolean
     readonly package: string                           // the descriptor's package (LOADER-16)

@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 namespace: ACTIVITY
 codes: [RECORD, LOG]
-verified: ea57a18c
+verified: 7584051c
 ---
 
 # The activity record
@@ -86,7 +86,8 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | :-- | :-- | :-- |
 | `component.register` | `{ component, name }` on `succeeded`; `{ name }` on `failed` | COMPONENTS.CATALOG-6 (registering a component), AGENT.TOOL-3 (creating a component) |
 | `component.header.save` | `{ component }` | COMPONENTS.CATALOG-8 (saving a header), AGENT.TOOL-4 (describing a component) |
-| `component.source.save` | `{ component }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-5 (a component's source) |
+| `component.source.save` | `{ component }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-5 (a component's source); alone, too, when an agent adds a target by saving its body |
+| `component.target.add`, `component.target.remove` | `{ component, target }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-31 (targets in the tools) |
 | `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | COMPONENTS.HISTORY-1 (undo and redo) |
 | `component.publish` | `{ component }` | COMPONENTS.PUBLICATION-1 (publishing), AGENT.TOOL-6 (publishing a component) |
 | `component.delete` | `{ component }` | COMPONENTS.CATALOG-9 (deleting a component), AGENT.TOOL-7 (deleting a component) |
