@@ -180,6 +180,7 @@ conditional on `version`:
 
 After adding a target the editor shows it, and after removing one it shows the first. Removing asks `Remove the target <platform> and its code?`
 first. Both wait until the body shown is saved, as undo and redo do. None of this is shown while the component has one target and no other can be added.
+The only target left has no `Remove target`.
 
 #### COMPONENTS.HISTORY-2 · Saves are conditional
 
@@ -370,7 +371,7 @@ the first target by name and loads the data again. The dialog gets `languages: A
 | `packages/core/src/lib/script/testing/**`, `packages/core/scripts/generate-conformance.ts`, `packages/core/evidence/**` | Definitions, pointers and publications in the new shape |
 | `packages/sdk/src/verify/publication.ts`, `packages/sdk/test/**`, `packages/{svelte,react,vue}/test/compositions.ts` | The two members |
 | `packages/config/src/testing/fixtures.ts` | Descriptors with `platforms` |
-| `packages/docs/src/routes/guide/language-adapters/+page.md`, `guide/adapters/+page.md`, `reference/sdk/documents/+page.md`, `guide/stability/+page.md` | The contract, the publication, and what to do when updating |
+| `packages/docs/src/routes/guide/language-adapters/+page.md`, `guide/adapters/+page.md`, `reference/sdk/documents/+page.md`, `guide/stability/+page.md`, `reference/mcp/+page.md` | The contract, the publication, and what to do when updating |
 | The test files below, and every existing test that builds a definition, an executable, a language descriptor or a call that changes, or lists the tools | The tests, and their data in the new shape |
 | `.changeset/component-targets.md` | A minor for `internal`, `contracts`, `config`, `core`, `sdk` and both language adapters |
 
@@ -390,6 +391,7 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `CONFIG.LOADER-16: a language descriptor needs platforms: $name` | None, an empty list, an empty string in it, one twice, a string | The config loads | `config/descriptor-invalid` with the exact reason |
+| `CONFIG.LOADER-16: a language descriptor without its language is refused: absent, and no platforms either` | Neither member | The config loads | Both reasons, the one about `language` first |
 | `CONFIG.LOADER-17: the manifest holds a language's platforms` | An adapter with two | The config loads | The record holds both, in their order |
 
 ### `packages/config/src/host/host.test.ts` (unit)
@@ -427,6 +429,7 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: saving one target leaves the other` | Two targets with bodies | The body of one is saved | Only that body changed |
+| `COMPONENTS.CODE-2, COMPONENTS.CODE-7: the address names the target shown: $name` | Two targets; the second named, none, `__proto__` | The screen loads | That one with its signature, or the first |
 | `COMPONENTS.CODE-7, COMPONENTS.HISTORY-1: undo brings a removed target back with its body` | Two targets, one removed | Undo, then redo | It is back with its body, then gone |
 | `COMPONENTS.CODE-7, COMPONENTS.HISTORY-2: changing targets with an old version writes nothing: $name` | A definition saved since | Adding, removing | `conflict/modified-since: …`, and the stored definition is unchanged |
 | `COMPONENTS.CODE-8: a definition from before is one target with an empty history` | A stored old definition and its history of three steps | It is opened | One target with the old body, depth 0 both ways |
@@ -482,6 +485,13 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | :-- | :-- | :-- | :-- |
 | `ACTIVITY.RECORD-1: changing targets is recorded: $action` | Two targets | One is added, one removed | The action with `{ component, target }`, on success and on failure |
 
+### `packages/core/src/lib/script/activity/denials.server.test.ts` (unit)
+
+| Title | Given | When | Then |
+| :-- | :-- | :-- | :-- |
+| `COMPONENTS.CODE-4, ACTIVITY.RECORD-4: %s without components:code writes nothing and records the denial` | A reader | A target is added, one removed | `{ status: 'fail' }`, nothing written, one denial |
+| `COMPONENTS.CODE-4: %s refuses arguments of another shape` | No UUID, an empty target, no version | The same commands | `Invalid data` |
+
 ### `packages/core/src/routes/(admin)/components/editor/[componentId]/TargetBar.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
@@ -489,6 +499,8 @@ language** is an adapter with the platforms `first` and `second`, whose build is
 | `COMPONENTS.CODE-7: with one platform there is nothing to choose` | One declared, and it is held | The editor is shown | No target bar |
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: a component left with a dropped target can be mended` | `gone` held, `first` declared | The editor is shown | `first` can be added |
 | `COMPONENTS.CODE-4: targets cannot be changed while the body is unsaved` | Two targets, one addable, an edited body | The editor is shown | Adding and removing are disabled |
+| `COMPONENTS.CODE-7: undo and redo keep the target shown` | Two targets, the second one shown | The editor is shown | Both forms name it |
+| `COMPONENTS.CODE-4: the only target left cannot be removed` | One target, another addable | The editor is shown | No `Remove target` |
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: a target is added, then shown` | `second` can be added | It is added | The command gets uid, target and version, and the address names `second` |
 | `COMPONENTS.CODE-7, COMPONENTS.CODE-4: removing asks first` | Two targets, the first one shown | Removing is declined, then confirmed | Nothing, then the command, then the target that is left |
 
@@ -539,6 +551,6 @@ pnpm --filter @genoacms/core run lint
 node docs/tools/check-docs.mjs docs   # 0 error(s)
 ```
 
-The end-to-end files `components`, `compositions`, `liquid`, `mcp` and `preview` run against a bucket, so they run once, when the code is ready.
+The end-to-end files `components`, `compositions`, `liquid`, `mcp` and `preview` run against a bucket, so they run once, when the code of RFC-0096 to RFC-0100 is ready.
 
 A falsification audit of the statements, and a scenario audit of COMPONENTS.J-2d, are due (WORKFLOW §6.3). They are deferred with the others.

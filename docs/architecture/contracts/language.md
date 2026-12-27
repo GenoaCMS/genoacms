@@ -49,7 +49,7 @@ interface AnalysisResult { diagnostics: Diagnostic[] }
 
 interface CompilationRequest extends SourceRequest {
   platform: string
-  ceilings: { maxFuel: number, maxDepth: number, maxAllocation: number }
+  ceilings: { fuel: number, depth: number, allocation: number }
   fetchOrigins: readonly string[]
 }
 
