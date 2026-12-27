@@ -269,7 +269,7 @@ tests below are new, and each fails while an old name still works.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `SIGNING.VERIFY-4: an event with the names of before is refused` | A payload with `event: 'page.built'` and `page`, signed as `genoacms.compositionWebhook.v1` | `verifier.compositionEvent` | `composition-event-malformed: …` |
+| `SIGNING.VERIFY-4: an event with a name of before is refused: $given` | A payload with `event: 'page.built'`, and one with `page` for `composition`, each otherwise new, signed as `genoacms.compositionWebhook.v1` | `verifier.compositionEvent` | `composition-event-malformed: …` |
 | `SIGNING.VERIFY-4: an event signed under the type of before is refused` | A payload with the new names, signed as `genoacms.pageWebhook.v1` | `verifier.compositionEvent` | `envelope-wrong-type`, naming both types |
 
 ### `packages/sdk/src/verify/compositionDraft.test.ts` (unit)
