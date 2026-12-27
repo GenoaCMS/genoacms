@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import type { Locator, Page } from 'playwright'
+import { parse as parseFlatted } from 'flatted'
 import { startServer, type RunningServer, type User } from './server'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { enabled, removeInstance } from './bucket'
@@ -130,6 +131,16 @@ async function storedHeader (uid: string): Promise<{ attributes: Record<string, 
   for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { attributes: Record<string, unknown> }
 }
+
+async function storedText (name: string): Promise<string> {
+  const storage = await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
+  const object = await storage.getObject({ bucket: BUCKET, name })
+  const chunks: Buffer[] = []
+  for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+const storedFlatted = async <T>(name: string): Promise<T> => parseFlatted(await storedText(name)) as T
 
 async function selectNamed (page: Page, names: string[]): Promise<void> {
   const boxes = page.locator(names.map(name => `button[aria-label="select-${name}"]`).join(', '))
@@ -627,6 +638,25 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await reported(page, /line \d+/)
     expect(await page.getByText('Component published').count()).toBe(0)
     expect(await publishedObjects(uid)).toStrictEqual([])
+  })
+
+  it.fails('COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: a component is published with one build, bound to the web', async () => {
+    const { page } = session
+    const uid = await registerDynamic(page, `E2ETargets${run}`)
+    await writeBody(page, uid, "return dom.text('targets')")
+    await saveBody(page)
+    await visit(page, `/components/registrar/${uid}`)
+    await publishRegistered(page)
+    await reported(page, 'Component published')
+
+    const definition = await storedFlatted<{ targets: Record<string, unknown> }>(`.genoacms/components/dynamic/${uid}/data.json`)
+    const pointer = await storedFlatted<{ publicationId: string, builds: unknown }>(`.genoacms/components/publications/${uid}.json`)
+    const publication = JSON.parse(await storedText(`.genoacms/components/public/${uid}/${pointer.publicationId}.json`)) as { payload: { executables: unknown[] } }
+
+    expect(Object.keys(definition.targets)).toEqual(['web-esmodule'])
+    expect(publication.payload.executables).toEqual([expect.objectContaining({ platform: 'web-esmodule', encoding: 'text', platformBound: true })])
+    expect(pointer.builds).toEqual([{ platform: 'web-esmodule', platformBound: true }])
+    expect(pageErrors).toStrictEqual([])
   })
 
   it('COMPONENTS.CATALOG-6: a name no source file could declare is accepted', async () => {

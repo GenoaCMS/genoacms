@@ -74,6 +74,13 @@ describe('descriptors and runtimes', () => {
     defineLanguageAdapter<Options>({ runtime: 'x' })
   })
 
+  it('CONTRACT.ADAPTER-1: a language descriptor without platforms is a type error', () => {
+    type Refused<Declaration> = Declaration extends Parameters<typeof defineLanguageAdapter<Options>>[0] ? false : true
+
+    // @ts-expect-error
+    expectTypeOf<Refused<{ language: 'x', runtime: 'x' }>>().toEqualTypeOf<true>()
+  })
+
   it('CONTRACT.ADAPTER-2: a deployment target\'s descriptor, context and procedure', () => {
     expectTypeOf<SvelteKitAdapterFactory>().toEqualTypeOf<(options?: Record<string, unknown>) => { name: string, adapt: (builder: never) => unknown }>()
     expectTypeOf<DeploymentDescriptor<Options>>().toEqualTypeOf<{

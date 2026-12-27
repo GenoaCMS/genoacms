@@ -429,3 +429,23 @@ describe('the props a prebuilt component receives', () => {
     expect(attributeProps(value)).toEqual({ ok: false, reason: 'publication-attribute-reserved-prop-name: b: "key"' })
   })
 })
+
+describe('the encoding and the flag of an executable', () => {
+  it.fails('SDK.PUBLICATION-1: a build in base64 that is bound to no platform is read as it is', () => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as Record<string, unknown>
+    const read = readPublication(publication({ executables: [{ ...without, encoding: 'base64', platformBound: false }] }))
+
+    expect(read).toMatchObject({ ok: true, publication: { executables: [{ encoding: 'base64', platformBound: false }] } })
+  })
+
+  it.fails.each([
+    { name: 'no encoding', members: { platformBound: true }, reason: 'executable-unknown-encoding' },
+    { name: 'an unknown one', members: { encoding: 'hex', platformBound: true }, reason: 'executable-unknown-encoding' },
+    { name: 'no platformBound', members: { encoding: 'text' }, reason: 'executable-missing-platform-bound' },
+    { name: 'a text for it', members: { encoding: 'text', platformBound: 'true' }, reason: 'executable-missing-platform-bound' }
+  ])('SDK.PUBLICATION-1: an executable needs its encoding and its flag: $name', ({ members, reason }) => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as Record<string, unknown>
+
+    expect(readPublication(publication({ executables: [{ ...without, ...members }] }))).toEqual({ ok: false, reason })
+  })
+})

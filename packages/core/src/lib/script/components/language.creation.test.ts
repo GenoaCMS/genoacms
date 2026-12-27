@@ -4,9 +4,11 @@ import { memory } from '#lib/script/testing/memoryStorage.js'
 import { header } from '#lib/script/testing/components.js'
 import { storeComponent, storedDefinition, definitionPath } from '#lib/script/testing/componentStorage.js'
 import { principal, type Parsed } from '#lib/script/testing/requests.js'
+import { targetOf } from '#lib/script/testing/testLanguage.js'
 
 const request = vi.hoisted(() => ({ locals: {} as Record<string, unknown> }))
 const adapters = vi.hoisted(() => ({ asked: [] as string[], loaded: [] as string[] }))
+const testLanguage = vi.hoisted(() => ({ configured: false }))
 
 vi.mock('$app/server', () => ({
   command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
@@ -22,12 +24,18 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) =>
 }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
-  const { withSecondLanguage } = await import('#lib/script/testing/languages.js')
+  const { switchedHost, withSecondLanguage } = await import('#lib/script/testing/languages.js')
+  const { withTestLanguage } = await import('#lib/script/testing/testLanguage.js')
   const throwingLoad = async (specifier: string): Promise<never> => {
     adapters.loaded.push(specifier)
     throw new Error(`${specifier} must not be loaded`)
   }
-  return { host: withSecondLanguage(host, throwingLoad, adapters.asked) }
+  const both = withSecondLanguage(host, throwingLoad, adapters.asked)
+  const tested = withTestLanguage(host, () => {
+    adapters.loaded.push('test-language/runtime')
+    throw new Error('test-language/runtime must not be loaded')
+  })
+  return { host: switchedHost(() => testLanguage.configured ? tested : both) }
 })
 
 const { createComponent: createComponentCommand } = await import('../../../routes/(admin)/components/registrar/create.remote')
@@ -47,6 +55,7 @@ beforeEach(() => {
   request.locals = { auth: everything }
   adapters.asked.length = 0
   adapters.loaded.length = 0
+  testLanguage.configured = false
 })
 
 describe('a new component in one of several languages', () => {
@@ -99,5 +108,35 @@ describe('the language of a stored component', () => {
     await publishUserComponent(everything, { componentId: hero.uid, note: '' })
 
     expect(storedDefinition(hero.uid)).toMatchObject({ language: 'typescript', body: 'return 2', publishedBody: 'return 2' })
+  })
+})
+
+describe('a new component with targets', () => {
+  beforeEach(() => { testLanguage.configured = true })
+
+  it.fails('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: creating with targets constructs no adapter', async () => {
+    const created = await createComponent({ name: 'Hero', type: 'dynamic', language: 'test', targets: ['first', 'second'] })
+
+    expect(created).toMatchObject({ status: 'success' })
+    expect(storedDefinition(created.uid)).toEqual({ uid: created.uid, language: 'test', targets: { first: targetOf(''), second: targetOf('') } })
+    expect(adapters).toEqual({ asked: [], loaded: [] })
+  })
+
+  it.fails.each([
+    { name: 'none', targets: [], text: 'components/target-required: a dynamic component needs at least one target.' },
+    { name: 'an unknown one', targets: ['third'], text: 'components/unknown-target: third' }
+  ])('COMPONENTS.CATALOG-6: refused targets write nothing: $name', async ({ targets, text }) => {
+    expect(await createComponent({ name: 'Hero', type: 'dynamic', language: 'test', targets })).toEqual({ status: 'fail', text })
+
+    expect(componentObjects()).toEqual([])
+  })
+
+  it.each([
+    { name: 'one twice', argument: { name: 'Hero', type: 'dynamic', language: 'test', targets: ['first', 'first'] } },
+    { name: 'one with prebuilt', argument: { name: 'Card', type: 'prebuilt', targets: ['first'] } }
+  ])('COMPONENTS.CATALOG-6: refused targets write nothing: $name', async ({ argument }) => {
+    expect(await createComponent(argument)).toEqual({ status: 'fail', text: 'Invalid data' })
+
+    expect(memory.names()).toEqual([])
   })
 })

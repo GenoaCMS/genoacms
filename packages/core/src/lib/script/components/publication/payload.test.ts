@@ -130,6 +130,19 @@ describe('a dynamic component', () => {
   })
 })
 
+describe('an executable\'s encoding and flag', () => {
+  it.fails.each([
+    { name: 'another encoding', members: { encoding: 'hex', platformBound: true } },
+    { name: 'none', members: { platformBound: true } },
+    { name: 'no flag', members: { encoding: 'text' } },
+    { name: 'a text for it', members: { encoding: 'text', platformBound: 'true' } }
+  ])('COMPONENTS.PUBLICATION-4: an executable needs a known encoding and a flag: $name', ({ members }) => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as unknown as Record<string, unknown>
+
+    expect(() => build({}, [{ ...without, ...members } as unknown as ReturnType<typeof bundle>])).toThrow(PublicationPayloadError)
+  })
+})
+
 describe('refusing a payload that would sign a claim nobody made', () => {
   it.each([
     ['a blank publisher', () => buildComponentPublication({ ...subject, publisherId: '  ' }, header(), [bundle()])],

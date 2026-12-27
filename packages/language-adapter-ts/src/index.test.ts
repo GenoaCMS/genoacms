@@ -157,3 +157,38 @@ describe('the adapter itself', () => {
     expect(adapter.platforms).toContain('web-esmodule')
   })
 })
+
+describe('a platform', () => {
+  const PLATFORM = 'web-esmodule'
+  const HEADING = shapeOf(attribute('a', 'heading', 'string'))
+  const SIGNATURE = [
+    'export default function component (',
+    '  heading: string,',
+    '  __genoaNet: (url: string, init?: unknown) => Promise<unknown>,',
+    '  bridge: { fetch: (url: string, init?: unknown) => Promise<unknown> } = __genoaBridge(__genoaNet),',
+    '  dom: { element: (tag: string) => Element, text: (value: string) => Text, fragment: () => DocumentFragment },',
+    '  passthrough: Record<string, unknown> = {}',
+    ') {'
+  ].join('\n')
+
+  const compiled = async (body: string): Promise<{ platformBound?: boolean }> => await adapter.compileBundle({
+    body,
+    shape: HEADING,
+    platform: PLATFORM,
+    ceilings: { fuel: 1_000_000, depth: 100, allocation: 10_000_000 },
+    fetchOrigins: []
+  }) as { platformBound?: boolean }
+
+  it.fails('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
+    expect((await compiled('return heading')).platformBound).toBe(true)
+    expect((await compiled('return eval(heading)')).platformBound).toBe(true)
+  })
+
+  it.fails('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
+    const signature = await adapter.emitSignature({ shape: HEADING, platform: PLATFORM } as never)
+    const analysis = await adapter.analyze({ body: 'return eval(heading)', shape: HEADING, platform: PLATFORM, fetchOrigins: [] } as never)
+
+    expect(signature).toEqual({ text: SIGNATURE, diagnostics: [] })
+    expect(analysis.diagnostics).toEqual([expect.objectContaining({ rule: 'SAST-01', severity: 'fatal', line: 1, column: 8 })])
+  })
+})

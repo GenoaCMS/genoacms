@@ -9,6 +9,7 @@ import { testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
 import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
 import { storeComponent, storePublishedComponent, storeComposition, headerPath, definitionPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { createTestLanguage, storeTargets, targetOf, type TestLanguage } from '#lib/script/testing/testLanguage.js'
 import { handle, useTool, callTool } from '#lib/script/testing/mcp.js'
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 import { collections } from '../../../../genoa.config/collections'
@@ -16,11 +17,22 @@ import { collections } from '../../../../genoa.config/collections'
 vi.setConfig({ testTimeout: 60_000 })
 
 const lock = vi.hoisted(() => ({ locked: false }))
+const testLanguage = vi.hoisted(() => ({ current: undefined as unknown }))
+vi.mock('$app/server', () => ({
+  command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
+  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
+  getRequestEvent: () => ({ locals: { auth: person } })
+}))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { switchedHost } = await import('#lib/script/testing/languages.js')
+  const { withTestLanguage } = await import('#lib/script/testing/testLanguage.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
-  return { host: withDeclarations(host) }
+  const declared = withDeclarations(host)
+  const tested = withTestLanguage(declared, () => (testLanguage.current as TestLanguage).adapter)
+  return { host: switchedHost(() => testLanguage.current !== undefined ? tested : declared) }
 })
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
@@ -115,6 +127,7 @@ beforeEach(() => {
   memoryDatabase.clear()
   clearDeclarations()
   lock.locked = false
+  testLanguage.current = undefined
   records = []
   setLoggingAdapter({ write: async (record) => { records.push(record) } })
   storePublishedComponent(card)
@@ -426,5 +439,27 @@ describe('webhook URLs of a composition', () => {
 
     const refused = await entriesOf(async () => { await set('https://other.test/h').catch(() => {}) })
     expect(refused).toMatchObject([{ action: 'composition.webhook-urls', target: { composition: 'home' }, outcome: 'failed', error: 'compositions/webhook-origin-not-allowed' }])
+  })
+})
+
+describe('targets of a component', () => {
+  const uid = source.uid
+
+  it.fails.each([
+    { action: 'component.target.add', command: 'addComponentTarget', held: { first: targetOf('one') } },
+    { action: 'component.target.remove', command: 'removeComponentTarget', held: { first: targetOf('one'), second: targetOf('two') } }
+  ])('ACTIVITY.RECORD-1: changing targets is recorded: $action', async ({ action, command, held }) => {
+    testLanguage.current = createTestLanguage()
+    const commands = await service('/src/routes/(admin)/components/editor/[componentId]/targets.remote')
+    const change = async (version: string): Promise<Parsed> => await commands[command]({ uid, target: 'second', version })
+    const target = { component: uid, target: 'second' }
+    storeTargets(uid, held)
+    const stale = sourceVersion(uid)
+    storeTargets(uid, held)
+
+    const failed = await entriesOf(async () => await change(stale))
+    expect(failed).toMatchObject([{ action, target, outcome: 'failed', error: 'conflict/modified-since' }])
+
+    await expectSucceeded(async () => await change(sourceVersion(uid)), action, target)
   })
 })

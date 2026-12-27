@@ -764,3 +764,35 @@ describe('the languages stanza', () => {
     expect(await issuesOf(config, 'development', second)).toEqual([duplicate(1, 'fake-other-language'), duplicate(2, 'fake-language')])
   })
 })
+
+const PLATFORMS_REASON = 'platforms must be a non-empty array of distinct non-empty strings'
+
+const platformDescriptor = (platforms: string): string =>
+  `{ kind: 'language', language: 'other', ${platforms}runtime: 'fake-other-language/runtime' }`
+
+describe('the platforms of a language descriptor', () => {
+  it.fails.each([
+    { name: 'none', platforms: '' },
+    { name: 'an empty list', platforms: 'platforms: [], ' },
+    { name: 'an empty string in it', platforms: "platforms: ['web-esmodule', ''], " },
+    { name: 'one twice', platforms: "platforms: ['wasm', 'wasm'], " },
+    { name: 'a string', platforms: "platforms: 'wasm', " }
+  ])('CONFIG.LOADER-16: a language descriptor needs platforms: $name', async ({ platforms }) => {
+    const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
+
+    expect(await issuesOf(config, 'development', languagePackage(platformDescriptor(platforms)))).toEqual([{
+      code: 'config/descriptor-invalid',
+      path: 'languages.providers[0].adapter',
+      message: `fake-other-language: ${PLATFORMS_REASON}`
+    }])
+  })
+
+  it.fails("CONFIG.LOADER-17: the manifest holds a language's platforms", async () => {
+    const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
+    const file = project({ config: configSource(config), ...languagePackage(platformDescriptor("platforms: ['second', 'first'], ")) }).file
+
+    const { manifest } = await loadConfig({ file, mode: 'development', onWarning: silent })
+
+    expect((manifest.adapters['fake-other-language'] as { platforms?: unknown }).platforms).toEqual(['second', 'first'])
+  })
+})

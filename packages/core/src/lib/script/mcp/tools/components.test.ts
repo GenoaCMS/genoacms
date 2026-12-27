@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
 import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
 import { publicationIdOf, storeComponent, storePublishedComponent, storeComposition, storeTreePinning, storedHeader, storedDefinition, storedComposition, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
-import { captureConsole } from '#lib/script/testing/host.js'
+import { captureConsole, setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
+import { createTestLanguage, signatureText, storeTargets, targetOf, type TestLanguage } from '#lib/script/testing/testLanguage.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 
@@ -10,13 +11,16 @@ vi.setConfig({ testTimeout: 30_000 })
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-const hosting = vi.hoisted(() => ({ multilingual: false }))
+const hosting = vi.hoisted(() => ({ multilingual: false, testLanguage: undefined as unknown }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
   const { switchedHost, withSecondLanguage } = await import('#lib/script/testing/languages.js')
   const other = { language: 'other', platforms: ['web-esmodule'], emitSignature: () => ({ text: 'other signature', diagnostics: [] }) }
   const multilingual = withSecondLanguage(host, async () => ({ default: { create: () => other } }))
-  return { host: switchedHost(() => hosting.multilingual ? multilingual : host) }
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { withTestLanguage } = await import('#lib/script/testing/testLanguage.js')
+  const tested = withDeclarations(withTestLanguage(host, () => (hosting.testLanguage as TestLanguage).adapter))
+  return { host: switchedHost(() => hosting.testLanguage !== undefined ? tested : hosting.multilingual ? multilingual : host) }
 })
 const policyState = vi.hoisted(() => ({ damaged: false }))
 
@@ -53,6 +57,7 @@ const historyLength = (path: string): number => readFlatted(path)?.history?.leng
 beforeEach(() => {
   policyState.damaged = false
   hosting.multilingual = false
+  hosting.testLanguage = undefined
   memory.clear()
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
@@ -401,5 +406,121 @@ describe('component tools and prop names', () => {
       expect(outcome.isError, type).toBe(true)
       expect(outcome.text.startsWith('components/missing-prop-name:'), outcome.text).toBe(true)
     }
+  })
+})
+
+const WITH_TARGETS = '7d2e8f63-7a5f-4a58-8e1f-2b3c4d5e6f70'
+const coder = principal([...EVERY_PERMISSION], 'agent:coder')
+
+describe('component tools and targets', () => {
+  let records: Array<{ payload: unknown }> = []
+
+  const recordedActions = (): string[] => records.map(record => (record.payload as { payload: { action: string } }).payload.action)
+
+  beforeEach(() => {
+    records = []
+    hosting.testLanguage = createTestLanguage()
+    setLoggingAdapter({ write: async (record) => { records.push(record) } })
+    memory.set(headerPath(WITH_TARGETS), JSON.stringify(header(WITH_TARGETS, 'Ghost', [], 'dynamic')))
+    storeTargets(WITH_TARGETS, { first: targetOf('one') })
+  })
+
+  afterEach(() => { clearLoggingAdapter() })
+
+  it.fails('AGENT.TOOL-31, AGENT.TOOL-5: an agent reads every target and what can be added', async () => {
+    const read = await useTool(coder, 'get_component_source', { uid: WITH_TARGETS })
+
+    expect(read).toEqual({
+      language: 'test',
+      targets: [{ platform: 'first', body: 'one', signature: { text: signatureText('first'), diagnostics: [] } }],
+      platforms: ['second'],
+      version: sourceVersion(WITH_TARGETS)
+    })
+  })
+
+  it.fails('AGENT.TOOL-31: saving a target the component lacks adds it in one step', async () => {
+    const saved = await useTool(coder, 'save_component_source', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second', body: 'two' })
+
+    expect(storedDefinition(WITH_TARGETS).targets).toEqual({ first: targetOf('one'), second: targetOf('two') })
+    expect(saved).toEqual({ version: sourceVersion(WITH_TARGETS), signature: { text: signatureText('second'), diagnostics: [] } })
+    expect(historyLength(definitionHistoryPath(WITH_TARGETS))).toBe(1)
+    expect(recordedActions()).toEqual(['component.source.save'])
+  })
+
+  it.fails.each([
+    {
+      name: 'saving an unknown one',
+      held: { first: targetOf('one') },
+      tool: 'save_component_source',
+      args: { target: 'third', body: 'x' },
+      text: 'components/unknown-target: third'
+    },
+    {
+      name: 'saving without target',
+      held: { first: targetOf('one') },
+      tool: 'save_component_source',
+      args: { body: 'x' },
+      text: 'tools/invalid-arguments: #/target does not match #/required'
+    },
+    {
+      name: 'removing the last',
+      held: { first: targetOf('one') },
+      tool: 'remove_component_target',
+      args: { target: 'first' },
+      text: 'components/target-required: a dynamic component needs at least one target.'
+    },
+    {
+      name: 'removing one it lacks',
+      held: { first: targetOf('one') },
+      tool: 'remove_component_target',
+      args: { target: 'second' },
+      text: 'components/unknown-target: second'
+    }
+  ])('AGENT.TOOL-31, AGENT.ENDPOINT-4: refusals of targets: $name', async ({ held, tool, args, text }) => {
+    storeTargets(WITH_TARGETS, held)
+    const before = memory.snapshot()
+
+    const outcome = await callTool(coder, tool, { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), ...args })
+
+    expect(outcome).toMatchObject({ isError: true, text })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it.fails('AGENT.TOOL-31: removing a target takes it out in one step', async () => {
+    storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
+
+    const removed = await useTool(coder, 'remove_component_target', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second' })
+
+    expect(removed).toEqual({ version: sourceVersion(WITH_TARGETS) })
+    expect(storedDefinition(WITH_TARGETS).targets).toEqual({ first: targetOf('one') })
+    expect(historyLength(definitionHistoryPath(WITH_TARGETS))).toBe(1)
+    expect(recordedActions()).toEqual(['component.target.remove'])
+  })
+
+  it.fails('AGENT.TOOL-3, AGENT.TOOL-31: a component is created with targets', async () => {
+    const created = await useTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['second', 'first'] })
+
+    expect(storedDefinition(created.uid).targets).toEqual({ first: targetOf(''), second: targetOf('') })
+  })
+
+  it.fails('AGENT.TOOL-3, AGENT.TOOL-31: a component is not created with an unknown target', async () => {
+    const before = memory.snapshot()
+
+    const outcome = await callTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['third'] })
+
+    expect(outcome).toMatchObject({ isError: true, text: 'components/unknown-target: third' })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it.fails('AGENT.TOOL-31, AGENT.TOOL-17: removing a target needs components:code', async () => {
+    storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
+    const lacking = principal(EVERY_PERMISSION.filter(permission => permission !== 'components:code'), 'agent:coder')
+    const before = memory.snapshot()
+
+    const outcome = await callTool(lacking, 'remove_component_target', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second' })
+
+    expect(outcome.isError).toBe(true)
+    expect(outcome.text.startsWith('permission-denied:'), outcome.text).toBe(true)
+    expect(memory.snapshot()).toEqual(before)
   })
 })
