@@ -506,21 +506,21 @@ Read a decision's reasons before changing a statement it names.
 
 | # | Decision | Statements | |
 | :-- | :-- | :-- | :-- |
-| D-11 | A page may only introduce published components | PUBLICATION-7 | [why](pages.background.md#d-11) |
-| D-14 | A screen reads each object once, and waits only for what it renders first | PAGE-13, PUBLICATION-7, CODE-2, CATALOG-7 | [why](pages.background.md#d-14) |
-| D-15 | Changing the preview URL leaves the stored nodes untouched | PAGE-6 | [why](pages.background.md#d-15) |
-| D-24 | Only a reference that a save adds is checked | PAGE-14 | [why](pages.background.md#d-24) |
-| D-25 | Whoever opens a node sees the documents it references whole | PAGE-15, PAGE-17 | [why](pages.background.md#d-25) |
-| D-26 | Documents are picked through the collection listing | PAGE-16 | [why](pages.background.md#d-26) |
-| D-27 | Webhook URLs belong to the page, and to whoever publishes it | PAGE-18, TREE-6 | [why](pages.background.md#d-27) |
-| D-28 | Only a publisher sees a page's webhook URLs | PAGE-18 | [why](pages.background.md#d-28) |
-| D-35 | A preview URL is empty, `http:` or `https:`, both when saved and when framed | PAGE-6, PREVIEW-2 | [why](pages.background.md#d-35) |
-| D-37 | Edits change a working copy in the browser, and a save stores it whole | PAGE-19 | [why](pages.background.md#d-37) |
-| D-38 | Going to another node asks the server for nothing but its referenced documents | PAGE-3, PAGE-15, PAGE-16, PAGE-19 | [why](pages.background.md#d-38) |
-| D-39 | Leaving with unsaved edits asks first; undo takes unsaved steps before saved ones | PAGE-20 | [why](pages.background.md#d-39) |
-| D-40 | Moving, duplicating and pasting change the working copy, and the server checks the whole on save | PAGE-21 | [why](pages.background.md#d-40) |
-| D-41 | All ordered lists share one sortable control, and picking keeps their order | PAGE-16, PAGE-22 | [why](pages.background.md#d-41) |
-| D-42 | A node is told apart by an automatic summary, not by a label the author writes | PAGE-23 | [why](pages.background.md#d-42) |
+| D-11 | A page may only introduce published components | PUBLICATION-7 | [why](compositions.background.md#d-11) |
+| D-14 | A screen reads each object once, and waits only for what it renders first | PAGE-13, PUBLICATION-7, CODE-2, CATALOG-7 | [why](compositions.background.md#d-14) |
+| D-15 | Changing the preview URL leaves the stored nodes untouched | PAGE-6 | [why](compositions.background.md#d-15) |
+| D-24 | Only a reference that a save adds is checked | PAGE-14 | [why](compositions.background.md#d-24) |
+| D-25 | Whoever opens a node sees the documents it references whole | PAGE-15, PAGE-17 | [why](compositions.background.md#d-25) |
+| D-26 | Documents are picked through the collection listing | PAGE-16 | [why](compositions.background.md#d-26) |
+| D-27 | Webhook URLs belong to the page, and to whoever publishes it | PAGE-18, TREE-6 | [why](compositions.background.md#d-27) |
+| D-28 | Only a publisher sees a page's webhook URLs | PAGE-18 | [why](compositions.background.md#d-28) |
+| D-35 | A preview URL is empty, `http:` or `https:`, both when saved and when framed | PAGE-6, PREVIEW-2 | [why](compositions.background.md#d-35) |
+| D-37 | Edits change a working copy in the browser, and a save stores it whole | PAGE-19 | [why](compositions.background.md#d-37) |
+| D-38 | Going to another node asks the server for nothing but its referenced documents | PAGE-3, PAGE-15, PAGE-16, PAGE-19 | [why](compositions.background.md#d-38) |
+| D-39 | Leaving with unsaved edits asks first; undo takes unsaved steps before saved ones | PAGE-20 | [why](compositions.background.md#d-39) |
+| D-40 | Moving, duplicating and pasting change the working copy, and the server checks the whole on save | PAGE-21 | [why](compositions.background.md#d-40) |
+| D-41 | All ordered lists share one sortable control, and picking keeps their order | PAGE-16, PAGE-22 | [why](compositions.background.md#d-41) |
+| D-42 | A node is told apart by an automatic summary, not by a label the author writes | PAGE-23 | [why](compositions.background.md#d-42) |
 
 ## Scenarios
 

@@ -20,8 +20,8 @@ flowchart LR
   build -->|page.built, TREE-6| webhooks[Webhooks]
   copy[Working copy, in the browser] -->|signed drafts under a grant, PREVIEW-3| site
   tree --> site[Consuming site, with the SDK]
-  click entry "pages.md"
-  click copy "pages.md"
+  click entry "compositions.md"
+  click copy "compositions.md"
   click webhooks "../webhooks.md"
   click site "../sdk.md"
 ```

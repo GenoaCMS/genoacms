@@ -18,7 +18,7 @@ flowchart LR
   registrar[Registrar screens] & agent[Agent tools] --> catalog[Catalog: register, read, save, delete]
   catalog -->|one header per component, CATALOG-1| headers[(headers)]
   catalog -->|refuses to delete a component in use, CATALOG-10| pages[Pages]
-  click pages "pages.md"
+  click pages "compositions.md"
   click agent "../agent-access.md"
 ```
 

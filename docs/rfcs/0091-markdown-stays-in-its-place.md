@@ -6,7 +6,7 @@ status: auditing
 commits: [7151faf5, 0cf4df99, 8c07fd36]
 audit: []
 depends: []
-architecture: [architecture/collections.md, architecture/components/build-and-preview.md, architecture/components/pages.md]
+architecture: [architecture/collections.md, architecture/components/build-and-preview.md, architecture/components/compositions.md]
 changes: [COLLECTIONS.EDITOR-10 compatible, COMPONENTS.TREE-3 breaking, COMPONENTS.PAGE-24 added]
 written-against: 969f7ff4
 commit-subject: "fix(core): markdown stays in its place (RFC-0091)"
@@ -78,7 +78,7 @@ Only the row of `markdown` changes:
 A signed draft (COMPONENTS.PREVIEW-3) holds the same value as the built tree. A published page keeps what it has until it is
 built again.
 
-### `architecture/components/pages.md`
+### `architecture/components/compositions.md`
 
 #### COMPONENTS.PAGE-24 · Editing a markdown attribute
 

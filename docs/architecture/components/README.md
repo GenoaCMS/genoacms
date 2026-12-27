@@ -37,7 +37,7 @@ flowchart LR
   liquid -.->|modules that run there| site
   click catalog "catalog.md"
   click publication "publication.md"
-  click pages "pages.md"
+  click pages "compositions.md"
   click build "build-and-preview.md"
   click agent "../agent-access.md"
   click site "../sdk.md"
@@ -50,7 +50,7 @@ flowchart LR
 | :-- | :-- | :-- |
 | [Component catalog](catalog.md) | CATALOG | 15 |
 | [Component code and publication](publication.md) | CODE, HISTORY, PUBLICATION | 15 |
-| [Pages and the page editor](pages.md) | PAGE | 24 |
+| [Pages and the page editor](compositions.md) | PAGE | 24 |
 | [Building and previewing a page](build-and-preview.md) | TREE, PREVIEW | 10 |
 
 ### Use cases
@@ -84,12 +84,12 @@ flowchart LR
 | J-2 | Code a dynamic component | User | [J-2a](publication.md#componentsj-2a--a-user-codes-a-dynamic-component) A user codes a dynamic component<br/>[J-2b](publication.md#componentsj-2b--a-user-leaves-the-code-editor-with-unsaved-changes) A user leaves the code editor with unsaved changes<br/>[J-2c](publication.md#componentsj-2c--two-editors-save-the-same-body) Two editors save the same body |
 | J-3 | Publish a component | User, Consuming site | [J-3a](publication.md#componentsj-3a--a-user-publishes-a-dynamic-component) A user publishes a dynamic component<br/>[J-3b](publication.md#componentsj-3b--the-language-adapter-refuses-the-body) The language adapter refuses the body<br/>[J-3c](publication.md#componentsj-3c--a-user-publishes-a-prebuilt-component) A user publishes a prebuilt component<br/>[J-3d](publication.md#componentsj-3d--publishing-refuses-a-component-with-an-unqualified-prop-name) Publishing refuses a component with an unqualified prop name |
 | J-4 | Delete a component | User | [J-4a](catalog.md#componentsj-4a--a-user-deletes-a-component) A user deletes a component<br/>[J-4b](catalog.md#componentsj-4b--a-published-page-pins-the-component) A published page pins the component<br/>[J-4c](catalog.md#componentsj-4c--a-user-deletes-several-components-at-once) A user deletes several components at once |
-| J-5 | Compose a page | User | [J-5a](pages.md#componentsj-5a--a-user-creates-a-page-from-a-published-component) A user creates a page from a published component<br/>[J-5b](pages.md#componentsj-5b--a-user-composes-the-pages-nodes) A user composes the page's nodes<br/>[J-5c](pages.md#componentsj-5c--a-user-undoes-and-redoes-a-page) A user undoes and redoes a page<br/>[J-5d](pages.md#componentsj-5d--a-user-references-documents-on-a-page) A user references documents on a page<br/>[J-5e](pages.md#componentsj-5e--an-author-edits-a-working-page-draft-across-nodes-and-saves-in-one-round-trip) An author edits a working page draft across nodes and saves in one round trip |
+| J-5 | Compose a page | User | [J-5a](compositions.md#componentsj-5a--a-user-creates-a-page-from-a-published-component) A user creates a page from a published component<br/>[J-5b](compositions.md#componentsj-5b--a-user-composes-the-pages-nodes) A user composes the page's nodes<br/>[J-5c](compositions.md#componentsj-5c--a-user-undoes-and-redoes-a-page) A user undoes and redoes a page<br/>[J-5d](compositions.md#componentsj-5d--a-user-references-documents-on-a-page) A user references documents on a page<br/>[J-5e](compositions.md#componentsj-5e--an-author-edits-a-working-page-draft-across-nodes-and-saves-in-one-round-trip) An author edits a working page draft across nodes and saves in one round trip |
 | J-6 | Build a page | User, Consuming site | [J-6a](build-and-preview.md#componentsj-6a--a-user-builds-a-page-and-a-consuming-site-reads-it) A user builds a page, and a consuming site reads it<br/>[J-6b](build-and-preview.md#componentsj-6b--a-user-builds-a-page-that-lists-webhook-urls-and-every-consuming-site-is-told) A user builds a page that lists webhook URLs, and every consuming site is told<br/>[J-6c](build-and-preview.md#componentsj-6c--a-webhook-fails-and-the-build-succeeds-and-says-so) A webhook fails, and the build succeeds and says so |
-| J-7 | Delete pages | User | [J-7a](pages.md#componentsj-7a--a-user-deletes-pages) A user deletes pages |
-| J-8 | Set a page's webhooks | User | [J-8a](pages.md#componentsj-8a--a-publisher-sets-a-pages-webhook-urls) A publisher sets a page's webhook URLs<br/>[J-8b](pages.md#componentsj-8b--a-url-whose-origin-the-policy-does-not-list-is-refused) A URL whose origin the policy does not list is refused |
+| J-7 | Delete pages | User | [J-7a](compositions.md#componentsj-7a--a-user-deletes-pages) A user deletes pages |
+| J-8 | Set a page's webhooks | User | [J-8a](compositions.md#componentsj-8a--a-publisher-sets-a-pages-webhook-urls) A publisher sets a page's webhook URLs<br/>[J-8b](compositions.md#componentsj-8b--a-url-whose-origin-the-policy-does-not-list-is-refused) A URL whose origin the policy does not list is refused |
 | J-9 | Preview a saved page | User, Consuming site | [J-9a](build-and-preview.md#componentsj-9a--a-user-sees-the-page-in-the-consuming-site-while-editing-it) A user sees the page in the consuming site while editing it<br/>[J-9b](build-and-preview.md#componentsj-9b--no-draft-can-be-built-or-the-site-refuses-one) No draft can be built, or the site refuses one<br/>[J-9c](build-and-preview.md#componentsj-9c--a-preview-url-that-is-not-http-or-https-or-that-holds-credentials-is-refused-and-one-stored-is-not-framed) A preview URL that is not `http:` or `https:`, or that holds credentials, is refused, and one stored is not framed |
-| J-10 | Organize a page's node tree | User | [J-10a](pages.md#componentsj-10a--an-author-duplicates-and-moves-a-node-through-the-tree-outline) An author duplicates and moves a node through the tree outline |
+| J-10 | Organize a page's node tree | User | [J-10a](compositions.md#componentsj-10a--an-author-duplicates-and-moves-a-node-through-the-tree-outline) An author duplicates and moves a node through the tree outline |
 
 ### Where things are stored
 

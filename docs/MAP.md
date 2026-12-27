@@ -553,30 +553,30 @@ flowchart LR
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-2 · Creating a page | unit, e2e | COMPONENTS.J-5a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-3 · Opening a page | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-4 · Editing a node | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5d, COMPONENTS.J-5e | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-5 · Adding a child node | unit, e2e | COMPONENTS.J-5b | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-6 · The preview URL and files | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-9c | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-7 · Undoing and redoing a page | unit, e2e | COMPONENTS.J-5c | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-8 · Deleting pages | unit, e2e | COMPONENTS.J-7a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-9 · Pages and the components they use | unit, e2e | COMPONENTS.J-6a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-10 · Page permissions | unit | COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-11 · Page names | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-12 · Editing a link | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-13 · Opening a page reads each object once | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-14 · Saving document references | unit, e2e | COMPONENTS.J-5d, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-15 · Reading the referenced documents | unit | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-16 · Picking documents | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-17 · The referenced documents in the node editor | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-18 · A page's webhook URLs | unit, e2e | COMPONENTS.J-8a, COMPONENTS.J-8b | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-24 · Editing a markdown attribute | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
+| COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-2 · Creating a page | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-3 · Opening a page | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-4 · Editing a node | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5d, COMPONENTS.J-5e | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-5 · Adding a child node | unit, e2e | COMPONENTS.J-5b | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-6 · The preview URL and files | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-9c | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-7 · Undoing and redoing a page | unit, e2e | COMPONENTS.J-5c | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-8 · Deleting pages | unit, e2e | COMPONENTS.J-7a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-9 · Pages and the components they use | unit, e2e | COMPONENTS.J-6a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-10 · Page permissions | unit | COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-11 · Page names | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-12 · Editing a link | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-13 · Opening a page reads each object once | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-14 · Saving document references | unit, e2e | COMPONENTS.J-5d, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-15 · Reading the referenced documents | unit | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-16 · Picking documents | unit, e2e | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-17 · The referenced documents in the node editor | unit, e2e | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-18 · A page's webhook URLs | unit, e2e | COMPONENTS.J-8a, COMPONENTS.J-8b | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.PAGE-24 · Editing a markdown attribute | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -1050,7 +1050,7 @@ flowchart LR
   click doc5 "architecture/collections.md"
   click doc6 "architecture/components/build-and-preview.md"
   click doc7 "architecture/components/catalog.md"
-  click doc8 "architecture/components/pages.md"
+  click doc8 "architecture/components/compositions.md"
   click doc9 "architecture/components/publication.md"
   click doc10 "architecture/contracts/authentication.md"
   click doc11 "architecture/contracts/database.md"

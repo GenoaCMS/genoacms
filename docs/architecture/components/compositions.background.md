@@ -4,7 +4,7 @@ type: background
 
 # Pages and the page editor: background
 
-Why [`pages.md`](pages.md) is as it is, and how it came to be. Nothing here is normative.
+Why [`compositions.md`](compositions.md) is as it is, and how it came to be. Nothing here is normative.
 
 ## Reasons
 
