@@ -2,8 +2,8 @@
 type: rfc
 number: 99
 title: Running WebAssembly on a site
-status: draft
-commits: []
+status: auditing
+commits: [ace288b1, 1392028f]
 audit: []
 depends: [96, 98]
 architecture: [architecture/sdk.md, architecture/wasm.md]

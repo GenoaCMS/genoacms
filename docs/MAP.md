@@ -902,13 +902,13 @@ flowchart LR
 | SDK.RENDER-1 · Rendering a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-2 · Running a dynamic component | unit | LIQUID.J-1a, SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RENDER-4 · Other runtimes (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RENDER-5 · Running a WebAssembly build (new) | integration | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-4 · Other runtimes | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-5 · Running a WebAssembly build | integration | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-1 · Resolving a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-2 · The prebuilt components a composition needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-3 · Resolving documents | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-4 · Reading a composition by name | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RESOLVE-5 · Which build a node gets (new) | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-5 · Which build a node gets | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SECRETS.DEVSTORE-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |

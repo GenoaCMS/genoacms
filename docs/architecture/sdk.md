@@ -3,7 +3,7 @@ type: architecture
 title: Consumer SDK
 namespace: SDK
 codes: [INIT, READ, PUBLICATION, RESOLVE, RENDER, FRAMEWORK, PREVIEW]
-verified: 7584051c
+verified: 1392028f
 ---
 
 # Consumer SDK
@@ -93,6 +93,7 @@ flowchart LR
 ```ts
 interface RenderingOptions {
   components?: PrebuiltComponents | ComponentRenderer   // RENDER-1, RENDER-3
+  runtimes?: Record<string, RuntimeFunction>            // by platform, RENDER-4
   grants?: Grants                                       // INIT-2
   loader?: ModuleLoader                                 // RENDER-2
 }
@@ -101,7 +102,7 @@ interface ReadingOptions extends RenderingOptions {
   rootPublicKey: Uint8Array
   storage: Source                                       // READ-1
   documents?: Record<string, (id: string) => Promise<unknown>>   // RESOLVE-3
-  platforms?: readonly string[]                         // PUBLICATION-1
+  platforms?: readonly string[]                         // RESOLVE-5, PUBLICATION-1
   minimumRegistrySequence?: number                      // signing.md SIGNING.VERIFY-2
 }
 
@@ -131,6 +132,7 @@ interface ReadingGenoa extends Genoa {
 | Reading hoist | `rootPublicKey` and `storage` are given | A `Verifier` of them reads and verifies the key manifest before the hoist answers |
 | Rendering hoist | Neither is given | Nothing is read, and the answer has no `composition`, `verifier` or `preview` |
 | Half configured | Only one of the two is given | Rejects with `TypeError: rootPublicKey and storage are given together or not at all` |
+| Runtimes twice | `runtimes` beside a renderer | Rejects as RENDER-4 says |
 | Manifest unreadable | Reading it throws (READ-1) | Rejects with that error, `UnreachableError('registry-absent')` when there is none |
 | Manifest refused | It does not verify (`signing.md` SIGNING.VERIFY-2, SIGNING.VERIFY-3) | Rejects with an `Error` whose message is the refusal's reason |
 
@@ -163,7 +165,7 @@ none of them.
 object for that call: the call's keys win, and every other hoisted key stays. The hoisted object is
 not changed. No other grant differs between calls.
 
-`document` is only what a dynamic component receives. It does not choose the document a mount host is
+`document` is only what a dynamic component receives, and the function that shows a build for another platform (RENDER-4). It does not choose the document a mount host is
 made in (RENDER-3).
 
 - Test: `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/execute/renderer.test.ts`
@@ -264,9 +266,9 @@ shown:
 | each executable then has an `encoding` of `text` or `base64` | `executable-unknown-encoding` |
 | and a boolean `platformBound` | `executable-missing-platform-bound` |
 | `uid`, `publicationId` and, when given, `type` equal the pin's | `publication-wrong-component: …`, `publication-wrong-publication: …`, `publication-wrong-type: …` |
-| a dynamic one has a bundle for one of the verifier's `platforms` (default `['web-esmodule']`), the first in its own order | `publication-unsupported-platform: this SDK runs <platforms>, and this publication was built for <platforms>` |
+| a dynamic one has a bundle for one of the verifier's `platforms` (default `['web-esmodule']`) | `publication-unsupported-platform: this SDK runs <platforms>, and this publication was built for <platforms>` |
 
-A valid answer carries the publication, and the bundle selected when it is dynamic.
+A valid answer carries the publication, and when it is dynamic the bundle for the first of the verifier's `platforms` that it has.
 
 - Test: `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/publication.test.ts`
 - Level: unit
@@ -323,7 +325,7 @@ interface ResolvedDynamicNode extends ResolvedNodeBase {
   type: 'dynamic'
   values: ResolvedValue[]                 // in parameter order (PUBLICATION-2)
   slots: number[]                         // the indices of `values` that hold child nodes
-  executable: PublishedExecutable
+  executable: PublishedExecutable         // the build RESOLVE-5 chooses
 }
 
 type ResolvedNode = ResolvedPrebuiltNode | ResolvedDynamicNode
@@ -348,6 +350,7 @@ Resolution refuses the composition with the first fault in depth-first compositi
 | A node was never published | `node-unpublished: …` |
 | Nothing is published at a pin | `node-publication-absent: …` |
 | PUBLICATION-1 or PUBLICATION-2 refuses a publication | its reason |
+| A node gets no build (RESOLVE-5) | `publication-unsupported-platform: …`. It names the platforms of the hoist, or under a dynamic node, when the publication has a build for one of them, the platform of that node's build |
 | The node holds no value for a parameter | `node-missing-attribute: …` |
 
 A failure to read a document fails the whole resolution (RESOLVE-4). The package root exports no
@@ -360,7 +363,8 @@ function that resolves a tree on its own.
 
 `componentsUsed(root)` lists the publication names of a resolved tree, each once, in the order first
 met. It descends into the values that each node's `slots` lists, and into no other value.
-`missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks. Whether a
+`missingComponents(root, supplied)` lists those of prebuilt nodes that `supplied` lacks, and leaves out what stands below a node whose build is for another platform than
+`web-esmodule` (RENDER-4). Whether a
 value is a slot is told by `slots` alone, never by what the value holds.
 
 - Test: `packages/sdk/src/execute/resolve.test.ts`
@@ -373,7 +377,7 @@ when absent. A tree may hold a reference (READ-3) into a collection that `docume
 a tree is refused before any publication is requested or any resolver called. The reason is
 `document-resolver-missing: '<collection>', …`, each such collection once, in depth-first composition
 order. Every reference the tree holds is then resolved at once, with the publications (RESOLVE-1), each
-`collection` and `id` once, by calling that collection's resolver with the `id`. A resolver
+`collection` and `id` once, by calling that collection's resolver with the `id`. A hoist with more platforms than `web-esmodule` does both later, and for fewer references (RESOLVE-5). A resolver
 answering `undefined` leaves the reference out. A resolver that rejects fails the composition as RESOLVE-4
 says. A resolver that throws instead of returning a promise is treated as one that rejects. Refusals
 and failures surface in depth-first composition order, as in RESOLVE-1.
@@ -433,9 +437,8 @@ A node with a build for another platform than `web-esmodule`, and every node bel
 none of them up, and asks for no function for their collections. So a hoist with more platforms than `web-esmodule` knows only after reading the publications which
 functions it needs: it refuses a missing one then, and calls the others after that.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/resolve.test.ts`, `packages/sdk/src/hoist.test.ts`, `packages/sdk/src/preview/channel.test.ts`
 - Level: unit
-- State: new (no RFC yet)
 
 ### Rendering
 
@@ -461,12 +464,13 @@ type Rendered =
 `{ ok: false }` with the composition's `reason`. The hoisted `components` are either a record of functions
 by publication name, or a renderer (RENDER-3).
 
-Before anything renders, a composition is refused in either of these cases:
+Before anything renders, a composition is refused in any of these cases:
 
 | Case | Reason |
 | :-- | :-- |
 | A record supplies something other than a function | `component-not-a-function: '<name>' is <type>` |
 | A prebuilt component is not supplied | `component-not-supplied: this composition uses '<name>', …` |
+| Nothing shows a platform of the composition | `runtime-not-registered: <platform>` (RENDER-4) |
 
 A function of a record is called with one props object keyed by its attributes' prop names (PUBLICATION-2),
 `{}` when it has none. Each prop that `slots` lists holds its children rendered first, in order, and
@@ -476,7 +480,7 @@ in parameter order, slots rendered the same way, followed by the reserved argume
 When a node carries `nodeUid` and renders to a DOM `Element`, that element gets the attribute
 `data-genoa-node` with its value. Nothing is wrapped around it, and without `nodeUid` nothing is added.
 
-The SDK itself calls a record's functions and dynamic components. Such a node is left out, with
+The SDK itself calls a record's functions, those of `runtimes`, and dynamic components. Such a node is left out, with
 nothing in its place, when its component:
 
 - throws (`component-threw: <error>`)
@@ -489,7 +493,7 @@ is the framework's to handle (FRAMEWORK-1, FRAMEWORK-2). `onfailure` is called f
 `failures` holds those met before the promise resolved.
 
 `renderResolved(root, options)` renders a resolved node outside a hoist. Its options are
-`components` (a record), `passthrough`, `document`, `fetch` (a function, no network when absent) and
+`components` (a record), `runtimes`, `passthrough`, `document`, `fetch` (a function, no network when absent) and
 `loader`. The package root exports no function that reads or resolves and renders in one call.
 
 - Test: `packages/sdk/src/execute/render.test.ts`, `packages/sdk/src/execute/renderer.test.ts`
@@ -518,7 +522,7 @@ composition its own hoist read, or one received from its own server.
 
 #### SDK.RENDER-3 · The renderer contract
 
-A framework takes part by implementing one function, `mount`. `@genoacms/sdk` imports no framework,
+A framework takes part by implementing one function, `mount`, and a second one if its components can show builds for other platforms (RENDER-4). `@genoacms/sdk` imports no framework,
 and depends on none.
 
 ```ts
@@ -527,6 +531,14 @@ type Unmount = () => void
 interface ComponentRenderer<C = unknown> {
   components: Readonly<Record<string, C>>        // by publication name
   mount: (component: C, node: ResolvedPrebuiltNode, host: Element, view: CompositionView<C>) => Unmount | void
+  runtimes?: Readonly<Record<string, C>>         // by platform
+  mountRuntime?: (component: C, props: RuntimeProps, host: Element, view: CompositionView<C>) => Unmount | void
+}
+
+interface RuntimeProps {
+  node: ResolvedDynamicNode
+  passthrough: Record<string, unknown>
+  onfailure: (failure: NodeFailure) => void
 }
 
 interface CompositionView<C = unknown> {
@@ -541,6 +553,8 @@ type Viewed<C = unknown> =
 
 function defineRenderer<C> (definition: ComponentRenderer<C>): ComponentRenderer<C>
 ```
+
+`defineRenderer` throws `TypeError: runtimes need mountRuntime` for `runtimes` alone. A node of such a platform gets a `host` as a prebuilt one does, and `mountRuntime` is called with it, under the same rules as `mount`.
 
 Only an object `defineRenderer` returned is read as a renderer. Any other `components` is a record of
 functions (RENDER-1).
@@ -595,9 +609,8 @@ Prebuilt components below such a node are the runtime's to supply, so RENDER-1 d
 
 The build was verified like every other (PUBLICATION-1).
 
-- Test: none yet
+- Test: `packages/react/src/composition.test.tsx`, `packages/sdk/src/execute/render.test.ts`, `packages/sdk/src/hoist.test.ts`, `packages/svelte/src/composition.test.ts`, `packages/vue/src/composition.test.ts`
 - Level: unit
-- State: new (no RFC yet)
 
 #### SDK.RENDER-5 · Running a WebAssembly build
 
@@ -636,9 +649,8 @@ function runWasm (node: ResolvedNode, options?: {
 The children of a node run before it, and a prebuilt component's function gets a slot as `Uint8Array[]`. A fault of the outer node rejects with an `Error` whose message is the reason, and a render whose runtime function rejects with it reports that reason as it is (RENDER-1, RENDER-4). One of a node below leaves that node out of its slot, and is given to `onfailure`. A module is compiled once
 for each publication, and each run makes an instance of its own. A site that does not import `@genoacms/sdk/wasm` loads none of it.
 
-- Test: none yet
+- Test: `packages/sdk/src/execute/render.test.ts`, `packages/sdk/src/manifest.test.ts`, `packages/sdk/src/wasm/run.test.ts`
 - Level: integration
-- State: new (no RFC yet)
 
 ### Framework packages
 
@@ -650,17 +662,17 @@ for each publication, and each run makes an instance of its own. A site that doe
 | `@genoacms/react` | `react(components)` | `<GenoaProvider genoa={genoa}>` |
 | `@genoacms/vue` | `vue(components)` | `provideGenoa(genoa)` in `setup` |
 
-Each factory takes the framework's components by publication name and returns a renderer (RENDER-3).
+Each factory takes the framework's components by publication name and returns a renderer (RENDER-3). Its second argument, `{ runtimes }`, takes components by platform (RENDER-4), each mounted with the props `node`, `passthrough` and `onfailure`.
 Its `mount` renders the component into the host with the node's `values` as its props, so that
 `<Children>` works inside it, and its `Unmount` removes it. Each package declares the SDK and its
 framework as peer dependencies. The Svelte package is for Svelte 5, with runes and snippets. Each also
 exports `useGenoaNode` and `useGenoaNodeUid` (PREVIEW-5).
 
-A component that `mount` mounted may throw, itself or in a child it renders with `<Children>`:
+A component that `mount` or `mountRuntime` mounted may throw, itself or in a child it renders with `<Children>`:
 
-- `mount` does not throw that error.
+- Neither throws that error.
 - `view.report`, and so `onfailure`, receives `{ component, reason: 'component-threw: <error>' }`.
-- `component` is that of the node `mount` received.
+- `component` is that of the node it received.
 - The node's `host` stays, holding whatever the framework left in it, and the render is `ok`, for a
   root too.
 - An error of the first rendering is reported during `mount`, so `failures` holds it (RENDER-3).
