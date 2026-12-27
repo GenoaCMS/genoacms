@@ -38,7 +38,7 @@ each key's id, algorithm, digest and moments, and no key; the key is in
 `.genoacms/keys/public/<keyId>.json`.
 *Why:* an ML-DSA-65 public key is 1952 bytes, 2604 in base64, and every entry the registry ever
 held stays in it, so every consumer downloaded every key the instance ever made in order to verify a
-page signed by one of them (F-5). A key file never changes once written, so a consumer caches it
+composition signed by one of them (F-5). A key file never changes once written, so a consumer caches it
 without expiry, and only the manifest, which changes on every rotation, has to be fetched fresh.
 *Cost:* a verifier makes one more request per key it has not seen, after the manifest and before
 the first signature it checks with that key.
@@ -150,10 +150,10 @@ of those 60 s do not verify (VERIFY-1). A derived key stays in memory for the li
 
 ### D-15
 
-**Where a page webhook may be sent is a list of its own in the policy (POLICY-1).** Not
+**Where a composition webhook may be sent is a list of its own in the policy (POLICY-1).** Not
 `fetchOrigins`, and not a setting of the webhooks screen.
 *Why:* the server sends the request from inside the deployment, to a URL a publisher typed into an
-unsigned page entry, so the list is the bound on where the deployment's network can be reached from
+unsigned composition entry, so the list is the bound on where the deployment's network can be reached from
 the CMS (SSRF), and belongs with the other bounds the root signs. `fetchOrigins` says where a
 component's code may reach from a visitor's browser: another party, another risk, and a component
 compiled against it carries the list in its signed bundle.
@@ -164,7 +164,7 @@ the policy; and a core older than RFC-0065 reads a policy saved with the member 
 
 ### D-16
 
-**Delegated preview grants reuse `ML-DSA-65` and expire in 10 minutes (ENVELOPE-1, `sdk.md` SDK.PREVIEW-4).** The browser generates an ephemeral `ML-DSA-65` keypair in memory, and the server signs its public key in `genoacms.previewGrant.v1` scoped to one page for 10 minutes (SDK ceiling 15 minutes).
+**Delegated preview grants reuse `ML-DSA-65` and expire in 10 minutes (ENVELOPE-1, `sdk.md` SDK.PREVIEW-4).** The browser generates an ephemeral `ML-DSA-65` keypair in memory, and the server signs its public key in `genoacms.previewGrant.v1` scoped to one composition for 10 minutes (SDK ceiling 15 minutes).
 *Why:* Both core and `@genoacms/sdk` already ship `@noble/post-quantum` (`ML-DSA-65`), where key generation, signing, and verification take only a few milliseconds in JS. Reusing `ML-DSA-65` keeps end-to-end post-quantum verification with zero new algorithms, zero Web Crypto browser quirks, and no shared secret in consuming sites.
 *Cost:* A grant carries a 2604-character base64 public key plus its subordinate signature in the preview channel, and the editor refreshes the grant every ~9 minutes while open.
 

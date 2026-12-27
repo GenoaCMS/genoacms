@@ -38,7 +38,7 @@ take effect at the next call.
 ### D-4
 
 **Tools are made for an agent, not copied from the forms (TOOL-2 to TOOL-16).** A component's
-attributes are an ordered list from which core derives `attributes` and `attributeOrder`. A page is
+attributes are an ordered list from which core derives `attributes` and `attributeOrder`. A composition is
 changed one node at a time, by a tool per kind of change, each naming the permission of what it
 alters.
 *Why:* the forms send whole objects the browser assembled (COMPONENTS.F-5, COMPONENTS.F-6). An agent assembling a node or
@@ -59,7 +59,7 @@ taken from the agent.
 
 **Every save is conditional on the version it was read at (TOOL-1).** Read tools return the
 storage version of the object; write tools require it back and write with `ifVersion`.
-*Why:* an agent and a person editing one page would otherwise overwrite each other silently, and
+*Why:* an agent and a person editing one composition would otherwise overwrite each other silently, and
 the later save's undo step would be computed against a state its author never saw (COMPONENTS.F-11). The
 storage contract already offers conditional writes (`contracts/storage.md` CONTRACT.STORAGE-6).
 *Cost:* an agent has to read again and retry after a conflict, and the screens have to carry a

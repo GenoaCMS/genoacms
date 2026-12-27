@@ -13,7 +13,7 @@ Why [`catalog.md`](catalog.md) is as it is, and how it came to be. Nothing here 
 **One catalog holds both kinds, and the kind decides what is stored (CATALOG-2, CATALOG-6).** Every
 component has a header in one directory. A dynamic one also has a source definition. Creating,
 deleting and publishing read the stored kind and never one the caller supplies.
-*Why:* a component's description is the same thing for both kinds, and a page composes from both.
+*Why:* a component's description is the same thing for both kinds, and a composition composes from both.
 Dispatching on a kind the request names would let a client delete a dynamic component through the
 header path and leave its source and signed publications behind.
 *Cost:* every write reads the stored header first.
@@ -31,37 +31,37 @@ are different bytes. Two producers spelling "unset" two ways would sign one comp
 
 **Permissions follow the intent of an operation, and are instance-scoped (CATALOG-11, COMPOSITION-10).**
 Components: `read` sees the catalog, `register` creates and deletes, `modify` changes a description,
-`code` reaches source. Pages: `read`, `content_edit`, `structure_edit`, `publish`, `delete`. No
+`code` reaches source. Compositions: `read`, `content_edit`, `structure_edit`, `publish`, `delete`. No
 operation takes a resource.
 *Why:* describing a component and writing executable code are different trust levels, and so are
-changing a value on a page and changing its shape. Storage offers one upsert, so the intent has to
+changing a value on a composition and changing its shape. Storage offers one upsert, so the intent has to
 be named by the operation.
-*Cost:* a grant cannot be limited to one component or one page. The content/structure line is
+*Cost:* a grant cannot be limited to one component or one composition. The content/structure line is
 drawn by what an edit changes: a value is content, a slot is structure.
 
 ### D-12
 
-**A component pinned by a published page cannot be deleted (CATALOG-9, CATALOG-10).** Deletion
-lists the pages whose published tree pins the component and refuses while there is any.
-*Why:* a deleted component's publications are removed with it, so a published page pinning it
+**A component pinned by a published composition cannot be deleted (CATALOG-9, CATALOG-10).** Deletion
+lists the compositions whose published tree pins the component and refuses while there is any.
+*Why:* a deleted component's publications are removed with it, so a published composition pinning it
 would fail to render. A warning would need a surface to show it on, and the bulk selection has
 none. A tree that cannot be read or does not verify is not served, so a component it pins holds up
-no working page: it is shown in the confirmation but does not refuse, or one corrupt tree would
+no working composition: it is shown in the confirmation but does not refuse, or one corrupt tree would
 block every deletion.
-*Cost:* only published trees are consulted, not page entries (F-9). Every deletion reads every
+*Cost:* only published trees are consulted, not composition entries (F-9). Every deletion reads every
 published tree.
 
 ### D-16
 
 **`richText` is removed rather than implemented (CATALOG-3, TREE-3).**
-*Why:* F-10. `markdown` already covers formatted text end to end (editor, preview, sanitized HTML build), while `richText` had no page editor control and always built `''`.
-*Cost:* any pre-existing component header or page entry carrying a `richText` attribute becomes invalid under CATALOG-4 and must migrate to `markdown`.
+*Why:* F-10. `markdown` already covers formatted text end to end (editor, preview, sanitized HTML build), while `richText` had no composition editor control and always built `''`.
+*Cost:* any pre-existing component header or composition entry carrying a `richText` attribute becomes invalid under CATALOG-4 and must migrate to `markdown`.
 
 ### D-18
 
-**Deletion checks current draft pages and internal page links, not only published trees (CATALOG-9, CATALOG-10, COMPOSITION-8).** Deleting a component is refused while any published tree OR current draft page entry (`entry.contents.nodes`, excluding `history`/`future`) references it; deleting a page is refused while any other draft page entry outside the current deletion batch holds an internal link to it. Unreadable draft entries are reported under `unreadable` without blocking deletion (matching `D-12`'s rule for unreadable published trees).
-*Why:* F-9. Deleting a component referenced only by a draft made that draft unopenable, and deleting a linked page broke every linking page's next build; scanning uncapped `history`/`future` would make components permanently undeletable, and excluding batch siblings lets mutually-linking pages be deleted together.
-*Cost:* deleting a component or page scans raw page entries in `.genoacms/pages/entries/` before removing anything; undoing a page back to an earlier step that used a deleted component is not prevented by delete-time checks, and published trees or header `link` defaults are not scanned for page links.
+**Deletion checks current draft compositions and internal composition links, not only published trees (CATALOG-9, CATALOG-10, COMPOSITION-8).** Deleting a component is refused while any published tree OR current draft composition entry (`entry.contents.nodes`, excluding `history`/`future`) references it; deleting a composition is refused while any other draft composition entry outside the current deletion batch holds an internal link to it. Unreadable draft entries are reported under `unreadable` without blocking deletion (matching `D-12`'s rule for unreadable published trees).
+*Why:* F-9. Deleting a component referenced only by a draft made that draft unopenable, and deleting a linked composition broke every linking composition's next build; scanning uncapped `history`/`future` would make components permanently undeletable, and excluding batch siblings lets mutually-linking compositions be deleted together.
+*Cost:* deleting a component or composition scans raw composition entries in `.genoacms/compositions/entries/` before removing anything; undoing a composition back to an earlier step that used a deleted component is not prevented by delete-time checks, and published trees or header `link` defaults are not scanned for composition links.
 
 ### D-22
 

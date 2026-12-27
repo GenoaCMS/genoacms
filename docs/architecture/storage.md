@@ -147,7 +147,7 @@ exists.
 
 When the CMS reads an object as text, it decodes the object's bytes as one UTF-8 sequence, never chunk
 by chunk. This holds for every text read of the storage service (D-1), the internal documents it reads
-as text, JSON or flatted, page entries among them, and for the session store and the authorization
+as text, JSON or flatted, composition entries among them, and for the session store and the authorization
 manifests. The text is the same however the adapter splits the object's stream into chunks, a split
 inside a multibyte character included; a chunk that is a string counts as its UTF-8 bytes. Bytes that
 are not valid UTF-8 decode to U+FFFD, and a leading byte order mark is kept as U+FEFF. A stream that

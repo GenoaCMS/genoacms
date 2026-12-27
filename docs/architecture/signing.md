@@ -25,7 +25,7 @@ flowchart LR
   polmark[("secret GENOACMS_SECURITY_POLICY_SEQUENCE")] -.->|POLICY-2| policy
   root -.->|its seed gives the key, PASSKEYS.KEY-1| passkeys["the passkey document"]
   manifest -->|digest binds, REGISTRY-2| keyfile[".genoacms/keys/public/&lt;keyId&gt;.json<br/>one key file per key"]
-  keyfile -->|verifies, VERIFY-1| documents["manifests, page trees,<br/>publications, collection definitions"]
+  keyfile -->|verifies, VERIFY-1| documents["manifests, composition trees,<br/>publications, collection definitions"]
   screen["/configuration/keys (SCREEN)"] -->|rotate, revoke: REGISTRY-3| manifest
 ```
 
@@ -95,7 +95,7 @@ interface SignedEnvelope {
 ```
 
 `keyId` is not empty. `type` is the versioned type of the document, defined with the document, such
-as `genoacms.roles.v1` (`authorization.md`), `genoacms.pageTree.v1` (`components.md`),
+as `genoacms.roles.v1` (`authorization.md`), `genoacms.compositionTree.v1` (`components.md`),
 `genoacms.previewGrant.v1` (`sdk.md`) or `genoacms.activityEntry.v1` (`activity.md`). `signature` is standard base64 (RFC 4648 §4) with
 padding, and is read strictly: a value that does not re-encode to the same string is not base64. An
 envelope is refused, before its signature is checked, when it is not an object
@@ -346,13 +346,13 @@ it was given, and by every rule of REGISTRY-1, refusing it whole otherwise.
 - Test: `packages/sdk/src/verify/registry.test.ts`, `packages/sdk/src/verify/interop.test.ts`
 - Level: unit
 
-#### SIGNING.VERIFY-4 · Verifying a page event
+#### SIGNING.VERIFY-4 · Verifying a composition event
 
-`verifier.pageEvent(candidate: unknown): Promise<Verdict<PageEvent>>` verifies `candidate` as an
-envelope of the type `genoacms.pageWebhook.v1` signed by a subordinate key (VERIFY-1, ENVELOPE-5, ENVELOPE-6),
+`verifier.compositionEvent(candidate: unknown): Promise<Verdict<CompositionEvent>>` verifies `candidate` as an
+envelope of the type `genoacms.compositionWebhook.v1` signed by a subordinate key (VERIFY-1, ENVELOPE-5, ENVELOPE-6),
 and then reads its payload by `webhooks.md` WEBHOOKS.EVENT-1, refusing one that does not match with
-`page-event-malformed: <what>`. It does not judge how old an event is or whether it was seen before:
-`sentAt` and `deliveryId` are the receiver's to check. `pageTreeDigest(tree)`, exported beside it,
+`composition-event-malformed: <what>`. It does not judge how old an event is or whether it was seen before:
+`sentAt` and `deliveryId` are the receiver's to check. `compositionTreeDigest(tree)`, exported beside it,
 answers WEBHOOKS.EVENT-2's digest of a tree, so that a receiver compares it with `treeDigest`. Both are exported
 from `@genoacms/sdk/verify`.
 
@@ -376,7 +376,7 @@ from `@genoacms/sdk/verify`.
 | `maxDepth` | 8 to 10,000 | guard ceilings compiled into a dynamic component |
 | `maxAllocation` | 1000 to 1,000,000,000 | guard ceilings compiled into a dynamic component |
 | `fetchOrigins` | at most 64 origins (scheme, host, optional port) | origins a dynamic component may fetch from |
-| `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a page webhook may target: COMPONENTS.COMPOSITION-18 (a page's webhook URLs), WEBHOOKS.DELIVERY-1 (delivering an event) |
+| `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a composition webhook may target: COMPONENTS.COMPOSITION-18 (a composition's webhook URLs), WEBHOOKS.DELIVERY-1 (delivering an event) |
 | `signInFailuresPerPair` | 1 to 100, default 5 | failed sign-ins per email and address, and per account on later steps, before refusal, CONTRACT.SIGNIN-8 (limits before any provider) |
 | `signInFailuresPerAddress` | 1 to 10,000, default 50 | failed sign-ins from one address before refusal |
 | `signInWindowMinutes` | 1 to 1,440, default 15 | how long a failed sign-in counts |
@@ -517,7 +517,7 @@ Read a decision's reasons before changing a statement it names.
 | D-12 | A policy that cannot be trusted fails closed | POLICY-3 | [why](signing.background.md#d-12) |
 | D-13 | The copies signing uses last 60 s | REGISTRY-7 | [why](signing.background.md#d-13) |
 | D-14 | One 60 s manifest cache serves signing and verification alike, only `ObjectNotFoundError` bootstraps a manifest, and repairing a malformed policy mark preserves the verified sequence | REGISTRY-3, REGISTRY-7, VERIFY-1, POLICY-2, POLICY-3 | [why](signing.background.md#d-14) |
-| D-15 | Where a page webhook may be sent is a list of its own in the policy | POLICY-1 | [why](signing.background.md#d-15) |
+| D-15 | Where a composition webhook may be sent is a list of its own in the policy | POLICY-1 | [why](signing.background.md#d-15) |
 | D-16 | Delegated preview grants reuse `ML-DSA-65` and expire in 10 minutes | ENVELOPE-1, SDK.PREVIEW-4 | [why](signing.background.md#d-16) |
 
 ## Scenarios

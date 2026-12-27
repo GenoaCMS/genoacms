@@ -2,7 +2,7 @@
 type: background
 ---
 
-# Components and pages: background
+# Components and compositions: background
 
 ## Author decisions
 
@@ -31,6 +31,7 @@ type: background
 | U-25 | 2026-12-25: when renewing a preview grant fails, the editor waits for the next edit or `Reload` instead of trying again by itself. Saving a page without a change still needs an edit permission. | PREVIEW-3, COMPOSITION-10 |
 | U-26 | 2026-12-01: one instance may hold components in several languages. A component's language is chosen when it is created and never changes. | D-46; CODE-6 |
 | U-27 | 2026-12-25: markdown on a page loses `style` and `form` elements, and keeps inline styles. | D-47; TREE-3 |
+| U-28 | 2026-12-27, issue #70: pages are called compositions everywhere, in the SDK and its components too (`<GenoaComposition>`). No name of before is kept, and nothing stored is migrated. | D-48; COMPOSITION-1 to COMPOSITION-23, TREE-1 to TREE-6, PREVIEW-1 to PREVIEW-5 |
 
 ## Closed findings
 
@@ -114,6 +115,9 @@ tests were written. Claude Opus then made 35 mutations of the corrected code, an
 The statements as amended after this audit have not been audited again.
 
 ## History
+
+*History.* Until RFC-0095, of 2026-12-27, a composition was called a page. The decisions, findings and verifications dated
+before it say `page`, and use the names of then, such as `pages:read` and `genoacms.pageTree.v1`.
 
 *History.* Until the component rework of August and September 2026, a component's attributes were
 derived from its source by the language adapter and rematched by name on every publication, a

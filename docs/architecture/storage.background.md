@@ -14,7 +14,7 @@ Why [`storage.md`](storage.md) is as it is, and how it came to be. Nothing here 
 principal's `AuthContext` first, so a route cannot call it without one.
 *Why:* the CMS reads and writes its own state in the default bucket through the storage service,
 during the bootstrap, before any principal exists. Checking there would make a copywriter need
-bucket write to save a page, and would make a fresh instance impossible to start. A check in the
+bucket write to save a composition, and would make a fresh instance impossible to start. A check in the
 layer users go through cannot be forgotten by a route, which a check at each route can.
 *Cost:* the storage service itself is unchecked, so a route that imports it in place of the user
 layer bypasses every permission; the two are told apart only by name (`getObject` against

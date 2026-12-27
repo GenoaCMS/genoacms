@@ -2,7 +2,7 @@
 type: background
 ---
 
-# Page webhooks: background
+# Composition webhooks: background
 
 Why [`webhooks.md`](webhooks.md) is as it is, and how it came to be. Nothing here is normative.
 
@@ -23,16 +23,16 @@ relies on its URL staying secret, which is why only publishers see the URLs (`co
 
 **The event carries a digest of the tree, not the tree (EVENT-2).**
 *Why:* the receiver fetches and verifies the tree through the SDK anyway, and a tree can be large;
-sending it to every URL, and keeping it in every record, would copy the page for nothing. The
+sending it to every URL, and keeping it in every record, would copy the composition for nothing. The
 digest lets a receiver tell whether the tree it fetched is the one this event announced or a later
 build's.
 *Cost:* a receiver needs a second request, and computes the digest with the SDK
-(`pageTreeDigest`), since it is taken over the canonical form.
+(`compositionTreeDigest`), since it is taken over the canonical form.
 
 ### D-3
 
 **An origin is checked when the URL is set and again when anything is sent (DELIVERY-1, `components/` COMPONENTS.COMPOSITION-18).**
-*Why:* the policy may narrow after a URL was set, and the page entry and the delivery record are
+*Why:* the policy may narrow after a URL was set, and the composition entry and the delivery record are
 unsigned, so whoever can write the bucket can put a URL in either. The check when sending is the
 one that holds; the check when setting tells the publisher at once.
 *Cost:* a URL accepted once fails with `origin-not-allowed` after its origin leaves the list, until
@@ -52,7 +52,7 @@ its URL names the final location; the reason `redirect 301` says so.
 *Why:* the publisher waits on the build's request, and a serverless platform ends a request at its
 timeout. A bound the operator can set beside that timeout keeps the build's answer, and the record,
 inside it. Sending to every URL at once keeps the time of a delivery the time of its slowest URL.
-*Cost:* building a page with webhooks takes up to `budgetSeconds` longer. A receiver slower than the
+*Cost:* building a composition with webhooks takes up to `budgetSeconds` longer. A receiver slower than the
 budget never gets the event in time and is resent by hand. A `budgetSeconds` above the platform's
 request timeout lets the platform end the request first, which DELIVERY-2 makes visible but cannot
 prevent.
@@ -71,11 +71,11 @@ treats a `deliveryId` it has seen as seen.
 
 **The record is not signed, and resending checks its URLs again (DELIVERY-3).**
 *Why:* the record keeps a URL out of the client's hands (U-5); against whoever can write the
-bucket, the policy's check when sending already bounds where a request can go, and the page entry the
+bucket, the policy's check when sending already bounds where a request can go, and the composition entry the
 URLs came from is unsigned as well (`components/` COMPONENTS.COMPOSITION-1).
 *Cost:* whoever can write the bucket can plant a record, and an administrator pressing `Resend`
-sends a correctly signed event, with a page and digest of the planter's choice, to a listed origin.
-The screen shows a record's page, event and URLs before `Resend`.
+sends a correctly signed event, with a composition and digest of the planter's choice, to a listed origin.
+The screen shows a record's composition, event and URLs before `Resend`.
 
 ### D-8
 
@@ -101,8 +101,8 @@ document, and can put an older one back: the document has no sequence and no mar
 
 ### D-10
 
-**An event names its kind (EVENT-1).** `event` is `page.built`, the only kind.
-*Why:* a receiver dispatches on it, and another kind of page event is then a new value of `event`
+**An event names its kind (EVENT-1).** `event` is `composition.built`, the only kind.
+*Why:* a receiver dispatches on it, and another kind of composition event is then a new value of `event`
 under the same document type.
 *Cost:* an SDK that predates a new kind refuses an event of it as malformed (SIGNING.VERIFY-4).
 

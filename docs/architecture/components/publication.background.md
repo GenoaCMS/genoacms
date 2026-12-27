@@ -15,7 +15,7 @@ first (CATALOG-1, HISTORY-1).** The history is a list of deep-diff steps beside 
 *Why:* the description is what gets published and signed, and must not carry the author's
 afternoon. With no transaction across two objects, writing the description first means a failure
 loses undo depth, not correctness.
-*Cost:* pages still store their history inline in the entry, so their two halves are one object.
+*Cost:* compositions still store their history inline in the entry, so their two halves are one object.
 
 ### D-5
 
@@ -50,7 +50,7 @@ leaves an unreferenced document behind.
 
 **No change, no publication (PUBLICATION-2).** A publication needs the description's digest, the body,
 or the signature the body is wrapped in to differ from the last publication.
-*Why:* a publication is a signed, permanent artifact and a new pin for pages; one that says nothing
+*Why:* a publication is a signed, permanent artifact and a new pin for compositions; one that says nothing
 new is noise in the audit trail.
 *Cost:* the signature is compared by the adapter's emitted text, so an adapter changing its output
 makes every dynamic component publishable again.
@@ -76,7 +76,7 @@ language; a second emitter in core would drift from the one that compiles.
 **A dynamic component's language is chosen when it is created, and never changes (CODE-6).**
 *Why:* a body in one language is no body in another, and neither is any step of its history. The kind of a component is
 fixed for the same reason.
-*Cost:* whoever chose the wrong language creates the component again, and places it again on its pages.
+*Cost:* whoever chose the wrong language creates the component again, and places it again on its compositions.
 
 ## Closed findings
 

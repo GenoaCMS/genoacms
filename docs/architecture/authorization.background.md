@@ -51,7 +51,7 @@ default (SCREEN-3).
 bucket, database permissions per collection, the rest per instance.
 *Why:* a scope chosen per grant could contradict the permission; scoping by domain makes every check
 of a permission name the same kind of resource.
-*Cost:* no grant over a single page, component or file can be expressed.
+*Cost:* no grant over a single composition, component or file can be expressed.
 
 ### D-6
 

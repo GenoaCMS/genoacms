@@ -9,7 +9,7 @@ verified: 0402b88f
 
 ## Overview
 
-How a dynamic component's code is written, how changes of a header, a body or a page are undone, and how a
+How a dynamic component's code is written, how changes of a header, a body or a composition are undone, and how a
 component is **published**: its description, and its compiled code when it has some, signed as one document
 that is written once.
 
@@ -150,7 +150,7 @@ state saved; when there is a difference it is appended to `history` and `future`
 otherwise the history is unchanged. The first save of a header records nothing. Undo reverts the
 last step of `history` on the stored state and moves it to the end of `future`; redo applies the
 last step of `future` and moves it back. Undo with an empty `history` and redo with an empty
-`future` change nothing. For a header and a body they then write nothing; a page entry is written
+`future` change nothing. For a header and a body they then write nothing; a composition entry is written
 anyway (COMPOSITION-7). The state is written before its history. An absent history is empty, and one whose
 `history` or `future` is not an array is replaced by an empty one, with a console warning.
 
@@ -159,20 +159,20 @@ anyway (COMPOSITION-7). The state is written before its history. An absent histo
 
 #### COMPONENTS.HISTORY-2 · Saves are conditional
 
-Every read of a header, a source definition or a page entry for editing returns its storage
+Every read of a header, a source definition or a composition entry for editing returns its storage
 version (`contracts/storage.md` CONTRACT.STORAGE-6), and every save of it, undo and redo included, writes on
 condition that the object still has that version. An undo or redo with nothing to step writes
 nothing, but still compares the version, after a read. When the version does not match, nothing is
 written, no step is recorded, and the save fails with an error whose message is
 `conflict/modified-since: <object> has changed since version <version>; read it again.`, where
-`<object>` is `component <uid>`, `component source <uid>` or `page <name>`. An object read without a
+`<object>` is `component <uid>`, `component source <uid>` or `composition <name>`. An object read without a
 version cannot be saved: the save fails with an error whose message starts with
 `storage/unversioned:`. A successful save returns the new version.
 
 | Surface | Carries the version | On a conflict |
 | :-- | :-- | :-- |
 | `updateComponent` (CATALOG-8), `saveComponentRemote` (CODE-4) | an argument `version`; the result carries the new one | `{ status: 'fail', text }` with the message; the screen shows `Changed elsewhere. Reload to see the latest version.` |
-| the page commands `savePage`, `buildPage`, `undoPage`, `redoPage`, `setPreviewURL` and `setWebhookURLs` (COMPOSITION-4, COMPOSITION-6, COMPOSITION-7, COMPOSITION-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
+| the composition commands `saveComposition`, `buildComposition`, `undoComposition`, `redoComposition`, `setPreviewURL` and `setWebhookURLs` (COMPOSITION-4, COMPOSITION-6, COMPOSITION-7, COMPOSITION-18) | the member `version`; the answer carries the new one | `{ ok: false, status: 409, reason }` with the message; the screen shows the same text |
 | the undo and redo actions of the registrar and the editor | the form field `version` | 409 `{ reason }` with the message |
 
 - Test: `packages/core/src/lib/script/components/conflict.test.ts`, `packages/core/e2e/components.test.ts`
@@ -313,9 +313,9 @@ the error's message for every other refusal.
 
 #### COMPONENTS.PUBLICATION-7 · Composable components
 
-The components a page may be composed from are the valid headers whose component has a pointer, in
-the catalog's order, of either kind. The page screens offer only these, filtered for a slot by its
-`items.enum` when that is a non-empty list. The page editor renders without waiting for the
+The components a composition may be composed from are the valid headers whose component has a pointer, in
+the catalog's order, of either kind. The composition screens offer only these, filtered for a slot by its
+`items.enum` when that is a non-empty list. The composition editor renders without waiting for the
 composable components. Until they arrive, the slot picker shows `Loading components...`; when they
 cannot be read, it shows `Could not load components: <message>`, where `<message>` is the error
 message that reaches the browser (`Internal Error` in production through `handleError`).

@@ -99,8 +99,8 @@ and is marked as declared. `New role` is offered to a holder of `config:roles:ma
 
 A row chooses its permission in two steps: a category, as tabs, then a permission of that category
 in a combobox with the placeholder `Select permission...`. The categories, in order, are
-`Storage` (permissions starting `storage:`), `Database` (`db:`), `Content` (`pages:` and
-`components:`, in the groups `Pages` and `Components`) and `Configuration` (`config:`). An option's
+`Storage` (permissions starting `storage:`), `Database` (`db:`), `Content` (`compositions:` and
+`components:`, in the groups `Compositions` and `Components`) and `Configuration` (`config:`). An option's
 value is the permission; its label drops the leading segments every option of its group shares, and
 reads `_` as a space. A row opens on the category of its permission, or on `Storage` when it has none.
 
@@ -183,7 +183,7 @@ These twenty strings are the permissions, and nothing else is one. A string is a
 | `storage:bucket:read`, `storage:bucket:write`, `storage:bucket:delete` | storage | bucket |
 | `db:collection:read`, `db:collection:write`, `db:collection:delete` | database | collection |
 | `components:read`, `components:register`, `components:modify`, `components:code` | content | instance |
-| `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish`, `pages:delete` | content | instance |
+| `compositions:read`, `compositions:content_edit`, `compositions:structure_edit`, `compositions:publish`, `compositions:delete` | content | instance |
 | `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:webhooks:manage` | configuration | instance |
 
 A permission scoped to a bucket or a collection is resource-scoped; the others are instance-scoped.

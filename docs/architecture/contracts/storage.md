@@ -12,7 +12,7 @@ Part of the [service contracts](README.md). Markers, IDs and test references as 
 ## Overview
 
 The storage service keeps objects in buckets: the files users upload through core's storage browser
-and media fields, published pages, and the CMS's own state under `.genoacms/` in the default bucket
+and media fields, published compositions, and the CMS's own state under `.genoacms/` in the default bucket
 (sessions, manifests, keys, the security policy, collection definitions). Every storage adapter
 implements the contract typed in `@genoacms/contracts/storage`, and core reaches it only through
 `host.storageForBucket`, which routes a bucket to the provider the configuration assigns it to

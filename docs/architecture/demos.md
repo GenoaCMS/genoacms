@@ -10,14 +10,14 @@ verified: 9febb11f
 
 ## Overview
 
-Four sites show the same page, built in GenoaCMS, each with another framework: SvelteKit, React, Vue
+Four sites show the same composition, built in GenoaCMS, each with another framework: SvelteKit, React, Vue
 and plain JavaScript. They exist to show how a site uses the SDK, and that the browser verifies
 everything it shows. Each holds only the instance's root public key.
 
 ```mermaid
 flowchart LR
   browser[Visitor's browser]
-  author[Page editor of the CMS]
+  author[Composition editor of the CMS]
   subgraph hosting [Firebase Hosting]
     svelte[genoacms-demo-svelte]
     static["genoacms-demo-react,<br/>genoacms-demo-vue,<br/>genoacms-demo-vanilla"]
@@ -43,11 +43,11 @@ flowchart LR
 | `demo-support` | what the sites share: reading the bucket, the settings, the sentences of a refusal, the styles, the galaxy |
 | `demo-deploy` | the Firebase configuration, the two functions, the build script and the leak check |
 
-The pages come from two scripts of core, `packages/core/demo/` (CONTENT-1, CONTENT-2). Every package here is private: none
+The compositions come from two scripts of core, `packages/core/demo/` (CONTENT-1, CONTENT-2). Every package here is private: none
 is published to npm.
 
-Out of scope, and specified elsewhere: verifying, resolving and rendering a page, and following drafts
-([`sdk.md`](sdk.md)); how the page editor sends a draft ([`components/`](components/README.md)
+Out of scope, and specified elsewhere: verifying, resolving and rendering a composition, and following drafts
+([`sdk.md`](sdk.md)); how the composition editor sends a draft ([`components/`](components/README.md)
 COMPONENTS.PREVIEW); the adapter that builds the SvelteKit demo
 ([`adapter-gcp/deployment.md`](adapter-gcp/deployment.md) GCP.SVELTEKIT). How the sites look is not specified.
 
@@ -59,9 +59,9 @@ flowchart LR
   author[Author]
   operator[Operator]
   subgraph demos [Consumer demos]
-    J-1([See the demo page])
-    J-2([Preview a page in a demo])
-    J-3([Publish the demo pages])
+    J-1([See the demo composition])
+    J-2([Preview a composition in a demo])
+    J-3([Publish the demo compositions])
     J-4([Deploy the demos])
   end
   visitor --- J-1
@@ -71,9 +71,9 @@ flowchart LR
 
 | # | Use case | Actors | Statements |
 | :-- | :-- | :-- | :-- |
-| J-1 | See the demo page | Visitor | |
-| J-2 | Preview a page in a demo | Author | |
-| J-3 | Publish the demo pages | Operator | |
+| J-1 | See the demo composition | Visitor | |
+| J-2 | Preview a composition in a demo | Author | |
+| J-3 | Publish the demo compositions | Operator | |
 | J-4 | Deploy the demos | Operator | |
 
 ### Open findings
@@ -82,8 +82,8 @@ Found 2026-12-25 by reading the code, unless the row says otherwise.
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| F-1 | **A demo can stop working without anyone noticing.** CI builds the four sites and never opens one, so a page that no longer renders, a wrong rewrite or a missing component shows only to a visitor. Every statement but ARTIFACT-1 and ARTIFACT-2 is unverified. | open |
-| F-2 | **A page opened before it is published can stay "Nothing is published" for up to 10 minutes after.** The answers 404 of ARTIFACT-1 and ARTIFACT-2 name no `cache-control`, and Firebase Hosting then adds `max-age=600`. Seen on the live React and SvelteKit sites on 2026-12-25. | open |
+| F-1 | **A demo can stop working without anyone noticing.** CI builds the four sites and never opens one, so a composition that no longer renders, a wrong rewrite or a missing component shows only to a visitor. Every statement but ARTIFACT-1 and ARTIFACT-2 is unverified. | open |
+| F-2 | **A page opened before its composition is published can stay "Nothing is published" for up to 10 minutes after.** The answers 404 of ARTIFACT-1 and ARTIFACT-2 name no `cache-control`, and Firebase Hosting then adds `max-age=600`. Seen on the live React and SvelteKit sites on 2026-12-25. | open |
 | F-3 | **What the deployed demos read the bucket with is not what the tests run.** `demo-deploy/functions/package.json` installs `@google-cloud/storage` 7, while `demo-support`, whose compiled reader it runs, is tested with version 8. RFC-0073 raised the version in the packages it named, and this one was not among them. | open |
 | F-4 | **A storage failure shows its raw message to every visitor.** The body of the answer 502 ends with the error as the storage client words it (ARTIFACT-2), which may name the bucket or the service account. | open |
 | F-5 | **The two functions run on Node.js 22, whose support ends on 2027-04-30** (the Node.js release schedule). RFC-0063 moved the CMS's own deployments to 24 and left the demos out. | open |
@@ -101,7 +101,7 @@ A site's `/artifacts/<path>` serves `<path>` only when it is one of these, match
 | :-- | :-- |
 | the key manifest | `.genoacms/keys/public.json` |
 | a key file | `.genoacms/keys/public/<16 lowercase hex digits>.json` |
-| a page tree | `.genoacms/pages/readables/<segment>` |
+| a composition tree | `.genoacms/compositions/readables/<segment>` |
 | a publication | `.genoacms/components/public/<segment>/<segment>.json` |
 
 A segment is a letter or a digit, then any number of letters, digits, `.`, `_` and `-`. Letters are
@@ -116,7 +116,7 @@ asked for it. The SvelteKit site words the 404 as ARTIFACT-2 says.
 | Case | Status | Body | `cache-control` |
 | :-- | :-- | :-- | :-- |
 | The object is a publication or a key file | 200 | its bytes, as `application/json` | `public, max-age=31536000, immutable` |
-| The object is a page tree or the key manifest | 200 | its bytes, as `application/json` | `no-store` |
+| The object is a composition tree or the key manifest | 200 | its bytes, as `application/json` | `no-store` |
 | Nothing is stored there | 404 | `Nothing published there` | none |
 | No bucket is configured | 500 | `demo/unconfigured: GENOACMS_BUCKET must be set` | none |
 | Storage cannot be read | 502 | `demo/unreachable: <the error>` | none |
@@ -147,9 +147,9 @@ Each site is built with these variables:
 | Variable | Default | Refused with |
 | :-- | :-- | :-- |
 | `VITE_GENOACMS_ROOT_PUBLIC_KEY` | none | `VITE_GENOACMS_ROOT_PUBLIC_KEY is not set. Copy it from the CMS, under Configuration → Keys → Root trust anchor.` when absent or empty; `VITE_GENOACMS_ROOT_PUBLIC_KEY is not base64.` |
-| `VITE_GENOACMS_PAGE`, the page's name | `siteHome` | `VITE_GENOACMS_PAGE is not set.` when empty |
+| `VITE_GENOACMS_COMPOSITION`, the composition's name | `siteHome` | `VITE_GENOACMS_COMPOSITION is not set.` when empty |
 | `VITE_GENOACMS_ORIGIN`, where documents are read from | `/artifacts` | |
-| `VITE_GENOACMS_CMS_ORIGIN`, whose page editor may preview here | empty, the preview is off | `VITE_GENOACMS_CMS_ORIGIN is not an origin such as https://cms.example.com (no path, no trailing slash).` |
+| `VITE_GENOACMS_CMS_ORIGIN`, whose composition editor may preview here | empty, the preview is off | `VITE_GENOACMS_CMS_ORIGIN is not an origin such as https://cms.example.com (no path, no trailing slash).` |
 
 A refused setting is shown as SITE-3 says.
 
@@ -163,7 +163,7 @@ Each site hoists the SDK once (SDK.INIT-1) with the root public key, a source ov
 every prebuilt name of CONTENT-1 and CONTENT-2, and grants dynamic components `passthrough` alone:
 
 ```ts
-{ THREE, galaxy }   // the three.js module, and the stage of the page's galaxy
+{ THREE, galaxy }   // the three.js module, and the stage of the composition's galaxy
 ```
 
 `galaxy` offers `routePoint`, `routeTangent`, `label`, `glow`, `add` and `mount`. No site grants `fetch`.
@@ -173,19 +173,19 @@ every prebuilt name of CONTENT-1 and CONTENT-2, and grants dynamic components `p
 
 #### DEMOS.SITE-3 · Why nothing is shown
 
-A site that cannot show its page shows a heading and, below it, the detail:
+A site that cannot show its composition shows a heading and, below it, the detail:
 
 | Case | Heading | Detail |
 | :-- | :-- | :-- |
 | A setting is refused (SITE-1) | `This application is not configured yet.` | the refusal |
 | Hoisting the SDK rejects | `The instance's storage could not be reached.` | `<reason>: <message>` for an `UnreachableError`, otherwise the error as text |
-| The page is `absent` (SDK.RESOLVE-4) | `Nothing is published at "<name>".` | the SDK's reason |
-| The page is `refused` | `The published page did not verify, so it was not rendered.` | the SDK's reason |
-| The page is `unreachable` | `The instance's storage could not be reached.` | the SDK's reason |
-| The page verified, and the site cannot show it | `This application cannot show the published page.` | the SDK's reason |
+| The composition is `absent` (SDK.RESOLVE-4) | `Nothing is published at "<name>".` | the SDK's reason |
+| The composition is `refused` | `The published page did not verify, so it was not rendered.` | the SDK's reason |
+| The composition is `unreachable` | `The instance's storage could not be reached.` | the SDK's reason |
+| The composition verified, and the site cannot show it | `This application cannot show the published page.` | the SDK's reason |
 
-The plain JavaScript site shows `The page could not be rendered.` when rendering alone fails. When the page renders
-without some of its components, it shows below the page `<n> component(s) did not run: <component> (<reason>)`,
+The plain JavaScript site shows `The page could not be rendered.` when rendering alone fails. When the composition renders
+without some of its components, it shows below the composition `<n> component(s) did not run: <component> (<reason>)`,
 with `; ` between components.
 
 - Test: unverified (F-1)
@@ -193,8 +193,8 @@ with `; ` between components.
 
 #### DEMOS.SITE-4 · Previewing a draft
 
-With `VITE_GENOACMS_CMS_ORIGIN` set, the site follows the drafts that origin's page editor posts
-(SDK.PREVIEW-2). A draft of the site's page is shown in place of the published page, and in place of a
+With `VITE_GENOACMS_CMS_ORIGIN` set, the site follows the drafts that origin's composition editor posts
+(SDK.PREVIEW-2). A draft of the site's composition is shown in place of the published composition, and in place of a
 refusal of it (SITE-3). Without the variable, no draft is accepted.
 
 - Test: unverified (F-1)
@@ -202,18 +202,18 @@ refusal of it (SITE-3). Without the variable, no draft is accepted.
 
 #### DEMOS.SITE-5 · The SvelteKit site renders twice
 
-The server reads the page, verifies it and answers its HTML. The browser hoists the SDK with the same
-root public key, reads the page itself, verifies it, and hydrates with what it read. The server hands it
-no page data. When `VITE_GENOACMS_ORIGIN` starts with `/`, the server reads the bucket directly, with
+The server reads the composition, verifies it and answers its HTML. The browser hoists the SDK with the same
+root public key, reads the composition itself, verifies it, and hydrates with what it read. The server hands it
+no composition data. When `VITE_GENOACMS_ORIGIN` starts with `/`, the server reads the bucket directly, with
 the answers of ARTIFACT-2: 404 is an absent document, and any other status but 200 an
 `UnreachableError('fetch-failed')`. Otherwise both sides read that origin.
 
 - Test: unverified (F-1)
 - Level: e2e
 
-### The pages
+### The compositions
 
-#### DEMOS.CONTENT-1 · The small pages
+#### DEMOS.CONTENT-1 · The small compositions
 
 `pnpm --filter @genoacms/core run demo` signs in to a running CMS, and registers and publishes these
 prebuilt components through its screens. A prop is named as its attribute.
@@ -225,15 +225,15 @@ prebuilt components through its screens. A prop is named as its attribute.
 | `demoCard` | `title` string, `body` text |
 | `demoNote` | `text` string, `order` number |
 
-It then creates and builds three pages, each with a `demoPage` as its root:
+It then creates and builds three compositions, each with a `demoPage` as its root:
 
-| Page | Holds |
+| Composition | Holds |
 | :-- | :-- |
 | `demoHome` | nodes four levels deep, siblings, and one component used twice |
 | `demoFlat` | two cards and a note, not nested |
 | `demoEmpty` | an empty slot |
 
-`demo:clean` deletes the pages, then the components. Both use the CMS at `GENOACMS_DEMO_ORIGIN`, by default
+`demo:clean` deletes the compositions, then the components. Both use the CMS at `GENOACMS_DEMO_ORIGIN`, by default
 `http://localhost:5173`, as `GENOACMS_DEMO_EMAIL` with `GENOACMS_DEMO_PASSWORD`, and fail with
 `demo/missing-variable: set <name>` without one of those two.
 
@@ -242,13 +242,13 @@ It then creates and builds three pages, each with a `demoPage` as its root:
 
 #### DEMOS.CONTENT-2 · The voyage site
 
-`pnpm --filter @genoacms/core run demo:site` publishes the components below and builds the page `siteHome` from
+`pnpm --filter @genoacms/core run demo:site` publishes the components below and builds the composition `siteHome` from
 them, through the CMS's MCP endpoint at `GENOACMS_DEMO_ORIGIN`, by default `http://localhost:5173`, with the
 agent token in the file `GENOACMS_AGENT_TOKEN_FILE` names. Without that variable it fails with
 `demo/missing-variable: set GENOACMS_AGENT_TOKEN_FILE`. The `background` of `siteHero` is the object
 `sagittarius-line/pillars-of-creation.webp` of the bucket `GENOACMS_DEMO_MEDIA_BUCKET`, by default
 `genoacms-public`, which the script does not upload. An attribute without a type is a string. Running it again updates the
-components and replaces the page. `demo:site:clean` deletes the page, then the components.
+components and replaces the composition. `demo:site:clean` deletes the composition, then the components.
 
 | Prebuilt | Attributes |
 | :-- | :-- |
@@ -302,7 +302,7 @@ environment, which names only the bucket, in `GENOACMS_BUCKET`.
 #### DEMOS.DEPLOYMENT-3 · Building the deployment
 
 `build.sh` builds the four sites and the two functions into `packages/demo-deploy/`. It fails unless
-`VITE_GENOACMS_ROOT_PUBLIC_KEY` is set. `VITE_GENOACMS_PAGE` defaults to `siteHome`, `GENOACMS_BUCKET` to
+`VITE_GENOACMS_ROOT_PUBLIC_KEY` is set. `VITE_GENOACMS_COMPOSITION` defaults to `siteHome`, `GENOACMS_BUCKET` to
 `genoacms`, and `VITE_GENOACMS_ORIGIN` is always `/artifacts`. When `VITE_GENOACMS_CMS_ORIGIN` is not set,
 the preview is off in every site, whatever a demo's own `.env` says.
 
@@ -355,15 +355,15 @@ sequenceDiagram
   participant S as Private bucket
   V->>H: open the site
   H-->>V: index.html and its scripts (DEPLOYMENT-1)
-  V->>H: the key manifest, the page tree, its publications (SITE-2)
+  V->>H: the key manifest, the composition tree, its publications (SITE-2)
   H->>F: /artifacts/** (DEPLOYMENT-1)
   F->>F: is it a published document? (ARTIFACT-1)
   F->>S: read it
   S-->>V: its bytes, not verified on the way (ARTIFACT-2)
   alt every signature verifies
-    V->>V: render the page with the site's components (SITE-2)
+    V->>V: render the composition with the site's components (SITE-2)
   else storage fails, or a document is absent or refused
-    V->>V: show why, instead of the page (SITE-3)
+    V->>V: show why, instead of the composition (SITE-3)
   end
 ```
 
@@ -379,28 +379,28 @@ sequenceDiagram
   participant S as Private bucket
   V->>H: open the site
   H->>F: no such file (DEPLOYMENT-1)
-  F->>S: read the page, verify it (SITE-5)
+  F->>S: read the composition, verify it (SITE-5)
   F-->>V: the rendered HTML (SITE-5)
   V->>F: the same documents, through /artifacts (ARTIFACT-2)
   V->>V: verify them, and hydrate with them (SITE-5)
 ```
 
-### DEMOS.J-2a · An author previews a page in a demo
+### DEMOS.J-2a · An author previews a composition in a demo
 
 SITE-4.
 
 ```mermaid
 sequenceDiagram
   actor A as Author
-  participant E as Page editor
+  participant E as Composition editor
   participant D as Demo, in the editor's frame
-  A->>E: open a page whose preview URL is the demo
+  A->>E: open a composition whose preview URL is the demo
   E->>D: a signed draft
-  D->>D: verify it, and show it in place of the published page (SITE-4)
-  D-->>A: the draft, also of a page never published (SITE-4)
+  D->>D: verify it, and show it in place of the published composition (SITE-4)
+  D-->>A: the draft, also of a composition never published (SITE-4)
 ```
 
-### DEMOS.J-3a · An operator publishes the demo pages
+### DEMOS.J-3a · An operator publishes the demo compositions
 
 CONTENT-1, CONTENT-2.
 
@@ -409,7 +409,7 @@ sequenceDiagram
   actor O as Operator
   participant P as Script
   participant C as CMS
-  alt the small pages
+  alt the small compositions
     O->>P: demo, with an email and a password
     P->>C: register and publish the components, on the screens (CONTENT-1)
     P->>C: build demoHome, demoFlat and demoEmpty (CONTENT-1)

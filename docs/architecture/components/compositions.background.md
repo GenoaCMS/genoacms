@@ -2,7 +2,7 @@
 type: background
 ---
 
-# Pages and the page editor: background
+# Compositions and the composition editor: background
 
 Why [`compositions.md`](compositions.md) is as it is, and how it came to be. Nothing here is normative.
 
@@ -10,7 +10,7 @@ Why [`compositions.md`](compositions.md) is as it is, and how it came to be. Not
 
 ### D-11
 
-**A page may only introduce published components (PUBLICATION-7).** The page editor offers only
+**A composition may only introduce published components (PUBLICATION-7).** The composition editor offers only
 components with a publication.
 *Why:* a node of a component never published has no pin, and the consumer refuses to render it.
 The editor is where the choice is made.
@@ -18,15 +18,15 @@ The editor is where the choice is made.
 
 ### D-14
 
-**A screen reads each object once per request, and waits only for what it renders first (COMPOSITION-13, PUBLICATION-7, CODE-2, CATALOG-7).** Reads that do not depend on each other run together, and a page and its composable components share one read of each header.
-*Why:* object storage is paid per round trip; opening a page read every composable header twice and each used header a third time before it could render.
+**A screen reads each object once per request, and waits only for what it renders first (COMPOSITION-13, PUBLICATION-7, CODE-2, CATALOG-7).** Reads that do not depend on each other run together, and a composition and its composable components share one read of each header.
+*Why:* object storage is paid per round trip; opening a composition read every composable header twice and each used header a third time before it could render.
 *Cost:* the slot picker can open before its components arrive; a request that ends in 404 or a refusal may already have started reads it then discards.
 
 ### D-15
 
 **Changing the preview URL writes back the stored nodes untouched (COMPOSITION-6).**
 *Why:* the preview URL depends on no component, and rebuilding the nodes cost one read per component used.
-*Cost:* the preview URL of a page F-9 has broken can still be changed.
+*Cost:* the preview URL of a composition F-9 has broken can still be changed.
 
 ### D-24
 
@@ -42,15 +42,15 @@ node editor shows it (COMPOSITION-15); only removing it fixes it.
 ### D-25
 
 **Whoever opens a node sees the documents it references whole (COMPOSITION-15, COMPOSITION-17).** The server reads each referenced document without the user's collection permissions.
-*Why:* U-17. A user editing a page has to see what it shows. Only stored references are read, so
-the read reveals nothing a page does not already reference. A user who cannot read the collection
+*Why:* U-17. A user editing a composition has to see what it shows. Only stored references are read, so
+the read reveals nothing a composition does not already reference. A user who cannot read the collection
 cannot add a reference into it (COMPOSITION-14), so the reference is there by someone else's choice.
-*Cost:* `pages:read` reveals, field by field, every document a page references, also of a
+*Cost:* `compositions:read` reveals, field by field, every document a composition references, also of a
 collection the user holds no grant on, and fields COLLECTIONS.DOCUMENT-2 would hide.
 
 ### D-26
 
-**The page editor picks documents through the collection listing (COMPOSITION-16).** It opens the picker of `collections.md` COLLECTIONS.PICKER-1 once per collection, and the picker replaces
+**The composition editor picks documents through the collection listing (COMPOSITION-16).** It opens the picker of `collections.md` COLLECTIONS.PICKER-1 once per collection, and the picker replaces
 the references into that collection.
 *Why:* the listing is already the picker of reference fields (COLLECTIONS.LIST-5); one picker serves both.
 *Cost:* references into several collections are picked one collection at a time, and the
@@ -58,23 +58,23 @@ references just picked move to the end of the value.
 
 ### D-27
 
-**Webhook URLs belong to the page, and to whoever publishes it (COMPOSITION-18, TREE-6).**
+**Webhook URLs belong to the composition, and to whoever publishes it (COMPOSITION-18, TREE-6).**
 They are a member of the entry, beside `previewURL`, outside `contents` and its history, and
-setting them needs `pages:publish`.
-*Why:* they say who is told when the page is built, which is part of publishing it, as the preview
-URL says where it is shown. Outside `contents`, undoing an edit of the page never changes who is
+setting them needs `compositions:publish`.
+*Why:* they say who is told when the composition is built, which is part of publishing it, as the preview
+URL says where it is shown. Outside `contents`, undoing an edit of the composition never changes who is
 told.
-*Cost:* a URL wanted for every page is set on each page. The entry is unsigned, so the policy's
+*Cost:* a URL wanted for every composition is set on each composition. The entry is unsigned, so the policy's
 `webhookOrigins`, checked again when anything is sent, is what limits where requests go
 (`webhooks.md` WEBHOOKS.D-3).
 
 ### D-28
 
-**Only a publisher sees a page's webhook URLs (COMPOSITION-18, `agent-access.md` AGENT.TOOL-8).** The page
-screens and `get_page` leave them out for a principal without `pages:publish`.
+**Only a publisher sees a composition's webhook URLs (COMPOSITION-18, `agent-access.md` AGENT.TOOL-8).** The composition
+screens and `get_composition` leave them out for a principal without `compositions:publish`.
 *Why:* the deploy hook of a hosting platform takes any request to its URL as an order to rebuild, so
-such a URL is a secret, and `pages:read` is held by every editor.
-*Cost:* an editor cannot see which sites a page notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WEBHOOKS.U-8).
+such a URL is a secret, and `compositions:read` is held by every editor.
+*Cost:* an editor cannot see which sites a composition notifies. The entry holds the URLs unhidden, so whoever can read the default bucket reads them; keeping them secret there is the operator's restriction of that bucket (`webhooks.md` WEBHOOKS.U-8).
 
 ### D-35
 
@@ -84,32 +84,32 @@ is framed (COMPOSITION-6, PREVIEW-2, `agent-access.md` AGENT.TOOL-14, F-36).**
 editor or agent. A user name or password in it would reach public trees through internal links
 (TREE-3), as COMPOSITION-18 refuses them in webhook URLs. Refusing it on save keeps it out of storage, and checking it when framing covers what
 is stored already, without a migration. The channel also needs an origin.
-*Cost:* a page holding another scheme shows no preview until its URL is changed. Its value still
+*Cost:* a composition holding another scheme shows no preview until its URL is changed. Its value still
 reaches internal links in built trees (TREE-3), which only a site's own rendering guards.
 
 ### D-37
 
-**Unified client-side working draft with atomic whole-page remote commands (COMPOSITION-19).** Every content and structural edit mutates a cloned in-memory working copy of `page.contents` at 0 ms latency (with a local undo/redo stack for unsaved edits). `savePage` and `buildPage` submit the whole working `contents`, diffing against storage on the server to enforce permissions and validations, and return `{ version, page, componentSchemas, canUndo, canRedo, built }` rebuilt from headers (COMPOSITION-3).
-*Why:* Previously, deleting or reordering a child mutated local state while adding a child wrote directly to the server, causing remove-then-add on `maxItems` slots to fail and wiping unsaved edits. Whole-page working drafts eliminate split-brain persistence, make every edit instant, and cut saves from three round trips to one while keeping `alertPending`.
-*Cost:* Server-side validation of structural edits runs on Save (guided locally by loaded schemas), and `savePage` validates a full `PageContents` diff.
+**Unified client-side working draft with atomic whole-composition remote commands (COMPOSITION-19).** Every content and structural edit mutates a cloned in-memory working copy of `composition.contents` at 0 ms latency (with a local undo/redo stack for unsaved edits). `saveComposition` and `buildComposition` submit the whole working `contents`, diffing against storage on the server to enforce permissions and validations, and return `{ version, composition, componentSchemas, canUndo, canRedo, built }` rebuilt from headers (COMPOSITION-3).
+*Why:* Previously, deleting or reordering a child mutated local state while adding a child wrote directly to the server, causing remove-then-add on `maxItems` slots to fail and wiping unsaved edits. Whole-composition working drafts eliminate split-brain persistence, make every edit instant, and cut saves from three round trips to one while keeping `alertPending`.
+*Cost:* Server-side validation of structural edits runs on Save (guided locally by loaded schemas), and `saveComposition` validates a full `CompositionContents` diff.
 
 ### D-38
 
-**Node switching stays in client memory via shallow routing, with lazy referenced-document queries (COMPOSITION-3, COMPOSITION-15, COMPOSITION-16, COMPOSITION-19).** Clicking another node updates the URL via `goto(url, { shallow: true })` without re-running layout load or losing unsaved edits on the previous node. The layout provides `readableCollections` and `pages` (fixing F-37), and `nodeReferencedDocuments({ page, nodeUid, version })` lazily reads stored references only for nodes that hold `documentReference` attributes.
-*Why:* The entire `page.contents.nodes` map is already in memory, and preserving unsaved edits across node switches lets authors edit multiple nodes before pressing Save once.
-*Cost:* Changing `version` invalidates the client's referenced-document query cache; saved page state must stay in `$state.raw` so editing never mutates the baseline snapshot.
+**Node switching stays in client memory via shallow routing, with lazy referenced-document queries (COMPOSITION-3, COMPOSITION-15, COMPOSITION-16, COMPOSITION-19).** Clicking another node updates the URL via `goto(url, { shallow: true })` without re-running layout load or losing unsaved edits on the previous node. The layout provides `readableCollections` and `compositions` (fixing F-37), and `nodeReferencedDocuments({ composition, nodeUid, version })` lazily reads stored references only for nodes that hold `documentReference` attributes.
+*Why:* The entire `composition.contents.nodes` map is already in memory, and preserving unsaved edits across node switches lets authors edit multiple nodes before pressing Save once.
+*Cost:* Changing `version` invalidates the client's referenced-document query cache; saved composition state must stay in `$state.raw` so editing never mutates the baseline snapshot.
 
 ### D-39
 
-**Unsaved page edits are guarded on exit, with local-then-server undo/redo and build-state visibility (COMPOSITION-20).** Leaving the page editor while `dirty` triggers `UnsavedChangesGuard` (switching nodes within the same page never discards work). `Ctrl/Cmd+S` saves, `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` step the local undo stack first and then server history (`undoPage`/`redoPage`), and `Build` displays an unpublished-changes badge when `built` is `false`.
+**Unsaved composition edits are guarded on exit, with local-then-server undo/redo and build-state visibility (COMPOSITION-20).** Leaving the composition editor while `dirty` triggers `UnsavedChangesGuard` (switching nodes within the same composition never discards work). `Ctrl/Cmd+S` saves, `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` step the local undo stack first and then server history (`undoComposition`/`redoComposition`), and `Build` displays an unpublished-changes badge when `built` is `false`.
 *Why:* Prevents lost work on navigation, gives instant undo/redo while editing, and shows at a glance when saved edits are not yet built.
 *Cost:* In-flight commands suppress keyboard shortcuts so repeated `Ctrl+S` cannot fire a stale version.
 
 ### D-40
 
-**Tree operations edit the local working draft and are validated whole on Save (COMPOSITION-21).** Moving, adding at a position, removing, duplicating, and pasting subtrees all execute immediately on the client working copy using pure tree helpers shared with the server. On `savePage`, the server validates shape, node count cap (`<= 200` new nodes per save, acyclic single-parent tree), published component headers, `AGENT.TOOL-11` values, slot `items.enum` / `maxItems`, and `COMPOSITION-14` reference rules, requiring `pages:structure_edit` for structure changes and `pages:content_edit` for any changed or non-default attribute values.
+**Tree operations edit the local working draft and are validated whole on Save (COMPOSITION-21).** Moving, adding at a position, removing, duplicating, and pasting subtrees all execute immediately on the client working copy using pure tree helpers shared with the server. On `saveComposition`, the server validates shape, node count cap (`<= 200` new nodes per save, acyclic single-parent tree), published component headers, `AGENT.TOOL-11` values, slot `items.enum` / `maxItems`, and `COMPOSITION-14` reference rules, requiring `compositions:structure_edit` for structure changes and `compositions:content_edit` for any changed or non-default attribute values.
 *Why:* Keeps every tree operation instant (0 ms) and consistent with D-37 while enforcing every security boundary on the server against untrusted client payloads (F-5, F-6).
-*Cost:* Introducing non-default values via duplicate or paste requires both `pages:structure_edit` and `pages:content_edit` (moving, removing, and adding empty default nodes stay `pages:structure_edit` alone).
+*Cost:* Introducing non-default values via duplicate or paste requires both `compositions:structure_edit` and `compositions:content_edit` (moving, removing, and adding empty default nodes stay `compositions:structure_edit` alone).
 
 ### D-41
 
@@ -120,8 +120,26 @@ reaches internal links in built trees (TREE-3), which only a site's own renderin
 ### D-42
 
 **Nodes are distinguished by an automatic summary subtitle, not an editable custom label (COMPOSITION-23).** Slot rows and tree outline items derive a short subtitle (at most 48 characters including `…`) from the node's first non-empty `string`, then `text`/`markdown`, then `documentReference` (`collection/id`), falling back to `#<uid.slice(0,5)>`.
-*Why:* Works immediately for every existing page and component with zero schema or storage changes.
+*Why:* Works immediately for every existing composition and component with zero schema or storage changes.
 *Cost:* Container nodes holding only child slots still fall back to their short UID prefix.
+
+### D-48
+
+**What is built from components is a composition, not a page, in every name (COMPOSITION-1, COMPOSITION-10, COMPOSITION-11, TREE-1).** The screens,
+the addresses, the stored paths, the signed types, the permissions, the agent tools, the webhook event, the reasons and the SDK all
+say it:
+
+```ts
+const composition = await genoa.composition('home')      // was genoa.page('home')
+```
+
+A page is still a page of a website, a screen of the CMS, or a part of a long listing. The codes of the statements
+follow the name: what is `COMPOSITION-4` now had the code `PAGE` before, and `docs/former-ids.md` says so. The numbers did not change.
+*Why:* U-28. A tree of components is about to hold programs that no browser runs (issue #70), and a game's content is not a
+page. The name is in signed documents and in every consumer's code, so it is changed before 1.0 (issue #64) or never.
+*Cost:* every name a site, an agent, a role or a webhook receiver uses changes at once, and what is stored under the old names
+is no longer found. Nothing reads it, and nothing moves it (U-28). A stored role that names an old permission makes the whole roles document
+invalid, so every stored role is lost (ACCESS.MANIFEST-1, ACCESS.MANIFEST-3), and a declared one that does locks everybody out (ACCESS.DECLARATION-1). Commits and changelogs keep the old IDs.
 
 ## Closed findings
 

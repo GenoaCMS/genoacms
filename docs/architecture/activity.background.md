@@ -40,7 +40,7 @@ Each recorded event makes one call to the logging adapter.
 
 **Array targets are bounded so every record fits under the 64 KiB contract ceiling.** LOG-1,
 LOG-2.
-*Why:* bulk operations (`storage.delete`, `storage.move`, `document.delete`, `page.delete`) may
+*Why:* bulk operations (`storage.delete`, `storage.move`, `document.delete`, `composition.delete`) may
 operate on thousands of items, which would exceed provider per-entry size limits (256 KiB on Cloud
 Logging and CloudWatch Logs). Capping array targets at 50 names of at most 512 bytes each, plus a
 count, keeps every serialized `LogRecord` well under 64 KiB (`contracts/logging.md` CONTRACT.LOGGING-2).

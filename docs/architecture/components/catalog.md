@@ -17,8 +17,8 @@ site, and that of a **dynamic** one is written in the CMS ([`publication.md`](pu
 flowchart LR
   registrar[Registrar screens] & agent[Agent tools] --> catalog[Catalog: register, read, save, delete]
   catalog -->|one header per component, CATALOG-1| headers[(headers)]
-  catalog -->|refuses to delete a component in use, CATALOG-10| pages[Pages]
-  click pages "compositions.md"
+  catalog -->|refuses to delete a component in use, CATALOG-10| compositions[Compositions]
+  click compositions "compositions.md"
   click agent "../agent-access.md"
 ```
 
@@ -45,9 +45,9 @@ Every object is in the default bucket. *Flatted* is the serialization of the `fl
 | source history (HISTORY-1) | `.genoacms/components/dynamic/<uid>/history.json` | Flatted | after a save, undo, redo |
 | publication (PUBLICATION-4) | `.genoacms/components/public/<uid>/<publicationId>.json` | JSON, signed | once |
 | publication pointer (PUBLICATION-5) | `.genoacms/components/publications/<uid>.json` | Flatted | on every publication |
-| page entry (COMPOSITION-1) | `.genoacms/pages/entries/<name>` | Flatted | on every page edit |
-| published page tree (TREE-1) | `.genoacms/pages/readables/<name>` | JSON, signed | on every build |
-| build record (PREVIEW-5) | `.genoacms/pages/builds/<name>` | JSON | removed, then written, on every build |
+| composition entry (COMPOSITION-1) | `.genoacms/compositions/entries/<name>` | Flatted | on every composition edit |
+| published composition tree (TREE-1) | `.genoacms/compositions/readables/<name>` | JSON, signed | on every build |
+| build record (PREVIEW-5) | `.genoacms/compositions/builds/<name>` | JSON | removed, then written, on every build |
 
 A file in `headers/` whose name ends in `.history` is not a component. The catalog's references are
 the other file names, without `.json`.
@@ -77,24 +77,24 @@ interface ComponentHeader {
 #### COMPONENTS.CATALOG-3 · Attributes
 
 An attribute is `{ uid, name, type, schema }`, where `schema` is a meta-schema of its value, of the
-`Attribute` union of `@genoacms/internal/attributes`. Its label in the page editor and its key in
-the published page tree (TREE-2) is `schema.title`. `name` is the prop name for every attribute
+`Attribute` union of `@genoacms/internal/attributes`. Its label in the composition editor and its key in
+the published composition tree (TREE-2) is `schema.title`. `name` is the prop name for every attribute
 (CATALOG-15): for a prebuilt component it is the key under which the consuming site receives its value,
 and for a dynamic component it names the parameter (CODE-3). `uid` keeps its role as identity.
 
-| `type` | `schema.type` | Value on a page (COMPOSITION-1) | Constraints a schema MAY carry |
+| `type` | `schema.type` | Value on a composition (COMPOSITION-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
 | `boolean` | `boolean` | `boolean` | `default` |
 | `number` | `number` | `number` | `minimum`, `maximum`, `multipleOf` (`> 0`), `decimalPlaces`, `default` |
 | `string`, `text`, `markdown` | `string` | `string` | `minLength`, `maxLength`, `pattern`, `format`, `default` |
-| `link` | `array` of link objects | `Array<{ isExternal: true, url } \| { isExternal: false, pageName }>` | `minItems`, `maxItems`, `default` (array of link values) |
+| `link` | `array` of link objects | `Array<{ isExternal: true, url } \| { isExternal: false, compositionName }>` | `minItems`, `maxItems`, `default` (array of link values) |
 | `storageResource` | `array` of `{ bucket, name }` | `Array<{ bucket, name }>` | `minItems`, `maxItems`, `default` (array of `{ bucket, name }` values) |
 | `documentReference` | `array` of `{ collection, id }` — CATALOG-13 (Document reference attributes) | `Array<{ collection, id }>` | `items.properties.collection.enum` (accepted collection names; absent accepts any, never empty), `minItems`, `maxItems` |
 | `components` | `array` of `{ type: 'string', enum? }` | `Array<node uid>`, a slot | `items.enum` (accepted component names; absent or empty accepts any), `minItems`, `maxItems`, `default` |
 
 Every schema has `title`, `description` and `required`. An unset constraint is an absent key: never
 `null`, `undefined`, `''` or `[]`. Number attribute schema inputs (`default`, `minimum`, `maximum`,
-`multipleOf`) and page value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
+`multipleOf`) and composition value inputs when `multipleOf` is unset accept decimals (`step="any"`), and
 `minimum`/`maximum` of `0` are preserved.
 
 - Test: `packages/core/src/lib/script/components/componentHeader/component/attributeInits.test.ts`, `packages/core/src/lib/script/components/componentHeader/component/constraints.test.ts`, `packages/core/src/lib/script/components/layout.test.ts`, `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/Components.browser.test.ts`, `packages/core/e2e/components.test.ts`
@@ -180,9 +180,9 @@ source directory `.genoacms/components/dynamic/<uid>/`, its publications directo
 A prebuilt one loses its header, its header history, its publications directory and its pointer; a
 reference with no stored header is refused with `components/no-such-component: <uid> does not exist.`,
 and a reference whose stored header is dynamic is refused with an error whose message starts with
-`components/not-prebuilt:`. Before anything is removed, deletion is refused while any published page
-tree or current draft page entry references the component's `uid` (CATALOG-10), with an error whose
-message starts with `components/in-use:` and names the pages. Removing an object that is already
+`components/not-prebuilt:`. Before anything is removed, deletion is refused while any published composition
+tree or current draft composition entry references the component's `uid` (CATALOG-10), with an error whose
+message starts with `components/in-use:` and names the compositions. Removing an object that is already
 absent is not a failure.
 
 | Surface | Input | Refusal | Success |
@@ -199,16 +199,16 @@ the component's name.
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/componentHeader/io.server.test.ts`, `packages/core/src/lib/script/components/componentHeader/user.server.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/src/lib/script/components/registration.server.test.ts`, `packages/core/e2e/components.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
 
-#### COMPONENTS.CATALOG-10 · The pages that pin a component
+#### COMPONENTS.CATALOG-10 · The compositions that pin a component
 
-The pages depending on a component are those whose published tree (`.genoacms/pages/readables/`,
-read verified) or current draft page entry (`.genoacms/pages/entries/`, read raw, inspecting
+The compositions depending on a component are those whose published tree (`.genoacms/compositions/readables/`,
+read verified) or current draft composition entry (`.genoacms/compositions/entries/`, read raw, inspecting
 `entry.contents.nodes` and ignoring `history`/`future`) has a node whose component `uid` matches.
-Each is reported with its node count (deduplicated per page name using the larger of the published
+Each is reported with its node count (deduplicated per composition name using the larger of the published
 and draft node counts). A tree or draft entry that cannot be read or verified is reported as
-unreadable and does not refuse a deletion (D-12, D-18). The remote query `pagesPinningComponent(uid)`
-answers `{ status: 'success', pages: [{ name, nodes }], unreadable }`, or `{ status: 'fail', text,
-pages: [], unreadable: [] }`.
+unreadable and does not refuse a deletion (D-12, D-18). The remote query `compositionsPinningComponent(uid)`
+answers `{ status: 'success', compositions: [{ name, nodes }], unreadable }`, or `{ status: 'fail', text,
+compositions: [], unreadable: [] }`.
 
 - Test: `packages/core/src/lib/script/components/catalog.test.ts`, `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts`, `packages/core/e2e/pages.test.ts`
 - Level: unit, e2e
@@ -220,7 +220,7 @@ Each operation requires, before anything is read or written:
 | Operation | Permission |
 | :-- | :-- |
 | listing the catalog or the dynamic components, reading a header or its history depth, a publication's status, the composable components | `components:read` |
-| registering (CATALOG-6), deleting (CATALOG-9), listing the pages that pin a component (CATALOG-10) | `components:register` |
+| registering (CATALOG-6), deleting (CATALOG-9), listing the compositions that pin a component (CATALOG-10) | `components:register` |
 | saving a header, stepping its history | `components:modify` |
 | reading a source definition, its signature preview or its history depth, saving a body, stepping its history | `components:code` |
 | publishing (PUBLICATION-1) | `components:modify`, and `components:code` when the stored kind is `dynamic` |
@@ -269,7 +269,7 @@ interface DocumentReferenceMetaSchema {
 }
 ```
 
-Its value on a page (COMPOSITION-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
+Its value on a composition (COMPOSITION-1) is `Array<{ collection: string, id: string }>`: a document `id` of the
 collection named `collection`, as the database stores it, in the order the user picked them.
 `enum`, when present, lists one or more collection names, each once; absent, every collection
 accepts. The schema carries no `default`, and a header whose `documentReference` attribute carries
@@ -330,9 +330,9 @@ Read a decision's reasons before changing a statement it names.
 | D-1 | One catalog holds both kinds, and the stored kind decides what is stored | CATALOG-2, CATALOG-6 | [why](catalog.background.md#d-1) |
 | D-2 | An attribute is a JSON Schema of its value, and an unset constraint is an absent key | CATALOG-3 | [why](catalog.background.md#d-2) |
 | D-3 | Permissions follow the intent of an operation, and hold for the whole instance | CATALOG-11, COMPOSITION-10 | [why](catalog.background.md#d-3) |
-| D-12 | A component pinned by a published page cannot be deleted | CATALOG-9, CATALOG-10 | [why](catalog.background.md#d-12) |
+| D-12 | A component pinned by a published composition cannot be deleted | CATALOG-9, CATALOG-10 | [why](catalog.background.md#d-12) |
 | D-16 | `richText` is removed rather than implemented | CATALOG-3, TREE-3 | [why](catalog.background.md#d-16) |
-| D-18 | Deleting also checks draft pages and internal links, not only published trees | CATALOG-9, CATALOG-10, COMPOSITION-8 | [why](catalog.background.md#d-18) |
+| D-18 | Deleting also checks draft compositions and internal links, not only published trees | CATALOG-9, CATALOG-10, COMPOSITION-8 | [why](catalog.background.md#d-18) |
 | D-22 | A document reference names its collection, and has no default | CATALOG-13 | [why](catalog.background.md#d-22) |
 | D-29 | Prop names are checked on save and publish, never when a stored header is read | CATALOG-15, PUBLICATION-4 | [why](catalog.background.md#d-29) |
 
@@ -395,7 +395,7 @@ CATALOG-9. `Yes, delete` stays disabled until the component's
 name is typed in full; the header, its history, the source directory, the publications and the
 pointer are removed, and the component leaves the catalog.
 
-### COMPONENTS.J-4b · A published page pins the component
+### COMPONENTS.J-4b · A published composition pins the component
 
 CATALOG-10, CATALOG-9.
 
@@ -405,10 +405,10 @@ sequenceDiagram
   participant R as Registrar
   participant S as Default bucket
   U->>R: Delete
-  R->>S: list .genoacms/pages/readables/, read each tree verified (CATALOG-10)
-  R-->>U: the pages pinning it, with their node counts (CATALOG-10)
+  R->>S: list .genoacms/compositions/readables/, read each tree verified (CATALOG-10)
+  R-->>U: the compositions pinning it, with their node counts (CATALOG-10)
   U->>R: Yes, delete
-  R-->>U: components/in-use: <pages>, and nothing is removed (CATALOG-9)
+  R-->>U: components/in-use: <compositions>, and nothing is removed (CATALOG-9)
 ```
 
 ### COMPONENTS.J-4c · A user deletes several components at once
