@@ -4,7 +4,7 @@ import type { ComponentDefinition } from '../editor/types'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
 import type { GuardCeilings } from '@genoacms/internal/guards'
 import type { PublishedExecutable, ReleaseSubject, SignedComponentPublication } from './payload'
-import type { ComponentPublicationOrder, PublicationWarning, PublishedBuild, PublishedComponent } from './types'
+import type { ComposableComponent, ComponentPublicationOrder, PublicationWarning, PublishedBuild, PublishedComponent } from './types'
 
 import { getComponentHeader, listComponentHeaderReferences } from '../componentHeader/io.server'
 import { getComponentDefiniton, getComponentDefinitionVersioned, uploadComponentDefinition } from '../editor/io'
@@ -12,6 +12,7 @@ import { analyzeComponentBody, compileComponentBody, signatureFor } from '../edi
 import type { CompiledComponent } from '../editor/compilation'
 import { requireDeclared, targetsInOrder, withPublished, type PublishedTargets } from '../editor/targets'
 import { writeConditionally, isConflict } from '../conflict'
+import { settle } from '#lib/script/utils.js'
 import { host } from '#lib/script/host.server.js'
 import { guardCeilings, type SecurityPolicy } from '#lib/script/securityPolicy/policy.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
@@ -372,10 +373,9 @@ const publishComponent = async (
  * choice is made, so the editor is where the choice is narrowed.
  *
  * A filter over the whole catalog rather than a listing of the publication directory, because the
- * **header** is what the editor needs and the pointer record holds no shape. The publications are
- * read as a *set of uids* — two listings, not one listing and a read per component. The composition editor
- * asks this on every load, so an answer costing a round trip per component in the catalog would get
- * slower as the catalog grew, on the path an author waits on.
+ * **header** is what the editor needs and the pointer record holds no shape. Which components are
+ * published comes from a listing; a pointer is read only for a published dynamic component, for its
+ * builds (COMPONENTS.PUBLICATION-7).
  *
  * This does not decide which shape a node is built from. That stays the header the registrar holds,
  * so an author editing a published component's description still sees their edits in the composition
@@ -383,7 +383,7 @@ const publishComponent = async (
  */
 const listComposableComponentHeaders = async (
   readHeader: ComponentHeaderReader = getComponentHeader
-): Promise<ComponentHeader[]> => {
+): Promise<ComposableComponent[]> => {
   const [published, references] = await Promise.all([
     listPublishedComponentUids(),
     listComponentHeaderReferences()
@@ -391,11 +391,25 @@ const listComposableComponentHeaders = async (
   if (published.size === 0) return []
 
   const composableReferences = references.filter(ref => published.has(ref))
-  return presentHeaders(await Promise.all(composableReferences.map(readHeader)))
+  return present(await Promise.all(composableReferences.map(async reference => await composableComponent(reference, readHeader))))
 }
 
-const presentHeaders = (headers: Array<ComponentHeader | null>): ComponentHeader[] =>
-  headers.filter((header): header is ComponentHeader => header !== null)
+const composableComponent = async (reference: string, readHeader: ComponentHeaderReader): Promise<ComposableComponent | null> => {
+  const header = await readHeader(reference)
+  if (header === null || header.type !== 'dynamic') return header
+  return { ...header, ...await listedPublication(header.uid) }
+}
+
+// COMPONENTS.PUBLICATION-7
+const listedPublication = async (uid: string): Promise<Pick<ComposableComponent, 'publication'>> => {
+  const read = await settle(getPublishedComponent(uid))
+  if (!read.ok || read.value === null) return {}
+  const { builds } = read.value
+  return { publication: builds === undefined ? {} : { builds } }
+}
+
+const present = (components: Array<ComposableComponent | null>): ComposableComponent[] =>
+  components.filter((component): component is ComposableComponent => component !== null)
 
 export { publishComponent, getPublishedComponent, listComposableComponentHeaders }
 export type { PublishedComponent }

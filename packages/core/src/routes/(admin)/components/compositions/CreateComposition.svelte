@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { SubmitFunction } from '$app/forms'
-  import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+  import type { ActionResult, SubmitFunction } from '$app/forms'
+  import type { ComposableComponent } from '#lib/script/components/publication/types.js'
   import { alertPending, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import { applyAction, enhance } from '$app/forms'
   import { Button, Input, Label, Modal, Select, } from '#lib/components/ui/index.js'
@@ -16,7 +16,7 @@
      *
      * `null` when the principal may not list components, and then no composition can be created here (COMPONENTS.COMPOSITION-10).
      */
-    components: Promise<Array<ComponentHeader>> | null
+    components: Promise<Array<ComposableComponent>> | null
   }
   const { components }: Props = $props()
   let isModalOpen = $state(false)
@@ -24,12 +24,16 @@
   const toggleModal = () => {
     isModalOpen = !isModalOpen
   }
+  // COMPONENTS.COMPOSITION-2
+  const failureOf = (result: ActionResult): string =>
+    result.type === 'failure' && result.data?.reason === 'components/publish-again' ? String(result.data.message) : 'Creation failed'
+
   const enhanceCreation: SubmitFunction = () => {
     const alert = alertPending('Creating')
     return async ({ result }) => {
       alert.close()
       if (result.type !== 'redirect') {
-        toastError('Creation failed')
+        toastError(failureOf(result))
         return
       }
       toastSuccess('Creation successful')
@@ -39,7 +43,7 @@
   }
 </script>
 
-{#snippet creation(resolvedComponents: Array<ComponentHeader>)}
+{#snippet creation(resolvedComponents: Array<ComposableComponent>)}
     {#if resolvedComponents.length === 0}
         <NothingToCompose />
     {:else}

@@ -169,7 +169,7 @@ describe('adding and moving where a component does not fit', () => {
 
   const WEB_UNDER_SPLIT = { code: 'compositions/does-not-fit', message: doesNotFit('web', 'split') }
 
-  it.fails.each([
+  it.each([
     { name: 'web added under wasm', root: tree('root', frame, [tree('w', split)]), act: add },
     {
       name: 'web moved under it',

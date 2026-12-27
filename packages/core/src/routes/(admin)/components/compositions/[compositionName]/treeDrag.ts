@@ -1,11 +1,12 @@
 import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
 import type { CompositionContents } from '#lib/script/components/composition/entry/types.js'
 import { moveNode } from '#lib/script/components/composition/edits.js'
+import { fitting, type Publications } from '#lib/script/components/composition/fit.js'
 import { holderOf, slotsOf } from './treeOutline.js'
 
 type Zone = 'before' | 'into' | 'after'
 interface DropTarget { parentUid: string, slotUid: string, position: number }
-interface DragScene { contents: CompositionContents, headers: Map<string, ComponentHeader>, dragged: string }
+interface DragScene { contents: CompositionContents, headers: Map<string, ComponentHeader>, dragged: string, publications?: Publications }
 
 const EDGE_SHARE = 0.25
 
@@ -23,8 +24,9 @@ const childrenOf = (contents: CompositionContents, parentUid: string, slotUid: s
 const remainingIn = ({ contents, dragged }: DragScene, parentUid: string, slotUid: string): string[] =>
   childrenOf(contents, parentUid, slotUid).filter(uid => uid !== dragged)
 
-function changes ({ contents, headers, dragged }: DragScene, { parentUid, slotUid, position }: DropTarget): boolean {
-  const moved = moveNode(contents, dragged, parentUid, slotUid, headers, position)
+// COMPONENTS.COMPOSITION-21
+function changes ({ contents, headers, dragged, publications }: DragScene, { parentUid, slotUid, position }: DropTarget): boolean {
+  const moved = fitting(contents, moveNode(contents, dragged, parentUid, slotUid, headers, position), headers, publications)
   return moved.ok && childrenOf(moved.contents, parentUid, slotUid).join() !== childrenOf(contents, parentUid, slotUid).join()
 }
 

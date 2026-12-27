@@ -71,7 +71,7 @@ describe('outline drop targets', () => {
 })
 
 describe('outline drop targets and what fits', () => {
-  it.fails('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: a place where the node does not fit is not offered', () => {
+  it('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: a place where the node does not fit is not offered', () => {
     const contents = contentsOf(branch('root', frame, [
       branch('dragged', web),
       branch('w', wasm, [branch('f', frame)]),

@@ -143,7 +143,7 @@ describe('the builds the grant and a pin carry', () => {
     return [context.publications[component.uid], await resolveUserPreviewComponentPin(principal(['*']), component.uid)]
   }
 
-  it.fails.each([
+  it.each([
     { name: 'both', component: both, builds: [WEB_BUILD, WASM_BUILD] }
   ])('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-7: the grant and a pin carry the builds of the pointer: $name', async ({ component, builds }) => {
     for (const answer of await answersFor(component)) expect(answer.builds).toEqual(builds)

@@ -11,10 +11,10 @@ import { CompositionEditError } from '#lib/script/components/composition/edits.j
 import { isString } from '#lib/script/utils.js'
 import { parseBulkDeletion } from '#lib/script/selection/request.server.js'
 import type { AuthContext } from '#lib/script/authorization/context.js'
-import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+import type { ComposableComponent } from '#lib/script/components/publication/types.js'
 
 // COMPONENTS.COMPOSITION-10
-const composableComponentsIfPermitted = (ctx: AuthContext): Promise<ComponentHeader[]> | null =>
+const composableComponentsIfPermitted = (ctx: AuthContext): Promise<ComposableComponent[]> | null =>
   hasPermission(ctx, 'components:read') ? listUserComposableComponents(ctx) : null
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -34,6 +34,10 @@ export const load: PageServerLoad = async ({ locals }) => {
   }
 }
 
+// COMPONENTS.COMPOSITION-2
+const creationFailure = ({ code, message }: CompositionEditError) =>
+  fail(code === 'compositions/exists' ? 409 : 400, code === 'components/publish-again' ? { reason: code, message } : { reason: code })
+
 export const actions = withPermissionActions({
   createComposition: async ({ request, locals }) => {
     const ctx = requireAuthContext(locals)
@@ -44,7 +48,7 @@ export const actions = withPermissionActions({
     try {
       await createUserComposition(ctx, name, componentUID)
     } catch (error) {
-      if (error instanceof CompositionEditError) return fail(error.code === 'compositions/exists' ? 409 : 400, { reason: error.code })
+      if (error instanceof CompositionEditError) return creationFailure(error)
       throw error
     }
     return redirect(307, `compositions/${name}`)

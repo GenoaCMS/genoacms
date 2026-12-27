@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
   import { goto } from '$app/navigation'
-  import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+  import type { ComposableComponent } from '#lib/script/components/publication/types.js'
   import type { GuardedNavigation } from '#lib/components/unsavedChanges.js'
   import { page } from '$app/state'
   import { Tabs } from '@skeletonlabs/skeleton-svelte'
@@ -29,7 +29,7 @@
    * saves, builds and steps through it (COMPONENTS.COMPOSITION-19, COMPONENTS.COMPOSITION-20).
    */
   interface Props {
-    data: ConstructorParameters<typeof CompositionEditorState>[0] & { composableComponents?: Promise<ComponentHeader[]> }
+    data: ConstructorParameters<typeof CompositionEditorState>[0] & { composableComponents?: Promise<ComposableComponent[]> }
     children: Snippet
   }
   const { data, children }: Props = $props()
@@ -45,12 +45,12 @@
   let activeTab = $state('component')
   const showComponentTab = () => { activeTab = 'component' }
 
-  // COMPONENTS.COMPOSITION-19: merge composable catalog headers into editor.componentSchemas for cross-composition paste.
+  // COMPONENTS.COMPOSITION-19, COMPONENTS.COMPOSITION-25
   $effect(() => {
     const pending = data.composableComponents
     if (pending === undefined) return
     let active = true
-    pending.then(headers => { if (active) editor.mergeSchemas(headers) }).catch(() => undefined)
+    pending.then(components => { if (active) editor.mergeComposable(components) }).catch(() => undefined)
     return () => { active = false }
   })
 

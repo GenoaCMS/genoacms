@@ -1,6 +1,6 @@
 import type { LayoutServerLoad } from './$types'
 import type { AuthContext } from '#lib/script/authorization/context.js'
-import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+import type { ComposableComponent } from '#lib/script/components/publication/types.js'
 import type { ComponentHeaderReader } from '#lib/script/components/composition/entry/index.js'
 import { listUserCompositions, openUserCompositionEntry } from '#lib/script/components/composition/user.server.js'
 import { compositionSnapshot } from '#lib/script/components/composition/snapshot.server.js'
@@ -32,7 +32,7 @@ const openOrNullWhenAbsent = async (
 const startComposableListing = (
   ctx: AuthContext,
   readHeader: ComponentHeaderReader
-): Settled<Promise<ComponentHeader[]>> => {
+): Settled<Promise<ComposableComponent[]>> => {
   try {
     return { ok: true, value: listUserComposableComponents(ctx, readHeader) }
   } catch (cause) {
@@ -48,7 +48,7 @@ const readableCollectionsOf = (ctx: AuthContext): string[] =>
 const editorData = (
   ctx: AuthContext,
   opened: OpenedComposition,
-  composableComponents: Promise<ComponentHeader[]>,
+  composableComponents: Promise<ComposableComponent[]>,
   compositions: string[]
 ) => ({
   ...compositionSnapshot(ctx, opened, opened.built),

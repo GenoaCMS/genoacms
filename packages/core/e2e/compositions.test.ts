@@ -773,7 +773,7 @@ describe.skipIf(!enabled).sequential('compositions through the running server', 
     const storedEntry = async (name: string): Promise<{ contents: { nodes: Record<string, { uid: string, entryReference: string }> } }> =>
       parseFlatted(await objectText(`.genoacms/compositions/entries/${name}`))
 
-    it.fails('COMPONENTS.J-5f, COMPONENTS.COMPOSITION-25, COMPONENTS.TREE-7: a component does not fit', async () => {
+    it('COMPONENTS.J-5f, COMPONENTS.COMPOSITION-25, COMPONENTS.TREE-7: a component does not fit', async () => {
       const { page } = session
       const name = `e2e-${run}-fit`
       const source = `e2e-${run}-fit-source`

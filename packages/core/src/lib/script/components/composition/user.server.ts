@@ -24,7 +24,7 @@ import {
 } from './composition.server'
 import { ofExistingComposition } from './absentComposition'
 import { signPreviewGrant, type PreviewGrantContext } from './preview/grant.server'
-import { getStorageResourceURL, publishedReference, readsOfOneBuild } from './tree/index'
+import { getStorageResourceURL, previewPublication, readsOfOneBuild } from './tree/index'
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import { addNode, moveNode, removeNode, setValues, applyNodeEdit, sentValues, CompositionEditError, type ContentsEditResult } from './edits'
@@ -91,7 +91,7 @@ const issueUserPreviewGrant = async (ctx: AuthContext, name: string, publicKey: 
 /** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the pin a draft names for a component added since the grant. */
 const resolveUserPreviewComponentPin = async (ctx: AuthContext, componentUID: string) => {
   requirePermission(ctx, 'compositions:read')
-  return await publishedReference(componentUID, readsOfOneBuild())
+  return await previewPublication(componentUID, readsOfOneBuild())
 }
 
 /** COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: the preview URL of a composition a link now names. */

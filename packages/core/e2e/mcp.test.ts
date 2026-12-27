@@ -219,7 +219,7 @@ describe.skipIf(!enabled).sequential('agents through the running server', { time
     expect((await useTool('get_component', { uid })).name).toBe(`E2E renamed by a person ${run}`)
   })
 
-  it.fails('AGENT.TOOL-10, COMPONENTS.COMPOSITION-25: an agent cannot add a component where it cannot run', async () => {
+  it('AGENT.TOOL-10, COMPONENTS.COMPOSITION-25: an agent cannot add a component where it cannot run', async () => {
     const published = async (name: string, attributes: unknown[]): Promise<{ uid: string, slot: string }> => {
       const { uid, version } = await useTool('create_component', { name, type: 'dynamic', language: 'typescript' })
       await useTool('update_component', { uid, version, name, attributes })

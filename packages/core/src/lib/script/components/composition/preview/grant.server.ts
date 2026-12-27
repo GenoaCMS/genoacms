@@ -9,7 +9,8 @@ import type { CompositionEntry } from '../entry/types'
 import type { ComponentHeaderReader } from '../entry'
 import { CompositionEditError } from '../edits'
 import { isAbsentComposition } from '../absentComposition'
-import { getStorageResourceURL, publishedReference, readsOfOneBuild, type BuildReads } from '../tree/index'
+import { getStorageResourceURL, previewPublication, readsOfOneBuild, type BuildReads } from '../tree/index'
+import type { ComponentBuild } from '../fit'
 
 const PREVIEW_GRANT_DOCUMENT: DocumentType = 'genoacms.previewGrant.v1'
 const PREVIEW_GRANT_TTL_MS = 10 * 60_000
@@ -21,7 +22,7 @@ interface PreviewGrantContext {
   grant: SignedEnvelope
   issuedAt: number
   expiresAt: number
-  publications: Record<string, { type: ComponentType, uid?: string, publicationId?: string }>
+  publications: Record<string, { type: ComponentType, uid?: string, publicationId?: string, builds?: ComponentBuild[] }>
   compositionURLs: Record<string, string>
   storageURLs: Record<string, string>
 }
@@ -41,7 +42,7 @@ const valuesOfType = <T>(composition: CompositionEntry, type: string): T[][] =>
 
 async function publicationsOf (composition: CompositionEntry, reads: BuildReads): Promise<PreviewGrantContext['publications']> {
   const uids = [...new Set(Object.values(composition.contents.nodes).map(node => node.entryReference))]
-  const pins = await Promise.all(uids.map(async uid => [uid, await publishedReference(uid, reads)] as const))
+  const pins = await Promise.all(uids.map(async uid => [uid, await previewPublication(uid, reads)] as const))
   return Object.fromEntries(pins)
 }
 

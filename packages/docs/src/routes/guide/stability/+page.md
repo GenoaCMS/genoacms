@@ -65,6 +65,9 @@ read it together, then:
 1. Publish every dynamic component again. It can be published although nothing changed.
 2. Build every composition again.
 
+Until a dynamic component is published again, you cannot add it to a composition, and a composition that holds it
+can be neither built nor previewed (`components/publish-again`).
+
 Stored components are read as they are, as one target each. Their undo history starts anew. A language
 adapter of your own has to declare `platforms` in its descriptor and answer `platformBound`, or the
 config does not load. A script or agent that saves a component's source now names the `target`.

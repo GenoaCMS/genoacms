@@ -1,8 +1,7 @@
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
-import type { ComponentHeader } from '../componentHeader/component/types'
 import type { ComponentHeaderReader } from '../composition/entry'
-import type { ComponentPublicationOrder, PublishedComponent, PublicationWarning } from './types'
+import type { ComposableComponent, ComponentPublicationOrder, PublishedComponent, PublicationWarning } from './types'
 
 import { requirePermission } from '#lib/script/authorization/enforce.js'
 import { getComponentHeader } from '../componentHeader/io.server'
@@ -89,7 +88,7 @@ const getUserPublishedComponent = async (
 const listUserComposableComponents = (
   ctx: AuthContext,
   readHeader?: ComponentHeaderReader
-): Promise<ComponentHeader[]> => {
+): Promise<ComposableComponent[]> => {
   requirePermission(ctx, 'components:read')
   return listComposableComponentHeaders(readHeader)
 }

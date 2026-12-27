@@ -130,7 +130,7 @@ describe('the builds of what a composition may be composed from', () => {
     return components.find(component => component.uid === uid)
   }
 
-  it.fails.each([
+  it.each([
     { name: 'both', uid: 'both', publication: { builds: BUILDS } },
     { name: 'old', uid: 'old', publication: {} }
   ])('COMPONENTS.PUBLICATION-7: each dynamic component comes with its builds: $name', async ({ uid, publication }) => {

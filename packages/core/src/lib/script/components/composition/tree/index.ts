@@ -23,6 +23,9 @@ import { getComponentHeader } from '#lib/script/components/componentHeader/io.se
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
 import type { ComponentHeaderReader } from '#lib/script/components/composition/entry/index.js'
 import { CompositionEditError } from '#lib/script/components/composition/edits.js'
+import { placementsOf } from '#lib/script/components/composition/fit.js'
+import { misfitAmong } from '#lib/script/components/composition/fit.server.js'
+import type { PublishedBuild } from '#lib/script/components/publication/types.js'
 import { readingOnceEach, settle, settledValue } from '#lib/script/utils.js'
 
 /** The reads one build makes, each made at most once per key. */
@@ -146,6 +149,17 @@ const publishedReference = async (
   return { type: header.type, uid: entryReference, publicationId: published.publicationId }
 }
 
+// COMPONENTS.PREVIEW-1
+const previewPublication = async (
+  entryReference: string,
+  reads: BuildReads
+): Promise<{ type: ComponentType, uid?: string, publicationId?: string, builds?: PublishedBuild[] }> => {
+  const reference = await publishedReference(entryReference, reads)
+  if (reference.publicationId === undefined) return reference
+  const builds = (await reads.publication(entryReference))?.builds
+  return builds === undefined ? reference : { ...reference, builds }
+}
+
 const componentNodeToReadableCompositionNode = async (node: ComponentNode,
   componentNodes: ComponentNodes, reads: BuildReads): Promise<ReadableCompositionNode> => {
   const attributes = Object.values(node.data)
@@ -187,6 +201,17 @@ const requireEverySlotAtMinimum = async (componentNodes: ComponentNodes, reads: 
   }
 }
 
+// COMPONENTS.TREE-7
+const requireEveryNodeToFit = async (contents: CompositionEntry['contents'], reads: BuildReads): Promise<void> => {
+  const headers = new Map<string, ComponentHeader>()
+  for (const node of Object.values(contents.nodes)) {
+    const header = await reads.header(node.entryReference)
+    if (header !== null) headers.set(node.entryReference, header)
+  }
+  const misfit = await misfitAmong(placementsOf(contents, headers), reads.publication)
+  if (misfit !== undefined) throw new CompositionEditError(misfit.code, `${misfit.message} (node ${misfit.node})`)
+}
+
 const compositionEntryToReadableTree = async (
   composition: CompositionEntry,
   readHeader?: ComponentHeaderReader
@@ -196,13 +221,14 @@ const compositionEntryToReadableTree = async (
 
   const reads = readsOfOneBuild(readHeader)
   await requireEverySlotAtMinimum(componentNodes, reads)
+  await requireEveryNodeToFit(composition.contents, reads)
   return await componentNodeToReadableCompositionNode(rootNode, componentNodes, reads)
 }
 
 export {
   compositionEntryToReadableTree,
   readsOfOneBuild,
-  publishedReference,
+  previewPublication,
   getStorageResourceURL
 }
 export type { BuildReads }

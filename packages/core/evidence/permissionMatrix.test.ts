@@ -181,7 +181,7 @@ vi.mock('#lib/script/components/composition/preview/grant.server.js', () => ({
 
 vi.mock('#lib/script/components/composition/tree/index.js', () => ({
   readsOfOneBuild: () => ({}),
-  publishedReference: async () => ({ type: 'prebuilt' }),
+  previewPublication: async () => ({ type: 'prebuilt' }),
   getStorageResourceURL: async () => '',
   compositionEntryToReadableTree: async () => ({})
 }))

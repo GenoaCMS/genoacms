@@ -17,6 +17,8 @@ import { CompositionEditError, throwRefusal, precheckSubmittedContents, applyCom
 import { tellCompositionBuilt } from '#lib/script/webhooks/compositionBuilt.server.js'
 import type { DeliveryOutcome } from '#lib/script/webhooks/delivery.server.js'
 import { isCompositionName } from './names'
+import { placedAnew, placementsOf } from './fit'
+import { misfitAmong } from './fit.server'
 import { compositionEntryToReadableTree } from '#lib/script/components/composition/tree/index.js'
 import { readableCompositionTreePath, uploadReadableCompositionTree } from '#lib/script/components/composition/tree/io.server.js'
 import { requireNoLinkingCompositions } from '#lib/script/components/composition/tree/dependents.server.js'
@@ -142,6 +144,16 @@ const rebuiltComposition = async (saved: CompositionEntry<boolean>, readHeader: 
   return { composition, headers: await headersOfContents(composition.contents, [], readHeader) }
 }
 
+// COMPONENTS.COMPOSITION-4, COMPONENTS.COMPOSITION-25
+const requirePlacedToFit = async (
+  before: CompositionEntry['contents'],
+  after: CompositionEntry['contents'],
+  headers: Map<string, ComponentHeader>
+): Promise<void> => {
+  const misfit = await misfitAmong(placementsOf(after, headers, placedAnew(before, after)), getPublishedComponent)
+  if (misfit !== undefined) throwRefusal(misfit)
+}
+
 const completeEdit = async <R extends EditResult>(
   composition: CompositionEntry<boolean>,
   version: string | undefined,
@@ -150,9 +162,12 @@ const completeEdit = async <R extends EditResult>(
   authorize: Authorize<R>,
   readHeader: ComponentHeaderReader
 ): Promise<AppliedEdit<R>> => {
-  const result = edit(composition.contents, await headersOfContents(composition.contents, extraHeaders, readHeader))
+  const headers = await headersOfContents(composition.contents, extraHeaders, readHeader)
+  const result = edit(composition.contents, headers)
   if (!result.ok) throwRefusal(result)
-  await authorize(result as Extract<R, { ok: true }>)
+  const accepted = result as Extract<R, { ok: true }>
+  await authorize(accepted)
+  await requirePlacedToFit(composition.contents, accepted.contents, headers)
   const saved = recordCompositionEdit(composition, result.contents)
   const newVersion = await saveCompositionEntry(saved, version)
   return { version: newVersion, result, ...await rebuiltComposition(saved, readHeader), readHeader }

@@ -171,7 +171,7 @@ describe('a draft where a component does not fit', () => {
     return await buildClientReadableTree(contentsOf(root), fitHeaders(), fitContext())
   }
 
-  it.fails.each([
+  it.each([
     { name: 'a misfit', root: tree('root', frame, [tree('w', wasm, [tree('x', web)])]), message: `${doesNotFit('web', 'wasm')} (node x)` },
     { name: 'an old', root: tree('root', frame, [tree('o', old)]), message: `${publishAgain('old')} (node o)` }
   ])('COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a draft is refused as a build is: $name', async ({ root, message }) => {
@@ -186,7 +186,18 @@ describe('a draft where a component does not fit', () => {
     expect(built.data['slot-uid']).toEqual([{ component: 'never', type: 'dynamic', nodeUid: 'n', data: { 'slot-uid': [] } }])
   })
 
-  it.fails('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-2: the builds are not in the tree of a draft', async () => {
+  it('COMPONENTS.TREE-7, COMPONENTS.PREVIEW-1: a slot under its minimum is refused before a misfit', async () => {
+    const { buildClientReadableTree } = await clientDraft()
+    const headers = fitHeaders()
+    const strict = structuredClone(frame)
+    Object.assign(strict.attributes['slot-uid'].schema, { minItems: 2 })
+    headers.set(frame.uid, strict)
+    const root = tree('root', frame, [tree('w', wasm, [tree('x', web)])])
+
+    await expect(buildClientReadableTree(contentsOf(root), headers, fitContext())).rejects.toThrow(/slot-under-minimum/)
+  })
+
+  it('COMPONENTS.PREVIEW-1, COMPONENTS.TREE-2: the builds are not in the tree of a draft', async () => {
     expect(fitPublications().get(both.uid)).toEqual({ builds: [WEB_BUILD, WASM_BUILD] })
 
     const built = await draftOf(tree('b', both))

@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import type { ComponentHeader } from '#lib/script/components/componentHeader/component/types.js'
+  import type { ComposableComponent } from '#lib/script/components/publication/types.js'
 
   interface Props {
     /** The composable components (COMPONENTS.PUBLICATION-7), streamed (COMPONENTS.D-14). */
-    components: Promise<Array<ComponentHeader>>
+    components: Promise<Array<ComposableComponent>>
     /** What is shown once they have arrived. */
-    children: Snippet<[Array<ComponentHeader>]>
+    children: Snippet<[Array<ComposableComponent>]>
   }
   const { components, children }: Props = $props()
 

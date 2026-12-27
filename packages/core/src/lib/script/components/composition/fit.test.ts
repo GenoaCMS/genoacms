@@ -4,7 +4,7 @@ import type { ComponentHeader } from '#lib/script/components/componentHeader/com
 import type { CompositionContents } from '#lib/script/components/composition/entry/types.js'
 import type { EditResult } from './edits'
 import {
-  web, wasm, both, old, never, frame, split,
+  SLOT, web, wasm, both, old, never, frame, split,
   fitHeaders, fitPublications, tree, contentsOf, doesNotFit, publishAgain,
   type Publications, type Tree
 } from '#lib/script/testing/fitComponents.js'
@@ -48,7 +48,7 @@ const boundTo = (above: string, component: string): Publications => new Map([
 ])
 
 describe('which component fits under which', () => {
-  it.fails.each(PAIRS)('COMPONENTS.COMPOSITION-25: $child under $above $outcome', async ({ upper, component, key, above, child }) => {
+  it.each(PAIRS)('COMPONENTS.COMPOSITION-25: $child under $above $outcome', async ({ upper, component, key, above, child }) => {
     const misfit = await judged(under(upper, component))
 
     if (!(key in PLATFORM_MISSING)) {
@@ -58,7 +58,7 @@ describe('which component fits under which', () => {
     expect(misfit).toMatchObject({ ok: false, code: 'compositions/does-not-fit', message: doesNotFit(child, above, PLATFORM_MISSING[key]) })
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: a build bound to a platform fits under the same one', async () => {
+  it('COMPONENTS.COMPOSITION-25: a build bound to a platform fits under the same one', async () => {
     const pair = tree('above', web, [tree('child', wasm)])
 
     const same = await judged(pair, boundTo('second', 'second'))
@@ -68,13 +68,13 @@ describe('which component fits under which', () => {
     expect(other).toMatchObject({ code: 'compositions/does-not-fit', message: doesNotFit('wasm', 'web', 'third') })
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: prebuilt nodes between are looked through', async () => {
+  it('COMPONENTS.COMPOSITION-25: prebuilt nodes between are looked through', async () => {
     const misfit = await judged(tree('a', wasm, [tree('b', frame, [tree('c', frame, [tree('d', web)])])]))
 
     expect(misfit).toMatchObject({ message: doesNotFit('web', 'wasm'), node: 'd' })
   })
 
-  it.fails.each([
+  it.each([
     { name: 'old as the root', root: tree('a', old), placed: undefined },
     { name: 'old under web', root: tree('a', web, [tree('b', old)]), placed: ['b'] },
     { name: 'web under old', root: tree('a', old, [tree('b', web)]), placed: ['b'] },
@@ -85,7 +85,7 @@ describe('which component fits under which', () => {
     expect(misfit).toMatchObject({ ok: false, code: 'components/publish-again', message: publishAgain('old') })
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: a prebuilt component is never judged by its pointer', async () => {
+  it('COMPONENTS.COMPOSITION-25: a prebuilt component is never judged by its pointer', async () => {
     const { placementsOf, placementUnder, misfitOf } = await fitModule()
     const asRoot = contentsOf(tree('a', frame))
     const below = contentsOf(tree('a', wasm, [tree('b', frame)]))
@@ -98,7 +98,7 @@ describe('which component fits under which', () => {
     expect(misfitOf(placements, fitPublications())).toBeUndefined()
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: one never published is not judged, and counts as nothing above', async () => {
+  it('COMPONENTS.COMPOSITION-25: one never published is not judged, and counts as nothing above', async () => {
     const unpublished = await judged(tree('a', wasm, [tree('b', never)]))
     const belowIt = await judged(tree('a', wasm, [tree('b', never, [tree('c', web)])]))
 
@@ -106,7 +106,34 @@ describe('which component fits under which', () => {
     expect(belowIt).toBeUndefined()
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: the first refusal is the first one depth first', async () => {
+  it.each([
+    { name: 'placementsOf', nearest: async (fit: Fit, contents: CompositionContents, headers: Headers) => fit.placementsOf(contents, headers).at(-1)?.above },
+    { name: 'placementUnder', nearest: async (fit: Fit, contents: CompositionContents, headers: Headers) => fit.placementUnder(contents, headers, 'b', web)?.above }
+  ])('COMPONENTS.COMPOSITION-25: below a node without a header there is nothing above: $name', async ({ nearest }) => {
+    const contents = contentsOf(tree('a', wasm, [tree('b', frame, [tree('c', web)])]))
+    const headers = fitHeaders()
+    expect(await nearest(await fitModule(), contents, headers)).toBe(wasm)
+
+    headers.delete(frame.uid)
+
+    expect(await nearest(await fitModule(), contents, headers)).toBeUndefined()
+  })
+
+  it('COMPONENTS.COMPOSITION-25: a slot that names no node is passed over, whatever it names', async () => {
+    const contents = contentsOf(tree('a', wasm, [tree('b', web)]))
+    contents.nodes.a.data[SLOT].value = ['toString', '__proto__', 'gone', 'b']
+    const { placementsOf, misfitOf } = await fitModule()
+
+    expect(misfitOf(placementsOf(contents, fitHeaders()), fitPublications())).toMatchObject({ node: 'b' })
+  })
+
+  it('COMPONENTS.COMPOSITION-25: of two components to publish again, the lower one is named first', async () => {
+    const publications = new Map([...fitPublications(), [web.uid, {}]])
+
+    expect(await judged(tree('a', web, [tree('b', old)]), publications, ['b'])).toMatchObject({ message: publishAgain('old'), node: 'b' })
+  })
+
+  it('COMPONENTS.COMPOSITION-25: the first refusal is the first one depth first', async () => {
     const { placementsOf, misfitOf } = await fitModule()
     const contents = contentsOf(tree('root', split, [tree('holder', frame, [tree('deep', web)])], [tree('shallow', web)]))
     const stored = { ...contents, nodes: Object.fromEntries(Object.entries(contents.nodes).reverse()) }
@@ -135,7 +162,7 @@ const moved = tree('moved', web)
 const kept = tree('kept', web)
 
 describe('what an edit places anew', () => {
-  it.fails.each([
+  it.each([
     { name: 'added', before: beforeEdit(), after: contentsOf(rearranged([moved, kept, tree('new', web)], [])), expected: ['new'] },
     { name: 'moved to another node', before: beforeEdit(), after: contentsOf(rearranged([kept], [moved])), expected: ['moved'] },
     { name: 'moved to another slot of the same node', before: rearranged([], [moved]), after: contentsOf(rearranged([], [], [moved])), expected: [] },
@@ -148,7 +175,7 @@ describe('what an edit places anew', () => {
     expect([...placedAnew(contentsOf(before), after)]).toEqual(expected)
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: only what was placed anew is judged, with all below it', async () => {
+  it('COMPONENTS.COMPOSITION-25: only what was placed anew is judged, with all below it', async () => {
     const { fitting } = await fitModule()
     const holder = tree('holder', frame, [tree('held', web)])
     const misfit = tree('one', wasm, [tree('elsewhere', web)])
@@ -201,7 +228,7 @@ const directReading = ({ of, children }: Tree, publications: Publications, above
 }
 
 describe('the rule over any tree', () => {
-  it.fails('COMPONENTS.COMPOSITION-25: a node fits exactly when every build above it is matched', async () => {
+  it('COMPONENTS.COMPOSITION-25: a node fits exactly when every build above it is matched', async () => {
     const { placementsOf, misfitOf } = await fitModule()
     const publications = fitPublications()
 

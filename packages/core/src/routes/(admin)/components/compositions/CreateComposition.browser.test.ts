@@ -77,7 +77,7 @@ describe('the create-composition dialog', () => {
 })
 
 describe('the create-composition dialog and a component to publish again', () => {
-  it.fails('COMPONENTS.COMPOSITION-2: the dialog says that a component has to be published again', async () => {
+  it('COMPONENTS.COMPOSITION-2: the dialog says that a component has to be published again', async () => {
     const message = 'components/publish-again: Hero was published before components had targets. Publish it again.'
     openCreateComposition(Promise.resolve([header('c1', 'Hero')]))
     await page.getByRole('button', { name: 'Create composition' }).click()

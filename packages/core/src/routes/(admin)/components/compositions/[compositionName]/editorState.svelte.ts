@@ -4,6 +4,8 @@ import type { CompositionSnapshot } from '#lib/script/components/composition/sna
 import {
   addNode, duplicateNode, hydrateNode, moveNode, pasteSubtree, removeNode, type EditResult
 } from '#lib/script/components/composition/edits.js'
+import { fitting, publicationsOfListed, type Publications } from '#lib/script/components/composition/fit.js'
+import type { ComposableComponent } from '#lib/script/components/publication/types.js'
 import { headersOf, publishedUidsOf } from './schemaMaps.js'
 import { toastError } from '#lib/script/alert.svelte.js'
 
@@ -25,6 +27,7 @@ class CompositionEditorState {
   savedComposition = $state.raw<Entry>(undefined as never)
   workingContents = $state.raw<Contents>(undefined as never)
   componentSchemas = $state.raw<Record<string, ComponentHeader>>({})
+  publications = $state.raw<Publications | undefined>(undefined)
   version = $state<string>('')
   canUndo = $state<boolean>(false)
   canRedo = $state<boolean>(false)
@@ -67,7 +70,7 @@ class CompositionEditorState {
 
   addChild (parentUid: string, slotUid: string, header: ComponentHeader, position?: number): string | undefined {
     this.mergeSchemas([header])
-    const added = addNode(this.workingContents, parentUid, slotUid, header, true, this.headers, position)
+    const added = this.#fitting(addNode(this.workingContents, parentUid, slotUid, header, true, this.headers, position))
     if (!added.ok || added.node === undefined) return this.#refused(added)
     const contents = structuredClone(added.contents) as Contents
     contents.nodes[added.node] = hydrateNode(contents.nodes[added.node], header) as Contents['nodes'][string]
@@ -135,6 +138,12 @@ class CompositionEditorState {
     this.version = version
   }
 
+  // COMPONENTS.COMPOSITION-25
+  mergeComposable (components: readonly ComposableComponent[]): void {
+    this.publications = publicationsOfListed(components)
+    this.mergeSchemas(components)
+  }
+
   mergeSchemas (headers: readonly ComponentHeader[]): void {
     this.componentSchemas = { ...this.componentSchemas, ...schemasByUid(headers) }
   }
@@ -157,12 +166,17 @@ class CompositionEditorState {
     this.revision += 1
   }
 
+  #fitting<R extends EditResult> (result: R) {
+    return fitting(this.workingContents, result, this.headers, this.publications)
+  }
+
   #commit (result: EditResult): boolean {
-    if (!result.ok) {
-      this.#refused(result)
+    const judged = this.#fitting(result)
+    if (!judged.ok) {
+      this.#refused(judged)
       return false
     }
-    this.mutateWorking(result.contents as Contents)
+    this.mutateWorking(judged.contents as Contents)
     this.revision += 1
     return true
   }

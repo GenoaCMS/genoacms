@@ -3,7 +3,7 @@ import { flushSync, mount, unmount, type Component } from 'svelte'
 import { page } from 'vitest/browser'
 import { attribute, header, node } from '#lib/script/testing/components.js'
 import type { Parsed } from '#lib/script/testing/requests.js'
-import { web, wasm, frame, fitPublications, contentsOf, tree as branch } from '#lib/script/testing/fitComponents.js'
+import { web, wasm, both, frame, FIT_COMPONENTS, fitPublications, composableOf, contentsOf, tree as branch } from '#lib/script/testing/fitComponents.js'
 import '../../../../../app.css'
 import { EDITOR_STATE } from './editorContext.js'
 
@@ -12,7 +12,11 @@ const onselect = vi.hoisted(() => vi.fn())
 const moveNode = vi.fn()
 
 vi.mock('$app/navigation', () => ({ goto }))
-vi.mock('$app/state', () => ({ page: { params: { compositionName: 'home' }, data: { compositions: ['home'], grants: [{ permission: 'compositions:structure_edit', resource: '*' }] } } }))
+const mockedPage = vi.hoisted(() => ({
+  params: { compositionName: 'home' },
+  data: { compositions: ['home'], grants: [{ permission: 'compositions:structure_edit', resource: '*' }] } as Record<string, unknown>
+}))
+vi.mock('$app/state', () => ({ page: mockedPage }))
 
 const MAIN = 'main-uid'
 const ASIDE = 'aside-uid'
@@ -147,7 +151,24 @@ describe('the composition tree outline', () => {
 })
 
 describe('the composition tree outline and what fits', () => {
-  it.fails('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: the outline drags by the builds of the list', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.COMPOSITION-25: adding a child from the outline offers what fits under that node', async () => {
+    mockedPage.data.composableComponents = Promise.resolve([web, wasm, both].map(component => composableOf(component)))
+    const contents = contentsOf(branch('root', frame, [branch('w', wasm)]))
+    const componentSchemas = Object.fromEntries(FIT_COMPONENTS.map(schema => [schema.uid, schema]))
+    const editor = { workingContents: contents, headers: new Map(Object.entries(componentSchemas)), publications: fitPublications() }
+    mounted = mount(await component('CompositionTree'), {
+      target: document.body, props: { contents, componentSchemas, activeNodeUid: 'root' }, context: new Map([[EDITOR_STATE, editor]])
+    })
+    flushSync()
+
+    await page.getByRole('button', { name: 'Node actions wasm' }).click()
+    await page.getByRole('menuitem', { name: 'Add child' }).click()
+
+    await expect.element(page.getByRole('button', { name: 'both', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'web', exact: true })).not.toBeInTheDocument()
+  })
+
+  it('COMPONENTS.COMPOSITION-21, COMPONENTS.COMPOSITION-25: the outline drags by the builds of the list', async () => {
     const fitted = branch('root', frame, [branch('w', wasm), branch('x', web)])
     mounted = mount(await component('CompositionTree'), {
       target: document.body,

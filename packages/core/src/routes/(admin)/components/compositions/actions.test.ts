@@ -275,7 +275,7 @@ describe('webhooks of a composition', () => {
 })
 
 describe('creating from a component to publish again', () => {
-  it.fails('COMPONENTS.COMPOSITION-2: creating from a component to publish again is answered with its message', async () => {
+  it('COMPONENTS.COMPOSITION-2: creating from a component to publish again is answered with its message', async () => {
     storeFitComponents()
 
     const refused = await createComposition({ name: 'about', componentUID: old.uid })

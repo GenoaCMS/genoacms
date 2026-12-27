@@ -17,7 +17,7 @@
 
   const editor = findEditorState()
   const drag = new TreeDrag(
-    () => ({ contents, headers: headersOf(componentSchemas) }),
+    () => ({ contents, headers: headersOf(componentSchemas), publications: editor?.publications }),
     (uid, { parentUid, slotUid, position }) => { editor?.moveNode(uid, parentUid, slotUid, position) }
   )
 

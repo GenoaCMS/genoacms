@@ -954,7 +954,7 @@ describe('saving where a component does not fit', () => {
   const upper = tree('w', wasm)
   const lower = tree('x', web)
 
-  it.fails.each([
+  it.each([
     { name: 'web added under wasm', stored: tree('root', frame, [upper]), sent: tree('root', frame, [tree('w', wasm, [tree(ADDED, web)])]) },
     { name: 'web moved there', stored: tree('root', frame, [upper, lower]), sent: tree('root', frame, [tree('w', wasm, [lower])]) },
     {
@@ -973,7 +973,7 @@ describe('saving where a component does not fit', () => {
     expect(storedComposition('fitted')).toEqual(before)
   })
 
-  it.fails('COMPONENTS.COMPOSITION-25: saving is judged by the publications of that moment', async () => {
+  it('COMPONENTS.COMPOSITION-25: saving is judged by the publications of that moment', async () => {
     storeFit(tree('root', frame, [upper]))
 
     storePointer(wasm.uid, [WEB_BUILD])
@@ -1013,7 +1013,7 @@ describe('saving where a component does not fit', () => {
     expect(storedSlot('a')).toEqual(['x'])
   })
 
-  it.fails.each([
+  it.each([
     { name: 'of the moved component', damaged: web },
     { name: 'of the one above', damaged: wasm }
   ])('COMPONENTS.COMPOSITION-4: a pointer that cannot be read fails the save it is needed for: $name', async ({ damaged }) => {
@@ -1027,7 +1027,7 @@ describe('saving where a component does not fit', () => {
     expect(memory.snapshot()).toEqual(before)
   })
 
-  it.fails('COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-25: a composition cannot start from a component to publish again', async () => {
+  it('COMPONENTS.COMPOSITION-2, COMPONENTS.COMPOSITION-25: a composition cannot start from a component to publish again', async () => {
     await expect(createCompositionIfAbsent('fresh', old.uid))
       .rejects.toMatchObject({ code: 'components/publish-again', message: publishAgain('old') })
     expect(memory.has(entryPath('fresh'))).toBe(false)
@@ -1063,7 +1063,7 @@ describe('building where a component does not fit', () => {
 
   const exactly = (message: string): RegExp => new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 
-  it.fails.each([
+  it.each([
     { name: 'a web under a wasm', root: tree('root', frame, [misfit]), message: exactly(`${doesNotFit('web', 'wasm')} (node x)`) },
     { name: 'an old', root: tree('root', frame, [tree('o', old)]), message: exactly(`${publishAgain('old')} (node o)`) }
   ])('COMPONENTS.TREE-7: a build refuses a misfit and keeps the old tree: $name', async ({ root, message }) => {
@@ -1093,7 +1093,7 @@ describe('building where a component does not fit', () => {
     })
   }
 
-  it.fails('COMPONENTS.TREE-7, COMPONENTS.TREE-1: a build judges the publications it pins', async () => {
+  it('COMPONENTS.TREE-7, COMPONENTS.TREE-1: a build judges the publications it pins', async () => {
     storeFit(misfit)
 
     changeAfterFirstRead(WEB_BUILD, WASM_BUILD)

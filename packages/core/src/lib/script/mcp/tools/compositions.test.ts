@@ -301,7 +301,7 @@ describe('composition tools where a component does not fit', () => {
 
   const into = () => ({ composition: 'fitted', version: compositionVersion('fitted') })
 
-  it.fails.each([
+  it.each([
     { name: 'old as the root', tool: 'create_composition', args: () => ({ name: 'fresh', component: old.uid }), message: publishAgain('old') },
     { name: 'old as a child', tool: 'add_node', args: () => ({ ...into(), parent: 'root', slot: SLOT, component: old.uid }), message: publishAgain('old') },
     { name: 'web added under wasm', tool: 'add_node', args: () => ({ ...into(), parent: 'w', slot: SLOT, component: web.uid }), message: doesNotFit('web', 'wasm') },

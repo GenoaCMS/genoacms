@@ -8,6 +8,7 @@ import type { CompositionContents, ComponentNode } from '#lib/script/components/
 import type { ReadableAttributeValue, ReadableCompositionNode } from '#lib/script/components/composition/tree/types.js'
 import { markdownToHTML } from '#lib/script/markdown.js'
 import { compositionsLinkedBy, resourceKey } from './clientReferences.js'
+import { misfitOf, placementsOf, type ComponentBuild, type Publications } from '../fit.js'
 
 const COMPOSITION_DRAFT_DOCUMENT = 'genoacms.compositionDraft.v1'
 const ALGORITHM = 'ML-DSA-65'
@@ -16,7 +17,7 @@ type Contents = CompositionContents
 type Node = ComponentNode
 type Headers = Map<string, ComponentHeader>
 
-interface Publication { type: ComponentType, uid?: string, publicationId?: string }
+interface Publication { type: ComponentType, uid?: string, publicationId?: string, builds?: ComponentBuild[] }
 
 /** COMPONENTS.PREVIEW-1: what the grant answer and the lookups since know, so a draft needs no further reads. */
 interface DraftContext {
@@ -64,6 +65,19 @@ function requireSlotAtMinimum (node: Node, header: ComponentHeader): void {
   }
 }
 
+const publishedAmong = (context: DraftContext): Publications =>
+  new Map(Object.entries(context.publications).filter(([, publication]) => publication.publicationId !== undefined))
+
+// COMPONENTS.TREE-7
+function requireEveryNodeToFit (contents: Contents, headers: Headers, context: DraftContext): void {
+  const misfit = misfitOf(placementsOf(contents, headers), publishedAmong(context))
+  if (misfit !== undefined) throw new Error(`${misfit.message} (node ${misfit.node})`)
+}
+
+// COMPONENTS.PREVIEW-1, COMPONENTS.TREE-2
+const pinOf = ({ type, uid, publicationId }: Publication): Publication =>
+  publicationId === undefined ? { type } : { type, uid, publicationId }
+
 async function attributeValue (data: Node['data'][string], read: (uid: string) => Promise<ReadableCompositionNode>, context: DraftContext): Promise<ReadableAttributeValue> {
   switch (data.type) {
     case 'boolean': case 'number': case 'string': case 'text': return data.value as string
@@ -81,10 +95,11 @@ async function buildClientReadableTree (contents: Contents, headers: Headers, co
     const header = headers.get(node.entryReference)
     if (header !== undefined) requireSlotAtMinimum(node, header)
   }
+  requireEveryNodeToFit(contents, headers, context)
   const read = async (uid: string): Promise<ReadableCompositionNode> => {
     const node = contents.nodes[uid]
     const header = headers.get(node.entryReference)
-    const pin = known(context.publications, node.entryReference) ?? { type: header?.type ?? 'prebuilt' }
+    const pin = pinOf(known(context.publications, node.entryReference) ?? { type: header?.type ?? 'prebuilt' })
     const attributes = Object.values(node.data)
     const values = await Promise.all(attributes.map(async data => await attributeValue(data, read, context)))
     const readable: ReadableCompositionNode = { component: header?.name ?? node.name, ...pin, nodeUid: node.uid, data: {} }

@@ -4,6 +4,7 @@
   import type { CompositionContents } from '#lib/script/components/composition/entry/types.js'
   import { extractSubtreeSnapshot } from '#lib/script/components/composition/summary.js'
   import { readSubtreeClipboard, writeSubtreeClipboard } from '#lib/script/components/composition/clipboard.js'
+  import type { ComposableComponent } from '#lib/script/components/publication/types.js'
   import { confirmationModal, toastError, toastSuccess } from '#lib/script/alert.svelte.js'
   import ComponentPicker from './ComponentPicker.svelte'
   import { findEditorState } from './editorContext.js'
@@ -89,10 +90,10 @@
       toastError('Nothing copied yet')
       return
     }
-    const pending = page.data?.composableComponents as Promise<ComponentHeader[]> | undefined
+    const pending = page.data?.composableComponents as Promise<ComposableComponent[]> | undefined
     if (editor !== undefined && pending !== undefined) {
       try {
-        editor.mergeSchemas(await pending)
+        editor.mergeComposable(await pending)
       } catch {
         // fall through with already-loaded schemas
       }
@@ -146,4 +147,4 @@
   {/if}
 </div>
 
-<ComponentPicker bind:open={isPickerOpen} slot={slotSchema} onpick={addPicked} />
+<ComponentPicker bind:open={isPickerOpen} slot={slotSchema} parent={target?.parent} onpick={addPicked} />

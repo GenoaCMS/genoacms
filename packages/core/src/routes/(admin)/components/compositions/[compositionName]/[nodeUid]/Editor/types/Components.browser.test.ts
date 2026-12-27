@@ -210,7 +210,7 @@ function openFitSlot (root: Tree, active: string, offered: typeof FIT_COMPONENTS
 const offeredButton = (name: string) => page.getByRole('button', { name, exact: true })
 
 describe('the slot component picker and what fits', () => {
-  it.fails('COMPONENTS.PUBLICATION-7, COMPONENTS.COMPOSITION-25: the picker leaves out what does not fit', async () => {
+  it('COMPONENTS.PUBLICATION-7, COMPONENTS.COMPOSITION-25: the picker leaves out what does not fit', async () => {
     const editor = openFitSlot(tree('root', wasm), 'root', [web, wasm, both, old, frame])
     const before = editor.workingContents
 
@@ -225,7 +225,7 @@ describe('the slot component picker and what fits', () => {
     expect(editor.workingContents).toBe(before)
   })
 
-  it.fails('COMPONENTS.PUBLICATION-7: the picker says when nothing can run there', async () => {
+  it('COMPONENTS.PUBLICATION-7: the picker says when nothing can run there', async () => {
     openFitSlot(tree('root', wasm, [tree('f', frame)]), 'f', [web, wasm, frame], ['web'])
 
     await page.getByRole('button', { name: 'Add component' }).click()

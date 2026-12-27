@@ -93,7 +93,7 @@ const misplaced = (): Tree => tree('root', frame, [tree('w', wasm, [tree('x', we
 describe('edits that do not fit', () => {
   beforeEach(() => { toastError.mockReset() })
 
-  it.fails.each([
+  it.each([
     { name: 'add', root: besideWasm, edit: (editor: Parsed) => editor.addChild('w', SLOT, web) },
     { name: 'move', root: besideWasm, edit: (editor: Parsed) => editor.moveNode('x', 'w', SLOT) },
     { name: 'duplicate', root: misplaced, edit: (editor: Parsed) => editor.duplicateNode('x') },
@@ -108,6 +108,17 @@ describe('edits that do not fit', () => {
     expect(toastError.mock.calls).toEqual([[doesNotFit('web', 'wasm')]])
     expect(editor.workingContents).toBe(before)
     expect(editor.localHistory).toEqual([])
+  })
+
+  it('COMPONENTS.COMPOSITION-25: undo and redo are not judged', async () => {
+    const editor = await fitEditorOf(misplaced())
+    editor.mergeComposable(FIT_COMPONENTS.map(composableOf))
+    editor.removeNode('x')
+
+    editor.undoLocal()
+
+    expect(editor.workingContents.nodes.w.data[SLOT].value).toEqual(['x'])
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   it('COMPONENTS.COMPOSITION-25: until the list is there the editor does not judge', async () => {

@@ -8,7 +8,9 @@ import type {
 import { getComponentHeader } from '#lib/script/components/componentHeader/io.server.js'
 import { NoSuchComponentError } from '../../editor/errors'
 import { getPublishedComponent } from '#lib/script/components/publication/io.server.js'
-import { defaultValueOf, newNode, CompositionEditError } from '../edits'
+import { defaultValueOf, newNode, throwRefusal, CompositionEditError } from '../edits'
+import { misfitOf } from '../fit'
+import type { PublishedComponent } from '#lib/script/components/publication/types.js'
 import type {
   AttributeData,
   AttributeReference,
@@ -52,6 +54,13 @@ const componentSchemaToNode = async (entry: ComponentHeader): Promise<ComponentN
   }
 }
 
+// COMPONENTS.COMPOSITION-25
+const requireRootToFit = (root: ComponentHeader, publication: PublishedComponent): void => {
+  if (root.type !== 'dynamic') return
+  const misfit = misfitOf([{ component: root }], new Map([[root.uid, publication]]))
+  if (misfit !== undefined) throwRefusal(misfit)
+}
+
 /** COMPONENTS.COMPOSITION-2: the entry of a new composition, whose one root node is of a stored, published component. */
 const createCompositionEntry = async (values: {
   name: string,
@@ -62,9 +71,11 @@ const createCompositionEntry = async (values: {
     settle(getPublishedComponent(values.componentUID))
   ])
   // COMPONENTS.D-14
-  if (component === null || settledValue(publication) === null) {
+  const published = component === null ? null : settledValue(publication)
+  if (component === null || published === null) {
     throw new CompositionEditError('compositions/unpublished-component', `compositions/unpublished-component: ${values.componentUID}`)
   }
+  requireRootToFit(component, published)
   const root = newNode(component)
 
   return {

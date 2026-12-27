@@ -93,4 +93,4 @@
   </div>
 </Card>
 
-<ComponentPicker bind:open={isModalOpen} slot={data.schema} onpick={addComponent} />
+<ComponentPicker bind:open={isModalOpen} slot={data.schema} parent={parentUid} onpick={addComponent} />
